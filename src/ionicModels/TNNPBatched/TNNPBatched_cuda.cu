@@ -94,6 +94,58 @@ namespace
     }
 
 
+    // Each cell is independent: retain the RHS/update ordering while avoiding
+    // a separate launch and global synchronization between those operations.
+    template<bool advanceEuler>
+    __global__ void tnnpFusedEulerKernel
+    (
+        const double t,
+        const double dt,
+        const double* __restrict__ CONSTANTS,
+        const double* __restrict__ CELL_CONSTANTS,
+        const bool useCellConstants,
+        const int N,
+        double* __restrict__ STATES,
+        double* __restrict__ RATES,
+        double* __restrict__ SUPPORT,
+        double* __restrict__ Im,
+        const bool solveVm,
+        const StimulusProtocolPOD stimulus
+    )
+    {
+        const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
+        if (cellI >= N)
+        {
+            return;
+        }
+
+        const double* cellConstants =
+            useCellConstants ? CELL_CONSTANTS + cellI*NUM_CONSTANTS : CONSTANTS;
+        TNNPComputeVariablesBatch
+        (
+            t, cellConstants, N, cellI, cellI + 1,
+            STATES, RATES, SUPPORT, solveVm, stimulus
+        );
+
+        if (advanceEuler)
+        {
+            for (int stateI = 0; stateI < NUM_STATES; ++stateI)
+            {
+                if (!solveVm && stateI == V)
+                {
+                    continue;
+                }
+                const int idx = stateI*N + cellI;
+                STATES[idx] += dt*RATES[idx];
+            }
+        }
+        else
+        {
+            Im[cellI] = SUPPORT[TNNP_BATCH_SUPPORT_Iion_cm*N + cellI];
+        }
+    }
+
+
     __global__ void tnnpScaleIonKernel
     (
         const double* __restrict__ SUPPORT,
@@ -162,6 +214,43 @@ void launchTnnpEulerStepKernel
         d_STATES, d_RATES, dt,
         N, nStates, solveVm, vmStateI
     );
+    CUDA_LAUNCH_CHECK();
+}
+
+
+void launchTnnpFusedEulerKernel
+(
+    double t,
+    double dt,
+    const double* d_CONSTANTS,
+    const double* d_CELL_CONSTANTS,
+    bool useCellConstants,
+    int N,
+    double* d_STATES,
+    double* d_RATES,
+    double* d_SUPPORT,
+    double* d_Im,
+    bool advanceEuler,
+    bool solveVm,
+    StimulusProtocolPOD stimulus
+)
+{
+    if (advanceEuler)
+    {
+        tnnpFusedEulerKernel<true><<<nBlocks(N), blockSize>>>
+        (
+            t, dt, d_CONSTANTS, d_CELL_CONSTANTS, useCellConstants, N,
+            d_STATES, d_RATES, d_SUPPORT, d_Im, solveVm, stimulus
+        );
+    }
+    else
+    {
+        tnnpFusedEulerKernel<false><<<nBlocks(N), blockSize>>>
+        (
+            t, dt, d_CONSTANTS, d_CELL_CONSTANTS, useCellConstants, N,
+            d_STATES, d_RATES, d_SUPPORT, d_Im, solveVm, stimulus
+        );
+    }
     CUDA_LAUNCH_CHECK();
 }
 

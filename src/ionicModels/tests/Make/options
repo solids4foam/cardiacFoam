@@ -1,0 +1,8 @@
+EXE_INC = \
+    -I$(PWD)/../lnInclude \
+    -I$(PWD)/../../genericWriter/lnInclude \
+    -I$(CUDA_HOME)/include
+
+EXE_LIBS = \
+    -L$(FOAM_USER_LIBBIN) -lionicModels \
+    -L$(CUDA_HOME)/lib64 -lcudart

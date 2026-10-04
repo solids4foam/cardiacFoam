@@ -68,15 +68,21 @@ namespace Foam
         bool solveVm,
         StimulusProtocolPOD stimulus
     );
-    void launchTnnpEulerStepKernel
+    void launchTnnpFusedEulerKernel
     (
-        double* d_STATES,
-        const double* d_RATES,
+        double t,
         double dt,
+        const double* d_CONSTANTS,
+        const double* d_CELL_CONSTANTS,
+        bool useCellConstants,
         int N,
-        int nStates,
+        double* d_STATES,
+        double* d_RATES,
+        double* d_SUPPORT,
+        double* d_Im,
+        bool advanceEuler,
         bool solveVm,
-        int vmStateI
+        StimulusProtocolPOD stimulus
     );
     void launchTnnpRushLarsenStepKernel
     (
@@ -373,30 +379,28 @@ void Foam::TNNPcompactBatched::solveOnDevice
                 static_cast<std::size_t>(N)
             );
         }
-        launchTnnpBatchKernel
-        (
-            tSub,
-            cuda_.d_constants,
-            cuda_.d_cellConstants,
-            hasHeterogeneousConstants(),
-            static_cast<int>(N),
-            cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-            tFlag, solveVm, stimulusPOD_
-        );
         if (useEulerIntegrator())
         {
-            launchTnnpEulerStepKernel
+            launchTnnpFusedEulerKernel
             (
-                cuda_.d_states, cuda_.d_rates,
+                tSub,
                 static_cast<double>(dtSubstep),
+                cuda_.d_constants, cuda_.d_cellConstants,
+                hasHeterogeneousConstants(),
                 static_cast<int>(N),
-                static_cast<int>(NUM_STATES),
-                solveVm,
-                static_cast<int>(V)
+                cuda_.d_states, cuda_.d_rates, cuda_.d_support, cuda_.d_Im,
+                true, solveVm, stimulusPOD_
             );
         }
         else
         {
+            launchTnnpBatchKernel
+            (
+                tSub, cuda_.d_constants, cuda_.d_cellConstants,
+                hasHeterogeneousConstants(), static_cast<int>(N),
+                cuda_.d_states, cuda_.d_rates, cuda_.d_support,
+                tFlag, solveVm, stimulusPOD_
+            );
             launchTnnpRushLarsenStepKernel
             (
                 cuda_.d_states, cuda_.d_rates, cuda_.d_support,
@@ -419,22 +423,36 @@ void Foam::TNNPcompactBatched::solveOnDevice
             static_cast<std::size_t>(N)
         );
     }
-    launchTnnpBatchKernel
-    (
-        tStart + dtModel,
-        cuda_.d_constants,
-        cuda_.d_cellConstants,
-        hasHeterogeneousConstants(),
-        static_cast<int>(N),
-        cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-        tFlag, solveVm, stimulusPOD_
-    );
-    launchTnnpScaleIonKernel
-    (
-        cuda_.d_support, cuda_.d_Im, 1.0,
-        static_cast<int>(N),
-        static_cast<int>(TNNP_BATCH_SUPPORT_Iion_cm)
-    );
+    if (useEulerIntegrator())
+    {
+        launchTnnpFusedEulerKernel
+        (
+            tStart + dtModel, 0.0,
+            cuda_.d_constants, cuda_.d_cellConstants,
+            hasHeterogeneousConstants(), static_cast<int>(N),
+            cuda_.d_states, cuda_.d_rates, cuda_.d_support, cuda_.d_Im,
+            false, solveVm, stimulusPOD_
+        );
+    }
+    else
+    {
+        launchTnnpBatchKernel
+        (
+            tStart + dtModel,
+            cuda_.d_constants,
+            cuda_.d_cellConstants,
+            hasHeterogeneousConstants(),
+            static_cast<int>(N),
+            cuda_.d_states, cuda_.d_rates, cuda_.d_support,
+            tFlag, solveVm, stimulusPOD_
+        );
+        launchTnnpScaleIonKernel
+        (
+            cuda_.d_support, cuda_.d_Im, 1.0,
+            static_cast<int>(N),
+            static_cast<int>(TNNP_BATCH_SUPPORT_Iion_cm)
+        );
+    }
     cuda_.downloadIm(Im.data(), static_cast<std::size_t>(N));
     cuda_.deviceDirty = true;
     setIOEvaluationModelTime(tStart + dtModel);
