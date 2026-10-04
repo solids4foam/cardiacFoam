@@ -36,6 +36,11 @@ device is visible to the solver process and otherwise uses its host path.
 Confirm the device-selection line in `log.cardiacFoam` before treating a run
 as a CUDA result.
 
+For repeated host/CUDA timings and separate CPU-phase/Nsight profiling, use
+[`setup/benchmark_gpu.py`](setup/benchmark_gpu.py). The workflow, coupling
+schemes, limitations and optimization sequence are documented in
+[`ELECTROPHYSIOLOGY_GPU_PROFILING.md`](../../../ELECTROPHYSIOLOGY_GPU_PROFILING.md).
+
 ## Post-processing
 
 Compare two matching case directories after their outputs are written:

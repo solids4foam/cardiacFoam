@@ -23,6 +23,9 @@ License
 #include "myocardiumDomain.H"
 #include "addToRunTimeSelectionTable.H"
 #include "conductivityFieldIO.H"
+#ifdef OPENFOAM_COM
+#include "profiling.H"
+#endif
 
 namespace Foam
 {
@@ -86,6 +89,9 @@ void monodomainSolver::solveDiffusionExplicit
     scalar dt
 )
 {
+#ifdef OPENFOAM_COM
+    addProfiling(diffusion, "cardiac::diffusion.explicit");
+#endif
     (void)dt;
 
     if (const volScalarField* coeff = domain.implicitSourceCoeffPtr())
@@ -118,6 +124,9 @@ void monodomainSolver::solveDiffusionImplicit
     scalar dt
 )
 {
+#ifdef OPENFOAM_COM
+    addProfiling(diffusion, "cardiac::diffusion.implicit");
+#endif
     (void)dt;
 
     tmp<volScalarField> tIionExtrap;
