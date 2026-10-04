@@ -18,13 +18,26 @@ at 24/48 ranks; keep the default at 256. Controlled normal/MPS comparison at
 normal-CUDA 48-rank comparison exists. These results do not establish an optimum
 for other mesh sizes or models.
 
-Next: implement TWorld Euler RHS/update fusion and final RHS/current fusion,
-keeping full final support and rates. Check heterogeneous constants, voltage
-handling, scalar parity and restart continuity, then compare untraced timings
-on small and large meshes and inspect kernel traces. Register demand/spill
-traffic could limit the improvement; do not infer speedup from launch counts.
+TWorld Euler RHS/update and final RHS/current fusion is now implemented and
+validated. See [fusion results](TWORLD_GPU_EULER_FUSION.md). Launches halve from
+12 to 6 for five substeps. Scalar, heterogeneous, voltage, state round-trip and
+full final support checks pass. Two-mesh serial and 1/24/48-rank MPS saved states
+match baseline byte-for-byte; the existing Rush–Larsen path also passes.
+
+On the 52,500-cell sustained workload, serial ionic time improves about 5.4%
+and the 24-rank critical ionic phase about 4.2%. Total 24-rank elapsed time is
+slightly slower; no clear ionic benefit is demonstrated at 48 ranks. Large
+48-rank elapsed differences coincide with diffusion/waiting variation. Short
+serial whole-run medians were also slightly slower despite reduced kernel time.
+Keep these distinctions when discussing performance.
+
+Next target RHS resource pressure and small per-rank batch scheduling. Use
+multiple global mesh sizes and paired/reversed variant order for sustained MPI
+testing. Actual occupancy/spill traffic remains unmeasured (Nsight Compute is
+absent). The 48-rank bottleneck is unresolved; do not infer its solution from
+halved launch counts. Keep the block-size default at 256.
 
 Evidence root: `/home/simao/cardiacFoam-runs/electrophysiology-gpu-20261004`.
-Baseline for the next experiment: `lib-tworld-block-256`. All characterization
+Validated candidate: `lib-tworld-euler-fused`; reference: `lib-tworld-block-256`. All characterization
 jobs completed and their private MPS services stopped. Compact JSON, profiles,
 logs and configurations retain the observations.

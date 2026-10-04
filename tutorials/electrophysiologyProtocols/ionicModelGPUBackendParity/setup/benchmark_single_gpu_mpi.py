@@ -173,6 +173,8 @@ def main():
         metadata["gpu"] = gpu[0]
         library = Path(env["FOAM_USER_LIBBIN"]) / "libionicModels.so"
         metadata["ionic_library_sha256"] = hashlib.sha256(library.read_bytes()).hexdigest()
+        symbols = subprocess.check_output(["nm", "-D", "--defined-only", str(library)], text=True)
+        metadata["tworld_fused_euler"] = "launchTWorldFusedEulerKernel" in symbols
     reference_metadata = None
     if args.serial_reference_root:
         reference_metadata = json.loads((args.serial_reference_root/"metadata.json").read_text())
@@ -252,7 +254,7 @@ def main():
                         bench.command(["nsys", "stats", "--report", report, "--format", "csv", "trace.sqlite"], case, env, report+".csv")
                     kernels = csv_rows(case/"cuda_gpu_kern_sum.csv", "Time (%),")
                     count = sum(int(row["Instances"]) for row in kernels)
-                    expected = ranks*args.steps*(args.substeps+1 if model == "TNNPcompactBatched" else 2*args.substeps+2)
+                    expected = ranks*args.steps*(args.substeps+1 if model == "TNNPcompactBatched" or metadata.get("tworld_fused_euler", False) else 2*args.substeps+2)
                     if count != expected: raise RuntimeError(f"incomplete MPI CUDA trace: {count} != {expected}")
                     result["gpu"] = {"kernel_launches": count, "kernel_seconds": sum(int(row["Total Time (ns)"]) for row in kernels)/1e9}
                 (case/"result.json").write_text(json.dumps(result, indent=2)+"\n")

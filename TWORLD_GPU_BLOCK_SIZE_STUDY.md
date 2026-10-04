@@ -39,7 +39,7 @@ as if their CPU placement had been controlled.
 
 Evidence directory: `/home/simao/cardiacFoam-runs/electrophysiology-gpu-20261004`.
 The build manifest, build-source snapshot, RHS instruction hashes, unit-test
-logs, per-run metadata/results, MPS logs and profiling snapshots are retained.
+logs, per-run metadata/results, MPS logs and compact phase summaries are retained.
 
 ## Completed observations: this mesh only
 
@@ -77,3 +77,7 @@ Next investigate inside TWorld: fuse Euler RHS and state advancement, and fuse
 the final RHS/current output. This targets launch overhead and state/rate traffic
 without changing equations. Validate scalar parity and measure multiple mesh
 sizes before selecting it; high register demand could offset the launch saving.
+
+After exporting parity and phase evidence, generated study data were pruned
+(7,246,452,892 bytes). Three baseline cases were kept for the fusion comparison;
+`tworld-bound-study-cleanup.json` records every removed path.

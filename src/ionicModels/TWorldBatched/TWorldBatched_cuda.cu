@@ -89,6 +89,42 @@ namespace
     }
 
 
+    // Compute every derivative before advancing any state. Cells are independent.
+    template<bool advanceEuler>
+    __global__ void tWorldFusedEulerKernel
+    (
+        double t, double dt, const double* __restrict__ CONSTANTS,
+        const double* __restrict__ CELL_CONSTANTS, bool useCellConstants,
+        int N, double* __restrict__ STATES, double* __restrict__ RATES,
+        double* __restrict__ SUPPORT, double* __restrict__ Im,
+        bool solveVm, StimulusProtocolPOD stimulus
+    )
+    {
+        const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
+        if (cellI >= N) return;
+        const double* constants = useCellConstants
+            ? CELL_CONSTANTS + cellI*NUM_CONSTANTS : CONSTANTS;
+        TWorldComputeVariablesBatch<!advanceEuler>
+        (
+            t, constants, N, cellI, cellI + 1,
+            STATES, RATES, SUPPORT, solveVm, stimulus
+        );
+        if (advanceEuler)
+        {
+            for (int stateI = 0; stateI < NUM_STATES; ++stateI)
+            {
+                if (!solveVm && stateI == v) continue;
+                const int idx = stateI*N + cellI;
+                STATES[idx] += dt*RATES[idx];
+            }
+        }
+        else
+        {
+            Im[cellI] = SUPPORT[TWORLD_BATCH_SUPPORT_Iion_cm*N + cellI];
+        }
+    }
+
+
     __global__ void tWorldEulerStepKernel
     (
         double* __restrict__ STATES,
@@ -193,6 +229,30 @@ void launchTWorldEulerRhsKernel
         d_STATES, d_RATES, d_SUPPORT,
         solveVm, stimulus
     );
+    CUDA_LAUNCH_CHECK();
+}
+
+
+void launchTWorldFusedEulerKernel
+(
+    double t, double dt, const double* constants, const double* cellConstants,
+    bool useCellConstants, int N, double* states, double* rates,
+    double* support, double* Im, bool advanceEuler, bool solveVm,
+    StimulusProtocolPOD stimulus
+)
+{
+    if (advanceEuler)
+    {
+        tWorldFusedEulerKernel<true><<<nBlocks(N), blockSize>>>
+        (t, dt, constants, cellConstants, useCellConstants, N,
+         states, rates, support, Im, solveVm, stimulus);
+    }
+    else
+    {
+        tWorldFusedEulerKernel<false><<<nBlocks(N), blockSize>>>
+        (t, dt, constants, cellConstants, useCellConstants, N,
+         states, rates, support, Im, solveVm, stimulus);
+    }
     CUDA_LAUNCH_CHECK();
 }
 

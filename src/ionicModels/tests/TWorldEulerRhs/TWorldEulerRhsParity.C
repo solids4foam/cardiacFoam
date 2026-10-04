@@ -16,7 +16,7 @@ License
     along with cardiacFoam.  If not, see <http://www.gnu.org/licenses/>.
 
 Description
-    Compare TWorld Euler RHS specialization against full-support GPU evaluation.
+    Compare compact/fused TWorld Euler against scalar and full-support evaluation.
 \*---------------------------------------------------------------------------*/
 
 #include "TWorld_2025Batch.H"
@@ -33,6 +33,8 @@ void launchTWorldBatchKernel(double, const double*, const double*, bool, int,
     double*, double*, double*, int, bool, StimulusProtocolPOD);
 void launchTWorldEulerRhsKernel(double, const double*, const double*, bool, int,
     double*, double*, double*, int, bool, StimulusProtocolPOD);
+void launchTWorldFusedEulerKernel(double, double, const double*, const double*, bool, int,
+    double*, double*, double*, double*, bool, bool, StimulusProtocolPOD);
 void launchTWorldEulerStepKernel(double*, const double*, double, int, int, bool, int);
 }
 
@@ -112,6 +114,9 @@ int main()
             Buffer c(NUM_CONSTANTS), cc(cellConstants.size());
             Buffer sa(states.size()), sb(states.size()), ra(states.size()), rb(states.size());
             Buffer aa(cells*Foam::NUM_TWORLD_BATCH_SUPPORT), ab(cells*Foam::NUM_TWORLD_BATCH_SUPPORT);
+            Buffer sc(states.size()), rc(states.size());
+            Buffer ac(cells*Foam::NUM_TWORLD_BATCH_SUPPORT), ion(cells);
+            sc.upload(states);
             c.upload(constants); cc.upload(cellConstants); sa.upload(states); sb.upload(states);
             Foam::StimulusProtocolPOD stimulus{};
             stimulus.stimPeriodS1=1; stimulus.nStim1=1;
@@ -130,6 +135,9 @@ int main()
                     cells,sa.data,ra.data,aa.data,0,solveVm,stimulus);
                 Foam::launchTWorldEulerRhsKernel(step*dt,c.data,cc.data,heterogeneous,
                     cells,sb.data,rb.data,ab.data,0,solveVm,stimulus);
+                Foam::launchTWorldFusedEulerKernel(step*dt,dt,c.data,cc.data,heterogeneous,
+                    cells,sc.data,rc.data,ac.data,ion.data,true,solveVm,stimulus);
+                compare(ra,rc); compare(ab,ac);
                 maxRate=std::max(maxRate,compare(ra,rb));
                 auto supportA=aa.download(), supportB=ab.download();
                 for(int cell=0;cell<cells;++cell)
@@ -166,6 +174,7 @@ int main()
                         throw std::runtime_error("Euler RHS wrote unused gate support");
                 Foam::launchTWorldEulerStepKernel(sa.data,ra.data,dt,cells,NUM_STATES,solveVm,v);
                 Foam::launchTWorldEulerStepKernel(sb.data,rb.data,dt,cells,NUM_STATES,solveVm,v);
+                maxState=std::max(maxState,compare(sa,sc));
                 maxState=std::max(maxState,compare(sa,sb));
                 const auto gpuStates=sb.download();
                 for(int cell=0;cell<cells;++cell)
@@ -177,13 +186,20 @@ int main()
                         throw std::runtime_error("scalar/GPU state parity failed");
                     maxScalarState=std::max(maxScalarState,error);
                 }
-                if(step==49) { sa.upload(sa.download()); sb.upload(sb.download()); }
+                if(step==49) { sa.upload(sa.download()); sb.upload(sb.download()); sc.upload(sc.download()); }
             }
             // Final RHS retains all support for output and other consumers.
             Foam::launchTWorldBatchKernel(100*dt,c.data,cc.data,heterogeneous,
                 cells,sa.data,ra.data,aa.data,0,solveVm,stimulus);
             Foam::launchTWorldBatchKernel(100*dt,c.data,cc.data,heterogeneous,
                 cells,sb.data,rb.data,ab.data,0,solveVm,stimulus);
+            Foam::launchTWorldFusedEulerKernel(100*dt,0,c.data,cc.data,heterogeneous,
+                cells,sc.data,rc.data,ac.data,ion.data,false,solveVm,stimulus);
+            compare(ra,rc); compare(aa,ac); compare(sa,sc);
+            const auto finalSupport=aa.download(), finalIon=ion.download();
+            for(int cell=0;cell<cells;++cell)
+                if(finalIon[cell]!=finalSupport[Foam::TWORLD_BATCH_SUPPORT_Iion_cm*cells+cell])
+                    throw std::runtime_error("fused final current parity failed");
             compare(ra,rb); compare(aa,ab);
             std::cout<<"heterogeneous="<<heterogeneous<<" solveVm="<<solveVm
                 <<" maxState="<<maxState<<" maxRate="<<maxRate<<" maxCurrent="<<maxCurrent<<" maxScalarState="<<maxScalarState<<'\n';

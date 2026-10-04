@@ -156,6 +156,12 @@ namespace Foam
         StimulusProtocolPOD stimulus
     );
 
+    void launchTWorldFusedEulerKernel
+    (
+        double, double, const double*, const double*, bool, int,
+        double*, double*, double*, double*, bool, bool, StimulusProtocolPOD
+    );
+
     void launchTWorldEulerStepKernel
     (
         double* d_STATES,
@@ -506,31 +512,26 @@ void Foam::TWorldcompactBatched::solveOnDevice
                 static_cast<std::size_t>(N)
             );
         }
-        (useEulerIntegrator()
-            ? launchTWorldEulerRhsKernel : launchTWorldBatchKernel)
-        (
-            tSub,
-            cuda_.d_constants,
-            cuda_.d_cellConstants,
-            hasHeterogeneousConstants(),
-            static_cast<int>(N),
-            cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-            tFlag, solveVm, stimulusPOD_
-        );
         if (useEulerIntegrator())
         {
-            launchTWorldEulerStepKernel
+            launchTWorldFusedEulerKernel
             (
-                cuda_.d_states, cuda_.d_rates,
-                static_cast<double>(dtSubstep),
-                static_cast<int>(N),
-                static_cast<int>(NUM_STATES),
-                solveVm,
-                static_cast<int>(v)
+                tSub, static_cast<double>(dtSubstep),
+                cuda_.d_constants, cuda_.d_cellConstants,
+                hasHeterogeneousConstants(), static_cast<int>(N),
+                cuda_.d_states, cuda_.d_rates, cuda_.d_support, cuda_.d_Im,
+                true, solveVm, stimulusPOD_
             );
         }
         else
         {
+            launchTWorldBatchKernel
+            (
+                tSub, cuda_.d_constants, cuda_.d_cellConstants,
+                hasHeterogeneousConstants(), static_cast<int>(N),
+                cuda_.d_states, cuda_.d_rates, cuda_.d_support,
+                tFlag, solveVm, stimulusPOD_
+            );
             launchTWorldRushLarsenStepKernel
             (
                 cuda_.d_states, cuda_.d_rates, cuda_.d_support,
@@ -553,22 +554,35 @@ void Foam::TWorldcompactBatched::solveOnDevice
             static_cast<std::size_t>(N)
         );
     }
-    launchTWorldBatchKernel
-    (
-        tStart + dtModel,
-        cuda_.d_constants,
-        cuda_.d_cellConstants,
-        hasHeterogeneousConstants(),
-        static_cast<int>(N),
-        cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-        tFlag, solveVm, stimulusPOD_
-    );
-    launchTWorldScaleIonKernel
-    (
-        cuda_.d_support, cuda_.d_Im, 1.0,
-        static_cast<int>(N),
-        static_cast<int>(TWORLD_BATCH_SUPPORT_Iion_cm)
-    );
+    if (useEulerIntegrator())
+    {
+        launchTWorldFusedEulerKernel
+        (
+            tStart + dtModel, 0.0, cuda_.d_constants, cuda_.d_cellConstants,
+            hasHeterogeneousConstants(), static_cast<int>(N),
+            cuda_.d_states, cuda_.d_rates, cuda_.d_support, cuda_.d_Im,
+            false, solveVm, stimulusPOD_
+        );
+    }
+    else
+    {
+        launchTWorldBatchKernel
+        (
+            tStart + dtModel,
+            cuda_.d_constants,
+            cuda_.d_cellConstants,
+            hasHeterogeneousConstants(),
+            static_cast<int>(N),
+            cuda_.d_states, cuda_.d_rates, cuda_.d_support,
+            tFlag, solveVm, stimulusPOD_
+        );
+        launchTWorldScaleIonKernel
+        (
+            cuda_.d_support, cuda_.d_Im, 1.0,
+            static_cast<int>(N),
+            static_cast<int>(TWORLD_BATCH_SUPPORT_Iion_cm)
+        );
+    }
     cuda_.downloadIm(Im.data(), static_cast<std::size_t>(N));
     cuda_.deviceDirty = true;
     setIOEvaluationModelTime(tStart + dtModel);

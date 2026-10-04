@@ -71,3 +71,9 @@ differences. It is appropriate for scalar-versus-batched or
 host-batched-versus-CUDA comparisons. A moving wavefront can make direct
 voltage error large for a small activation-time shift, so interpret the field
 metrics together.
+
+TWorld Euler now fuses RHS/state advancement and final RHS/current output.
+See [the measured results](../../../TWORLD_GPU_EULER_FUSION.md) for numerical
+validation and mesh-specific timing limitations. The MPI trace checker detects
+fusion capability from the loaded library rather than assuming all historical
+builds use the same launch count.
