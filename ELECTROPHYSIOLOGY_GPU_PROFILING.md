@@ -5,6 +5,12 @@ corrections and optional iterative coupling work. This preparation continues
 on `GPU-electrophysiology-characterization`. Electrophysiology is the current
 scope; electromechanics follows after measuring and improving this path.
 
+The current implementation focus, selected on 2026-10-04, is Euler with
+Godunov coupling. SBDF2 measurements below remain diagnostic evidence for
+later work; they are not the immediate optimization target. Independent
+framework/linear-solver options are recorded in
+`OPENFOAM_GPU_OPTIONS_REVIEW.md`.
+
 ## What is measured
 
 `tutorials/electrophysiologyProtocols/ionicModelGPUBackendParity/setup/benchmark_gpu.py`
@@ -106,13 +112,13 @@ short runs.
 
 Proceed in this order:
 
-1. Collect uncontended, sufficiently long Godunov and SBDF2 baselines; compare
-   ionic, refresh and diffusion phases plus device kernel/transfer costs.
-2. Select the measured bottleneck: device current refresh for SBDF2,
-   constants residency, kernel launches/RHS throughput, or CPU PDE cost.
+1. Collect matched Euler/Godunov baselines and compare ionic advance,
+   diffusion and device kernel/transfer costs.
+2. Optimize constants residency, kernel launches/RHS throughput, and
+   information exchange before selecting a GPU PDE route.
    Preserve restart, output and heterogeneous-parameter ownership semantics.
-3. Re-run matched backend checks and longer activation/waveform validation
-   after each numerical or device-path change; broaden to TWorld and Gaur.
+3. Re-run matched backend and execution parity checks after each device-path
+   change; broaden to TWorld and Gaur. Higher-order integration is later work.
 4. Measure MPI CPU-diffusion scaling against one shared GPU before selecting
    a multi-rank strategy. The older campaign showed that more ranks could
    reduce PDE cost while increasing ionic time through GPU contention.

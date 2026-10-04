@@ -51,7 +51,7 @@ this agrees with the code path audit. The Godunov trace contains 600 RHS,
 93.7% of kernel time (0.738 seconds). CUDA initialization is included in
 ionic advance; blocking CUDA API time must not be added to kernel time.
 
-Next, obtain longer uncontended baselines and prioritize SBDF2 device current
-refresh/ownership, followed by measured constants-transfer or kernel costs.
-CPU diffusion remains a substantial whole-solver limit. See
+The subsequent implementation scope was set to Euler/Godunov efficiency;
+the SBDF2 refresh findings are retained for later work. CPU diffusion remains
+a substantial whole-solver limit. See
 `ELECTROPHYSIOLOGY_GPU_PROFILING.md` for the workflow and staged validation.
