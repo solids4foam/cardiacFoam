@@ -587,6 +587,21 @@ public:
         scalar t2,
         scalar step
     ) const;
+
+    // Trial advances must restore both ODE state and model-specific history.
+    virtual bool supportsCouplingIterations() const { return false; }
+
+    virtual void checkpointCouplingState()
+    {
+        FatalErrorInFunction << type() << " does not support coupling rollback."
+            << exit(FatalError);
+    }
+
+    virtual void restoreCouplingState()
+    {
+        FatalErrorInFunction << type() << " does not support coupling rollback."
+            << exit(FatalError);
+    }
 };
 
 } // End namespace Foam

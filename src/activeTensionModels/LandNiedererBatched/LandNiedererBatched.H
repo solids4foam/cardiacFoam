@@ -49,6 +49,7 @@ class LandNiedererBatched
     //- Fibre stretch-rate cap [1/s], as in LandNiedererTWorld
     scalar maxLambdaRate_;
     mutable scalarField restartTa_;
+    scalarField couplingPrevLambda_;
 
     void updateDerivedConstants();
 
@@ -120,6 +121,10 @@ public:
     LandNiedererBatched(const dictionary& dict, const label num);
 
     virtual ~LandNiedererBatched() = default;
+
+    virtual bool supportsCouplingIterations() const override { return true; }
+    virtual void checkpointCouplingState() override;
+    virtual void restoreCouplingState() override;
 
     virtual void preconditionToRestingState(const scalarField& restingCai) override;
 

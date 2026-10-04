@@ -2,6 +2,12 @@
 
 ## Scope and target
 
+The latest local Land-2017 work is in `LAND_COUPLING_PARITY_FIX.md`.
+Optional new-time coupling now passes the strict 30 ms host/CUDA gate with
+and without the stretch-rate cap, including an uncapped 5 us timestep and
+ten ODE substeps. The single-pass coupling retains the earlier limitation; the
+separate solids4foam total-Lagrangian spring-bar issue remains user-owned.
+
 The target is the CUDA execution path for the batched ionic and active-tension
 models in `cardiacFoam`.  The tissue PDE remains CPU-resident; a successful
 result must not be described as a full-PDE GPU port.
@@ -102,4 +108,8 @@ repository directories are not modified.
 | 2026-10-01 | Added and tested an opt-in Land-2017 stretch-rate cap. | `maxLambdaRate` defaults to unlimited. At 20 s^-1, scalar, host-batched, and confirmed CUDA runs all complete the 20 ms spring slab that fails uncapped. The CUDA/host-batched coupled tension difference is at most 9.62 Pa (0.90% of sampled peak), so it is a stabilization candidate, not yet a default or physiological acceptance. |
 | 2026-10-01 | Completed the full scalar capped-Land spring twitch. | Six ranks completed 250 ms in 430 s with convergence at every step. Five active-tension probes peak at 14.70--15.68 kPa between 83.0 and 123.2 ms; this rules out a gross tension-scale error but does not replace isometric Land-reference validation. |
 | 2026-10-02 | Re-ran the uncapped scalar Land tolerance sensitivity from clean tutorial inputs. | With `rTol 0.005`, fresh mesh/decomposition, and the original 10 us step, `cardiacFoam` reached 18.1 ms then hit the 1,000-iteration solid-solver limit. This confirms tolerance refinement alone does not resolve the coupled Land case. See `LAND_TOLERANCE_FAILURE_REPORT.md`; full logs remain in `/tmp/cardiac-spring-active-Land-scalar-rTol005-clean-20261002`. |
-| 2026-10-02 | Defaulted the Land-2017 stretch-rate cap to 20 s^-1. | The uncapped failure reproduces on a second machine and solids4foam version, fails earlier at 5 us, and is an explicit stretch-rate feedback; capped and uncapped runs agree until the instability. `LandNiederer` and `LandNiedererBatched` now default to `maxLambdaRate 20` (TWorld parity) and complete the 30 ms spring slab without the entry; `maxLambdaRate GREAT` restores the uncapped model. See `LAND_TOLERANCE_FAILURE_REPORT.md`. |
+| 2026-10-02 | Defaulted the Land-2017 stretch-rate cap to 20 s^-1. | The uncapped failure reproduces on a second machine and solids4foam version, fails earlier at 5 us, and is an explicit stretch-rate feedback; capped and uncapped runs agree until the instability. `LandNiederer` and `LandNiedererBatched` now default to `maxLambdaRate 20` (TWorld parity) and complete the 30 ms spring slab without the entry; `maxLambdaRate 1e15` restores the uncapped model. See `LAND_TOLERANCE_FAILURE_REPORT.md`. |
+| 2026-10-03 | Rebuilt and validated against solids4foam PR #528 at `753e9ebc`. | Scalar Land, host/CUDA Land at one and ten substeps, and host/CUDA TWorld all complete 30 ms with the default cap. TWorld passes strict coupled parity; Land still fails that gate. The PR's total-Lagrangian spring-bar regression also fails locally. See `PR528_LOCAL_VALIDATION.md`. |
+| 2026-10-03 | Corrected persistent CUDA stretch-rate units in both Land models. | Converting the persistent input during every RHS evaluation compounded the conversion across substeps and corrupted final exported rates. Conversion now occurs once when preparing inputs; both repeated-RHS GPU regressions pass. |
+| 2026-10-03 | Combined TWorld's three input uploads into one. | The optimized 30 ms CUDA run has byte-identical tension and restart state versus the previous CUDA path. A single matched 500-update event profile records 15.7% less H2D time, without establishing whole-solver speedup. Land-2017's strict coupled parity remains a separate blocker. |
+| 2026-10-03 | Added optional new-time Land-2017 tension/mechanics coupling with rollback and refreshed stress solves. | Capped, effectively uncapped, 5 us and ten-substep host/CUDA slabs complete 30 ms with maximum tension disagreement 3.51e-10 Pa and unchanged acceptance limits. State/stretch-history disagreement is below 3.56e-14; scalar rollback, device rollback, a prepared CUDA restart and the unchanged single-pass TWorld regression pass. See `LAND_COUPLING_PARITY_FIX.md` for required settings. |

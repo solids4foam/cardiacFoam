@@ -443,25 +443,22 @@ void Foam::LandNiedererTWorldBatched::prepareCUDAInputs
     {
         algebraic(cellI, AV_Cai) = driveSignals[cellI];
         algebraic(cellI, AV_lambda) = lambda[cellI];
-        algebraic(cellI, AV_lambda_rate) = lambdaRate_[cellI];
+        algebraic(cellI, AV_lambda_rate) = lambdaRate_[cellI] * 1.0e-3;
     }
 }
 
 
 void Foam::LandNiedererTWorldBatched::uploadCUDAInputs() const
 {
-    cuda_.uploadAlgebraicRow
+    static_assert
     (
-        core_.algebraicsSoAData() + std::size_t(AV_Cai)*nCells_, AV_Cai, nCells_
+        AV_lambda == AV_Cai + 1 && AV_lambda_rate == AV_Cai + 2,
+        "CUDA drive inputs must occupy consecutive algebraic rows"
     );
-    cuda_.uploadAlgebraicRow
+    cuda_.uploadAlgebraicRows
     (
-        core_.algebraicsSoAData() + std::size_t(AV_lambda)*nCells_, AV_lambda, nCells_
-    );
-    cuda_.uploadAlgebraicRow
-    (
-        core_.algebraicsSoAData() + std::size_t(AV_lambda_rate)*nCells_,
-        AV_lambda_rate, nCells_
+        core_.algebraicsSoAData() + std::size_t(AV_Cai)*nCells_,
+        AV_Cai, 3, nCells_
     );
 }
 

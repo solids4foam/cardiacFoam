@@ -55,6 +55,7 @@ class batchedActiveTensionCoreCUDA
 {
 public:
     double* d_states = nullptr;
+    double* d_checkpointStates = nullptr;
     double* d_rates = nullptr;
     double* d_algebraics = nullptr;
     double* d_constants = nullptr;
@@ -70,6 +71,31 @@ public:
     ~batchedActiveTensionCoreCUDA()
     {
         free();
+    }
+
+    void checkpointStates(const std::size_t count)
+    {
+        if (!d_checkpointStates)
+        {
+            CARDIAC_ACTIVE_TENSION_CUDA_CHECK
+            (
+                cudaMalloc(&d_checkpointStates, sizeof(double)*count)
+            );
+        }
+        CARDIAC_ACTIVE_TENSION_CUDA_CHECK
+        (
+            cudaMemcpy(d_checkpointStates, d_states, sizeof(double)*count,
+                       cudaMemcpyDeviceToDevice)
+        );
+    }
+
+    void restoreStates(const std::size_t count)
+    {
+        CARDIAC_ACTIVE_TENSION_CUDA_CHECK
+        (
+            cudaMemcpy(d_states, d_checkpointStates, sizeof(double)*count,
+                       cudaMemcpyDeviceToDevice)
+        );
     }
 
     void allocate
@@ -162,13 +188,24 @@ public:
         const std::size_t nCells
     )
     {
+        uploadAlgebraicRows(host, algebraicI, 1, nCells);
+    }
+
+    void uploadAlgebraicRows
+    (
+        const double* host,
+        const std::size_t firstAlgebraic,
+        const std::size_t nRows,
+        const std::size_t nCells
+    )
+    {
         CARDIAC_ACTIVE_TENSION_CUDA_CHECK
         (
             cudaMemcpy
             (
-                d_algebraics + algebraicI*nCells,
+                d_algebraics + firstAlgebraic*nCells,
                 host,
-                sizeof(double)*nCells,
+                sizeof(double)*nCells*nRows,
                 cudaMemcpyHostToDevice
             )
         );
@@ -244,11 +281,13 @@ public:
     void free()
     {
         if (d_states) cudaFree(d_states);
+        if (d_checkpointStates) cudaFree(d_checkpointStates);
         if (d_rates) cudaFree(d_rates);
         if (d_algebraics) cudaFree(d_algebraics);
         if (d_constants) cudaFree(d_constants);
         if (d_driveSignals) cudaFree(d_driveSignals);
         d_states = d_rates = d_algebraics = d_constants = d_driveSignals = nullptr;
+        d_checkpointStates = nullptr;
         allocated = false;
         constantsUploaded = false;
         stateResident = false;

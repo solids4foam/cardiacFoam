@@ -20,6 +20,8 @@ License
 #include "sequentialElectroMechanical.H"
 #include "addToRunTimeSelectionTable.H"
 #include "fvcGrad.H"
+#include "scalarMatrices.H"
+#include <cmath>
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -75,8 +77,50 @@ sequentialElectroMechanical::sequentialElectroMechanical
         )
     ),
     verificationModelPtr_(),
-    activeTensionRequirements_(activeTensionModel_->requirements())
+    activeTensionRequirements_(activeTensionModel_->requirements()),
+    maxActiveTensionCorrectors_
+    (
+        electroMechanicalProperties().lookupOrDefault<label>("maxActiveTensionCorrectors", 1)
+    ),
+    activeTensionCouplingTolerance_
+    (
+        electroMechanicalProperties().lookupOrDefault<scalar>("activeTensionCouplingTolerance", 1e-10)
+    ),
+    activeTensionCouplingRelaxation_
+    (
+        electroMechanicalProperties().lookupOrDefault<scalar>("activeTensionCouplingRelaxation", 0.5)
+    ),
+    activeTensionCouplingAitken_
+    (
+        electroMechanicalProperties().lookupOrDefault<Switch>("activeTensionCouplingAitken", true)
+    ),
+    activeTensionCouplingAndersonDepth_
+    (
+        electroMechanicalProperties().lookupOrDefault<label>("activeTensionCouplingAndersonDepth", 0)
+    )
 {
+    if
+    (
+        maxActiveTensionCorrectors_ < 1
+     || activeTensionCouplingAndersonDepth_ < 0
+     || activeTensionCouplingAndersonDepth_ > 20
+     || !std::isfinite(activeTensionCouplingTolerance_)
+     || activeTensionCouplingTolerance_ <= 0
+     || !std::isfinite(activeTensionCouplingRelaxation_)
+     || activeTensionCouplingRelaxation_ <= 0
+     || activeTensionCouplingRelaxation_ > 1
+    )
+    {
+        FatalIOErrorInFunction(electroMechanicalProperties())
+            << "Invalid active-tension coupling controls (Anderson depth must be 0..20)."
+            << exit(FatalIOError);
+    }
+    if (maxActiveTensionCorrectors_ > 1 && !activeTensionModel_->supportsCouplingIterations())
+    {
+        FatalIOErrorInFunction(electroMechanicalProperties())
+            << activeTensionModel_->type() << " cannot restore trial coupling states."
+            << exit(FatalIOError);
+    }
     const ElectromechanicalSignalProvider* prov = electro().provider();
 
     if (prov)
@@ -455,16 +499,130 @@ bool sequentialElectroMechanical::evolve()
 
     scalarField& TaI = Ta_.primitiveFieldRef();
 
-    activeTensionModel_->calculateTension(t, dt, lambdaField_, TaI);
+    const bool iterateTension = maxActiveTensionCorrectors_ > 1;
+    scalarField trialLambda(lambdaField_);
+    if (iterateTension) activeTensionModel_->checkpointCouplingState();
 
-    if (TaScale_ != 1.0)  // skip no-op multiply; 1.0 is exactly representable
+    bool couplingConverged = !iterateTension;
+    scalar couplingError = GREAT;
+    scalar relaxation = activeTensionCouplingRelaxation_;
+    scalarField previousResidual;
+    scalarField previousTrial;
+    List<scalarField> deltaTrial(activeTensionCouplingAndersonDepth_);
+    List<scalarField> deltaResidual(activeTensionCouplingAndersonDepth_);
+    label historySize = 0;
+    for (label corrector = 0; corrector < maxActiveTensionCorrectors_; ++corrector)
     {
-        TaI *= TaScale_;
+        if (iterateTension)
+        {
+            activeTensionModel_->restoreCouplingState();
+            lambdaField_ = trialLambda;
+        }
+        activeTensionModel_->calculateTension(t, dt, lambdaField_, TaI);
+        if (TaScale_ != 1.0) TaI *= TaScale_;
+        Ta_.correctBoundaryConditions();
+        solid().evolve();
+
+        // The segregated solid solver assembles its first residual from
+        // cached stress and refreshes stress after the displacement solve.
+        // That first solve can exit on the old load's small residual.
+        // Re-enter with refreshed stress before evaluating the coupling map.
+        if (iterateTension) solid().evolve();
+
+        if (!iterateTension) break;
+        updateLambda();
+        const scalarField residual(lambdaField_ - trialLambda);
+        couplingError = gMax(mag(residual));
+        if (std::isfinite(couplingError) && couplingError <= activeTensionCouplingTolerance_)
+        {
+            Info<< "Active-tension coupling converged in " << corrector + 1
+                << " correctors; stretch residual = " << couplingError
+                << "; relaxation = " << relaxation << nl;
+            couplingConverged = true;
+            break;
+        }
+        if (activeTensionCouplingAndersonDepth_ > 0)
+        {
+            if (corrector > 0)
+            {
+                if (historySize == activeTensionCouplingAndersonDepth_)
+                {
+                    for (label i = 1; i < historySize; ++i)
+                    {
+                        deltaTrial[i-1] = deltaTrial[i];
+                        deltaResidual[i-1] = deltaResidual[i];
+                    }
+                    --historySize;
+                }
+                deltaTrial[historySize] = trialLambda - previousTrial;
+                deltaResidual[historySize] = residual - previousResidual;
+                ++historySize;
+            }
+            previousTrial = trialLambda;
+            scalarField correction(relaxation*residual);
+            if (historySize > 0)
+            {
+                scalarSquareMatrix gram(historySize, Zero);
+                scalarField weights(historySize, Zero);
+                scalar diagonalScale = 0;
+                for (label i = 0; i < historySize; ++i)
+                {
+                    weights[i] = gSum(deltaResidual[i]*residual);
+                    for (label j = 0; j <= i; ++j)
+                    {
+                        gram(i,j) = gram(j,i) = gSum(deltaResidual[i]*deltaResidual[j]);
+                    }
+                    diagonalScale = max(diagonalScale, gram(i,i));
+                }
+                if (diagonalScale > VSMALL)
+                {
+                    // Regularize nearly dependent history vectors before the
+                    // small, globally identical normal-equation solve.
+                    for (label i = 0; i < historySize; ++i)
+                    {
+                        gram(i,i) += 1e-12*diagonalScale;
+                    }
+                    LUsolve(gram, weights);
+                    for (label i = 0; i < historySize; ++i)
+                    {
+                        correction -= weights[i]
+                            *(deltaTrial[i] + relaxation*deltaResidual[i]);
+                    }
+                }
+            }
+            trialLambda += correction;
+        }
+        else
+        {
+            if (activeTensionCouplingAitken_ && corrector > 0)
+            {
+                const scalarField difference(residual - previousResidual);
+                const scalar denominator = gSum(sqr(difference));
+                if (denominator > VSMALL)
+                {
+                    const scalar candidate =
+                        -relaxation*gSum(previousResidual*difference)/denominator;
+                    if (std::isfinite(candidate))
+                    {
+                        // Stretch-rate feedback can require substantially more
+                        // damping than ordinary displacement coupling.
+                        relaxation = max(scalar(1e-4), min(scalar(1), candidate));
+                    }
+                }
+            }
+            trialLambda += relaxation*residual;
+        }
+        previousResidual = residual;
     }
-
-    Ta_.correctBoundaryConditions();
-
-    solid().evolve();
+    if (!couplingConverged)
+    {
+        FatalErrorInFunction
+            << "Active-tension coupling did not converge at t=" << t
+            << " after " << maxActiveTensionCorrectors_
+            << " correctors; stretch residual = " << couplingError
+            << "; relaxation = " << relaxation
+            << exit(FatalError);
+    }
     solid().updateTotalFields();
 
     if

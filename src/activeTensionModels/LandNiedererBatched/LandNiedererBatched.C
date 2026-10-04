@@ -284,6 +284,18 @@ void LandNiedererBatched::calculateTension
     batchedActiveTensionModel::calculateTension(t, dt, lambda, Ta);
 }
 
+void LandNiedererBatched::checkpointCouplingState()
+{
+    checkpointBatchedCouplingState();
+    couplingPrevLambda_ = prevLambda_;
+}
+
+void LandNiedererBatched::restoreCouplingState()
+{
+    restoreBatchedCouplingState();
+    prevLambda_ = couplingPrevLambda_;
+}
+
 
 void LandNiedererBatched::evaluateHotPathStateForCell
 (
@@ -322,8 +334,8 @@ void LandNiedererBatched::prepareCUDAInputs
     {
         algebraic(cellI, AV_Cai) = driveSignals[cellI];
         algebraic(cellI, AV_lambda) = lambda[cellI];
-        // The device wrapper converts this physical s^-1 input to ms^-1.
-        algebraic(cellI, AV_lambda_rate) = lambdaRate_[cellI];
+        // Keep persistent CUDA inputs in model units for every RHS evaluation.
+        algebraic(cellI, AV_lambda_rate) = lambdaRate_[cellI] * 1.0e-3;
     }
 }
 

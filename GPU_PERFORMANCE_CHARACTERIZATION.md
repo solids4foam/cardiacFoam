@@ -1,5 +1,13 @@
 # GPU performance characterization
 
+The 2026-10-03 follow-up in `PR528_LOCAL_VALIDATION.md` validates the new
+solids4foam spring boundary, corrects persistent CUDA stretch-rate units,
+and combines TWorld's three input uploads into one. Its 30 ms CUDA output
+and restart state are unchanged by that optimization; a single matched
+500-update profile measures 15.7% lower H2D time. This component result
+does not establish a whole-solver speedup. The measurements below describe
+the earlier implementation.
+
 ## Scope and environment
 
 This is a measured characterization of CUDA active tension, not a claim that

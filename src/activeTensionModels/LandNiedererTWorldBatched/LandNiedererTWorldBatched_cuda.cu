@@ -73,9 +73,6 @@ namespace
             localAlgebraics[i] = ALGEBRAIC[i * N + cellI];
         }
 
-        // Convert lambda_rate from s^-1 to ms^-1 for the biophysics core
-        localAlgebraics[AV_lambda_rate] *= 1e-3;
-
         // Compute using the standard biophysics core
         LandNiedererTWorld2025computeVariables
         (

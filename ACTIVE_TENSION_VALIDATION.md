@@ -1,5 +1,12 @@
 # Active-tension CUDA validation
 
+The latest Land-2017 correction is in `LAND_COUPLING_PARITY_FIX.md`.
+Optional new-time tension/mechanics iterations with state rollback and a
+refreshed mechanical stress solve pass the 30 ms strict host/CUDA parity gate,
+both capped and effectively uncapped. The ordinary single-pass Land coupling
+still has the previously recorded parity limitation. Earlier PR #528 results
+and the persistent CUDA stretch-rate correction are in `PR528_LOCAL_VALIDATION.md`.
+
 ## Scope
 
 These results cover the three active-tension families that have scalar,
@@ -73,16 +80,17 @@ host and CUDA wall times were 153.98 s and 144.38 s, respectively. Restart
 state roundoff at 10 and 20 ms has maximum absolute error 7.11e-15 (RMS
 6.22e-16 and 7.79e-16), so it also passes the sustained backend-parity gate.
 
-`LandNiederer` does **not** yet pass this particular long spring-supported
-slab. It is not a CUDA or batched regression: the scalar model stopped at
+The original uncapped, single-pass `LandNiederer` runs did not pass this long
+spring-supported slab. It is not a CUDA or batched regression: the scalar model stopped at
 18.12 ms and host-batched at 18.07 ms when the nonlinear solid solver reached
 its 1,000-corrector limit. A deliberately relaxed solid relative residual
 criterion (`rTol` 0.15 instead of 0.02) still stopped at 18.09 ms, and a
 scalar temporal-refinement run (`deltaT=5 us`, original solid tolerances)
 stopped at 17.535 ms. These tests rule out a near-threshold convergence setting
-and a simple 10-us time-step artifact. This is an unresolved Land-2017/
-mechanical-law coupling issue; the 20-step result above remains only its short
-parity gate.
+and a simple 10-us time-step artifact. These original runs isolate a Land-2017/
+mechanical-law coupling issue; their 20-step result remains only a short
+parity gate. The later optional new-time coupling validation at the top of
+this report addresses that failure.
 
 At the failed interval the Land probe tension is about 1.0--1.1 kPa, not an
 obvious kPa/Pa scale explosion. The model declares `Tref=120 kPa` and its

@@ -28,6 +28,7 @@ Author
 
 #include "batchedActiveTensionModel.H"
 #include "restartStateIO.H"
+#include <algorithm>
 #ifdef HAS_CUDA
 #include "Pstream.H"
 #include <chrono>
@@ -35,6 +36,51 @@ Author
 
 namespace Foam
 {
+
+void batchedActiveTensionModel::checkpointBatchedCouplingState()
+{
+    couplingCheckpointOnDevice_ = false;
+#ifdef HAS_CUDA
+    if (cudaEnabled_ && cuda_.stateResident)
+    {
+        cuda_.checkpointStates(std::size_t(nCells_)*nStates_);
+        couplingCheckpointOnDevice_ = true;
+    }
+    else
+#endif
+    {
+        couplingState_.setSize(nCells_*nStates_);
+        std::copy(core_.statesSoAData(), core_.statesSoAData() + couplingState_.size(),
+                  couplingState_.begin());
+    }
+    couplingCheckpointValid_ = true;
+}
+
+void batchedActiveTensionModel::restoreBatchedCouplingState()
+{
+    if (!couplingCheckpointValid_)
+    {
+        FatalErrorInFunction << "No active-tension coupling checkpoint."
+            << exit(FatalError);
+    }
+#ifdef HAS_CUDA
+    if (couplingCheckpointOnDevice_)
+    {
+        cuda_.restoreStates(std::size_t(nCells_)*nStates_);
+        cudaHostStateStale_ = true;
+    }
+    else
+#endif
+    {
+        std::copy(couplingState_.begin(), couplingState_.end(), core_.statesSoAData());
+        core_.clearTransientSolveData(persistAlgebraics_);
+#ifdef HAS_CUDA
+        cuda_.stateResident = false;
+        cudaHostStateStale_ = false;
+#endif
+    }
+    ioSynchronized_ = false;
+}
 
 batchedActiveTensionModel::batchedActiveTensionModel
 (

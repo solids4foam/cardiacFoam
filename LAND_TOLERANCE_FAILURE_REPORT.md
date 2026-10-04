@@ -1,5 +1,10 @@
 # Land spring case: tolerance check
 
+The subsequent optional new-time coupling correction completes the uncapped
+30 ms case at both 10 and 5 us, with strict host/CUDA agreement. See
+`LAND_COUPLING_PARITY_FIX.md` for configuration and validation. The failures
+below describe the original single-pass coupling and its tolerance sensitivity.
+
 ## Question
 
 Does tightening the solid nonlinear tolerance allow the uncapped scalar
@@ -93,7 +98,7 @@ tension and the solid within each step.
 
 `maxLambdaRate` now defaults to 20 s^-1 in `LandNiederer` and
 `LandNiedererBatched`, matching the fixed safeguard of `LandNiedererTWorld`
-and `LandNiedererTWorldBatched`. Set `maxLambdaRate GREAT` to run the uncapped
+and `LandNiedererTWorldBatched`. Set `maxLambdaRate 1e15` to run the uncapped
 model.
 
 - The cap does not change the solution before the instability: up to 17.5 ms

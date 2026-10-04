@@ -13,6 +13,11 @@ Cell-level models of the mechanical response: the same kind of model as the ioni
 
 Each model reads its one signal through `ElectromechanicalSignalProvider` in [couplingModels](../couplingModels/README.md). The batched versions run on the CPU, with an optional CUDA path.
 
+Scalar and batched Land-2017 also support checkpoint/restore for iterative
+new-time tension/mechanics coupling. CUDA rollback keeps the checkpoint on
+the device. Configuration and coupled parity validation are described in
+[LAND_COUPLING_PARITY_FIX.md](../../LAND_COUPLING_PARITY_FIX.md).
+
 `batchedUseCUDA` defaults to `true` when a CUDA-enabled build sees a device;
 set it to `false` to force the host-batched path for parity checks.
 `batchedSubsteps` controls explicit-Euler substeps in model time. Land-based
@@ -22,7 +27,7 @@ batched models precondition at the coupled resting calcium; use the positive
 in s^-1. It defaults to `20`, the same ±20 s^-1 safeguard the TWorld models
 apply: the rate is computed explicitly from the previous step, and without the
 cap the coupled solve can become unstable (see
-`LAND_TOLERANCE_FAILURE_REPORT.md`). Set `maxLambdaRate GREAT` for the uncapped
+`LAND_TOLERANCE_FAILURE_REPORT.md`). Set `maxLambdaRate 1e15` for the uncapped
 model.
 After the first CUDA update, batched state/rate/algebraic arrays remain on the
 device; each coupled update transfers only its current inputs and `Ta`.

@@ -61,6 +61,8 @@ class LandNiederer
 
     mutable scalarField CONSTANTS_;
     scalarField prevLambda_;
+    List<scalarField> couplingStates_;
+    scalarField couplingPrevLambda_;
     //- Fibre stretch-rate cap [1/s], as in LandNiedererTWorld
     scalar maxLambdaRate_;
 
@@ -143,6 +145,10 @@ public:
     LandNiederer(const dictionary& dict, const label nIntegrationPoints);
 
     virtual ~LandNiederer() = default;
+
+    virtual bool supportsCouplingIterations() const override { return true; }
+    virtual void checkpointCouplingState() override;
+    virtual void restoreCouplingState() override;
 
     virtual bool supportsRestartState() const override
     {

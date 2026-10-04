@@ -1,0 +1,9 @@
+#!/bin/bash
+set -eo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+: "${WM_PROJECT_DIR:?Source OpenFOAM first}"
+: "${FOAM_USER_APPBIN:?Set the matching application directory}"
+wmake > log.build 2>&1
+"$FOAM_USER_APPBIN/landPrescribedParity" | tee log.parity
+# A CUDA-enabled dictionary alone does not prove device execution.
+grep -q 'using CUDA device for active-tension ODE updates' log.parity

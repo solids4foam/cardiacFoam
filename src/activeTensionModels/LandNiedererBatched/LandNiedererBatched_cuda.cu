@@ -68,9 +68,6 @@ __global__ void landNiedererBatchedKernel
         localAlgebraics[algebraicI] = algebraics[algebraicI * nCells + cellI];
     }
 
-    // Convert lambda rate from s^-1 to ms^-1.
-    localAlgebraics[AV_lambda_rate] *= 1.0e-3;
-
     LandNiederer2017computeVariables
     (
         0.0,

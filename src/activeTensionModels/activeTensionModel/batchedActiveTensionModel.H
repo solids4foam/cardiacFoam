@@ -71,6 +71,9 @@ protected:
 
         // Buffer to gather per-cell drive signals (Vm or Cai) before batch dispatch
         mutable scalarField driveSignals_;
+        scalarField couplingState_;
+        bool couplingCheckpointValid_ = false;
+        bool couplingCheckpointOnDevice_ = false;
 
 #ifdef HAS_CUDA
         // Device execution is optional at runtime: a CUDA-built library still
@@ -113,6 +116,9 @@ protected:
         void operator=(const batchedActiveTensionModel&) = delete;
 
 protected:
+
+        void checkpointBatchedCouplingState();
+        void restoreBatchedCouplingState();
 
         batchedActiveTensionModel
         (

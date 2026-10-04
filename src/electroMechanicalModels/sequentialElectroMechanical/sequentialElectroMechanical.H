@@ -81,6 +81,13 @@ class sequentialElectroMechanical
         //- Cached requirements declared by the active tension model at construction
         activeTensionModel::Requirements activeTensionRequirements_;
 
+        // Optional new-time tension/solid fixed-point iterations.
+        label maxActiveTensionCorrectors_;
+        scalar activeTensionCouplingTolerance_;
+        scalar activeTensionCouplingRelaxation_;
+        Switch activeTensionCouplingAitken_;
+        label activeTensionCouplingAndersonDepth_;
+
 
     // Private Member Functions
 
