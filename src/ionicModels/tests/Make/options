@@ -1,4 +1,5 @@
 EXE_INC = \
+    -DHAS_CUDA \
     -I$(PWD)/../lnInclude \
     -I$(PWD)/../../genericWriter/lnInclude \
     -I$(CUDA_HOME)/include

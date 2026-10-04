@@ -20,6 +20,9 @@ Only the device visibility changes: host runs set `CUDA_VISIBLE_DEVICES=-1`.
 The script requires the expected backend dispatch and a successful solver exit.
 The PDE remains on the CPU.
 
+Use `--ionic-model TWorldcompactBatched` or `--ionic-model GaurcompactBatched`
+for additional myocardial checks. TNNPcompactBatched remains the default.
+
 The two meshes refine the same 20 mm by 3 mm by 1 mm slab:
 
 | Name | Cells | Purpose |
@@ -102,11 +105,14 @@ the host after diffusion. That code path requests full ionic state/support
 from the device, then evaluates the per-cell RHS on the CPU. It can undo much
 of the benefit of device integration. Godunov avoids this refresh.
 
-The present TNNP CUDA update also uploads constants every tissue step,
-uploads Vm, launches an RHS and a state-update kernel per substep, computes
+The initially profiled TNNP CUDA update uploaded constants every tissue step,
+uploaded Vm, launched an RHS and a state-update kernel per substep, computed
 the final RHS, scales current and downloads current. SBDF2 additionally
 uploads Vm extrapolation inputs and launches extrapolation kernels. With
-five substeps, Godunov launches twelve kernels per tissue update. Initialization
+five substeps, that original Godunov path launched twelve kernels per tissue
+update. The Euler fusion in `EULER_GODUNOV_GPU_FUSION.md` reduced this to six.
+Uniform constant residency is described in `IONIC_GPU_CONSTANT_RESIDENCY.md`.
+Initialization
 must be separated from the repeated kernel/transfer cost when interpreting
 short runs.
 

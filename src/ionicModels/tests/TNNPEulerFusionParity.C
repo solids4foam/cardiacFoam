@@ -20,6 +20,7 @@ Description
 \*---------------------------------------------------------------------------*/
 
 #include "TNNP_2004Batch.H"
+#include "batchedIonicCoreCUDA.H"
 #include <cuda_runtime.h>
 #include <algorithm>
 #include <cmath>
@@ -88,6 +89,36 @@ int main()
 {
     try
     {
+        {
+            Foam::batchedIonicCoreCUDA core;
+            core.allocate(2, NUM_STATES, Foam::NUM_TNNP_BATCH_SUPPORT, NUM_CONSTANTS);
+            std::vector<double> values(NUM_CONSTANTS, 1.0);
+            if (!core.uploadConstants(values.data(), values.size())
+             || core.uploadConstants(values.data(), values.size()))
+                throw std::runtime_error("constant residency initial/repeated upload failed");
+            auto identical = values;
+            if (core.uploadConstants(identical.data(), identical.size()))
+                throw std::runtime_error("constant residency depends on pointer identity");
+            values[0] = 0.0;
+            if (!core.uploadConstants(values.data(), values.size()))
+                throw std::runtime_error("in-place constant change was ignored");
+            values[0] = -0.0;
+            if (!core.uploadConstants(values.data(), values.size()))
+                throw std::runtime_error("constant bit-pattern change was ignored");
+            std::vector<double> downloaded(values.size());
+            check(cudaMemcpy(downloaded.data(), core.d_constants,
+                values.size()*sizeof(double), cudaMemcpyDeviceToHost));
+            if (std::memcmp(downloaded.data(), values.data(), values.size()*sizeof(double)))
+                throw std::runtime_error("device constants are stale");
+            core.hostDirty = false;
+            core.deviceDirty = true;
+            core.free();
+            core.allocate(2, NUM_STATES, Foam::NUM_TNNP_BATCH_SUPPORT, NUM_CONSTANTS);
+            if (!core.hostDirty || core.deviceDirty
+             || !core.uploadConstants(values.data(), values.size()))
+                throw std::runtime_error("constant residency was not reset on reallocation");
+            std::cout << "CUDA_CONSTANT_RESIDENCY_PASS\n";
+        }
         constexpr int cells = 257; // Includes a partially populated CUDA block.
         constexpr double dt = 0.0004; // TNNP model time is milliseconds.
         Foam::StimulusProtocolPOD stimulus{};

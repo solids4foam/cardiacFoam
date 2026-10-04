@@ -15,6 +15,9 @@ import time
 BASE = Path(__file__).resolve().parents[1]
 REPO = BASE.parents[2]
 MESHES = {"small": (100, 15, 1), "large": (350, 150, 1)}
+MODEL_TISSUES = {"TNNPcompactBatched": "epicardialCells",
+                "TWorldcompactBatched": "epicardialCells",
+                "GaurcompactBatched": "myocyte"}
 
 
 def command(argv, case, env, log):
@@ -52,6 +55,8 @@ def case_inputs(dst, mesh, duration, args, profile=False):
     props = dst / "constant/electroProperties"
     set_entry(props, "batchedSubsteps", args.substeps)
     set_entry(props, "batchedIntegrator", args.integrator)
+    set_entry(props, "ionicModel", args.ionic_model)
+    set_entry(props, "tissue", args.tissue)
     props.write_text(props.read_text().replace(
         "monodomainSolverCoeffs\n{",
         "monodomainSolverCoeffs\n{\n    timeCouplingScheme " + args.time_coupling_scheme + ";"))
@@ -130,12 +135,16 @@ def main():
     parser.add_argument("--dt", type=float, default=2e-6)
     parser.add_argument("--substeps", type=int, default=5)
     parser.add_argument("--integrator", choices=["euler", "rushLarsen"], default="rushLarsen")
+    parser.add_argument("--ionic-model", choices=MODEL_TISSUES,
+                        default="TNNPcompactBatched")
+    parser.add_argument("--tissue", help="model-specific tissue; defaults to the model's benchmark tissue")
     parser.add_argument("--time-coupling-scheme", choices=["godunov", "sbdf2"], default="godunov")
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--profile-steps", type=int, default=250)
     parser.add_argument("--run", action="store_true", help="run prepared cases in this invocation")
     parser.add_argument("--nsys", action="store_true", help="trace a separate short CUDA run")
     args = parser.parse_args()
+    args.tissue = args.tissue or MODEL_TISSUES[args.ionic_model]
     if args.output.exists():
         parser.error("output must be a new directory; existing results are never overwritten")
     if args.dt <= 0 or args.duration < args.dt or args.substeps < 1 or args.repeats < 1 or args.profile_steps < 1:

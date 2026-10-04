@@ -24,6 +24,9 @@ Description
     double* buffers, plus the dirty flags that drive host<->device
     synchronization.
 
+    Uniform constants remain resident while their exact host contents are
+    unchanged. Freeing the device storage invalidates that snapshot.
+
     The shared Vm-extrapolant kernel is implemented in the CUDA translation
     unit listed by Make/files-gpu. CUDA declarations are guarded by HAS_CUDA.
 
@@ -38,6 +41,8 @@ Author
 
 #include <cuda_runtime.h>
 #include <cstddef>
+#include <cstring>
+#include <vector>
 #include "error.H"
 
 namespace Foam
@@ -69,6 +74,11 @@ void launchBatchedVmExtrapolantKernel
 
 class batchedIonicCoreCUDA
 {
+    // Exact host snapshot: constants can change in place, so pointer identity
+    // is insufficient to decide whether the device copy is current.
+    std::vector<double> uploadedConstants_;
+    std::size_t nConstants_ = 0;
+
 public:
     double* d_states    = nullptr;
     double* d_rates     = nullptr;
@@ -114,16 +124,37 @@ public:
         CARDIAC_CUDA_CHECK(cudaMalloc(&d_constants, constsBytes));
         CARDIAC_CUDA_CHECK(cudaMalloc(&d_cellConstants, cellConstsBytes));
         CARDIAC_CUDA_CHECK(cudaMalloc(&d_Im,        imBytes));
+        nConstants_ = nConstants;
         allocated = true;
     }
 
-    void uploadConstants(const double* h_constants, const std::size_t nConstants)
+    bool uploadConstants(const double* h_constants, const std::size_t nConstants)
     {
+        if (!allocated || nConstants != nConstants_)
+        {
+            FatalErrorInFunction
+                << "Constant upload does not match the allocated CUDA buffer"
+                << exit(FatalError);
+        }
+        if
+        (
+            uploadedConstants_.size() == nConstants
+         && std::memcmp
+            (
+                uploadedConstants_.data(), h_constants,
+                sizeof(double)*nConstants
+            ) == 0
+        )
+        {
+            return false;
+        }
         CARDIAC_CUDA_CHECK(cudaMemcpy
         (
             d_constants, h_constants,
             sizeof(double)*nConstants, cudaMemcpyHostToDevice
         ));
+        uploadedConstants_.assign(h_constants, h_constants + nConstants);
+        return true;
     }
 
     void uploadCellConstants
@@ -275,6 +306,10 @@ public:
         safeFree(d_Im);
         safeFree(d_vmStateStart);
         safeFree(d_vmStateRate);
+        uploadedConstants_.clear();
+        nConstants_ = 0;
+        hostDirty = true;
+        deviceDirty = false;
         allocated = false;
     }
 };
