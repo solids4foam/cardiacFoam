@@ -44,7 +44,12 @@ schemes, limitations and optimization sequence are documented in
 To keep the global workload fixed while several MPI ranks share one GPU,
 use [`setup/benchmark_single_gpu_mpi.py`](setup/benchmark_single_gpu_mpi.py).
 The optional [`MPS runner`](setup/run_single_gpu_mpi_mps.sh) manages a private
-CUDA MPS service. Measurements, validation and timing definitions are in
+CUDA MPS service. The launcher explicitly binds each rank to a reserved CPU,
+records its affinity and checks the assignment. It requires a single-node
+Slurm allocation and a readable daemon `hwloc_topo_whole.xml`; unsupported
+CPU mappings fail rather than produce unverified timings. See the
+[placement correction](../../../GPU_CPU_PLACEMENT_FIX.md) for the limitation
+of earlier timing campaigns. Measurements, validation and timing definitions are in
 [`ONE_GPU_MPI_SCALING.md`](../../../ONE_GPU_MPI_SCALING.md).
 The subsequent [48-rank study](../../../SINGLE_GPU_48_CHARACTERIZATION.md)
 uses [`setup/summarize_single_gpu_profiles.py`](setup/summarize_single_gpu_profiles.py)

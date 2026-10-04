@@ -19,4 +19,4 @@ LIB_LIBS = \
 
 $(if $(CARDIAC_ENABLE_CUDA),$(eval sinclude $(WM_DIR)/rules/General/cuda))
 
-$(if $(CARDIAC_ENABLE_CUDA),$(eval cuFLAGS = $$(if $$(CUDA_HOST_CXX),-ccbin $$(CUDA_HOST_CXX)) $$(GFLAGS) -DNoRepository $$(cuARCH) $$(cuOPT) $$(cuDBUG) $$(patsubst -iquote%,-I%,$$(LIB_HEADER_DIRS))))
+$(if $(CARDIAC_ENABLE_CUDA),$(eval cuFLAGS = $$(if $$(CUDA_HOST_CXX),-ccbin $$(CUDA_HOST_CXX)) $$(if $$(CARDIAC_TWORLD_CUDA_BLOCK_SIZE),-DCARDIAC_TWORLD_CUDA_BLOCK_SIZE=$$(CARDIAC_TWORLD_CUDA_BLOCK_SIZE)) $$(GFLAGS) -DNoRepository $$(cuARCH) $$(cuOPT) $$(cuDBUG) $$(patsubst -iquote%,-I%,$$(LIB_HEADER_DIRS))))

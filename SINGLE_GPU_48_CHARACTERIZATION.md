@@ -1,5 +1,14 @@
 # 48 MPI ranks sharing one GPU: TWorld Euler/Godunov
 
+**CPU placement qualification (2026-10-04, resumed work):** the launcher used
+here did not verify that MPI affinity matched Slurm's reserved CPUs. A later
+live probe found ranks bound outside their allocation on this `task/none`
+node. Keep these timings as observed shared-node results, with possible
+cross-job CPU contention; repeat with the corrected allocation-aware launcher
+before using the speedup or 24/48 plateau as a controlled scaling conclusion.
+Numerical parity and the observation of 48 simultaneous MPS clients remain
+valid. See [the placement correction](GPU_CPU_PLACEMENT_FIX.md).
+
 The goal is to parallelize the CPU diffusion work while keeping ionic
 throughput efficient on one GPU. More MPI ranks reduce each rank's ionic
 batch size; they do not add GPU capacity. The useful result is the fastest

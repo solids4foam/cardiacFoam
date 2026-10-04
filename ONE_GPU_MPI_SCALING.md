@@ -1,5 +1,11 @@
 # One-GPU ionic scaling: Euler/Godunov, 2026-10-04
 
+**CPU placement qualification:** The original timing campaigns did not record allocation-aware rank affinity.
+The resumed study found the launcher could bind outside Slurm's reserved CPUs
+on this node. Treat the existing scaling timings as provisional shared-node
+observations; numerical checks remain valid. The corrected launcher pins and
+records each rank. See [CPU placement correction](GPU_CPU_PLACEMENT_FIX.md).
+
 The electrophysiology benchmark now holds the global mesh at 52,500 cells
 while 1, 4, 16 or 24 MPI ranks share one RTX 4000 Ada GPU. Increasing ranks
 changes CPU diffusion parallelism and the size of each CUDA ionic batch; it

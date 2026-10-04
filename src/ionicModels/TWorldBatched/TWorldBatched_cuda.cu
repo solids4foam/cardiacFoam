@@ -44,7 +44,17 @@ namespace Foam
 {
 namespace
 {
-    constexpr int blockSize = 256;
+    // Build-time tuning for controlled one-GPU MPI benchmarks.
+    // Keep the established default until repeated measurements justify it.
+#ifndef CARDIAC_TWORLD_CUDA_BLOCK_SIZE
+#define CARDIAC_TWORLD_CUDA_BLOCK_SIZE 256
+#endif
+    constexpr int blockSize = CARDIAC_TWORLD_CUDA_BLOCK_SIZE;
+    static_assert
+    (
+        blockSize >= 32 && blockSize <= 1024 && blockSize%32 == 0,
+        "TWorld CUDA block size must be a warp multiple between 32 and 1024"
+    );
 
     template<bool writeGateSupport>
     __global__ void tWorldBatchKernel

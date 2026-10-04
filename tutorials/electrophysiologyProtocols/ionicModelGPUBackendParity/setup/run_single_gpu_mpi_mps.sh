@@ -40,7 +40,9 @@ cleanup()
     rm -rf -- "$mps_runtime_dir"
 }
 trap cleanup EXIT
-nvidia-cuda-mps-control -d
+# Keep the private service inside the allocation on nodes without task affinity.
+allocated_cpus=$(python3 "$script_dir/slurm_cpu_binding.py" cpu-list)
+taskset --cpu-list "$allocated_cpus" nvidia-cuda-mps-control -d
 mps_started=1
 
 python3 "$script_dir/benchmark_single_gpu_mpi.py" "$@" &

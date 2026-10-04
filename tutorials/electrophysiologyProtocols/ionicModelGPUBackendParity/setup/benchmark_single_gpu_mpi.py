@@ -16,6 +16,7 @@ import subprocess
 
 import numpy as np
 import benchmark_gpu as bench
+import slurm_cpu_binding as binding
 
 
 def scalar_list(path):
@@ -110,6 +111,17 @@ def csv_rows(path, header):
     return list(csv.DictReader(io.StringIO(text[text.index(header):].strip())))
 
 
+def validate_reference(metadata, reference):
+    """Reuse serial output only for the same workload, GPU and compiled model."""
+    for key in ("mesh", "steps", "dt", "substeps", "gpu", "ionic_library_sha256"):
+        if metadata[key] != reference[key]:
+            raise ValueError(f"serial reference differs in {key}")
+    if not set(metadata["models"]).issubset(reference["models"]):
+        raise ValueError("serial reference does not contain every requested model")
+    if 1 not in reference["ranks"] or not reference["run"]:
+        raise ValueError("serial reference must contain a completed serial run")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
@@ -123,11 +135,15 @@ def main():
     parser.add_argument("--repeats", type=int, default=1)
     parser.add_argument("--run", action="store_true")
     parser.add_argument("--nsys", action="store_true")
+    parser.add_argument("--serial-reference-root", type=Path,
+                        help="reuse a matching completed benchmark's serial output for parity")
     args = parser.parse_args()
     args.ranks = sorted(set(args.ranks))
     if args.output.exists(): parser.error("output must be a new directory")
-    if min(args.ranks) != 1 or args.steps < 2 or args.steps%2 or args.dt <= 0 or args.substeps < 1 or args.repeats < 1:
-        parser.error("require rank 1, positive values, and an even timestep count")
+    if min(args.ranks) < 1 or (not args.serial_reference_root and min(args.ranks) != 1) or args.steps < 2 or args.steps%2 or args.dt <= 0 or args.substeps < 1 or args.repeats < 1:
+        parser.error("require a serial reference or rank 1, positive values, and an even timestep count")
+    if args.serial_reference_root and (not args.run or 1 in args.ranks):
+        parser.error("--serial-reference-root requires --run and parallel-only rank counts")
     if args.nsys and not args.run: parser.error("--nsys requires --run")
     slots = int(os.environ.get("SLURM_NTASKS", "1"))
     if args.run and max(args.ranks) > slots:
@@ -136,24 +152,42 @@ def main():
         parser.error("this benchmark requires a single-node allocation")
     args.output = args.output.resolve()
     args.output.mkdir(parents=True)
+    cpu_allocation = binding.allocation() if args.run else None
+    if cpu_allocation:
+        os.sched_setaffinity(0, set(cpu_allocation["os_cpu_ids"]))
+        (args.output/"cpu-allocation.json").write_text(json.dumps(cpu_allocation, indent=2)+"\n")
     env = dict(os.environ, OMP_NUM_THREADS="1")
-    metadata = dict(vars(args), output=str(args.output), allocation=os.environ.get("CARDIAC_BENCH_ALLOCATION", "unspecified"),
+    metadata = dict(vars(args), output=str(args.output),
+                    serial_reference_root=str(args.serial_reference_root.resolve()) if args.serial_reference_root else None,
+                    allocation=os.environ.get("CARDIAC_BENCH_ALLOCATION", "unspecified"),
                     source_commit=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=bench.REPO, text=True).strip(),
                     source_dirty=bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=bench.REPO, text=True).strip()),
                     initial_loadavg=os.getloadavg(), gpu_count=1,
                     script_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                     slurm_job_id=os.environ.get("SLURM_JOB_ID"), cuda_mps_pipe_directory=os.environ.get("CUDA_MPS_PIPE_DIRECTORY"))
+    metadata["cpu_allocation"] = cpu_allocation
+    metadata["cpu_binding_script_sha256"] = hashlib.sha256(Path(binding.__file__).read_bytes()).hexdigest()
     if args.run:
         gpu = subprocess.check_output(["nvidia-smi", "--query-gpu=uuid,name,driver_version", "--format=csv,noheader"], text=True).strip().splitlines()
         if len(gpu) != 1: parser.error("this benchmark requires exactly one physical GPU")
         metadata["gpu"] = gpu[0]
         library = Path(env["FOAM_USER_LIBBIN"]) / "libionicModels.so"
         metadata["ionic_library_sha256"] = hashlib.sha256(library.read_bytes()).hexdigest()
+    reference_metadata = None
+    if args.serial_reference_root:
+        reference_metadata = json.loads((args.serial_reference_root/"metadata.json").read_text())
+        validate_reference(metadata, reference_metadata)
+        metadata["serial_reference_metadata_sha256"] = hashlib.sha256(
+            (args.serial_reference_root/"metadata.json").read_bytes()).hexdigest()
     (args.output/"metadata.json").write_text(json.dumps(metadata, indent=2)+"\n")
     cells = int(np.prod(bench.MESHES[args.mesh]))
     summary = {}
     for model in args.models:
         reference = None
+        if reference_metadata:
+            reference = args.serial_reference_root/model/f"ranks-1/run-{reference_metadata['repeats']}"
+            bench.verify(reference, "cuda")
+            rank_phases(reference, 1, args.steps)
         summary[model] = {}
         for ranks in args.ranks:
             walls = []
@@ -165,6 +199,11 @@ def main():
                                             ionic_model=model, tissue=bench.MODEL_TISSUES[model], time_coupling_scheme="godunov")
                 case = bench.case_inputs(args.output/model/f"ranks-{ranks}/run-{repetition}", args.mesh,
                                          args.steps*args.dt, config, profile=True)
+                if reference_metadata:
+                    for name in ("constant/electroProperties", "system/blockMeshDict",
+                                 "system/fvSchemes", "system/fvSolution"):
+                        if (case/name).read_bytes() != (reference/name).read_bytes():
+                            raise ValueError(f"serial reference input differs: {name}")
                 bench.set_entry(case/"system/controlDict", "writeInterval", args.steps*args.dt/2)
                 if ranks > 1:
                     (case/"system/decomposeParDict").write_text(
@@ -172,19 +211,28 @@ def main():
                         f"numberOfSubdomains {ranks};\nmethod simple;\nsimpleCoeffs {{ n ({ranks} 1 1); delta 0.001; }}\n")
                 if not args.run: continue
                 bench.command(["blockMesh"], case, env, "log.blockMesh")
-                executable = ["cardiacFoam"]
+                executable = ["python3", str(Path(binding.__file__).resolve()), "bind",
+                              "--allocation", str(args.output/"cpu-allocation.json"),
+                              "--records", str(case/"cpu-binding"), "--", "cardiacFoam"]
                 if ranks > 1:
                     bench.command(["decomposePar"], case, env, "log.decomposePar")
                     # Use real Slurm MPI slots; one task with many CPUs is
                     # not advertised as multiple ranks by Open MPI.
                     host = os.environ.get("SLURMD_NODENAME", socket.gethostname())
-                    executable = ["mpirun", "--host", f"{host}:{ranks}", "--use-hwthread-cpus",
-                                  "--bind-to", "hwthread", "-np", str(ranks), "cardiacFoam", "-parallel"]
+                    # task/none does not constrain affinity. The wrapper pins
+                    # each rank to its reserved OS CPU and records the result.
+                    executable = ["mpirun", "--host", f"{host}:{ranks}",
+                                  "--bind-to", "none", "--map-by", "slot", "-np", str(ranks)] + executable + ["-parallel"]
                 if traced:
                     executable = ["nsys", "profile", "--trace=cuda,nvtx", "--sample=none", "--cpuctxsw=none",
                                   "--force-overwrite=false", "--output=trace"] + executable
                 wall = bench.command(executable, case, env, "log.cardiacFoam")
                 bench.verify(case, "cuda")
+                records = [json.loads((case/"cpu-binding"/f"rank-{rank}.json").read_text())
+                           for rank in range(ranks)]
+                if any(record["rank"] != rank or record["after"] != [cpu_allocation["os_cpu_ids"][rank]]
+                       for rank, record in enumerate(records)):
+                    raise RuntimeError("MPI rank binding does not match the allocation")
                 phases = rank_phases(case, ranks, args.steps)
                 time_name = sorted((p.name for p in (case if ranks == 1 else case/"processor0").iterdir()
                                     if p.is_dir() and re.fullmatch(r"[0-9.eE+-]+", p.name)), key=float)[-1]
@@ -196,7 +244,8 @@ def main():
                     bench.command(["reconstructPar", "-time", time_name, "-fields", "(Vm ionicCurrent activationTime)"],
                                   case, env, "log.reconstructPar")
                     parity["fields"] = bench.parity(reference, case, cells)
-                result = {"wall_seconds": wall, "traced": traced, "phases": phases, "parity": parity}
+                result = {"wall_seconds": wall, "traced": traced, "phases": phases, "parity": parity,
+                          "cpu_binding": records}
                 if traced:
                     bench.command(["nsys", "export", "--type=sqlite", "--output=trace.sqlite", "trace.nsys-rep"], case, env, "log.nsys-export")
                     for report in ("cuda_api_sum", "cuda_gpu_kern_sum", "cuda_gpu_mem_time_sum", "cuda_gpu_mem_size_sum"):
