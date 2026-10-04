@@ -41,6 +41,12 @@ For repeated host/CUDA timings and separate CPU-phase/Nsight profiling, use
 schemes, limitations and optimization sequence are documented in
 [`ELECTROPHYSIOLOGY_GPU_PROFILING.md`](../../../ELECTROPHYSIOLOGY_GPU_PROFILING.md).
 
+To keep the global workload fixed while several MPI ranks share one GPU,
+use [`setup/benchmark_single_gpu_mpi.py`](setup/benchmark_single_gpu_mpi.py).
+The optional [`MPS runner`](setup/run_single_gpu_mpi_mps.sh) manages a private
+CUDA MPS service. Measurements, validation and timing definitions are in
+[`ONE_GPU_MPI_SCALING.md`](../../../ONE_GPU_MPI_SCALING.md).
+
 ## Post-processing
 
 Compare two matching case directories after their outputs are written:

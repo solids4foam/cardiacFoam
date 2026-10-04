@@ -65,18 +65,23 @@ def case_inputs(dst, mesh, duration, args, profile=False):
     return dst
 
 
-def phase_profile(case, steps, scheme):
-    files = list(case.glob("*/uniform/profiling"))
-    if len(files) != 1:
-        raise RuntimeError(f"expected one phase profile in {case}")
+def read_phase_profile(path, prefix="cardiac::"):
     result = {}
-    for block in re.findall(r"trigger\d+\s*\{([^{}]*)\}", files[0].read_text()):
+    for block in re.findall(r"trigger\d+\s*\{([^{}]*)\}", path.read_text()):
         description = re.search(r'description\s+"([^";]+)"\s*;', block)
-        if description and description[1].startswith("cardiac::"):
+        if description and description[1].startswith(prefix):
             values = {}
             for key in ("calls", "totalTime", "childTime"):
                 values[key] = float(re.search(rf"\b{key}\s+([^;]+);", block)[1])
             result[description[1]] = values
+    return result
+
+
+def phase_profile(case, steps, scheme):
+    files = list(case.glob("*/uniform/profiling"))
+    if len(files) != 1:
+        raise RuntimeError(f"expected one phase profile in {case}")
+    result = read_phase_profile(files[0])
     if result.get("cardiac::ionic.advance", {}).get("calls") != steps:
         raise RuntimeError(f"unexpected ionic advance count: {result}")
     refresh = result.get("cardiac::ionic.refresh", {}).get("calls", 0)
