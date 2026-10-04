@@ -141,8 +141,9 @@ The MPS wrapper starts a private service, samples its connected clients,
 preserves service logs and quits its own controller on exit. It refuses to
 start if an MPS server already exists and does not change GPU compute mode.
 This follows NVIDIA's [MPS startup workflow](https://docs.nvidia.com/deploy/mps/latest/quick-start.html).
-The dev partition currently limits an allocation to 24 CPUs; 48 ranks have
-not been tested. A larger available allocation is needed for that check.
+The dev partition limits an allocation to 24 CPUs. A subsequent main-partition
+allocation successfully tested 48 ranks; the results and detailed phase
+breakdown are in [SINGLE_GPU_48_CHARACTERIZATION.md](SINGLE_GPU_48_CHARACTERIZATION.md).
 
 ## Next ionic work
 

@@ -46,6 +46,10 @@ use [`setup/benchmark_single_gpu_mpi.py`](setup/benchmark_single_gpu_mpi.py).
 The optional [`MPS runner`](setup/run_single_gpu_mpi_mps.sh) manages a private
 CUDA MPS service. Measurements, validation and timing definitions are in
 [`ONE_GPU_MPI_SCALING.md`](../../../ONE_GPU_MPI_SCALING.md).
+The subsequent [48-rank study](../../../SINGLE_GPU_48_CHARACTERIZATION.md)
+uses [`setup/summarize_single_gpu_profiles.py`](setup/summarize_single_gpu_profiles.py)
+to break down elapsed time on the same critical rank, including nested
+CPU matrix-solver scopes.
 
 ## Post-processing
 
