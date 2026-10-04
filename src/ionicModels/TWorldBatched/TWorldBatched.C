@@ -141,6 +141,20 @@ namespace Foam
         bool solveVm,
         StimulusProtocolPOD stimulus
     );
+    void launchTWorldEulerRhsKernel
+    (
+        double t,
+        const double* d_CONSTANTS,
+        const double* d_CELL_CONSTANTS,
+        bool useCellConstants,
+        int N,
+        double* d_STATES,
+        double* d_RATES,
+        double* d_SUPPORT,
+        int tissueFlag,
+        bool solveVm,
+        StimulusProtocolPOD stimulus
+    );
 
     void launchTWorldEulerStepKernel
     (
@@ -492,7 +506,8 @@ void Foam::TWorldcompactBatched::solveOnDevice
                 static_cast<std::size_t>(N)
             );
         }
-        launchTWorldBatchKernel
+        (useEulerIntegrator()
+            ? launchTWorldEulerRhsKernel : launchTWorldBatchKernel)
         (
             tSub,
             cuda_.d_constants,

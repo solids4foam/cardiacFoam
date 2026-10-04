@@ -22,3 +22,20 @@ Run in a GPU-visible allocation. Success prints
 `CUDA_CONSTANT_RESIDENCY_PASS` and `TNNP_EULER_FUSION_PARITY_PASS`; failure exits
 nonzero. This target requires
 CUDA and is not part of the ordinary CPU library build.
+
+`TWorldEulerRhs/TWorldEulerRhsParity.C` checks TWorld's intermediate Euler
+RHS specialization against full-support GPU evaluation and the independent
+scalar evaluator over 100 updates. It covers 257 cells, all three tissue
+and sex settings through heterogeneous constants, internal/external voltage,
+stimulus onset/offset and a host-state roundtrip. Every state, rate and
+current is checked. Unused intermediate gate support stays untouched; the
+final full-support evaluation is checked separately.
+
+```bash
+wmake src/ionicModels/tests/TWorldEulerRhs
+"$FOAM_USER_APPBIN/testTWorldEulerRhs"
+```
+
+Success prints `TWORLD_EULER_RHS_PARITY_PASS`. Select the candidate CUDA
+library in both `FOAM_USER_LIBBIN` and `LD_LIBRARY_PATH` when building and
+running these tests.

@@ -148,9 +148,11 @@ not been tested. A larger available allocation is needed for that check.
 
 1. Use sustained post-startup throughput to select CPU rank counts for this
    one GPU; repeat promising configurations before making a default choice.
-2. Inspect TWorld temporary lifetimes, register use and stack/memory accesses.
+2. Continue inspecting TWorld temporary lifetimes, register use and stack/memory accesses.
    Test a smaller scratch footprint and selective fusion against the existing
    host/CUDA and MPI state references, preserving Euler/Godunov physics.
+   The first implemented change and its measurements are documented in
+   [TWORLD_GPU_EULER_OPTIMIZATION.md](TWORLD_GPU_EULER_OPTIMIZATION.md).
 3. Measure per-step host/device update costs separately from RHS execution.
    Uniform constants already remain resident. Vm must still cross the
    CPU/GPU boundary for the CPU PDE; currents return each tissue update.

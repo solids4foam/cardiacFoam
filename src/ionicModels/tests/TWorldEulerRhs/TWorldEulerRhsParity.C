@@ -1,0 +1,196 @@
+/*---------------------------------------------------------------------------*\
+License
+    This file is part of cardiacFoam.
+
+    cardiacFoam is free software: you can redistribute it and/or modify it
+    under the terms of the GNU General Public License as published by the
+    Free Software Foundation, either version 3 of the License, or (at your
+    option) any later version.
+
+    cardiacFoam is distributed in the hope that it will be useful, but
+    WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+    General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with cardiacFoam.  If not, see <http://www.gnu.org/licenses/>.
+
+Description
+    Compare TWorld Euler RHS specialization against full-support GPU evaluation.
+\*---------------------------------------------------------------------------*/
+
+#include "TWorld_2025Batch.H"
+#include <cuda_runtime.h>
+#include <algorithm>
+#include <cmath>
+#include <iostream>
+#include <stdexcept>
+#include <vector>
+
+namespace Foam
+{
+void launchTWorldBatchKernel(double, const double*, const double*, bool, int,
+    double*, double*, double*, int, bool, StimulusProtocolPOD);
+void launchTWorldEulerRhsKernel(double, const double*, const double*, bool, int,
+    double*, double*, double*, int, bool, StimulusProtocolPOD);
+void launchTWorldEulerStepKernel(double*, const double*, double, int, int, bool, int);
+}
+
+namespace
+{
+void check(cudaError_t status)
+{
+    if (status != cudaSuccess) throw std::runtime_error(cudaGetErrorString(status));
+}
+
+struct Buffer
+{
+    double* data = nullptr;
+    std::size_t size;
+    explicit Buffer(std::size_t n) : size(n)
+    {
+        check(cudaMalloc(reinterpret_cast<void**>(&data), n*sizeof(double)));
+        check(cudaMemset(data, 0, n*sizeof(double)));
+    }
+    ~Buffer() { cudaFree(data); }
+    Buffer(const Buffer&) = delete;
+    Buffer& operator=(const Buffer&) = delete;
+    void upload(const std::vector<double>& values)
+    {
+        check(cudaMemcpy(data, values.data(), size*sizeof(double), cudaMemcpyHostToDevice));
+    }
+    std::vector<double> download() const
+    {
+        std::vector<double> values(size);
+        check(cudaMemcpy(values.data(), data, size*sizeof(double), cudaMemcpyDeviceToHost));
+        return values;
+    }
+};
+
+double compare(const Buffer& reference, const Buffer& candidate)
+{
+    const auto a = reference.download(), b = candidate.download();
+    double maximum = 0;
+    for (std::size_t i = 0; i < a.size(); ++i)
+    {
+        const double error = std::abs(a[i]-b[i]);
+        if (!std::isfinite(a[i]) || !std::isfinite(b[i])
+            || error > 1e-12 + 1e-12*std::abs(a[i]))
+            throw std::runtime_error("TWorld Euler RHS parity failed");
+        maximum = std::max(maximum, error);
+    }
+    return maximum;
+}
+}
+
+int main()
+{
+    try
+    {
+        constexpr int cells = 257; // Partial final CUDA block.
+        constexpr double dt = 0.0004;
+        for (bool heterogeneous : {false, true})
+        for (bool solveVm : {false, true})
+        {
+            std::vector<double> constants(NUM_CONSTANTS), initial(NUM_STATES);
+            std::vector<double> unusedRates(NUM_STATES);
+            TWorldinitConsts(constants.data(), unusedRates.data(), initial.data(),
+                            0, 0, Foam::dictionary::null);
+            std::vector<double> states(cells*NUM_STATES), cellConstants(cells*NUM_CONSTANTS);
+            for (int cell = 0; cell < cells; ++cell)
+            {
+                std::vector<double> localConstants(NUM_CONSTANTS), localStates(NUM_STATES);
+                TWorldinitConsts(localConstants.data(), unusedRates.data(), localStates.data(),
+                    heterogeneous ? cell%3 : 0, heterogeneous ? cell%3 : 0,
+                    Foam::dictionary::null);
+                for (int state = 0; state < NUM_STATES; ++state)
+                    states[state*cells+cell] = localStates[state];
+                states[v*cells+cell] += 0.01*cell;
+                std::copy(localConstants.begin(), localConstants.end(),
+                          cellConstants.begin()+cell*NUM_CONSTANTS);
+            }
+            Buffer c(NUM_CONSTANTS), cc(cellConstants.size());
+            Buffer sa(states.size()), sb(states.size()), ra(states.size()), rb(states.size());
+            Buffer aa(cells*Foam::NUM_TWORLD_BATCH_SUPPORT), ab(cells*Foam::NUM_TWORLD_BATCH_SUPPORT);
+            c.upload(constants); cc.upload(cellConstants); sa.upload(states); sb.upload(states);
+            Foam::StimulusProtocolPOD stimulus{};
+            stimulus.stimPeriodS1=1; stimulus.nStim1=1;
+            stimulus.stimDuration=0.02; stimulus.stimAmplitude=1;
+            Foam::StimulusProtocol scalarStimulus;
+            scalarStimulus.stimPeriodS1=1; scalarStimulus.nStim1=1;
+            scalarStimulus.stimDuration=0.02; scalarStimulus.stimAmplitude=1;
+            std::vector<double> hostStates(states.size()), hostRates(NUM_STATES), algebraics(NUM_ALGEBRAIC);
+            for(int cell=0;cell<cells;++cell)
+            for(int state=0;state<NUM_STATES;++state)
+                hostStates[cell*NUM_STATES+state]=states[state*cells+cell];
+            double maxState=0, maxRate=0, maxCurrent=0, maxScalarState=0;
+            for (int step=0; step<100; ++step)
+            {
+                Foam::launchTWorldBatchKernel(step*dt,c.data,cc.data,heterogeneous,
+                    cells,sa.data,ra.data,aa.data,0,solveVm,stimulus);
+                Foam::launchTWorldEulerRhsKernel(step*dt,c.data,cc.data,heterogeneous,
+                    cells,sb.data,rb.data,ab.data,0,solveVm,stimulus);
+                maxRate=std::max(maxRate,compare(ra,rb));
+                auto supportA=aa.download(), supportB=ab.download();
+                for(int cell=0;cell<cells;++cell)
+                {
+                    const auto i=Foam::TWORLD_BATCH_SUPPORT_Iion_cm*cells+cell;
+                    const double error=std::abs(supportA[i]-supportB[i]);
+                    if(!std::isfinite(supportB[i]) || error>1e-12+1e-12*std::abs(supportA[i]))
+                        throw std::runtime_error("Euler current parity failed");
+                    maxCurrent=std::max(maxCurrent,error);
+                }
+                const auto gpuRates=rb.download();
+                for(int cell=0;cell<cells;++cell)
+                {
+                    TWorldcomputeVariables(step*dt,cellConstants.data()+cell*NUM_CONSTANTS,
+                        hostRates.data(),hostStates.data()+cell*NUM_STATES,algebraics.data(),
+                        solveVm,scalarStimulus);
+                    for(int state=0;state<NUM_STATES;++state)
+                    {
+                        const double error=std::abs(hostRates[state]-gpuRates[state*cells+cell]);
+                        if(!std::isfinite(hostRates[state]) || error>1e-12+1e-10*std::abs(hostRates[state]))
+                            throw std::runtime_error("scalar/GPU rate parity failed");
+                        if(solveVm || state!=v) hostStates[cell*NUM_STATES+state]+=dt*hostRates[state];
+                    }
+                    const double current=algebraics[::Iion_cm];
+                    const double error=std::abs(current-supportB[Foam::TWORLD_BATCH_SUPPORT_Iion_cm*cells+cell]);
+                    if(!std::isfinite(current) || error>1e-12+1e-10*std::abs(current))
+                        throw std::runtime_error("scalar/GPU current parity failed");
+                }
+                // Omitted gate support must remain untouched at intermediate stages.
+                for(int slot=0;slot<Foam::NUM_TWORLD_BATCH_SUPPORT;++slot)
+                if(slot!=Foam::TWORLD_BATCH_SUPPORT_Iion_cm)
+                for(int cell=0;cell<cells;++cell)
+                    if(supportB[slot*cells+cell]!=0)
+                        throw std::runtime_error("Euler RHS wrote unused gate support");
+                Foam::launchTWorldEulerStepKernel(sa.data,ra.data,dt,cells,NUM_STATES,solveVm,v);
+                Foam::launchTWorldEulerStepKernel(sb.data,rb.data,dt,cells,NUM_STATES,solveVm,v);
+                maxState=std::max(maxState,compare(sa,sb));
+                const auto gpuStates=sb.download();
+                for(int cell=0;cell<cells;++cell)
+                for(int state=0;state<NUM_STATES;++state)
+                {
+                    const double expected=hostStates[cell*NUM_STATES+state];
+                    const double error=std::abs(expected-gpuStates[state*cells+cell]);
+                    if(error>1e-12+1e-10*std::abs(expected))
+                        throw std::runtime_error("scalar/GPU state parity failed");
+                    maxScalarState=std::max(maxScalarState,error);
+                }
+                if(step==49) { sa.upload(sa.download()); sb.upload(sb.download()); }
+            }
+            // Final RHS retains all support for output and other consumers.
+            Foam::launchTWorldBatchKernel(100*dt,c.data,cc.data,heterogeneous,
+                cells,sa.data,ra.data,aa.data,0,solveVm,stimulus);
+            Foam::launchTWorldBatchKernel(100*dt,c.data,cc.data,heterogeneous,
+                cells,sb.data,rb.data,ab.data,0,solveVm,stimulus);
+            compare(ra,rb); compare(aa,ab);
+            std::cout<<"heterogeneous="<<heterogeneous<<" solveVm="<<solveVm
+                <<" maxState="<<maxState<<" maxRate="<<maxRate<<" maxCurrent="<<maxCurrent<<" maxScalarState="<<maxScalarState<<'\n';
+        }
+        std::cout<<"TWORLD_EULER_RHS_PARITY_PASS\n";
+        return 0;
+    }
+    catch(const std::exception& error)
+    { std::cerr<<error.what()<<'\n'; return 1; }
+}
