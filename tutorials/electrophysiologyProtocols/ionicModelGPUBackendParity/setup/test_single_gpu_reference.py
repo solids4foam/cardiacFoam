@@ -24,6 +24,13 @@ class ReferenceTests(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 validate_reference(self.metadata, dict(self.reference, **{key: value}))
 
+    def test_changed_stimulus_boundary_fails(self):
+        with self.assertRaises(ValueError):
+            validate_reference(dict(self.metadata, stimulus_upper_bound=0.001500001),
+                               self.reference)
+        validate_reference(dict(self.metadata, stimulus_upper_bound=0.001500001),
+                           dict(self.reference, stimulus_upper_bound=0.001500001))
+
     def test_missing_model_fails(self):
         with self.assertRaises(ValueError):
             validate_reference(self.metadata, dict(self.reference, models=[]))

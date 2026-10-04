@@ -77,3 +77,11 @@ See [the measured results](../../../TWORLD_GPU_EULER_FUSION.md) for numerical
 validation and mesh-specific timing limitations. The MPI trace checker detects
 fusion capability from the loaded library rather than assuming all historical
 builds use the same launch count.
+
+[RHS state-load scheduling](../../../TWORLD_GPU_RHS_SCHEDULING.md) includes paired
+Godunov/Euler measurements on two meshes at 1/24/48 ranks. For that study,
+`--stimulus-upper-bound 0.001500001` avoids small-mesh cell centres exactly on the
+stimulus boundary; both builds use the same recorded forcing. This is an explicit
+benchmark override. Serial references with different bounds are rejected.
+`--skip-warmup` is for outer campaigns that own warmup/discard decisions; ordinary
+runs keep run-0, and tracing requires that separate discarded run.

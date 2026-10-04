@@ -39,3 +39,20 @@ wmake src/ionicModels/tests/TWorldEulerRhs
 Success prints `TWORLD_EULER_RHS_PARITY_PASS`. Select the candidate CUDA
 library in both `FOAM_USER_LIBBIN` and `LD_LIBRARY_PATH` when building and
 running these tests.
+
+### Resident TWorld Euler timing
+
+`TWorldEulerPerformance` measures the existing fused Euler kernels with resident
+data and prescribed voltage, excluding diffusion, initialization and final host
+downloads. Build it with `wmake tests/TWorldEulerPerformance` from `src/ionicModels`
+in a configured CUDA environment. For example:
+
+```bash
+testTWorldEulerPerformance 52500 50 3 1 final-states.bin
+```
+
+Arguments are cells, tissue updates, retained repeats, warmups and a raw final
+state file. Five ionic substeps are used. Run on a reserved Slurm CPU and retain
+library hashes with timing. CUDA-event and host times are printed as CSV. This
+isolated workload does not establish MPI/PDE performance; see
+[the paired results](../../../TWORLD_GPU_RHS_SCHEDULING.md).

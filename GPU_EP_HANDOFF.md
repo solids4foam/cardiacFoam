@@ -31,13 +31,36 @@ slightly slower; no clear ionic benefit is demonstrated at 48 ranks. Large
 serial whole-run medians were also slightly slower despite reduced kernel time.
 Keep these distinctions when discussing performance.
 
-Next target RHS resource pressure and small per-rank batch scheduling. Use
-multiple global mesh sizes and paired/reversed variant order for sustained MPI
-testing. Actual occupancy/spill traffic remains unmeasured (Nsight Compute is
-absent). The 48-rank bottleneck is unresolved; do not infer its solution from
-halved launch counts. Keep the block-size default at 256.
+The first RHS resource optimization now moves 92 old-state loads to their
+first uses without changing any equation tokens. Advancing Euler compiler
+spill loads drop from 1,868 to 948 bytes, stack from 1,384 to 840 bytes;
+registers remain 255. See [RHS scheduling results](TWORLD_GPU_RHS_SCHEDULING.md).
+
+Scalar/GPU parity passes. Paired 1,500/52,500-cell Godunov/Euler studies at
+1/24/48 ranks pass all state/field checks (largest cross-build state difference
+5.42e-20). On the large mesh, serial ionic time improves about 3.8%; typical
+rank ionic time improves about 2–3% at 24/48 ranks. Critical 48-rank changes
+remain variable, and the small mesh shows no meaningful parallel benefit.
+Do not interpret elapsed differences as pure GPU speedups.
+
+A baseline small-mesh failure was traced to two cell centres exactly on the
+stimulus-box boundary. The corrected paired study records a 1 nm x/y boundary
+offset for both builds; production stimulus code and benchmark defaults stay
+unchanged. Keep this setting when reproducing those results and reject references
+with different forcing. The aborted campaign is excluded from conclusions.
+
+Next test register/launch-bound constraints or smaller RHS groups. They may
+increase spill traffic, so compare several batch sizes and paired multi-mesh
+MPI timings before choosing them. Actual occupancy/runtime spill traffic is
+still unmeasured. Keep Godunov/Euler, double precision and the 256-thread default.
 
 Evidence root: `/home/simao/cardiacFoam-runs/electrophysiology-gpu-20261004`.
 Validated candidate: `lib-tworld-euler-fused`; reference: `lib-tworld-block-256`. All characterization
 jobs completed and their private MPS services stopped. Compact JSON, profiles,
 logs and configurations retain the observations.
+
+Latest evidence root: `/home/simao/cardiacFoam-runs/electrophysiology-gpu-rhs-20261004`;
+validated library: `lib-late-state-loads`, baseline from the previous root's
+`lib-tworld-euler-fused`. Compiler diagnostics, expressions, resident timings,
+paired phase/state summaries and reproducible scripts are retained. All jobs
+finished; no experiment or private MPS service is pending.

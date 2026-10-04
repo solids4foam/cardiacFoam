@@ -116,6 +116,8 @@ def validate_reference(metadata, reference):
     for key in ("mesh", "steps", "dt", "substeps", "gpu", "ionic_library_sha256"):
         if metadata[key] != reference[key]:
             raise ValueError(f"serial reference differs in {key}")
+    if metadata.get("stimulus_upper_bound") != reference.get("stimulus_upper_bound"):
+        raise ValueError("serial reference differs in stimulus_upper_bound")
     if not set(metadata["models"]).issubset(reference["models"]):
         raise ValueError("serial reference does not contain every requested model")
     if 1 not in reference["ranks"] or not reference["run"]:
@@ -133,11 +135,17 @@ def main():
     parser.add_argument("--dt", type=float, default=2e-6)
     parser.add_argument("--substeps", type=int, default=5)
     parser.add_argument("--repeats", type=int, default=1)
+    parser.add_argument("--stimulus-upper-bound", type=float,
+                        help="set x/y stimulus box upper bound in metres, avoiding cell-centre coincidences")
+    parser.add_argument("--skip-warmup", action="store_true",
+                        help="omit run-0 when an outer paired campaign controls warmup")
     parser.add_argument("--run", action="store_true")
     parser.add_argument("--nsys", action="store_true")
     parser.add_argument("--serial-reference-root", type=Path,
                         help="reuse a matching completed benchmark's serial output for parity")
     args = parser.parse_args()
+    if args.stimulus_upper_bound is not None and (not np.isfinite(args.stimulus_upper_bound) or args.stimulus_upper_bound <= 0):
+        parser.error("--stimulus-upper-bound must be positive and finite")
     args.ranks = sorted(set(args.ranks))
     if args.output.exists(): parser.error("output must be a new directory")
     if min(args.ranks) < 1 or (not args.serial_reference_root and min(args.ranks) != 1) or args.steps < 2 or args.steps%2 or args.dt <= 0 or args.substeps < 1 or args.repeats < 1:
@@ -145,6 +153,7 @@ def main():
     if args.serial_reference_root and (not args.run or 1 in args.ranks):
         parser.error("--serial-reference-root requires --run and parallel-only rank counts")
     if args.nsys and not args.run: parser.error("--nsys requires --run")
+    if args.nsys and args.skip_warmup: parser.error("--nsys requires the separate warmup run")
     slots = int(os.environ.get("SLURM_NTASKS", "1"))
     if args.run and max(args.ranks) > slots:
         parser.error("request enough Slurm tasks with one CPU each for the largest rank count")
@@ -194,13 +203,17 @@ def main():
         for ranks in args.ranks:
             walls = []
             second_half_times = []
-            for repetition in range(args.repeats+1):
+            for repetition in range(1 if args.skip_warmup else 0, args.repeats+1):
                 # Trace only the discarded run; keep timed repetitions untraced.
                 traced = args.nsys and repetition == 0
                 config = argparse.Namespace(dt=args.dt, substeps=args.substeps, integrator="euler",
                                             ionic_model=model, tissue=bench.MODEL_TISSUES[model], time_coupling_scheme="godunov")
                 case = bench.case_inputs(args.output/model/f"ranks-{ranks}/run-{repetition}", args.mesh,
                                          args.steps*args.dt, config, profile=True)
+                if args.stimulus_upper_bound is not None:
+                    upper = args.stimulus_upper_bound
+                    bench.set_entry(case/"constant/electroProperties", "stimulusLocationMax",
+                                    f"({upper:.17g} {upper:.17g} 1e-3)")
                 if reference_metadata:
                     for name in ("constant/electroProperties", "system/blockMeshDict",
                                  "system/fvSchemes", "system/fvSolution"):
