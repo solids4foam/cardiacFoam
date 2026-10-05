@@ -242,3 +242,16 @@ spatial/source-discretization effect is much larger locally, but no universal
 floor is established. Fixed-mesh matched-accuracy CPU/GPU sweeps are next;
 source-aligned spatial work remains separate. Evidence in FINE_DT_RESULTS.md
 and fine-dt-comparison.json under the spatial evidence root.
+
+User clarification: microsecond activation differences are acceptable; focus on
+actual fixed-mesh convergence and accuracy/time/stability curves, using the old
+benchmark backup's structure. Primary mesh is 350×150×1=52,500, domain20×3×1mm,
+TWorld93states,10msGodunov/implicitEuler. The old420k-cell3Dmesh is a different
+study. benchmark_work_precision.py now summarizes CPU references versus fine
+Euler .03125us, plots cost/error, and sweeps CPU/GPU larger dt andsubsteps.
+Real GPU/MPS scout10160 passed; CPUserial10161 running. GPUserial10163 runs20
+configs; 48rank screen10162 runs52configs after10163/capacity. Node188/192CPUs
+allocated at launch. Dependencies serialize GPU use; privateMPS plusGPUlock.
+Reports in electrophysiology-work-precision-20261005 and sibling reference-summary.
+Failures retained; finite completion is only10ms stability evidence. 1/24/48/96
+shortlist/repeats still required. Commits b77a4916 and1aaccc50 introduce harness.

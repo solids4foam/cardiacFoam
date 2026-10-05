@@ -146,3 +146,14 @@ study plan and the campaign Slurm wrappers/manifests for exact configurations.
 Source runner: setup/benchmark_work_precision.py under the GPU parity tutorial.
 A 48-rank screening phase precedes shortlisted repeated 1/24/48/96-rank timings.
 Full serial Euler/RL 0.5 µs cases are separate jobs so screening need not wait.
+
+Submitted campaign jobs:
+- 10160 GPU/private-MPS scout completed; real CUDA dispatch, finite exports.
+- 10161 one-CPU Euler/RL 0.5 µs baselines, running at the launch check.
+- 10163 one-rank GPU Euler/RL sweep, 20 configurations; submitted after the scout.
+- 10162 48-rank CPU/GPU/RKF45 screen, 52 configurations; waits afterok:10163
+  and for node capacity, serializing use of the one GPU.
+
+[Live campaign](/home/simao/cardiacFoam-runs/electrophysiology-work-precision-20261005/README.md).
+These new sweeps have not completed at this status checkpoint. No new GPU
+accuracy/runtime winner is claimed from the short scout.
