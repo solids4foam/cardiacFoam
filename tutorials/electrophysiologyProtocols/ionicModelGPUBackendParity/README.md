@@ -85,3 +85,11 @@ stimulus boundary; both builds use the same recorded forcing. This is an explici
 benchmark override. Serial references with different bounds are rejected.
 `--skip-warmup` is for outer campaigns that own warmup/discard decisions; ordinary
 runs keep run-0, and tracing requires that separate discarded run.
+
+The resident calibration now includes Bueno–Orovio (4 states), TNNP (17),
+Gaur (29) and TWorld (93). Gaur uses its existing separate CUDA kernels;
+TWorld is measured with both separate and fused Euler execution.
+`setup/summarize_ionic_scaling.py` exports a cross-model timing plot and
+descriptive fits from one campaign. See
+[the four-model study](../../../GPU_IONIC_FOUR_MODEL_STUDY.md) for the
+per-mesh/per-rank results and their limits.

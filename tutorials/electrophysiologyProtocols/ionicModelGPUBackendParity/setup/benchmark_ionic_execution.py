@@ -18,7 +18,8 @@ import subprocess
 import numpy as np
 import slurm_cpu_binding as binding
 
-EXECUTABLES = {"TNNP": "testTNNPEulerPerformance", "BuenoOrovio": "testBuenoEulerPerformance"}
+EXECUTABLES = {"TNNP": "testTNNPEulerPerformance", "BuenoOrovio": "testBuenoEulerPerformance",
+               "TWorld": "testTWorldEulerCalibration", "Gaur": "testGaurEulerPerformance"}
 MODES = ("cpu", "separate", "fused")
 
 
@@ -74,11 +75,12 @@ def main():
         choices[model] = {}
         for cells in sorted(set(args.cells)):
             updates = args.large_batch_updates if cells >= 50000 else args.updates
-            samples = {mode: [] for mode in MODES}
+            modes = ("cpu", "separate") if model == "Gaur" else MODES
+            samples = {mode: [] for mode in modes}
             for pair in range(args.pairs):
                 outputs = {}
                 # Rotate the starting mode; every process also has one discarded warmup.
-                order = MODES[pair % 3:]+MODES[:pair % 3]
+                order = modes[pair % len(modes):]+modes[:pair % len(modes)]
                 for mode in order:
                     name = f"{model}-{cells}-{pair}-{mode}"
                     raw = args.output/(name+".bin")
@@ -94,7 +96,7 @@ def main():
                     outputs[mode] = (np.fromfile(raw, dtype="<f8"), hashlib.sha256(raw.read_bytes()).hexdigest())
                     raw.unlink()
                 reference = outputs["cpu"][0]
-                for mode in MODES[1:]:
+                for mode in modes[1:]:
                     candidate = outputs[mode][0]
                     error = np.abs(reference-candidate)
                     if not np.isfinite(reference).all() or not np.isfinite(candidate).all() or not (error <= 1e-12+1e-10*np.abs(reference)).all():

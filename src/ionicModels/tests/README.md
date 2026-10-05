@@ -56,3 +56,30 @@ state file. Five ionic substeps are used. Run on a reserved Slurm CPU and retain
 library hashes with timing. CUDA-event and host times are printed as CSV. This
 isolated workload does not establish MPI/PDE performance; see
 [the paired results](../../../TWORLD_GPU_RHS_SCHEDULING.md).
+
+### Four-model resident calibration
+
+The common `IonicEulerPerformance.C` runner now supports Bueno–Orovio (4 states),
+TNNP (17), Gaur (29) and TWorld (93). Build the following targets against the
+selected CUDA library:
+
+```bash
+wmake src/ionicModels/tests/BuenoEulerPerformance
+wmake src/ionicModels/tests/TNNPEulerPerformance
+wmake src/ionicModels/tests/GaurEulerPerformance
+wmake src/ionicModels/tests/TWorldEulerCalibration
+```
+
+Their command arguments are cells, updates, retained repeats, warmups, raw
+output file and `cpu|separate|fused`. Gaur accepts only `cpu|separate` because
+its existing implementation has no fused Euler kernel. TWorld uses compact
+intermediate support and full final support in every execution mode. The older
+`testTWorldEulerPerformance` command keeps its original interface.
+
+Use `benchmark_ionic_execution.py` in the parity tutorial's `setup` directory
+to run rotating pairs, validate states/rates/support/current and retain machine
+metadata. `summarize_ionic_scaling.py results.json --output /fresh/path` exports
+a timing table, plot and descriptive fits on state count. These four models
+have different equations and kernel implementations; the fits cannot establish
+a universal performance law. See
+[the calibration study](../../../GPU_IONIC_EXECUTION_PIPELINE.md).

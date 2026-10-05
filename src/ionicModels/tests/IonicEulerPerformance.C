@@ -16,7 +16,7 @@ License
     along with cardiacFoam.  If not, see <http://www.gnu.org/licenses/>.
 
 Description
-    Compare resident CPU, separate and fused Euler execution for reduced models.
+    Compare resident CPU, separate and fused Euler execution for ionic models.
 \*---------------------------------------------------------------------------*/
 
 #if IONIC_PERFORMANCE_MODEL == 1
@@ -47,6 +47,32 @@ constexpr double voltagePerturbation=0.01;
 #define CURRENT_SCALE 85.7
 constexpr const char* modelName="BuenoOrovio";
 constexpr double voltagePerturbation=0.00001;
+#elif IONIC_PERFORMANCE_MODEL == 3
+#include "TWorld_2025Batch.H"
+#define INIT_CONSTANTS TWorldinitConsts
+#define VOLTAGE_STATE v
+#define SUPPORT_COUNT Foam::NUM_TWORLD_BATCH_SUPPORT
+#define LAUNCH_BATCH launchTWorldBatchKernel
+#define LAUNCH_STEP launchTWorldEulerStepKernel
+#define LAUNCH_SCALE launchTWorldScaleIonKernel
+#define LAUNCH_FUSED launchTWorldFusedEulerKernel
+#define CURRENT_SLOT Foam::TWORLD_BATCH_SUPPORT_Iion_cm
+#define CURRENT_SCALE 1.0
+constexpr const char* modelName="TWorld";
+constexpr double voltagePerturbation=0.01;
+#elif IONIC_PERFORMANCE_MODEL == 4
+#include "Gaur_2021Batch.H"
+#define INIT_CONSTANTS GaurinitConsts
+#define VOLTAGE_STATE cell_v
+#define SUPPORT_COUNT Foam::NUM_GAUR_BATCH_SUPPORT
+#define RHS Foam::GaurComputeVariablesBatch
+#define LAUNCH_BATCH launchGaurBatchKernel
+#define LAUNCH_STEP launchGaurEulerStepKernel
+#define LAUNCH_SCALE launchGaurScaleIonKernel
+#define CURRENT_SLOT Foam::GAUR_BATCH_SUPPORT_Iion_cm
+#define CURRENT_SCALE 1.0
+constexpr const char* modelName="Gaur";
+constexpr double voltagePerturbation=0.01;
 #else
 #error "Unsupported ionic performance model"
 #endif
@@ -60,14 +86,21 @@ constexpr double voltagePerturbation=0.00001;
 
 namespace Foam
 {
-#if IONIC_PERFORMANCE_MODEL == 1
+#if IONIC_PERFORMANCE_MODEL == 4
+void LAUNCH_BATCH(double,const double*,int,const double*,double*,double*,int,bool,StimulusProtocolPOD);
+#elif IONIC_PERFORMANCE_MODEL == 1 || IONIC_PERFORMANCE_MODEL == 3
 void LAUNCH_BATCH(double,const double*,const double*,bool,int,double*,double*,double*,int,bool,StimulusProtocolPOD);
 #else
 void LAUNCH_BATCH(double,const double*,const double*,bool,int,const double*,double*,double*,int,bool,StimulusProtocolPOD);
 #endif
 void LAUNCH_STEP(double*,const double*,double,int,int,bool,int);
 void LAUNCH_SCALE(const double*,double*,double,int,int);
+#if IONIC_PERFORMANCE_MODEL != 4
 void LAUNCH_FUSED(double,double,const double*,const double*,bool,int,double*,double*,double*,double*,bool,bool,StimulusProtocolPOD);
+#endif
+#if IONIC_PERFORMANCE_MODEL == 3
+void launchTWorldEulerRhsKernel(double,const double*,const double*,bool,int,double*,double*,double*,int,bool,StimulusProtocolPOD);
+#endif
 }
 
 namespace
@@ -124,11 +157,19 @@ int main(int argc, char** argv)
         const std::string mode=argv[6];
         if(mode!="cpu" && mode!="separate" && mode!="fused")
             throw std::runtime_error("invalid execution mode");
+
+#if IONIC_PERFORMANCE_MODEL == 4
+        if(mode=="fused") throw std::runtime_error("Gaur has no fused Euler kernel");
+#endif
         const bool host=mode=="cpu";
         constexpr int substeps=5;
         constexpr double dt=0.0004; // Model time units, as in scalar parity test.
         std::vector<double> constants(NUM_CONSTANTS), initial(NUM_STATES), unused(NUM_STATES);
+#if IONIC_PERFORMANCE_MODEL == 3
+        INIT_CONSTANTS(constants.data(),unused.data(),initial.data(),0,0,Foam::dictionary::null);
+#else
         INIT_CONSTANTS(constants.data(),unused.data(),initial.data(),0,Foam::dictionary::null);
+#endif
         std::vector<double> seed(std::size_t(cells)*NUM_STATES);
         for(int state=0;state<NUM_STATES;++state)
         for(int cell=0;cell<cells;++cell)
@@ -144,7 +185,12 @@ int main(int argc, char** argv)
         {
             if(host)
             {
+#if IONIC_PERFORMANCE_MODEL == 3
+                if(advance) Foam::TWorldComputeVariablesBatch<false>(time,constants.data(),cells,0,cells,hostStates.data(),hostRates.data(),hostSupport.data(),false,stimulus);
+                else Foam::TWorldComputeVariablesBatch<true>(time,constants.data(),cells,0,cells,hostStates.data(),hostRates.data(),hostSupport.data(),false,stimulus);
+#else
                 RHS(time,constants.data(),cells,0,cells,hostStates.data(),hostRates.data(),hostSupport.data(),false,stimulus);
+#endif
                 if(advance)
                 {
                     for(int state=0;state<NUM_STATES;++state)
@@ -155,11 +201,20 @@ int main(int argc, char** argv)
                 else for(int cell=0;cell<cells;++cell)
                     hostCurrent[cell]=CURRENT_SCALE*hostSupport[CURRENT_SLOT*cells+cell];
             }
+#if IONIC_PERFORMANCE_MODEL != 4
             else if(mode=="fused") Foam::LAUNCH_FUSED(time,advance?dt:0.0,c.data,nullptr,false,cells,
                 states.data,rates.data,support.data,current.data,advance,false,stimulus);
+#endif
             else
             {
+#if IONIC_PERFORMANCE_MODEL == 4
+                Foam::LAUNCH_BATCH(time,c.data,cells,states.data,rates.data,support.data,0,false,stimulus);
+#elif IONIC_PERFORMANCE_MODEL == 3
+                if(advance) Foam::launchTWorldEulerRhsKernel(time,c.data,nullptr,false,cells,states.data,rates.data,support.data,0,false,stimulus);
+                else Foam::LAUNCH_BATCH(time,c.data,nullptr,false,cells,states.data,rates.data,support.data,0,false,stimulus);
+#else
                 Foam::LAUNCH_BATCH(time,c.data,nullptr,false,cells,states.data,rates.data,support.data,0,false,stimulus);
+#endif
                 if(advance) Foam::LAUNCH_STEP(states.data,rates.data,dt,cells,NUM_STATES,false,VOLTAGE_STATE);
                 else Foam::LAUNCH_SCALE(support.data,current.data,CURRENT_SCALE,cells,CURRENT_SLOT);
             }

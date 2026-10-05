@@ -100,3 +100,25 @@ Timing libraries: `lib-reduced` and previous `lib-late-state-loads`; final
 selectable library: `lib-configurable`. Both selector settings pass multi-mesh
 MPI parity; trace counts confirm 12/6 launches per update. All jobs/services
 finished. Compact evidence survives removal of about 2.25 GB of generated data.
+
+Latest extension — 2026-10-05: [four-model scaling study](GPU_IONIC_FOUR_MODEL_STUDY.md)
+adds Gaur (29 states) and TWorld (93) to the calibration. One common resident
+campaign covers all four models at five batch sizes; all 105 CPU/GPU parity
+checks pass. TWorld fusion improves resident execution by 6.3%/8.4% at
+52,500/210,000 cells. Gaur uses separate kernels and demonstrates why state
+count alone cannot predict GPU cost. Descriptive regressions and plots are
+exported, with no extrapolation or automatic model/backend substitution.
+
+Full TWorld/Gaur confirmation covers two meshes at 1/24/48 ranks: 96
+configurations, verified allocated affinities and up to 48 clients on one GPU.
+Small meshes select host/24 overall and CUDA/24 within GPU configurations.
+Large TWorld selects host/48 overall; its GPU-only choice remains unresolved
+(24 versus 48 ranks differs by 2.44%). Large Gaur choices remain unresolved.
+At one TWorld GPU client, implicit diffusion exceeds ionic time; at 24 clients
+ionic advancement dominates. Future improvements must report critical-rank
+and whole-solver results across meshes.
+
+Evidence: `/home/simao/cardiacFoam-runs/electrophysiology-gpu-tworld-calibration-20261005`.
+Jobs 10081/10083 and the private MPS service finished. About 4.03 GB of generated
+solver data were pruned after export; resident raw arrays were also removed.
+Normal install and the other checkout remain untouched.

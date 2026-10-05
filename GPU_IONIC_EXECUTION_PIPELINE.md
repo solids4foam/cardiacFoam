@@ -31,6 +31,7 @@ Static sm_86 compiler resource declarations on the current build:
 | Bueno fused final RHS/current | 4 | 94 | 0 |
 | TNNP fused advance | 17 | 232 | 0 |
 | TNNP fused final RHS/current | 17 | 199 | 0 |
+| Gaur RHS | 29 | 254 | 0 |
 | TWorld fused advance, previous work | 93 | 255 | 840 |
 
 State count is not a complete predictor of registers, intermediate lifetimes
@@ -44,9 +45,10 @@ Selection is performed separately for each requested model; the pipeline does
 not replace one physiological model with another or change production settings.
 
 1. **Resident screening.** Build `testTNNPEulerPerformance` and
-   `testBuenoEulerPerformance` from the corresponding `src/ionicModels/tests`
+   `testBuenoEulerPerformance`, `testGaurEulerPerformance` and
+   `testTWorldEulerCalibration` from the corresponding `src/ionicModels/tests`
    directories. `setup/benchmark_ionic_execution.py` compares CPU batched Euler,
-   separate CUDA and fused CUDA at 32/1,094/2,188/52,500/210,000 cells. A case
+   separate CUDA and, where implemented, fused CUDA at 32/1,094/2,188/52,500/210,000 cells. A case
    represents cells per client, not necessarily a complete global mesh. CPU is
    pinned to one reserved core. Host execution timings select configurations;
    CUDA-event timings are retained to distinguish device work. Transfers, PDE,
@@ -91,6 +93,7 @@ python3 benchmark_ionic_execution.py --output /path/to/fresh/resident-results \
 bash run_single_gpu_mpi_mps.sh --execution-pipeline \
     --output /path/to/fresh/solver-results \
     --models TNNPcompactBatched BuenoOroviocompactBatched \
+        GaurcompactBatched TWorldcompactBatched \
     --meshes small large --ranks 1 24 48
 ```
 
@@ -209,3 +212,18 @@ use measured configuration choices for opt-in fusion. The next GPU work should
 compare dispatch/synchronization strategies for reduced models alongside RHS
 resource optimization for TWorld, using this pipeline to detect rank tails and
 size-dependent behavior.
+
+## Four-model extension
+
+The resident runner now also supports Gaur (29 states, separate kernels) and
+TWorld (93 states, separate/fused), alongside Bueno–Orovio (4) and TNNP (17).
+`testTWorldEulerCalibration` uses the common CPU/GPU interface; the older
+TWorld timing executable retains its original interface for reproducibility.
+The solver pipeline already accepts these two additional models explicitly.
+
+`summarize_ionic_scaling.py results.json --output /fresh/path` exports CSV,
+plots with retained-pair ranges and descriptive linear fits for common CPU
+and separate-CUDA execution. Four different models do not identify a causal
+state-count law: equations, support arrays and register pressure also vary.
+Use per-model calibration for execution decisions. The four-model campaign
+and its conclusions are recorded in [the scaling study](GPU_IONIC_FOUR_MODEL_STUDY.md).
