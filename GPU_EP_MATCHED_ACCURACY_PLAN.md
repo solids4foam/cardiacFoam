@@ -1,5 +1,28 @@
 # Accuracy and runtime of the existing optimized GPU solver
 
+## Two distinct objectives
+
+1. **Implementation acceleration:** compare CPU and GPU with identical mesh,
+   method/coupling, outer timestep, ionic substeps, float64 precision and physical
+   duration. Keep CPU rank allocation explicit and matched where comparing
+   backend speed. With verified parity, report CPU/GPU total and ionic-phase
+   time ratios. Reuse existing optimization/calibration evidence; new timings
+   only cover the selected numerical operating points.
+2. **Accuracy versus runtime:** change outer dt, ionic controls and integrator;
+   track activation/CV differences against the accepted reference, their
+   evolution as propagation proceeds, and cumulative cost over physical time.
+   Retain only settings satisfying the user's 2% criterion and stability checks.
+   Compare measured CPU/GPU time to that common accuracy target, including
+   independent CPU RKF45. This ratio includes numerical-work changes and must
+   not be called an isolated GPU implementation speedup.
+
+Report both separately. Same-method parity shares accuracy across backends;
+it does not establish accuracy relative to the converged reference. A speed
+increase from larger dt is useful only when activation and CV remain accepted.
+CPU timings selected from GPU winners measure those matched configurations;
+they do not prove an untested global CPU optimum. Extend CPU timing only when
+another accepted configuration could materially change the comparison.
+
 ## Starting point and scope
 
 GPU fusion, constant residency, MPS/MPI calibration, block-size selection,

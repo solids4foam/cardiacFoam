@@ -4,6 +4,11 @@ The GPU implementation is already optimized and characterized. Reuse
 [the completed-work index](GPU_EP_HANDOFF.md); the current study measures
 numerical accuracy and useful timestep, not another fusion/MPS benchmark.
 
+Two separate outputs are required: (1) CPU/GPU speedup at identical numerical
+settings/resources, and (2) accuracy versus runtime and physical-time evolution
+as dt/integration settings change, retaining 2% activation/CV acceptance.
+Do not combine algorithmic timestep savings with an isolated GPU speedup claim.
+
 ## Completed and retained
 
 - Fusion, constant residency, allocation-aware MPI/MPS, block-size/model/batch

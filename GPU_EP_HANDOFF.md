@@ -8,6 +8,18 @@ Checkout `/home/simao/cardiacFoam-gpu-characterization`, branch
 `GPU-electrophysiology-characterization`. Do not modify the normal install or
 `/home/simao/cardiacFoam`. Electromechanics/active tension are outside this work.
 
+## The two current objectives
+
+- Quantify CPU/GPU acceleration with the same numerical settings and explicit
+  resources, using parity and the already optimized implementation.
+- Quantify accuracy versus runtime when changing dt/integration controls,
+  maintaining the 2% activation/CV target and tracking propagation over the
+  common physical duration. CPU RKF45 remains a separate-method comparison.
+
+Keep implementation speedup separate from speed gained by reducing the number
+of solver steps. Accuracy is tested once across parity-equivalent backends;
+performance still needs backend timings at the relevant operating points.
+
 ## Completed GPU work: reuse it
 
 | Work already completed | Evidence / qualification |
