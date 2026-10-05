@@ -188,3 +188,14 @@ tolerances and measured adaptive work. Common-physical-time plots compare
 trajectory error, cumulative runtime and phase costs; adaptive accepted-step
 tracing needs explicit instrumentation and is not yet available. Verify reserved
 CPU resources and actual MPS clients for 96-rank runs before drawing conclusions.
+
+Reference launch — 2026-10-05: user requested parallel reference first.
+Jobs 10108/10110 complete the small-mesh 48-versus-1-rank 10 microsecond setup
+check; parity passes. Job 10109 is running 48-rank CPU TWorld 10 ms references
+on the two existing meshes: Euler 0.5/0.25/0.125 microseconds, then RL 0.125
+microseconds, one substep, Euler diffusion ddt/Godunov. Job 10111 is queued
+after it for compact refinement comparisons/log compression. Reference status
+remains candidate until refinement and adequate decomposition checks pass.
+Evidence: `/home/simao/cardiacFoam-runs/electrophysiology-gpu-accuracy-reference-20261005`.
+New fixed-step reference/export and comparison runners live in the parity
+tutorial's setup directory; adaptive RKF45 accuracy sweeps are not run yet.

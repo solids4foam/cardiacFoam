@@ -31,17 +31,24 @@ characterize an entire action potential or a propagation experiment. New
 accuracy cases must explicitly record the ionic method, diffusion ddt scheme,
 implicit/explicit diffusion algorithm, coupling scheme and both time scales.
 
-## Serial reference and convergence gate
+## Reference and convergence gate
 
-Use one CPU process, no MPI and no OpenMP for the reference, on each identical
-mesh independently. Start with Euler ionic updates at outer dt = 0.5e-6 s and
+The current user direction is to start the reference on 48 or 96 CPU MPI ranks
+so reference generation does not wait for a full serial run. Use one thread
+per rank, recorded reserved CPU bindings and no OpenMP cell parallelism.
+Generate a separate reference on each identical mesh. Check a short serial
+setup against the parallel result immediately, then longer decomposition
+agreement as part of reference acceptance; the parallel candidate is not
+silently certified by a short test. Full one-CPU references remain a later
+cross-check where affordable. Start with Euler ionic updates at outer dt = 0.5e-6 s and
 one ionic substep, then refine both outer and ionic dt to 0.25e-6 and 0.125e-6 s.
 The initial 0.5 microsecond value is a candidate reference, not an accuracy
 assertion. Continue refinement if reference differences are significant for
 any eventual error budget; reserve a small fraction of that budget for reference
 uncertainty. Stability/finite values alone do not certify a reference.
 
-Cross-check with tightly stepped serial Rush–Larsen, refining it as well. If
+Cross-check with tightly stepped CPU Rush–Larsen, initially on the same parallel
+allocation, refining it as well. If
 methods do not converge toward the same trajectory on a fixed mesh, investigate
 forcing, initial states, model constants, sampling and integration before timing
 comparisons. Keep the same conductivity, boundaries, initial/prepaced state,
@@ -86,7 +93,7 @@ Do not silently change a pulse duration or round the final time differently.
 
 ## Configurations and fair timing
 
-Start on the existing 1,500- and 52,500-cell meshes. Use each model's own serial
+Start on the existing 1,500- and 52,500-cell meshes. Use each model's own numerically checked
 reference; compare TNNP, Bueno–Orovio, Gaur and TWorld separately. Stage the sweep
 on the smaller mesh and carry passing/candidate boundary settings to the larger
 mesh before broadening. State counts do not define an accuracy or cost ranking.
@@ -178,7 +185,12 @@ at every adaptive step.
 
 ## Status and next implementation
 
-This is a prepared study specification, not a completed accuracy benchmark.
+Reference candidates are now running; no matched-accuracy winner is established.
+`setup/run_accuracy_reference.py` runs fixed-step CPU Euler/Rush–Larsen with
+recorded MPI bindings, explicit Euler diffusion/Godunov settings, common-time
+probes and compact snapshot/final-state exports. `setup/compare_accuracy_references.py`
+characterizes refinement and cross-method differences without declaring an
+accuracy budget satisfied. Both are under the GPU backend parity tutorial.
 The existing performance pipeline hardcodes batched Euler and same-method
 parity; it must not be relabeled as an accuracy/RKF45 pipeline. Build a separate
 runner supporting scalar versus batched model mappings, integrator/tolerance
@@ -190,3 +202,26 @@ References:
 - OpenFOAM RKF45: https://api.openfoam.com/2406/classFoam_1_1RKF45.html
 - Numerical quadrature and operator splitting in cardiac electrophysiology:
   https://pmc.ncbi.nlm.nih.gov/articles/PMC4519349/
+
+## Running reference campaign — 2026-10-05
+
+Evidence root:
+`/home/simao/cardiacFoam-runs/electrophysiology-gpu-accuracy-reference-20261005`.
+48 ranks are used because 60 CPU slots were free; 96 would wait for resources.
+Frozen library: previous TWorld fixed-power campaign's `lib-integer-powers`.
+Job 10108 passes a 10 microsecond small-mesh setup check. Job 10110 passes the
+matching one-rank check: maximum voltage difference 6.38e-16 V, final-state
+maximum difference 6.11e-13 model units. This is setup/decomposition evidence
+for a short interval, not full-reference temporal convergence.
+
+Job 10109 runs TWorld for 10 ms on the existing 52,500- and 1,500-cell meshes:
+Euler at outer/ionic dt 0.5, 0.25 and 0.125 microseconds (one substep), followed
+by Rush–Larsen at 0.125 microseconds (one substep). CPU backend, implicit diffusion
+with Euler ddt, Godunov coupling, unchanged forcing and tight linear tolerances.
+Five fixed physical probes sample every 20 microseconds; sparse full fields
+are written every 2 ms. Fields and final ionic states are exported to compressed
+arrays before generated meshes/fields are pruned. Job 10111 depends on successful
+completion and exports reference-refinement comparisons and compresses solver
+logs. The 10 ms pilot may not reach every probe; missing activation is recorded.
+No new mesh sizes, adaptive-method timings or full-action-potential claim are
+introduced in this campaign. Other models/tests follow reference assessment.
