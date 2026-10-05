@@ -1,7 +1,7 @@
 # GPU electrophysiology: current handoff
 
 Read this first. This replaces the chronological status appendices; historical
-snapshots remain in git history through12a312cc. The dedicated optimization
+snapshots remain in git history through 12a312cc. The dedicated optimization
 reports below remain the evidence of completed work.
 
 Checkout `/home/simao/cardiacFoam-gpu-characterization`, branch
@@ -13,45 +13,45 @@ Checkout `/home/simao/cardiacFoam-gpu-characterization`, branch
 | Work already completed | Evidence / qualification |
 |---|---|
 | TNNP Euler fusion and uniform constant residency | [Fusion](EULER_GODUNOV_GPU_FUSION.md), [residency](IONIC_GPU_CONSTANT_RESIDENCY.md); parity passed |
-| TWorld intermediate support reduction, fused advance/current, later state loads | [Support](TWORLD_GPU_EULER_OPTIMIZATION.md), [fusion](TWORLD_GPU_EULER_FUSION.md), [scheduling](TWORLD_GPU_RHS_SCHEDULING.md);12→6 launches for five Euler substeps; declared stack reduced; parity passed |
-| One-GPU MPI/MPS, block size and CPU allocation binding | [Binding fix](GPU_CPU_PLACEMENT_FIX.md), [block study](TWORLD_GPU_BLOCK_SIZE_STUDY.md);64/128/256 tested,keep256; corrected MPS benefit established |
-| Four-model and batch-size calibration | [Four-model study](GPU_IONIC_FOUR_MODEL_STUDY.md), [pipeline](GPU_IONIC_EXECUTION_PIPELINE.md); Bueno4,TNNP17,Gaur29,TWorld93states; batches32–210k,two full-solver meshes,1/24/48ranks |
-| Bueno fusion | opt-in; reduced launch count and benefits measured,larger-mesh48-rank stragglers prevent universal default change |
-| Gaur eighth-power arithmetic | [Gaur](GAUR_GPU_RHS_OPTIMIZATION.md);~9–11% resident improvement,large-mesh24/48 gains with parity |
-| TWorld fixed cubes/fourth powers | [TWorld](TWORLD_GPU_INTEGER_POWERS.md);~9.5% resident/critical ionic gains; mixed original48-rank elapsed and positive independent repeat both retained |
+| TWorld intermediate support reduction, fused advance/current, later state loads | [Support](TWORLD_GPU_EULER_OPTIMIZATION.md), [fusion](TWORLD_GPU_EULER_FUSION.md), [scheduling](TWORLD_GPU_RHS_SCHEDULING.md);12 → 6 launches for five Euler substeps; declared stack reduced; parity passed |
+| One-GPU MPI/MPS, block size and CPU allocation binding | [Binding fix](GPU_CPU_PLACEMENT_FIX.md), [block study](TWORLD_GPU_BLOCK_SIZE_STUDY.md);64/128/256 tested,keep 256; corrected MPS benefit established |
+| Four-model and batch-size calibration | [Four-model study](GPU_IONIC_FOUR_MODEL_STUDY.md), [pipeline](GPU_IONIC_EXECUTION_PIPELINE.md); Bueno 4, TNNP 17, Gaur 29, TWorld 93 states; batches 32–210k, two full-solver meshes, 1/24/48 ranks |
+| Bueno fusion | opt-in; reduced launch count and benefits measured,larger-mesh 48-rank stragglers prevent universal default change |
+| Gaur eighth-power arithmetic | [Gaur](GAUR_GPU_RHS_OPTIMIZATION.md);~9–11% resident improvement,large-mesh 24/48 gains with parity |
+| TWorld fixed cubes/fourth powers | [TWorld](TWORLD_GPU_INTEGER_POWERS.md);~9.5% resident/critical ionic gains; mixed original 48-rank elapsed and positive independent repeat both retained |
 
 Known before the accuracy study: serial GPU runs can be CPU-diffusion dominated;
 MPI reduces diffusion cost and can expose ionic/submission/transfer limitations
-on the one GPU. Large TWorld's corrected calibration selected CPU48 overall;
-GPU24 vsGPU48 was below the selection margin. These are model/mesh/settings
+on the one GPU. Large TWorld's corrected calibration selected CPU/48 overall;
+GPU/24 vs GPU/48 was below the selection margin. These are model/mesh/settings
 specific conclusions, not fresh findings from the new serial runs. Early
 unrecorded-affinity timing campaigns remain qualified; use corrected evidence.
 
 Freeze the existing optimized ionic build for the numerical study:
 `/home/simao/cardiacFoam-runs/electrophysiology-gpu-tworld-powers-20261005/lib-integer-powers`.
-Model arithmetic checkpoint5c298213, full confirmation872c5139. No new kernel
+Model arithmetic checkpoint 5c298213, full confirmation 872c5139. No new kernel
 optimization is being claimed by the current dt/integrator experiments.
 
 ## Distinct current question
 
 Find the fastest configuration of this optimized solver that keeps **activation
-and CV within2%** of a spatially/time-characterized reference. Vary outer dt,
+and CV within 2%** of a spatially/time-characterized reference. Vary outer dt,
 ionic dt/substeps and adaptive CPU tolerances. Compare Godunov and SBDF2, CPU
 RKF45 and batched CPU/GPU Euler/RL. The new information is the accuracy/stability
 limit and cost at that limit, not another fixed-work GPU/MPI benchmark.
 
-The completed10ms Euler temporal study and13k/52k/210k spatial pilot are retained.
+The completed10 ms Euler temporal study and13k/52k/210k spatial pilot are retained.
 Three activated physical probes pass the user's2% mesh-plus-time rule. Far
-probes do not activate in10ms, so this does not certify CV across the slab.
+probes do not activate in10 ms, so this does not certify CV across the slab.
 [Acceptance evidence](/home/simao/cardiacFoam-runs/electrophysiology-gpu-spatial-reference-20261005/ACTIVATION_2PCT_CONVERGENCE.md).
 
 ## Authoritative remaining study
 
 [Protocol and interpretation](GPU_EP_ACTIVATION_CV_STUDY.md),
 [plan](GPU_EP_MATCHED_ACCURACY_PLAN.md), [live job status](GPU_EP_ACCURACY_STUDY_STATUS.md).
-55ms,TWorld,20×3×1mm,eight physical probes outside stimulus; fit apparent axial
-CV over5.05–16.05mm and track central segment speeds. Reference generation uses the parity-validated quicker backend at24ranks,
-Godunov/RL0.5µs on13k/52k/210k,then finest0.25µs. Require≤2% spatial and
+55 ms, TWorld, 20 × 3 × 1 mm,eight physical probes outside stimulus; fit apparent axial
+CV over5.05–16.05mm and track central segment speeds. Reference generation uses the parity-validated quicker backend at 24 ranks,
+Godunov/RL 0.5 µs on13k/52k/210k,then finest 0.25 µs. Require ≤2% spatial and
 halving change for all required activation/CV measures. Candidate runs wait for
 this gate. No APD work is launched.
 
@@ -81,8 +81,8 @@ calibration findings; do not present serial diffusion dominance as new research.
 - Larger dt speedups change the amount of solver work; they are not kernel gains.
 - Serial diffusion dominance/MPI usefulness is known; use previous evidence,
   rather than describe it as a new conclusion or reason to rerun calibration.
-- New10ms numerical evidence: at2µs,RL/n1 has lower activation difference than
-  Euler/n1 for almost equal cost; RL/n5 adds27% walltime for~0.81% reduction in
+- New10 ms numerical evidence: at 2 µs, RL/n1 has lower activation difference than
+  Euler/n1 for almost equal cost; RL/n5 adds 27% walltime for~0.81% reduction in
   that difference. Test whether this numerical plateau holds for55ms/CV.
 - Runtime/error selection needs both activation andCV acceptance. Compare equal
   numerical settings for implementation speed,then fastest settings at equal
@@ -93,8 +93,13 @@ calibration findings; do not present serial diffusion dominance as new research.
 ## Remaining implementation investigation, after operating-point selection
 
 The still-open GPU work is finer profiling of voltage upload, kernel submission/
-synchronization, current download and host preparation at24/48clients across
+synchronization, current download and host preparation at 24/48 clients across
 both meshes. A transfer/submission/constant-cache change must have heterogeneous
 parameter/invalidation parity and a paired full-solver benefit. NsightCompute
 hardware counters are restricted; do not infer achieved occupancy from compiler
 register counts. This gap is distinct from the current numerical study.
+
+Frozen-source job graph: parity 10177; references 10178–10181; GPU accuracy
+10182; CPU RKF45 10183; selected CPU timings/long parity 10184. Only parity
+awaits capacity directly; dependent stages wait for its validated outputs.
+Archive and per-file hashes are in the propagation root's frozen-14985b65.

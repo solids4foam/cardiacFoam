@@ -46,8 +46,17 @@ No APD or new kernel work is launched.
 
 [Protocol](GPU_EP_ACTIVATION_CV_STUDY.md), [plan](GPU_EP_MATCHED_ACCURACY_PLAN.md),
 [live convergence ledger](/home/simao/cardiacFoam-runs/electrophysiology-activation-cv-20261005/PROPAGATION_RESULTS.md).
-New job IDs will be recorded after submission. The earlier 48-rank reference
-jobs are cancelled, not running. Slurm and exported results are authoritative.
+Submitted from frozen source 14985b65:
+
+| Job | Role | State at submission check |
+|---|---|---|
+| 10177 | Focused paired upstroke parity | pending capacity |
+| 10178–10181 | Sequential spatial/time references | pending parity/reference predecessors |
+| 10182 | GPU fixed-method accuracy (12 cases) | pending accepted reference |
+| 10183 | CPU RKF45 accuracy (6 cases) | pending accepted reference |
+| 10184 | Selected CPU timings and long parity (≤4 cases) | pending GPU accuracy results |
+
+The earlier 48-rank reference jobs are cancelled, not running. Slurm and exported results are authoritative.
 
 ## What the new data mean
 
