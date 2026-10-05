@@ -208,3 +208,13 @@ cases next. 10111 waits on successful completion. Euler 0.5 versus 0.25 µs
 shows about 1.9 mV maximum saved-field difference on both meshes, so coarse
 reference accuracy is not certified. The short decomposition check passes;
 longer checks, declared error budgets and finer/cross-method results remain.
+
+Convergence extension — user requested a fixed-mesh temporal limit and a spatial
+activation-time floor. The plan now separates outer-dt refinement, RKF45
+ODE-tolerance refinement and uniform spatial refinement. Six Euler references
+complete; 0.25→0.125 µs field changes are about 0.93–0.97 mV and activation changes
+2.36–2.54 µs, so reference acceptance remains pending. Jobs 10113/10114 add scalar
+RKF45; 10118/10119 add Euler 0.0625/0.03125 µs. Spatial 10116/10117 uses 175×75,
+350×150,700×300 on 24 ranks with interpolated fixed-location activation probes.
+Live ledgers/CSV/JSON and temporal/activation plots are in the two evidence roots;
+see the study plan and status file for links. No convergence floor is certified.

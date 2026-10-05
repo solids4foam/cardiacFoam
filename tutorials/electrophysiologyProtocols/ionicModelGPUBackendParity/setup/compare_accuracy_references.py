@@ -3,7 +3,9 @@
 """Characterize reference refinement; no accuracy budget is silently certified."""
 import argparse
 import gzip
+import fcntl
 import json
+import re
 from pathlib import Path
 import shutil
 import numpy as np
@@ -11,7 +13,19 @@ import numpy as np
 
 def compare(a,b):
     ma=json.loads((a/'metadata.json').read_text());mb=json.loads((b/'metadata.json').read_text())
-    for key in ('model','mesh','end','backend','coupling','diffusion_ddt','diffusion_algorithm','library_sha256'):
+    aliases={'TWorldcompactBatched':'TWorld','TWorld':'TWorld'}
+    if aliases.get(ma['model'],ma['model'])!=aliases.get(mb['model'],mb['model']):
+        raise ValueError('different equation models')
+    for case in (a,b):
+        if not (case/'constant/electroProperties').is_file():raise ValueError('missing physical-input evidence')
+    def physical_properties(case):
+        text=(case/'constant/electroProperties').read_text()
+        text=re.sub(r'(?m)^\s*(?:ionicModel|batchedIntegrator|batchedSubsteps|batchedParallelCells|solver|absTol|relTol|maxSteps)\s+[^;]*;', '', text)
+        return re.sub(r'\s+',' ',text).strip()
+    if physical_properties(a)!=physical_properties(b):raise ValueError('physical properties differ')
+    for name in ('system/fvSchemes','system/fvSolution','system/blockMeshDict'):
+        if (a/name).read_bytes()!=(b/name).read_bytes():raise ValueError('spatial/PDE inputs differ: '+name)
+    for key in ('mesh','end','backend','coupling','diffusion_ddt','diffusion_algorithm','library_sha256'):
         if ma[key]!=mb[key]:raise ValueError('reference configuration mismatch: '+key)
     ra=json.loads((a/'result.json').read_text());rb=json.loads((b/'result.json').read_text())
     if not ra['completed'] or not rb['completed']:raise ValueError('incomplete reference')
@@ -50,18 +64,33 @@ def compare(a,b):
 
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('root',type=Path);p.add_argument('--compress-logs',action='store_true');args=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('root',type=Path);p.add_argument('--compress-logs',action='store_true');p.add_argument('--include-rkf45',action='store_true');p.add_argument('--include-finer',action='store_true');args=p.parse_args()
     checks=[]
     for mesh in ('large','small'):
         for a,b in [('euler-0p5us','euler-0p25us'),('euler-0p25us','euler-0p125us'),('euler-0p125us','rl-0p125us')]:
             checks.append(compare(args.root/f'{mesh}-{a}',args.root/f'{mesh}-{b}'))
-    (args.root/'reference-refinement.json').write_text(json.dumps({'status':'characterized_pending_declared_accuracy_budget_and_longer_decomposition_checks','comparisons':checks},indent=2)+'\n')
+    if args.include_rkf45:
+        for mesh in ('large','small'):
+            for a,b in [('euler-0p125us','rkf45-0p125us-tight'),('rkf45-0p125us-tight','rkf45-0p125us-tighter'),('rl-0p125us','rkf45-0p125us-tighter')]:
+                checks.append(compare(args.root/f'{mesh}-{a}',args.root/f'{mesh}-{b}'))
+    if args.include_finer:
+        for mesh in ('large','small'):
+            for a,b in [('euler-0p125us','euler-0p0625us'),('euler-0p0625us','euler-0p03125us')]:
+                checks.append(compare(args.root/f'{mesh}-{a}',args.root/f'{mesh}-{b}'))
+    filename='temporal-finer-reference-comparisons.json' if args.include_finer else ('rkf45-reference-comparisons.json' if args.include_rkf45 else 'reference-refinement.json')
+    (args.root/filename).write_text(json.dumps({'status':'characterized_pending_declared_accuracy_budget_and_longer_decomposition_checks','comparisons':checks},indent=2)+'\n')
     if args.compress_logs:
-        for path in args.root.glob('*/log.cardiacFoam'):
-            target=path.with_suffix(path.suffix+'.gz')
-            if target.exists():raise FileExistsError(target)
-            with path.open('rb') as src,gzip.open(target,'wb') as dst:shutil.copyfileobj(src,dst)
-            path.unlink()
+        with (args.root/'.log-compression.lock').open('a') as lock:
+            fcntl.flock(lock,fcntl.LOCK_EX)
+            for path in args.root.glob('*/log.cardiacFoam'):
+                result=path.parent/'result.json'
+                if not result.exists() or not json.loads(result.read_text()).get('completed'):continue
+                target=path.with_suffix(path.suffix+'.gz')
+                if target.exists():raise FileExistsError(target)
+                with path.open('rb') as src,gzip.open(target,'wb') as dst:shutil.copyfileobj(src,dst)
+                path.unlink()
+    from update_accuracy_ledger import update
+    update(args.root)
     print('REFERENCE_REFINEMENT_EXPORTED',len(checks),flush=True)
 
 if __name__=='__main__':main()

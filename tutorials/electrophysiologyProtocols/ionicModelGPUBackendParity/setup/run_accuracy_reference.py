@@ -18,17 +18,27 @@ import slurm_cpu_binding as binding
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--output', type=Path, required=True)
-    p.add_argument('--model', choices=bench.MODEL_TISSUES, default='TWorldcompactBatched')
+    model_tissues = dict(bench.MODEL_TISSUES, TWorld='epicardialCells')
+    p.add_argument('--model', choices=model_tissues, default='TWorldcompactBatched')
     p.add_argument('--mesh', choices=bench.MESHES, default='large')
+    p.add_argument('--mesh-shape', nargs=3, type=int, help='controlled spatial refinement within the same physical domain')
+    p.add_argument('--study-kind', choices=('temporal','spatial'), default='temporal')
     p.add_argument('--ranks', type=int, default=48)
     p.add_argument('--dt', type=float, default=5e-7)
     p.add_argument('--end', type=float, default=.01)
-    p.add_argument('--integrator', choices=('euler','rushLarsen'), default='euler')
+    p.add_argument('--integrator', choices=('euler','rushLarsen','RKF45'), default='euler')
     p.add_argument('--substeps', type=int, default=1)
+    p.add_argument('--abs-tol', type=float, default=1e-10)
+    p.add_argument('--rel-tol', type=float, default=1e-8)
     p.add_argument('--snapshot-interval', type=float, default=.002)
     p.add_argument('--probe-interval', type=float, default=2e-5)
     p.add_argument('--keep-fields', action='store_true')
     a = p.parse_args()
+    adaptive = a.integrator == 'RKF45'
+    if adaptive != (a.model == 'TWorld'):
+        p.error('RKF45 requires scalar --model TWorld; fixed methods require a batched model')
+    if not np.isfinite(a.abs_tol) or not np.isfinite(a.rel_tol) or min(a.abs_tol,a.rel_tol)<=0:
+        p.error('positive finite adaptive tolerances required')
     if a.output.exists() or a.ranks < 1 or a.substeps < 1 or min(a.dt,a.end,a.snapshot_interval,a.probe_interval)<=0:
         p.error('fresh output and positive settings required')
     for time in (a.end,a.snapshot_interval,a.probe_interval,.002):
@@ -36,18 +46,30 @@ def main():
             p.error('end, output and stimulus transition must align with dt')
     if a.ranks>int(os.environ.get('SLURM_NTASKS','1')):
         p.error('insufficient allocated MPI slots')
+    shape=tuple(a.mesh_shape or bench.MESHES[a.mesh])
+    if min(shape)<1 or shape[2]!=1:p.error('positive 2D mesh shape with nz=1 required')
     a.output = a.output.resolve()
     allocation = binding.allocation()
     os.sched_setaffinity(0,set(allocation['os_cpu_ids']))
     env = dict(os.environ, OMP_NUM_THREADS='1', CUDA_VISIBLE_DEVICES='-1')
     config = argparse.Namespace(dt=a.dt,substeps=a.substeps,integrator=a.integrator,
-        ionic_model=a.model,tissue=bench.MODEL_TISSUES[a.model],time_coupling_scheme='godunov',bueno_euler_fusion='off')
+        ionic_model=a.model,tissue=model_tissues[a.model],time_coupling_scheme='godunov',bueno_euler_fusion='off')
     case = bench.case_inputs(a.output,a.mesh,a.end,config,profile=True)
+    if a.mesh_shape:
+        block=case/'system/blockMeshDict';old='('+' '.join(map(str,bench.MESHES[a.mesh]))+')';new='('+' '.join(map(str,shape))+')'
+        if block.read_text().count(old)!=1:raise ValueError('cannot identify mesh cell count')
+        block.write_text(block.read_text().replace(old,new,1))
     cpufile = case/'cpu-allocation.json'
     cpufile.write_text(json.dumps(allocation,indent=2)+'\n')
     props = case/'constant/electroProperties'
     bench.set_entry(props,'stimulusLocationMax','(0.001500001 0.001500001 0.001)')
-    props.write_text(props.read_text().replace('    tissue    ', '    batchedParallelCells false;\n    tissue    ',1))
+    if adaptive:
+        text=re.sub(r'(?m)^\s*batched(?:Integrator|Substeps)\s+[^;]+;\n?', '', props.read_text())
+        text=text.replace('    solver RKF45;',f'    solver RKF45;\n    absTol {a.abs_tol:.17g};\n    relTol {a.rel_tol:.17g};')
+        if 'absTol' not in text or 'relTol' not in text:raise ValueError('adaptive solver configuration failed')
+        props.write_text(text)
+    else:
+        props.write_text(props.read_text().replace('    tissue    ', '    batchedParallelCells false;\n    tissue    ',1))
     control=case/'system/controlDict'
     for key,value in [('writeInterval',a.snapshot_interval),('timePrecision',12),('writePrecision',17)]:
         bench.set_entry(control,key,value)
@@ -72,6 +94,12 @@ def main():
     }
 }
 '''.replace('PROBE_INTERVAL',format(a.probe_interval,'.17g')))
+    if a.study_kind=='spatial':
+        # Keep nearest-cell diagnostic probes; use interpolated voltage for mesh-independent events.
+        text=control.read_text();needle='        fields (Vm ionicCurrent activationTime);'
+        block=text[text.index('    referenceProbes'):text.rindex('}')] # One function block.
+        extra=block.replace('referenceProbes','spatialVmProbes',1).replace(needle,'        fields (Vm);\n        interpolationScheme cellPoint;',1)
+        text=text[:text.rindex('}')]+extra+text[text.rindex('}'):];control.write_text(text)
     schemes=case/'system/fvSchemes'
     text,n=re.subn(r'(?m)^(\s*default\s+)backward\s*;',r'\1Euler;',schemes.read_text());assert n==1
     schemes.write_text(text)
@@ -80,11 +108,19 @@ def main():
     metadata={**vars(a),'output':str(case),'allocation':allocation,'source_commit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=bench.REPO,text=True).strip(),
         'source_dirty':bool(subprocess.check_output(['git','status','--porcelain'],cwd=bench.REPO,text=True).strip()),
         'library':str(lib),'library_sha256':hashlib.sha256(lib.read_bytes()).hexdigest(),
+        'mesh_shape':list(shape),'cells':int(np.prod(shape)),
         'backend':'host','coupling':'godunov','diffusion_ddt':'Euler','diffusion_algorithm':'implicit',
-        'ode_dt_seconds':a.dt/a.substeps,'reference_status':'candidate_pending_temporal_and_decomposition_checks',
+        'ode_dt_seconds':None if adaptive else a.dt/a.substeps,
+        'substeps':None if adaptive else a.substeps,'ode_step_control':'adaptive' if adaptive else 'fixed',
+        'abs_tol':a.abs_tol if adaptive else None,'rel_tol':a.rel_tol if adaptive else None,'reference_status':'candidate_pending_temporal_and_decomposition_checks',
         'initial_loadavg':os.getloadavg(),'script_sha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         'input_sha256':{str(path.relative_to(case)):hashlib.sha256(path.read_bytes()).hexdigest() for directory in ('constant','system') for path in (case/directory).rglob('*') if path.is_file()}}
     (case/'metadata.json').write_text(json.dumps(metadata,indent=2)+'\n')
+    from update_accuracy_ledger import update
+    if a.study_kind=='temporal':update(case.parent)
+    else:
+        from compare_spatial_references import update as spatial_update
+        spatial_update(case.parent)
     bench.command(['blockMesh'],case,env,'log.blockMesh')
     if a.ranks>1: bench.command(['decomposePar'],case,env,'log.decomposePar')
     command=['python3',str(Path(binding.__file__).resolve()),'bind','--allocation',str(cpufile),'--records',str(case/'cpu-binding'),'--','cardiacFoam']
@@ -96,7 +132,7 @@ def main():
     bench.verify(case,'host')
     records=[json.loads((case/'cpu-binding'/f'rank-{r}.json').read_text()) for r in range(a.ranks)]
     assert all(r['after']==[allocation['os_cpu_ids'][r['rank']]] for r in records)
-    cells=int(np.prod(bench.MESHES[a.mesh]));processors=[case] if a.ranks==1 else [case/f'processor{r}' for r in range(a.ranks)]
+    cells=int(np.prod(shape));processors=[case] if a.ranks==1 else [case/f'processor{r}' for r in range(a.ranks)]
     maps=[np.arange(cells)] if a.ranks==1 else [mpi.scalar_list(proc/'constant/polyMesh/cellProcAddressing') for proc in processors]
     assert np.array_equal(np.sort(np.concatenate(maps)),np.arange(cells))
     times=sorted([d.name for d in processors[0].iterdir() if d.is_dir() and re.fullmatch(r'[0-9.eE+-]+',d.name) and float(d.name)>0],key=float)
@@ -129,6 +165,10 @@ def main():
         from benchmark_execution_pipeline import prune_generated
         removed=prune_generated(case)
         (case/'cleanup.json').write_text(json.dumps({'bytes_removed':removed,'after_compact_export':True})+'\n')
+    if a.study_kind=='temporal':update(case.parent)
+    else:
+        from compare_spatial_references import update as spatial_update
+        spatial_update(case.parent)
     print('REFERENCE_COMPLETE',a.model,a.mesh,a.integrator,a.dt,wall,flush=True)
 
 if __name__=='__main__':main()

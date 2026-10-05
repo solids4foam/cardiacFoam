@@ -156,3 +156,34 @@ Source runners:
 Reference launch/source checkpoint: `a0d486a1`. Normal install and the other
 checkout remain untouched. The running job stays active; this status write
 neither cancels it nor launches the later accuracy/timing matrix prematurely.
+
+## Follow-up: temporal convergence, RKF45 and spatial pilot
+
+This section supersedes the earlier progress snapshot. The objective is the
+mesh-specific temporal limit and, separately, spatial convergence of activation
+time. Six Euler runs now complete. At 0.25 → 0.125 microseconds, large/small
+maximum saved-field voltage changes are 0.973343/0.931145 mV, with final
+activation changes 2.537249/2.358779 microseconds. Observed voltage-change orders
+are 0.996/1.024. The trend is clear; a sufficiently refined reference is not yet
+certified. Further 0.0625/0.03125 microsecond Euler runs are queued as 10118,
+with analysis 10119.
+
+Scalar TWorld RKF45 is running as 10113 at outer 0.125 microseconds with two
+tolerance pairs (1e-10/1e-8 and 1e-12/1e-10); 10114 waits for cross-method and
+tolerance comparisons. Adaptive accepted-step traces remain unavailable. The
+actual model selection and RKF45 dispatch passed scout 10112.
+
+The aspect-ratio-preserving spatial pilot 175×75 → 350×150 → 700×300 is running
+as 10116 on 24 CPU ranks, at working outer/ionic 0.125 microseconds. Its 5 µs
+interpolated voltage traces define activation at fixed physical locations.
+10117 waits for analysis. Spatial/temporal floors remain observable-specific
+and require a selected threshold and temporal/sampling/decomposition checks.
+
+Authoritative live files:
+- [Temporal/RKF45 ledger](/home/simao/cardiacFoam-runs/electrophysiology-gpu-accuracy-reference-20261005/STUDY_RESULTS.md).
+- [Activation-time temporal plot](/home/simao/cardiacFoam-runs/electrophysiology-gpu-accuracy-reference-20261005/activation-convergence.png).
+- [Spatial ledger](/home/simao/cardiacFoam-runs/electrophysiology-gpu-spatial-reference-20261005/SPATIAL_RESULTS.md).
+
+The source updater records settings, completed outputs and successive
+comparisons automatically. Started-but-not-exported means completion is not
+verified; check Slurm/logs rather than treating that ledger state as success.

@@ -6,6 +6,24 @@ a comparison of numerical solution error and cost for a fixed model and mesh;
 it does not measure physiological model fidelity. Existing same-method batched
 parity checks remain prerequisites, not substitutes for this comparison.
 
+## Primary convergence question
+
+For each fixed mesh, identify the numerical solution approached as outer deltaT
+and ionic integration error are reduced. This temporal limit is mesh-specific;
+wall-time convergence is not the objective. Activation time at fixed physical
+locations is a primary observable, alongside voltage and ionic-state changes.
+Record successive-refinement differences and uncertainty before declaring a
+reference sufficiently refined. The current Euler sequence is
+0.5 → 0.25 → 0.125 → 0.0625 → 0.03125 microseconds, with one ionic substep.
+Further levels depend on the observed trend and declared accuracy target.
+
+Separately refine RKF45 ODE tolerances at fixed outer deltaT. A tight adaptive
+ODE solve does not establish convergence of the outer diffusion/coupling step.
+Compare methods at common outer timesteps, and perform outer refinement for a
+candidate method before treating it as a complete reference. Compare mesh
+refinement only after checking that temporal error is small enough for the
+observable being assessed. No reference is accepted merely because a run ends.
+
 ## Available implementation
 
 Scalar `TWorld::solveODE` already calls `odeSolver().solve` independently for
@@ -225,3 +243,66 @@ completion and exports reference-refinement comparisons and compresses solver
 logs. The 10 ms pilot may not reach every probe; missing activation is recorded.
 No new mesh sizes, adaptive-method timings or full-action-potential claim are
 introduced in this campaign. Other models/tests follow reference assessment.
+
+## Spatial activation-time convergence extension
+
+The user also requests a mesh-convergence floor for the same observable.
+Keep the 20 × 3 × 1 mm domain, grading, equations, initial conditions, stimulus
+and boundaries fixed. Use 175×75×1 → 350×150×1 → 700×300×1 (13,125 → 52,500 →
+210,000 cells), halving both in-plane cell sizes uniformly. The existing
+100×15×1 mesh remains a separate temporal study; it is not part of that
+aspect-ratio-preserving spatial sequence.
+
+The initial spatial pilot uses CPU TWorld Euler/Godunov at outer/ionic
+0.125 microseconds, one substep, on 24 reserved ranks. This is a working dt,
+not a certified temporal limit. Later halve dt on the relevant grids to separate
+temporal error from spatial error before declaring a floor. Check decomposition
+agreement for the repeated medium grid as well; MPI count is not the mesh
+refinement variable. The pilot retains the same 10 ms physical interval.
+
+Use `cellPoint`-interpolated Vm at identical physical probes, sampled every
+5 microseconds. Determine activation from the first zero-volt crossing using
+linear interpolation in physical time. Record activation times per probe,
+successive-mesh changes, and missing crossings. Retain nearest-cell probes as
+diagnostics, but do not interpret their different cell centres as the same
+spatial location across meshes. Resampling the traces at 10/20 microseconds
+quantifies sampling sensitivity; it is not a rigorous discretization-error bound.
+Far-probe activation may require extending the horizon for every grid.
+
+A practical floor is observable- and tolerance-specific: further time and mesh
+refinement should change the chosen activation measure negligibly relative to
+the declared target, with sampling/decomposition/algebraic errors also checked.
+A plateau alone can reflect another error source. Record temporal and spatial
+changes separately; do not claim a universal mesh or timestep floor from a
+single pilot. Convergence thresholds are awaiting the user's selection.
+
+## Durable live result ledgers and current jobs
+
+Temporal/RKF45 evidence:
+`/home/simao/cardiacFoam-runs/electrophysiology-gpu-accuracy-reference-20261005`.
+`STUDY_RESULTS.md`, `study-results.json`, `study-runs.csv`,
+`study-convergence.csv`, `temporal-convergence.png` and
+`activation-convergence.png` are refreshed when subsequent cases start/finish
+and after analysis. They preserve run settings, status, physical-time errors,
+activation changes, missing events and descriptive observed orders. Source/input
+hashes, compact fields/states and profiles remain in each case. Atomic ledger
+writes and a ledger lock prevent partial concurrent updates. Log compression
+checks completed exports and uses a separate lock, leaving active logs intact.
+
+- 10109: original 48-rank Euler/RL sequence; six Euler runs complete, RL next.
+- 10111: original refinement analysis, waiting for 10109.
+- 10113: scalar TWorld RKF45 on 48 ranks, outer dt 0.125 microseconds, both meshes,
+  absTol/relTol 1e-10/1e-8 then 1e-12/1e-10; running. Scout 10112 passed and
+  confirmed the actual scalar model/RKF45 dispatch and output format.
+- 10114: cross-method/RKF45-tolerance comparisons after 10111 and 10113.
+- 10118: 48-rank Euler 0.0625/0.03125 microseconds on both meshes, queued after 10109.
+- 10119: finer temporal comparisons after 10111 and 10118.
+
+Spatial evidence:
+`/home/simao/cardiacFoam-runs/electrophysiology-gpu-spatial-reference-20261005`.
+`SPATIAL_RESULTS.md` and `spatial-results.json` track the mesh pilot and event
+sampling sensitivity. Scout 10115 passed. Job 10116 runs all three grids on
+24 ranks; 10117 waits to export spatial comparisons. Larger meshes, 96-rank
+accuracy sweeps, and a full action potential are later studies, not silently
+included in the current pilot. Run states above are a snapshot; live ledgers,
+Slurm and logs remain authoritative.
