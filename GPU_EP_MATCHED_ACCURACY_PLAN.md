@@ -61,7 +61,11 @@ coupling/PDE order is a separately labeled later experiment.
 ## Two independent timestep controls
 
 Outer dt controls voltage/diffusion updates, stimulus resolution and coupling.
-Fixed ionic dt is outer dt divided by `batchedSubsteps`. RKF45 instead selects
+Fixed ionic dt is outer dt divided by `batchedSubsteps`. The user's
+integrationSteps is this number of fixed ODE substeps; the current dictionary
+key is `batchedSubsteps`, not `integrationSteps`. Report both outer `deltaT`
+and this count for Euler and Rush–Larsen, plus the resulting ODE dt in seconds.
+RKF45 instead selects
 internal steps inside each outer interval from absTol/relTol; it does not decide
 the outer PDE/coupling dt. High ODE order alone does not make Godunov coupling
 high order or remove its error. Measure the full coupled solution.
@@ -88,15 +92,20 @@ on the smaller mesh and carry passing/candidate boundary settings to the larger
 mesh before broadening. State counts do not define an accuracy or cost ranking.
 
 For each model compare:
-1. CPU scalar RKF45, MPI ranks 1/24/48.
-2. CPU batched Euler and Rush–Larsen, MPI ranks 1/24/48.
-3. GPU batched Euler and Rush–Larsen, MPI ranks 1/24/48 sharing one physical GPU.
+1. CPU scalar RKF45, MPI ranks 1/24/48/96.
+2. CPU batched Euler and Rush–Larsen, MPI ranks 1/24/48/96.
+3. GPU batched Euler and Rush–Larsen, MPI ranks 1/24/48/96 sharing one physical GPU.
 
 Let both CPU and GPU increase dt/substeps settings where the same measured error
 budget permits. Do not compare coarsened CPU against GPU unnecessarily locked
 to the previous 2 microsecond timestep. Report CPU and GPU winners within an
 explicit resource budget: allocated CPU slots, physical/sibling topology,
-actual binding, one GPU, MPS configuration and node load. Preserve serial versus
+actual binding, one GPU, MPS configuration and node load. Include 96 ranks
+in the requested matrix, but verify the available allocation and the actual
+active MPS client count before labeling a run as 96 simultaneous GPU clients.
+Record any resource/client limit as an unsupported configuration instead of
+silently replacing it with 48 ranks or presenting an oversubscribed CPU run as
+a comparable reserved-slot run. Preserve serial versus
 MPI numerical checks as well as reference accuracy checks.
 
 Record total elapsed for the same physical interval, critical-rank ionic time,
@@ -122,6 +131,13 @@ Compare ionic current and calcium/other states using declared per-state scales;
 do not collapse differently scaled concentrations, gates and voltage into one
 unscaled maximum. Retain both signed timing differences and error distributions.
 
+The identity of a configuration is model, mesh, backend, MPI ranks, outer
+`deltaT`, ionic method, fixed substep count/ODE dt or adaptive absTol/relTol,
+PDE/coupling scheme and resource allocation. Include these columns in every
+winner table. A single fastest configuration applies to a declared interval
+and error budget; time-local winners may differ and do not authorize runtime
+backend/method switching without a separate validation.
+
 Plot runtime versus measured error; report the fastest passing configuration
 for several explicit error budgets. Thresholds are analysis choices that must
 be declared, not optimized after seeing favorable timings. Reference refinement
@@ -136,6 +152,29 @@ serial reference without estimating its runtime and storage from the scout.
 Use probe sampling and sparse common-time snapshots instead of saving all fields
 at every reference step. Prune generated fields only after exporting accuracy
 metrics, reference uncertainty, hashes and profiles.
+
+## Evolution over physical time
+
+Use common physical-time bins independent of solver step count. Plot voltage
+trajectories against the reference, voltage/state errors over time, cumulative
+solver elapsed versus simulated time, and ionic/diffusion cost per bin. Include
+upstroke, propagation and recovery when the selected horizon covers them.
+Show paired timing variation, not only one favorable trace. Fixed Euler/RL
+configurations display outer dt and ODE dt as constant values; RKF45 displays
+measured accepted internal-step distributions (for example min/median/max or
+quantiles) and accepted/rejected steps/RHS evaluations per physical-time bin.
+Adaptive step statistics must distinguish cells and ranks; there is no single
+RKF45 timestep shared by all cells. Record the ODE time unit and convert plotted
+steps to seconds or explicitly labeled microseconds.
+
+RKF45's returned suggested next step is insufficient to reconstruct its actual
+accepted steps. Accepted/rejected-step tracing therefore requires an explicit
+instrumentation path; until implemented, label those observables unavailable
+and report only directly measured quantities. Use separate diagnostic runs for
+detailed tracing and uninstrumented paired runs for primary timings. Define
+sampling/event treatment and reference uncertainty identically for every curve.
+Store compact counters, probes and sparse snapshots rather than all cell states
+at every adaptive step.
 
 ## Status and next implementation
 

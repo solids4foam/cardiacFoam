@@ -175,9 +175,16 @@ GPU Godunov/Euler batched parity; electromechanics/SBDF2 remain deferred.
 Next study agreed — runtime at matched accuracy:
 [study specification](GPU_EP_MATCHED_ACCURACY_PLAN.md). Use serial refined Euler
 and a refined Rush–Larsen cross-check on the same meshes; compare actual scalar
-adaptive RKF45 CPU, batched CPU Euler/RL and one-GPU Euler/RL at 1/24/48 ranks.
+adaptive RKF45 CPU, batched CPU Euler/RL and one-GPU Euler/RL at 1/24/48/96 ranks.
 Sweep outer dt separately from ODE substeps/tolerances and select fastest passing
 settings at declared error budgets. Existing benchmarks use backward diffusion;
 the accuracy runner must record/fix PDE scheme as well as ionic method. No
 matched-accuracy measurements have been run yet. Start with an upstroke/
 propagation pilot, then a full action potential before larger-mesh scaling.
+
+Study extension: winner tables include outer deltaT and Euler/Rush–Larsen
+`batchedSubsteps` (the requested integrationSteps), resulting ODE dt, or RKF45
+tolerances and measured adaptive work. Common-physical-time plots compare
+trajectory error, cumulative runtime and phase costs; adaptive accepted-step
+tracing needs explicit instrumentation and is not yet available. Verify reserved
+CPU resources and actual MPS clients for 96-rank runs before drawing conclusions.
