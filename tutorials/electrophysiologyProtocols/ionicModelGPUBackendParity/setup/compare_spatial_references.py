@@ -73,7 +73,28 @@ def update(root):
     for row in comparisons:
         values=', '.join(f'{x*1e6:.6g}' if x is not None else 'unavailable' for x in row['activation_changes_seconds']);text+=f"| {row['coarse']} → {row['fine']} | {values} |\n"
     text+='\nCompare the 5 µs event estimates with 10/20 µs resampling to quantify sampling sensitivity separately. Temporal refinement on each relevant grid is required before attributing a plateau to spatial discretization. Missing far-probe activation limits the 10 ms pilot; it does not represent zero error. JSON retains positions, events, sampling sensitivity and descriptive observed order.\n'
+    text+='\nThe existing cell-centre stimulus selection can change the effective forced region between grids. Review stimulus-discretization.json when available before fitting a spatial order. Figure: spatial-activation-convergence.png.\n'
     (root/'SPATIAL_RESULTS.md').write_text(text)
+    complete=[row for row in cases if row['status']=='completed']
+    if complete:
+        import matplotlib
+        matplotlib.use('Agg')
+        import matplotlib.pyplot as plt
+        fig,axes=plt.subplots(1,2,figsize=(11,4.2))
+        for i in range(len(complete[0]['activation_seconds'])):
+            points=[(20/row['mesh_shape'][0],row['activation_seconds'][i]*1000) for row in complete if row['activation_seconds'][i] is not None]
+            if points:
+                axes[0].plot(*zip(*points),marker='o',label=f'Probe {i+1}')
+            changes=[(20/next(row for row in cases if row['case']==c['fine'])['mesh_shape'][0],c['activation_changes_seconds'][i]*1e6) for c in comparisons if c['activation_changes_seconds'][i] is not None]
+            if changes:
+                axes[1].plot(*zip(*changes),marker='o',label=f'Probe {i+1}')
+        axes[0].set_ylabel('Activation time (ms)')
+        axes[1].set_ylabel('Successive mesh change (µs)')
+        for ax in axes:
+            ax.set_xlabel('Cell width in x (mm)');ax.grid(alpha=.3)
+            if ax.lines:ax.legend()
+        fig.suptitle('Spatial pilot: fixed dt 0.125 µs; no floor certified')
+        fig.tight_layout();fig.savefig(root/'spatial-activation-convergence.png',dpi=170);plt.close(fig)
     return data
 
 if __name__=='__main__':

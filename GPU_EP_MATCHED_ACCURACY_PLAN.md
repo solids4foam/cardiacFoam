@@ -289,20 +289,30 @@ hashes, compact fields/states and profiles remain in each case. Atomic ledger
 writes and a ledger lock prevent partial concurrent updates. Log compression
 checks completed exports and uses a separate lock, leaving active logs intact.
 
-- 10109: original 48-rank Euler/RL sequence; six Euler runs complete, RL next.
-- 10111: original refinement analysis, waiting for 10109.
-- 10113: scalar TWorld RKF45 on 48 ranks, outer dt 0.125 microseconds, both meshes,
-  absTol/relTol 1e-10/1e-8 then 1e-12/1e-10; running. Scout 10112 passed and
-  confirmed the actual scalar model/RKF45 dispatch and output format.
-- 10114: cross-method/RKF45-tolerance comparisons after 10111 and 10113.
-- 10118: 48-rank Euler 0.0625/0.03125 microseconds on both meshes, queued after 10109.
-- 10119: finer temporal comparisons after 10111 and 10118.
+As of the 2026-10-05 results review, all 16 temporal cases and all three
+spatial grids completed, and the original comparison jobs finished. See
+[checked results](GPU_EP_ACCURACY_STUDY_STATUS.md) for measured differences.
+The finest Euler halving changes activation by 0.634/0.590 µs on large/small
+meshes; a reference threshold remains unset. Tight/tighter RKF45 exported
+voltage/current/activation results agree at outer 0.125 µs, which does not
+certify outer-dt convergence.
 
 Spatial evidence:
 `/home/simao/cardiacFoam-runs/electrophysiology-gpu-spatial-reference-20261005`.
-`SPATIAL_RESULTS.md` and `spatial-results.json` track the mesh pilot and event
-sampling sensitivity. Scout 10115 passed. Job 10116 runs all three grids on
-24 ranks; 10117 waits to export spatial comparisons. Larger meshes, 96-rank
-accuracy sweeps, and a full action potential are later studies, not silently
-included in the current pilot. Run states above are a snapshot; live ledgers,
-Slurm and logs remain authoritative.
+`SPATIAL_RESULTS.md`, `spatial-results.json` and
+`spatial-activation-convergence.png` retain the three-grid pilot. At x=3.05 mm,
+mesh changes are 72.625 then 58.325 µs: no observed spatial floor. The full
+medium-grid 24/48-rank field comparison passes existing parity tolerances.
+Cell-centre stimulus selection changes effective forced volume with refinement;
+see stimulus-discretization.json. Keep this discretization confound explicit.
+A future source-aligned 280×120 → 560×240 → 1120×480 sequence preserves the
+current in-plane cell aspect ratio and nominal box; it is not launched.
+
+- 10120: 48-rank finest-grid Euler 0.0625 µs verification, running.
+- 10121: fixed-grid timestep/activation comparison, waiting afterok:10120.
+
+These jobs check temporal sensitivity on the finest spatial grid. They do not
+use the GPU or change the equations. After assessment, return to accuracy-matched
+CPU/single-GPU efficiency sweeps on a selected fixed mesh, including 96 ranks.
+Full action potentials, far-probe arrivals and source-aligned spatial studies
+remain separate follow-ups. Live ledgers, logs and Slurm remain authoritative.

@@ -11,7 +11,8 @@ import shutil
 import numpy as np
 
 
-def compare(a,b):
+def compare(a,b, *, compare_probes=True):
+    """Compare full fields; disable probes only for explicitly separate sampling grids."""
     ma=json.loads((a/'metadata.json').read_text());mb=json.loads((b/'metadata.json').read_text())
     aliases={'TWorldcompactBatched':'TWorld','TWorld':'TWorld'}
     if aliases.get(ma['model'],ma['model'])!=aliases.get(mb['model'],mb['model']):
@@ -45,7 +46,7 @@ def compare(a,b):
                 delta=x['states']-y['states'];row['states']={'max_abs_per_state':np.max(np.abs(delta),axis=0).tolist(),'rms_per_state':np.sqrt(np.mean(delta*delta,axis=0)).tolist(),'note':'Per-state model units; voltage at index 0 is mV for TWorld. No unscaled aggregate acceptance criterion.'}
         rows.append(row)
     probes=[]
-    for field in ('Vm','ionicCurrent','activationTime'):
+    for field in (('Vm','ionicCurrent','activationTime') if compare_probes else ()):
         pa=list((a/'postProcessing/referenceProbes').rglob(field));pb=list((b/'postProcessing/referenceProbes').rglob(field))
         if len(pa)!=1 or len(pb)!=1:raise ValueError('expected one fresh probe segment')
         x=np.loadtxt(pa[0],comments='#',ndmin=2);y=np.loadtxt(pb[0],comments='#',ndmin=2)

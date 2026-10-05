@@ -218,3 +218,16 @@ RKF45; 10118/10119 add Euler 0.0625/0.03125 µs. Spatial 10116/10117 uses 175×7
 350×150,700×300 on 24 ranks with interpolated fixed-location activation probes.
 Live ledgers/CSV/JSON and temporal/activation plots are in the two evidence roots;
 see the study plan and status file for links. No convergence floor is certified.
+
+Results review (2026-10-05, ~16:10 UTC): all 16 temporal and three spatial cases
+complete. Euler voltage changes show first-order refinement through 0.03125 µs;
+last-halving activation changes 0.634/0.590 µs. Rush–Larsen agrees closely with
+scalar RKF45 at outer 0.125 µs, and both RKF45 tolerance pairs export identical
+Vm/current/activation. Spatial arrival changes at x=3.05 mm remain 72.625 then
+58.325 µs; near-source changes are nonuniform. Cell-centre box forcing changes
+effective stimulated volume between grids; source-aligned mesh follow-up is
+proposed, not launched. Medium-grid full 10 ms 24/48-rank fields pass existing
+parity tolerances. Jobs 10120/10121 run/analyse 210k-cell dt halving to 0.0625 µs.
+See rewritten GPU_EP_ACCURACY_STUDY_STATUS.md and evidence ledgers/plots.
+No reference accepted or matched-accuracy performance winner claimed. Return to
+CPU/GPU fixed-mesh sweeps after this targeted verification and budget selection.
