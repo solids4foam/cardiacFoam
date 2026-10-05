@@ -199,3 +199,12 @@ remains candidate until refinement and adequate decomposition checks pass.
 Evidence: `/home/simao/cardiacFoam-runs/electrophysiology-gpu-accuracy-reference-20261005`.
 New fixed-step reference/export and comparison runners live in the parity
 tutorial's setup directory; adaptive RKF45 accuracy sweeps are not run yet.
+
+Study status checkpoint — 2026-10-05:
+[working study status](GPU_EP_ACCURACY_STUDY_STATUS.md) records current settings,
+job/sequence states, partial comparisons and next gates. Four Euler candidates
+are complete; 10109 is running large/0.125 µs, with the remaining fine Euler/RL
+cases next. 10111 waits on successful completion. Euler 0.5 versus 0.25 µs
+shows about 1.9 mV maximum saved-field difference on both meshes, so coarse
+reference accuracy is not certified. The short decomposition check passes;
+longer checks, declared error budgets and finer/cross-method results remain.
