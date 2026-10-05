@@ -113,8 +113,10 @@ PROBE_LOCATIONS
     schemes.write_text(text)
     (case/'system/decomposeParDict').write_text('FoamFile { version 2.0; format ascii; class dictionary; object decomposeParDict; }\n'+f'numberOfSubdomains {a.ranks};\nmethod simple;\nsimpleCoeffs {{ n ({a.ranks} 1 1); delta 0.001; }}\n')
     lib=Path(env['FOAM_USER_LIBBIN'])/'libionicModels.so'
-    metadata={**vars(a),'output':str(case),'allocation':allocation,'source_commit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=bench.REPO,text=True).strip(),
-        'source_dirty':bool(subprocess.check_output(['git','status','--porcelain'],cwd=bench.REPO,text=True).strip()),
+    frozen_commit=env.get('CARDIAC_STUDY_SOURCE_COMMIT')
+    metadata={**vars(a),'output':str(case),'allocation':allocation,'source_commit':frozen_commit or subprocess.check_output(['git','rev-parse','HEAD'],cwd=bench.REPO,text=True).strip(),
+        'source_dirty':False if frozen_commit else bool(subprocess.check_output(['git','status','--porcelain'],cwd=bench.REPO,text=True).strip()),
+        'frozen_source':bool(frozen_commit),
         'library':str(lib),'library_sha256':hashlib.sha256(lib.read_bytes()).hexdigest(),
         'mesh_shape':list(shape),'cells':int(np.prod(shape)),
         'backend':a.backend,'mps_pipe_directory':env.get('CUDA_MPS_PIPE_DIRECTORY') if a.backend=='cuda' else None,

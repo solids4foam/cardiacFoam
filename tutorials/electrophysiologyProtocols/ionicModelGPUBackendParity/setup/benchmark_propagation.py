@@ -132,12 +132,14 @@ def compress(case):
         log.unlink()
 
 
-def run_case(output,ranks,backend,method,scheme,dt,n,shape=None,scout=False,log=None):
+def run_case(output,ranks,backend,method,scheme,dt,n,shape=None,scout=False,log=None,end_seconds=None):
+    duration=2e-5 if scout else (END if end_seconds is None else end_seconds)
+    interval=2e-5 if scout else (.011 if end_seconds is None else end_seconds/2)
     command=[sys.executable,str(HERE/'run_accuracy_reference.py'),'--output',str(output),
         '--study-kind','work_precision','--interpolated-probes','--probe-x-mm',*map(str,X_MM),
         '--ranks',str(ranks),'--backend',backend,'--model','TWorld' if method=='RKF45' else 'TWorldcompactBatched',
         '--coupling',scheme,'--integrator',method,'--dt',str(dt),'--substeps',str(n),
-        '--end',str(2e-5 if scout else END),'--snapshot-interval',str(2e-5 if scout else .011),
+        '--end',str(duration),'--snapshot-interval',str(interval),
         '--abs-tol','1e-8','--rel-tol','1e-6']
     if shape:command+=['--mesh-shape',*map(str,shape)]
     return subprocess.run(command,stdout=log,stderr=subprocess.STDOUT).returncode
@@ -146,13 +148,16 @@ def run_case(output,ranks,backend,method,scheme,dt,n,shape=None,scout=False,log=
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--output',type=Path,required=True)
-    p.add_argument('--stage',choices=('scout','reference','cpu','gpu'),required=True)
+    p.add_argument('--stage',choices=('scout','reference','cpu','gpu','cpu-selected'),required=True)
+    p.add_argument('--reference-backend',choices=('host','cuda','auto'),default='host')
     p.add_argument('--ranks',type=int,default=48)
     a=p.parse_args();root=a.output.parent
     if a.output.exists():p.error('fresh output required')
     if a.stage in ('scout','reference'):
         shape,dt=((350,150,1),5e-7) if a.stage=='scout' else REFERENCE_CASES[a.output.name]
-        if run_case(a.output,a.ranks,'host','rushLarsen','godunov',dt,1,shape,scout=a.stage=='scout'):raise RuntimeError('propagation reference/scout failed')
+        backend=a.reference_backend
+        if backend=='auto':backend=json.loads((root/'parity'/'backend-parity.json').read_text())['selected_reference_backend']
+        if run_case(a.output,a.ranks,backend,'rushLarsen','godunov',dt,1,shape,scout=a.stage=='scout'):raise RuntimeError('propagation reference/scout failed')
         if a.stage=='scout':
             (a.output/'scout-propagation-metrics.json').write_text(json.dumps(metrics(a.output),indent=2)+'\n')
         if a.stage=='reference':summarize(root)
@@ -162,9 +167,21 @@ def main():
         (a.output/'REFERENCE_NOT_CONVERGED.md').write_text('Reference does not yet pass the activation/CV spatial-plus-temporal 2% criterion. Candidate runs were not launched; review propagation-convergence.json.\n')
         raise RuntimeError('activation/CV reference needs refinement before screening')
     backend='cuda' if a.stage=='gpu' else 'host'
-    configs=[(scheme,method,dt,10) for scheme in ('godunov','sbdf2') for dt in (2e-6,1e-5,2e-5) for method in ('euler','rushLarsen')]
-    configs += [(scheme,method,2e-6,1) for scheme in ('godunov','sbdf2') for method in ('euler','rushLarsen')]
-    if backend=='host':configs += [(scheme,'RKF45',dt,1) for scheme in ('godunov','sbdf2') for dt in (2e-6,1e-5,2e-5)]
+    # Reuse the optimized implementation and prior useful ODE-step range.
+    # Fixed ionic dt 2 us isolates changes in the outer coupling timestep.
+    if a.stage=='gpu':
+        configs=[(scheme,method,dt,n) for scheme in ('godunov','sbdf2')
+            for dt,n in ((2e-6,1),(1e-5,5),(2e-5,10)) for method in ('euler','rushLarsen')]
+    elif a.stage=='cpu':
+        configs=[(scheme,'RKF45',dt,1) for scheme in ('godunov','sbdf2') for dt in (2e-6,1e-5,2e-5)]
+    else:
+        candidates=json.loads((root/'gpu'/'work-precision.json').read_text())['records']
+        selected={}
+        for r in candidates:
+            if not r.get('accepted_activation_cv_2_percent'):continue
+            key=(r['coupling'],r['integrator'])
+            if key not in selected or r['wall_seconds']<selected[key]['wall_seconds']:selected[key]=r
+        configs=[(r['coupling'],r['integrator'],r['dt_seconds'],r['substeps']) for r in selected.values()]
     (a.output/'manifest.json').write_text(json.dumps({'ranks':a.ranks,'configs':configs,'physical_gpus':int(backend=='cuda'),'reference':str(reference),'end_seconds':END,'probe_x_mm':X_MM.tolist()},indent=2)+'\n')
     records=[]
     for i,(scheme,method,dt,n) in enumerate(configs):
@@ -181,6 +198,14 @@ def main():
                     reference_converged_for_activation_and_cv=convergence['reference_converged_for_activation_and_cv'],
                     accepted_activation_cv_2_percent=convergence['reference_converged_for_activation_and_cv'] and passes(change) and m['monotone_propagation'])
                 records[-1]=row
+                if a.stage=='cpu-selected':
+                    match=next(r for r in selected.values() if (r['coupling'],r['integrator'],r['dt_seconds'],r['substeps'])==(scheme,method,dt,n))
+                    from verify_propagation_parity import strict_parity
+                    row['selected_gpu_case']=match['case']
+                    row['long_backend_spot_check']=strict_parity(case,Path(match['case']))
+                    if not row['long_backend_spot_check']['passed']:
+                        row['accepted_activation_cv_2_percent']=False
+                        raise RuntimeError('selected long CPU/GPU parity check failed')
             except Exception as error:records[-1].update(status='analysis_failed',reason=str(error))
         write_report(a.output,records,reference=reference,end_seconds=END)
         compress(case)

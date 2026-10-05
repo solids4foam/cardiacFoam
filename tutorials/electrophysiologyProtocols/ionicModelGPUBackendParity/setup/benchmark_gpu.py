@@ -13,7 +13,7 @@ import subprocess
 import time
 
 BASE = Path(__file__).resolve().parents[1]
-REPO = BASE.parents[2]
+REPO = Path(os.environ.get('CARDIAC_STUDY_REPO', str(BASE.parents[2])))
 MESHES = {"small": (100, 15, 1), "large": (350, 150, 1)}
 MODEL_TISSUES = {"TNNPcompactBatched": "epicardialCells",
                 "TWorldcompactBatched": "epicardialCells",

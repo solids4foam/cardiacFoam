@@ -124,17 +124,20 @@ measured choice of CPU/GPU integration/coupling settings under a common accuracy
 constraint, with an explanation of single-GPU MPI limits. Quantify gains and
 crossovers after measurements; a speedup number alone is not the study result.
 
-## Immediate execution
+## Immediate execution: use the completed GPU work
 
-Keep current CPU/GPU work-precision runs. The SBDF2 setup scouts passed for
-batched Euler and scalar RKF45. Pending CPU/GPU SBDF2 sweeps already cover
-matched coupling comparisons, a 2→1→.5 µs RKF45 halving sequence and a tolerance
-check. The selected SBDF2 spatial phase now includes finest-grid dt halving
-(2→1 µs), so its acceptance follows the user's rule. Review these before adding
-the fixed-ionic-dt ladder or longer-horizon runs. No additional Euler refinement
-is needed for the three accepted pilot probes.
+The validated kernel, fusion, MPS, model/batch and MPI studies are already
+complete. They supply implementation evidence and the qualified hardware
+conclusions for the paper; do not repeat them as part of numerical screening.
 
-Execution update: user selected activation and CV as current primary quantities.
-See GPU_EP_ACTIVATION_CV_STUDY.md for the55ms protocol and staged tests. APD is
-not part of the currently launched work. Interpret phase profiles and accepted
-accuracy/runtime tradeoffs, rather than only collecting timing tables.
+[Current protocol](GPU_EP_ACTIVATION_CV_STUDY.md) is the sole new propagation
+campaign. The 55 ms reference establishes activation/CV acceptance. A parity-guided
+matrix measures fixed-method accuracy once on GPU (12 cases), scalar RKF45
+independently on CPU (6 cases), and CPU timings only for selected competitive
+fixed settings. The numerical control uses fixed ionic dt = 2 µs. Add only accuracy-boundary or ODE-tolerance checks justified
+by these results. Earlier overlapping pending 10 ms matrices were cancelled.
+
+The broader ladders/model/mesh/ablation figures above are possible paper
+extensions, not a current launch list. User-selected primary quantities are
+activation and CV; no APD work is launched. Evaluate the optimized implementation's
+numerical operating point first, then repeat/scale only competitive settings.

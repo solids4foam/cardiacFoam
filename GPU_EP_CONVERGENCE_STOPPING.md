@@ -39,41 +39,16 @@ effect. Voltage/state quantities require their own declared, meaningful norms.
 
 [Measured 2% decision](/home/simao/cardiacFoam-runs/electrophysiology-gpu-spatial-reference-20261005/ACTIVATION_2PCT_CONVERGENCE.md).
 
-## SBDF2 and adaptive RKF45 extension
+## Current execution
 
-Use the existing SBDF2 coupling with `backward` diffusion ddt. Scalar TWorld
-supports the supplied voltage rate and ionic-current reevaluation required by
-this coupling; verify the actual path with a scout. Batched Euler/Rush–Larsen
-also support the path. Measure the combined scheme's empirical convergence;
-do not infer global second order from the coupling's name. Include both ionic
-advance and ionic-current refresh in ionic cost.
+The separate 10 ms SBDF2 extension was superseded and its pending jobs cancelled
+because it overlapped the 55 ms activation/CV study. Do not relaunch its broad
+matrix or spatial sequence. Setup scouts remain valid evidence that the selected
+models support SBDF2/current refresh, not accuracy or performance conclusions.
 
-Bounded additional campaign:
-1. CPU one-rank scouts: batched Euler and scalar RKF45, SBDF2, 20 µs physical
-   duration, outer 2 µs. Require finite fields/states and one ionic refresh per
-   outer step.
-2. CPU 24-rank fixed-mesh study, 17 cases: RKF45 with Godunov and SBDF2 at outer
-   0.5/1/2/10/20 µs and absTol/relTol 1e-8/1e-6; SBDF2 batched Euler/RL at
-   2/10/20 µs with 10 substeps; tighter SBDF2/RKF45 tolerance check at 2 µs,
-   1e-10/1e-8. Compare 2→1→0.5 µs for the same method and coupling, alongside
-   differences from the existing fine Euler reference.
-3. CPU 24-rank selected spatial check: two additional SBDF2/RKF45 spatial runs at
-   13,125 and 210,000 cells, outer 2 µs, reusing the medium-grid result. This
-   Then halve the finest-grid dt to 1 µs as required by the acceptance rule. This
-   checks whether the spatial effect remains the main driver for the adaptive
-   higher-order configuration. Fixed cellPoint probes use 20 µs sampling.
-4. One-GPU SBDF2 Euler/RL at 2/10/20 µs and 10 substeps, six cases, after the
-   currently running GPU serial campaign. GPU use stays sequential; the
-   original 48-rank screen then follows.
-
-Every new job has a 12-hour limit (scouts 15 minutes). Review convergence and
-cost before adding more levels. If the required SBDF2/RKF45 spatial and temporal
-changes pass 2%, stop reference refinement and use
-that budget on shortlisted CPU/GPU 1/24/48/96-rank timing repetitions. If ODE
-error dominates, adjust ODE tolerances/substeps; if coupling error dominates,
-reduce outer dt. A limited pilot cannot certify full-action-potential stability.
-
-Source: setup/benchmark_sbdf2_accuracy.py under the GPU backend parity tutorial.
-Cross-coupling comparisons explicitly allow only Godunov/Euler and
-SBDF2/backward while preserving model, mesh, forcing, diffusion algorithm and
-library guards. Ordinary parity/reference comparisons keep strict scheme guards.
+[Current propagation protocol](GPU_EP_ACTIVATION_CV_STUDY.md) applies the same
+2% gate to activation and CV, with a low-step Rush–Larsen mesh sequence and
+finest-grid timestep halving. Godunov/SBDF2 candidate settings use the existing
+optimized implementation. Tighten RKF45 tolerances, ionic steps or the outer
+timestep only when the accepted-accuracy comparison requires it. Additional
+fixed-work GPU, fusion or MPS calibration is not part of this convergence study.

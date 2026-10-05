@@ -1,118 +1,122 @@
-# Activation/CV propagation study and interpretation
+# Activation/CV accuracy study using the optimized GPU solver
 
-Scope authorized by the user: activation time and conduction velocity (CV).
-No APD work is launched. Use TWorld, identical initial/source/conductivity
-settings, 20×3×1 mm domain and a common **55 ms** horizon. If any required probe
-has no activation by 55 ms, record it as missing and extend every comparison
-consistently before claiming acceptance.
+This study selects numerical settings for the existing optimized implementation.
+It does not repeat fusion, block-size, constant-residency or MPS calibration.
+Those results and the known diffusion/ionic bottleneck shift are linked from
+[the handoff](GPU_EP_HANDOFF.md).
 
-## Measurements and the 2% gate
+## What is new
 
-CellPoint-interpolated Vm, sampled every 20 µs, at x=2.05/3.05/5.05/8.05/
-10.05/13.05/16.05/18.05 mm, y=1.25 mm, z=0.5 mm. Every point is outside the
-x≤1.5 mm stimulus. Activation is the first zero-volt crossing, linearly
-interpolated in time, measured from stimulus start at 0 s.
+Measure the largest useful outer timestep and cheapest ionic integration that
+preserve activation and conduction velocity (CV) within the user's 2% criterion.
+Compare Godunov with SBDF2, and batched CPU/GPU Euler and Rush–Larsen with scalar
+CPU RKF45. The optimized kernel binary stays fixed. Increasing dt changes solver
+work; such a speedup is not a new GPU kernel gain.
 
-CV is apparent axial propagation speed. Record all adjacent-segment speeds.
-Primary CV is the reciprocal slope of a least-squares t(x) fit over 5.05–16.05
-mm, with its time-fit residual. Require the fitted CV and the four segments
-within that interval to pass 2%; near-stimulus and near-end segments remain
-diagnostics. This avoids inferring bulk CV from initial excitation delay or
-from one probe. Record 40/80 µs resampling sensitivity separately.
+The 10 ms pilot already characterizes temporal convergence and local spatial
+activation. Its far probes have not activated, so the remaining distinct
+measurement is propagation/CV over a common 55 ms horizon. No APD cases are
+included.
 
-Reference sequence on 48 reserved CPU ranks, one thread/rank:
-- 13,125, 52,500 and 210,000 cells at Godunov/Rush–Larsen outer/ionic dt0.5µs.
-- Finest grid at dt0.25µs, one substep, for timestep-halving verification.
+## Geometry, observables and acceptance
 
-The low-step RL reference is motivated by the completed 10 ms pilot: GPU RL
-at0.5µs differs from fine CPU Euler by only0.001775ms in maximum saved-field
-activation, versus0.009519ms for Euler at0.5µs. Its convergence over55ms and CV
-must still be measured; these pilot differences are not substituted for that
-check. The .5µs start and .25µs verification reduce reference cost compared
-with blindly carrying the extremely small Euler step into longer runs.
+TWorld, 93 states; 20 × 3 × 1 mm slab; unchanged conductivity, source and initial
+states. Candidate mesh: 350 × 150 × 1 = 52,500 cells. All cases use identical
+physical conditions and float64.
 
-Accept the medium52,500-cell mesh only if medium→fine spatial changes AND
-fine-grid timestep-halving changes are≤2% for all eight activation latencies,
-the bulk CV and all four central segment CVs, with monotone complete
-propagation. If this fails, label refinement required. Do not label candidates
-accepted against an unconverged or incomplete reference. Spatial changes
-include the existing cell-centre source-box discretization.
+Sample cellPoint-interpolated Vm every 20 µs at x = 2.05, 3.05, 5.05, 8.05,
+10.05, 13.05, 16.05 and 18.05 mm, with y = 1.25 mm and z = 0.5 mm. All points
+are outside the stimulus. Activation is the first zero-volt crossing, linearly
+interpolated in time and measured from stimulus start at 0 s.
 
-## CPU/GPU comparisons
+Record adjacent-segment apparent axial CV. Primary CV is the reciprocal slope
+of a least-squares t(x) fit over 5.05–16.05 mm, with its time-fit residual.
+Require the fitted CV and all four central segment CVs to pass 2%; source-near
+and end-near segments are diagnostic. Resampling at 40/80 µs quantifies sampling
+sensitivity separately.
 
-After reference exports, run CPU24 and GPU24 screening over the same55ms,
-medium mesh and probe geometry. Godunov/Euler diffusion and SBDF2/backward
-diffusion, batched Euler/RL at outer2/10/20µs with10substeps; add Euler/RL2µs with
-one substep for both couplings. CPU also has scalar RKF45 at2/10/20µs with
-absTol/relTol1e-8/1e-6. This is22CPU and16GPU cases, fresh outputs, each job
-bounded by12hours. Include ionic advance+refresh, diffusion and total walltime.
+Reference sequence on 24 reserved ranks, one thread per rank:
 
-The first screen measures practical configurations. Add fixed-ionic-dt controls
-and refine the accuracy boundary only after the first results. Then repeat
-competitive configurations and scale selected cases to1/24/48/96ranks. The
-single physical GPU/privateMPS and benchmark lock remain unchanged. GPU stages
-are sequenced behind existing GPU work. CPU reference cases run in sequence
-rather than occupying four allocations concurrently.
+1. A focused CPU/GPU upstroke check establishes parity for the reference and
+   Godunov/SBDF2 Euler/RL settings. Use the quicker measured reference backend.
+2. 13,125 → 52,500 → 210,000 cells, Godunov/Rush–Larsen, outer/ionic dt = 0.5 µs.
+3. Finest grid at dt = 0.25 µs, one substep.
 
-Reports preserve CV/activation errors, missing events, failed cases, finite
-outputs, normalized Vm errors, final state differences, phase profiles,
-source/input/library hashes and CPU-binding evidence. Full fields/meshes are
-pruned after validated compact exports; finished solver logs are compressed.
+Use the final spatial pair and timestep-halving pair. All eight activation
+latencies, fitted CV and central segment CVs must change by ≤2%, using the finer
+value as denominator. Missing events never pass. If this gate fails, review the
+reference before launching candidates. If 55 ms misses an event, extend the
+common horizon consistently. Source-box cell-centre discretization is part of
+the measured spatial effect and is retained in the report.
 
-## Reasoning from the first GPU timings
+## Small candidate matrix
 
-10ms pilot, oneCPU rank plus oneGPU, float64, Godunov, one ionic substep:
+Measure fixed-method accuracy on the GPU, then inherit that accuracy on CPU
+only within validated parity. Do not repeat the complete long fixed-method
+matrix on both backends.
 
-| Integrator / dt | Wall(s) | Ionic phase(s) | Diffusion(s) | Maximum activation difference(ms) | Maximum relative field activation difference(%) |
+| Work | Cases | Purpose |
+|---|---:|---|
+| CPU/GPU parity | 5 paired 4 ms checks on 24 ranks | Reference RL 0.5 µs; Godunov/SBDF2 Euler/RL at 20 µs / 10 substeps; includes stimulus switching and upstroke |
+| Fixed-method GPU accuracy | 12 long cases | Euler/RL, both couplings, outer 2/10/20 µs with 1/5/10 substeps; fixed ionic dt = 2 µs |
+| Adaptive CPU accuracy | 6 long cases | Scalar RKF45, both couplings, outer 2/10/20 µs, absTol 1e-8 / relTol 1e-6 |
+| Selected CPU timings | At most 4 long cases | Cheapest accepted GPU setting per coupling/integrator; measure CPU cost and verify long backend parity |
+
+This avoids the former full 18-CPU/12-GPU duplicate fixed-method product.
+The reference selector uses an equal-allocation upstroke prefix, informed by
+previous calibration; it is a practical scheduling choice, not a universal
+hardware ranking. The optimized implementation remains fixed.
+
+The older backup's 20 µs / 10-substep Rush–Larsen setting is reused as a starting
+point, not as a current reference on this smaller mesh. Tighten controls or
+bracket the accuracy boundary only if needed. Repeat/scale only accepted
+competitive configurations to 1/24/48/96 ranks afterward.
+
+Godunov uses implicit Euler diffusion; SBDF2 uses backward diffusion and current
+refresh. Measure the combined scheme; first-order ionic updates do not guarantee
+second-order global accuracy. Ionic phase cost includes advance and refresh.
+GPU stages are sequential, use the existing private MPS setup and one GPU, and
+retain allocation-aware CPU binding.
+
+## Numerical observations that guide selection
+
+Completed 10 ms GPU runs at outer dt = 2 µs:
+
+| Method | Substeps | Wall (s) | Ionic phase (s) | Diffusion (s) | Max activation difference (µs) |
 |---|---:|---:|---:|---:|---:|
-| Euler0.5µs |722.487|107.742|595.735|0.009519|0.095565|
-| RL0.5µs |789.734|115.392|653.750|0.001775|0.017850|
-| Euler2µs |221.057|27.040|185.594|0.040119|0.402771|
+| Euler | 1 | 221.057 | 27.040 | 185.594 | 40.119 |
+| Euler | 5 | 274.679 | 79.858 | 186.121 | 15.038 |
+| Euler | 10 | 335.902 | 141.388 | 185.771 | 11.937 |
+| Rush–Larsen | 1 | 223.263 | 28.965 | 185.855 | 8.929 |
+| Rush–Larsen | 5 | 284.495 | 89.510 | 186.112 | 8.857 |
 
-- Diffusion is82–84% of these serial-GPU walltimes. These are cumulative host
-  phase times, not isolated CUDA kernel durations.
-- Euler outer dt0.5→2µs reduces outer steps20,000→5,000. Ionic time improves
-  3.98×; diffusion3.21×; total3.27×. Larger dt reduces PDE work as well as ODE
-  calls, so this is algorithmic timestep gain, not a faster GPU kernel.
-- RL has about5.4× less absolute activation difference at the same0.5µs outer
-  dt, but about9.3% more walltime in these single runs. Of the67.247s walltime
-  difference,58.015s is in diffusion and7.650s in ionic advance. Shared-node
-  load and solver workload can affect the diffusion phase; the pair does not
-  isolate an RL overhead of9.3%.
-- All three have relative activation differences below2% among cells activated
-  in both runs. Missing activation/mask differences and CV still prevent a
-  full propagation acceptance claim.
-- Prioritize larger acceptable outer steps and MPI diffusion scaling. As MPI
-  reduces diffusion cost, measure whether ionic execution/transfers on oneGPU
-  become dominant; do not extrapolate the serial phase split to24/48/96ranks.
+These are differences from the fine Euler solution, not exact errors. Rush–Larsen
+with one substep has 4.49× less activation difference than Euler with one, for
+about 1% more runtime. Five Rush–Larsen substeps cost 27% more walltime for only
+about 0.81% less activation difference. This is new numerical-setting evidence
+supporting a cheaper ionic control; it is not a new fusion or MPS result.
+Confirm it over the longer horizon and with CV before selecting a winner.
 
-Single-run walltimes are screening evidence. Paired repetitions and matching
-resources are required for paper speedup claims. Same-method CPU/GPU parity
-and fastest accuracy-constrained method comparisons answer different questions.
+Serial GPU diffusion dominance was known from prior calibrated studies. The new
+phase profiles explain dt/substep cost and help choose numerical settings; they
+do not motivate another generic MPI/GPU benchmark. At higher decomposition the
+previous work already showed ionic advancement becoming dominant. Keep those
+results and their mesh/model/settings qualifications.
 
-## Substep interpretation as more results complete
+## Evidence and active jobs
 
-At outer2µs onGPU1, all of these10ms cases completed with finite saved outputs:
+[Current status](GPU_EP_ACCURACY_STUDY_STATUS.md) is the job authority.
+[Live propagation ledger](/home/simao/cardiacFoam-runs/electrophysiology-activation-cv-20261005/PROPAGATION_RESULTS.md).
 
-| Method | Substeps | Wall(s) | Ionic(s) | Diffusion(s) | Max activation difference(µs) |
-|---|---:|---:|---:|---:|---:|
-| Euler |1|221.057|27.040|185.594|40.119|
-| Euler |5|274.679|79.858|186.121|15.038|
-| Euler |10|335.902|141.388|185.771|11.937|
-| RL |1|223.263|28.965|185.855|8.929|
-| RL |5|284.495|89.510|186.112|8.857|
+The former pending CPU-reference/full-duplicate plan (10171–10176) was cancelled
+and replaced with parity-guided reference generation and GPU-only fixed-method
+accuracy. Job 10161 remains the already requested CPU serial control. GPU serial
+10163 finished all 20 attempts: 16 completed, four coarse one-substep cases
+produced nonfinite Vm. Its launcher later failed after a shared-file edit;
+exported evidence is retained and MPS shutdown was verified. All new jobs use
+frozen source/templates/launcher copies. Current job IDs are in the status file.
 
-Here diffusion times are nearly equal, making the substep-cost attribution
-clearer than the0.5µs pair. Euler5→10 costs22% more total time but only reduces
-this activation difference21%; Euler1→10 costs52% more for a3.36× reduction.
-RL1 has4.49× less activation difference thanEuler1 for~1% more walltime, and
-has lower error and lower runtime thanEuler5/Euler10 in the completed pilot.
-RL1→5 costs27% more walltime for only~0.81% reduction in the activation
-difference (0.0723µs). Extra ionic substeps are therefore a poor use of runtime
-for this RL/outer-step/observable combination. This suggests outer/PDE/coupling
-or another discretization effect sets most of the residual; it is an inference,
-not a proof of a universal error source. CV and55ms outcomes remain required.
-
-IncludeRL2µs/n1 for both Godunov andSBDF2 in the longer campaign, rather than
-using ten substeps everywhere. Snapshot of completed evidence:
-`electrophysiology-work-precision-20261005/completed-gpu-pilot-interpretation.json`.
+Preserve activation/CV errors, incomplete/failed propagation, normalized Vm and
+state diagnostics, total/phase cost, source/input/library hashes, bindings and
+compact exports. Compress finished logs and prune generated fields afterward.
+Single-run screening does not replace paired repetitions for paper speedups.
