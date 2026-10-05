@@ -255,3 +255,16 @@ allocated at launch. Dependencies serialize GPU use; privateMPS plusGPUlock.
 Reports in electrophysiology-work-precision-20261005 and sibling reference-summary.
 Failures retained; finite completion is only10ms stability evidence. 1/24/48/96
 shortlist/repeats still required. Commits b77a4916 and1aaccc50 introduce harness.
+
+Joint convergence/SBDF2 extension: see GPU_EP_CONVERGENCE_STOPPING.md. Euler
+activated-probe temporal changes are <10% of spatial changes, so stop further
+Euler reference refinement for those pilot observables. New runner coupling
+option selects Godunov/Euler or SBDF2/backward; refresh counts checked on all
+ranks. Cross-scheme comparisons are explicit, preserving physics/mesh guards.
+CPU17-case study includes matched Godunov/SBDF2 RKF45 dt 0.5/1/2/10/20 µs,
+SBDF2 batched Euler/RL dt2/10/20 µs with10substeps and an ODE tolerance check.
+Selected SBDF2/RKF45 spatial stage adds coarse/fine grids using medium at2µs.
+Jobs: 10165 scouts,10166 CPU24,10168 spatialCPU24,10167 GPU1 sixcases. Original
+10162 screen now depends on10167, which depends on currentGPUserial10163.
+Evidence in electrophysiology-sbdf2-accuracy-20261005. No actual SBDF2 order or
+accuracy result yet at launch. Commit cf38082b; only config/analysis changes.

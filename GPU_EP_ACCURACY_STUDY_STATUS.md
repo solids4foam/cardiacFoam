@@ -151,9 +151,31 @@ Submitted campaign jobs:
 - 10160 GPU/private-MPS scout completed; real CUDA dispatch, finite exports.
 - 10161 one-CPU Euler/RL 0.5 µs baselines, running at the launch check.
 - 10163 one-rank GPU Euler/RL sweep, 20 configurations; submitted after the scout.
-- 10162 48-rank CPU/GPU/RKF45 screen, 52 configurations; waits afterok:10163
+- 10162 48-rank CPU/GPU/RKF45 screen, 52 configurations; waits afterok:10167
   and for node capacity, serializing use of the one GPU.
 
 [Live campaign](/home/simao/cardiacFoam-runs/electrophysiology-work-precision-20261005/README.md).
 These new sweeps have not completed at this status checkpoint. No new GPU
 accuracy/runtime winner is claimed from the short scout.
+
+## Bounded SBDF2 and spatial follow-up
+
+The user requests joint spatial/temporal convergence with a stopping decision,
+and SBDF2 checks including adaptive RKF45. The existing Euler activation pilot
+supports stopping further temporal refinement: temporal/spatial change ratios
+at the three activated probes are 0.0457, 0.00330 and 0.00693. This is an
+observable-specific effort decision, not proof of a spatial plateau.
+
+[Stopping rule and exact cases](GPU_EP_CONVERGENCE_STOPPING.md).
+[New evidence root](/home/simao/cardiacFoam-runs/electrophysiology-sbdf2-accuracy-20261005/README.md).
+
+Submitted jobs (awaiting execution/results at this launch checkpoint):
+- 10165: one-CPU SBDF2 batched Euler/scalar RKF45 setup scouts.
+- 10166: 24-rank, 17-case SBDF2/Godunov/RKF45 fixed-mesh study after 10165.
+- 10168: two additional SBDF2/RKF45 spatial grids after 10166, reusing medium.
+- 10167: one-GPU six-case SBDF2 Euler/RL study after 10165 and GPU serial 10163.
+- Original 48-rank screen 10162 now waits for 10167, preserving sequential GPU use.
+
+Run time limits bound the new work. Both schemes remain explicit in reports;
+SBDF2 uses backward diffusion. Comparisons retain physical-input guards and
+include current refresh in ionic cost. Numerical source/equation code is unchanged.
