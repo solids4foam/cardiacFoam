@@ -42,9 +42,9 @@ include the existing cell-centre source-box discretization.
 
 After reference exports, run CPU24 and GPU24 screening over the same55ms,
 medium mesh and probe geometry. Godunov/Euler diffusion and SBDF2/backward
-diffusion, batched Euler/RL at outer2/10/20µs with10substeps; add Euler2µs with
+diffusion, batched Euler/RL at outer2/10/20µs with10substeps; add Euler/RL2µs with
 one substep for both couplings. CPU also has scalar RKF45 at2/10/20µs with
-absTol/relTol1e-8/1e-6. This is20CPU and14GPU cases, fresh outputs, each job
+absTol/relTol1e-8/1e-6. This is22CPU and16GPU cases, fresh outputs, each job
 bounded by12hours. Include ionic advance+refresh, diffusion and total walltime.
 
 The first screen measures practical configurations. Add fixed-ionic-dt controls
@@ -89,3 +89,30 @@ pruned after validated compact exports; finished solver logs are compressed.
 Single-run walltimes are screening evidence. Paired repetitions and matching
 resources are required for paper speedup claims. Same-method CPU/GPU parity
 and fastest accuracy-constrained method comparisons answer different questions.
+
+## Substep interpretation as more results complete
+
+At outer2µs onGPU1, all of these10ms cases completed with finite saved outputs:
+
+| Method | Substeps | Wall(s) | Ionic(s) | Diffusion(s) | Max activation difference(µs) |
+|---|---:|---:|---:|---:|---:|
+| Euler |1|221.057|27.040|185.594|40.119|
+| Euler |5|274.679|79.858|186.121|15.038|
+| Euler |10|335.902|141.388|185.771|11.937|
+| RL |1|223.263|28.965|185.855|8.929|
+| RL |5|284.495|89.510|186.112|8.857|
+
+Here diffusion times are nearly equal, making the substep-cost attribution
+clearer than the0.5µs pair. Euler5→10 costs22% more total time but only reduces
+this activation difference21%; Euler1→10 costs52% more for a3.36× reduction.
+RL1 has4.49× less activation difference thanEuler1 for~1% more walltime, and
+has lower error and lower runtime thanEuler5/Euler10 in the completed pilot.
+RL1→5 costs27% more walltime for only~0.81% reduction in the activation
+difference (0.0723µs). Extra ionic substeps are therefore a poor use of runtime
+for this RL/outer-step/observable combination. This suggests outer/PDE/coupling
+or another discretization effect sets most of the residual; it is an inference,
+not a proof of a universal error source. CV and55ms outcomes remain required.
+
+IncludeRL2µs/n1 for both Godunov andSBDF2 in the longer campaign, rather than
+using ten substeps everywhere. Snapshot of completed evidence:
+`electrophysiology-work-precision-20261005/completed-gpu-pilot-interpretation.json`.

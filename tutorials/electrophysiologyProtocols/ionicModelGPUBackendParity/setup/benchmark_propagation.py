@@ -163,7 +163,7 @@ def main():
         raise RuntimeError('activation/CV reference needs refinement before screening')
     backend='cuda' if a.stage=='gpu' else 'host'
     configs=[(scheme,method,dt,10) for scheme in ('godunov','sbdf2') for dt in (2e-6,1e-5,2e-5) for method in ('euler','rushLarsen')]
-    configs += [(scheme,'euler',2e-6,1) for scheme in ('godunov','sbdf2')]
+    configs += [(scheme,method,2e-6,1) for scheme in ('godunov','sbdf2') for method in ('euler','rushLarsen')]
     if backend=='host':configs += [(scheme,'RKF45',dt,1) for scheme in ('godunov','sbdf2') for dt in (2e-6,1e-5,2e-5)]
     (a.output/'manifest.json').write_text(json.dumps({'ranks':a.ranks,'configs':configs,'physical_gpus':int(backend=='cuda'),'reference':str(reference),'end_seconds':END,'probe_x_mm':X_MM.tolist()},indent=2)+'\n')
     records=[]

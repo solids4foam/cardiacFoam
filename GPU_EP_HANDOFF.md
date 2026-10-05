@@ -278,3 +278,15 @@ RKF45 tolerance control, same-method parity versus accuracy-constrained runtime,
 1/24/48/96MPI, model/mesh extensions and paper figures. SBDF2 scouts passed.
 Pending spatial10168 now adds fine-grid dt1µs after dt2µs. Relative activation
 and normalized Vm RMS added to new accuracy JSON/plots. No equation changes.
+
+Activation/CV authorized and launched: see GPU_EP_ACTIVATION_CV_STUDY.md.
+55ms, eight cellPoint probes outside source; central fitted/segment CV. New
+benchmark_propagation.py reference RL0.5µs on13k/52k/210k, fine0.25µs,CPU48.
+Scout10170 passed; refs10171/72/73/74 sequential; CPU24 candidate10175,GPU24
+candidate10176 after refs and priorGPU screen10162 exits. Candidate2%gate
+requires all eight activation events, fitted CV and four central segments;
+refinement failure prevents candidate launch.22CPU/16GPUcases includeRL2µs/n1
+based on new actual pilot findings:223s with8.929µs activation difference;
+Euler2µs/n1=221s,40.119µs. RL1→5substeps=27%moretime for~0.81%error reduction.
+SerialGPU phase split82–84%diffusion; distinguish timestep gain from kernel gain
+and use MPI to reduce diffusion, then measure ionic bottleneck. NoAPD cases.

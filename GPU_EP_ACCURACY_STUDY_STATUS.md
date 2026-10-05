@@ -196,3 +196,30 @@ sweeps await their dependencies/resources. Spatial job 10168 will now also run
 the finest grid at half dt (1 µs) after its 2 µs spatial comparison. No existing
 run is cancelled. Reference-summary plots now include relative activation
 error against walltime with a 2% guide, and normalized Vm RMS is retained in JSON.
+
+## Activation/CV55ms study launched
+
+User selected activation andCV, and requests interpretation of results. New
+protocol uses eight interpolated probes outside the stimulus, a bulk t(x) CV
+fit over5.05–16.05mm and the four central segment speeds. Apply≤2% spatial
+change then≤2% finest-grid timestep-halving change to all required quantities.
+
+-10170 propagation setup/geometry/export scout passed (CPU1,RL0.5µs,20µs duration).
+-10171/10172/10173: sequential CPU48 reference meshes13,125/52,500/210,000,
+ Godunov/RL0.5µs,55ms; the first awaits scheduler capacity at launch.
+-10174: finest-grid0.25µs verification after10173.
+-10175: CPU24 twenty-two candidate configurations after reference exports.
+-10176: GPU24 sixteen candidate configurations after reference exports and
+ existingGPU screen10162 exits, preserving sequential one-GPU use.
+
+Candidates refuse to start if the reference does not pass the activation/CV2%
+gate. [Live propagation report](/home/simao/cardiacFoam-runs/electrophysiology-activation-cv-20261005/PROPAGATION_RESULTS.md).
+[Protocol and actual timing interpretation](GPU_EP_ACTIVATION_CV_STUDY.md).
+
+Seven completed10ms GPU cases now support a more specific inference: at2µs,
+RL/n1 costs223s versus221s Euler/n1 and has4.49× lower activation difference.
+RL/n5 costs284s with only0.81% less activation difference thanRL/n1. Include
+RL/n1 in the55ms study. Current serial-GPU diffusion accounts for82–84% of
+walltime; larger acceptable outer steps and MPI diffusion scaling are priorities.
+These pilot conclusions do not certify CV or the longer horizon. CPU/GPU pilot
+jobs continue; no source equations or normal installation were changed.

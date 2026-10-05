@@ -416,6 +416,6 @@ The user now authorizes the propagation/CV study and asks for interpretation of
 runtime results. [Exact protocol and current reasoning](GPU_EP_ACTIVATION_CV_STUDY.md)
 set55ms, eight probes outside the stimulus, fitted and central-segment CV, and
 the joint2% spatial/temporal gate. Low-step CPU RL reference uses0.5µs with
-finest-grid0.25µs verification. New CPU24/GPU24 screens follow with20/14cases.
+finest-grid0.25µs verification. New CPU24/GPU24 screens follow with22/16cases, including low-cost RL2µs/n1.
 Keep the current pilot studies; label their conclusions as10ms activation-only.
 No APD cases are launched. Normal source/install remain untouched.
