@@ -153,9 +153,14 @@ def main():
     if a.stage in ('scout','reference'):
         shape,dt=((350,150,1),5e-7) if a.stage=='scout' else REFERENCE_CASES[a.output.name]
         if run_case(a.output,a.ranks,'host','rushLarsen','godunov',dt,1,shape,scout=a.stage=='scout'):raise RuntimeError('propagation reference/scout failed')
+        if a.stage=='scout':
+            (a.output/'scout-propagation-metrics.json').write_text(json.dumps(metrics(a.output),indent=2)+'\n')
         if a.stage=='reference':summarize(root)
         compress(a.output);return
     a.output.mkdir(parents=True);reference=root/'h1';convergence=summarize(root)
+    if not convergence['reference_converged_for_activation_and_cv']:
+        (a.output/'REFERENCE_NOT_CONVERGED.md').write_text('Reference does not yet pass the activation/CV spatial-plus-temporal 2% criterion. Candidate runs were not launched; review propagation-convergence.json.\n')
+        raise RuntimeError('activation/CV reference needs refinement before screening')
     backend='cuda' if a.stage=='gpu' else 'host'
     configs=[(scheme,method,dt,10) for scheme in ('godunov','sbdf2') for dt in (2e-6,1e-5,2e-5) for method in ('euler','rushLarsen')]
     configs += [(scheme,'euler',2e-6,1) for scheme in ('godunov','sbdf2')]
@@ -168,7 +173,7 @@ def main():
         write_report(a.output,records,reference=reference,end_seconds=END)
         with (a.output/f'runner-{i:02d}.log').open('w') as log:
             code=run_case(case,a.ranks,backend,method,scheme,dt,n,log=log)
-        if code:records[-1].update(status='failed',returncode=code)
+        if code:records[-1].update(status='failed',returncode=code,reason=(a.output/f'runner-{i:02d}.log').read_text()[-2500:])
         else:
             try:
                 row=characterize(case,reference=reference);m=metrics(case);change=differences(m,metrics(reference))
