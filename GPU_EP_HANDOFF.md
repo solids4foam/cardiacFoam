@@ -8,6 +8,24 @@ Checkout `/home/simao/cardiacFoam-gpu-characterization`, branch
 `GPU-electrophysiology-characterization`. Do not modify the normal install or
 `/home/simao/cardiacFoam`. Electromechanics/active tension are outside this work.
 
+## Resume checkpoint — 2026-10-06 00:06:10 IST (2026-10-05 23:06:10 UTC)
+
+**Running:** 10161 is on the one-CPU RL 0.5 µs / 10 ms case; serial Euler
+completed. 10177 runs the first CPU half of the 24-rank, 4 ms upstroke parity
+check. The first GPU half and remaining coupling/method pairs follow.
+
+**Waiting:** references 10178→10179→10180→10181; then GPU accuracy 10182 and
+CPU RKF45 10183; selected CPU timings 10184 waits for 10182. Successful
+scheduler dependencies alone do not replace the in-run reference 2% gate.
+
+New retained same-settings result: CPU serial Euler 6210.939 s versus GPU
+722.487 s, **8.5966×** total-time ratio, with saved field/state parity. This
+is a single 10 ms comparison, not a repeatable universal speedup or CV result.
+
+Read [current status and exact resume steps](GPU_EP_ACCURACY_STUDY_STATUS.md)
+before starting any new work. Next check is `parity/backend-parity.json`, not
+another GPU calibration. Keep frozen snapshot 14985b65 immutable.
+
 ## The two current objectives
 
 - Quantify CPU/GPU acceleration with the same numerical settings and explicit
@@ -112,6 +130,5 @@ hardware counters are restricted; do not infer achieved occupancy from compiler
 register counts. This gap is distinct from the current numerical study.
 
 Frozen-source job graph: parity 10177; references 10178–10181; GPU accuracy
-10182; CPU RKF45 10183; selected CPU timings/long parity 10184. Only parity
-awaits capacity directly; dependent stages wait for its validated outputs.
+10182; CPU RKF45 10183; selected CPU timings/long parity 10184. Parity is now running; dependent stages wait for its validated outputs.
 Archive and per-file hashes are in the propagation root's frozen-14985b65.
