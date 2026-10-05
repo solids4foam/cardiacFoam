@@ -14,6 +14,7 @@ import re
 from benchmark_work_precision import HERE, characterize, write_report
 from compare_accuracy_references import compare
 from compare_spatial_references import events
+from convergence_metrics import activation_change_percent
 
 
 def main():
@@ -74,6 +75,7 @@ def main():
                 probes=[np.loadtxt(next((c/'postProcessing/spatialVmProbes').rglob('Vm')),comments='#',ndmin=2) for c in (a,b)]
                 coarse_events,fine_events=map(events,probes)
                 checks.append({'kind':'outer_dt_halving','scheme':scheme,'comparison':compare(a,b),
+                    'interpolated_activation_changes_percent':activation_change_percent(coarse_events,fine_events),
                     'interpolated_activation_changes_seconds':[abs(x-y) if x is not None and y is not None else None for x,y in zip(coarse_events,fine_events)]})
     a=completed.get(('sbdf2','RKF45',2e-6,1,1e-8,1e-6));b=completed.get(('sbdf2','RKF45',2e-6,1,1e-10,1e-8))
     if a and b:checks.append({'kind':'ode_tolerance_refinement','comparison':compare(a,b)})
@@ -87,15 +89,15 @@ def main():
 
 
 def selected_spatial(args):
-    """Two extra grids using the medium SBDF2/RKF45 result already measured."""
+    """Spatial refinement followed by finest-grid timestep halving."""
     medium=args.output.parent/'cpu'/'05-sbdf2-RKF45-dt2e-06-n1'
     if not (medium/'result.json').exists():raise RuntimeError('medium SBDF2/RKF45 export required')
     cases=[]
-    for label,shape in [('h0',(175,75,1)),('h2',(700,300,1))]:
+    for label,shape,dt in [('h0',(175,75,1),2e-6),('h2',(700,300,1),2e-6),('h2-halfdt',(700,300,1),1e-6)]:
         case=args.output/label
         command=[sys.executable,str(HERE/'run_accuracy_reference.py'),'--output',str(case),
             '--study-kind','work_precision','--interpolated-probes','--model','TWorld','--integrator','RKF45',
-            '--coupling','sbdf2','--ranks',str(args.ranks),'--dt','2e-6','--mesh-shape',*map(str,shape),
+            '--coupling','sbdf2','--ranks',str(args.ranks),'--dt',str(dt),'--mesh-shape',*map(str,shape),
             '--abs-tol','1e-8','--rel-tol','1e-6']
         with (args.output/f'{label}-runner.log').open('w') as log:subprocess.run(command,stdout=log,stderr=subprocess.STDOUT,check=True)
         cases.append(case)
@@ -104,8 +106,9 @@ def selected_spatial(args):
     rows=[]
     for case in cases:
         metadata=json.loads((case/'metadata.json').read_text())
-        for key in ('model','coupling','diffusion_ddt','library_sha256','dt','end','abs_tol','rel_tol'):
+        for key in ('model','coupling','diffusion_ddt','library_sha256','end','abs_tol','rel_tol'):
             if metadata[key]!=baseline[key]:raise ValueError('spatial configuration mismatch: '+key)
+        if metadata['dt']!=(1e-6 if case.name=='h2-halfdt' else baseline['dt']):raise ValueError('unexpected spatial/temporal step')
         for name in ('constant/electroProperties','system/fvSchemes','system/fvSolution'):
             if (case/name).read_bytes()!=(medium/name).read_bytes():raise ValueError('spatial inputs differ: '+name)
         def geometry(c,m):
@@ -115,15 +118,19 @@ def selected_spatial(args):
         path=next((case/'postProcessing/spatialVmProbes').rglob('Vm'))
         positions=re.findall(r'^# Probe \d+ (\([^\n]+\))',path.read_text(),re.M)
         if rows and positions!=rows[0]['positions']:raise ValueError('spatial probe positions differ')
-        rows.append({'case':str(case),'cells':metadata['cells'],'positions':positions,
+        rows.append({'case':str(case),'cells':metadata['cells'],'dt_seconds':metadata['dt'],'positions':positions,
             'activation_seconds':events(np.loadtxt(path,comments='#',ndmin=2))})
     changes=[[abs(x-y) if x is not None and y is not None else None for x,y in zip(a['activation_seconds'],b['activation_seconds'])] for a,b in zip(rows,rows[1:])]
-    data={'cases':rows,'successive_activation_changes_seconds':changes,
+    percent=[activation_change_percent(a['activation_seconds'],b['activation_seconds']) for a,b in zip(rows,rows[1:])]
+    accepted=[x is not None and y is not None and x<=2 and y<=2 for x,y in zip(percent[1],percent[2])]
+    data={'cases':rows,'successive_activation_changes_seconds':changes,'successive_activation_changes_percent':percent,
+        'acceptance_percent':2,'mesh_then_timestep_pass_per_probe':accepted,
         'note':'Same source-box cell-centre discretization as Euler pilot. Twenty-microsecond interpolated probe sampling. No pure propagation-order claim.'}
     (args.output/'sbdf2-spatial.json').write_text(json.dumps(data,indent=2)+'\n')
-    lines=['# SBDF2/RKF45 spatial cross-check','', 'Outer dt 2 µs; 10 ms; identical physical domain and source box.', '', '| Cells | Activation times at fixed probes (ms) |','|---:|---|']
-    for row in rows:lines.append(f"| {row['cells']} | "+', '.join(f'{x*1000:.6g}' if x is not None else 'unavailable' for x in row['activation_seconds'])+' |')
+    lines=['# SBDF2/RKF45 spatial cross-check','', 'Spatial refinement at outer dt 2 µs, then finest-grid dt 1 µs; 10 ms.', '', '| Cells | Outer dt (µs) | Activation times at fixed probes (ms) |','|---:|---:|---|']
+    for row in rows:lines.append(f"| {row['cells']} | {row['dt_seconds']*1e6:g} | "+', '.join(f'{x*1000:.6g}' if x is not None else 'unavailable' for x in row['activation_seconds'])+' |')
     lines+=['','Changes (µs):']+[', '.join(f'{x*1e6:.6g}' if x is not None else 'unavailable' for x in row) for row in changes]
+    lines+=['','Changes (%; finer latency as denominator):']+[', '.join(f'{x:.6g}' if x is not None else 'unavailable' for x in row) for row in percent]
     (args.output/'SBDF2_SPATIAL_RESULTS.md').write_text('\n'.join(lines)+'\n')
 
 

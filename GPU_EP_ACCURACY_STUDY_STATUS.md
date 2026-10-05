@@ -179,3 +179,20 @@ Submitted jobs (awaiting execution/results at this launch checkpoint):
 Run time limits bound the new work. Both schemes remain explicit in reports;
 SBDF2 uses backward diffusion. Comparisons retain physical-input guards and
 include current refresh in ionic cost. Numerical source/equation code is unchanged.
+
+## User-defined 2% convergence acceptance
+
+The user now sets ≤2% spatial change at small dt, followed by ≤2% change on
+halving dt. Existing Euler spatial/temporal data pass at the three activated
+pilot probes (maximum 1.601334% spatial and 0.011092% temporal). This supersedes
+previous statements requiring an unspecified threshold or a ten-to-one effort
+rule. Accept the 52,500-cell mesh for these 10 ms activation observables and
+stop extra Euler reference refinement. Missing far-probe events remain unaccepted.
+
+[Acceptance report](/home/simao/cardiacFoam-runs/electrophysiology-gpu-spatial-reference-20261005/ACTIVATION_2PCT_CONVERGENCE.md).
+[Paper design and next tests](GPU_EP_PAPER_STUDY_DESIGN.md).
+SBDF2 setup scouts passed on both batched Euler and scalar RKF45; CPU/GPU
+sweeps await their dependencies/resources. Spatial job 10168 will now also run
+the finest grid at half dt (1 µs) after its 2 µs spatial comparison. No existing
+run is cancelled. Reference-summary plots now include relative activation
+error against walltime with a 2% guide, and normalized Vm RMS is retained in JSON.

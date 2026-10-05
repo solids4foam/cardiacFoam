@@ -394,3 +394,18 @@ with setup scouts and 12-hour job limits. Keep the original work/precision runs.
 SBDF2 uses backward diffusion; actual combined order is measured, not assumed.
 CPU/GPU ionic cost includes the extra current refresh. Source/equation code is
 unchanged; only the study configuration and analysis runners are extended.
+
+## User acceptance criterion and paper study design
+
+The user defines convergence as ≤2% successive spatial change at small dt,
+followed by ≤2% change on halving timestep. This supersedes the earlier
+heuristic/budget discussion. [Measured pilot acceptance](/home/simao/cardiacFoam-runs/electrophysiology-gpu-spatial-reference-20261005/ACTIVATION_2PCT_CONVERGENCE.md)
+passes all three activated probes. Use 52,500 cells for the current activation
+study; far probes/CV/APD remain outside that 10 ms acceptance scope.
+
+[Paper study design](GPU_EP_PAPER_STUDY_DESIGN.md) separates fixed-substep,
+fixed-ionic-dt and ODE-tolerance sweeps, specifies physical observables and
+accuracy/stability/cost comparisons, and describes the required rank/model/
+mesh extensions. The pending SBDF2 spatial job now includes one additional
+finest-grid timestep-halving run, applying the same 2% rule. Existing CPU/GPU
+accuracy reports also record relative activation changes and normalized Vm RMS.

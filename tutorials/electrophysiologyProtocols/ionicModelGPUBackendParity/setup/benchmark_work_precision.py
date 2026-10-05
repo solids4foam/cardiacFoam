@@ -23,6 +23,12 @@ def characterize(case, reference=REFERENCE):
     result=json.loads((case/'result.json').read_text())
     comparison=compare(reference,case,allow_backend_difference=True,allow_time_scheme_difference=True)
     final=comparison['snapshots'][-1]
+    reference_result=json.loads((reference/'result.json').read_text())
+    with np.load(reference/reference_result['snapshots'][-1]['export']) as x,np.load(case/result['snapshots'][-1]['export']) as y:
+        reference_activation=x['activationTime'];candidate_activation=y['activationTime']
+        common=(reference_activation>0)&(candidate_activation>=0)
+        activation_percent=float(np.max(100*np.abs(candidate_activation[common]-reference_activation[common])/reference_activation[common])) if common.any() else None
+    reference_excursion_mV=1000*(max(s['fields']['Vm']['max'] for s in reference_result['snapshots'])-min(s['fields']['Vm']['min'] for s in reference_result['snapshots']))
     phases=[]
     for snapshot in result['snapshots']:
         row={'physical_time_seconds':snapshot['time_seconds']}
@@ -40,6 +46,10 @@ def characterize(case, reference=REFERENCE):
         'wall_seconds':result['wall_seconds'],
         'max_saved_field_vm_mV':max(s['Vm']['max_abs'] for s in comparison['snapshots']),
         'final_activation_max_change_ms':None if final['activationTime']['max_abs_seconds'] is None else final['activationTime']['max_abs_seconds']*1000,
+        'final_activation_max_change_percent':activation_percent,
+        'activation_percent_definition':'Maximum relative change among cells activated in both runs, divided by reference latency from stimulus start (0 s). Masks remain separate.',
+        'vm_normalized_rms_percent':100*max(s['Vm']['rms'] for s in comparison['snapshots'])/reference_excursion_mV if reference_excursion_mV>0 else None,
+        'vm_normalization':'Global reference Vm excursion over saved fields; avoids division by zero at Vm crossing.',
         'final_activation_mask_mismatches':final['activationTime']['activation_mask_mismatch_cells'],
         'final_activated_cells':final['activationTime']['activated_cells_b'],
         'finite_saved_outputs_and_completed':True,'phases':phases,
@@ -98,6 +108,15 @@ def write_report(root, records):
     for ax,label in zip(axes,['Ionic','Diffusion']):
         ax.set_xlabel('Physical time (ms)');ax.set_ylabel(label+' cumulative max-rank time (s)');ax.grid(alpha=.3)
     fig.tight_layout();fig.savefig(root/'cost-vs-physical-time.png',dpi=170);plt.close(fig)
+    percent_rows=[r for r in good if r.get('final_activation_max_change_percent') is not None]
+    if percent_rows:
+        fig,ax=plt.subplots(figsize=(7,4.5))
+        for r in percent_rows:ax.scatter(r['wall_seconds'],r['final_activation_max_change_percent'],s=25)
+        ax.axhline(2,color='black',linestyle='--',label='2% activation change')
+        ax.set_xlabel('Solver walltime (s)');ax.set_ylabel('Maximum activation difference (%)')
+        ax.set_xscale('log');ax.grid(alpha=.3);ax.legend()
+        fig.suptitle('Common activated cells; missing activation tracked separately')
+        fig.tight_layout();fig.savefig(root/'activation-percent-vs-runtime.png',dpi=170);plt.close(fig)
 
 
 def main():

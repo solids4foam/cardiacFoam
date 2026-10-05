@@ -268,3 +268,13 @@ Jobs: 10165 scouts,10166 CPU24,10168 spatialCPU24,10167 GPU1 sixcases. Original
 10162 screen now depends on10167, which depends on currentGPUserial10163.
 Evidence in electrophysiology-sbdf2-accuracy-20261005. No actual SBDF2 order or
 accuracy result yet at launch. Commit cf38082b; only config/analysis changes.
+
+User convergence rule supersedes earlier heuristic: ≤2% spatial change at small
+dt, then ≤2% on timestep halving. Completed Euler pilot passes all three activated
+physical probes: worst spatial1.6013%, temporal0.0111%. Accept52,500cells for the
+10ms local activation study, not far-probe/CV/APD claims. See
+GPU_EP_PAPER_STUDY_DESIGN.md for fixed-substep versus fixed-ionic-dt controls,
+RKF45 tolerance control, same-method parity versus accuracy-constrained runtime,
+1/24/48/96MPI, model/mesh extensions and paper figures. SBDF2 scouts passed.
+Pending spatial10168 now adds fine-grid dt1µs after dt2µs. Relative activation
+and normalized Vm RMS added to new accuracy JSON/plots. No equation changes.
