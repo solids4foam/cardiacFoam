@@ -109,7 +109,7 @@ large-model kernels:
 | Gaur RHS | 254 | 0 |
 
 These are compiler resource declarations, not measured occupancy or spill
-traffic. Nsight Compute is not installed here. TWorld's register/stack use
+traffic. Correction (2026-10-05): Nsight Compute is installed outside PATH, but the compatible version cannot access GPU counters (`ERR_NVGPUCTRPERM`); see [resource investigation](GPU_EP_HARDWARE_RESEARCH.md). TWorld's register/stack use
 makes intermediate lifetimes and memory traffic the next kernel-level
 profiling target. Fusing another large RHS without checking resource use
 could make its performance worse.

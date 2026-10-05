@@ -49,10 +49,20 @@ offset for both builds; production stimulus code and benchmark defaults stay
 unchanged. Keep this setting when reproducing those results and reject references
 with different forcing. The aborted campaign is excluded from conclusions.
 
-Next test register/launch-bound constraints or smaller RHS groups. They may
-increase spill traffic, so compare several batch sizes and paired multi-mesh
-MPI timings before choosing them. Actual occupancy/runtime spill traffic is
-still unmeasured. Keep Godunov/Euler, double precision and the 256-thread default.
+The next [resource study](GPU_EP_HARDWARE_RESEARCH.md) tested two/three-block
+launch bounds on five resident batch sizes. CUDA predicts 16.7/33.3/50% potential
+occupancy for current/two/three-block variants. Higher bounds increase spilling;
+52,500-cell timings regress, whereas three blocks improve 210,000-cell timings
+about 1.97% in all three pairs. All states and existing GPU parity tests pass.
+Keep the production default; neither a larger-mesh whole-solver improvement nor
+48-client concurrent behavior has been established for these bounds.
+
+Nsight Compute exists outside PATH. The latest installed version rejects the
+driver; the older compatible version reports restricted counter access
+(`ERR_NVGPUCTRPERM`). Actual occupancy, dynamic spill traffic and stall reasons
+remain unmeasured. Next reduce temporary lifetimes/evaluate smaller RHS groups,
+then compare compiler/native-architecture choices and multi-mesh MPI timings.
+Keep Godunov/Euler and double precision.
 
 Evidence root: `/home/simao/cardiacFoam-runs/electrophysiology-gpu-20261004`.
 Validated candidate: `lib-tworld-euler-fused`; reference: `lib-tworld-block-256`. All characterization
@@ -64,3 +74,8 @@ validated library: `lib-late-state-loads`, baseline from the previous root's
 `lib-tworld-euler-fused`. Compiler diagnostics, expressions, resident timings,
 paired phase/state summaries and reproducible scripts are retained. All jobs
 finished; no experiment or private MPS service is pending.
+
+Resource/research evidence: `/home/simao/cardiacFoam-runs/electrophysiology-gpu-resource-20261005`.
+Jobs 10071/10072 completed timings/parity. No experiment or private MPS service
+is pending. CUDA 13 shared-memory spilling and CUDA Graphs are researched
+candidates with compatibility/coupling constraints, not adopted changes.

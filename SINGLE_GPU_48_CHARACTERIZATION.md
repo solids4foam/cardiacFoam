@@ -155,7 +155,7 @@ organization. A longer-term alternative is fewer GPU clients aggregating
 work from more CPU ranks; that adds communication and must be measured.
 
 Detailed SM occupancy, FP64/memory stalls and actual spill traffic have not
-been measured. Nsight Compute is unavailable here. The current characterization
+been measured. Correction (2026-10-05): Nsight Compute is installed outside PATH, but the compatible version reports `ERR_NVGPUCTRPERM`; see [resource investigation](GPU_EP_HARDWARE_RESEARCH.md). The current characterization
 identifies elapsed-time scopes and the contention penalty; it does not yet
 provide a complete hardware compute breakdown.
 

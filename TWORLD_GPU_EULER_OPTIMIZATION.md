@@ -112,7 +112,7 @@ still has a larger stack than the baseline. The measured kernel reduction
 therefore does not prove reduced register pressure or spill traffic. The
 255-register limit remains. Resource declarations come from sm_86 code via
 `cuobjdump`; actual occupancy and local-memory transactions have not been
-profiled, and Nsight Compute is unavailable here.
+profiled, and Correction (2026-10-05): Nsight Compute is installed outside PATH; compatible-version counter access is restricted (`ERR_NVGPUCTRPERM`). See [resource investigation](GPU_EP_HARDWARE_RESEARCH.md).
 
 The next kernel work should inspect component-wise temporary lifetimes and
 compare block sizes using both small per-rank batches and large batches.
