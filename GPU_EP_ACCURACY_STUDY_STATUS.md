@@ -63,6 +63,19 @@ Submitted from frozen source 14985b65:
 
 The earlier 48-rank reference jobs are cancelled, not running. Slurm and exported results are authoritative.
 
+## Explicit run list for the two objectives
+
+| Objective | Submitted jobs | Required result |
+|---|---|---|
+| 1. CPU/GPU acceleration at identical settings | 10177 validates parity; 10182 measures GPU configurations; 10184 times selected matching CPU configurations | Total and ionic-phase CPU/GPU time ratios, with matching settings and resources |
+| 2. Accuracy versus runtime, maintaining accuracy over the common duration | 10178–10181 establish the activation/CV reference; 10182 measures fixed-method GPU accuracy; 10183 measures independent CPU RKF45 accuracy | Activation/CV errors and cost versus timestep, plus errors/cumulative cost over physical time; retain ≤2% accepted configurations |
+
+Both objectives are already submitted. Job 10177 is pending resource capacity;
+all dependent stages wait in the queue. Job 10161 remains the running serial
+CPU control. No additional duplicate simulation is needed to add these goals
+to the run list. Paired repetitions/rank extensions are later selections, not
+already-running jobs.
+
 ## What the new data mean
 
 At 2 µs, GPU RL with one substep costs 223 s versus Euler's 221 s, with 4.49×
