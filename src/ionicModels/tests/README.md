@@ -27,7 +27,9 @@ CUDA and is not part of the ordinary CPU library build.
 RHS specialization against full-support GPU evaluation and the independent
 scalar evaluator over 100 updates. It covers 257 cells, all three tissue
 and sex settings through heterogeneous constants, internal/external voltage,
-stimulus onset/offset and a host-state roundtrip. Every state, rate and
+stimulus onset/offset and a host-state roundtrip. A second input set varies
+voltage from -90 to 40 mV, activated sodium gates and junctional/subsarcolemmal
+calcium/sodium to exercise the fixed integer powers. Every state, rate and
 current is checked. Unused intermediate gate support stays untouched; the
 final full-support evaluation is checked separately.
 

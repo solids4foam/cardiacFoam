@@ -91,6 +91,7 @@ int main()
     {
         constexpr int cells = 257; // Partial final CUDA block.
         constexpr double dt = 0.0004;
+        for (bool variedStates : {false, true})
         for (bool heterogeneous : {false, true})
         for (bool solveVm : {false, true})
         {
@@ -108,6 +109,18 @@ int main()
                 for (int state = 0; state < NUM_STATES; ++state)
                     states[state*cells+cell] = localStates[state];
                 states[v*cells+cell] += 0.01*cell;
+                if (variedStates)
+                {
+                    // Exercise activated sodium gates and the fixed calcium/sodium powers.
+                    constexpr double voltages[] = {-90, -80, -40.001, -39.999, -10, 10, 40};
+                    states[v*cells+cell] = voltages[cell%7];
+                    states[m*cells+cell] = 0.05 + 0.9*(cell%11)/10.0;
+                    states[m_P*cells+cell] = 0.05 + 0.9*(cell%13)/12.0;
+                    states[caj*cells+cell] = 0.00005 + 0.0001*(cell%11);
+                    states[casl*cells+cell] = 0.00005 + 0.0001*(cell%13);
+                    states[naj*cells+cell] = 5.0 + cell%11;
+                    states[nasl*cells+cell] = 5.0 + cell%13;
+                }
                 std::copy(localConstants.begin(), localConstants.end(),
                           cellConstants.begin()+cell*NUM_CONSTANTS);
             }
@@ -201,7 +214,7 @@ int main()
                 if(finalIon[cell]!=finalSupport[Foam::TWORLD_BATCH_SUPPORT_Iion_cm*cells+cell])
                     throw std::runtime_error("fused final current parity failed");
             compare(ra,rb); compare(aa,ab);
-            std::cout<<"heterogeneous="<<heterogeneous<<" solveVm="<<solveVm
+            std::cout<<"variedStates="<<variedStates<<" heterogeneous="<<heterogeneous<<" solveVm="<<solveVm
                 <<" maxState="<<maxState<<" maxRate="<<maxRate<<" maxCurrent="<<maxCurrent<<" maxScalarState="<<maxScalarState<<'\n';
         }
         std::cout<<"TWORLD_EULER_RHS_PARITY_PASS\n";

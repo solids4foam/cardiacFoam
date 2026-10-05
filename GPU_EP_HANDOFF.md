@@ -145,3 +145,10 @@ final candidate `lib-power8`. Original/focused solver campaigns complete
 clients verified. All jobs/services finish and generated data are pruned.
 Next arithmetic target: TWorld's fixed cubes/fourth powers, with its existing
 scalar/full/compact/fused parity gates and multi-mesh MPI confirmation.
+
+Latest checkpoint — 2026-10-05: [TWorld fixed powers](TWORLD_GPU_INTEGER_POWERS.md)
+replaces six cubes/six fourth powers with float64 multiplication. Expanded
+scalar/full/compact/fused parity passes; paired resident GPU gains are about
+9.5–9.6% at 52,500/210,000 cells. Job 10102 is running multi-mesh full-solver
+confirmation; no MPI/whole-solver gain is claimed at this checkpoint.
+Evidence: `/home/simao/cardiacFoam-runs/electrophysiology-gpu-tworld-powers-20261005`.

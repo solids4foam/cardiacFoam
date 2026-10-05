@@ -30,6 +30,18 @@ Author
 namespace Foam
 {
 
+// Fixed integer powers preserve double precision without general pow evaluation.
+CARDIAC_HOST_DEVICE inline double tWorldCube(const double value)
+{
+    return (value * value) * value;
+}
+
+CARDIAC_HOST_DEVICE inline double tWorldFourthPower(const double value)
+{
+    const double square = value * value;
+    return square * square;
+}
+
 enum TWORLD_BATCH_SUPPORT_INDEX
 {
     // CaMK fractions
@@ -475,10 +487,10 @@ CARDIAC_HOST_DEVICE inline void TWorldComputeVariablesBatch
         const double a_IKr_IKr = CONSTANTS[AC_GKr] * ::sqrt(CONSTANTS[AC_ko] / 5.0) * s_O * (s_v - a_EK);
 
         /* IKs */
-        const double a_VsTs_Ca_junc  = CONSTANTS[AC_P_tau_0] + (CONSTANTS[AC_P_tau_max] - CONSTANTS[AC_P_tau_0]) / (1.0 + ::pow(0.00015 / s_caj,  3.0));
-        const double a_VsTs_Ca_sl    = CONSTANTS[AC_P_tau_0] + (CONSTANTS[AC_P_tau_max] - CONSTANTS[AC_P_tau_0]) / (1.0 + ::pow(0.00015 / s_casl, 3.0));
-        const double a_VsXs_Ca_junc  = CONSTANTS[AC_P_vh_0]  + (CONSTANTS[AC_P_vh_max]  - CONSTANTS[AC_P_vh_0])  / (1.0 + ::pow(0.00035 / s_caj,  4.0));
-        const double a_VsXs_Ca_sl    = CONSTANTS[AC_P_vh_0]  + (CONSTANTS[AC_P_vh_max]  - CONSTANTS[AC_P_vh_0])  / (1.0 + ::pow(0.00035 / s_casl, 4.0));
+        const double a_VsTs_Ca_junc  = CONSTANTS[AC_P_tau_0] + (CONSTANTS[AC_P_tau_max] - CONSTANTS[AC_P_tau_0]) / (1.0 + tWorldCube(0.00015 / s_caj));
+        const double a_VsTs_Ca_sl    = CONSTANTS[AC_P_tau_0] + (CONSTANTS[AC_P_tau_max] - CONSTANTS[AC_P_tau_0]) / (1.0 + tWorldCube(0.00015 / s_casl));
+        const double a_VsXs_Ca_junc  = CONSTANTS[AC_P_vh_0]  + (CONSTANTS[AC_P_vh_max]  - CONSTANTS[AC_P_vh_0])  / (1.0 + tWorldFourthPower(0.00035 / s_caj));
+        const double a_VsXs_Ca_sl    = CONSTANTS[AC_P_vh_0]  + (CONSTANTS[AC_P_vh_max]  - CONSTANTS[AC_P_vh_0])  / (1.0 + tWorldFourthPower(0.00035 / s_casl));
         const double a_gks_junc      = CONSTANTS[AC_P_g_0]   + (CONSTANTS[AC_P_g_max]   - CONSTANTS[AC_P_g_0])   / (1.0 + ::pow(0.00015 / s_caj,  1.3));
         const double a_gks_sl        = CONSTANTS[AC_P_g_0]   + (CONSTANTS[AC_P_g_max]   - CONSTANTS[AC_P_g_0])   / (1.0 + ::pow(0.00015 / s_casl, 1.3));
         const double a_tauxs_junc    = 2.0 * (50.0 + (50.0 + 350.0 * ::exp(-::pow(s_v + 30.0, 2.0) / 4000.0)) / (1.0 + ::exp(-(s_v + a_VsTs_Ca_junc) / 10.0)));
@@ -522,10 +534,10 @@ CARDIAC_HOST_DEVICE inline void TWorldComputeVariablesBatch
         R(m_P) = r_m_P;
         const double s_hp                     = S(hp);
         const double s_jp                     = S(jp);
-        const double a_INaBase_CaMK = CONSTANTS[AC_GNa] * ::pow(s_m,   3.0) * s_hp    * s_jp;
+        const double a_INaBase_CaMK = CONSTANTS[AC_GNa] * tWorldCube(s_m) * s_hp    * s_jp;
         const double s_h                      = S(h);
         const double s_j                      = S(j);
-        const double a_INaBase_NP   = CONSTANTS[AC_GNa] * ::pow(s_m,   3.0) * s_h     * s_j;
+        const double a_INaBase_NP   = CONSTANTS[AC_GNa] * tWorldCube(s_m) * s_h     * s_j;
         const double a_fINa_CaMKonly = a_fINap - a_fINa_BP;
         const double a_fINa_PKAonly  = CONSTANTS[AC_fINa_P] - a_fINa_BP;
         const double a_tjp   = 1.46 * a_tj;
@@ -545,8 +557,8 @@ CARDIAC_HOST_DEVICE inline void TWorldComputeVariablesBatch
         const double r_j_P   = (a_jss_P - s_j_P)  / a_tj;
         R(j_P) = r_j_P;
         const double s_jp_P                   = S(jp_P);
-        const double a_INaBase_BP  = CONSTANTS[AC_GNa_P] * ::pow(s_m_P, 3.0) * s_hp_P * s_jp_P;
-        const double a_INaBase_PKA = CONSTANTS[AC_GNa_P] * ::pow(s_m_P, 3.0) * s_h_P  * s_j_P;
+        const double a_INaBase_BP  = CONSTANTS[AC_GNa_P] * tWorldCube(s_m_P) * s_hp_P * s_jp_P;
+        const double a_INaBase_PKA = CONSTANTS[AC_GNa_P] * tWorldCube(s_m_P) * s_h_P  * s_j_P;
         const double r_jp    = (a_jss   - s_jp)   / a_tjp;
         R(jp) = r_jp;
         const double r_jp_P  = (a_jssp_P - s_jp_P) / a_tjp;
@@ -687,10 +699,10 @@ CARDIAC_HOST_DEVICE inline void TWorldComputeVariablesBatch
         const double a_beta_i    = 0.04568  * ::exp(-0.8209 * a_vfrt);
         const double a_INaj      = CONSTANTS[AC_Fjunc] * a_INaBase * (s_v - a_ENaj);
         const double a_INasl     = CONSTANTS[AC_Fsl]   * a_INaBase * (s_v - a_ENasl);
-        const double a_INaK_junc_PKA   = CONSTANTS[AC_Fjunc] * CONSTANTS[AC_IbarNaK] * a_fnak / (1.0 + ::pow(CONSTANTS[AC_KmNaip_PKA] / s_naj, 4.0)) * CONSTANTS[AC_ko] / (CONSTANTS[AC_ko] + CONSTANTS[AC_KmKo]);
-        const double a_INaK_junc_noPKA = CONSTANTS[AC_Fjunc] * CONSTANTS[AC_IbarNaK] * a_fnak / (1.0 + ::pow(CONSTANTS[AC_KmNaip]     / s_naj, 4.0)) * CONSTANTS[AC_ko] / (CONSTANTS[AC_ko] + CONSTANTS[AC_KmKo]);
-        const double a_INaK_sl_PKA     = CONSTANTS[AC_Fsl]   * CONSTANTS[AC_IbarNaK] * a_fnak / (1.0 + ::pow(CONSTANTS[AC_KmNaip_PKA] / s_nasl, 4.0)) * CONSTANTS[AC_ko] / (CONSTANTS[AC_ko] + CONSTANTS[AC_KmKo]);
-        const double a_INaK_sl_noPKA   = CONSTANTS[AC_Fsl]   * CONSTANTS[AC_IbarNaK] * a_fnak / (1.0 + ::pow(CONSTANTS[AC_KmNaip]     / s_nasl, 4.0)) * CONSTANTS[AC_ko] / (CONSTANTS[AC_ko] + CONSTANTS[AC_KmKo]);
+        const double a_INaK_junc_PKA   = CONSTANTS[AC_Fjunc] * CONSTANTS[AC_IbarNaK] * a_fnak / (1.0 + tWorldFourthPower(CONSTANTS[AC_KmNaip_PKA] / s_naj)) * CONSTANTS[AC_ko] / (CONSTANTS[AC_ko] + CONSTANTS[AC_KmKo]);
+        const double a_INaK_junc_noPKA = CONSTANTS[AC_Fjunc] * CONSTANTS[AC_IbarNaK] * a_fnak / (1.0 + tWorldFourthPower(CONSTANTS[AC_KmNaip]     / s_naj)) * CONSTANTS[AC_ko] / (CONSTANTS[AC_ko] + CONSTANTS[AC_KmKo]);
+        const double a_INaK_sl_PKA     = CONSTANTS[AC_Fsl]   * CONSTANTS[AC_IbarNaK] * a_fnak / (1.0 + tWorldFourthPower(CONSTANTS[AC_KmNaip_PKA] / s_nasl)) * CONSTANTS[AC_ko] / (CONSTANTS[AC_ko] + CONSTANTS[AC_KmKo]);
+        const double a_INaK_sl_noPKA   = CONSTANTS[AC_Fsl]   * CONSTANTS[AC_IbarNaK] * a_fnak / (1.0 + tWorldFourthPower(CONSTANTS[AC_KmNaip]     / s_nasl)) * CONSTANTS[AC_ko] / (CONSTANTS[AC_ko] + CONSTANTS[AC_KmKo]);
         const double a_INaLj  = CONSTANTS[AC_Fjunc] * a_GNaL * (s_v - a_ENaj)  * s_mL * ((1.0 - a_fINaLp) * s_hL + a_fINaLp * s_hLp);
         const double a_INaLsl = CONSTANTS[AC_Fsl]   * a_GNaL * (s_v - a_ENasl) * s_mL * ((1.0 - a_fINaLp) * s_hL + a_fINaLp * s_hLp);
         const double a_INabj  = CONSTANTS[AC_Fjunc] * CONSTANTS[AC_GNab] * (s_v - a_ENaj);
