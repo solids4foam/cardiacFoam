@@ -171,3 +171,13 @@ median/critical ranks at 24/48 clients across both meshes before selecting a
 submission/transfer change. Constant-only RHS caching is another candidate,
 requiring heterogeneous-constant and invalidation parity. Current focus remains
 GPU Godunov/Euler batched parity; electromechanics/SBDF2 remain deferred.
+
+Next study agreed — runtime at matched accuracy:
+[study specification](GPU_EP_MATCHED_ACCURACY_PLAN.md). Use serial refined Euler
+and a refined Rush–Larsen cross-check on the same meshes; compare actual scalar
+adaptive RKF45 CPU, batched CPU Euler/RL and one-GPU Euler/RL at 1/24/48 ranks.
+Sweep outer dt separately from ODE substeps/tolerances and select fastest passing
+settings at declared error budgets. Existing benchmarks use backward diffusion;
+the accuracy runner must record/fix PDE scheme as well as ionic method. No
+matched-accuracy measurements have been run yet. Start with an upstroke/
+propagation pilot, then a full action potential before larger-mesh scaling.

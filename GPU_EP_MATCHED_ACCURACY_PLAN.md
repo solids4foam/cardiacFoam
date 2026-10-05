@@ -1,0 +1,153 @@
+# Electrophysiology runtime at matched temporal accuracy
+
+Compare the fastest measured CPU and GPU configurations that satisfy the same
+error budget against a serial, temporally refined numerical reference. This is
+a comparison of numerical solution error and cost for a fixed model and mesh;
+it does not measure physiological model fidelity. Existing same-method batched
+parity checks remain prerequisites, not substitutes for this comparison.
+
+## Available implementation
+
+Scalar `TWorld::solveODE` already calls `odeSolver().solve` independently for
+each cell, retains the suggested per-cell step, and clamps it to the outer
+interval. OpenFOAM v2412 supplies RKF45 with adaptive internal steps. Setting
+`solver RKF45` on a compact batched model does not select RKF45: its separate
+`batchedIntegrator` selects `euler` or `rushLarsen`. The adaptive CPU study must
+select the scalar model and verify that the intended path actually executes.
+The current batched Rush–Larsen implementation uses exponential updates for
+eligible states and Euler fallback for other states. It is not a general
+high-order or adaptively stepped method.
+
+Source anchors:
+- `src/ionicModels/TWorld/TWorld.C`: `solveODE`, `derivatives`.
+- `src/ionicModels/ionicModel/batchedIonicModel.H`: integrator selection,
+  `rushLarsenEnabledForState`, predictor and corrector updates.
+- `src/ionicModels/TWorldBatched/TWorldBatched.C`: CUDA integrator dispatch.
+- OpenFOAM v2412 `src/ODE/ODESolvers/RKF45` and `ODESolver/ODESolver.C`.
+
+The recent Godunov/Euler performance tests use ionic Euler and the tutorial's
+`backward` diffusion ddt scheme. Their 0.4 ms duration is insufficient to
+characterize an entire action potential or a propagation experiment. New
+accuracy cases must explicitly record the ionic method, diffusion ddt scheme,
+implicit/explicit diffusion algorithm, coupling scheme and both time scales.
+
+## Serial reference and convergence gate
+
+Use one CPU process, no MPI and no OpenMP for the reference, on each identical
+mesh independently. Start with Euler ionic updates at outer dt = 0.5e-6 s and
+one ionic substep, then refine both outer and ionic dt to 0.25e-6 and 0.125e-6 s.
+The initial 0.5 microsecond value is a candidate reference, not an accuracy
+assertion. Continue refinement if reference differences are significant for
+any eventual error budget; reserve a small fraction of that budget for reference
+uncertainty. Stability/finite values alone do not certify a reference.
+
+Cross-check with tightly stepped serial Rush–Larsen, refining it as well. If
+methods do not converge toward the same trajectory on a fixed mesh, investigate
+forcing, initial states, model constants, sampling and integration before timing
+comparisons. Keep the same conductivity, boundaries, initial/prepaced state,
+tissue/sex, model parameters and physical stimulus in every configuration.
+The prior benchmark's 0.001500001 m stimulus upper bound prevents decomposition
+boundary ambiguity; preserve it consistently here.
+
+For the first study use Euler diffusion ddt with the existing implicit diffusion
+solve and Godunov coupling for every method, making the Euler reference explicit
+in the configuration. This does not mean fully explicit diffusion. Tighten and
+check linear-solver tolerances so algebraic solve error is below the temporal
+error budgets. The previous backward-diffusion timing results belong to a
+different configuration and must not be used as matched-accuracy speedups.
+A second study can keep backward diffusion fixed across all methods; changing
+coupling/PDE order is a separately labeled later experiment.
+
+## Two independent timestep controls
+
+Outer dt controls voltage/diffusion updates, stimulus resolution and coupling.
+Fixed ionic dt is outer dt divided by `batchedSubsteps`. RKF45 instead selects
+internal steps inside each outer interval from absTol/relTol; it does not decide
+the outer PDE/coupling dt. High ODE order alone does not make Godunov coupling
+high order or remove its error. Measure the full coupled solution.
+
+Sweep outer dt initially over 0.5, 1, 2, 4, 8, 16, 32 and 64 microseconds,
+extending only where accuracy and stability permit. For fixed-step methods,
+sweep substeps independently, beginning with 1, 2, 5 and 10. For adaptive CPU,
+sweep explicit absTol/relTol pairs and retain actual work counts, rather than
+assuming a chosen tolerance equals the full-solver solution error.
+OpenFOAM's dictionary constructor currently accepts scalar absTol/relTol and
+applies them to every state; state-dependent tolerances require implementation
+work and must not be claimed as an existing dictionary feature.
+
+Stimulus transitions must fall exactly on outer-step boundaries, or the runner
+must split steps at those events for all methods. All comparisons end at the
+same physical time and sample the same physical times, independent of dt.
+Do not silently change a pulse duration or round the final time differently.
+
+## Configurations and fair timing
+
+Start on the existing 1,500- and 52,500-cell meshes. Use each model's own serial
+reference; compare TNNP, Bueno–Orovio, Gaur and TWorld separately. Stage the sweep
+on the smaller mesh and carry passing/candidate boundary settings to the larger
+mesh before broadening. State counts do not define an accuracy or cost ranking.
+
+For each model compare:
+1. CPU scalar RKF45, MPI ranks 1/24/48.
+2. CPU batched Euler and Rush–Larsen, MPI ranks 1/24/48.
+3. GPU batched Euler and Rush–Larsen, MPI ranks 1/24/48 sharing one physical GPU.
+
+Let both CPU and GPU increase dt/substeps settings where the same measured error
+budget permits. Do not compare coarsened CPU against GPU unnecessarily locked
+to the previous 2 microsecond timestep. Report CPU and GPU winners within an
+explicit resource budget: allocated CPU slots, physical/sibling topology,
+actual binding, one GPU, MPS configuration and node load. Preserve serial versus
+MPI numerical checks as well as reference accuracy checks.
+
+Record total elapsed for the same physical interval, critical-rank ionic time,
+diffusion time and typical-rank ionic time. Report setup/output separately and
+use the same sampling/output schedule; do not discard the upstroke's cost when
+it is part of the workload. Alternate paired run order, discard an initial pair
+and retain at least three pairs for final selections. Preliminary accuracy
+sweeps need not repeat timings before selecting viable settings.
+
+Adaptive work instrumentation should count RHS evaluations and, where exposed,
+accepted/rejected steps and step-size distributions per rank. The last suggested
+per-cell step is not an accepted-step count. Exclude tracing/instrumented runs
+from primary timings unless every compared configuration bears identical cost.
+
+## Accuracy outputs and selection
+
+Store common-time voltage traces at fixed physical probes and a small set of
+common-time full fields. Compute voltage max/RMS error in mV, activation-time
+error and spatial error. Add conduction velocity only once the wave reaches both
+measurement sites; missing activation is a failure/missing observable, not zero
+error. For a full-action-potential phase add APD and repolarization metrics.
+Compare ionic current and calcium/other states using declared per-state scales;
+do not collapse differently scaled concentrations, gates and voltage into one
+unscaled maximum. Retain both signed timing differences and error distributions.
+
+Plot runtime versus measured error; report the fastest passing configuration
+for several explicit error budgets. Thresholds are analysis choices that must
+be declared, not optimized after seeing favorable timings. Reference refinement
+must pass at each reported budget. Same-mesh comparisons measure temporal error;
+mesh refinement and spatial accuracy are separate later gates.
+
+First phase: an upstroke/propagation pilot with a common end time long enough
+for the chosen probes to activate, confirmed from a scout run. A full-action-
+potential study follows and may change the crossover because adaptive CPU work
+varies between fast and slow portions of the trajectory. Do not launch a large
+serial reference without estimating its runtime and storage from the scout.
+Use probe sampling and sparse common-time snapshots instead of saving all fields
+at every reference step. Prune generated fields only after exporting accuracy
+metrics, reference uncertainty, hashes and profiles.
+
+## Status and next implementation
+
+This is a prepared study specification, not a completed accuracy benchmark.
+The existing performance pipeline hardcodes batched Euler and same-method
+parity; it must not be relabeled as an accuracy/RKF45 pipeline. Build a separate
+runner supporting scalar versus batched model mappings, integrator/tolerance
+controls, common physical sampling and reference convergence. Establish the
+pilot horizon and measured accuracy envelopes before final timing sweeps.
+Only then increase mesh size or evaluate higher-order coupling schemes.
+
+References:
+- OpenFOAM RKF45: https://api.openfoam.com/2406/classFoam_1_1RKF45.html
+- Numerical quadrature and operator splitting in cardiac electrophysiology:
+  https://pmc.ncbi.nlm.nih.gov/articles/PMC4519349/
