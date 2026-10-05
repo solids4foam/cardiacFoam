@@ -57,18 +57,18 @@ def compare_states(reference, case, ranks, model, time_name, cells):
     if not np.array_equal(np.sort(np.concatenate(addresses)), np.arange(cells)):
         raise ValueError("decomposition does not cover every cell exactly once")
     error = np.abs(actual-expected)
-    # These three families store voltage at index zero in mV. Match the
-    # field comparison's 1e-10 V absolute tolerance at zero crossings;
-    # retain the stricter absolute tolerance for every other state.
+    # Bueno stores normalized u; the other benchmark families store mV.
+    # Match the field comparison's 1e-10 V tolerance in model coordinates.
+    volts_per_state = 85.7/1000 if model == "BuenoOroviocompactBatched" else 1/1000
     absolute = np.full(expected.shape[1], 1e-12)
-    absolute[0] = 1e-7
+    absolute[0] = 1e-10/volts_per_state
     passed = bool((error <= absolute + 1e-10*np.abs(expected)).all())
     if not passed:
         raise RuntimeError(f"MPI ionic-state parity failed: {error.max()}")
     return {"max_abs": float(error.max()), "passed": passed,
-            "voltage_max_abs_V": float(error[:, 0].max()/1000),
+            "voltage_max_abs_V": float(error[:, 0].max()*volts_per_state),
             "other_states_max_abs": float(error[:, 1:].max()),
-            "voltage_atol_mV": 1e-7, "other_states_atol": 1e-12, "rtol": 1e-10,
+            "voltage_atol_mV": 1e-7, "voltage_atol_V": 1e-10, "voltage_atol_model_units": float(absolute[0]), "other_states_atol": 1e-12, "rtol": 1e-10,
             "cells_per_rank_min": min(map(len, addresses)),
             "cells_per_rank_max": max(map(len, addresses))}
 
@@ -129,6 +129,8 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--models", nargs="+", choices=bench.MODEL_TISSUES,
                         default=list(bench.MODEL_TISSUES))
+    parser.add_argument("--bueno-euler-fusion", choices=["on", "off"], default="off")
+    parser.add_argument("--backend", choices=["cuda", "host"], default="cuda")
     parser.add_argument("--ranks", nargs="+", type=int, default=[1, 4, 16, 24])
     parser.add_argument("--mesh", choices=bench.MESHES, default="large")
     parser.add_argument("--steps", type=int, default=100)
@@ -146,6 +148,8 @@ def main():
     args = parser.parse_args()
     if args.stimulus_upper_bound is not None and (not np.isfinite(args.stimulus_upper_bound) or args.stimulus_upper_bound <= 0):
         parser.error("--stimulus-upper-bound must be positive and finite")
+    if args.nsys and args.backend != "cuda":
+        parser.error("--nsys requires the CUDA backend")
     args.ranks = sorted(set(args.ranks))
     if args.output.exists(): parser.error("output must be a new directory")
     if min(args.ranks) < 1 or (not args.serial_reference_root and min(args.ranks) != 1) or args.steps < 2 or args.steps%2 or args.dt <= 0 or args.substeps < 1 or args.repeats < 1:
@@ -184,6 +188,9 @@ def main():
         metadata["ionic_library_sha256"] = hashlib.sha256(library.read_bytes()).hexdigest()
         symbols = subprocess.check_output(["nm", "-D", "--defined-only", str(library)], text=True)
         metadata["tworld_fused_euler"] = "launchTWorldFusedEulerKernel" in symbols
+        metadata["bueno_fused_euler"] = "launchBuenoFusedEulerKernel" in symbols and args.bueno_euler_fusion == "on"
+    if args.backend == "host":
+        env["CUDA_VISIBLE_DEVICES"] = "-1"
     reference_metadata = None
     if args.serial_reference_root:
         reference_metadata = json.loads((args.serial_reference_root/"metadata.json").read_text())
@@ -197,7 +204,7 @@ def main():
         reference = None
         if reference_metadata:
             reference = args.serial_reference_root/model/f"ranks-1/run-{reference_metadata['repeats']}"
-            bench.verify(reference, "cuda")
+            bench.verify(reference, reference_metadata.get("backend", "cuda"))
             rank_phases(reference, 1, args.steps)
         summary[model] = {}
         for ranks in args.ranks:
@@ -207,7 +214,7 @@ def main():
                 # Trace only the discarded run; keep timed repetitions untraced.
                 traced = args.nsys and repetition == 0
                 config = argparse.Namespace(dt=args.dt, substeps=args.substeps, integrator="euler",
-                                            ionic_model=model, tissue=bench.MODEL_TISSUES[model], time_coupling_scheme="godunov")
+                                            ionic_model=model, tissue=bench.MODEL_TISSUES[model], time_coupling_scheme="godunov", bueno_euler_fusion=args.bueno_euler_fusion)
                 case = bench.case_inputs(args.output/model/f"ranks-{ranks}/run-{repetition}", args.mesh,
                                          args.steps*args.dt, config, profile=True)
                 if args.stimulus_upper_bound is not None:
@@ -242,7 +249,7 @@ def main():
                     executable = ["nsys", "profile", "--trace=cuda,nvtx", "--sample=none", "--cpuctxsw=none",
                                   "--force-overwrite=false", "--output=trace"] + executable
                 wall = bench.command(executable, case, env, "log.cardiacFoam")
-                bench.verify(case, "cuda")
+                bench.verify(case, args.backend)
                 records = [json.loads((case/"cpu-binding"/f"rank-{rank}.json").read_text())
                            for rank in range(ranks)]
                 if any(record["rank"] != rank or record["after"] != [cpu_allocation["os_cpu_ids"][rank]]
@@ -267,7 +274,7 @@ def main():
                         bench.command(["nsys", "stats", "--report", report, "--format", "csv", "trace.sqlite"], case, env, report+".csv")
                     kernels = csv_rows(case/"cuda_gpu_kern_sum.csv", "Time (%),")
                     count = sum(int(row["Instances"]) for row in kernels)
-                    expected = ranks*args.steps*(args.substeps+1 if model == "TNNPcompactBatched" or metadata.get("tworld_fused_euler", False) else 2*args.substeps+2)
+                    expected = ranks*args.steps*(args.substeps+1 if model == "TNNPcompactBatched" or (model == "TWorldcompactBatched" and metadata.get("tworld_fused_euler", False)) or (model == "BuenoOroviocompactBatched" and metadata.get("bueno_fused_euler", False)) else 2*args.substeps+2)
                     if count != expected: raise RuntimeError(f"incomplete MPI CUDA trace: {count} != {expected}")
                     result["gpu"] = {"kernel_launches": count, "kernel_seconds": sum(int(row["Total Time (ns)"]) for row in kernels)/1e9}
                 (case/"result.json").write_text(json.dumps(result, indent=2)+"\n")

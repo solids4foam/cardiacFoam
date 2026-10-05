@@ -104,6 +104,12 @@ namespace Foam
         StimulusProtocolPOD stimulus
     );
 
+    void launchBuenoFusedEulerKernel
+    (
+        double, double, const double*, const double*, bool, int,
+        double*, double*, double*, double*, bool, bool, StimulusProtocolPOD
+    );
+
     void launchBuenoEulerStepKernel
     (
         double* d_STATES,
@@ -172,6 +178,7 @@ Foam::BuenoOrovioBatched::BuenoOrovioBatched
     ),
 #ifdef HAS_CUDA
     useDevice_(false),
+    useEulerFusion_(dict.lookupOrDefault<Switch>("batchedEulerFusion", false)),
 #endif
     stimulusPOD_()
 {
@@ -370,39 +377,44 @@ void Foam::BuenoOroviocompactBatched::solveOnDevice
                 static_cast<std::size_t>(N)
             );
         }
-        launchBuenoBatchKernel
-        (
-            tSub,
-            cuda_.d_constants,
-            cuda_.d_cellConstants,
-            hasHeterogeneousConstants(),
-            static_cast<int>(N),
-            cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-            tFlag, solveVm, stimulusPOD_
-        );
-        if (useEulerIntegrator())
+        if (useEulerIntegrator() && useEulerFusion_)
         {
-            launchBuenoEulerStepKernel
+            launchBuenoFusedEulerKernel
             (
-                cuda_.d_states, cuda_.d_rates,
-                static_cast<double>(dtSubstep),
-                static_cast<int>(N),
-                static_cast<int>(NUM_STATES),
-                solveVm,
-                static_cast<int>(u)
+                tSub, static_cast<double>(dtSubstep),
+                cuda_.d_constants, cuda_.d_cellConstants,
+                hasHeterogeneousConstants(), static_cast<int>(N),
+                cuda_.d_states, cuda_.d_rates, cuda_.d_support, cuda_.d_Im,
+                true, solveVm, stimulusPOD_
             );
         }
         else
         {
-            launchBuenoRushLarsenStepKernel
+            launchBuenoBatchKernel
             (
+                tSub, cuda_.d_constants, cuda_.d_cellConstants,
+                hasHeterogeneousConstants(), static_cast<int>(N),
                 cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-                static_cast<double>(dtSubstep),
-                static_cast<int>(N),
-                static_cast<int>(NUM_STATES),
-                solveVm,
-                static_cast<int>(u)
+                tFlag, solveVm, stimulusPOD_
             );
+            if (useEulerIntegrator())
+            {
+                launchBuenoEulerStepKernel
+                (
+                    cuda_.d_states, cuda_.d_rates,
+                    static_cast<double>(dtSubstep), static_cast<int>(N),
+                    static_cast<int>(NUM_STATES), solveVm, static_cast<int>(u)
+                );
+            }
+            else
+            {
+                launchBuenoRushLarsenStepKernel
+                (
+                    cuda_.d_states, cuda_.d_rates, cuda_.d_support,
+                    static_cast<double>(dtSubstep), static_cast<int>(N),
+                    static_cast<int>(NUM_STATES), solveVm, static_cast<int>(u)
+                );
+            }
         }
     }
 
@@ -416,22 +428,36 @@ void Foam::BuenoOroviocompactBatched::solveOnDevice
             static_cast<std::size_t>(N)
         );
     }
-    launchBuenoBatchKernel
-    (
-        tStart + dtModel,
-        cuda_.d_constants,
-        cuda_.d_cellConstants,
-        hasHeterogeneousConstants(),
-        static_cast<int>(N),
-        cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-        tFlag, solveVm, stimulusPOD_
-    );
-    launchBuenoScaleIonKernel
-    (
-        cuda_.d_support, cuda_.d_Im, 85.7,
-        static_cast<int>(N),
-        static_cast<int>(BO_BATCH_SUPPORT_Iion)
-    );
+    if (useEulerIntegrator() && useEulerFusion_)
+    {
+        launchBuenoFusedEulerKernel
+        (
+            tStart + dtModel, 0.0,
+            cuda_.d_constants, cuda_.d_cellConstants,
+            hasHeterogeneousConstants(), static_cast<int>(N),
+            cuda_.d_states, cuda_.d_rates, cuda_.d_support, cuda_.d_Im,
+            false, solveVm, stimulusPOD_
+        );
+    }
+    else
+    {
+        launchBuenoBatchKernel
+        (
+            tStart + dtModel,
+            cuda_.d_constants,
+            cuda_.d_cellConstants,
+            hasHeterogeneousConstants(),
+            static_cast<int>(N),
+            cuda_.d_states, cuda_.d_rates, cuda_.d_support,
+            tFlag, solveVm, stimulusPOD_
+        );
+        launchBuenoScaleIonKernel
+        (
+            cuda_.d_support, cuda_.d_Im, 85.7,
+            static_cast<int>(N),
+            static_cast<int>(BO_BATCH_SUPPORT_Iion)
+        );
+    }
     cuda_.downloadIm(Im.data(), static_cast<std::size_t>(N));
     cuda_.deviceDirty = true;
     setIOEvaluationModelTime(tStart + dtModel);

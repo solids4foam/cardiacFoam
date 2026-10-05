@@ -79,3 +79,24 @@ Resource/research evidence: `/home/simao/cardiacFoam-runs/electrophysiology-gpu-
 Jobs 10071/10072 completed timings/parity. No experiment or private MPS service
 is pending. CUDA 13 shared-memory spilling and CUDA Graphs are researched
 candidates with compatibility/coupling constraints, not adopted changes.
+
+
+Latest extension — 2026-10-05: [reduced-model calibration](GPU_IONIC_EXECUTION_PIPELINE.md)
+now covers TNNP (17 states) and Bueno–Orovio (4 states), resident batches from
+32 to 210,000 cells, and two meshes at 1/24/48 ranks. Bueno Euler fusion is
+implemented but **opt-in** (`batchedEulerFusion true;`); separate remains the
+default because larger-mesh 48-rank stragglers can regress despite improved
+typical-rank time. Small-mesh critical ionic time improves about 31%/42% at
+24/48 clients; resident 52,500-cell execution improves about 18%.
+
+The repeatable pipeline records machine/build/workload, validates batched
+parity, compares host/CUDA and both Bueno kernel paths, and reports GPU-only
+choices independently of the all-configuration result. Recommendations require
+consistent paired wins and a meaningful margin. No scalar RKF45, physiological
+model fidelity or SBDF2 accuracy study was added; current focus remains GPU.
+
+Evidence root: `/home/simao/cardiacFoam-runs/electrophysiology-gpu-reduced-20261005`.
+Timing libraries: `lib-reduced` and previous `lib-late-state-loads`; final
+selectable library: `lib-configurable`. Both selector settings pass multi-mesh
+MPI parity; trace counts confirm 12/6 launches per update. All jobs/services
+finished. Compact evidence survives removal of about 2.25 GB of generated data.

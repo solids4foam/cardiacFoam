@@ -63,6 +63,8 @@ protected:
 
 #ifdef HAS_CUDA
         bool useDevice_;
+        // Calibrate Euler fusion for the mesh/client count; preserve the default.
+        bool useEulerFusion_;
         mutable batchedIonicCoreCUDA cuda_;
 #endif // HAS_CUDA
 

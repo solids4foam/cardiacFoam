@@ -4,6 +4,11 @@
 set -euo pipefail
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+benchmark_script="$script_dir/benchmark_single_gpu_mpi.py"
+if [[ ${1:-} == --execution-pipeline ]]; then
+    benchmark_script="$script_dir/benchmark_execution_pipeline.py"
+    shift
+fi
 output_dir=""
 arguments=("$@")
 for ((i=0; i<${#arguments[@]}; ++i)); do
@@ -45,7 +50,7 @@ allocated_cpus=$(python3 "$script_dir/slurm_cpu_binding.py" cpu-list)
 taskset --cpu-list "$allocated_cpus" nvidia-cuda-mps-control -d
 mps_started=1
 
-python3 "$script_dir/benchmark_single_gpu_mpi.py" "$@" &
+python3 "$benchmark_script" "$@" &
 mpi_benchmark_pid=$!
 while kill -0 "$mpi_benchmark_pid" 2>/dev/null; do
     date -u >> "$CUDA_MPS_LOG_DIRECTORY/monitor.log"

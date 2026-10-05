@@ -94,6 +94,56 @@ namespace
     }
 
 
+    template<bool advanceEuler>
+    __global__ void buenoFusedEulerKernel
+    (
+        const double t,
+        const double dt,
+        const double* __restrict__ CONSTANTS,
+        const double* __restrict__ CELL_CONSTANTS,
+        const bool useCellConstants,
+        const int N,
+        double* __restrict__ STATES,
+        double* __restrict__ RATES,
+        double* __restrict__ SUPPORT,
+        double* __restrict__ Im,
+        const bool solveVm,
+        const StimulusProtocolPOD stimulus
+    )
+    {
+        const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
+        if (cellI >= N)
+        {
+            return;
+        }
+
+        const double* cellConstants =
+            useCellConstants ? CELL_CONSTANTS + cellI*NUM_CONSTANTS : CONSTANTS;
+        BuenoOrovioComputeVariablesBatch
+        (
+            t, cellConstants, N, cellI, cellI + 1,
+            STATES, RATES, SUPPORT, solveVm, stimulus
+        );
+
+        if (advanceEuler)
+        {
+            for (int stateI = 0; stateI < NUM_STATES; ++stateI)
+            {
+                if (!solveVm && stateI == u)
+                {
+                    continue;
+                }
+                const int idx = stateI*N + cellI;
+                STATES[idx] += dt*RATES[idx];
+            }
+        }
+        else
+        {
+            Im[cellI] = 85.7*SUPPORT[BO_BATCH_SUPPORT_Iion*N + cellI];
+        }
+    }
+
+
     __global__ void buenoScaleIonKernel
     (
         const double* __restrict__ SUPPORT,
@@ -162,6 +212,43 @@ void launchBuenoEulerStepKernel
         d_STATES, d_RATES, dt,
         N, nStates, solveVm, vmStateI
     );
+    CUDA_LAUNCH_CHECK();
+}
+
+
+void launchBuenoFusedEulerKernel
+(
+    double t,
+    double dt,
+    const double* d_CONSTANTS,
+    const double* d_CELL_CONSTANTS,
+    bool useCellConstants,
+    int N,
+    double* d_STATES,
+    double* d_RATES,
+    double* d_SUPPORT,
+    double* d_Im,
+    bool advanceEuler,
+    bool solveVm,
+    StimulusProtocolPOD stimulus
+)
+{
+    if (advanceEuler)
+    {
+        buenoFusedEulerKernel<true><<<nBlocks(N), blockSize>>>
+        (
+            t, dt, d_CONSTANTS, d_CELL_CONSTANTS, useCellConstants, N,
+            d_STATES, d_RATES, d_SUPPORT, d_Im, solveVm, stimulus
+        );
+    }
+    else
+    {
+        buenoFusedEulerKernel<false><<<nBlocks(N), blockSize>>>
+        (
+            t, dt, d_CONSTANTS, d_CELL_CONSTANTS, useCellConstants, N,
+            d_STATES, d_RATES, d_SUPPORT, d_Im, solveVm, stimulus
+        );
+    }
     CUDA_LAUNCH_CHECK();
 }
 

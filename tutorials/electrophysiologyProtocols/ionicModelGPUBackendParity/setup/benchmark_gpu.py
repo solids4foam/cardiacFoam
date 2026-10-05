@@ -17,7 +17,8 @@ REPO = BASE.parents[2]
 MESHES = {"small": (100, 15, 1), "large": (350, 150, 1)}
 MODEL_TISSUES = {"TNNPcompactBatched": "epicardialCells",
                 "TWorldcompactBatched": "epicardialCells",
-                "GaurcompactBatched": "myocyte"}
+                "GaurcompactBatched": "myocyte",
+                "BuenoOroviocompactBatched": "epicardialCells"}
 
 
 def command(argv, case, env, log):
@@ -62,6 +63,11 @@ def case_inputs(dst, mesh, duration, args, profile=False):
         "monodomainSolverCoeffs\n{\n    timeCouplingScheme " + args.time_coupling_scheme + ";"))
     if f"timeCouplingScheme {args.time_coupling_scheme};" not in props.read_text():
         raise ValueError("could not configure timeCouplingScheme")
+    if args.ionic_model == "BuenoOroviocompactBatched":
+        enabled = getattr(args, "bueno_euler_fusion", "off") == "on"
+        props.write_text(props.read_text().replace(
+            "monodomainSolverCoeffs\n{",
+            "monodomainSolverCoeffs\n{\n    batchedEulerFusion " + ("true" if enabled else "false") + ";"))
     return dst
 
 
@@ -142,6 +148,7 @@ def main():
     parser.add_argument("--integrator", choices=["euler", "rushLarsen"], default="rushLarsen")
     parser.add_argument("--ionic-model", choices=MODEL_TISSUES,
                         default="TNNPcompactBatched")
+    parser.add_argument("--bueno-euler-fusion", choices=["on", "off"], default="off")
     parser.add_argument("--tissue", help="model-specific tissue; defaults to the model's benchmark tissue")
     parser.add_argument("--time-coupling-scheme", choices=["godunov", "sbdf2"], default="godunov")
     parser.add_argument("--repeats", type=int, default=3)

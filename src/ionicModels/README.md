@@ -72,6 +72,10 @@ states use Euler. `batchedSubsteps` subdivides the ionic update interval within
 each tissue advance. See the [ionic-model GPU backend parity tutorial](../../tutorials/electrophysiologyProtocols/ionicModelGPUBackendParity/README.md)
 for the 2-D case and its scalar/batched backend comparison inputs.
 
+GPU execution should be calibrated for the selected model, mesh and machine.
+See the [ionic execution pipeline](../../GPU_IONIC_EXECUTION_PIPELINE.md) for
+resident screening, multi-mesh MPI confirmation and parity-gated recommendations.
+
 ### Cell types
 
 `TNNP`, `BuenoOrovio`, `ToRORd_dynCl` and `TWorld` carry their own endocardial, mid-myocardial and epicardial constants. The other eight hold one cell type and support only `myocyte`, scalar and batched alike: heterogeneity there means regions with `baseline myocyte;` plus per-region `ionicConstantOverrides`, since without overrides every region gets identical cells. Cell types can vary across the tissue by named regions (`namedRegions`, from a scalar field) or mesh cell zones (`cellZoneRegions`), with an optional gradient on top.
