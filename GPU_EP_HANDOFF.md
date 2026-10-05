@@ -146,9 +146,28 @@ clients verified. All jobs/services finish and generated data are pruned.
 Next arithmetic target: TWorld's fixed cubes/fourth powers, with its existing
 scalar/full/compact/fused parity gates and multi-mesh MPI confirmation.
 
-Latest checkpoint — 2026-10-05: [TWorld fixed powers](TWORLD_GPU_INTEGER_POWERS.md)
+Latest RHS work — 2026-10-05: [TWorld fixed powers](TWORLD_GPU_INTEGER_POWERS.md)
 replaces six cubes/six fourth powers with float64 multiplication. Expanded
-scalar/full/compact/fused parity passes; paired resident GPU gains are about
-9.5–9.6% at 52,500/210,000 cells. Job 10102 is running multi-mesh full-solver
-confirmation; no MPI/whole-solver gain is claimed at this checkpoint.
+scalar/full/compact/fused parity passes; resident GPU gains are about 9.5–9.6%
+at 52,500/210,000 cells. On 52,500 cells, the full solver consistently improves
+critical ionic time about 9.5%/9.7% and elapsed about 4.8%/9.9% at 1/24 ranks.
+
+Original 48-rank elapsed results are mixed, with a 7.1% median regression;
+a focused independent GPU-only repeat improves in all pairs, about 8.6% ionic
+and 6.3% elapsed. The earlier regression is not reproduced. Both campaigns stay
+visible; no universal 48-rank gain is claimed. Typical-rank ionic improves
+consistently across both campaigns while critical-rank/diffusion variation matters.
+
+Jobs 10102/10107 complete 72/16 configurations, all parity and allocated binding
+checks pass, and up to 48 clients share one GPU. All jobs/private MPS services
+finish; about 5.71 GB of solver output plus resident raw arrays are pruned.
 Evidence: `/home/simao/cardiacFoam-runs/electrophysiology-gpu-tworld-powers-20261005`.
+Baseline is the prior Gaur `lib-power8`; candidate is `lib-integer-powers`.
+Source checkpoint: `5c298213`. Normal install and the other checkout are untouched.
+
+Next focus: instrument voltage upload, kernel submission/synchronization,
+current download and host preparation inside ionic advancement, comparing
+median/critical ranks at 24/48 clients across both meshes before selecting a
+submission/transfer change. Constant-only RHS caching is another candidate,
+requiring heterogeneous-constant and invalidation parity. Current focus remains
+GPU Godunov/Euler batched parity; electromechanics/SBDF2 remain deferred.
