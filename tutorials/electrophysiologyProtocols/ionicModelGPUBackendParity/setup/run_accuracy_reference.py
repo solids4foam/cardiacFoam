@@ -24,6 +24,8 @@ def main():
     p.add_argument('--mesh-shape', nargs=3, type=int, help='controlled spatial refinement within the same physical domain')
     p.add_argument('--study-kind', choices=('temporal','spatial','work_precision'), default='temporal')
     p.add_argument('--backend', choices=('host','cuda'), default='host')
+    p.add_argument('--coupling', choices=('godunov','sbdf2'), default='godunov')
+    p.add_argument('--interpolated-probes', action='store_true')
     p.add_argument('--ranks', type=int, default=48)
     p.add_argument('--dt', type=float, default=5e-7)
     p.add_argument('--end', type=float, default=.01)
@@ -57,7 +59,7 @@ def main():
     env = dict(os.environ, OMP_NUM_THREADS='1',
         CUDA_VISIBLE_DEVICES='-1' if a.backend=='host' else os.environ.get('CUDA_VISIBLE_DEVICES','0'))
     config = argparse.Namespace(dt=a.dt,substeps=a.substeps,integrator=a.integrator,
-        ionic_model=a.model,tissue=model_tissues[a.model],time_coupling_scheme='godunov',bueno_euler_fusion='off')
+        ionic_model=a.model,tissue=model_tissues[a.model],time_coupling_scheme=a.coupling,bueno_euler_fusion='off')
     case = bench.case_inputs(a.output,a.mesh,a.end,config,profile=True)
     if a.mesh_shape:
         block=case/'system/blockMeshDict';old='('+' '.join(map(str,bench.MESHES[a.mesh]))+')';new='('+' '.join(map(str,shape))+')'
@@ -98,14 +100,15 @@ def main():
     }
 }
 '''.replace('PROBE_INTERVAL',format(a.probe_interval,'.17g')))
-    if a.study_kind=='spatial':
+    if a.study_kind=='spatial' or a.interpolated_probes:
         # Keep nearest-cell diagnostic probes; use interpolated voltage for mesh-independent events.
         text=control.read_text();needle='        fields (Vm ionicCurrent activationTime);'
         block=text[text.index('    referenceProbes'):text.rindex('}')] # One function block.
         extra=block.replace('referenceProbes','spatialVmProbes',1).replace(needle,'        fields (Vm);\n        interpolationScheme cellPoint;',1)
         text=text[:text.rindex('}')]+extra+text[text.rindex('}'):];control.write_text(text)
     schemes=case/'system/fvSchemes'
-    text,n=re.subn(r'(?m)^(\s*default\s+)backward\s*;',r'\1Euler;',schemes.read_text());assert n==1
+    diffusion_ddt='backward' if a.coupling=='sbdf2' else 'Euler'
+    text,n=re.subn(r'(?m)^(\s*default\s+)backward\s*;',lambda m:m[1]+diffusion_ddt+';',schemes.read_text());assert n==1
     schemes.write_text(text)
     (case/'system/decomposeParDict').write_text('FoamFile { version 2.0; format ascii; class dictionary; object decomposeParDict; }\n'+f'numberOfSubdomains {a.ranks};\nmethod simple;\nsimpleCoeffs {{ n ({a.ranks} 1 1); delta 0.001; }}\n')
     lib=Path(env['FOAM_USER_LIBBIN'])/'libionicModels.so'
@@ -114,7 +117,7 @@ def main():
         'library':str(lib),'library_sha256':hashlib.sha256(lib.read_bytes()).hexdigest(),
         'mesh_shape':list(shape),'cells':int(np.prod(shape)),
         'backend':a.backend,'mps_pipe_directory':env.get('CUDA_MPS_PIPE_DIRECTORY') if a.backend=='cuda' else None,
-        'coupling':'godunov','diffusion_ddt':'Euler','diffusion_algorithm':'implicit',
+        'coupling':a.coupling,'diffusion_ddt':diffusion_ddt,'diffusion_algorithm':'implicit',
         'ode_dt_seconds':None if adaptive else a.dt/a.substeps,
         'substeps':None if adaptive else a.substeps,'ode_step_control':'adaptive' if adaptive else 'fixed',
         'abs_tol':a.abs_tol if adaptive else None,'rel_tol':a.rel_tol if adaptive else None,'reference_status':'candidate_pending_temporal_and_decomposition_checks',
@@ -145,6 +148,12 @@ def main():
     assert np.array_equal(np.sort(np.concatenate(maps)),np.arange(cells))
     times=sorted([d.name for d in processors[0].iterdir() if d.is_dir() and re.fullmatch(r'[0-9.eE+-]+',d.name) and float(d.name)>0],key=float)
     if not times or abs(float(times[-1])-a.end)>a.dt/4: raise RuntimeError('final time mismatch')
+    if a.coupling=='sbdf2':
+        for proc in processors:
+            profile=bench.read_phase_profile(proc/times[-1]/'uniform/profiling')
+            expected=round(a.end/a.dt)
+            if profile.get('cardiac::ionic.refresh',{}).get('calls')!=expected:
+                raise RuntimeError('SBDF2 ionic refresh count does not match the step count')
     summaries=[]
     for time in times:
         values={field:np.empty(cells) for field in ('Vm','ionicCurrent','activationTime')}
@@ -167,6 +176,10 @@ def main():
         if path.is_file():
             data=np.loadtxt(path,comments='#',ndmin=2)
             if not np.isfinite(data).all():raise RuntimeError('nonfinite probe output')
+    if a.study_kind=='spatial' or a.interpolated_probes:
+        paths=list((case/'postProcessing/spatialVmProbes').rglob('Vm'))
+        if len(paths)!=1 or not np.isfinite(np.loadtxt(paths[0],comments='#',ndmin=2)).all():
+            raise RuntimeError('missing or nonfinite interpolated Vm probes')
     result={'completed':True,'wall_seconds':wall,'cpu_bindings_verified':True,'snapshots':summaries,'reference_status':metadata['reference_status']}
     (case/'result.json').write_text(json.dumps(result,indent=2)+'\n')
     if not a.keep_fields:

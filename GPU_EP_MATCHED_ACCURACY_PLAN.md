@@ -382,3 +382,15 @@ single CPU/GPU capacity meanwhile, a separate `gpu-serial` phase runs Euler/RL
 0.5 µs with one substep and 2/10/20 µs with 1/5/10 substeps (20 cases).
 The 48-rank sweep depends on completion of that phase to serialize GPU use.
 This adds actual one-rank GPU accuracy/time curves before the MPI sweep.
+
+## Joint convergence and SBDF2 follow-up
+
+The user requests a bounded temporal/spatial check and SBDF2, including scalar
+adaptive RKF45. [Stopping rule and exact additional cases](GPU_EP_CONVERGENCE_STOPPING.md)
+record the practical effort heuristic and the existing spatial/temporal evidence.
+Stop further Euler reference refinement for activated pilot probes. Add 17 CPU
+fixed-mesh cases, two selected SBDF2/RKF45 spatial grids, and six GPU SBDF2 cases,
+with setup scouts and 12-hour job limits. Keep the original work/precision runs.
+SBDF2 uses backward diffusion; actual combined order is measured, not assumed.
+CPU/GPU ionic cost includes the extra current refresh. Source/equation code is
+unchanged; only the study configuration and analysis runners are extended.

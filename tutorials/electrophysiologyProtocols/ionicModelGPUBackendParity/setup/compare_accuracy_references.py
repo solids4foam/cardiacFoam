@@ -11,7 +11,7 @@ import shutil
 import numpy as np
 
 
-def compare(a,b, *, compare_probes=True, allow_backend_difference=False):
+def compare(a,b, *, compare_probes=True, allow_backend_difference=False, allow_time_scheme_difference=False):
     """Compare full fields; disable probes only for explicitly separate sampling grids."""
     ma=json.loads((a/'metadata.json').read_text());mb=json.loads((b/'metadata.json').read_text())
     aliases={'TWorldcompactBatched':'TWorld','TWorld':'TWorld'}
@@ -22,13 +22,23 @@ def compare(a,b, *, compare_probes=True, allow_backend_difference=False):
     def physical_properties(case):
         text=(case/'constant/electroProperties').read_text()
         text=re.sub(r'(?m)^\s*(?:ionicModel|batchedIntegrator|batchedSubsteps|batchedParallelCells|solver|absTol|relTol|maxSteps)\s+[^;]*;', '', text)
+        if allow_time_scheme_difference:
+            text=re.sub(r'(?m)^\s*timeCouplingScheme\s+(?:godunov|sbdf2)\s*;', '', text)
         return re.sub(r'\s+',' ',text).strip()
     if physical_properties(a)!=physical_properties(b):raise ValueError('physical properties differ')
     for name in ('system/fvSchemes','system/fvSolution','system/blockMeshDict'):
-        if (a/name).read_bytes()!=(b/name).read_bytes():raise ValueError('spatial/PDE inputs differ: '+name)
+        x=(a/name).read_text();y=(b/name).read_text()
+        if name=='system/fvSchemes' and allow_time_scheme_difference:
+            x=re.sub(r'(?m)^(\s*default\s+)(?:Euler|backward)\s*;',r'\1TIME_SCHEME;',x)
+            y=re.sub(r'(?m)^(\s*default\s+)(?:Euler|backward)\s*;',r'\1TIME_SCHEME;',y)
+        if x!=y:raise ValueError('spatial/PDE inputs differ: '+name)
     if ma['backend']!=mb['backend'] and not (allow_backend_difference and {ma['backend'],mb['backend']}=={'host','cuda'}):
         raise ValueError('reference backend mismatch')
     for key in ('mesh','end','coupling','diffusion_ddt','diffusion_algorithm','library_sha256'):
+        if allow_time_scheme_difference and key in ('coupling','diffusion_ddt'):
+            if (ma['coupling'],ma['diffusion_ddt']) not in (('godunov','Euler'),('sbdf2','backward')) or (mb['coupling'],mb['diffusion_ddt']) not in (('godunov','Euler'),('sbdf2','backward')):
+                raise ValueError('unsupported time scheme comparison')
+            continue
         if ma[key]!=mb[key]:raise ValueError('reference configuration mismatch: '+key)
     ra=json.loads((a/'result.json').read_text());rb=json.loads((b/'result.json').read_text())
     if not ra['completed'] or not rb['completed']:raise ValueError('incomplete reference')
@@ -63,7 +73,9 @@ def compare(a,b, *, compare_probes=True, allow_backend_difference=False):
                 'samples':len(x)})
         else:
             probes.append({'field':field,'max_abs_per_probe':(np.max(np.abs(delta),axis=0)*scale).tolist(),'rms_per_probe':(np.sqrt(np.mean(delta*delta,axis=0))*scale).tolist(),'unit':'mV' if field=='Vm' else 'stored_field_units','samples':len(x)})
-    return {'a':str(a),'b':str(b),'dt_a':ma['dt'],'dt_b':mb['dt'],'integrator_a':ma['integrator'],'integrator_b':mb['integrator'],'snapshots':rows,'probes':probes}
+    return {'a':str(a),'b':str(b),'dt_a':ma['dt'],'dt_b':mb['dt'],'integrator_a':ma['integrator'],'integrator_b':mb['integrator'],
+        'coupling_a':ma['coupling'],'coupling_b':mb['coupling'],'diffusion_ddt_a':ma['diffusion_ddt'],'diffusion_ddt_b':mb['diffusion_ddt'],
+        'backend_a':ma['backend'],'backend_b':mb['backend'],'snapshots':rows,'probes':probes}
 
 
 def main():

@@ -21,16 +21,19 @@ REFERENCE = REFERENCE_ROOT/'large-euler-0p03125us'
 def characterize(case, reference=REFERENCE):
     metadata=json.loads((case/'metadata.json').read_text())
     result=json.loads((case/'result.json').read_text())
-    comparison=compare(reference,case,allow_backend_difference=True)
+    comparison=compare(reference,case,allow_backend_difference=True,allow_time_scheme_difference=True)
     final=comparison['snapshots'][-1]
     phases=[]
     for snapshot in result['snapshots']:
         row={'physical_time_seconds':snapshot['time_seconds']}
         for label,key in [('ionic','cardiac::ionic.advance'),('diffusion','cardiac::diffusion.implicit')]:
             row[label+'_max_rank_seconds']=max(p.get(key,{}).get('totalTime',0) for p in snapshot['profiles'])
+        row['ionic_refresh_max_rank_seconds']=max(p.get('cardiac::ionic.refresh',{}).get('totalTime',0) for p in snapshot['profiles'])
+        row['ionic_max_rank_seconds']=max(p.get('cardiac::ionic.advance',{}).get('totalTime',0)+p.get('cardiac::ionic.refresh',{}).get('totalTime',0) for p in snapshot['profiles'])
         phases.append(row)
     return {'case':str(case),'backend':metadata['backend'],'model':metadata['model'],
         'ranks':metadata['ranks'],'physical_gpus':int(metadata['backend']=='cuda'),
+        'coupling':metadata['coupling'],'diffusion_ddt':metadata['diffusion_ddt'],
         'dt_seconds':metadata['dt'],'integrator':metadata['integrator'],
         'substeps':metadata['substeps'],'ode_dt_seconds':metadata['ode_dt_seconds'],
         'abs_tol':metadata.get('abs_tol'),'rel_tol':metadata.get('rel_tol'),
@@ -53,21 +56,21 @@ def write_report(root, records):
     (root/'work-precision.json').write_text(json.dumps(data,indent=2)+'\n')
     lines=['# Fixed-mesh accuracy versus runtime and stability', '',
         '350×150×1 = 52,500 cells; 20×3×1 mm slab; TWorld (93 states); 10 ms.',
-        'Godunov coupling, implicit Euler diffusion. CUDA rows use one physical GPU.',
+        'Schemes are labeled per row: Godunov/Euler or SBDF2/backward, implicit diffusion. CUDA rows use one physical GPU.',
         'Reference: CPU Euler outer/ionic dt 0.03125 µs. Errors are differences from this finite-step reference.',
         'The reference last halving changes max saved-field Vm by 0.243232 mV and activation by 0.633929 µs.',
         'The user accepts this activation scale for progressing with the study. No additional spatial refinement gate.',
         'Walltimes are single screening runs, with shared-node load; paired repeats follow for shortlisted configurations.', '',
-        '| Case | Backend | MPI | Method | deltaT (µs) | Substeps | ODE dt (µs) | absTol/relTol | Wall (s) | Max Vm difference (mV) | Max activation difference (ms) | Activation mask mismatches | Status |',
-        '|---|---|---:|---|---:|---:|---:|---|---:|---:|---:|---:|---|']
+        '| Case | Backend | MPI | Coupling/ddt | Method | deltaT (µs) | Substeps | ODE dt (µs) | absTol/relTol | Wall (s) | Max Vm difference (mV) | Max activation difference (ms) | Activation mask mismatches | Status |',
+        '|---|---|---:|---|---|---:|---:|---:|---|---:|---:|---:|---:|---|']
     for r in records:
         if 'wall_seconds' not in r:
-            lines.append(f"| {Path(r['case']).name} | — | — | — | — | — | — | — | — | — | — | — | {r['status']} |")
+            lines.append(f"| {Path(r['case']).name} | — | — | — | — | — | — | — | — | — | — | — | — | {r['status']} |")
             continue
         ode='adaptive' if r['ode_dt_seconds'] is None else f"{r['ode_dt_seconds']*1e6:g}"
         tol='—' if r['abs_tol'] is None else f"{r['abs_tol']:g}/{r['rel_tol']:g}"
         activation='unavailable' if r['final_activation_max_change_ms'] is None else f"{r['final_activation_max_change_ms']:.6g}"
-        lines.append(f"| {Path(r['case']).name} | {r['backend']} | {r['ranks']} | {r['integrator']} | {r['dt_seconds']*1e6:g} | {r['substeps']} | {ode} | {tol} | {r['wall_seconds']:.3f} | {r['max_saved_field_vm_mV']:.6g} | {activation} | {r['final_activation_mask_mismatches']} | completed, finite saved outputs |")
+        lines.append(f"| {Path(r['case']).name} | {r['backend']} | {r['ranks']} | {r['coupling']}/{r['diffusion_ddt']} | {r['integrator']} | {r['dt_seconds']*1e6:g} | {r['substeps']} | {ode} | {tol} | {r['wall_seconds']:.3f} | {r['max_saved_field_vm_mV']:.6g} | {activation} | {r['final_activation_mask_mismatches']} | completed, finite saved outputs |")
     lines+=['', 'Activation errors compare cells activated in both runs; mask mismatches are separate. Missing propagation is not zero error.',
         'Maximum-rank ionic/diffusion cumulative profiles versus physical time, per-state differences and full field comparisons are retained in JSON.',
         'A numerical failure, launch error and backend mismatch are recorded as failures with the exact reason; they are not all classified as instability.',
@@ -80,7 +83,7 @@ def write_report(root, records):
     import matplotlib.pyplot as plt
     fig,axes=plt.subplots(1,2,figsize=(12,5))
     for r in good:
-        label=f"{r['backend']}/{r['integrator']}/np{r['ranks']}/dt{r['dt_seconds']*1e6:g}/n{r['substeps']}"
+        label=f"{r['backend']}/{r['coupling']}/{r['integrator']}/np{r['ranks']}/dt{r['dt_seconds']*1e6:g}/n{r['substeps']}"
         for ax,key in zip(axes,['final_activation_max_change_ms','max_saved_field_vm_mV']):
             if r[key] is not None:ax.scatter(r['wall_seconds'],r[key],s=25,label=label)
     for ax,ylabel in zip(axes,['Maximum activation difference (ms)','Maximum saved-field Vm difference (mV)']):
