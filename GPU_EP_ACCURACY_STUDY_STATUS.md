@@ -1,6 +1,6 @@
 # Electrophysiology accuracy study — checked results
 
-Checked 2026-10-05, approximately 16:10 UTC. This replaces the earlier partial
+Checked 2026-10-05 after completion of jobs 10120/10121. This replaces the earlier partial
 status snapshot. The objective remains CPU/single-GPU runtime at matched
 numerical accuracy, with outer deltaT, ionic substeps/tolerances and MPI count
 reported together. No matched-accuracy performance winner is declared yet.
@@ -70,22 +70,42 @@ order of propagation discretization alone. This is a confounding factor, not
 proof that stimulus selection explains all the measured changes. The derivation
 is saved as stimulus-discretization.json; source is myocardiumDomain.C:448.
 
-## Running, waiting and next
+## Finest-grid timestep check: completed
 
-Earlier jobs 10109/10111/10113/10114/10116/10117/10118/10119 have left the queue;
-completed exports and successful analysis logs are present. Slurm accounting is
-disabled, so historical scheduler exit codes are unavailable.
+Jobs **10120 and 10121 completed**: the 210,000-cell Euler case at 0.0625 µs
+on 48 CPU ranks exported all five snapshots and its analysis succeeded.
+CPU bindings were verified. Neither job remains in the queue. The solver run
+took 4003.894 s; this single walltime is not a paired performance comparison.
 
-- **10120 running:** finest 210,000-cell grid at 0.0625 µs on 48 CPU ranks,
-  same physical setup, 10 ms and 5 µs probe sampling. This isolates timestep
-  sensitivity on the finest mesh before assigning its activation shift to mesh
-  refinement. No GPU allocation.
-- **10121 waiting afterok:10120:** export full-field/state differences and fixed
-  interpolated-probe activation changes into fine-dt-comparison.json and
-  FINE_DT_RESULTS.md. Failure of the run will retain the success dependency.
+Halving outer/ionic dt from 0.125 to 0.0625 µs changes interpolated activation
+at the three activated probes by **0.053069, 0.063913 and 0.404062 µs**.
+At the propagated x=3.05 mm probe, the last mesh change (58.3255 µs) is about
+144 times the timestep-halving change. This supports a substantially larger
+spatial/stimulus-discretization effect at that location in this pilot. It does
+not separate source discretization from propagation error or prove a universal
+spatial/temporal floor. The two far probes still have no activation event.
 
-Next assess that check, then choose an observable-specific reference/error
-budget for CPU/GPU comparisons. A separate spatial sequence aligned to the
+The maximum Vm change across saved full fields is **0.472076 mV**, with maximum
+saved-field RMS **0.0343601 mV**. At 10 ms, the maximum activation-time change
+among cells activated in both runs is **1.268183 µs**, and six cells disagree
+on whether activation has occurred. Local-probe convergence must therefore not
+be substituted for full-field accuracy. These are differences between two
+numerical solutions, not exact-solution error estimates.
+
+Evidence: [finest-grid timestep report](/home/simao/cardiacFoam-runs/electrophysiology-gpu-spatial-reference-20261005/FINE_DT_RESULTS.md)
+and [full comparison JSON](/home/simao/cardiacFoam-runs/electrophysiology-gpu-spatial-reference-20261005/fine-dt-comparison.json).
+The original reference and analysis jobs have also left the queue, with
+completed exports and successful analysis logs. Slurm accounting is disabled,
+so historical scheduler exit codes are unavailable. No study jobs remain
+running or waiting at this check.
+
+Next choose an observable-specific error budget and use the completed fine-step
+outputs as characterized reference candidates for the fixed-mesh CPU/GPU sweep.
+The primary objective remains efficiency at matched accuracy, including outer
+deltaT, ionic substeps/tolerances and 1/24/48/96 ranks. A reference is not yet
+formally accepted. Further spatial work can remain a separate study.
+
+A separate spatial sequence aligned to the
 1.5 mm stimulus boundary, such as 280×120 → 560×240 → 1120×480, preserves the
 current cell aspect ratio and nominal stimulus while removing this box-selection
 confound. It is a proposed follow-up, not launched. Extend the physical horizon

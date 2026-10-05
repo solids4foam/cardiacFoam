@@ -308,11 +308,16 @@ see stimulus-discretization.json. Keep this discretization confound explicit.
 A future source-aligned 280×120 → 560×240 → 1120×480 sequence preserves the
 current in-plane cell aspect ratio and nominal box; it is not launched.
 
-- 10120: 48-rank finest-grid Euler 0.0625 µs verification, running.
-- 10121: fixed-grid timestep/activation comparison, waiting afterok:10120.
+- 10120: 48-rank finest-grid Euler 0.0625 µs verification, completed.
+- 10121: fixed-grid timestep/activation comparison, completed.
 
-These jobs check temporal sensitivity on the finest spatial grid. They do not
-use the GPU or change the equations. After assessment, return to accuracy-matched
+The finest-grid halving changes propagated-probe activation by 0.404062 µs,
+versus a 58.3255 µs last mesh change. Full-field maximum Vm change is 0.472076 mV;
+maximum activation change among commonly activated cells is 1.268183 µs, with six
+activation-mask mismatches at 10 ms. This distinguishes local-probe sensitivity
+from full-field accuracy. No universal floor or reference acceptance follows.
+No study jobs remain queued. These checks used CPU execution and unchanged
+equations. Return to accuracy-matched
 CPU/single-GPU efficiency sweeps on a selected fixed mesh, including 96 ranks.
 Full action potentials, far-probe arrivals and source-aligned spatial studies
 remain separate follow-ups. Live ledgers, logs and Slurm remain authoritative.

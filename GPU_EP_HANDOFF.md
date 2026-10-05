@@ -231,3 +231,14 @@ parity tolerances. Jobs 10120/10121 run/analyse 210k-cell dt halving to 0.0625 �
 See rewritten GPU_EP_ACCURACY_STUDY_STATUS.md and evidence ledgers/plots.
 No reference accepted or matched-accuracy performance winner claimed. Return to
 CPU/GPU fixed-mesh sweeps after this targeted verification and budget selection.
+
+Finest-grid results checked: 10120/10121 both complete; no remaining study jobs.
+210k-cell dt 0.125→0.0625 µs changes interpolated activation at x=3.05 mm by
+0.404062 µs versus the 58.3255 µs mesh change. Other activated probes change
+0.053069/0.063913 µs. Full-field max Vm change 0.472076 mV; at 10 ms activation
+max change 1.268183 µs among commonly activated cells, six mask mismatches.
+Reference acceptance still requires a declared observable/error budget. The
+spatial/source-discretization effect is much larger locally, but no universal
+floor is established. Fixed-mesh matched-accuracy CPU/GPU sweeps are next;
+source-aligned spatial work remains separate. Evidence in FINE_DT_RESULTS.md
+and fine-dt-comparison.json under the spatial evidence root.
