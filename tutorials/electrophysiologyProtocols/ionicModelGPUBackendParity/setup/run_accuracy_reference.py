@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Run a pinned parallel CPU temporal-reference candidate, exporting compact evidence."""
+"""Run a pinned CPU/CUDA accuracy case, exporting compact evidence."""
 import argparse
 import hashlib
 import json
@@ -22,7 +22,8 @@ def main():
     p.add_argument('--model', choices=model_tissues, default='TWorldcompactBatched')
     p.add_argument('--mesh', choices=bench.MESHES, default='large')
     p.add_argument('--mesh-shape', nargs=3, type=int, help='controlled spatial refinement within the same physical domain')
-    p.add_argument('--study-kind', choices=('temporal','spatial'), default='temporal')
+    p.add_argument('--study-kind', choices=('temporal','spatial','work_precision'), default='temporal')
+    p.add_argument('--backend', choices=('host','cuda'), default='host')
     p.add_argument('--ranks', type=int, default=48)
     p.add_argument('--dt', type=float, default=5e-7)
     p.add_argument('--end', type=float, default=.01)
@@ -37,6 +38,8 @@ def main():
     adaptive = a.integrator == 'RKF45'
     if adaptive != (a.model == 'TWorld'):
         p.error('RKF45 requires scalar --model TWorld; fixed methods require a batched model')
+    if adaptive and a.backend != 'host':
+        p.error('scalar RKF45 is a CPU implementation')
     if not np.isfinite(a.abs_tol) or not np.isfinite(a.rel_tol) or min(a.abs_tol,a.rel_tol)<=0:
         p.error('positive finite adaptive tolerances required')
     if a.output.exists() or a.ranks < 1 or a.substeps < 1 or min(a.dt,a.end,a.snapshot_interval,a.probe_interval)<=0:
@@ -51,7 +54,8 @@ def main():
     a.output = a.output.resolve()
     allocation = binding.allocation()
     os.sched_setaffinity(0,set(allocation['os_cpu_ids']))
-    env = dict(os.environ, OMP_NUM_THREADS='1', CUDA_VISIBLE_DEVICES='-1')
+    env = dict(os.environ, OMP_NUM_THREADS='1',
+        CUDA_VISIBLE_DEVICES='-1' if a.backend=='host' else os.environ.get('CUDA_VISIBLE_DEVICES','0'))
     config = argparse.Namespace(dt=a.dt,substeps=a.substeps,integrator=a.integrator,
         ionic_model=a.model,tissue=model_tissues[a.model],time_coupling_scheme='godunov',bueno_euler_fusion='off')
     case = bench.case_inputs(a.output,a.mesh,a.end,config,profile=True)
@@ -109,7 +113,8 @@ def main():
         'source_dirty':bool(subprocess.check_output(['git','status','--porcelain'],cwd=bench.REPO,text=True).strip()),
         'library':str(lib),'library_sha256':hashlib.sha256(lib.read_bytes()).hexdigest(),
         'mesh_shape':list(shape),'cells':int(np.prod(shape)),
-        'backend':'host','coupling':'godunov','diffusion_ddt':'Euler','diffusion_algorithm':'implicit',
+        'backend':a.backend,'mps_pipe_directory':env.get('CUDA_MPS_PIPE_DIRECTORY') if a.backend=='cuda' else None,
+        'coupling':'godunov','diffusion_ddt':'Euler','diffusion_algorithm':'implicit',
         'ode_dt_seconds':None if adaptive else a.dt/a.substeps,
         'substeps':None if adaptive else a.substeps,'ode_step_control':'adaptive' if adaptive else 'fixed',
         'abs_tol':a.abs_tol if adaptive else None,'rel_tol':a.rel_tol if adaptive else None,'reference_status':'candidate_pending_temporal_and_decomposition_checks',
@@ -118,7 +123,7 @@ def main():
     (case/'metadata.json').write_text(json.dumps(metadata,indent=2)+'\n')
     from update_accuracy_ledger import update
     if a.study_kind=='temporal':update(case.parent)
-    else:
+    elif a.study_kind=='spatial':
         from compare_spatial_references import update as spatial_update
         spatial_update(case.parent)
     bench.command(['blockMesh'],case,env,'log.blockMesh')
@@ -129,7 +134,10 @@ def main():
         command=['mpirun','--host',f'{host}:{a.ranks}','--bind-to','none','--map-by','slot','-np',str(a.ranks)]+command+['-parallel']
     print('REFERENCE_STARTED',a.model,a.mesh,a.integrator,a.dt,a.ranks,flush=True)
     wall=bench.command(command,case,env,'log.cardiacFoam')
-    bench.verify(case,'host')
+    bench.verify(case,a.backend)
+    if a.backend=='cuda':
+        ranks={int(r) for r in re.findall(r'rank (\d+) using CUDA device', (case/'log.cardiacFoam').read_text())}
+        if ranks!=set(range(a.ranks)):raise RuntimeError('not every MPI rank selected CUDA')
     records=[json.loads((case/'cpu-binding'/f'rank-{r}.json').read_text()) for r in range(a.ranks)]
     assert all(r['after']==[allocation['os_cpu_ids'][r['rank']]] for r in records)
     cells=int(np.prod(shape));processors=[case] if a.ranks==1 else [case/f'processor{r}' for r in range(a.ranks)]
@@ -166,7 +174,7 @@ def main():
         removed=prune_generated(case)
         (case/'cleanup.json').write_text(json.dumps({'bytes_removed':removed,'after_compact_export':True})+'\n')
     if a.study_kind=='temporal':update(case.parent)
-    else:
+    elif a.study_kind=='spatial':
         from compare_spatial_references import update as spatial_update
         spatial_update(case.parent)
     print('REFERENCE_COMPLETE',a.model,a.mesh,a.integrator,a.dt,wall,flush=True)

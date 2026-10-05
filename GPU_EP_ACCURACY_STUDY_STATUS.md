@@ -99,8 +99,10 @@ completed exports and successful analysis logs. Slurm accounting is disabled,
 so historical scheduler exit codes are unavailable. No study jobs remain
 running or waiting at this check.
 
-Next choose an observable-specific error budget and use the completed fine-step
-outputs as characterized reference candidates for the fixed-mesh CPU/GPU sweep.
+The user accepts the measured microsecond activation sensitivity for proceeding.
+Use the completed 0.03125 µs Euler output as the practical fixed-mesh reference
+for measured accuracy-versus-runtime curves. Additional spatial refinement and
+an acceptance-threshold question are not gates to running the sweep.
 The primary objective remains efficiency at matched accuracy, including outer
 deltaT, ionic substeps/tolerances and 1/24/48/96 ranks. A reference is not yet
 formally accepted. Further spatial work can remain a separate study.
@@ -127,3 +129,20 @@ Each case retains input/library hashes, finite validated compact exports, probe
 traces, CPU-binding evidence and profiles. Generated large fields were pruned
 only after validated exports; completed solver logs were compressed. The normal
 install and /home/simao/cardiacFoam checkout remain untouched.
+
+## Core accuracy/runtime/stability campaign
+
+The primary mesh remains 350×150×1 (52,500 cells), 20×3×1 mm, TWorld 93 states.
+[Actual CPU accuracy-versus-runtime results](/home/simao/cardiacFoam-runs/electrophysiology-work-precision-reference-summary-20261005/WORK_PRECISION_RESULTS.md)
+now compare all completed CPU methods to the fine Euler reference, rather than
+only listing successive timestep differences. At 48 ranks, Euler 0.5 µs costs
+420.053 s with activation difference 0.00951859 ms; RL 0.125 µs costs 744.604 s
+with 0.000133079 ms; tight RKF45 costs 1769.517 s with 0.000138973 ms. These are
+single runs with shared-node load and finite-reference uncertainty.
+
+The fresh work/precision campaign adds larger outer timesteps, ionic substeps,
+CPU/GPU comparisons and explicit failure tracking. See the final section of the
+study plan and the campaign Slurm wrappers/manifests for exact configurations.
+Source runner: setup/benchmark_work_precision.py under the GPU parity tutorial.
+A 48-rank screening phase precedes shortlisted repeated 1/24/48/96-rank timings.
+Full serial Euler/RL 0.5 µs cases are separate jobs so screening need not wait.

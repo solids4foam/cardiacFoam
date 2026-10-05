@@ -1,7 +1,8 @@
 # Electrophysiology runtime at matched temporal accuracy
 
-Compare the fastest measured CPU and GPU configurations that satisfy the same
-error budget against a serial, temporally refined numerical reference. This is
+Compare CPU and GPU accuracy-versus-runtime curves against a temporally refined
+numerical reference on the same fixed mesh. The reference was generated on 48
+ranks with full 24/48-rank field agreement; serial cross-checks are tracked separately. This is
 a comparison of numerical solution error and cost for a fixed model and mesh;
 it does not measure physiological model fidelity. Existing same-method batched
 parity checks remain prerequisites, not substitutes for this comparison.
@@ -321,3 +322,55 @@ equations. Return to accuracy-matched
 CPU/single-GPU efficiency sweeps on a selected fixed mesh, including 96 ranks.
 Full action potentials, far-probe arrivals and source-aligned spatial studies
 remain separate follow-ups. Live ledgers, logs and Slurm remain authoritative.
+
+## User-directed work/precision campaign (2026-10-05)
+
+The user accepts the observed microsecond-scale activation sensitivity for
+progressing with the accuracy/runtime/stability study. Additional mesh refinement
+and a numerical threshold selection are not gates to measuring these curves.
+Keep the core study on **350×150×1 = 52,500 cells**, a 20×3×1 mm slab, TWorld
+93 states, 10 ms pilot, Godunov and implicit Euler diffusion. The 210k-cell
+experiment is a separate spatial check, not the new default timing mesh.
+
+Follow the old backup's
+`/home/simao/cardiacFoAM_GPU_backup/tutorials/benchmarkGPU/BENCHMARK_ANALYSIS_2026-06-28.md`
+structure: total, ionic, diffusion runtime plus activation error; vary outer dt
+and ionic substeps independently. Its mesh was 200×30×70 = 420,000 cells on a
+20×3×7 mm domain. Its old runtimes and inherited case outputs are not current
+measurements. Use fresh cases and hashes.
+
+Use the completed CPU Euler 0.03125 µs output as the practical fixed-mesh
+reference and report its last-halving sensitivity (0.243232 mV field maximum,
+0.633929 µs activation). Raw difference curves do not require another acceptance
+question. All errors remain relative to this finite-step reference.
+
+`benchmark_work_precision.py` provides:
+- Existing-reference accuracy-versus-walltime report, immediately available.
+- One-rank GPU/MPS scout verifying dispatch and finite exported states.
+- 48-rank screening: outer dt 0.5/2/10/20 µs, CPU and one-GPU batched Euler/RL,
+  1/5/10 substeps (48 combinations), plus four scalar CPU RKF45 cases with
+  explicit absTol/relTol 1e-8/1e-6 (52 cases total).
+- One-CPU Euler/RL 0.5 µs baselines started independently, permitting full serial
+  decomposition comparison at a previously characterized fixed step.
+
+Each completed case exports a table and plots of runtime versus activation/Vm
+change, cumulative ionic/diffusion cost versus physical time, per-state errors,
+activation-mask differences, source/input/library hashes and CPU affinity. CPU
+and CUDA comparison explicitly permits backend differences, retaining physics,
+mesh, PDE and library guards. Backend selection is checked on every GPU rank.
+A private MPS service lets the MPI processes share one GPU; a benchmark lock and
+GPU-process preflight guard concurrent use. It does not allocate multiple GPUs.
+
+Record exact failures and continue independent configurations. Completed finite
+saved outputs characterize stability over this 10 ms pilot; they are not proof
+of full-action-potential stability. Larger timestep Euler/substep combinations
+may fail and must remain in the table. Failed runs do not count as speedups.
+Completed cases prune generated mesh/fields only after compact exports; solver
+logs are compressed after the child has exited.
+
+After screening, shortlist configurations across the measured accuracy/time
+tradeoff, repeat timings and scale the relevant configurations to 1/24/48/96
+MPI ranks. This second stage is required; do not relabel the screening as the
+completed rank-scaling campaign. Extend the horizon for far-probe activation
+and full-AP stability as separate phases. Other models follow with their own
+references and configurations.

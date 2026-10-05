@@ -9,6 +9,17 @@ if [[ ${1:-} == --execution-pipeline ]]; then
     benchmark_script="$script_dir/benchmark_execution_pipeline.py"
     shift
 fi
+if [[ ${1:-} == --work-precision ]]; then
+    benchmark_script="$script_dir/benchmark_work_precision.py"
+    shift
+    exec 9>/home/simao/cardiacFoam-runs/.single-gpu-benchmark.lock
+    flock -n 9 || { echo 'Another benchmark owns the GPU lock.' >&2; exit 2; }
+    gpu_processes=$(nvidia-smi --query-compute-apps=pid --format=csv,noheader)
+    if [[ -n $gpu_processes ]]; then
+        echo 'GPU compute processes are already active; leave them untouched.' >&2
+        exit 2
+    fi
+fi
 output_dir=""
 arguments=("$@")
 for ((i=0; i<${#arguments[@]}; ++i)); do

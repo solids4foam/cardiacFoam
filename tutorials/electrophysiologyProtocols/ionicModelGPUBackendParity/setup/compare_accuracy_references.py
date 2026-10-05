@@ -11,7 +11,7 @@ import shutil
 import numpy as np
 
 
-def compare(a,b, *, compare_probes=True):
+def compare(a,b, *, compare_probes=True, allow_backend_difference=False):
     """Compare full fields; disable probes only for explicitly separate sampling grids."""
     ma=json.loads((a/'metadata.json').read_text());mb=json.loads((b/'metadata.json').read_text())
     aliases={'TWorldcompactBatched':'TWorld','TWorld':'TWorld'}
@@ -26,7 +26,9 @@ def compare(a,b, *, compare_probes=True):
     if physical_properties(a)!=physical_properties(b):raise ValueError('physical properties differ')
     for name in ('system/fvSchemes','system/fvSolution','system/blockMeshDict'):
         if (a/name).read_bytes()!=(b/name).read_bytes():raise ValueError('spatial/PDE inputs differ: '+name)
-    for key in ('mesh','end','backend','coupling','diffusion_ddt','diffusion_algorithm','library_sha256'):
+    if ma['backend']!=mb['backend'] and not (allow_backend_difference and {ma['backend'],mb['backend']}=={'host','cuda'}):
+        raise ValueError('reference backend mismatch')
+    for key in ('mesh','end','coupling','diffusion_ddt','diffusion_algorithm','library_sha256'):
         if ma[key]!=mb[key]:raise ValueError('reference configuration mismatch: '+key)
     ra=json.loads((a/'result.json').read_text());rb=json.loads((b/'result.json').read_text())
     if not ra['completed'] or not rb['completed']:raise ValueError('incomplete reference')
