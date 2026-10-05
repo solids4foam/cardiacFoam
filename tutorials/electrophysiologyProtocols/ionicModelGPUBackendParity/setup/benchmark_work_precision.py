@@ -56,19 +56,21 @@ def characterize(case, reference=REFERENCE):
         'comparison':comparison}
 
 
-def write_report(root, records):
+def write_report(root, records, *, reference=REFERENCE, end_seconds=.01):
+    reference_metadata=json.loads((reference/'metadata.json').read_text())
+    original_reference=reference==REFERENCE
     data={'updated_at_utc':datetime.datetime.now(datetime.timezone.utc).isoformat(),
         'mesh_shape':[350,150,1],'cells':52500,'domain_mm':[20,3,1],
-        'reference':str(REFERENCE),'reference_outer_ionic_dt_us':0.03125,
-        'reference_last_halving_vm_mV':0.243232,'reference_last_halving_activation_us':0.633929,
-        'end_seconds':0.01,'records':records,
-        'scope':'Single-run work/precision screening on one fixed mesh. Completion/finite saved outputs describe only the 10 ms pilot. No full-AP or unconditional stability claim.'}
+        'reference':str(reference),'reference_outer_ionic_dt_us':reference_metadata['dt']*1e6,
+        'reference_last_halving_vm_mV':0.243232 if original_reference else None,'reference_last_halving_activation_us':0.633929 if original_reference else None,
+        'end_seconds':end_seconds,'records':records,
+        'scope':'Single-run work/precision screening on one fixed mesh. Completion/finite saved outputs describe only the stated horizon. No full-AP or unconditional stability claim.'}
     (root/'work-precision.json').write_text(json.dumps(data,indent=2)+'\n')
     lines=['# Fixed-mesh accuracy versus runtime and stability', '',
-        '350×150×1 = 52,500 cells; 20×3×1 mm slab; TWorld (93 states); 10 ms.',
+        f'350×150×1 = 52,500 cells; 20×3×1 mm slab; TWorld (93 states); {end_seconds*1000:g} ms.',
         'Schemes are labeled per row: Godunov/Euler or SBDF2/backward, implicit diffusion. CUDA rows use one physical GPU.',
-        'Reference: CPU Euler outer/ionic dt 0.03125 µs. Errors are differences from this finite-step reference.',
-        'The reference last halving changes max saved-field Vm by 0.243232 mV and activation by 0.633929 µs.',
+        f"Reference: CPU {reference_metadata['integrator']} outer dt {reference_metadata['dt']*1e6:g} µs. Errors are differences from this finite-step reference.",
+        'Reference convergence and missing events are tracked separately in the convergence reports.',
         'The user accepts this activation scale for progressing with the study. No additional spatial refinement gate.',
         'Walltimes are single screening runs, with shared-node load; paired repeats follow for shortlisted configurations.', '',
         '| Case | Backend | MPI | Coupling/ddt | Method | deltaT (µs) | Substeps | ODE dt (µs) | absTol/relTol | Wall (s) | Max Vm difference (mV) | Max activation difference (ms) | Activation mask mismatches | Status |',
@@ -99,7 +101,7 @@ def write_report(root, records):
     for ax,ylabel in zip(axes,['Maximum activation difference (ms)','Maximum saved-field Vm difference (mV)']):
         ax.set_xlabel('Solver walltime (s)');ax.set_ylabel(ylabel);ax.set_xscale('log');ax.grid(alpha=.3)
     if len(good)<=12:axes[1].legend(fontsize=6)
-    fig.suptitle('Fixed 52,500-cell mesh; 10 ms; differences from refined Euler')
+    fig.suptitle(f'Fixed 52,500-cell mesh; {end_seconds*1000:g} ms; differences from numerical reference')
     fig.tight_layout();fig.savefig(root/'accuracy-vs-runtime.png',dpi=170);plt.close(fig)
     fig,axes=plt.subplots(1,2,figsize=(12,5))
     for r in good:

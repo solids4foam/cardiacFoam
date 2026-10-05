@@ -26,6 +26,7 @@ def main():
     p.add_argument('--backend', choices=('host','cuda'), default='host')
     p.add_argument('--coupling', choices=('godunov','sbdf2'), default='godunov')
     p.add_argument('--interpolated-probes', action='store_true')
+    p.add_argument('--probe-x-mm', nargs='+', type=float, help='ordered physical x positions; y=1.25 mm, z=0.5 mm')
     p.add_argument('--ranks', type=int, default=48)
     p.add_argument('--dt', type=float, default=5e-7)
     p.add_argument('--end', type=float, default=.01)
@@ -37,6 +38,8 @@ def main():
     p.add_argument('--probe-interval', type=float, default=2e-5)
     p.add_argument('--keep-fields', action='store_true')
     a = p.parse_args()
+    if a.probe_x_mm is not None and (not all(np.isfinite(x) and 0<x<20 for x in a.probe_x_mm) or sorted(set(a.probe_x_mm))!=a.probe_x_mm):
+        p.error('probe positions must be unique, ordered and inside the 20 mm domain')
     adaptive = a.integrator == 'RKF45'
     if adaptive != (a.model == 'TWorld'):
         p.error('RKF45 requires scalar --model TWorld; fixed methods require a batched model')
@@ -79,6 +82,8 @@ def main():
     control=case/'system/controlDict'
     for key,value in [('writeInterval',a.snapshot_interval),('timePrecision',12),('writePrecision',17)]:
         bench.set_entry(control,key,value)
+    probe_x=[0.00065,0.00125,0.00305,0.01005,0.01805] if a.probe_x_mm is None else [x/1000 for x in a.probe_x_mm]
+    locations='\n'.join(f'            ({x:.17g} 0.00125 0.0005)' for x in probe_x)
     with control.open('a') as f:
         f.write('''\nfunctions
 {
@@ -91,15 +96,11 @@ def main():
         fields (Vm ionicCurrent activationTime);
         probeLocations
         (
-            (0.00065 0.00125 0.0005)
-            (0.00125 0.00125 0.0005)
-            (0.00305 0.00125 0.0005)
-            (0.01005 0.00125 0.0005)
-            (0.01805 0.00125 0.0005)
+PROBE_LOCATIONS
         );
     }
 }
-'''.replace('PROBE_INTERVAL',format(a.probe_interval,'.17g')))
+'''.replace('PROBE_INTERVAL',format(a.probe_interval,'.17g')).replace('PROBE_LOCATIONS',locations))
     if a.study_kind=='spatial' or a.interpolated_probes:
         # Keep nearest-cell diagnostic probes; use interpolated voltage for mesh-independent events.
         text=control.read_text();needle='        fields (Vm ionicCurrent activationTime);'

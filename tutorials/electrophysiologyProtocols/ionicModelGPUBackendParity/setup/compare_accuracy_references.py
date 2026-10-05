@@ -61,6 +61,9 @@ def compare(a,b, *, compare_probes=True, allow_backend_difference=False, allow_t
     for field in (('Vm','ionicCurrent','activationTime') if compare_probes else ()):
         pa=list((a/'postProcessing/referenceProbes').rglob(field));pb=list((b/'postProcessing/referenceProbes').rglob(field))
         if len(pa)!=1 or len(pb)!=1:raise ValueError('expected one fresh probe segment')
+        positions_a=re.findall(r'^# Probe \d+ (\([^\n]+\))',pa[0].read_text(),re.M)
+        positions_b=re.findall(r'^# Probe \d+ (\([^\n]+\))',pb[0].read_text(),re.M)
+        if positions_a!=positions_b:raise ValueError('physical probe positions differ')
         x=np.loadtxt(pa[0],comments='#',ndmin=2);y=np.loadtxt(pb[0],comments='#',ndmin=2)
         if x.shape!=y.shape or not np.allclose(x[:,0],y[:,0],atol=1e-12,rtol=0):raise ValueError('probe time grid mismatch')
         delta=x[:,1:]-y[:,1:];scale=1000 if field=='Vm' else 1

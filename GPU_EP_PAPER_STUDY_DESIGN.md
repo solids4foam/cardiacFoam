@@ -133,3 +133,8 @@ check. The selected SBDF2 spatial phase now includes finest-grid dt halving
 (2→1 µs), so its acceptance follows the user's rule. Review these before adding
 the fixed-ionic-dt ladder or longer-horizon runs. No additional Euler refinement
 is needed for the three accepted pilot probes.
+
+Execution update: user selected activation and CV as current primary quantities.
+See GPU_EP_ACTIVATION_CV_STUDY.md for the55ms protocol and staged tests. APD is
+not part of the currently launched work. Interpret phase profiles and accepted
+accuracy/runtime tradeoffs, rather than only collecting timing tables.
