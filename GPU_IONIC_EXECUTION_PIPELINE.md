@@ -97,8 +97,9 @@ bash run_single_gpu_mpi_mps.sh --execution-pipeline \
     --meshes small large --ranks 1 24 48
 ```
 
-The optional `--baseline-lib` adds the previous Bueno CUDA implementation as
-an additional control. `benchmark_single_gpu_mpi.py --bueno-euler-fusion on`
+The optional `--baseline-lib` adds a CUDA control build for every requested
+model. Bueno retains its `cuda-before-fusion` label; the other models use
+`cuda-baseline`. Cross-build states and fields pass the same parity gate. `benchmark_single_gpu_mpi.py --bueno-euler-fusion on`
 selects fusion; `off` retains separate kernels. Existing `benchmark_single_gpu_mpi.py` now also accepts `--backend host`
 (default remains CUDA), and the case generator includes Bueno's compact model.
 The MPS wrapper refuses to alter an existing service and stops only its own.

@@ -70,6 +70,14 @@ enum GAUR_BATCH_SUPPORT_INDEX
 
 static_assert(NUM_GAUR_BATCH_SUPPORT == 31, "Gaur compact support layout drift");
 
+// Fixed integer exponent: retain float64 while avoiding general pow evaluation.
+CARDIAC_HOST_DEVICE inline double gaurEighthPower(const double value)
+{
+    const double square = value * value;
+    const double fourth = square * square;
+    return fourth * fourth;
+}
+
 CARDIAC_HOST_DEVICE inline void GaurComputeVariablesBatch
 (
     const double t,
@@ -319,8 +327,8 @@ CARDIAC_HOST_DEVICE inline void GaurComputeVariablesBatch
         const double beta_aa = 1.0 / (5.0 * (1.0 + std::exp((s_cell_v + 19.0) / -9.0)));
         const double rito2 = 1.0 / (1.0 + std::exp(-(s_cell_v + 10.0) / 5.0));
         const double diff_A = ((s_CICR_tjsrol < 5.0) ? -s_CICR_A / 0.1 : 1.0);
-        const double trel1factor = 1.0 * 20.0 * (1.0 + 1.0 / (1.0 + std::pow(c_KmCaMK / CaMKa, 8.0))) / (1.0 + std::pow(0.5 / s_cajsr, 8.0));
-        const double trel2factor = 50.0 * (1.0 + 1.0 / (1.0 + std::pow(c_KmCaMK / CaMKa, 8.0))) / (1.0 + std::pow(0.5 / s_cacsr, 8.0));
+        const double trel1factor = 1.0 * 20.0 * (1.0 + 1.0 / (1.0 + gaurEighthPower(c_KmCaMK / CaMKa))) / (1.0 + gaurEighthPower(0.5 / s_cajsr));
+        const double trel2factor = 50.0 * (1.0 + 1.0 / (1.0 + gaurEighthPower(c_KmCaMK / CaMKa))) / (1.0 + gaurEighthPower(0.5 / s_cacsr));
         const double Jgap = (s_cai - s_cai2) / c_tau_gap;
         const double diff_tjsrol = (((s_cajsr > c_SOICR) && (s_CICR_A > 45.0)) ? -s_CICR_tjsrol / 0.001 : 1.0);
         const double greljsrol = c_grelbarjsrol * (1.0 - std::exp(-s_CICR_tjsrol / c_tauon)) * std::exp(-s_CICR_tjsrol / c_tauoff);
@@ -453,8 +461,8 @@ CARDIAC_HOST_DEVICE inline void GaurComputeVariablesBatch
         const double Rel1 = (-ICaL_val + 2.0 * INaCa_ss_val) * (c_Acap / (2.0 * c_vss * c_F)) + Jrel * (c_vjsr / c_vss) - Jdiff;
         const double Rel2 = Jgap + s_CICR_Jrel2 * (c_vcsr / c_vmyo2) - Jup2 * (c_vnsr2 / c_vmyo2);
         const double ITo_val = c_Gto * s_ITo_aa * rito2 * kito2 * (s_cell_v - c_ECl);
-        const double Jrel1_inf = ((Rel1 > 0.0) ? 1.0 * 60.0 * Rel1 * (1.0 + 1.0 / (1.0 + std::pow(c_KmCaMK / CaMKa, 8.0))) / (1.0 + std::pow(0.75 / s_cajsr, 8.0)) : 0.0);
-        const double Jrel2_inf = ((Rel2 > 0.0) ? 1.0 * (250.0 * Rel2 * (1.0 + 1.0 / (1.0 + std::pow(c_KmCaMK / CaMKa, 8.0)))) / (1.0 + std::pow(0.75 / s_cacsr, 8.0)) : 0.0);
+        const double Jrel1_inf = ((Rel1 > 0.0) ? 1.0 * 60.0 * Rel1 * (1.0 + 1.0 / (1.0 + gaurEighthPower(c_KmCaMK / CaMKa))) / (1.0 + gaurEighthPower(0.75 / s_cajsr)) : 0.0);
+        const double Jrel2_inf = ((Rel2 > 0.0) ? 1.0 * (250.0 * Rel2 * (1.0 + 1.0 / (1.0 + gaurEighthPower(c_KmCaMK / CaMKa)))) / (1.0 + gaurEighthPower(0.75 / s_cacsr)) : 0.0);
         const double diff_Jrel1 = (Jrel1_inf - s_CICR_Jrel1) / tau_Jrel1;
         const double diff_Jrel2 = (Jrel2_inf - s_CICR_Jrel2) / tau_Jrel2;
 

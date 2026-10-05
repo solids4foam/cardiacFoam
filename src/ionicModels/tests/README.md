@@ -83,3 +83,24 @@ a timing table, plot and descriptive fits on state count. These four models
 have different equations and kernel implementations; the fits cannot establish
 a universal performance law. See
 [the calibration study](../../../GPU_IONIC_EXECUTION_PIPELINE.md).
+
+### Gaur RHS arithmetic parity
+
+`GaurEulerRhs/GaurEulerRhsParity.C` checks every CPU-batched and CUDA state,
+rate, compact support slot and extracted current against the original scalar
+equation evaluator, using the same Euler update. It covers 257 cells, prescribed
+and solved voltage, 100 steps, stimulus switching, a state roundtrip, the
+-47.13/-40/0 mV branch boundaries and calcium-release branch conditions.
+CUDA null-support evaluation must produce the same rates as full support.
+The independent scalar evaluator retains general `pow` for the fixed eighth
+powers specialized in the batched RHS. This is an equation/Euler parity check,
+not an RKF45 or physiological-accuracy study.
+
+```bash
+wmake src/ionicModels/tests/GaurEulerRhs
+"$FOAM_USER_APPBIN/testGaurEulerRhs"
+```
+
+Select the candidate library in `FOAM_USER_LIBBIN` and `LD_LIBRARY_PATH`.
+Success prints `GAUR_EULER_RHS_PARITY_PASS`. See
+[the RHS optimization](../../../GAUR_GPU_RHS_OPTIMIZATION.md) for measurements.

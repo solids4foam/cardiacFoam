@@ -87,8 +87,9 @@ def main():
         variants = [("host", library, "host", "off"), ("cuda", library, "cuda", "on")]
         if model == "BuenoOroviocompactBatched":
             variants.append(("cuda-separate", library, "cuda", "off"))
-        if args.baseline_lib and model == "BuenoOroviocompactBatched":
-            variants.append(("cuda-before-fusion", args.baseline_lib, "cuda", "off"))
+        if args.baseline_lib:
+            baseline_name = "cuda-before-fusion" if model == "BuenoOroviocompactBatched" else "cuda-baseline"
+            variants.append((baseline_name, args.baseline_lib, "cuda", "off"))
         for mesh in args.meshes:
             samples = {f"{v}/{r}": [] for v, _, _, _ in variants for r in args.ranks}
             ionic = {name: [] for name in samples}

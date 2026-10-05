@@ -122,3 +122,26 @@ Evidence: `/home/simao/cardiacFoam-runs/electrophysiology-gpu-tworld-calibration
 Jobs 10081/10083 and the private MPS service finished. About 4.03 GB of generated
 solver data were pruned after export; resident raw arrays were also removed.
 Normal install and the other checkout remain untouched.
+
+Latest RHS work — 2026-10-05: [Gaur arithmetic specialization](GAUR_GPU_RHS_OPTIMIZATION.md)
+replaces eight fixed eighth powers with three float64 multiplications each.
+Independent scalar/CPU-batched/GPU equation/Euler parity covers branch boundaries,
+release conditions, both voltage modes, support/current and state roundtrip.
+Matched resident GPU execution improves about 9–11%; on 52,500 cells, critical
+ionic time improves about 10–11% and measured whole-solver time improves about
+8%/10% at 24/48 ranks, consistently across retained pairs.
+
+Small/48 has no reliable whole-solver improvement: the first campaign regresses
+6% despite faster ionic time and unchanged iteration totals; an independent
+repeat is near flat with mixed ordering. Both results are retained. A separate
+load/store scheduling prototype has only 1.4–1.5% large-batch gains and is not
+selected. Declared Gaur registers remain 254 and stack zero for the arithmetic
+change; the gain comes without lower declared register usage.
+
+The solver calibration now accepts a baseline CUDA library for every model.
+Evidence: `/home/simao/cardiacFoam-runs/electrophysiology-gpu-gaur-rhs-20261005`,
+final candidate `lib-power8`. Original/focused solver campaigns complete
+72/24 configurations, with parity, allocated CPU bindings and up to 48 MPS
+clients verified. All jobs/services finish and generated data are pruned.
+Next arithmetic target: TWorld's fixed cubes/fourth powers, with its existing
+scalar/full/compact/fused parity gates and multi-mesh MPI confirmation.
