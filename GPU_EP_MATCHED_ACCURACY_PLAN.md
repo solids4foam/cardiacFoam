@@ -374,3 +374,11 @@ MPI ranks. This second stage is required; do not relabel the screening as the
 completed rank-scaling campaign. Extend the horizon for far-probe activation
 and full-AP stability as separate phases. Other models follow with their own
 references and configurations.
+
+Launch checkpoint: the real GPU/private-MPS scout 10160 completed with verified
+CUDA dispatch and finite exported fields/states. CPU serial baseline 10161 is
+running. The 48-rank screen 10162 awaits node capacity. To use the available
+single CPU/GPU capacity meanwhile, a separate `gpu-serial` phase runs Euler/RL
+0.5 µs with one substep and 2/10/20 µs with 1/5/10 substeps (20 cases).
+The 48-rank sweep depends on completion of that phase to serialize GPU use.
+This adds actual one-rank GPU accuracy/time curves before the MPI sweep.

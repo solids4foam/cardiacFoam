@@ -100,7 +100,7 @@ def write_report(root, records):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--output',type=Path,required=True)
-    p.add_argument('--phase',choices=('scout','screen','serial','reference-summary'),default='screen')
+    p.add_argument('--phase',choices=('scout','screen','serial','gpu-serial','reference-summary'),default='screen')
     p.add_argument('--ranks',type=int,default=48)
     a=p.parse_args()
     if a.output.exists():p.error('fresh output required')
@@ -114,6 +114,10 @@ def main():
         configs=[('cuda','euler',2e-6,1)]
     elif a.phase=='serial':
         configs=[('host',method,5e-7,1) for method in ('euler','rushLarsen')]
+    elif a.phase=='gpu-serial':
+        configs=[('cuda',method,5e-7,1) for method in ('euler','rushLarsen')]
+        configs += [('cuda',method,dt,n) for dt in (2e-6,1e-5,2e-5)
+            for method in ('euler','rushLarsen') for n in (1,5,10)]
     else:
         configs=[(backend,method,dt,n) for dt in (5e-7,2e-6,1e-5,2e-5)
             for method in ('euler','rushLarsen') for n in (1,5,10) for backend in ('host','cuda')]
