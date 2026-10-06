@@ -166,3 +166,9 @@ User explicitly excludes near-stimulus spatial convergence. Near-source probes
 Updatecandidate policy snapshot,keep near-source2.223% rawvalue,finish current
 halfstep once,then numericalruntime/dt results and returnGPU development.
 No extra spatial/source-control cases;do not resurrectnear-source gate.
+
+Count checkpoint:1runningreference(10236),6queuedjobs.20fixedcases,up to30
+adaptiveboundary cases,up to4CPUselected timings =>max54queued simulations.
+Actualcount stops earlier atlimits. RUN_COUNTS.md/run-counts.json andphase
+manifests/results inpropagationroot keepjob/case countsseparate. Noextra
+near-stimulus convergence work. Both objectives and allattempts remaintracked.

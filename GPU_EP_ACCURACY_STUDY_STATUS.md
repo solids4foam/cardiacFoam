@@ -312,3 +312,18 @@ constant-residency,RHS arithmetic andMPS/MPI studies. The remaining development
 question is transfer/submission/synchronization andhost preparation cost at
 highdecomposition; use the selectedaccepted numericalworkload rather than
 another broad calibration. Preserve parity for any newimplementation change.
+
+## Queued run count after downstream scope update
+
+At this check,one referencecase runs(10236),and **six scheduler jobs wait**.
+They contain **20 fixed simulationcases**:GPU12,CPU RKF456,andfastsupplement2.
+AdaptiveGPU/RKF timestep searches addat most20/10cases respectively under the
+currentladder. SelectedCPU timings addat most4. Therefore **up to54queued
+simulations**,not54mandatory runs;the searchesstop as soon as theirtested
+limit is bracketed. No newstudies were added for this counting update.
+
+[Exact run-count table](/home/simao/cardiacFoam-runs/electrophysiology-activation-cv-20261005/RUN_COUNTS.md).
+Actual phase manifests/results recordeveryattempt,deltaT,substeps/tolerances,
+activation/CV error,cost andfailure. lean-jobs.json keeps IDs/dependencies.
+Reference10236completion triggersGPU10259/CPU10260subject toacceptance,then
+supplement/search/selection stages. Do not confuse schedulerjobs with cases.
