@@ -1,6 +1,6 @@
 # Current accuracy-study status
 
-Checked **2026-10-06 00:06:10 IST (2026-10-05 23:06:10 UTC)**. Snapshot only; Slurm/exports are authoritative.
+Checked **2026-10-06 11:27:38 IST (10:27:38 UTC)**. Snapshot only; Slurm/exports are authoritative.
 
 The GPU implementation is already optimized and characterized. Reuse
 [the completed-work index](GPU_EP_HANDOFF.md); the current study measures
@@ -27,7 +27,9 @@ Do not combine algorithmic timestep savings with an isolated GPU speedup claim.
   This is the same 52,500-cell/one-rank/Godunov/Euler/one-substep/10 ms setup,
   not an accuracy-constrained or 55 ms CV comparison.
   [Matched evidence](/home/simao/cardiacFoam-runs/electrophysiology-work-precision-20261005/serial-euler-matched-backend-result.json).
-- CPU serial job **10161 is running Rush–Larsen**, 0.5 µs, one substep, 10 ms.
+- CPU serial job **10161 completed both cases**. RL CPU **6678.802 s** versus
+  GPU **789.734 s**, full saved field/state parity passes: **8.4570×** single-run
+  same-settings total-runtime ratio. Both controls are 10 ms, not 55 ms CV results.
 
 ## Removed redundant pending work
 
@@ -58,31 +60,51 @@ No APD or new kernel work is launched.
 
 [Protocol](GPU_EP_ACTIVATION_CV_STUDY.md), [plan](GPU_EP_MATCHED_ACCURACY_PLAN.md),
 [live convergence ledger](/home/simao/cardiacFoam-runs/electrophysiology-activation-cv-20261005/PROPAGATION_RESULTS.md).
-Submitted from frozen source 14985b65:
+## Failure diagnosed and repaired
+
+Parity10177's GPU solver reached End, but export was blocked by my incorrect
+requirement for a CUDA announcement from every MPI rank. OpenFOAM Info is
+master-only. This was a verification failure, not solver divergence or a failed
+CPU/GPU parity comparison. All24rank PIDs were observed together in the saved
+MPS client log. GPU export recovered from complete fields without rerunning;
+firstCPU/GPU pair passes established field/state tolerances.
+
+The recoveredGPU upstroke timing is rounded solverClockTime(69s), clearly
+labeled because the original subprocess timer was lost on the verification
+exception. Do not treat that recovered prefix as an exact speedup measurement.
+Future cases persist the timer before verification and snapshot backend proof.
+
+Newparity10240 resumes the existing pair; only four remaining pairs run. The
+launcher now explicitly accepts parityresume. It uses frozen4169eac2; downstream
+jobs use frozenaeddf61f with corrected MPS PID verification. Oldsnapshot14985b65
+remains untouched. Cancelled olddependent jobs were replaced; the first new
+reference dependency points to10240, eliminating DependencyNeverSatisfied.
 
 | Job | Role | State at this check |
 |---|---|---|
-| 10161 | One-CPU serial control | **running Rush–Larsen; Euler completed** |
-| 10177 | Focused paired upstroke parity | **running first CPU Godunov/RL 0.5 µs, 4 ms case** |
-| 10178–10181 | Sequential spatial/time references | pending parity/reference predecessors |
-| 10182 | GPU fixed-method accuracy (12 cases) | pending accepted reference |
-| 10183 | CPU RKF45 accuracy (6 cases) | pending accepted reference |
-| 10184 | Selected CPU timings and long parity (≤4 cases) | pending GPU accuracy results |
+|10240|Resume focused parity|pending scheduler priority|
+|10233|13,125-cell reference|pending10240|
+|10234|52,500-cell reference|pending10233|
+|10235|210,000-cell reference|pending10234|
+|10236|Finest-grid timestep halving|pending10235|
+|10237|GPU fixed-method accuracy,12cases|pending10236/referenceacceptance|
+|10238|CPU RKF45 accuracy,6cases|pending10236/referenceacceptance|
+|10239|Selected CPU timings/longparity,≤4cases|pending10237|
 
-The earlier 48-rank reference jobs are cancelled, not running. Slurm and exported results are authoritative.
+**No study simulations are running at this check.** Slurm/export evidence is
+authoritative. The reference/convergence sequence has not yet started; no55ms
+CV result is available.
 
 ## Explicit run list for the two objectives
 
 | Objective | Submitted jobs | Required result |
 |---|---|---|
-| 1. CPU/GPU acceleration at identical settings | 10177 validates parity; 10182 measures GPU configurations; 10184 times selected matching CPU configurations | Total and ionic-phase CPU/GPU time ratios, with matching settings and resources |
-| 2. Accuracy versus runtime, maintaining accuracy over the common duration | 10178–10181 establish the activation/CV reference; 10182 measures fixed-method GPU accuracy; 10183 measures independent CPU RKF45 accuracy | Activation/CV errors and cost versus timestep, plus errors/cumulative cost over physical time; retain ≤2% accepted configurations |
+| 1. CPU/GPU acceleration at identical settings | 10240 validates parity; 10237 measures GPU configurations; 10239 times selected matching CPU configurations | Total and ionic-phase CPU/GPU time ratios, with matching settings and resources |
+| 2. Accuracy versus runtime, maintaining accuracy over the common duration | 10233–10236 establish the activation/CV reference; 10237 measures fixed-method GPU accuracy; 10238 measures independent CPU RKF45 accuracy | Activation/CV errors and cost versus timestep, plus errors/cumulative cost over physical time; retain ≤2% accepted configurations |
 
-Both objectives are already submitted. Job 10177 is running; all subsequent
-stages wait on successful predecessor jobs and the reference acceptance gate. Job 10161 remains the running serial
-CPU control. No additional duplicate simulation is needed to add these goals
-to the run list. Paired repetitions/rank extensions are later selections, not
-already-running jobs.
+Both objectives remain submitted under the repaired job graph. The parity
+resume is pending, not running. The serialCPU control completed. Paired
+repetitions/rank extensions remain later selections, not already-running jobs.
 
 ## What the new data mean
 
@@ -95,12 +117,14 @@ at higher MPI decomposition were already established, not rediscovered here.
 ## Exact resume procedure
 
 1. Read this status and GPU_EP_HANDOFF.md first. Confirm live Slurm states;
-   do not infer completion merely because a job leaves the queue.
-2. Inspect `parity-lean.log` and `parity/backend-parity.json`. The currently
-   active subcase is CPU/RL 0.5 µs; the first GPU subcase and four remaining
-   Godunov/SBDF2 Euler/RL pairs follow. Require `all_passed` and record the
+   do not infer completion merely because a job leaves the queue. Current IDs
+   are10240 and10233–10239; oldIDs10177–10184 and10232 are superseded.
+2. Inspect `parity-retry-4169eac2.log` and `parity/backend-parity.json`. The first
+   pair is recovered and passed; the resume reuses it and runs four remaining
+   Godunov/SBDF2 Euler/RL pairs. Require `all_passed` and record the
    selected reference backend. Each pair covers 4 ms including stimulus off.
-3. Check `h0-lean.log`, `h1-lean.log`, `h2-lean.log`, `h2-halfdt-lean.log` and
+3. Check `h0-retry-aeddf61f.log`, `h1-retry-aeddf61f.log`,
+   `h2-retry-aeddf61f.log`, `h2-halfdt-retry-aeddf61f.log` and
    `propagation-convergence.json`. Reference dt is 0.5 µs, then 0.25 µs;
    55 ms and eight fixed physical probes. Acceptance requires ≤2% spatial
    and time change in all required activation and central CV measures.
@@ -110,7 +134,8 @@ at higher MPI decomposition were already established, not rediscovered here.
 5. If parity/reference fails, inspect the exact log first. Dependent jobs
    may remain `DependencyNeverSatisfied`; fix the cause and deliberately
    update/resubmit dependencies. Do not blindly requeue the entire product.
-6. New jobs execute immutable `frozen-14985b65` code/templates/launchers,
+6. New jobs execute immutable `frozen-4169eac2` (parity) and
+   `frozen-aeddf61f` (downstream) code/templates/launchers,
    with source-manifest hashes. Editing the live checkout does not alter them;
    never modify a frozen snapshot or a launcher being executed. Archive a
    new committed snapshot only if a fix is necessary.

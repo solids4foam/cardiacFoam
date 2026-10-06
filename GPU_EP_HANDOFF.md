@@ -8,23 +8,23 @@ Checkout `/home/simao/cardiacFoam-gpu-characterization`, branch
 `GPU-electrophysiology-characterization`. Do not modify the normal install or
 `/home/simao/cardiacFoam`. Electromechanics/active tension are outside this work.
 
-## Resume checkpoint — 2026-10-06 00:06:10 IST (2026-10-05 23:06:10 UTC)
+## Resume checkpoint — 2026-10-06 11:27:38 IST (10:27:38 UTC)
 
-**Running:** 10161 is on the one-CPU RL 0.5 µs / 10 ms case; serial Euler
-completed. 10177 runs the first CPU half of the 24-rank, 4 ms upstroke parity
-check. The first GPU half and remaining coupling/method pairs follow.
+Serial CPU10161 completed both controls. Same-settings saved-field/state parity
+passes: EulerCPU6210.939s vsGPU722.487s (8.5966×), RLCPU6678.802s vsGPU789.734s
+(8.4570×). Single-run10ms results; not55msCV or statistical speedups.
 
-**Waiting:** references 10178→10179→10180→10181; then GPU accuracy 10182 and
-CPU RKF45 10183; selected CPU timings 10184 waits for 10182. Successful
-scheduler dependencies alone do not replace the in-run reference 2% gate.
+Parity10177 failed after the first GPU solve completed because the checker
+incorrectly required nonmaster Info messages. Fixed to match all24actual
+solverPIDs to MPS clients. Completed GPU fields exported without rerunning;
+firstpaired comparison passes. Resume10240 reuses it and runs fourremaining
+pairs, with frozen4169eac2. Downstream references10233–10236 use frozenaeddf61f;
+GPU accuracy10237,CPURKF10238,selectedCPU timing10239. Dependencies repaired.
+No study simulation is running at this check; parityresumeawaits priority.
 
-New retained same-settings result: CPU serial Euler 6210.939 s versus GPU
-722.487 s, **8.5966×** total-time ratio, with saved field/state parity. This
-is a single 10 ms comparison, not a repeatable universal speedup or CV result.
-
-Read [current status and exact resume steps](GPU_EP_ACCURACY_STUDY_STATUS.md)
-before starting any new work. Next check is `parity/backend-parity.json`, not
-another GPU calibration. Keep frozen snapshot 14985b65 immutable.
+[Exact state and resume instructions](GPU_EP_ACCURACY_STUDY_STATUS.md).
+Next inspectparity-retry-4169eac2.log andbackend-parity.json. Do not trust queue
+absence as success;do not modify oldfrozen snapshots or relaunch oldcalibration.
 
 ## The two current objectives
 
@@ -129,6 +129,6 @@ parameter/invalidation parity and a paired full-solver benefit. NsightCompute
 hardware counters are restricted; do not infer achieved occupancy from compiler
 register counts. This gap is distinct from the current numerical study.
 
-Frozen-source job graph: parity 10177; references 10178–10181; GPU accuracy
-10182; CPU RKF45 10183; selected CPU timings/long parity 10184. Parity is now running; dependent stages wait for its validated outputs.
-Archive and per-file hashes are in the propagation root's frozen-14985b65.
+Latest corrected job graph and provenance are in the checkpoint/status above.
+The sourceManifest hashes preserve each immutable snapshot. MPI Info is master-only;
+backend proof must use per-process evidence. Persist timers before export checks.
