@@ -382,3 +382,28 @@ Boundary 10280 replaces cancelled 10262. Do not submit duplicate screens.
 Selected acceptable configurations will later be timed at 48 and 96 ranks;
 these rank checks are not currently queued. Preserve MPI counts in results.
 No further near-stimulus spatial convergence study. Then resume GPU development.
+
+## Accuracy study check — 2026-10-06T14:10:38+00:00
+
+Jobs 10259 (GPU) and 10260 (CPU RKF45) are running concurrently at 24 MPI ranks each. Four continuation jobs remain pending: 10261, 10263, 10280, 10264.
+
+TWorld, 52,500 cells, 55 ms physical duration. Frozen implementation; these are numerical accuracy/runtime results, not core optimization speedups.
+
+| Backend/method | Outer dt (µs) | Substeps | Runtime (s) | Downstream AT error (%) | Fitted CV error (%) | 2% gate |
+|---|---:|---:|---:|---:|---:|---|
+| gpu/godunov/euler | 2 | 1 | 231.73 | 0.396 | 0.405 | pass |
+| gpu/godunov/rushLarsen | 2 | 1 | 239.38 | 0.071 | 0.072 | pass |
+| gpu/godunov/euler | 10 | 5 | 100.85 | 0.751 | 0.773 | pass |
+| gpu/godunov/rushLarsen | 10 | 5 | 111.96 | 0.425 | 0.437 | pass |
+| gpu/godunov/euler | 20 | 10 | 85.22 | 1.154 | 1.197 | pass |
+| gpu/godunov/rushLarsen | 20 | 10 | 93.93 | 0.830 | 0.860 | pass |
+| gpu/sbdf2/euler | 2 | 1 | 501.24 | 0.048 | 0.043 | pass |
+| gpu/sbdf2/rushLarsen | 2 | 1 | 511.24 | 0.367 | 0.372 | pass |
+| gpu/sbdf2/euler | 10 | 5 | 156.88 | 0.293 | 0.297 | pass |
+| cpu-rkf/godunov/RKF45 | 2 | adaptive | 1228.39 | 0.070 | 0.071 | pass |
+| cpu-rkf/godunov/RKF45 | 10 | adaptive | 554.60 | 0.424 | 0.436 | pass |
+| cpu-rkf/godunov/RKF45 | 20 | adaptive | 407.14 | 0.829 | 0.859 | pass |
+
+All 12 completed simulations passed activation/CV acceptance and activated all 52,500 cells by the final snapshot. GPU: 9/12 initial cases complete; CPU RKF45: 3/6 complete. Currently GPU SBDF2/Rush–Larsen 10 µs and CPU SBDF2/RKF45 2 µs. No failed completed case recorded.
+
+Fastest accepted measured point so far: GPU Godunov/Euler, outer dt 20 µs, 10 substeps (ionic dt 2 µs), 85.22 s. CPU Godunov/RKF45 at 20 µs: 407.14 s. These use different integrators and represent accuracy/runtime comparisons, not isolated backend speedup. Larger outer timesteps remain scheduled in the boundary searches; no final optimal timestep claim.
