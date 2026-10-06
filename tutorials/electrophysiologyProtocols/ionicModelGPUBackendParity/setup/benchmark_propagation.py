@@ -148,7 +148,7 @@ def run_case(output,ranks,backend,method,scheme,dt,n,shape=None,scout=False,log=
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--output',type=Path,required=True)
-    p.add_argument('--stage',choices=('scout','reference','cpu','gpu','cpu-selected'),required=True)
+    p.add_argument('--stage',choices=('scout','reference','cpu','gpu','gpu-fast','cpu-selected'),required=True)
     p.add_argument('--reference-backend',choices=('host','cuda','auto'),default='host')
     p.add_argument('--ranks',type=int,default=48)
     a=p.parse_args();root=a.output.parent
@@ -166,10 +166,11 @@ def main():
     if not convergence['reference_converged_for_activation_and_cv']:
         (a.output/'REFERENCE_NOT_CONVERGED.md').write_text('Reference does not yet pass the activation/CV spatial-plus-temporal 2% criterion. Candidate runs were not launched; review propagation-convergence.json.\n')
         raise RuntimeError('activation/CV reference needs refinement before screening')
-    backend='cuda' if a.stage=='gpu' else 'host'
-    # Reuse the optimized implementation and prior useful ODE-step range.
-    # Fixed ionic dt 2 us isolates changes in the outer coupling timestep.
-    if a.stage=='gpu':
+    backend='cuda' if a.stage in ('gpu','gpu-fast') else 'host'
+    # Target two promising pilot configurations; the main matrix keeps ODE dt fixed.
+    if a.stage=='gpu-fast':
+        configs=[('godunov',method,2e-5,5) for method in ('euler','rushLarsen')]
+    elif a.stage=='gpu':
         configs=[(scheme,method,dt,n) for scheme in ('godunov','sbdf2')
             for dt,n in ((2e-6,1),(1e-5,5),(2e-5,10)) for method in ('euler','rushLarsen')]
     elif a.stage=='cpu':
@@ -217,6 +218,12 @@ def main():
             lines.append(f"| {Path(r['case']).name} | {r['wall_seconds']:.3f} | {r['propagation']['bulk_fit_cv_m_per_s']} | {at} | {r['propagation_errors']['bulk_cv_percent']} | {r['accepted_activation_cv_2_percent']} |")
         (a.output/'ACTIVATION_CV_RESULTS.md').write_text('\n'.join(lines)+'\n')
         print('PROPAGATION_CANDIDATE',case.name,records[-1].get('status','completed'),flush=True)
+    if a.stage=='gpu-fast':
+        # The scheduler runs this only after the main GPU writer has finished.
+        main_report=root/'gpu'/'work-precision.json'
+        prior=json.loads(main_report.read_text())['records']
+        (a.output/'supplement-merged.json').write_text(json.dumps({'main_cases':len(prior),'supplement_cases':len(records)},indent=2)+'\n')
+        write_report(root/'gpu',prior+records,reference=reference,end_seconds=END)
 
 
 if __name__=='__main__':main()
