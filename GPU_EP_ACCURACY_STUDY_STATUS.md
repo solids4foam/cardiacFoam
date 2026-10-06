@@ -1,3 +1,9 @@
+> Current scope, explicitly requested by the user: exclude near-stimulus
+> spatial convergence from acceptance. Retain the 2.05/3.05 mm values as
+> diagnostics; require 2% for activation at 5.05–18.05 mm and central CV.
+> Take the accuracy/runtime results, then return to GPU implementation work.
+> Earlier strict-all-probe statements below are historical and superseded.
+
 # Current accuracy-study status
 
 Checked **2026-10-06 13:39:50 IST (12:39:50 UTC)**. Latest progress section supersedes earlier snapshots.
@@ -282,3 +288,27 @@ Pending10237/10238screens,10241supplement,10242/10243dtboundary,10244CPUtiming
 remainbehindreferenceacceptance. If the strictreferencegate staysfalse,the
 runners correctlyrefuse candidate simulations. No maximumdt/winner existsyet.
 [Livehalfstep evidence](/home/simao/cardiacFoam-runs/electrophysiology-activation-cv-20261005/live-halfstep-20261006-1239UTC.json).
+
+## User scope applied to the queued workflow
+
+No additional near-stimulus/source-control mesh study is planned. Medium→fine
+primary downstreamactivationmax1.26894%,fittedCV0.85019% andcentralsegments
+<1% pass2%. The near-source2.22306% remains visible inJSON as diagnostic.
+Livehalfstep changes~0.011% also pass;finish the alreadyrunning10236 once for
+its common55ms validatedexports. Newcandidate snapshots recalculate acceptance
+using the explicitdownstreamscope after that export.
+
+Replaced only pendingold-policy jobs10237/10238/10241/10242/10243/10244.
+New immutable snapshot8f610825, unchangedphysics/kernel binaries:
+-10259 GPU initialaccuracy after10236.
+-10260 CPU RKF45 initialaccuracy after10236.
+-10261 twofastpilot supplements after10259.
+-10263 GPU dtboundary after10261.
+-10262 RKF45 dtboundary after10260.
+-10264 selectedCPU timing/longparity after10263.
+
+Results then feed the GPU-development operatingpoint. Reuse completed fusion,
+constant-residency,RHS arithmetic andMPS/MPI studies. The remaining development
+question is transfer/submission/synchronization andhost preparation cost at
+highdecomposition; use the selectedaccepted numericalworkload rather than
+another broad calibration. Preserve parity for any newimplementation change.

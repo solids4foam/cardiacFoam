@@ -8,20 +8,22 @@ Checkout `/home/simao/cardiacFoam-gpu-characterization`, branch
 `GPU-electrophysiology-characterization`. Do not modify the normal install or
 `/home/simao/cardiacFoam`. Electromechanics/active tension are outside this work.
 
-## Resume checkpoint — 2026-10-06 13:39:50 IST
+## Resume checkpoint — downstream scope requested by user
 
-Fine10235 done55ms,3060.866s,CV0.705225m/s. Allrequiredprobesactivated.
-Spatialgatefailed onlynear-source2.05mmactivation2.223%;bulkCV0.8502% and
-centralsegments<1% pass. Runninghalfstep10236 at~28/55ms;allliveeventsknown,
-maxactivationchange0.0110%,CVchange0.0112%. Finalhalfstep exportpending.
-Timeerrorissmall;remainingacceptance problem isspatial/source consistency.
-Do notdropfailingprobe orquietlyrelaxcriteria. Reviewsourceboxdiscretization
-andfurther spatialvalidation afterfinalexport;avoidextra temporalrefinement.
+Near-stimulus spatial discrepancy is diagnostic, not a studyblocker. Required
+activationprobes5.05–18.05mm pluscentralfit/segmentCV retain2%. Rawnear2.05/
+3.05mm data preserved. Medium→fine primaryactivation1.269%,CV0.850%,segments
+<1% pass. Halfstep10236stillrunning;liveprimarychanges~0.011%. Finish it once,
+no furthernear-source spatialconvergence work. No newphysics/kernels.
 
-PendingGPU/RKF screens10237/10238,supplement10241,dt-boundary10242/10243,
-selectedCPUtiming10244 requireacceptedreference. Theyrefuse torun ifgatefalse.
-Nextreadh2-halfdt-retry-aeddf61f.log andpropagation-convergence.json. AllGPU
-parity passed;reuseoptimization work. [Status](GPU_EP_ACCURACY_STUDY_STATUS.md).
+Correctedpolicy snapshot8f610825 forqueuedcandidate graph:GPU10259 andRKF10260
+followhalfstep;fastsupplement10261;GPUboundary10263;RKFboundary10262;CPUtiming
+10264afterGPUboundary. Oldpending10237/38/41/42/43/44cancelled,superseded.
+Source/nodecounter proofs alreadypassed;no GPUcalibration reruns.
+
+Takeaccuracy/runtime/maxdt results,then returnGPUdevelopment:profileupload/
+submission/synchronization/download andhostpreparation at highMPI using the
+selected numericaloperatingpoint. [Currentstatus](GPU_EP_ACCURACY_STUDY_STATUS.md).
 
 ## The two current objectives
 
