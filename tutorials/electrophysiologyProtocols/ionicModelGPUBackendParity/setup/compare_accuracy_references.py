@@ -21,7 +21,7 @@ def compare(a,b, *, compare_probes=True, allow_backend_difference=False, allow_t
         if not (case/'constant/electroProperties').is_file():raise ValueError('missing physical-input evidence')
     def physical_properties(case):
         text=(case/'constant/electroProperties').read_text()
-        text=re.sub(r'(?m)^\s*(?:ionicModel|batchedIntegrator|batchedSubsteps|batchedParallelCells|solver|absTol|relTol|maxSteps)\s+[^;]*;', '', text)
+        text=re.sub(r'(?m)^\s*(?:ionicModel|batchedIntegrator|batchedSubsteps|batchedParallelCells|batchedRushLarsenFusion|batchedCudaDetailedProfiling|solver|absTol|relTol|maxSteps)\s+[^;]*;', '', text)
         if allow_time_scheme_difference:
             text=re.sub(r'(?m)^\s*timeCouplingScheme\s+(?:godunov|sbdf2)\s*;', '', text)
         return re.sub(r'\s+',' ',text).strip()

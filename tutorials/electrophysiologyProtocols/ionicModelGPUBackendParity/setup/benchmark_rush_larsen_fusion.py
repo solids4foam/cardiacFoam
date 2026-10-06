@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Matched Rush–Larsen fusion timings, full-state parity and host phase diagnosis."""
 import argparse
+import hashlib
 import json
+import os
 import statistics
 import subprocess
 import sys
@@ -18,10 +20,11 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--ranks', type=int, default=24)
     parser.add_argument('--previous-baseline', type=Path)
+    parser.add_argument('--resume', action='store_true')
     args = parser.parse_args()
-    if args.output.exists():
+    if args.output.exists() and not args.resume:
         parser.error('fresh output required')
-    args.output.mkdir(parents=True)
+    args.output.mkdir(parents=True, exist_ok=args.resume)
     results = {'numerical_settings': {'coupling': 'godunov', 'outer_dt_seconds': 25e-6,
                'substeps': 4, 'ionic_dt_seconds': 6.25e-6, 'end_seconds': END,
                'cells': 52500, 'ranks': args.ranks, 'physical_gpus': 1},
@@ -33,6 +36,23 @@ def main():
 
     def run(name, fusion, backend='cuda', profile=False, scheme='godunov', end=END):
         case = args.output / name
+        if args.resume and (case / 'result.json').exists():
+            meta = json.loads((case / 'metadata.json').read_text())
+            expected = {'backend': backend, 'coupling': scheme, 'integrator': 'rushLarsen',
+                        'dt': 25e-6, 'substeps': 4, 'end': end, 'ranks': args.ranks,
+                        'rush_larsen_fusion': fusion, 'cuda_detailed_profiling': profile}
+            if any(meta.get(key) != value for key, value in expected.items()):
+                raise RuntimeError('completed case does not match requested settings')
+            library = Path(os.environ['FOAM_USER_LIBBIN']) / 'libionicModels.so'
+            if meta['library_sha256'] != hashlib.sha256(library.read_bytes()).hexdigest():
+                raise RuntimeError('completed case used a different ionic library')
+            for name, digest in meta['input_sha256'].items():
+                if hashlib.sha256((case / name).read_bytes()).hexdigest() != digest:
+                    raise RuntimeError('completed case inputs changed')
+            if not json.loads((case / 'result.json').read_text()).get('completed'):
+                raise RuntimeError('case export is incomplete')
+            print('RL_FUSION_CASE_REUSED', case.name, flush=True)
+            return case
         command = [sys.executable, str(HERE / 'run_accuracy_reference.py'),
                    '--output', str(case), '--model', 'TWorldcompactBatched',
                    '--backend', backend, '--coupling', scheme, '--integrator', 'rushLarsen',

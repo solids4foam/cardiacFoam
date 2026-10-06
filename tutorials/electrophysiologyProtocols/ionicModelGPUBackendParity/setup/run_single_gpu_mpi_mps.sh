@@ -41,7 +41,7 @@ for ((i=0; i<${#arguments[@]}; ++i)); do
     if [[ ${arguments[i]} == --output ]]; then
         output_dir=${arguments[i+1]:-}
     fi
-    if [[ ${arguments[i]} == --resume && $benchmark_script == "$script_dir/verify_propagation_parity.py" ]]; then
+    if [[ ${arguments[i]} == --resume && ( $benchmark_script == "$script_dir/verify_propagation_parity.py" || $benchmark_script == "$script_dir/benchmark_rush_larsen_fusion.py" ) ]]; then
         resume_existing=1
     fi
 done
