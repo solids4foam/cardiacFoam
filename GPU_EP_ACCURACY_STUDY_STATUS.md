@@ -553,3 +553,39 @@ Godunov200µs appeared accepted under the historical same-mesh h1 gate but fails
 Coarserionic steps can cut cost substantially: Godunov/RL25µs with7→4substeps reduces58.29→41.75s, retaining finest-reference activation0.324% andCV0.211%. 8–10µs ionic steps cause many NaN failures; do not infer a universal safe limit.
 
 Still required for final speedup claims: matching CPU timings/long parity for the new winners, repeated timings, selected48/96MPI tests. Then core GPU profiling with fixed numerical settings. No new run launched in this check.
+
+
+# Fastest versus slowest accepted timings
+
+Accepted means≤2% in allrequired finest-reference probe/CV quantities, not independent convergence of eachcandidate. All use52,500cells/55ms/24ranks. These are measured numerical-setting gains, not isolated GPU kernel gains.
+
+| Configuration family | Slowest accepted setting | Slowest s | Fastest accepted setting | Fastest s | Ratio |
+|---|---|---:|---|---:|---:|
+| cuda/godunov/euler | outer 2 µs / n=1 | 231.73 | outer 50 µs / n=13 | 45.25 | 5.12× |
+| cuda/godunov/rushLarsen | outer 2 µs / n=1 | 239.38 | outer 25 µs / n=4 | 41.75 | 5.73× |
+| cuda/sbdf2/euler | outer 2 µs / n=1 | 501.24 | outer 10 µs / n=5 | 156.88 | 3.20× |
+| cuda/sbdf2/rushLarsen | outer 2 µs / n=1 | 511.24 | outer 10 µs / n=5 | 162.67 | 3.14× |
+| host/godunov/RKF45 | outer 2 µs / n=adaptive | 1228.39 | outer 100 µs / n=adaptive | 207.23 | 5.93× |
+| host/sbdf2/RKF45 | outer 2 µs / n=adaptive | 1277.48 | outer 10 µs / n=adaptive | 405.24 | 3.15× |
+
+Across methods/backends, slowestaccepted CPU SBDF2/RKF45 at2µs:1277.48s;fastestaccepted GPU Godunov/RL25µs,n4:41.75s;ratio30.60×. Differentmethods/dt,notisolated GPU speedup. Fine spatial/time reference cases are not included in thissame-mesh timing range.
+
+# Prior rank/GPU evidence (separate workload)
+
+Four-model study,52,500cells,Godunov/Euler,outer2µs,5substeps(ionic0.4µs),oneGPU/privateMPS. Mediancritical elapsed time for final100updates of200;not55msfullrun walltime andnotcurrentwinner settings.
+
+| TWorld ranks | CPU elapsed s | GPU elapsed s | CPU/GPU ratio |
+|---:|---:|---:|---:|
+| 1 | 60.9182 | 5.3360 | 11.42× |
+| 24 | 2.9197 | 1.7541 | 1.66× |
+| 48 | 1.6085 | 1.7980 | 0.895× |
+
+Source: GPU_IONIC_FOUR_MODEL_STUDY.md. Historicaloptimized-buildrepeat andblock/MPS studies retained separately. 96ranks andnewwinningnumericalsettings have not been measured in theaccuracycampaign. Currentaccuracy results all24ranks.
+
+# SBDF2 interpretation
+
+The code combines backward voltage discretization, explicit ionic-current extrapolation, linear voltageprediction forionicintegration, andpostsolve currentrefresh. Semi-implicit coupling is apossiblelimitation, notestablishedrootcause. AtSBDF2outer40µs,refiningionicdt2→1µs doesnotmateriallyreduceerror;CPU RKF45 alsohaslargeerror. ThusfixedEuler ionicaccuracy/GPUexecution alonecannotexplainthisresult.
+
+Finest-reference errorincludes spatialerror. Mediumgridreference activateslater thanfine (x5.05:+0.0814ms,x18.05:+0.2393ms). Godunov/Euler increasingdt canpartlycancelthisdelay;SBDF2 shiftsactivationintheoppositedirectioninthecheckedcases. Proximitytothefinestreference doesnotestablishhigherorder. Keep h1same-meshtemporalcurves andfinest-reference totalerrorcurvesseparate. Establish observedtemporalorder/auditcouplingbeforeclaimingGodunov isgenerallymoreaccurate.
+
+IMEX stability limitations primarysource: https://arxiv.org/abs/1804.06900 .
