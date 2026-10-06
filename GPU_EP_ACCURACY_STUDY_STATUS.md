@@ -482,3 +482,27 @@ Godunov/SBDF2 × Euler/RL, outer20/25/40µs, ionic ceilings4/8/10µs.
 recorded in manifest. Actual ionicdt=outerdt/ceil(outerdt/ceiling), important at
 25µs. 24MPI/oneGPU, immutable2d1425ef; separate coarse-ionic output.
 Reference remains unchanged and this is numerical accuracy/runtime work.
+
+## Converged case versus same-mesh comparator — 2026-10-06
+
+User asks for the best completed converged reference and cases within2%.
+Finest completed convergence case: h2-halfdt,210,000cells,Godunov/Rush–Larsen,
+outer/ionic0.25µs,24MPI/oneGPU,55ms. h0→h1 failed (AT3.184%,CV3.180%);
+h1→h2 passed (primaryAT1.269%,CV0.850%,central segments≤0.917%); h2→halfdt
+passed (AT0.011%,CV0.011%,central segments≤0.014%). This satisfies the declared
+successive-refinement stopping rule; not proof of the exact continuum solution.
+
+Original candidate reports used h1 as a same-mesh comparator. Passing against
+h1 is not the same as passing against the finest spatial/temporal reference.
+Recomputed probe-based errors against h2-halfdt are saved separately in
+finest-reference-comparison.json and finest-reference-activation-errors.csv.
+Preserve original h1 reports for isolating timestep effects. Frozen queued jobs
+still evaluate h1 gates; recompute their exported metrics against h2-halfdt for
+the finest-reference acceptance table. No rerun or physics change required.
+
+With approximately2µs fixed ionic steps, currently tested accepted outersteps:
+Godunov/Euler2,10,20,40,50µs (100µs failsCV/segments); Godunov/RL2,10,20,40,50,
+100µs; SBDF2/Euler andSBDF2/RL2,10µs (20/25/40µs rejected). CPU adaptiveRKF45:
+Godunov2,10,20,40,50,100µs;SBDF22,10µs (20µs rejected).
+Accuracy versus finest includes spatial error. Error cancellation can make a
+larger dt closer than a smaller dt; closeness is not proof of higher order.
