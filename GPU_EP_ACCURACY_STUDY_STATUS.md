@@ -364,3 +364,21 @@ runningfrozen referencewriter usesoldpolicy. Updatedcandidate snapshot8f610825
 recomputes explicitdownstreamacceptance after finalexport;near-sourcepoints
 remainrawdiagnostics anddo notblock underuserinstruction. Do not mistake
 that historicalledgerpolicy for an uncorrectedqueue dependency.
+
+## Concurrent CPU/GPU screens — 2026-10-06T13:37:26+00:00
+
+Reference job 10236 completed; downstream activation/CV convergence passed.
+GPU screen 10259 and CPU RKF45 screen 10260 are RUNNING concurrently, each
+on 24 MPI ranks. CPU RKF45 uses scalar TWorld with adaptive internal ODE steps,
+Godunov/SBDF2 outer deltaT 2/10/20 microseconds on the 52,500-cell mesh.
+The GPU screen uses one physical GPU with private MPS and 24 MPI ranks.
+
+Pending: GPU supplement 10261 after 10259; GPU boundary 10263 after 10261;
+CPU RKF45 boundary 10280 after 10260; selected CPU timings 10264 after 10263.
+All stages use 24 ranks and immutable snapshot 8f610825.
+Redundant pending 16-rank launch 10279 was cancelled before it ran.
+Boundary 10280 replaces cancelled 10262. Do not submit duplicate screens.
+
+Selected acceptable configurations will later be timed at 48 and 96 ranks;
+these rank checks are not currently queued. Preserve MPI counts in results.
+No further near-stimulus spatial convergence study. Then resume GPU development.

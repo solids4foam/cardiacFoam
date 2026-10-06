@@ -13,11 +13,12 @@ Checkout `/home/simao/cardiacFoam-gpu-characterization`, branch
 Near-stimulus spatial discrepancy is diagnostic, not a studyblocker. Required
 activationprobes5.05–18.05mm pluscentralfit/segmentCV retain2%. Rawnear2.05/
 3.05mm data preserved. Medium→fine primaryactivation1.269%,CV0.850%,segments
-<1% pass. Halfstep10236stillrunning;liveprimarychanges~0.011%. Finish it once,
+<1% pass. Halfstep10236completed;primarychanges~0.011% pass. Reference accepted,
 no furthernear-source spatialconvergence work. No newphysics/kernels.
 
-Correctedpolicy snapshot8f610825 forqueuedcandidate graph:GPU10259 andRKF10260
-followhalfstep;fastsupplement10261;GPUboundary10263;RKFboundary10262;CPUtiming
+Correctedpolicy snapshot8f610825 forcandidate graph:GPU10259 andRKF10260
+are running concurrently at24MPI each;fastsupplement10261;GPUboundary10263;
+RKFboundary10280 after10260;CPUtiming
 10264afterGPUboundary. Oldpending10237/38/41/42/43/44cancelled,superseded.
 Source/nodecounter proofs alreadypassed;no GPUcalibration reruns.
 
