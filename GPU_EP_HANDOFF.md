@@ -15,6 +15,17 @@ for the converged reference, complete95-rowtable, SBDF2 interpretation, fusion
 status, oldrankstudies versuscurrent24-rankaccuracyresults andremainingwork.
 This is the standalone report of the 2026-10-06 conclusions.
 
+## Latest core-work result: all-client GPU timeline
+
+[CUDA timeline report](GPU_EP_GPU_TIMELINE.md): all24clients captured; traced/
+untraced full-state parity passed. Current copy is ~0.005s versus ~21s of
+blockingwait in the11–55ms interval. Waiting mainly accompanies device work,
+including otherclients' required work. Kernel submission is not the dominant
+cost. Traceoverhead inflatesCPU gaps, so no full-GPU speedup is inferred.
+Hybrid candidates: multi-substepfusion, largerGPU batches/fewerclients, and
+independentCPU preparation overlap. GPUdiffusion remains a separate experiment.
+Bothcaptures andanalyses complete; no running/pendingexperimentjobs.
+
 ## Core-work update: Rush–Larsen fusion
 
 The accuracy campaign is complete. [Rush–Larsen fusion](TWORLD_GPU_RUSH_LARSEN_FUSION.md)

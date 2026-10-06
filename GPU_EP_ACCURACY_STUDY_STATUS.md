@@ -632,3 +632,15 @@ original-build/diagnostic parity passed. Medianunprofiled41.622→41.277s,
 time96–99%inblockingwait/currentdownload,submission<0.4%;notcopy-only
 orisolatedGPUkernelmeasurement. Startupaccountsforallocation/constantstotal.
 Noexperimentjobsremain. Normalinstall/frozenaccuracybuildunchanged.
+
+## GPU timeline completed — 2026-10-06
+
+[All-client timeline report](GPU_EP_GPU_TIMELINE.md): jobs10356/10357 complete.
+Fourcases (separate/fused × control/trace), fullstate/fieldparity passed.
+Traces validated24clients,528000/264000kernels and52800currentdownloads.
+11–55mscriticalwait21.837/20.903s; actualcopy0.005395/0.004974s(~0.025%).
+Devicework dominatespre-copywait. Queueing includesrequiredotherclientwork,
+notallavoidableoverhead. SomeGPUactivity64%intraces isnot saturation and
+isnotnativeutilization: CPUdiffusion totalsincreaseundertracing. No inferred
+full-GPU speedup. Normalinstall/numericalreference unchanged. No jobsremain.
+Hybridoptimization candidatesandGPUdiffusion asaseparatestudy documented.

@@ -137,3 +137,14 @@ The dominant host scope waits for outstanding device work. It includes kernel ex
 All required tests completed: kernel parity, three full55ms pairs, original-build parity, matchedCPU/GPU parity, SBDF2 prediction-path parity, and corrected diagnostic-output parity. No jobs remain running or pending for this experiment. Normal install and accuracy-study library remain unchanged.
 
 Keep `batchedRushLarsenFusion` defaultfalse: the measured median gain is0.83%, with one pairregression. Opt-in fusion is valid numerically, but this experiment does not establish a robust10%gain. Next performance investigation should separate device execution/MPS scheduling in the dominant wait interval, retaining fixednumerical settings and the established workload. Higher-rank winner timings remain separate outstanding work.
+
+## Follow-up: waiting decomposed with an all-client CUDA trace
+
+[Timeline report](GPU_EP_GPU_TIMELINE.md) captures all24MPIclients at the same
+numericalsettings and verifies traced/untraced output parity. Actualcurrent
+copy is about0.005seconds versus21seconds ofcritical-rank blockingwait after
+startup. Mostpre-copytime accompanies otherdevicework; it isnot isolated
+transfer cost orproven avoidableMPSoverhead. Bothfused/separatecaptures show
+this. Tracing perturbsCPUdiffusion/queueing, so useunprofiled fusion timings
+forperformance claims. The nexthybridopportunities are multi-substepfusion,
+GPUbatch aggregation, and overlap ofindependentCPU preparation.
