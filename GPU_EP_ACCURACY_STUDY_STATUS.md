@@ -217,3 +217,27 @@ fastest pilot settings while the main12-case matrix fixes ionicdt2µs.
 CPU-selected10239 now depends on10241. The supplement merges its records into
 finished mainGPUresults before CPUselection,so a winning n5 configuration
 receives matchedCPU timing/longparity. No other simulation is repeated.
+
+## Required dt escalation now queued
+
+User clarified that ≤20µs is only the starting screen. The goal is to increase
+dt until the2% activation/CV or stability constraint fails, then refine the
+pass/fail interval. [Exact protocol](GPU_EP_TIMESTEP_PROTOCOL.md).
+
+-10242:GPU boundary search after mainGPU10237 and fastsupplement10241.
+-10243:CPU RKF45 boundary search after its initialsixcases10238.
+-10244:updated selectedCPU timing/longparity afterGPU boundary10242;replaces
+ cancelledpending10239 so larger-dt candidates participate in CPU selection.
+
+Both boundary jobs use frozen730b1b89,mainpartition,24ranks,12h limit. Each
+reuses existing accepted/rejected points, increases40/100/200/500/1000µs only
+while passing, and tests one compatible intermediate point after rejection.
+Fixed-step ionicdt≤2µs;RKF tolerancesexplicit. Numerical nonfinite failures
+are separate from infrastructure failures,which stop for review rather than
+being called a dt limit. Macro-alignedprobe sampling and shared-time trace
+comparison allowdt>20µs without inventing unresolved solver samples.
+
+Referenceprogress at submission:medium10234finished;fine10235running;
+halfstep10236pending. No full55ms boundary/winner is known yet. Earlier35s
+pilot is not the protocol's final answer. Report both largesttestedaccepted dt
+and lowestmeasuredruntime among allaccepted settings.

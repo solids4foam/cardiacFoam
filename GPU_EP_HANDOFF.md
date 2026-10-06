@@ -149,3 +149,10 @@ stops atfirstrejection andrefinesonce. Uses≤2µs ionicstep or fixedRKF toleran
 macro-alignedprobe sampling and common-time diagnostics handlelargerdt.
 Do not call35s pilot setting the final fastest accepted55ms/CV configuration.
 SelectedCPU timings must waitfor this expandedGPU search.
+
+Dt-boundary execution:GPUsearch10242afterfastsupplement10241;CPU-RKFsearch
+10243after10238;selectedCPU10244afterGPUsearch,replacingcancelled10239.
+Snapshot730b1b89 supportslarger nativeprobeintervals/common-time diagnostics.
+Do not capthe study at20µs orcallthe35s pilot a finalwinner. Mainladder
+40/100/200/500/1000untilfirstrejection,thenintermediatebracketcheck;reuseold
+points. Referencefine10235running andhalfstep10236waiting at this check.
