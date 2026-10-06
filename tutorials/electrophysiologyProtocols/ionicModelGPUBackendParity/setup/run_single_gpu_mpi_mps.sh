@@ -29,17 +29,21 @@ if [[ ${1:-} == --work-precision || ${1:-} == --sbdf2-accuracy || ${1:-} == --pr
     fi
 fi
 output_dir=""
+resume_existing=0
 arguments=("$@")
 for ((i=0; i<${#arguments[@]}; ++i)); do
     if [[ ${arguments[i]} == --output ]]; then
         output_dir=${arguments[i+1]:-}
+    fi
+    if [[ ${arguments[i]} == --resume && $benchmark_script == "$script_dir/verify_propagation_parity.py" ]]; then
+        resume_existing=1
     fi
 done
 if [[ -z $output_dir ]]; then
     echo 'Provide --output and the benchmark_single_gpu_mpi.py arguments.' >&2
     exit 2
 fi
-if [[ -e $output_dir ]]; then
+if [[ -e $output_dir && $resume_existing == 0 ]]; then
     echo 'Output must be a new directory.' >&2
     exit 2
 fi
