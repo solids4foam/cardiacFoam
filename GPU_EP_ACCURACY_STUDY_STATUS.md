@@ -466,3 +466,19 @@ error0.4578 ms (1.821%), RL0.3778 ms (1.503%); SBDF2 Euler0.8432 ms (3.355%),
 RL0.9167 ms (3.647%). At100 µs Godunov Euler0.6521 ms (2.595%), RL0.5776 ms
 (2.298%). Relative and absolute maxima are computed separately over primary
 probes. Report CV/segment gates independently; AT alone does not define acceptance.
+
+## Reference clarification and coarser ionic queue — 2026-10-06
+
+User asked to check the reference, not replace it. Current comparison reference
+remains h1: TWorldcompactBatched CUDA, Godunov/Rush–Larsen, 52,500 cells,
+outer/ionic dt0.5 µs, one substep, 24MPI/oneGPU,55ms. Spatial check h2 at
+210,000 cells and temporal halfstep h2-halfdt at0.25µs passed downstream gates.
+CPU SBDF2/RKF45 finest existing candidate is2µs,24MPI,absTol1e-8/relTol1e-6.
+No new CPU fine-reference job was submitted. Unrequested reference runner reverted.
+
+Previously authorized coarser ionic tests submitted as job10284 after10283:
+Godunov/SBDF2 × Euler/RL, outer20/25/40µs, ionic ceilings4/8/10µs.
+36 settings, expected30new cases after reusing6completed controls; actual reuse
+recorded in manifest. Actual ionicdt=outerdt/ceil(outerdt/ceiling), important at
+25µs. 24MPI/oneGPU, immutable2d1425ef; separate coarse-ionic output.
+Reference remains unchanged and this is numerical accuracy/runtime work.
