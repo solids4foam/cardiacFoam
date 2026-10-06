@@ -173,8 +173,9 @@ def main():
     metadata = dict(vars(args), output=str(args.output),
                     serial_reference_root=str(args.serial_reference_root.resolve()) if args.serial_reference_root else None,
                     allocation=os.environ.get("CARDIAC_BENCH_ALLOCATION", "unspecified"),
-                    source_commit=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=bench.REPO, text=True).strip(),
-                    source_dirty=bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=bench.REPO, text=True).strip()),
+                    source_commit=os.environ.get('CARDIAC_STUDY_SOURCE_COMMIT') or subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=bench.REPO, text=True).strip(),
+                    source_dirty=False if os.environ.get('CARDIAC_STUDY_SOURCE_COMMIT') else bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=bench.REPO, text=True).strip()),
+                    frozen_source=bool(os.environ.get('CARDIAC_STUDY_SOURCE_COMMIT')),
                     initial_loadavg=os.getloadavg(), gpu_count=1,
                     script_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                     slurm_job_id=os.environ.get("SLURM_JOB_ID"), cuda_mps_pipe_directory=os.environ.get("CUDA_MPS_PIPE_DIRECTORY"))

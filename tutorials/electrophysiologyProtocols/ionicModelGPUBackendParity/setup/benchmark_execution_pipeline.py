@@ -111,8 +111,16 @@ def main():
                         key = f"{name}/{rank}"
                         elapsed = result["median_second_half_seconds"]
                         phase = result["last_run"]["phases"]["second_half_aggregate"]["cardiac::ionic.advance"]["max_rank_seconds"]
+                        phases = result["last_run"]["phases"]
+                        critical = max(phases['ranks'], key=lambda r: r['second_half_elapsed_seconds'])
+                        diffusion = phases['second_half_aggregate']['cardiac::diffusion.implicit']['max_rank_seconds']
                         records.append({"model": model, "mesh": mesh, "pair": pair, "variant": name, "ranks": rank,
                                         "second_half_seconds": elapsed, "critical_ionic_seconds": phase,
+                                        "max_rank_diffusion_seconds": diffusion,
+                                        "median_rank_ionic_seconds": statistics.median(r['second_half']['cardiac::ionic.advance']['totalTime'] for r in phases['ranks']),
+                                        "elapsed_critical_rank": critical['rank'],
+                                        "elapsed_critical_rank_ionic_seconds": critical['second_half']['cardiac::ionic.advance']['totalTime'],
+                                        "elapsed_critical_rank_diffusion_seconds": critical['second_half']['cardiac::diffusion.implicit']['totalTime'],
                                         "wall_seconds": result["median_wall_seconds"], "retained": bool(pair)})
                         if pair:
                             samples[key].append(elapsed)
