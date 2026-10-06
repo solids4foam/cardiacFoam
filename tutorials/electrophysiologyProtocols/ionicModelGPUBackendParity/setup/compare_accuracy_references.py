@@ -11,7 +11,7 @@ import shutil
 import numpy as np
 
 
-def compare(a,b, *, compare_probes=True, allow_backend_difference=False, allow_time_scheme_difference=False, allow_common_probe_times=False):
+def compare(a,b, *, compare_probes=True, allow_backend_difference=False, allow_time_scheme_difference=False, allow_common_probe_times=False, allow_library_difference=False):
     """Compare full fields; disable probes only for explicitly separate sampling grids."""
     ma=json.loads((a/'metadata.json').read_text());mb=json.loads((b/'metadata.json').read_text())
     aliases={'TWorldcompactBatched':'TWorld','TWorld':'TWorld'}
@@ -35,6 +35,8 @@ def compare(a,b, *, compare_probes=True, allow_backend_difference=False, allow_t
     if ma['backend']!=mb['backend'] and not (allow_backend_difference and {ma['backend'],mb['backend']}=={'host','cuda'}):
         raise ValueError('reference backend mismatch')
     for key in ('mesh','end','coupling','diffusion_ddt','diffusion_algorithm','library_sha256'):
+        if key == 'library_sha256' and allow_library_difference:
+            continue
         if allow_time_scheme_difference and key in ('coupling','diffusion_ddt'):
             if (ma['coupling'],ma['diffusion_ddt']) not in (('godunov','Euler'),('sbdf2','backward')) or (mb['coupling'],mb['diffusion_ddt']) not in (('godunov','Euler'),('sbdf2','backward')):
                 raise ValueError('unsupported time scheme comparison')

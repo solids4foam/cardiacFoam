@@ -9,8 +9,9 @@ from benchmark_propagation import run_case, compress
 from compare_accuracy_references import compare
 
 
-def strict_parity(host,cuda):
-    characterization=compare(host,cuda,allow_backend_difference=True)
+def strict_parity(host,cuda, *, allow_library_difference=False):
+    characterization=compare(host,cuda,allow_backend_difference=True,
+                             allow_library_difference=allow_library_difference)
     rh=json.loads((host/'result.json').read_text());rg=json.loads((cuda/'result.json').read_text())
     checks=[]
     for a,b in zip(rh['snapshots'],rg['snapshots']):

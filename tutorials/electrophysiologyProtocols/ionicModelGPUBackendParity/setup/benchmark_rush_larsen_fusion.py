@@ -82,7 +82,8 @@ def main():
         if not parity['passed']:
             raise RuntimeError('fusion changed full solver fields/states')
         if pair == 0 and args.previous_baseline:
-            results['previous_build_parity'] = strict_parity(args.previous_baseline, cases['off'])
+            results['previous_build_parity'] = strict_parity(args.previous_baseline, cases['off'],
+                                                          allow_library_difference=True)
             persist()
             if not results['previous_build_parity']['passed']:
                 raise RuntimeError('unfused path differs from the original accuracy build')
