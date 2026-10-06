@@ -132,3 +132,10 @@ register counts. This gap is distinct from the current numerical study.
 Latest corrected job graph and provenance are in the checkpoint/status above.
 The sourceManifest hashes preserve each immutable snapshot. MPI Info is master-only;
 backend proof must use per-process evidence. Persist timers before export checks.
+
+Coverage verified 2026-10-06 10:32 UTC: at 10 ms, fine Euler reference activates
+18,545/52,500 cells (35.324%). Original probes .65/1.25/3.05 mm active,10.05/
+18.05 mm inactive; .65/1.25 are inside stimulus. The 10 ms speed ratios are
+initial-propagation measurements and do not certify full-slab CV/activation.
+Keep the 55 ms outside-source protocol and require actual complete events.
+Parity10240 still pending priority; no study simulation running at this check.

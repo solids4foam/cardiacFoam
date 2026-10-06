@@ -143,3 +143,21 @@ at higher MPI decomposition were already established, not rediscovered here.
    10162/10166/10167/10168/10171–10176. No APD/active tension/mechanics work.
 
 [Timestamped evidence snapshot](/home/simao/cardiacFoam-runs/electrophysiology-activation-cv-20261005/RUNNING_NOW.md).
+
+## 10 ms coverage check — 2026-10-06 10:32 UTC
+
+The fine Euler 52,500-cell reference has **18,545 activated cells (35.324%)**
+at 10 ms. Original probes at 0.65/1.25/3.05 mm activate; the first two are
+inside the source box. Downstream probes 10.05/18.05 mm have no activation yet.
+Thus 10 ms is sufficient for the initial upstroke/parity/local activation
+checks, but not a full-slab activation/CV analysis. Current serial speed ratios
+are explicitly early-propagation 10 ms results; do not extrapolate them to the
+full propagation horizon or treat them as CV accuracy validation.
+
+The 55 ms protocol keeps all eight probes outside the source and requires
+complete events, fitted central CV and segment CV acceptance. Verify duration
+sufficiency from actual events; extend the common horizon if any is missing.
+At this queue check, parity resume 10240 remains pending priority and all
+later stages remain pending dependency; no study simulation is running.
+
+[Coverage evidence](/home/simao/cardiacFoam-runs/electrophysiology-activation-cv-20261005/ten-ms-activation-coverage.json).
