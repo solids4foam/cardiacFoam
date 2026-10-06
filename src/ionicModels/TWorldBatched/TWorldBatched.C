@@ -22,6 +22,10 @@ License
 #include "TWorld_2025.H"
 #include "batchedRushLarsenEntry.H"
 #include <array>
+#include <memory>
+#ifdef OPENFOAM_COM
+#include "profilingTrigger.H"
+#endif
 
 namespace Foam
 {
@@ -52,6 +56,30 @@ namespace Foam
 
 namespace
 {
+    // These are host elapsed scopes, not CUDA kernel duration measurements.
+    // Blocking copies include outstanding device work and MPI/MPS contention.
+    class TWorldCudaPhase
+    {
+#ifdef OPENFOAM_COM
+        std::unique_ptr<Foam::profilingTrigger> trigger_;
+#endif
+    public:
+        TWorldCudaPhase(bool enabled, const char* name)
+        {
+#ifdef OPENFOAM_COM
+            if (enabled) trigger_.reset(new Foam::profilingTrigger(name));
+#else
+            (void)enabled; (void)name;
+#endif
+        }
+        void stop()
+        {
+#ifdef OPENFOAM_COM
+            trigger_.reset();
+#endif
+        }
+    };
+
     const std::array<Foam::batchedRushLarsenEntry, NUM_STATES>
     TWorldRushLarsenDispatch = []()
     {
@@ -173,6 +201,13 @@ namespace Foam
         int vmStateI
     );
 
+    void launchTWorldFusedRushLarsenKernel
+    (
+        double t, double dt, const double* constants, const double* cellConstants,
+        bool useCellConstants, int N, double* states, double* rates,
+        double* support, bool solveVm, StimulusProtocolPOD stimulus
+    );
+
     void launchTWorldRushLarsenStepKernel
     (
         double* d_STATES,
@@ -232,6 +267,8 @@ Foam::TWorldBatched::TWorldBatched
     stimulusPOD_()
 #ifdef HAS_CUDA
   , useDevice_(false)
+  , useRushLarsenFusion_(dict.lookupOrDefault<Switch>("batchedRushLarsenFusion", false))
+  , profileCudaPhases_(dict.lookupOrDefault<Switch>("batchedCudaDetailedProfiling", false))
 #endif
 {
     ionicModel::setTissueFromDict();
@@ -321,6 +358,7 @@ void Foam::TWorldBatched::prepareIOAccess
 #ifdef HAS_CUDA
     if (useDevice_ && cuda_.deviceDirty)
     {
+        TWorldCudaPhase readback(profileCudaPhases_, "cardiac::ionic.cuda.stateAndSupportReadback");
         cuda_.syncStatesDeviceToHost
         (
             statesSoAData(),
@@ -408,6 +446,7 @@ void Foam::TWorldcompactBatched::solveOnDevice
     scalarField& Im
 )
 {
+    TWorldCudaPhase hostPrepare(profileCudaPhases_, "cardiac::ionic.cuda.hostPrepare");
     const label N = nCells();
     const label nSub = nSubsteps();
     const scalar dtModel = deltaT*timeScaleFactor();
@@ -449,6 +488,8 @@ void Foam::TWorldcompactBatched::solveOnDevice
     markIODirty();
     setIOEvaluationModelTime(tStart);
 
+    hostPrepare.stop();
+    TWorldCudaPhase constantsUpload(profileCudaPhases_, "cardiac::ionic.cuda.allocateAndConstants");
     cuda_.allocate
     (
         static_cast<std::size_t>(N),
@@ -478,6 +519,8 @@ void Foam::TWorldcompactBatched::solveOnDevice
         );
     }
 
+    constantsUpload.stop();
+    TWorldCudaPhase stateUpload(profileCudaPhases_, "cardiac::ionic.cuda.stateUpload");
     if (cuda_.hostDirty)
     {
         cuda_.syncStatesHostToDevice
@@ -499,11 +542,16 @@ void Foam::TWorldcompactBatched::solveOnDevice
         );
     }
 
+    stateUpload.stop();
+    // Submission timing excludes asynchronous kernel execution; use a CUDA trace
+    // for kernel durations. The final blocking download waits for completion.
+    TWorldCudaPhase submit(profileCudaPhases_, "cardiac::ionic.cuda.submit");
     for (label sub = 0; sub < nSub; ++sub)
     {
         const scalar tSub = tStart + scalar(sub)*dtSubstep;
         if (useVmExtrapolant)
         {
+            TWorldCudaPhase predict(profileCudaPhases_, "cardiac::ionic.cuda.voltagePredictSubmit");
             cuda_.applyVmExtrapolant
             (
                 static_cast<double>(tSub),
@@ -514,6 +562,7 @@ void Foam::TWorldcompactBatched::solveOnDevice
         }
         if (useEulerIntegrator())
         {
+            TWorldCudaPhase fused(profileCudaPhases_, "cardiac::ionic.cuda.fusedEulerSubmit");
             launchTWorldFusedEulerKernel
             (
                 tSub, static_cast<double>(dtSubstep),
@@ -523,8 +572,21 @@ void Foam::TWorldcompactBatched::solveOnDevice
                 true, solveVm, stimulusPOD_
             );
         }
+        else if (useRushLarsenFusion_)
+        {
+            TWorldCudaPhase fused(profileCudaPhases_, "cardiac::ionic.cuda.fusedRushLarsenSubmit");
+            launchTWorldFusedRushLarsenKernel
+            (
+                tSub, static_cast<double>(dtSubstep),
+                cuda_.d_constants, cuda_.d_cellConstants,
+                hasHeterogeneousConstants(), static_cast<int>(N),
+                cuda_.d_states, cuda_.d_rates, cuda_.d_support,
+                solveVm, stimulusPOD_
+            );
+        }
         else
         {
+            TWorldCudaPhase rhs(profileCudaPhases_, "cardiac::ionic.cuda.rhsSubmit");
             launchTWorldBatchKernel
             (
                 tSub, cuda_.d_constants, cuda_.d_cellConstants,
@@ -532,6 +594,8 @@ void Foam::TWorldcompactBatched::solveOnDevice
                 cuda_.d_states, cuda_.d_rates, cuda_.d_support,
                 tFlag, solveVm, stimulusPOD_
             );
+            rhs.stop();
+            TWorldCudaPhase advance(profileCudaPhases_, "cardiac::ionic.cuda.rushLarsenStepSubmit");
             launchTWorldRushLarsenStepKernel
             (
                 cuda_.d_states, cuda_.d_rates, cuda_.d_support,
@@ -554,7 +618,8 @@ void Foam::TWorldcompactBatched::solveOnDevice
             static_cast<std::size_t>(N)
         );
     }
-    if (useEulerIntegrator())
+    TWorldCudaPhase finalCurrent(profileCudaPhases_, "cardiac::ionic.cuda.finalCurrentSubmit");
+    if (useEulerIntegrator() || useRushLarsenFusion_)
     {
         launchTWorldFusedEulerKernel
         (
@@ -583,6 +648,9 @@ void Foam::TWorldcompactBatched::solveOnDevice
             static_cast<int>(TWORLD_BATCH_SUPPORT_Iion_cm)
         );
     }
+    finalCurrent.stop();
+    submit.stop();
+    TWorldCudaPhase download(profileCudaPhases_, "cardiac::ionic.cuda.waitAndCurrentDownload");
     cuda_.downloadIm(Im.data(), static_cast<std::size_t>(N));
     cuda_.deviceDirty = true;
     setIOEvaluationModelTime(tStart + dtModel);

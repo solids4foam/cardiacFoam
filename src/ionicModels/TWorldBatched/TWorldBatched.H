@@ -62,6 +62,9 @@ protected:
 
 #ifdef HAS_CUDA
     bool useDevice_;
+    // Keep the separate path as the default until workload-specific validation.
+    bool useRushLarsenFusion_;
+    bool profileCudaPhases_;
     mutable batchedIonicCoreCUDA cuda_;
 #endif
 

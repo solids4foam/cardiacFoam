@@ -36,6 +36,9 @@ void launchTWorldEulerRhsKernel(double, const double*, const double*, bool, int,
 void launchTWorldFusedEulerKernel(double, double, const double*, const double*, bool, int,
     double*, double*, double*, double*, bool, bool, StimulusProtocolPOD);
 void launchTWorldEulerStepKernel(double*, const double*, double, int, int, bool, int);
+void launchTWorldRushLarsenStepKernel(double*, const double*, const double*, double, int, int, bool, int);
+void launchTWorldFusedRushLarsenKernel(double, double, const double*, const double*, bool, int,
+    double*, double*, double*, bool, StimulusProtocolPOD);
 }
 
 namespace
@@ -214,10 +217,41 @@ int main()
                 if(finalIon[cell]!=finalSupport[Foam::TWORLD_BATCH_SUPPORT_Iion_cm*cells+cell])
                     throw std::runtime_error("fused final current parity failed");
             compare(ra,rb); compare(aa,ab);
+            // Compare actual separate/fused execution, including activated states,
+            // partial blocks, heterogeneous constants and the selected ionic step.
+            for (double rlDt : {0.0004, 0.00625})
+            {
+                sa.upload(states); sc.upload(states);
+                for (int step = 0; step < 100; ++step)
+                {
+                    Foam::launchTWorldBatchKernel(step*rlDt, c.data, cc.data, heterogeneous,
+                        cells, sa.data, ra.data, aa.data, 0, solveVm, stimulus);
+                    Foam::launchTWorldRushLarsenStepKernel(sa.data, ra.data, aa.data,
+                        rlDt, cells, NUM_STATES, solveVm, v);
+                    Foam::launchTWorldFusedRushLarsenKernel(step*rlDt, rlDt,
+                        c.data, cc.data, heterogeneous, cells, sc.data, rc.data,
+                        ac.data, solveVm, stimulus);
+                    compare(sa, sc); compare(ra, rc); compare(aa, ac);
+                    if (step == 49)
+                    {
+                        sa.upload(sa.download()); sc.upload(sc.download());
+                    }
+                }
+                Foam::launchTWorldBatchKernel(100*rlDt, c.data, cc.data, heterogeneous,
+                    cells, sa.data, ra.data, aa.data, 0, solveVm, stimulus);
+                Foam::launchTWorldFusedEulerKernel(100*rlDt, 0, c.data, cc.data,
+                    heterogeneous, cells, sc.data, rc.data, ac.data, ion.data,
+                    false, solveVm, stimulus);
+                compare(sa, sc); compare(ra, rc); compare(aa, ac);
+                const auto finalRL = aa.download(), currentRL = ion.download();
+                for (int cell = 0; cell < cells; ++cell)
+                    if (currentRL[cell] != finalRL[Foam::TWORLD_BATCH_SUPPORT_Iion_cm*cells+cell])
+                        throw std::runtime_error("fused Rush-Larsen final current parity failed");
+            }
             std::cout<<"variedStates="<<variedStates<<" heterogeneous="<<heterogeneous<<" solveVm="<<solveVm
                 <<" maxState="<<maxState<<" maxRate="<<maxRate<<" maxCurrent="<<maxCurrent<<" maxScalarState="<<maxScalarState<<'\n';
         }
-        std::cout<<"TWORLD_EULER_RHS_PARITY_PASS\n";
+        std::cout<<"TWORLD_EULER_RHS_PARITY_PASS\nTWORLD_RUSH_LARSEN_FUSION_PARITY_PASS\n";
         return 0;
     }
     catch(const std::exception& error)
