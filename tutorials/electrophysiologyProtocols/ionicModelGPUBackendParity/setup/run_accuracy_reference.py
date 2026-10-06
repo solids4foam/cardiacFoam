@@ -37,7 +37,12 @@ def main():
     p.add_argument('--snapshot-interval', type=float, default=.002)
     p.add_argument('--probe-interval', type=float, default=2e-5)
     p.add_argument('--keep-fields', action='store_true')
+    p.add_argument('--export-existing', action='store_true', help='validate/export a completed solver run without rerunning it')
+    p.add_argument('--backend-evidence-log', type=Path)
     a = p.parse_args()
+    if a.export_existing:
+        recover_export(a.output, a.backend_evidence_log)
+        return
     if a.probe_x_mm is not None and (not all(np.isfinite(x) and 0<x<20 for x in a.probe_x_mm) or sorted(set(a.probe_x_mm))!=a.probe_x_mm):
         p.error('probe positions must be unique, ordered and inside the 20 mm domain')
     adaptive = a.integrator == 'RKF45'
@@ -140,10 +145,16 @@ PROBE_LOCATIONS
         command=['mpirun','--host',f'{host}:{a.ranks}','--bind-to','none','--map-by','slot','-np',str(a.ranks)]+command+['-parallel']
     print('REFERENCE_STARTED',a.model,a.mesh,a.integrator,a.dt,a.ranks,flush=True)
     wall=bench.command(command,case,env,'log.cardiacFoam')
+    (case/'solver-timing.json').write_text(json.dumps({'wall_seconds':wall,'source':'outer subprocess wall timer'})+'\n')
+    export_case(a,allocation,wall,metadata)
+
+
+def export_case(a,allocation,wall,metadata,evidence_log=None):
+    case=a.output
+    shape=metadata['mesh_shape']
+    from update_accuracy_ledger import update
     bench.verify(case,a.backend)
-    if a.backend=='cuda':
-        ranks={int(r) for r in re.findall(r'rank (\d+) using CUDA device', (case/'log.cardiacFoam').read_text())}
-        if ranks!=set(range(a.ranks)):raise RuntimeError('not every MPI rank selected CUDA')
+    backend_evidence=cuda_rank_evidence(case,a.ranks,evidence_log) if a.backend=='cuda' else {'kind':'host_dispatch'}
     records=[json.loads((case/'cpu-binding'/f'rank-{r}.json').read_text()) for r in range(a.ranks)]
     assert all(r['after']==[allocation['os_cpu_ids'][r['rank']]] for r in records)
     cells=int(np.prod(shape));processors=[case] if a.ranks==1 else [case/f'processor{r}' for r in range(a.ranks)]
@@ -183,7 +194,9 @@ PROBE_LOCATIONS
         paths=list((case/'postProcessing/spatialVmProbes').rglob('Vm'))
         if len(paths)!=1 or not np.isfinite(np.loadtxt(paths[0],comments='#',ndmin=2)).all():
             raise RuntimeError('missing or nonfinite interpolated Vm probes')
-    result={'completed':True,'wall_seconds':wall,'cpu_bindings_verified':True,'snapshots':summaries,'reference_status':metadata['reference_status']}
+    result={'completed':True,'wall_seconds':wall,'cpu_bindings_verified':True,'backend_evidence':backend_evidence,'snapshots':summaries,'reference_status':metadata['reference_status']}
+    timing=case/'solver-timing.json'
+    if timing.exists():result['wall_seconds_source']=json.loads(timing.read_text())['source']
     (case/'result.json').write_text(json.dumps(result,indent=2)+'\n')
     if not a.keep_fields:
         from benchmark_execution_pipeline import prune_generated
@@ -194,5 +207,41 @@ PROBE_LOCATIONS
         from compare_spatial_references import update as spatial_update
         spatial_update(case.parent)
     print('REFERENCE_COMPLETE',a.model,a.mesh,a.integrator,a.dt,wall,flush=True)
+
+
+def cuda_rank_evidence(case,ranks,evidence_log=None):
+    # OpenFOAM Info is master-only; other-rank CUDA announcements are suppressed.
+    records=[json.loads((case/'cpu-binding'/f'rank-{r}.json').read_text()) for r in range(ranks)]
+    if ranks==1:return {'kind':'master CUDA announcement and completed run','rank_pids':{'0':records[0]['pid']}}
+    path=Path(evidence_log) if evidence_log else Path(os.environ['CUDA_MPS_LOG_DIRECTORY'])/'monitor.log'
+    expected={r['pid'] for r in records};groups=[];current=set()
+    evidence=path.read_bytes()
+    for line in evidence.decode().splitlines():
+        if line.strip().isdigit():current.add(int(line.strip()))
+        else:
+            if current:groups.append(current)
+            current=set()
+    if current:groups.append(current)
+    if not any(expected<=group for group in groups):raise RuntimeError('MPI solver PIDs not all observed together as MPS GPU clients')
+    (case/'backend-client-evidence.log').write_bytes(evidence)
+    return {'kind':'MPS client PID matched to every rank binding record','monitor':str(path),
+        'monitor_snapshot':'backend-client-evidence.log','monitor_sha256':hashlib.sha256(evidence).hexdigest(),'rank_pids':{str(r['rank']):r['pid'] for r in records},'concurrent_ranks_verified':ranks}
+
+
+def recover_export(case,evidence_log):
+    case=case.resolve()
+    if (case/'result.json').exists():raise FileExistsError('completed export already exists')
+    metadata=json.loads((case/'metadata.json').read_text())
+    for name,digest in metadata['input_sha256'].items():
+        if hashlib.sha256((case/name).read_bytes()).hexdigest()!=digest:raise ValueError('input changed: '+name)
+    if hashlib.sha256(Path(metadata['library']).read_bytes()).hexdigest()!=metadata['library_sha256']:raise ValueError('library changed')
+    timing=case/'solver-timing.json'
+    if not timing.exists():
+        values=re.findall(r'ClockTime = ([0-9.eE+-]+) s', (case/'log.cardiacFoam').read_text())
+        if not values:raise ValueError('missing recovery timing')
+        timing.write_text(json.dumps({'wall_seconds':float(values[-1]),'source':'rounded solver ClockTime; original subprocess timer lost on verification error'})+'\n')
+    a=argparse.Namespace(**metadata);a.output=case
+    export_case(a,metadata['allocation'],json.loads(timing.read_text())['wall_seconds'],metadata,evidence_log)
+    (case/'export-recovery.json').write_text(json.dumps({'recovered_without_solver_rerun':True,'exporter_sha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),'original_source_commit':metadata['source_commit']},indent=2)+'\n')
 
 if __name__=='__main__':main()

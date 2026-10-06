@@ -28,22 +28,29 @@ def strict_parity(host,cuda):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--output',type=Path,required=True);p.add_argument('--ranks',type=int,default=24)
+    p.add_argument('--resume',action='store_true',help='reuse already validated completed case exports')
     a=p.parse_args()
-    if a.output.exists():p.error('fresh output required')
-    a.output.mkdir(parents=True)
+    if a.output.exists() and not a.resume:p.error('fresh output required unless explicitly resuming')
+    a.output.mkdir(parents=True,exist_ok=a.resume)
     configs=[('godunov','rushLarsen',5e-7,1)]+[(scheme,method,2e-5,10) for scheme in ('godunov','sbdf2') for method in ('euler','rushLarsen')]
     rows=[]
     for i,(scheme,method,dt,n) in enumerate(configs):
         cases={}
         for backend in ('host','cuda'):
             case=a.output/f'{i:02d}-{scheme}-{method}-{backend}'
-            with (a.output/f'runner-{i:02d}-{backend}.log').open('w') as log:
-                code=run_case(case,a.ranks,backend,method,scheme,dt,n,end_seconds=.004,log=log)
-            if code:raise RuntimeError(f'parity setup/run failed: {case}')
+            if a.resume and (case/'result.json').exists():
+                metadata=json.loads((case/'metadata.json').read_text())
+                for key,value in {'coupling':scheme,'integrator':method,'backend':backend,'dt':dt,'substeps':n,'ranks':a.ranks,'end':.004}.items():
+                    if metadata[key]!=value:raise ValueError('resume configuration mismatch: '+key)
+            else:
+                with (a.output/f'runner-{i:02d}-{backend}.log').open('w') as log:
+                    code=run_case(case,a.ranks,backend,method,scheme,dt,n,end_seconds=.004,log=log)
+                if code:raise RuntimeError(f'parity setup/run failed: {case}')
             cases[backend]=case
         check=strict_parity(cases['host'],cases['cuda'])
         timings={k:json.loads((v/'result.json').read_text())['wall_seconds'] for k,v in cases.items()}
-        rows.append({'scheme':scheme,'method':method,'dt':dt,'substeps':n,'timings':timings,**check})
+        timing_sources={k:json.loads((v/'result.json').read_text()).get('wall_seconds_source','outer subprocess wall timer') for k,v in cases.items()}
+        rows.append({'scheme':scheme,'method':method,'dt':dt,'substeps':n,'timings':timings,'timing_sources':timing_sources,**check})
         data={'ranks':a.ranks,'physical_gpus':1,'end_seconds':.004,'rows':rows,'all_passed':len(rows)==len(configs) and all(r['passed'] for r in rows),
             'scope':'Upstroke/stimulus-switching CPU/GPU parity, not a repeated kernel-performance campaign.'}
         if data['all_passed']:

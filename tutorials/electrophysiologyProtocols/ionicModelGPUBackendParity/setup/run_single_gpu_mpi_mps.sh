@@ -59,7 +59,11 @@ cleanup()
         printf 'quit\n' | nvidia-cuda-mps-control > "$CUDA_MPS_LOG_DIRECTORY/shutdown.log" 2>&1 || true
     fi
     if [[ -d $output_dir ]]; then
-        cp -a "$CUDA_MPS_LOG_DIRECTORY" "$output_dir/mps-runtime"
+        mps_archive="$output_dir/mps-runtime"
+        if [[ -e $mps_archive ]]; then
+            mps_archive="$output_dir/mps-runtime-${SLURM_JOB_ID:-resumed}"
+        fi
+        cp -a "$CUDA_MPS_LOG_DIRECTORY" "$mps_archive"
     fi
     rm -rf -- "$mps_runtime_dir"
 }
