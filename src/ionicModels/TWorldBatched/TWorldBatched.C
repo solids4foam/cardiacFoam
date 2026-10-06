@@ -23,7 +23,10 @@ License
 #include "batchedRushLarsenEntry.H"
 #include <array>
 #include <memory>
-#ifdef OPENFOAM_COM
+// Direct isolated wmake builds identify OpenCFD releases by OPENFOAM=YYMM
+// even when the top-level build has not supplied OPENFOAM_COM.
+#if defined(OPENFOAM_COM) || (defined(OPENFOAM) && OPENFOAM >= 1706)
+#define CARDIAC_TWORLD_PHASE_PROFILING
 #include "profilingTrigger.H"
 #endif
 
@@ -60,13 +63,13 @@ namespace
     // Blocking copies include outstanding device work and MPI/MPS contention.
     class TWorldCudaPhase
     {
-#ifdef OPENFOAM_COM
+#ifdef CARDIAC_TWORLD_PHASE_PROFILING
         std::unique_ptr<Foam::profilingTrigger> trigger_;
 #endif
     public:
         TWorldCudaPhase(bool enabled, const char* name)
         {
-#ifdef OPENFOAM_COM
+#ifdef CARDIAC_TWORLD_PHASE_PROFILING
             if (enabled) trigger_.reset(new Foam::profilingTrigger(name));
 #else
             (void)enabled; (void)name;
@@ -74,7 +77,7 @@ namespace
         }
         void stop()
         {
-#ifdef OPENFOAM_COM
+#ifdef CARDIAC_TWORLD_PHASE_PROFILING
             trigger_.reset();
 #endif
         }
