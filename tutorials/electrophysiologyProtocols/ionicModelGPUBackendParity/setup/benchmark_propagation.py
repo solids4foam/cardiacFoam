@@ -157,8 +157,10 @@ def main():
     p.add_argument('--output',type=Path,required=True)
     p.add_argument('--stage',choices=('scout','reference','cpu','gpu','gpu-fast','cpu-selected'),required=True)
     p.add_argument('--reference-backend',choices=('host','cuda','auto'),default='host')
+    p.add_argument('--allow-pending-reference',action='store_true',help='CPU RKF45 may compute against completed h1 while final reference validation runs')
     p.add_argument('--ranks',type=int,default=48)
     a=p.parse_args();root=a.output.parent
+    if a.allow_pending_reference and a.stage!='cpu':p.error('pending-reference execution is limited to CPU RKF45')
     if a.output.exists():p.error('fresh output required')
     if a.stage in ('scout','reference'):
         shape,dt=((350,150,1),5e-7) if a.stage=='scout' else REFERENCE_CASES[a.output.name]
@@ -170,7 +172,8 @@ def main():
         if a.stage=='reference':summarize(root)
         compress(a.output);return
     a.output.mkdir(parents=True);reference=root/'h1';convergence=summarize(root)
-    if not convergence['reference_converged_for_activation_and_cv']:
+    if a.allow_pending_reference and not (reference/'result.json').exists():raise RuntimeError('completed medium reference required')
+    if not convergence['reference_converged_for_activation_and_cv'] and not a.allow_pending_reference:
         (a.output/'REFERENCE_NOT_CONVERGED.md').write_text('Reference does not yet pass the activation/CV spatial-plus-temporal 2% criterion. Candidate runs were not launched; review propagation-convergence.json.\n')
         raise RuntimeError('activation/CV reference needs refinement before screening')
     backend='cuda' if a.stage in ('gpu','gpu-fast') else 'host'
@@ -190,7 +193,7 @@ def main():
             key=(r['coupling'],r['integrator'])
             if key not in selected or r['wall_seconds']<selected[key]['wall_seconds']:selected[key]=r
         configs=[(r['coupling'],r['integrator'],r['dt_seconds'],r['substeps']) for r in selected.values()]
-    (a.output/'manifest.json').write_text(json.dumps({'ranks':a.ranks,'configs':configs,'physical_gpus':int(backend=='cuda'),'reference':str(reference),'end_seconds':END,'probe_x_mm':X_MM.tolist()},indent=2)+'\n')
+    (a.output/'manifest.json').write_text(json.dumps({'ranks':a.ranks,'configs':configs,'physical_gpus':int(backend=='cuda'),'reference':str(reference),'end_seconds':END,'probe_x_mm':X_MM.tolist(),'reference_acceptance_pending_at_start':not convergence['reference_converged_for_activation_and_cv']},indent=2)+'\n')
     records=[]
     for i,(scheme,method,dt,n) in enumerate(configs):
         case=a.output/f'{i:02d}-{scheme}-{method}-dt{dt:g}-n{n}'
@@ -201,6 +204,7 @@ def main():
         if code:records[-1].update(status='failed',returncode=code,reason=(a.output/f'runner-{i:02d}.log').read_text()[-2500:])
         else:
             try:
+                convergence=summarize(root)
                 row=characterize(case,reference=reference,allow_common_probe_times=True);m=metrics(case);change=differences(m,metrics(reference))
                 row.update(propagation=m,propagation_errors=change,
                     reference_converged_for_activation_and_cv=convergence['reference_converged_for_activation_and_cv'],
