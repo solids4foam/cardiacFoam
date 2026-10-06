@@ -530,3 +530,26 @@ Missing afterward:repeatshortlistedtimings and selected48/96MPI scaling
 (currentlynotqueued);then resumecoreGPU profiling/development withnumerical
 settingsfixed,old/newimplementationtimingsandparity. No furthernear-source
 spatialstudy or replacementreference run is required forcurrent scope.
+
+# Completed accuracy sweeps — 2026-10-06
+
+All current jobs completed; no running or pending jobs. Ionic-controls12/12, high-outer14new+2reused, coarse-ionic30new+6reused, CPU RKF45 boundary5/5.
+
+Numerical failures: 25 unique configurations, 25 with nonfinite log evidence. Preserve failed cases; no zero-error or successful-runtime claim.
+
+Fastest measured accepted settings against h2-halfdt (210,000 cells,0.25µs). Candidate mesh52,500 cells,TWorld,55ms,24MPI; GPU one physical device. These are single measurements; code unchanged.
+
+| Backend/coupling/method | Outer dt µs | Substeps | Ionic dt µs | Wall s | Max AT ms | Max AT % | CV % |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| cuda/godunov/euler | 50 | 13 | 3.846153846153846 | 45.25 | 0.3593 | 1.443 | 1.665 |
+| cuda/godunov/rushLarsen | 25 | 4 | 6.249999999999999 | 41.75 | 0.0209 | 0.324 | 0.211 |
+| cuda/sbdf2/euler | 10 | 5 | 2.0000000000000004 | 156.88 | 0.3130 | 1.539 | 1.133 |
+| cuda/sbdf2/rushLarsen | 10 | 5 | 2.0000000000000004 | 162.67 | 0.3934 | 1.843 | 1.454 |
+| host/godunov/RKF45 | 100 | adaptive | adaptive | 207.23 | 0.3380 | 1.358 | 1.689 |
+| host/sbdf2/RKF45 | 10 | adaptive | adaptive | 405.24 | 0.3146 | 1.541 | 1.141 |
+
+Godunov200µs appeared accepted under the historical same-mesh h1 gate but fails the finest-reference activation gate (Euler2.345%,RL2.543%). Retain separate error definitions. At500/1000µs,RL finishes with large errors whileEuler fails; SBDF2 deteriorates or fails.
+
+Coarserionic steps can cut cost substantially: Godunov/RL25µs with7→4substeps reduces58.29→41.75s, retaining finest-reference activation0.324% andCV0.211%. 8–10µs ionic steps cause many NaN failures; do not infer a universal safe limit.
+
+Still required for final speedup claims: matching CPU timings/long parity for the new winners, repeated timings, selected48/96MPI tests. Then core GPU profiling with fixed numerical settings. No new run launched in this check.

@@ -16,12 +16,13 @@ activationprobes5.05–18.05mm pluscentralfit/segmentCV retain2%. Rawnear2.05/
 <1% pass. Halfstep10236completed;primarychanges~0.011% pass. Reference accepted,
 no furthernear-source spatialconvergence work. No newphysics/kernels.
 
-Initial screens, GPU outer-step boundaries and selected CPU timings completed.
-CPU RKF45 boundary10280 is running at24MPI. New GPU ionic-control accuracy
-job10282 submitted at24MPI/oneGPU: Godunov40/50µs andSBDF240µs, Euler/RL,
-ionic-step ceilings1/4µs,12cases,immutable snapshotf14f927b. Reuse completed
-2µs controls; output ionic-controls. Godunov accepted40µsEuler/50µsRL;
-SBDF2 accepted25µs but40µs rejected forboth. See currentstatus forresults.
+All authorized accuracy sweeps completed; no running/pendingjobs atlatestcheck.
+Updated finest-reference comparisons: studyroot/finest-reference-comparison.json;
+summary ACCURACY_SWEEP_COMPLETED.md. Fastest accepted measuredGPU case:
+Godunov/RL25µs,4substeps(6.25µs ionic),41.75s. Euler50µs,13substeps,45.25s.
+25nonfinite configurations retained. MatchCPU timings/longparity fornewwinners,
+repeat/scale selected48/96MPI,then coreprofiling. Referenceh2-halfdt210k0.25µs;
+historicalh1gates remain separately documented. No replacementreference run.
 
 Takeaccuracy/runtime/maxdt results,then returnGPUdevelopment:profileupload/
 submission/synchronization/download andhostpreparation at highMPI using the
