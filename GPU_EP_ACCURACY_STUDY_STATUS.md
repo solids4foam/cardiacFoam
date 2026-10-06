@@ -193,3 +193,27 @@ outer/ionic0.5µs,55ms. Pending10235finegrid,10236halveddt,then GPU10237,
 CPU RKF10238 and selectedCPUtiming10239. The55ms horizon is adequate for
 coarse-grid activation;verify required events on later grids/configurations.
 Do not declare joint2% convergence before spatial and time comparisons finish.
+
+## Fastest measured pilot candidates — 2026-10-06
+
+Same52,500-cell10msGodunov problem, oneCPUrank plusoneGPU, relative saved-field
+activation differences among cells activated in both runs:
+
+| Method | Outer dt | Substeps | Wall(s) | Max activation difference(%) |
+|---|---|---:|---:|---:|
+| Euler |20µs|5|35.114|1.496|
+| Rush–Larsen |20µs|5|36.524|0.867|
+| Euler |20µs|10|41.696|1.176|
+| Rush–Larsen |20µs|10|43.216|0.866|
+
+Euler20µs/n5 is the fastest completed activation-only pilot candidate. RL/n5
+costs~4%more with substantially more activation margin. None is yet accepted
+for55msCV/all-probe accuracy. Missing activation-mask differences remain
+separate;35%of the fine-reference cells activated within10ms.
+
+Added only two targeted55msGodunov candidates(Euler/RL20µs,n5) asGPU supplement
+job10241 inmain after10237, using frozen de98b768. This avoids overlooking the
+fastest pilot settings while the main12-case matrix fixes ionicdt2µs.
+CPU-selected10239 now depends on10241. The supplement merges its records into
+finished mainGPUresults before CPUselection,so a winning n5 configuration
+receives matchedCPU timing/longparity. No other simulation is repeated.

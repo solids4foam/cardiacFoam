@@ -120,3 +120,9 @@ Preserve activation/CV errors, incomplete/failed propagation, normalized Vm and
 state diagnostics, total/phase cost, source/input/library hashes, bindings and
 compact exports. Compress finished logs and prune generated fields afterward.
 Single-run screening does not replace paired repetitions for paper speedups.
+
+Targeted supplement from pilot evidence:GPU job10241 adds onlyEuler/RL
+Godunov20µs/n5 after the main12cases. Their10ms walltimes35.114/36.524s and
+activation differences1.496%/0.867% are promising, but55msCV remains untested.
+Append both records before selectedCPUtiming10239;its dependency now points
+to10241. This is an accuracy-frontier refinement,not newkernel calibration.

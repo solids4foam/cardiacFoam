@@ -135,3 +135,9 @@ Coverage verified 2026-10-06 10:32 UTC: at 10 ms, fine Euler reference activates
 initial-propagation measurements and do not certify full-slab CV/activation.
 Keep the 55 ms outside-source protocol and require actual complete events.
 Parity10240 still pending priority; no study simulation running at this check.
+
+Candidate update:fastest10ms activation-onlyGPUsetting isEuler20µs/n5,
+35.114s,1.496%relativeATdifference;RL20µs/n5=36.524s,0.867%. CV/full55ms
+acceptance pending. AddedtwoGodunov n5 supplements in10241 after mainGPU10237,
+frozen de98b768. CPUselected10239 now waits10241 and includes appendedrecords.
+Do not claim fastest accepted55ms configuration until reference/CVgates pass.
