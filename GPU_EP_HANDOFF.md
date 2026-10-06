@@ -26,17 +26,19 @@ Takeaccuracy/runtime/maxdt results,then returnGPUdevelopment:profileupload/
 submission/synchronization/download andhostpreparation at highMPI using the
 selected numericaloperatingpoint. [Currentstatus](GPU_EP_ACCURACY_STUDY_STATUS.md).
 
-## The two current objectives
+## Two separate studies
 
-- Quantify CPU/GPU acceleration with the same numerical settings and explicit
-  resources, using parity and the already optimized implementation.
-- Quantify accuracy versus runtime when changing dt/integration controls,
-  maintaining the 2% activation/CV target and tracking propagation over the
-  common physical duration. CPU RKF45 remains a separate-method comparison.
+1. **Accuracy:** freeze the implementation; vary numerical settings and measure
+   activation/CV error, stability and runtime. Current screens and timestep
+   searches belong here. CPU RKF45 is an independent numerical-method comparison.
+2. **Core updates:** freeze numerical settings; profile and improve GPU execution,
+   then compare old/new GPU code and matched CPU/GPU timings with parity. Treat
+   MPI scaling as an explicit resource experiment, including selected 48/96 ranks.
 
-Keep implementation speedup separate from speed gained by reducing the number
-of solver steps. Accuracy is tested once across parity-equivalent backends;
-performance still needs backend timings at the relevant operating points.
+Keep separate tables and conclusions. The accuracy study supplies an accepted
+workload for core development; reducing solver steps is an accuracy/runtime gain.
+Preserve the frozen accuracy build/results while changing core code. Detailed
+comparison rules: [study plan](GPU_EP_MATCHED_ACCURACY_PLAN.md).
 
 ## Completed GPU work: reuse it
 
@@ -66,7 +68,7 @@ optimization is being claimed by the current dt/integrator experiments.
 
 Find the fastest configuration of this optimized solver that keeps **activation
 and CV within 2%** of a spatially/time-characterized reference. Vary outer dt,
-ionic dt/substeps and adaptive CPU tolerances. Compare Godunov and SBDF2, CPU
+ionic dt/substeps, with declared fixed CPU RKF45 tolerances. Compare Godunov and SBDF2, CPU
 RKF45 and batched CPU/GPU Euler/RL. The new information is the accuracy/stability
 limit and cost at that limit, not another fixed-work GPU/MPI benchmark.
 

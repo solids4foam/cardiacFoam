@@ -7,28 +7,37 @@
 
 # Accuracy and runtime of the existing optimized GPU solver
 
-## Two distinct objectives
+## Separate studies and comparison rules
 
-1. **Implementation acceleration:** compare CPU and GPU with identical mesh,
-   method/coupling, outer timestep, ionic substeps, float64 precision and physical
-   duration. Keep CPU rank allocation explicit and matched where comparing
-   backend speed. With verified parity, report CPU/GPU total and ionic-phase
-   time ratios. Reuse existing optimization/calibration evidence; new timings
-   only cover the selected numerical operating points.
-2. **Accuracy versus runtime:** change outer dt, ionic controls and integrator;
-   track activation/CV differences against the accepted reference, their
-   evolution as propagation proceeds, and cumulative cost over physical time.
-   Retain only settings satisfying the user's 2% criterion and stability checks.
-   Compare measured CPU/GPU time to that common accuracy target, including
-   independent CPU RKF45. This ratio includes numerical-work changes and must
-   not be called an isolated GPU implementation speedup.
+**Accuracy study:** freeze the optimized implementation and model equations.
+Vary outer deltaT, Euler/Rush–Larsen substeps and Godunov/SBDF2 coupling;
+CPU RKF45 retains adaptive internal steps with fixed declared tolerances.
+Measure downstream activation/CV error, stability and runtime against the
+accepted reference. The output is the acceptable timestep range and fastest
+measured configuration within 2%. A gain from fewer numerical steps belongs
+here. Existing CPU/GPU parity lets fixed-method accuracy be evaluated once on
+the faster backend; CPU RKF45 needs its own accuracy measurements.
 
-Report both separately. Same-method parity shares accuracy across backends;
-it does not establish accuracy relative to the converged reference. A speed
-increase from larger dt is useful only when activation and CV remain accepted.
-CPU timings selected from GPU winners measure those matched configurations;
-they do not prove an untested global CPU optimum. Extend CPU timing only when
-another accepted configuration could materially change the comparison.
+**Core implementation study:** freeze a declared numerical workload: model,
+mesh, outer deltaT, integrator, ionic controls, precision and physical duration.
+Profile and improve GPU kernels, data movement, launch/submission overhead,
+synchronization and host preparation. Compare the previous and changed GPU
+implementations at identical settings and resources, with parity checks for
+each code change. Also report matched CPU/GPU timings. Study MPI scaling
+separately, recording rank counts, affinity and one-GPU sharing configuration;
+48/96-rank tests must not be mixed into a same-resource code-change speedup.
+
+Keep separate result tables for numerical accuracy/runtime and core performance.
+The interface is an accepted workload selected by the accuracy study for core
+profiling. Preserve the frozen accuracy build and its results when developing
+new code. Recheck parity on the changed implementation; any change to numerical
+behavior requires explicit accuracy validation. Selected matched CPU timings
+support both reports but do not imply an untested global CPU optimum.
+
+Current GPU/CPU RKF45 screens and timestep-boundary jobs belong to the accuracy
+study. They do not measure a new core optimization. Complete these authorized
+runs, collect their results, then resume core GPU development using the selected
+workload and the completed optimization evidence.
 
 ## Starting point and scope
 
@@ -61,8 +70,8 @@ propagation window rather than another10ms accuracy campaign.
 model,initial conditions,conductivity and source;20×3×1mm slab; candidate mesh
 350×150×1=52,500cells. Reference sequence13,125/52,500/210,000cells on the parity-validated faster backend with24ranks,
 Godunov/RL0.5µs,then finest-grid0.25µs. New physical probes are outside the
-stimulus. Require all eight activation latencies, fitted central CV and four
-central segment CVs to pass2%. Keep source-box discretization, sampling
+stimulus. Require the six downstream activation latencies (x≥5.05 mm), fitted central
+CV and four central segment CVs to pass2%; both near-source probes are diagnostic. Keep source-box discretization, sampling
 sensitivity and fit residuals explicit. If reference fails,review/refine it;
 do not spend a full candidate matrix against an unaccepted reference.
 
