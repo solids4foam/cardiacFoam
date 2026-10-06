@@ -39,13 +39,17 @@ def main():
     configs = list(configurations(
         [v * 1e-6 for v in args.outer_dt_us] if args.outer_dt_us else None,
         [v * 1e-6 for v in args.ionic_step_us]))
-    prior = root / 'gpu' / 'work-precision.json'
-    existing = json.loads(prior.read_text())['records'] if prior.exists() else []
+    existing = []
+    for stage in ('gpu', 'ionic-controls', 'high-outer'):
+        prior = root / stage / 'work-precision.json'
+        if prior.exists():
+            existing.extend(json.loads(prior.read_text())['records'])
     reused = []
     pending = []
     for scheme, method, dt, n in configs:
         matches = [r for r in existing if r.get('coupling') == scheme
                    and r.get('integrator') == method and r.get('substeps') == n
+                   and r.get('backend') == 'cuda' and r.get('ranks') == args.ranks
                    and abs(r.get('dt_seconds', 0) - dt) < 1e-14
                    and r.get('finite_saved_outputs_and_completed')]
         if matches:
