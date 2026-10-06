@@ -137,3 +137,26 @@ Separate output directory: ionic-controls. No concurrent writer to old GPU repor
 This is accuracy study work. Compare error and cost at fixed outer dt to isolate
 ionic-control effects. Core implementation development remains a separate study
 with frozen numerical settings and old/new code parity.
+
+## User-requested continuation beyond rejection — 2026-10-06
+
+Continue outer dt even after crossing 2% to characterize error/stability curves.
+GPU job 10283 queued after ionic-control job 10282, at 24 MPI / one GPU, immutable
+snapshot 2d7b74b9. Godunov/SBDF2 × Euler/Rush–Larsen at outer 100/200/500/1000 µs,
+with ionic dt fixed at 2 µs (50/100/250/500 substeps). Reuse the two completed
+Godunov 100 µs cases: 14 new cases. Separate high-outer output. Accuracy rejections
+and nonfinite numerical failures are recorded without stopping later configurations;
+unclassified infrastructure failures stop the job for investigation.
+CPU RKF45 job 10280 retains its existing boundary protocol; GPU high-outer
+extension is independent. The core implementation/binaries remain frozen.
+
+Activation errors now exported per probe to activation-errors.csv in the study
+root: reference/candidate times in ms, signed error in ms and absolute relative
+error. x≥5.05 mm is primary; near-source points remain diagnostic. This export
+covers completed main/supplement/boundary GPU records at this check.
+
+At outer40 µs, approximately2 µs ionic step: Godunov Euler max downstream AT
+error0.4578 ms (1.821%), RL0.3778 ms (1.503%); SBDF2 Euler0.8432 ms (3.355%),
+RL0.9167 ms (3.647%). At100 µs Godunov Euler0.6521 ms (2.595%), RL0.5776 ms
+(2.298%). Relative and absolute maxima are computed separately over primary
+probes. Report CV/segment gates independently; AT alone does not define acceptance.
