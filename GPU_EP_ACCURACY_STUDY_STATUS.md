@@ -1,6 +1,6 @@
 # Current accuracy-study status
 
-Checked **2026-10-06 11:49:49 IST (10:49:49 UTC)**. Latest progress section supersedes prior snapshots.
+Checked **2026-10-06 12:35:07 IST (11:35:07 UTC)**. Latest progress section supersedes previous snapshots.
 
 The GPU implementation is already optimized and characterized. Reuse
 [the completed-work index](GPU_EP_HANDOFF.md); the current study measures
@@ -241,3 +241,22 @@ Referenceprogress at submission:medium10234finished;fine10235running;
 halfstep10236pending. No full55ms boundary/winner is known yet. Earlier35s
 pilot is not the protocol's final answer. Report both largesttestedaccepted dt
 and lowestmeasuredruntime among allaccepted settings.
+
+## Progress — 2026-10-06 11:35 UTC
+
+Medium10234 completed55ms in861.146s;centralCV0.699229m/s. Coarse→medium
+maximumactivationchange3.1840% andCVchange3.1799% fail2%.
+Fine10235 is RUNNING on210,000cells;its log reached~37.7ms physicaltime after
+~34min wall. All eight required liveprobeevents are available; provisional
+centralCV0.705225m/s. Medium→fine CVchange~0.8502% passes, while earliest
+outside-source2.05mm activationchange~2.223% provisionally exceeds2%.
+Do not ignore thatprobe or declarejointreferenceacceptance fromCV alone.
+The existing cell-centre source-box discretization is a possible contributor,
+not a proven complete explanation. Preservecriteria and reviewfinalexports
+before choosing further spatial/source-consistency work.
+
+Pending10236halfstep,10237GPUinitialscreen,10238CPU-RKFscreen,10241fastpilot
+supplement,10242GPUdtboundary,10243RKFboundary,10244selectedCPUtimings.
+No55ms fastestacceptedconfiguration or maximumdt is known. Ifjointreference
+fails,thecandidate runners correctlyrefuse to start;do not blindlyrequeue.
+[Livefine snapshot](/home/simao/cardiacFoam-runs/electrophysiology-activation-cv-20261005/live-fine-progress-20261006-1135UTC.json).

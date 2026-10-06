@@ -8,19 +8,20 @@ Checkout `/home/simao/cardiacFoam-gpu-characterization`, branch
 `GPU-electrophysiology-characterization`. Do not modify the normal install or
 `/home/simao/cardiacFoam`. Electromechanics/active tension are outside this work.
 
-## Resume checkpoint — 2026-10-06 11:49:49 IST
+## Resume checkpoint — 2026-10-06 12:35:07 IST
 
-Parity10240:allfivepairs passed,CUDAselected. Coarse55ms reference10233 done:
-13,125/13,125cellsactivated(latest29.380ms),farprobe18.05mm at25.935ms,
-fittedCV0.676995m/s,wall402.474s. Coarsevalueonly; no2%CVconvergenceclaim yet.
-Running10234:52,500-cellCUDAreference atRL0.5µs,24ranks,55ms. Pendingfine10235,
-halfdt10236,thenGPUaccuracy10237/CPURKF10238/selectedCPUtiming10239.
+Running10235:210k-cell55ms CUDA reference. Medium10234 done861.146s,
+CV0.699229m/s;coarse→mediumactivation/CVchanges~3.18% fail2%.
+Fine liveprobes allactivated by37.7ms;provisionalCV0.705225,medium→fineCV
+change0.85%,but2.05mmnear-sourceactivationchange2.22% provisionallyfails.
+Do not changecriteria/probes toforcea pass. Finalexport andhalfstep10236
+stillpending;candidate2%gate mustremainstrict. Reviewsource-box consistency
+if thisfailure remains;cell-centre forcing changes withmesh andmaycontribute.
 
-Nextcheck:h1-retry-aeddf61f.log andpropagation-convergence.json,then fine/halfdt.
-Allfiveparitychecksarecomplete;do not rerun them. Keepfrozensource unchanged.
-[Currentstatus](GPU_EP_ACCURACY_STUDY_STATUS.md) tracks measured versuspending.
-SerialCPU/GPU10ms controls alreadypassed,ratiosEuler8.5966×/RL8.4570×.
-Usemainfor12h jobs,devfor30min/24rank checks;oldlongsubmission delayed work.
+QueuedGPU/RKF screens10237/10238,fastsupplement10241,dt-boundary10242/10243,
+selectedCPUtimings10244. Allfiveparitycheckscomplete;do not rerunoldGPUwork.
+Nextread h2-retry-aeddf61f.log andpropagation-convergence.json;distinguish
+livepartialmetrics fromcompleted55ms exports. [Status](GPU_EP_ACCURACY_STUDY_STATUS.md).
 
 ## The two current objectives
 
