@@ -17,6 +17,7 @@ from compare_spatial_references import events
 from convergence_metrics import activation_change_percent
 
 X_MM=np.array([2.05,3.05,5.05,8.05,10.05,13.05,16.05,18.05])
+REQUIRED_ACTIVATION=np.flatnonzero(X_MM>=5.05)
 END=.055
 REFERENCE_CASES={'h0':((175,75,1),5e-7),'h1':((350,150,1),5e-7),
     'h2':((700,300,1),5e-7),'h2-halfdt':((700,300,1),2.5e-7)}
@@ -36,8 +37,9 @@ def quantities(activation):
             fit=float(1/slope);residual=float(np.sqrt(np.mean((t-(slope*x+intercept))**2)))
     return {'activation_seconds':activation,'segment_cv_m_per_s':segments,
         'bulk_fit_cv_m_per_s':fit,'bulk_fit_time_rms_seconds':residual,
-        'required_events_complete':all(x is not None for x in activation),
-        'monotone_propagation':all(x is not None for x in segments)}
+        'required_events_complete':all(activation[i] is not None for i in REQUIRED_ACTIVATION),
+        'all_diagnostic_events_complete':all(x is not None for x in activation),
+        'monotone_propagation':all(x is not None for x in segments[2:])}
 
 
 def metrics(case):
@@ -64,7 +66,7 @@ def differences(a,b):
 
 
 def passes(change):
-    required=change['activation_percent']+[change['bulk_cv_percent']]+change['segment_cv_percent'][2:6]
+    required=[change['activation_percent'][i] for i in REQUIRED_ACTIVATION]+[change['bulk_cv_percent']]+change['segment_cv_percent'][2:6]
     return all(x is not None and x<=2 for x in required)
 
 
@@ -103,21 +105,24 @@ def summarize(root):
         accepted=len(checks)==3 and checks[1]['passes_2_percent'] and checks[2]['passes_2_percent'] and all(r.get('monotone_propagation') for r in rows[1:])
         data={'end_seconds':END,'probe_x_mm':X_MM.tolist(),'cases':rows,'checks':checks,
             'reference_converged_for_activation_and_cv':accepted,'acceptance_percent':2,
+            'required_activation_probe_x_mm':X_MM[REQUIRED_ACTIVATION].tolist(),
+            'diagnostic_only_probe_x_mm':X_MM[:2].tolist(),
+            'acceptance_scope':'User excludes near-stimulus spatial convergence; 2% applies to downstream activation from5.05mm and centralCV. Near-source results retained.',
             'required_cv':'Linear fit t(x) at 5.05–16.05 mm and all four segments in that interval. Apparent axial CV; near-stimulus/end segments diagnostic.'}
         (root/'propagation-convergence.json').write_text(json.dumps(data,indent=2)+'\n')
         lines=['# Activation and conduction-velocity convergence','',
             '55 ms; TWorld; fixed physical interpolated probes outside the stimulus.',
             'Godunov/Rush–Larsen reference, dt 0.5 µs; finest-grid halving to 0.25 µs.',
-            'Accept ≤2% change in activation at all eight probes, bulk fitted CV and four central segment CVs.', '',
+            'Accept ≤2% downstream activation (5.05–18.05 mm), bulk fitted CV and four central segment CVs. Near-source probes diagnostic only, per user.', '',
             '| Case | State | Wall (s) | Bulk CV (m/s) | Activation times (ms) |','|---|---|---:|---:|---|']
         for r in rows:
             wall=f"{r['wall_seconds']:.3f}" if 'wall_seconds' in r else '—'
             cv=f"{r['bulk_fit_cv_m_per_s']:.6g}" if r.get('bulk_fit_cv_m_per_s') is not None else 'unavailable'
             times=', '.join(f'{x*1000:.6g}' if x is not None else 'unavailable' for x in r.get('activation_seconds',[])) or 'pending'
             lines.append(f"| {r['case']} | {r['status']} | {wall} | {cv} | {times} |")
-        lines+=['','| Check | Maximum activation change (%) | Bulk CV change (%) | Pass |','|---|---:|---:|---|']
+        lines+=['','| Check | Maximum downstream activation change (%) | Bulk CV change (%) | Pass |','|---|---:|---:|---|']
         for r in checks:
-            at=max((x for x in r['activation_percent'] if x is not None),default=None)
+            at=max((r['activation_percent'][i] for i in REQUIRED_ACTIVATION if r['activation_percent'][i] is not None),default=None)
             lines.append(f"| {r['a']} → {r['b']} | {at} | {r['bulk_cv_percent']} | {r['passes_2_percent']} |")
         lines+=['',f'Joint reference accepted: **{accepted}**.',
             'Missing events never count as zero error. JSON includes segment CV, fit residuals and 20/40/80 µs sampling sensitivity.',
@@ -213,10 +218,10 @@ def main():
         write_report(a.output,records,reference=reference,end_seconds=END)
         compress(case)
         lines=['# Activation/CV work-precision results','', '55 ms; reference convergence status in propagation-convergence.json.', '',
-            '| Case | Wall (s) | Bulk CV (m/s) | Max activation error (%) | Bulk CV error (%) | Accepted |','|---|---:|---:|---:|---:|---|']
+            '| Case | Wall (s) | Bulk CV (m/s) | Max downstream activation error (%) | Bulk CV error (%) | Accepted |','|---|---:|---:|---:|---:|---|']
         for r in records:
             if 'propagation' not in r:lines.append(f"| {Path(r['case']).name} | — | — | — | — | {r.get('status')} |");continue
-            at=max((x for x in r['propagation_errors']['activation_percent'] if x is not None),default=None)
+            at=max((r['propagation_errors']['activation_percent'][i] for i in REQUIRED_ACTIVATION if r['propagation_errors']['activation_percent'][i] is not None),default=None)
             lines.append(f"| {Path(r['case']).name} | {r['wall_seconds']:.3f} | {r['propagation']['bulk_fit_cv_m_per_s']} | {at} | {r['propagation_errors']['bulk_cv_percent']} | {r['accepted_activation_cv_2_percent']} |")
         (a.output/'ACTIVATION_CV_RESULTS.md').write_text('\n'.join(lines)+'\n')
         print('PROPAGATION_CANDIDATE',case.name,records[-1].get('status','completed'),flush=True)

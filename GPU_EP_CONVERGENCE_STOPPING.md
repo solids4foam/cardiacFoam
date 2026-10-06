@@ -1,3 +1,10 @@
+> Scope update requested by the user: near-stimulus spatial convergence is
+> diagnostic only. The 2% acceptance gate applies to downstream activation at
+> 5.05–18.05 mm and fitted/central-segment CV. Keep both near-source probes and
+> their measured discrepancies in the data, but do not block this study on them.
+> Finish the existing half-step record, collect accuracy/runtime results, then
+> return to GPU implementation development; no further near-source refinement.
+
 # Bounded temporal/spatial convergence and SBDF2 checks
 
 The core study remains TWorld (93 states), 350×150×1 = 52,500 cells,

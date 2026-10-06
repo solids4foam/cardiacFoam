@@ -157,3 +157,10 @@ Snapshot730b1b89 supportslarger nativeprobeintervals/common-time diagnostics.
 Do not capthe study at20µs orcallthe35s pilot a finalwinner. Mainladder
 40/100/200/500/1000untilfirstrejection,thenintermediatebracketcheck;reuseold
 points. Referencefine10235running andhalfstep10236waiting at this check.
+
+User explicitly excludes near-stimulus spatial convergence. Near-source probes
+2.05/3.05mm are diagnostic; primary activation5.05–18.05mm and centralCV retain
+2%gate. Medium→fine primaryactivation1.269%,CV0.850%;halftime live~0.011%.
+Updatecandidate policy snapshot,keep near-source2.223% rawvalue,finish current
+halfstep once,then numericalruntime/dt results and returnGPU development.
+No extra spatial/source-control cases;do not resurrectnear-source gate.
