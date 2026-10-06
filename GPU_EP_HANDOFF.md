@@ -15,6 +15,16 @@ for the converged reference, complete95-rowtable, SBDF2 interpretation, fusion
 status, oldrankstudies versuscurrent24-rankaccuracyresults andremainingwork.
 This is the standalone report of the 2026-10-06 conclusions.
 
+## Latest quick rank check: Bueno–Orovio
+
+[Bueno rank-scaling repeat](BUENO_GPU_MPI_SCALING_CHECK.md) completed36cases,
+three retained untracedpairs. TypicalGPUionic time24→48 stays~0.163→0.166s;
+CPUdiffusion doesnotimprove beyond24evenCPU-only. FusedGPU elapsed0.764→0.830s;
+CPU elapsed0.879→0.727s, per200updates. CPU48lowestmedian; cross-rankdefault
+unresolved dueonepairreversal/ranges. Allparity and16MPSclientgroup proofs passed.
+24workersGPU-localNUMA0;48spanbothsockets. Allfused48ionicstragglersremoteNUMA1.
+Locality/communicationcontrols neededbeforeclaimingcausality. No jobsremain.
+
 ## Latest core-work result: all-client GPU timeline
 
 [CUDA timeline report](GPU_EP_GPU_TIMELINE.md): all24clients captured; traced/

@@ -644,3 +644,17 @@ notallavoidableoverhead. SomeGPUactivity64%intraces isnot saturation and
 isnotnativeutilization: CPUdiffusion totalsincreaseundertracing. No inferred
 full-GPU speedup. Normalinstall/numericalreference unchanged. No jobsremain.
 Hybridoptimization candidatesandGPUdiffusion asaseparatestudy documented.
+
+## Bueno rank check completed — 2026-10-06
+
+[Report](BUENO_GPU_MPI_SCALING_CHECK.md): job10359,36cases,one discarded/three
+retainedpairs,one52.5kmesh,Godunov/Euler2µs,5substeps0.4µs,backwarddiffusion
+fixture,400updates,last200timed. CPU24/48elapsed0.879/0.727s;fusedGPU24/48
+0.764/0.830s;separateGPU0.811/0.786s. Typicalfusedionic0.163/0.166s nearlyflat;
+CPUdiffusion0.533/0.544s flat evenCPU-only. FusedGPU48 tailsincrease.
+CPU48fastestmedianbutglobalchoiceunresolved(onepaired reversal vsGPU24);
+CPU48beatsbothGPU48variantsineverypair. AllCPU/GPU/MPIparity andbindingspass;
+16/16parallelGPUclientgroupsverified. 24ranksallGPU-localNUMA0,48halfremote
+NUMA1;all3fused48ionicstragglersremote. Associationnotrootcauseproof.
+CPUrankcount/GPUclientcountcoupled;independentlocality/communicationcontrols
+next. No newphysics/CUDA code ornormalinstall change; no jobsremain.
