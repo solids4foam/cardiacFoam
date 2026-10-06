@@ -172,3 +172,9 @@ adaptiveboundary cases,up to4CPUselected timings =>max54queued simulations.
 Actualcount stops earlier atlimits. RUN_COUNTS.md/run-counts.json andphase
 manifests/results inpropagationroot keepjob/case countsseparate. Noextra
 near-stimulus convergence work. Both objectives and allattempts remaintracked.
+
+Terminology correction:CPU RKF45 internalODEstep alreadyadapts percell/time.
+The studychanges outerPDE/couplingdeltaT for bothGodunov+RKF45 andSBDF2+RKF45,
+withfixedexplicitODEtolerances. NofixedODEdt/substeps forced onRKF45;actual
+metadatahasnullsubsteps/nullODEdt. GPU E/R stepsfixed withinruns. Callqueued
+work outer-timestep boundarysearch,not adaptiveGPU/RKF45 integration.

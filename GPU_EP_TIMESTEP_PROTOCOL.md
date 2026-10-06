@@ -20,6 +20,28 @@ perform this once on the quicker backend. The running 55 ms reference sequence
 covers 13k/52k/210k cells at RL 0.5 µs, then fine 0.25 µs. Do not repeat old GPU
 optimization tests. Required events must occur at all eight downstream probes.
 
+
+## Keep RKF45 ODE adaptation separate from the outer timestep
+
+The RKF45 ODE step is already adaptive per cell over physical time. Do not
+prescribe or sweep a fixed internal ODE dt/substep count for scalar RKF45.
+Its per-cell suggested step is reused and clipped to the current outer interval
+before `odeSolver().solve(tStart,tEnd,states,step)`; adaptation remains active.
+
+The CPU tests vary **outer PDE/coupling deltaT** for both **Godunov+RKF45** and
+**SBDF2+RKF45**, holding absTol=1e-8 andrelTol=1e-6 explicit. A larger outer
+interval allows the adaptive solver to choose its own internal steps while
+reducing PDE/coupling updates. Measure whether activation/CV remain≤2%.
+SBDF2 is the outer coupling/discretization,not an ODE integrator or a switch
+that disables RKF45 adaptation.
+
+GPU Euler/RL are separate fixed-substep methods. Theirsubstepcount can change
+between outer-dt test runs to bound ionicdt;it does not adapt within a run.
+The result-dependent outer-dt search is not GPU RKF45 or adaptive GPU ODEs.
+For scalar RKF45,the runner removes batchedIntegrator/Substeps and exports
+substeps=null,ode_dt_seconds=null,ode_step_control=adaptive. A placeholder n1
+in older configuration tuple/case labels does not impose one RKF45 step.
+
 ## 2. Increase the outer timestep
 
 For every Godunov/SBDF2 and Euler/RL combination, start from accepted results
