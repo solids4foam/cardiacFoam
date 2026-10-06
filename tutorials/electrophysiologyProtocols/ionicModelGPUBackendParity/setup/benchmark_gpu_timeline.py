@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Trace all MPI clients at fixed numerical settings, with untraced parity controls."""
 import argparse
+import hashlib
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -27,6 +29,19 @@ def main():
         cases = {}
         for traced in (False, True):
             case = args.output / f'{fusion}-{"trace" if traced else "control"}'
+            if args.resume and (case / 'result.json').exists():
+                meta = json.loads((case / 'metadata.json').read_text())
+                expected = {'ranks': args.ranks, 'dt': 25e-6, 'end': .055, 'substeps': 4,
+                            'backend': 'cuda', 'coupling': 'godunov', 'integrator': 'rushLarsen',
+                            'rush_larsen_fusion': fusion, 'nsys': traced}
+                if any(meta.get(key) != value for key, value in expected.items()):
+                    raise RuntimeError('completed timeline case does not match settings')
+                library = Path(os.environ['FOAM_USER_LIBBIN']) / 'libionicModels.so'
+                if meta['library_sha256'] != hashlib.sha256(library.read_bytes()).hexdigest():
+                    raise RuntimeError('completed timeline case used a different library')
+                for name, digest in meta['input_sha256'].items():
+                    if hashlib.sha256((case / name).read_bytes()).hexdigest() != digest:
+                        raise RuntimeError('completed timeline case inputs changed')
             if not (args.resume and (case / 'result.json').exists()):
                 command = [sys.executable, str(HERE / 'run_accuracy_reference.py'),
                            '--output', str(case), '--model', 'TWorldcompactBatched',

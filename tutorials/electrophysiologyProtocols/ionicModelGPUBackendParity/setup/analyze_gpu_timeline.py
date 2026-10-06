@@ -6,11 +6,10 @@ import bisect
 import csv
 import json
 import sqlite3
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import numpy as np
-from benchmark_single_gpu_mpi import scalar_list
 
 
 MASK = (1 << 24) - 1
@@ -79,8 +78,6 @@ def analyze(case):
         raise RuntimeError('CUDA trace does not represent every MPI rank')
     copies = []
     current = defaultdict(list)
-    cell_counts = {pid: len(scalar_list(case / f'processor{rank}' / 'constant/polyMesh/cellProcAddressing'))
-                   if meta['ranks'] > 1 else meta['cells'] for pid, rank in ranks.items()}
     for start, end, gpid, corr, count, kind in db.execute(
             'SELECT start,end,globalPid,correlationId,bytes,copyKind FROM CUPTI_ACTIVITY_KIND_MEMCPY'):
         pid = (gpid >> 24) & MASK
@@ -92,13 +89,24 @@ def analyze(case):
         row = {'pid': pid, 'start': start, 'end': end, 'bytes': count,
                'kind': kind, 'api_start': call['start'], 'api_end': call['end']}
         copies.append(row)
-        # CUDA memcpy enum 2 = Device-to-Host. Only the current is an N-scalar
-        # D2H buffer here; output readbacks contain all states/support/rates.
-        if kind == 2 and count == 8 * cell_counts[pid]:
-            if 'cudaMemcpy' not in call['name'] or 'Async' in call['name']:
-                raise RuntimeError('current download is not the expected synchronous API')
-            current[pid].append(row)
+        row['api_name'] = call['name']
     db.close()
+    # The normal exporter prunes processor mesh directories. Infer the local
+    # current buffer size from the one D2H transfer repeated every outer step,
+    # then independently require that the inferred local cell counts sum to N.
+    cell_counts = {}
+    for pid in ranks:
+        sizes = Counter(c['bytes'] for c in copies if c['pid'] == pid and c['kind'] == 2)
+        candidates = [count for count, frequency in sizes.items() if frequency == steps and count % 8 == 0]
+        if len(candidates) != 1:
+            raise RuntimeError('cannot uniquely identify one current D2H transfer per outer step')
+        count = candidates[0]
+        cell_counts[pid] = count // 8
+        current[pid] = [c for c in copies if c['pid'] == pid and c['kind'] == 2 and c['bytes'] == count]
+        if any('cudaMemcpy' not in c['api_name'] or 'Async' in c['api_name'] for c in current[pid]):
+            raise RuntimeError('current download is not the expected synchronous API')
+    if sum(cell_counts.values()) != meta['cells']:
+        raise RuntimeError('inferred current buffers do not cover the complete mesh')
     for pid in ranks:
         kernels[pid].sort(key=lambda k: k['api_start'])
         current[pid].sort(key=lambda c: c['api_start'])
