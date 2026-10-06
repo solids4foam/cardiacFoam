@@ -178,3 +178,8 @@ The studychanges outerPDE/couplingdeltaT for bothGodunov+RKF45 andSBDF2+RKF45,
 withfixedexplicitODEtolerances. NofixedODEdt/substeps forced onRKF45;actual
 metadatahasnullsubsteps/nullODEdt. GPU E/R stepsfixed withinruns. Callqueued
 work outer-timestep boundarysearch,not adaptiveGPU/RKF45 integration.
+
+13:21UTCcheck:only10236running,CUDA/24MPI,Rush–Larsen/Godunov,fixed0.25µs
+outer/ionicstep,210kcells,~49.35/55ms. RKF45notrunningyet. Afterend,10259GPU/
+10260CPU-RKFbegin underupdateddownstreamgate;legacyreferenceledgerall-eight
+scopeisrecomputedbynewcandidate snapshot. Noadditional near-source work.

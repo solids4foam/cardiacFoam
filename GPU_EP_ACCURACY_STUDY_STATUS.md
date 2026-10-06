@@ -348,3 +348,19 @@ The result-dependent outer-dt search is not GPU RKF45 or adaptive GPU ODEs.
 For scalar RKF45,the runner removes batchedIntegrator/Substeps and exports
 substeps=null,ode_dt_seconds=null,ode_step_control=adaptive. A placeholder n1
 in older configuration tuple/case labels does not impose one RKF45 step.
+
+## Live running case — 2026-10-06 13:21 UTC
+
+Onlystudyjob10236 is running:CUDA TWorldcompactBatched,210,000cells,24MPI
+ranks/oneGPU/privateMPS,Godunov+Rush–Larsen,outerdeltaT0.25µs,oneionic
+substep,fixedODEdt0.25µs. Physicalprogress~49.35/55ms,wall~1h30min.
+This is the finalexistingtimestep-halving reference,not RKF45 or a newspatial
+study. It willfinishonce,then GPU10259 andCPU-RKF10260 canstart inparallel
+subject todownstreamreferenceacceptance. Otherqueuedstages10261/10262/10263/
+10264 follow. No CPU RKF45 simulation is currentlyrunning.
+
+The oldreferenceledger still showsall-eight-probeacceptance(scopeNone). Its
+runningfrozen referencewriter usesoldpolicy. Updatedcandidate snapshot8f610825
+recomputes explicitdownstreamacceptance after finalexport;near-sourcepoints
+remainrawdiagnostics anddo notblock underuserinstruction. Do not mistake
+that historicalledgerpolicy for an uncorrectedqueue dependency.
