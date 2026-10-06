@@ -589,3 +589,31 @@ The code combines backward voltage discretization, explicit ionic-current extrap
 Finest-reference errorincludes spatialerror. Mediumgridreference activateslater thanfine (x5.05:+0.0814ms,x18.05:+0.2393ms). Godunov/Euler increasingdt canpartlycancelthisdelay;SBDF2 shiftsactivationintheoppositedirectioninthecheckedcases. Proximitytothefinestreference doesnotestablishhigherorder. Keep h1same-meshtemporalcurves andfinest-reference totalerrorcurvesseparate. Establish observedtemporalorder/auditcouplingbeforeclaimingGodunov isgenerallymoreaccurate.
 
 IMEX stability limitations primarysource: https://arxiv.org/abs/1804.06900 .
+
+## Current configuration choice and curve interpretation — 2026-10-06
+
+Fastest measured accepted point: GPU TWorld Godunov/Rush–Larsen,outer25µs,
+fourionicsteps(6.25µs),24MPI/privateMPS/oneGPU,41.75s/55ms. DownstreamAT
+max0.0209ms/0.324%,fittedCV0.211%,maxcentralCVsegment0.283%.
+Choose this for currentmeasured configuration; do notclaim allrankCPU/GPU
+optimum. MatchingCPU timingsfornewwinners and48/96rank tests remainmissing.
+Allruns reuseoptimizedlibrary82085bc8…;Eulerfusion activeforEuler,
+Rush–Larsen separate RHS/step/current. Prioroptimizations notdiscarded.
+
+CPU-only fastestaccepted amongRKF45points:Godunovouter100µs,207.23s,
+maxAT1.358%,CV1.689%,centralCVmax1.814%. SBDF2/RKF45 is supported andtested:
+outer10µs405.24s,maxAT1.541%,CV1.141%;2µs1277.48s,maxAT1.292%,CV0.875%.
+Atmatchedouter10µs,CPU SBDF2/RKF45 is faster thanCPU Godunov/RKF45(554.60s),
+butlargeracceptedouterinterval currentlyfavorsGodunovoverall. CPUrank count
+doesnotdefinecouplingstability. No universalGodunov stability claim.
+
+Trendplots: ACCURACY_RUNTIME_TRENDS.png/.pdf. Upper/leftcurvesfixionicstep
+ceiling2µs oradaptiveRKF45. Lower-rightplotsallfiniteioniccontrolsettings.
+Same-mesherrorisolation andfinest-reference totalerrorseparate. Godunov
+minimuminfinest-reference curvepartlyreflects spatial/temporalcancellation.
+SBDF2small-dt temporalerrorisverylowagainstsame-mesh reference; atlargedt
+errorrisesforCPU/GPU andtightioniccontrols. Outerprediction/extrapolation
+isaplausiblecause; secondorderhasnotbeenprovedforcombinedimplementation.
+Stillneedtemporalorder/couplingaudit; donotblameGPUorassumeBDF2mustwin.
+
+These arefixedTWorldmodel comparisons,notphysiologicalmodel-fidelity comparisons.
