@@ -101,3 +101,22 @@ src/ionicModels/
 - The domains that run these models: [electroModels](../electroModels/README.md).
 - Active tension: [activeTensionModels](../activeTensionModels/README.md), which reads `Vm` or `Cai` through `ElectromechanicalSignalProvider`, implemented by `ionicModel`.
 - The verifiers: [verificationModels](../verificationModels/README.md).
+
+## TWorld CUDA execution controls
+
+`TWorldcompactBatched` uses fused Euler execution. Rush–Larsen also has an
+opt-in fused path that retains the established gate exponential updates and
+Euler fallbacks. Set these entries inside the ionic-model dictionary:
+
+```foam
+batchedRushLarsenFusion true;       // Default false: validate the workload benefit.
+batchedCudaDetailedProfiling true;  // Default false: diagnostic runs only.
+```
+
+For four Godunov ionic substeps, RL fusion reduces ten launches to five.
+OpenFOAM profiling records detailed `cardiac::ionic.cuda.*` host scopes when
+the diagnostic switch is enabled. Submission time excludes asynchronous kernel
+execution; `waitAndCurrentDownload` includes waiting for GPU work. Nested
+profile sections are not additive. Keep instrumented runs separate from
+unprofiled benchmarks. See [the fusion report](../../TWORLD_GPU_RUSH_LARSEN_FUSION.md)
+for validation and workload-specific results.

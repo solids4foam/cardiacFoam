@@ -621,3 +621,14 @@ These arefixedTWorldmodel comparisons,notphysiologicalmodel-fidelity comparisons
 ## Standalone report — 2026-10-06
 
 [Full accuracy/performance report](GPU_EP_ACCURACY_PERFORMANCE_REPORT.md) consolidates the reference, all95 execution configurations, timing ranges, trend plots, SBDF2 caveats, fusion status and MPI/GPU evidence. No new runs submitted.
+
+## Core implementation experiment complete — 2026-10-06
+
+[Rush–Larsen fusion report](TWORLD_GPU_RUSH_LARSEN_FUSION.md): opt-in fusedRL
+implemented; four-substep Godunov10→5launches. Kernel/fullsolver/CPU/SBDF2/
+original-build/diagnostic parity passed. Medianunprofiled41.622→41.277s,
+0.83%reduction withonepairregression;keepdefaultoff. MatchedCPU78.559s,
+~1.90× ratioat24MPI. Correctedphaseinstrumentationshows11–55mscriticalionic
+time96–99%inblockingwait/currentdownload,submission<0.4%;notcopy-only
+orisolatedGPUkernelmeasurement. Startupaccountsforallocation/constantstotal.
+Noexperimentjobsremain. Normalinstall/frozenaccuracybuildunchanged.

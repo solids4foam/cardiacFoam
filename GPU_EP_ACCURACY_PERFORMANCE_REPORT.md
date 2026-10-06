@@ -209,6 +209,12 @@ error and this execution overhead must not be conflated.
 
 ## Fusion and earlier optimizations are already included
 
+Subsequent core-work update: an opt-in Rush–Larsen fusion path has now been
+implemented and tested separately. The accuracy tables here still describe
+the original frozen build. See [the Rush–Larsen fusion report](TWORLD_GPU_RUSH_LARSEN_FUSION.md)
+for matched before/after timings and diagnostic phases.
+
+
 | Integrator | Current TWorld GPU path |
 |---|---|
 | Euler | Fused RHS/state advance; final fused RHS/current evaluation |
@@ -222,7 +228,8 @@ Both integrators use the same frozen optimized library. Constant residency,
 previous RHS/support work and other validated changes were not discarded.
 The approximately 9.5–10% TWorld integer-power/RHS optimization has its own
 measured scope; it must not be confused with a Rush–Larsen fusion claim.
-Rush–Larsen fusion is not implemented in the current measured path.
+Rush–Larsen fusion was not implemented in the frozen accuracy-study path;
+the subsequent opt-in implementation is documented separately.
 
 Evidence: [Euler fusion](TWORLD_GPU_EULER_FUSION.md),
 [integer powers](TWORLD_GPU_INTEGER_POWERS.md),

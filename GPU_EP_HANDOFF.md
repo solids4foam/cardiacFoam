@@ -15,6 +15,16 @@ for the converged reference, complete95-rowtable, SBDF2 interpretation, fusion
 status, oldrankstudies versuscurrent24-rankaccuracyresults andremainingwork.
 This is the standalone report of the 2026-10-06 conclusions.
 
+## Core-work update: Rush–Larsen fusion
+
+The accuracy campaign is complete. [Rush–Larsen fusion](TWORLD_GPU_RUSH_LARSEN_FUSION.md)
+adds an opt-in CUDA path at the selected 25 µs / four-substep workload, with
+strict state/field parity and separate detailed host phase diagnostics. Accuracy
+library and normal install remain unchanged. Same-settings CPU parity passed.
+All checks completed. Median41.622→41.277s (0.83%, mixedpairs); matchedCPU
+78.559s. Keepfusionopt-in. Detailedhostphases show dominantGPUwait, not
+submission. Noexperimentjobsremain. Use the fusion report for fullresults.
+
 ## Resume checkpoint — downstream scope requested by user
 
 Near-stimulus spatial discrepancy is diagnostic, not a studyblocker. Required
