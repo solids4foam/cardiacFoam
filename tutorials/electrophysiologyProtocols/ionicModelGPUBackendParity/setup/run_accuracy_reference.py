@@ -34,6 +34,7 @@ def main():
     p.add_argument('--substeps', type=int, default=1)
     p.add_argument('--rush-larsen-fusion', choices=('on', 'off'), default='off')
     p.add_argument('--cuda-detailed-profiling', action='store_true')
+    p.add_argument('--nsys', action='store_true', help='trace a separate CUDA run; walltime includes profiler overhead')
     p.add_argument('--abs-tol', type=float, default=1e-10)
     p.add_argument('--rel-tol', type=float, default=1e-8)
     p.add_argument('--snapshot-interval', type=float, default=.002)
@@ -48,6 +49,8 @@ def main():
     if a.probe_x_mm is not None and (not all(np.isfinite(x) and 0<x<20 for x in a.probe_x_mm) or sorted(set(a.probe_x_mm))!=a.probe_x_mm):
         p.error('probe positions must be unique, ordered and inside the 20 mm domain')
     adaptive = a.integrator == 'RKF45'
+    if a.nsys and a.backend != 'cuda':
+        p.error('Nsight CUDA tracing requires the CUDA backend')
     if adaptive != (a.model == 'TWorld'):
         p.error('RKF45 requires scalar --model TWorld; fixed methods require a batched model')
     if adaptive and a.backend != 'host':
@@ -151,7 +154,16 @@ PROBE_LOCATIONS
         host=os.environ.get('SLURMD_NODENAME',socket.gethostname())
         command=['mpirun','--host',f'{host}:{a.ranks}','--bind-to','none','--map-by','slot','-np',str(a.ranks)]+command+['-parallel']
     print('REFERENCE_STARTED',a.model,a.mesh,a.integrator,a.dt,a.ranks,flush=True)
+    if a.nsys:
+        # Trace the whole process tree so all MPS clients are represented.
+        # This installed Nsight version uses the legacy software CUDA trace
+        # for --trace=cuda; hardware tracing is not used with MPS.
+        command=['nsys','profile','--trace=cuda,nvtx','--sample=none',
+                 '--cpuctxsw=none','--force-overwrite=false','--output=trace']+command
     wall=bench.command(command,case,env,'log.cardiacFoam')
+    if a.nsys:
+        bench.command(['nsys','export','--type=sqlite','--output=trace.sqlite',
+                       'trace.nsys-rep'],case,env,'log.nsys-export')
     (case/'solver-timing.json').write_text(json.dumps({'wall_seconds':wall,'source':'outer subprocess wall timer'})+'\n')
     export_case(a,allocation,wall,metadata)
 
