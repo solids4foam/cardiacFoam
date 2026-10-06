@@ -407,3 +407,39 @@ TWorld, 52,500 cells, 55 ms physical duration. Frozen implementation; these are 
 All 12 completed simulations passed activation/CV acceptance and activated all 52,500 cells by the final snapshot. GPU: 9/12 initial cases complete; CPU RKF45: 3/6 complete. Currently GPU SBDF2/Rush–Larsen 10 µs and CPU SBDF2/RKF45 2 µs. No failed completed case recorded.
 
 Fastest accepted measured point so far: GPU Godunov/Euler, outer dt 20 µs, 10 substeps (ionic dt 2 µs), 85.22 s. CPU Godunov/RKF45 at 20 µs: 407.14 s. These use different integrators and represent accuracy/runtime comparisons, not isolated backend speedup. Larger outer timesteps remain scheduled in the boundary searches; no final optimal timestep claim.
+
+## Higher outer steps and ionic controls — 2026-10-06
+
+The initial GPU (12), GPU supplement (2), GPU boundary (10), initial CPU RKF45
+(6), and selected matched CPU timing (4) cases have completed. GPU numerical
+rejections are finite completed runs outside the 2% activation/CV gate.
+
+| Coupling / GPU ionic method | Largest tested accepted outer dt | Next tested rejection |
+|---|---:|---:|
+| Godunov / Euler | 40 µs | 50 µs |
+| Godunov / Rush–Larsen | 50 µs | 100 µs |
+| SBDF2 / Euler | 25 µs | 40 µs |
+| SBDF2 / Rush–Larsen | 25 µs | 40 µs |
+
+These bounds use approximately 2 µs ionic steps, on TWorld / 52,500 cells / 55 ms.
+The SBDF2 results do not support assuming that a nominal higher-order outer
+scheme always permits a larger dt with these ionic integrations. Finer ionic
+controls are the next diagnostic; retain all rejected points and sampling checks.
+
+Fastest accepted measured GPU configurations remain Godunov 20 µs / 5 substeps
+(ionic 4 µs): Euler 54.56 s, Rush–Larsen 58.99 s. Larger outer dt with many more
+ionic substeps is not automatically faster. Matching CPU timings: Euler 103.04 s,
+Rush–Larsen 123.84 s; verify long parity evidence before final reporting.
+
+CPU RKF45 boundary job 10280 is running at 24 ranks; it increases outer dt
+with adaptive internal ODE steps and fixed absTol=1e-8 / relTol=1e-6.
+New GPU accuracy job 10282 has been submitted at 24 ranks / one GPU / private MPS,
+using immutable snapshot f14f927b and unchanged production binaries.
+It contains 12 new cases: Godunov outer 40/50 µs and SBDF2 outer 40 µs,
+each with Euler/Rush–Larsen and ionic-step ceilings 1/4 µs. Reuse the completed
+2 µs controls. Actual ionic dt is outer dt / ceil(outer dt / requested ceiling).
+Separate output directory: ionic-controls. No concurrent writer to old GPU reports.
+
+This is accuracy study work. Compare error and cost at fixed outer dt to isolate
+ionic-control effects. Core implementation development remains a separate study
+with frozen numerical settings and old/new code parity.
