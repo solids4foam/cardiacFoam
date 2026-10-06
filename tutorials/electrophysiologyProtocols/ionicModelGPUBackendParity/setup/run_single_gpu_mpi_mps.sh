@@ -9,13 +9,15 @@ if [[ ${1:-} == --execution-pipeline ]]; then
     benchmark_script="$script_dir/benchmark_execution_pipeline.py"
     shift
 fi
-if [[ ${1:-} == --work-precision || ${1:-} == --sbdf2-accuracy || ${1:-} == --propagation || ${1:-} == --propagation-parity ]]; then
+if [[ ${1:-} == --work-precision || ${1:-} == --sbdf2-accuracy || ${1:-} == --propagation || ${1:-} == --propagation-parity || ${1:-} == --timestep-boundary ]]; then
     if [[ $1 == --sbdf2-accuracy ]]; then
         benchmark_script="$script_dir/benchmark_sbdf2_accuracy.py"
     elif [[ $1 == --propagation ]]; then
         benchmark_script="$script_dir/benchmark_propagation.py"
     elif [[ $1 == --propagation-parity ]]; then
         benchmark_script="$script_dir/verify_propagation_parity.py"
+    elif [[ $1 == --timestep-boundary ]]; then
+        benchmark_script="$script_dir/find_timestep_boundary.py"
     else
         benchmark_script="$script_dir/benchmark_work_precision.py"
     fi

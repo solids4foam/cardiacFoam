@@ -11,7 +11,7 @@ import shutil
 import numpy as np
 
 
-def compare(a,b, *, compare_probes=True, allow_backend_difference=False, allow_time_scheme_difference=False):
+def compare(a,b, *, compare_probes=True, allow_backend_difference=False, allow_time_scheme_difference=False, allow_common_probe_times=False):
     """Compare full fields; disable probes only for explicitly separate sampling grids."""
     ma=json.loads((a/'metadata.json').read_text());mb=json.loads((b/'metadata.json').read_text())
     aliases={'TWorldcompactBatched':'TWorld','TWorld':'TWorld'}
@@ -65,6 +65,10 @@ def compare(a,b, *, compare_probes=True, allow_backend_difference=False, allow_t
         positions_b=re.findall(r'^# Probe \d+ (\([^\n]+\))',pb[0].read_text(),re.M)
         if positions_a!=positions_b:raise ValueError('physical probe positions differ')
         x=np.loadtxt(pa[0],comments='#',ndmin=2);y=np.loadtxt(pb[0],comments='#',ndmin=2)
+        if allow_common_probe_times:
+            common,ix,iy=np.intersect1d(np.round(x[:,0],12),np.round(y[:,0],12),return_indices=True)
+            if len(common)<2:raise ValueError('insufficient common probe times')
+            x=x[ix];y=y[iy]
         if x.shape!=y.shape or not np.allclose(x[:,0],y[:,0],atol=1e-12,rtol=0):raise ValueError('probe time grid mismatch')
         delta=x[:,1:]-y[:,1:];scale=1000 if field=='Vm' else 1
         if not np.isfinite(delta).all():raise ValueError('nonfinite probe comparison')

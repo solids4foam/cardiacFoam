@@ -141,3 +141,11 @@ Candidate update:fastest10ms activation-onlyGPUsetting isEuler20µs/n5,
 acceptance pending. AddedtwoGodunov n5 supplements in10241 after mainGPU10237,
 frozen de98b768. CPUselected10239 now waits10241 and includes appendedrecords.
 Do not claim fastest accepted55ms configuration until reference/CVgates pass.
+
+User correction: the goal is to increase outerdt to the accuracy/stability
+boundary;20µs was only an initial screen. SeeGPU_EP_TIMESTEP_PROTOCOL.md.
+Newfind_timestep_boundary.py continues from accepted20µs to40/100/200/500/1000,
+stops atfirstrejection andrefinesonce. Uses≤2µs ionicstep or fixedRKF tolerances;
+macro-alignedprobe sampling and common-time diagnostics handlelargerdt.
+Do not call35s pilot setting the final fastest accepted55ms/CV configuration.
+SelectedCPU timings must waitfor this expandedGPU search.

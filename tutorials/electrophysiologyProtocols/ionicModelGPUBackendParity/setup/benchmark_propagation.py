@@ -5,6 +5,7 @@ import argparse
 import fcntl
 import gzip
 import json
+import math
 from pathlib import Path
 import re
 import shutil
@@ -135,11 +136,12 @@ def compress(case):
 def run_case(output,ranks,backend,method,scheme,dt,n,shape=None,scout=False,log=None,end_seconds=None):
     duration=2e-5 if scout else (END if end_seconds is None else end_seconds)
     interval=2e-5 if scout else (.011 if end_seconds is None else end_seconds/2)
+    probe_interval=math.ceil(2e-5/dt-1e-10)*dt
     command=[sys.executable,str(HERE/'run_accuracy_reference.py'),'--output',str(output),
         '--study-kind','work_precision','--interpolated-probes','--probe-x-mm',*map(str,X_MM),
         '--ranks',str(ranks),'--backend',backend,'--model','TWorld' if method=='RKF45' else 'TWorldcompactBatched',
         '--coupling',scheme,'--integrator',method,'--dt',str(dt),'--substeps',str(n),
-        '--end',str(duration),'--snapshot-interval',str(interval),
+        '--end',str(duration),'--snapshot-interval',str(interval),'--probe-interval',str(probe_interval),
         '--abs-tol','1e-8','--rel-tol','1e-6']
     if shape:command+=['--mesh-shape',*map(str,shape)]
     return subprocess.run(command,stdout=log,stderr=subprocess.STDOUT).returncode
@@ -194,7 +196,7 @@ def main():
         if code:records[-1].update(status='failed',returncode=code,reason=(a.output/f'runner-{i:02d}.log').read_text()[-2500:])
         else:
             try:
-                row=characterize(case,reference=reference);m=metrics(case);change=differences(m,metrics(reference))
+                row=characterize(case,reference=reference,allow_common_probe_times=True);m=metrics(case);change=differences(m,metrics(reference))
                 row.update(propagation=m,propagation_errors=change,
                     reference_converged_for_activation_and_cv=convergence['reference_converged_for_activation_and_cv'],
                     accepted_activation_cv_2_percent=convergence['reference_converged_for_activation_and_cv'] and passes(change) and m['monotone_propagation'])

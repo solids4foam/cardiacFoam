@@ -18,10 +18,10 @@ REFERENCE_ROOT = Path('/home/simao/cardiacFoam-runs/electrophysiology-gpu-accura
 REFERENCE = REFERENCE_ROOT/'large-euler-0p03125us'
 
 
-def characterize(case, reference=REFERENCE):
+def characterize(case, reference=REFERENCE, *, allow_common_probe_times=False):
     metadata=json.loads((case/'metadata.json').read_text())
     result=json.loads((case/'result.json').read_text())
-    comparison=compare(reference,case,allow_backend_difference=True,allow_time_scheme_difference=True)
+    comparison=compare(reference,case,allow_backend_difference=True,allow_time_scheme_difference=True,allow_common_probe_times=allow_common_probe_times)
     final=comparison['snapshots'][-1]
     reference_result=json.loads((reference/'result.json').read_text())
     with np.load(reference/reference_result['snapshots'][-1]['export']) as x,np.load(case/result['snapshots'][-1]['export']) as y:

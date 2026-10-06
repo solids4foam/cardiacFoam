@@ -112,3 +112,13 @@ GPU stages remain sequential. Source equations/kernel binaries remain fixed.
 current authorities. [Paper design](GPU_EP_PAPER_STUDY_DESIGN.md) describes
 possible extensions; it is not permission to launch every proposed experiment.
 Historical chronological plan/status snapshots remain in git history.
+
+## Outer-timestep boundary: required completion, not optional
+
+[The complete timestep protocol](GPU_EP_TIMESTEP_PROTOCOL.md) supersedes treating
+20 µs as the upper limit. The initial screen is followed by 40/100/200/500/1000 µs
+until first rejection and a compatible intermediate check. Fixed ionic dt is
+≤2 µs; RKF45 tolerances stay explicit. Automated GPU and CPU-RKF boundary stages
+reuse measured points, and CPU selected timings wait for the enlarged GPU set.
+The final answer is fastest measured accepted configuration plus tested dt
+limits, not the fastest point in an incomplete ≤20 µs screen.
