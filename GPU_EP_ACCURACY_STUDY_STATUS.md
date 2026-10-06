@@ -617,3 +617,7 @@ isaplausiblecause; secondorderhasnotbeenprovedforcombinedimplementation.
 Stillneedtemporalorder/couplingaudit; donotblameGPUorassumeBDF2mustwin.
 
 These arefixedTWorldmodel comparisons,notphysiologicalmodel-fidelity comparisons.
+
+## Standalone report — 2026-10-06
+
+[Full accuracy/performance report](GPU_EP_ACCURACY_PERFORMANCE_REPORT.md) consolidates the reference, all95 execution configurations, timing ranges, trend plots, SBDF2 caveats, fusion status and MPI/GPU evidence. No new runs submitted.

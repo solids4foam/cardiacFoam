@@ -8,6 +8,13 @@ Checkout `/home/simao/cardiacFoam-gpu-characterization`, branch
 `GPU-electrophysiology-characterization`. Do not modify the normal install or
 `/home/simao/cardiacFoam`. Electromechanics/active tension are outside this work.
 
+## Consolidated report
+
+Read [the full accuracy/performance report](GPU_EP_ACCURACY_PERFORMANCE_REPORT.md)
+for the converged reference, complete95-rowtable, SBDF2 interpretation, fusion
+status, oldrankstudies versuscurrent24-rankaccuracyresults andremainingwork.
+This is the standalone report of the 2026-10-06 conclusions.
+
 ## Resume checkpoint — downstream scope requested by user
 
 Near-stimulus spatial discrepancy is diagnostic, not a studyblocker. Required
