@@ -1,6 +1,6 @@
 # Current accuracy-study status
 
-Checked **2026-10-06 12:35:07 IST (11:35:07 UTC)**. Latest progress section supersedes previous snapshots.
+Checked **2026-10-06 13:39:50 IST (12:39:50 UTC)**. Latest progress section supersedes earlier snapshots.
 
 The GPU implementation is already optimized and characterized. Reuse
 [the completed-work index](GPU_EP_HANDOFF.md); the current study measures
@@ -260,3 +260,25 @@ supplement,10242GPUdtboundary,10243RKFboundary,10244selectedCPUtimings.
 No55ms fastestacceptedconfiguration or maximumdt is known. Ifjointreference
 fails,thecandidate runners correctlyrefuse to start;do not blindlyrequeue.
 [Livefine snapshot](/home/simao/cardiacFoam-runs/electrophysiology-activation-cv-20261005/live-fine-progress-20261006-1135UTC.json).
+
+## Progress — 2026-10-06 12:39 UTC
+
+Fine10235 completed55ms in3060.866s. CV0.705225m/s;all requiredprobes
+activated. Medium→fineCVchange0.85019% andcentral segmentchanges<1%, but
+near-source2.05mmactivationchange2.22306% fails the strictall-probe2% rule.
+This spatialfailure is now fromcompletedexports,not just a liveestimate.
+
+**Running10236:**finegrid dt0.25µs,~28ms/55ms at this check,~50minwall.
+All eightlivefirstactivationevents available. LivehalfstepCV0.705146m/s;
+CVchange0.01123%,maximumactivationchange0.01102%. This supports smalltime
+sensitivity;finalexport stillrequired. Additionaltemporalrefinement is not
+justified by theseeventchanges. Remainingreference issue is spatial/source
+consistency at the first near-stimulusprobe,not CVor temporalresolution.
+
+Do not drop a failingprobe,relax2%,orstartaccuracy sweeps againstanunaccepted
+reference silently. Afterhalfstep finalexport,review this narrowly:original
+cell-centre sourcebox changes effectiveextent withresolution andmaycontribute.
+Pending10237/10238screens,10241supplement,10242/10243dtboundary,10244CPUtiming
+remainbehindreferenceacceptance. If the strictreferencegate staysfalse,the
+runners correctlyrefuse candidate simulations. No maximumdt/winner existsyet.
+[Livehalfstep evidence](/home/simao/cardiacFoam-runs/electrophysiology-activation-cv-20261005/live-halfstep-20261006-1239UTC.json).

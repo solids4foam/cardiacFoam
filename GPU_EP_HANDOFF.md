@@ -8,20 +8,20 @@ Checkout `/home/simao/cardiacFoam-gpu-characterization`, branch
 `GPU-electrophysiology-characterization`. Do not modify the normal install or
 `/home/simao/cardiacFoam`. Electromechanics/active tension are outside this work.
 
-## Resume checkpoint — 2026-10-06 12:35:07 IST
+## Resume checkpoint — 2026-10-06 13:39:50 IST
 
-Running10235:210k-cell55ms CUDA reference. Medium10234 done861.146s,
-CV0.699229m/s;coarse→mediumactivation/CVchanges~3.18% fail2%.
-Fine liveprobes allactivated by37.7ms;provisionalCV0.705225,medium→fineCV
-change0.85%,but2.05mmnear-sourceactivationchange2.22% provisionallyfails.
-Do not changecriteria/probes toforcea pass. Finalexport andhalfstep10236
-stillpending;candidate2%gate mustremainstrict. Reviewsource-box consistency
-if thisfailure remains;cell-centre forcing changes withmesh andmaycontribute.
+Fine10235 done55ms,3060.866s,CV0.705225m/s. Allrequiredprobesactivated.
+Spatialgatefailed onlynear-source2.05mmactivation2.223%;bulkCV0.8502% and
+centralsegments<1% pass. Runninghalfstep10236 at~28/55ms;allliveeventsknown,
+maxactivationchange0.0110%,CVchange0.0112%. Finalhalfstep exportpending.
+Timeerrorissmall;remainingacceptance problem isspatial/source consistency.
+Do notdropfailingprobe orquietlyrelaxcriteria. Reviewsourceboxdiscretization
+andfurther spatialvalidation afterfinalexport;avoidextra temporalrefinement.
 
-QueuedGPU/RKF screens10237/10238,fastsupplement10241,dt-boundary10242/10243,
-selectedCPUtimings10244. Allfiveparitycheckscomplete;do not rerunoldGPUwork.
-Nextread h2-retry-aeddf61f.log andpropagation-convergence.json;distinguish
-livepartialmetrics fromcompleted55ms exports. [Status](GPU_EP_ACCURACY_STUDY_STATUS.md).
+PendingGPU/RKF screens10237/10238,supplement10241,dt-boundary10242/10243,
+selectedCPUtiming10244 requireacceptedreference. Theyrefuse torun ifgatefalse.
+Nextreadh2-halfdt-retry-aeddf61f.log andpropagation-convergence.json. AllGPU
+parity passed;reuseoptimization work. [Status](GPU_EP_ACCURACY_STUDY_STATUS.md).
 
 ## The two current objectives
 
