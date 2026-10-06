@@ -506,3 +506,27 @@ Godunov/Euler2,10,20,40,50µs (100µs failsCV/segments); Godunov/RL2,10,20,40,50
 Godunov2,10,20,40,50,100µs;SBDF22,10µs (20µs rejected).
 Accuracy versus finest includes spatial error. Error cancellation can make a
 larger dt closer than a smaller dt; closeness is not proof of higher order.
+
+## Remaining work checkpoint — 2026-10-06T15:01:40+00:00
+
+Running24MPI jobs:10282 ionic controls,7/12completed (5unfinished,one active);
+10280 CPU RKF45 boundary,3Godunov trials completed andSBDF2 at40µs near55ms.
+Queued GPU jobs:10283 highouter after10282 (14newcases);10284 coarseionic
+after10283 (expected30newcases,36settingsincluding6reused controls).
+No infrastructure/numerical execution failure recorded in current partial reports.
+
+Reference convergence complete. Four selected55ms matchedCPU/GPU checks all
+passed strictlongparity. Initial candidate screens and firstGPU boundary complete.
+
+Missing tocloseaccuracy:finish active/queued sweeps;refresh allcandidate probe
+errors against finest h2-halfdt (210k,0.25µs),keeping historicalh1 same-mesh
+errors separate;consolidate activationerrors(ms/%),CV/segments,stability,cost,
+outerdt andactualionicdt/substeps intoone acceptedconfiguration comparison.
+Frozen sweeps stillwriteh1 gates;those flags are notfinalfinest-reference gates.
+SelectedCPU/GPU timing cases chosen underoldh1 gates includeSBDF225µs,which
+is notaccepted againstfinest. Select finaltimings fromfinest-accepted candidates.
+
+Missing afterward:repeatshortlistedtimings and selected48/96MPI scaling
+(currentlynotqueued);then resumecoreGPU profiling/development withnumerical
+settingsfixed,old/newimplementationtimingsandparity. No furthernear-source
+spatialstudy or replacementreference run is required forcurrent scope.
