@@ -15,13 +15,16 @@ for the converged reference, complete95-rowtable, SBDF2 interpretation, fusion
 status, oldrankstudies versuscurrent24-rankaccuracyresults andremainingwork.
 This is the standalone report of the 2026-10-06 conclusions.
 
-## Active follow-up: TNNP
+## Latest TNNP follow-up completed
 
-[TNNP rank-scaling repeat](TNNP_GPU_MPI_SCALING_CHECK.md),job10364:17states,
-same52.5kmesh/400updates/Euler2µs/fivesubsteps asBueno;CPU/fusedGPU1/24/48,
-24executions,one discarded/three retainedpairs,one48-coreallocation.
-Recordphase tails,CPUdiffusion,NUMA andparity. Noaccuracy/numericalchanges.
-This tests the middle-model case; it doesnotassert animplementationceiling.
+[TNNP repeat](TNNP_GPU_MPI_SCALING_CHECK.md),job10364:24executions complete;
+allparity/bindings and8GPUclientgroup checks passed. Per200updates,CPU24/48
+elapsed2.318/1.440s;GPU24/48 1.823/1.777s. CPU48wins everyretainedpair;
+GPU-only24/48 choiceunresolved(<3%,mixedordering). TypicalGPUionic timeflat,
+CPUionic timehalves,CPUdiffusion changeslittle. No96-rank limit established.
+[Controlled improvement tests](GPU_EP_NEXT_CORE_EXPERIMENTS.md) coverlocality,
+communication,correction loops,multi-substepfusion andGPUclient aggregation.
+No experimentjobsremain. Same52.5kcalibrationmesh/controls asBueno.
 
 ## Latest quick rank check: Bueno–Orovio
 

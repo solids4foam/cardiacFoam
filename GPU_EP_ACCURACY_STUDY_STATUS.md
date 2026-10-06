@@ -658,3 +658,16 @@ CPU48beatsbothGPU48variantsineverypair. AllCPU/GPU/MPIparity andbindingspass;
 NUMA1;all3fused48ionicstragglersremote. Associationnotrootcauseproof.
 CPUrankcount/GPUclientcountcoupled;independentlocality/communicationcontrols
 next. No newphysics/CUDA code ornormalinstall change; no jobsremain.
+
+## TNNP rank follow-up complete — 2026-10-06
+
+[Report](TNNP_GPU_MPI_SCALING_CHECK.md):job10364,24cases,one discarded/three
+retainedpairs. CPU24/48elapsed2.318/1.440s;fusedGPU24/48 1.823/1.777s per
+200updates. CPU48fastestineverypair (~19%lesselapsedthanGPU48). GPU24/48
+choiceunresolved:2.5%medianadvantagefor48withmixedpairordering. GPUtypicalionic
+1.159/1.168s nearlyflat;CPUtypicalionic1.672/0.832s halves;diffusion~0.6s flat.
+AllCPU/GPU/MPIparity passed(maxserialstateerror1.990e-13),allbindingsverified,
+8/8parallelGPUgroups provenbyMPSPIDs. GPU48tails:oneGPU-localsocket,two remote;
+NUMAcausality remainsunproven. All24/48cases retain1200solves/2400iterations
+inthe200updatewindow. No newaccuracy/CUDA/normalinstallchanges. Nojobsremain.
+[Furthercontrolledtests](GPU_EP_NEXT_CORE_EXPERIMENTS.md) documented.
