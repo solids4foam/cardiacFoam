@@ -21,7 +21,11 @@ def main():
     parser.add_argument('--ranks', type=int, default=24)
     parser.add_argument('--previous-baseline', type=Path)
     parser.add_argument('--resume', action='store_true')
+    parser.add_argument('--diagnostics-only', action='store_true')
+    parser.add_argument('--unprofiled-root', type=Path)
     args = parser.parse_args()
+    if args.diagnostics_only and not args.unprofiled_root:
+        parser.error('diagnostics-only requires completed unprofiled cases')
     if args.output.exists() and not args.resume:
         parser.error('fresh output required')
     args.output.mkdir(parents=True, exist_ok=args.resume)
@@ -70,7 +74,8 @@ def main():
         return case
 
     # Alternate order to reduce chronological bias; don't mix profiled timings.
-    for pair, order in enumerate([('off', 'on'), ('on', 'off'), ('off', 'on')]):
+    orders = [] if args.diagnostics_only else [('off', 'on'), ('on', 'off'), ('off', 'on')]
+    for pair, order in enumerate(orders):
         cases = {mode: run(f'pair{pair}-{mode}', mode) for mode in order}
         parity = strict_parity(cases['off'], cases['on'])
         row = {'pair': pair, 'order': order, 'parity': parity,
@@ -87,27 +92,33 @@ def main():
             persist()
             if not results['previous_build_parity']['passed']:
                 raise RuntimeError('unfused path differs from the original accuracy build')
-    baseline = Path(results['pairs'][0]['cases']['off'])
-    fused = Path(results['pairs'][0]['cases']['on'])
-    cpu = run('cpu-matched', 'off', backend='host')
-    results['cpu_parity'] = strict_parity(cpu, fused)
-    results['cpu_wall_seconds'] = json.loads((cpu / 'result.json').read_text())['wall_seconds']
-    persist()
-    if not results['cpu_parity']['passed']:
-        raise RuntimeError('CPU/fused GPU full solver parity failed')
-    # The voltage-extrapolation branch needs a separate coupling parity check.
-    sbdf_off = run('sbdf2-off', 'off', scheme='sbdf2', end=.004)
-    sbdf_on = run('sbdf2-on', 'on', scheme='sbdf2', end=.004)
-    results['sbdf2_parity'] = strict_parity(sbdf_off, sbdf_on)
-    persist()
-    if not results['sbdf2_parity']['passed']:
-        raise RuntimeError('SBDF2 fusion parity failed')
+    if args.diagnostics_only:
+        baseline = args.unprofiled_root / 'pair0-off'
+        fused = args.unprofiled_root / 'pair0-on'
+    else:
+        baseline = Path(results['pairs'][0]['cases']['off'])
+        fused = Path(results['pairs'][0]['cases']['on'])
+        cpu = run('cpu-matched', 'off', backend='host')
+        results['cpu_parity'] = strict_parity(cpu, fused)
+        results['cpu_wall_seconds'] = json.loads((cpu / 'result.json').read_text())['wall_seconds']
+        persist()
+        if not results['cpu_parity']['passed']:
+            raise RuntimeError('CPU/fused GPU full solver parity failed')
+        # The voltage-extrapolation branch needs a separate coupling parity check.
+        sbdf_off = run('sbdf2-off', 'off', scheme='sbdf2', end=.004)
+        sbdf_on = run('sbdf2-on', 'on', scheme='sbdf2', end=.004)
+        results['sbdf2_parity'] = strict_parity(sbdf_off, sbdf_on)
+        persist()
+        if not results['sbdf2_parity']['passed']:
+            raise RuntimeError('SBDF2 fusion parity failed')
     for mode in ('off', 'on'):
         case = run('profile-' + mode, mode, profile=True)
         evidence = json.loads((case / 'result.json').read_text())
         profiles = evidence['snapshots'][-1]['profiles']
         phases = sorted({name for rank in profiles for name in rank
                          if name.startswith('cardiac::ionic.cuda.')})
+        if not phases and args.diagnostics_only:
+            raise RuntimeError('detailed CUDA host phase instrumentation is absent')
         summary = {name: {'rank_seconds': [rank.get(name, {}).get('totalTime', 0) for rank in profiles],
                           'max_rank_seconds': max(rank.get(name, {}).get('totalTime', 0) for rank in profiles),
                           'median_rank_seconds': statistics.median(rank.get(name, {}).get('totalTime', 0)
@@ -115,11 +126,15 @@ def main():
                    for name in phases}
         results['profile_runs'].append({'fusion': mode, 'case': str(case), 'host_phases': summary,
                                       'note': 'Submission excludes asynchronous execution. Blocking copies include waiting. Nested phases are not additive.'})
-        check = strict_parity(fused if mode == 'on' else baseline, case)
+        check = strict_parity(fused if mode == 'on' else baseline, case,
+                             allow_library_difference=args.diagnostics_only)
         results['profile_runs'][-1]['parity_with_unprofiled'] = check
         persist()
         if not check['passed']:
             raise RuntimeError('profiling changed solver output')
+    if args.diagnostics_only:
+        print('RL_FUSION_DIAGNOSTICS_COMPLETE', flush=True)
+        return
     times = {mode: [pair['wall_seconds'][mode] for pair in results['pairs']] for mode in ('off', 'on')}
     results['median_wall_seconds'] = {mode: statistics.median(values) for mode, values in times.items()}
     results['paired_reduction_percent'] = [100 * (1 - pair['wall_seconds']['on'] / pair['wall_seconds']['off'])
