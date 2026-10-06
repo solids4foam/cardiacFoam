@@ -8,27 +8,19 @@ Checkout `/home/simao/cardiacFoam-gpu-characterization`, branch
 `GPU-electrophysiology-characterization`. Do not modify the normal install or
 `/home/simao/cardiacFoam`. Electromechanics/active tension are outside this work.
 
-## Resume checkpoint — 2026-10-06 11:37:54 IST (10:37:54 UTC)
+## Resume checkpoint — 2026-10-06 11:49:49 IST
 
-**Running:** parity10240 in dev,24ranks;two of five pairs already passed.
-**Waiting:** references10233–10236, GPU10237,CPU RKF10238,CPU timing10239,
-all in main with the same success/reference-acceptance dependencies.
+Parity10240:allfivepairs passed,CUDAselected. Coarse55ms reference10233 done:
+13,125/13,125cellsactivated(latest29.380ms),farprobe18.05mm at25.935ms,
+fittedCV0.676995m/s,wall402.474s. Coarsevalueonly; no2%CVconvergenceclaim yet.
+Running10234:52,500-cellCUDAreference atRL0.5µs,24ranks,55ms. Pendingfine10235,
+halfdt10236,thenGPUaccuracy10237/CPURKF10238/selectedCPUtiming10239.
 
-I initially submitted these to lower-priority long,leaving paritywaiting despite
-76unallocated CPUs. Move corrected it immediately. Future requests:dev for
-30min/24rank parity;main for12h study jobs. Do not resubmit oldarchivedSBATCH
-scripts without explicitpartition override. Never change other users' jobs.
-
-SerialCPU/GPU controls complete, savedfield/state paritypasses:Euler8.5966×,
-RL8.4570× single-run10ms total-runtime ratios. Parity10177's incorrect
-nonmasterInfo check was fixed by MPS/rank PID evidence;completedfirstGPU pair
-was recovered without rerunning. Snapshot4169eac2 forresume; aeddf61f for
-following jobs. RecoveredprefixGPU time is roundedClockTime69s,not exactwall.
-
-Read[exactstatus](GPU_EP_ACCURACY_STUDY_STATUS.md) first,then
-parity-retry-4169eac2.log andparity/backend-parity.json. Requireall5 passed
-before reference generation and2% activation/CV acceptance before candidates.
-Frozen source andlauncher snapshots remain immutable. No newkernel work.
+Nextcheck:h1-retry-aeddf61f.log andpropagation-convergence.json,then fine/halfdt.
+Allfiveparitychecksarecomplete;do not rerun them. Keepfrozensource unchanged.
+[Currentstatus](GPU_EP_ACCURACY_STUDY_STATUS.md) tracks measured versuspending.
+SerialCPU/GPU10ms controls alreadypassed,ratiosEuler8.5966×/RL8.4570×.
+Usemainfor12h jobs,devfor30min/24rank checks;oldlongsubmission delayed work.
 
 ## The two current objectives
 

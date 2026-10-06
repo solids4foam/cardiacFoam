@@ -1,6 +1,6 @@
 # Current accuracy-study status
 
-Checked **2026-10-06 11:37:54 IST (10:37:54 UTC)**. Snapshot only; Slurm/exports are authoritative.
+Checked **2026-10-06 11:49:49 IST (10:49:49 UTC)**. Latest progress section supersedes prior snapshots.
 
 The GPU implementation is already optimized and characterized. Reuse
 [the completed-work index](GPU_EP_HANDOFF.md); the current study measures
@@ -178,3 +178,18 @@ Future submission commands must selectdev for this short check andmain for
 these12h jobs. Existing archivedSBATCHfiles still showlong;actual pending
 job partitions were updated withscontrol. Use explicitsbatch --partition=dev
 or --partition=main if replacing these jobs,then repair dependencies.
+
+## Progress — 2026-10-06 10:49 UTC
+
+All five focused CPU/GPU upstroke pairs passed, including Godunov and SBDF2
+Euler/RL. Reference selector chose CUDA. Parity10240 finished; coarse13,125-cell
+reference10233 completed55ms in402.474s. **All13,125cells activated**, latest
+cell29.380ms; all eight required probes activated, last18.05mm probe25.935ms.
+Apparent fitted central CV **0.676995m/s**, fit-time RMS7.953µs. This is a
+coarse-grid value,not yet a converged CV result.
+
+**Running10234:**52,500-cell reference,CUDA/privateMPS24ranks,Godunov/RL,
+outer/ionic0.5µs,55ms. Pending10235finegrid,10236halveddt,then GPU10237,
+CPU RKF10238 and selectedCPUtiming10239. The55ms horizon is adequate for
+coarse-grid activation;verify required events on later grids/configurations.
+Do not declare joint2% convergence before spatial and time comparisons finish.
