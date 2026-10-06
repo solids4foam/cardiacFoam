@@ -8,23 +8,27 @@ Checkout `/home/simao/cardiacFoam-gpu-characterization`, branch
 `GPU-electrophysiology-characterization`. Do not modify the normal install or
 `/home/simao/cardiacFoam`. Electromechanics/active tension are outside this work.
 
-## Resume checkpoint — 2026-10-06 11:27:38 IST (10:27:38 UTC)
+## Resume checkpoint — 2026-10-06 11:37:54 IST (10:37:54 UTC)
 
-Serial CPU10161 completed both controls. Same-settings saved-field/state parity
-passes: EulerCPU6210.939s vsGPU722.487s (8.5966×), RLCPU6678.802s vsGPU789.734s
-(8.4570×). Single-run10ms results; not55msCV or statistical speedups.
+**Running:** parity10240 in dev,24ranks;two of five pairs already passed.
+**Waiting:** references10233–10236, GPU10237,CPU RKF10238,CPU timing10239,
+all in main with the same success/reference-acceptance dependencies.
 
-Parity10177 failed after the first GPU solve completed because the checker
-incorrectly required nonmaster Info messages. Fixed to match all24actual
-solverPIDs to MPS clients. Completed GPU fields exported without rerunning;
-firstpaired comparison passes. Resume10240 reuses it and runs fourremaining
-pairs, with frozen4169eac2. Downstream references10233–10236 use frozenaeddf61f;
-GPU accuracy10237,CPURKF10238,selectedCPU timing10239. Dependencies repaired.
-No study simulation is running at this check; parityresumeawaits priority.
+I initially submitted these to lower-priority long,leaving paritywaiting despite
+76unallocated CPUs. Move corrected it immediately. Future requests:dev for
+30min/24rank parity;main for12h study jobs. Do not resubmit oldarchivedSBATCH
+scripts without explicitpartition override. Never change other users' jobs.
 
-[Exact state and resume instructions](GPU_EP_ACCURACY_STUDY_STATUS.md).
-Next inspectparity-retry-4169eac2.log andbackend-parity.json. Do not trust queue
-absence as success;do not modify oldfrozen snapshots or relaunch oldcalibration.
+SerialCPU/GPU controls complete, savedfield/state paritypasses:Euler8.5966×,
+RL8.4570× single-run10ms total-runtime ratios. Parity10177's incorrect
+nonmasterInfo check was fixed by MPS/rank PID evidence;completedfirstGPU pair
+was recovered without rerunning. Snapshot4169eac2 forresume; aeddf61f for
+following jobs. RecoveredprefixGPU time is roundedClockTime69s,not exactwall.
+
+Read[exactstatus](GPU_EP_ACCURACY_STUDY_STATUS.md) first,then
+parity-retry-4169eac2.log andparity/backend-parity.json. Requireall5 passed
+before reference generation and2% activation/CV acceptance before candidates.
+Frozen source andlauncher snapshots remain immutable. No newkernel work.
 
 ## The two current objectives
 

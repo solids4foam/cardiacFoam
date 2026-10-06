@@ -1,6 +1,6 @@
 # Current accuracy-study status
 
-Checked **2026-10-06 11:27:38 IST (10:27:38 UTC)**. Snapshot only; Slurm/exports are authoritative.
+Checked **2026-10-06 11:37:54 IST (10:37:54 UTC)**. Snapshot only; Slurm/exports are authoritative.
 
 The GPU implementation is already optimized and characterized. Reuse
 [the completed-work index](GPU_EP_HANDOFF.md); the current study measures
@@ -82,7 +82,7 @@ reference dependency points to10240, eliminating DependencyNeverSatisfied.
 
 | Job | Role | State at this check |
 |---|---|---|
-|10240|Resume focused parity|pending scheduler priority|
+|10240|Resume focused parity|**running in dev; two of five pairs passed**|
 |10233|13,125-cell reference|pending10240|
 |10234|52,500-cell reference|pending10233|
 |10235|210,000-cell reference|pending10234|
@@ -91,8 +91,7 @@ reference dependency points to10240, eliminating DependencyNeverSatisfied.
 |10238|CPU RKF45 accuracy,6cases|pending10236/referenceacceptance|
 |10239|Selected CPU timings/longparity,≤4cases|pending10237|
 
-**No study simulations are running at this check.** Slurm/export evidence is
-authoritative. The reference/convergence sequence has not yet started; no55ms
+**Parity job 10240 is running.** Slurm/export evidence is authoritative. The reference/convergence sequence has not yet started; no55ms
 CV result is available.
 
 ## Explicit run list for the two objectives
@@ -103,7 +102,7 @@ CV result is available.
 | 2. Accuracy versus runtime, maintaining accuracy over the common duration | 10233–10236 establish the activation/CV reference; 10237 measures fixed-method GPU accuracy; 10238 measures independent CPU RKF45 accuracy | Activation/CV errors and cost versus timestep, plus errors/cumulative cost over physical time; retain ≤2% accepted configurations |
 
 Both objectives remain submitted under the repaired job graph. The parity
-resume is pending, not running. The serialCPU control completed. Paired
+resume is running in dev. The serialCPU control completed. Paired
 repetitions/rank extensions remain later selections, not already-running jobs.
 
 ## What the new data mean
@@ -161,3 +160,21 @@ At this queue check, parity resume 10240 remains pending priority and all
 later stages remain pending dependency; no study simulation is running.
 
 [Coverage evidence](/home/simao/cardiacFoam-runs/electrophysiology-activation-cv-20261005/ten-ms-activation-coverage.json).
+
+## Scheduler correction — 2026-10-06 10:37 UTC
+
+Parity10240 was held withReason=Priority in the low-priority long partition.
+At investigation the node had116/192CPUs allocated (76unallocated),so simply
+calling this a lack of physical CPU capacity was incomplete. Partition limits:
+dev30min/24CPUs/tier100;main2days/192CPUs/tier50;long7days/96CPUs/tier10.
+No reservations were configured.
+
+Moved only our pending jobs:10240 todev (30min request fits),10233–10239 to
+main (12h requests fit). Parity started immediately;first recoveredRL0.5µs
+pair andGodunovEuler20µs/n10pair pass. Other pairs still running;references
+wait until all pass. No other user's jobs were modified or interrupted.
+
+Future submission commands must selectdev for this short check andmain for
+these12h jobs. Existing archivedSBATCHfiles still showlong;actual pending
+job partitions were updated withscontrol. Use explicitsbatch --partition=dev
+or --partition=main if replacing these jobs,then repair dependencies.
