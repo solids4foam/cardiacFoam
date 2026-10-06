@@ -32,6 +32,8 @@ def main():
     p.add_argument('--end', type=float, default=.01)
     p.add_argument('--integrator', choices=('euler','rushLarsen','RKF45'), default='euler')
     p.add_argument('--substeps', type=int, default=1)
+    p.add_argument('--rush-larsen-fusion', choices=('on', 'off'), default='off')
+    p.add_argument('--cuda-detailed-profiling', action='store_true')
     p.add_argument('--abs-tol', type=float, default=1e-10)
     p.add_argument('--rel-tol', type=float, default=1e-8)
     p.add_argument('--snapshot-interval', type=float, default=.002)
@@ -84,6 +86,11 @@ def main():
         props.write_text(text)
     else:
         props.write_text(props.read_text().replace('    tissue    ', '    batchedParallelCells false;\n    tissue    ',1))
+        if a.model == 'TWorldcompactBatched':
+            props.write_text(props.read_text().replace('    batchedParallelCells false;',
+                '    batchedParallelCells false;\n'
+                f'    batchedRushLarsenFusion {"true" if a.rush_larsen_fusion == "on" else "false"};\n'
+                f'    batchedCudaDetailedProfiling {str(a.cuda_detailed_profiling).lower()};', 1))
     control=case/'system/controlDict'
     for key,value in [('writeInterval',a.snapshot_interval),('timePrecision',12),('writePrecision',17)]:
         bench.set_entry(control,key,value)

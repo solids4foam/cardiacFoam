@@ -9,7 +9,7 @@ if [[ ${1:-} == --execution-pipeline ]]; then
     benchmark_script="$script_dir/benchmark_execution_pipeline.py"
     shift
 fi
-if [[ ${1:-} == --work-precision || ${1:-} == --sbdf2-accuracy || ${1:-} == --propagation || ${1:-} == --propagation-parity || ${1:-} == --timestep-boundary || ${1:-} == --ionic-controls ]]; then
+if [[ ${1:-} == --work-precision || ${1:-} == --sbdf2-accuracy || ${1:-} == --propagation || ${1:-} == --propagation-parity || ${1:-} == --timestep-boundary || ${1:-} == --ionic-controls || ${1:-} == --rush-larsen-fusion ]]; then
     if [[ $1 == --sbdf2-accuracy ]]; then
         benchmark_script="$script_dir/benchmark_sbdf2_accuracy.py"
     elif [[ $1 == --propagation ]]; then
@@ -20,6 +20,8 @@ if [[ ${1:-} == --work-precision || ${1:-} == --sbdf2-accuracy || ${1:-} == --pr
         benchmark_script="$script_dir/find_timestep_boundary.py"
     elif [[ $1 == --ionic-controls ]]; then
         benchmark_script="$script_dir/benchmark_ionic_controls.py"
+    elif [[ $1 == --rush-larsen-fusion ]]; then
+        benchmark_script="$script_dir/benchmark_rush_larsen_fusion.py"
     else
         benchmark_script="$script_dir/benchmark_work_precision.py"
     fi
