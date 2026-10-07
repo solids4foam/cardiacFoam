@@ -15,6 +15,14 @@ for the converged reference, complete95-rowtable, SBDF2 interpretation, fusion
 status, oldrankstudies versuscurrent24-rankaccuracyresults andremainingwork.
 This is the standalone report of the 2026-10-06 conclusions.
 
+## Prepared next-step protocol — 2026-10-07
+
+[Staged execution protocol](GPU_EP_NEXT_STEP_PROTOCOL.md) starts with correction
+count2→0 ontheorthogonalcase:4msstrictparity,thenpaired55msTWorld timing/
+activation validation at25µs/RL/foursubsteps/GPU24. TNNP CPU48 follow-up,
+independentNUMA control andGPU batching follow. This is prepared, not submitted.
+Production defaults andthe numerical reference remain thebaseline.
+
 ## Latest TNNP follow-up completed
 
 [TNNP repeat](TNNP_GPU_MPI_SCALING_CHECK.md),job10364:24executions complete;
