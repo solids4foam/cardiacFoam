@@ -20,6 +20,7 @@ License
 #include "ionicModel.H"
 #include "IStringStream.H"
 #include <cmath>
+#include <cstdlib>
 #include <sstream>
 
 int main(int argc, char** argv)
@@ -27,11 +28,22 @@ int main(int argc, char** argv)
     using namespace Foam;
     if (argc!=2 && argc!=3) return 2;
     std::ostringstream text;
-    text<<"ionicModel TWorldcompactBatched; tissue epicardialCells; batchedBackend "
+    const char* requestedModel=std::getenv("IONIC_BACKEND_MODEL");
+    text<<"ionicModel "<<(requestedModel ? requestedModel : "TWorldcompactBatched")
+        <<"; tissue "<<(requestedModel ? "myocyte" : "epicardialCells")
+        <<"; dimension 2D; sex neutral; batchedBackend "
         <<argv[1]<<"; batchedIntegrator "<<(argc==3 ? argv[2] : "euler")
         <<"; batchedSubsteps 1; solver RKF45;";
     IStringStream input(text.str());
     auto model=ionicModel::New(dictionary(input),1,4e-7,true);
+    if (std::getenv("IONIC_TEST_GRADIENT"))
+    {
+        const wordList names=model->constantVariableNames();
+        IStringStream gradientInput("beta 0; scalingMin 0.9; scalingMax 1.1; variables ("
+            +names[0]+");");
+        model->configureGradientAxisHeterogeneity(scalarField(1,0.5),dictionary(gradientInput));
+        Info<<"GRADIENT_CONFIGURATION_ACCEPTED"<<endl;
+    }
     scalarField vm(1,0),im(1);
     model->solveODE(0,4e-7,vm,im);
     if (!std::isfinite(im[0])) return 3;

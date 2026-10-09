@@ -41,6 +41,7 @@ Author
 
 #include <cuda_runtime.h>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <vector>
 #include "error.H"
@@ -79,6 +80,8 @@ class batchedIonicCoreCUDA
     std::vector<double> uploadedConstants_;
     std::size_t nConstants_ = 0;
     std::size_t nCells_ = 0;
+    std::uint64_t cellConstantsRevision_ = 0;
+    bool cellConstantsRevisionValid_ = false;
 
 public:
     double* d_states    = nullptr;
@@ -178,6 +181,8 @@ public:
                 << "Cell-constant upload does not match CUDA storage"
                 << exit(FatalError);
         }
+        // Raw uploads invalidate the revision supplied by a cached caller.
+        cellConstantsRevisionValid_ = false;
         // Homogeneous models never use this potentially large table.
         if (!d_cellConstants)
         {
@@ -191,6 +196,32 @@ public:
             d_cellConstants, h_cellConstants,
             sizeof(double)*nCells*nConstants, cudaMemcpyHostToDevice
         ));
+    }
+
+    // The owner must increment revision whenever the exact table contents
+    // change. Allocation and raw uploads invalidate this resident revision.
+    bool uploadCellConstants
+    (
+        const double* h_cellConstants,
+        const std::size_t nCells,
+        const std::size_t nConstants,
+        const std::uint64_t revision
+    )
+    {
+        if (!allocated || nConstants != nConstants_ || nCells != nCells_)
+        {
+            FatalErrorInFunction
+                << "Cell-constant upload does not match CUDA storage"
+                << exit(FatalError);
+        }
+        if (cellConstantsRevisionValid_ && cellConstantsRevision_ == revision)
+        {
+            return false;
+        }
+        uploadCellConstants(h_cellConstants, nCells, nConstants);
+        cellConstantsRevision_ = revision;
+        cellConstantsRevisionValid_ = true;
+        return true;
     }
 
     void uploadVmExtrapolant
@@ -329,6 +360,7 @@ public:
         safeFree(d_vmStateStart);
         safeFree(d_vmStateRate);
         uploadedConstants_.clear();
+        cellConstantsRevisionValid_ = false;
         nConstants_ = 0;
         nCells_ = 0;
         hostDirty = true;

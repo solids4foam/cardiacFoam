@@ -325,17 +325,7 @@ void Foam::BuenoOroviocompactBatched::solveOnDevice
             static_cast<std::size_t>(N)
         );
     }
-    scalarField flattenedCellConstants;
-    if (hasHeterogeneousConstants())
-    {
-        flattenHeterogeneousConstants(flattenedCellConstants);
-        cuda_.uploadCellConstants
-        (
-            flattenedCellConstants.cdata(),
-            static_cast<std::size_t>(N),
-            static_cast<std::size_t>(CONSTANTS_.size())
-        );
-    }
+    uploadHeterogeneousConstants(cuda_);
 
     if (cuda_.hostDirty)
     {

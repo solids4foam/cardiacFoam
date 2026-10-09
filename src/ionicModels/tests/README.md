@@ -142,3 +142,28 @@ wmake src/ionicModels/tests/GaurEulerRhs
 Select the candidate library in `FOAM_USER_LIBBIN` and `LD_LIBRARY_PATH`.
 Success prints `GAUR_EULER_RHS_PARITY_PASS`. See
 [the RHS optimization](../../../GAUR_GPU_RHS_OPTIMIZATION.md) for measurements.
+
+### Static heterogeneous constant residency
+
+`HeterogeneousConstants` covers the four batched wrappers with per-cell
+constants: Bueno–Orovio, TNNP, ToRORd_dynCl and TWorld. It checks Euler and
+Rush–Larsen, prescribed and solved voltage, 2 and 257 cells, and all three
+TWorld sex presets (48 cases). Region reconfiguration, composed gradients,
+CUDA storage reallocation and raw/cached upload interoperation must preserve
+exact resident constants and host/CUDA state/current parity. Static solves
+must report no repeated upload through the shared cache helper.
+
+```bash
+wmake src/ionicModels/tests/HeterogeneousConstants
+"$FOAM_USER_APPBIN/testHeterogeneousConstants" -case src/ionicModels/tests/IonicLifecycle/case
+```
+
+Run `blockMesh` on the shared lifecycle fixture first, or use the new test's
+`Allrun`. Select the CUDA-enabled library in `FOAM_USER_LIBBIN` and
+`LD_LIBRARY_PATH`, and run inside a reserved GPU allocation. Success prints
+`HETEROGENEOUS_PASS cases=48`.
+
+The other eight batched wrappers reject region and gradient heterogeneity in
+both backends. `IONIC_BACKEND_MODEL=<unsupported compact wrapper>` and
+`IONIC_TEST_GRADIENT=1` let `testIonicBackendSelection host|cuda` check that
+rejection without changing a case. Their scalar counterparts are unaffected.

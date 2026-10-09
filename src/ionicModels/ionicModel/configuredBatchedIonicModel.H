@@ -34,6 +34,9 @@ Author
 #include "ionicModelFamilyInfo.H"
 #include "ionicHeterogeneityOrchestrator.H"
 #include "error.H"
+#ifdef HAS_CUDA
+#include "batchedIonicCoreCUDA.H"
+#endif
 
 namespace Foam
 {
@@ -51,6 +54,12 @@ protected:
     mutable PtrList<scalarField> HETEROGENEOUS_CONSTANTS_;
     mutable PtrList<scalarField> HETEROGENEOUS_INITIAL_STATES_;
     ionicModelFamilyInfo metadata_;
+
+#ifdef HAS_CUDA
+    mutable scalarField flattenedCellConstants_;
+    std::uint64_t cellConstantsRevision_ = 0;
+    mutable bool cellConstantsNeedFlattening_ = true;
+#endif
 
     configuredBatchedIonicModel
     (
@@ -142,13 +151,7 @@ protected:
         }
     }
 
-public:
-
-    virtual void configureIonicHeterogeneity
-    (
-        const scalarField& transmuralDistance,
-        const dictionary& heterogeneityDict
-    ) override
+    void requireHeterogeneitySupport() const
     {
         const wordList tissues = supportedTissueTypes();
         const bool supportsEndoMCellEpi =
@@ -159,15 +162,59 @@ public:
         if (!supportsEndoMCellEpi)
         {
             FatalErrorInFunction
-                << "ionicHeterogeneity was requested for batched ionic model "
+                << "Per-cell constant heterogeneity was requested for batched ionic model "
                 << type()
-                << ", but this model does not support endocardial/M/epicardial "
-                << "transmural heterogeneity. Supported batched heterogeneous "
+                << ", but this model does not support per-cell constant "
+                << "heterogeneity. Supported batched heterogeneous "
                 << "models are BuenoOroviocompactBatched, TNNPcompactBatched, "
                 << "ToRORd_dynClcompactBatched, and TWorldcompactBatched. "
                 << type() << " supports tissue types " << tissues << "."
                 << exit(FatalError);
         }
+    }
+
+#ifdef HAS_CUDA
+    // Tissue, sex and gradient parameters are fixed during a run. Only an
+    // explicit configuration call rebuilds this table; ordinary solves do no
+    // per-cell comparisons or packing. The CUDA owner tracks residency.
+    bool uploadHeterogeneousConstants(batchedIonicCoreCUDA& device) const
+    {
+        if (!hasHeterogeneousConstants()) return false;
+
+        if (cellConstantsNeedFlattening_)
+        {
+            if (HETEROGENEOUS_CONSTANTS_.size() != nCells())
+            {
+                FatalErrorInFunction
+                    << "Heterogeneous constants do not match the cell count"
+                    << exit(FatalError);
+            }
+            flattenHeterogeneousConstants(flattenedCellConstants_);
+            cellConstantsNeedFlattening_ = false;
+        }
+        return device.uploadCellConstants
+        (
+            flattenedCellConstants_.cdata(), nCells(), metadata_.nConstants,
+            cellConstantsRevision_
+        );
+    }
+
+    void invalidateHeterogeneousConstants()
+    {
+        cellConstantsNeedFlattening_ = true;
+        ++cellConstantsRevision_;
+    }
+#endif
+
+public:
+
+    virtual void configureIonicHeterogeneity
+    (
+        const scalarField& transmuralDistance,
+        const dictionary& heterogeneityDict
+    ) override
+    {
+        requireHeterogeneitySupport();
 
         ionicHeterogeneityOrchestrator::configureRegionHeterogeneity
         (
@@ -177,6 +224,10 @@ public:
             HETEROGENEOUS_CONSTANTS_,
             &HETEROGENEOUS_INITIAL_STATES_
         );
+
+#ifdef HAS_CUDA
+        invalidateHeterogeneousConstants();
+#endif
 
         if (!HETEROGENEOUS_INITIAL_STATES_.empty())
         {
@@ -200,10 +251,15 @@ public:
         const dictionary& dict
     ) override
     {
+        requireHeterogeneitySupport();
+
         ionicHeterogeneityOrchestrator::configureGradientAxisHeterogeneity
         (
             *this, fieldValues, dict, HETEROGENEOUS_CONSTANTS_
         );
+#ifdef HAS_CUDA
+        invalidateHeterogeneousConstants();
+#endif
     }
 
 protected:

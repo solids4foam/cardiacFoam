@@ -79,8 +79,13 @@ resident screening, multi-mesh MPI confirmation and parity-gated recommendations
 mid-myocardial and epicardial presets and support region-based heterogeneity
 through `namedRegions` or `cellZoneRegions`. The other eight expose `myocyte`
 and uniform constant overrides; region-based heterogeneity is not implemented
-for those batched wrappers. An optional gradient can compose with supported
-heterogeneous configurations.
+for those batched wrappers. Per-cell gradient configurations also require one
+of the four supported wrappers; unsupported configurations fail explicitly.
+An optional gradient can compose with supported heterogeneous configurations.
+Heterogeneity and sex are fixed during a run. CUDA flattens and uploads per-cell
+constants once, then reuses them until an explicit region or gradient
+configuration call invalidates the table. Ordinary solves do no per-cell
+constant packing or comparison.
 
 ### Verification models
 
