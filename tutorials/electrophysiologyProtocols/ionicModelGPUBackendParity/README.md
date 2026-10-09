@@ -31,10 +31,11 @@ cd tutorials/electrophysiologyProtocols/ionicModelGPUBackendParity
 ./Allrun
 ```
 
-With CUDA compiled into `libionicModels`, a batched model selects CUDA when a
-device is visible to the solver process and otherwise uses its host path.
-Confirm the device-selection line in `log.cardiacFoam` before treating a run
-as a CUDA result.
+With CUDA compiled into `libionicModels`, `<Model>compactBatched` uses
+`batchedBackend auto` by default. Set `batchedBackend host` or `cuda` for matched
+comparisons in one build. An explicit CUDA request fails if the build/device is
+unavailable. The device-selection line in `log.cardiacFoam` is emitted on the
+first nonempty CUDA solve.
 
 For repeated host/CUDA timings and separate CPU-phase/Nsight profiling, use
 [`setup/benchmark_gpu.py`](setup/benchmark_gpu.py). The workflow, coupling

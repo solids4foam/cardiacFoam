@@ -20,6 +20,7 @@ Description
 \*---------------------------------------------------------------------------*/
 
 #include "BuenoOrovio_2008Batch.H"
+#include "BuenoOrovio_2008.H"
 #include "batchedIonicCoreCUDA.H"
 #include <cuda_runtime.h>
 #include <algorithm>

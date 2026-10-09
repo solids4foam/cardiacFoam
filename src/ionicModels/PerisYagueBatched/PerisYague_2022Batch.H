@@ -363,6 +363,7 @@ CARDIAC_HOST_DEVICE inline void PerisYagueComputeVariablesBatch
             (2.0 * INaK - (IK1 + IKur + IKr + IKs)) * c_Cm / (c_V_i * c_F);
         RATES_SoA[Cli_BASE   + cellI] = IClCa * c_Cm / (c_V_i * c_F);
 
+        RATES_SoA[V_BASE + cellI] = 0.0;
         if (solveVm)
         {
             RATES_SoA[V_BASE + cellI] = -Iion_cm_val - Istim;

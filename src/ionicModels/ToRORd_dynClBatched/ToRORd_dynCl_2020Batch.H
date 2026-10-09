@@ -26,6 +26,7 @@ Author
 #include "ToRORd_dynCl_2020.H"
 #include "ToRORd_dynCl_2020Names.H"
 #include "StimulusProtocolPOD.H"
+#include "ionicNumerics.H"
 #include <cmath>
 
 namespace Foam
@@ -539,13 +540,13 @@ CARDIAC_HOST_DEVICE inline void ToRORd_dynClComputeVariablesBatch
         const double a_tau_relp = ((a_tau_relp_b < 0.001) ? 0.001 : a_tau_relp_b);
 
         /* *remaining* */
-        const double a_PhiCaK_i = 1.0 * a_vffrt * (a_gamma_ki * s_Ki * std::exp(1.0 * a_vfrt) - c_gamma_ko * c_ko) / (std::exp(1.0 * a_vfrt) - 1.0);
-        const double a_PhiCaK_ss = 1.0 * a_vffrt * (a_gamma_kss * s_Kss * std::exp(1.0 * a_vfrt) - c_gamma_ko * c_ko) / (std::exp(1.0 * a_vfrt) - 1.0);
-        const double a_PhiCaL_i = 4.0 * a_vffrt * (a_gamma_cai * s_Cai * std::exp(2.0 * a_vfrt) - c_gamma_cao * c_cao) / (std::exp(2.0 * a_vfrt) - 1.0);
-        const double a_PhiCaL_ss = 4.0 * a_vffrt * (a_gamma_cass * s_Cass * std::exp(2.0 * a_vfrt) - c_gamma_cao * c_cao) / (std::exp(2.0 * a_vfrt) - 1.0);
-        const double a_PhiCaNa_i = 1.0 * a_vffrt * (a_gamma_nai * s_Nai * std::exp(1.0 * a_vfrt) - c_gamma_nao * c_nao) / (std::exp(1.0 * a_vfrt) - 1.0);
-        const double a_PhiCaNa_ss = 1.0 * a_vffrt * (a_gamma_nass * s_Nass * std::exp(1.0 * a_vfrt) - c_gamma_nao * c_nao) / (std::exp(1.0 * a_vfrt) - 1.0);
-        const double a_ICab_ICab = c_PCab * 4.0 * a_vffrt * (a_gamma_cai * s_Cai * std::exp(2.0 * a_vfrt) - c_gamma_cao * c_cao) / (std::exp(2.0 * a_vfrt) - 1.0);
+        const double a_PhiCaK_i = Foam::ghkDrivingForce(a_vfrt, a_vffrt, 1.0, c_F, a_gamma_ki * s_Ki, c_gamma_ko * c_ko);
+        const double a_PhiCaK_ss = Foam::ghkDrivingForce(a_vfrt, a_vffrt, 1.0, c_F, a_gamma_kss * s_Kss, c_gamma_ko * c_ko);
+        const double a_PhiCaL_i = Foam::ghkDrivingForce(a_vfrt, a_vffrt, 2.0, c_F, a_gamma_cai * s_Cai, c_gamma_cao * c_cao);
+        const double a_PhiCaL_ss = Foam::ghkDrivingForce(a_vfrt, a_vffrt, 2.0, c_F, a_gamma_cass * s_Cass, c_gamma_cao * c_cao);
+        const double a_PhiCaNa_i = Foam::ghkDrivingForce(a_vfrt, a_vffrt, 1.0, c_F, a_gamma_nai * s_Nai, c_gamma_nao * c_nao);
+        const double a_PhiCaNa_ss = Foam::ghkDrivingForce(a_vfrt, a_vffrt, 1.0, c_F, a_gamma_nass * s_Nass, c_gamma_nao * c_nao);
+        const double a_ICab_ICab = c_PCab * Foam::ghkDrivingForce(a_vfrt, a_vffrt, 2.0, c_F, a_gamma_cai * s_Cai, c_gamma_cao * c_cao);
         const double a_alpha = 0.1161 * std::exp(0.299 * a_vfrt);
         const double a_alpha_2 = 0.0578 * std::exp(0.971 * a_vfrt);
         const double a_alpha_C2ToI = 5.2e-05 * std::exp(1.525 * a_vfrt);
@@ -557,7 +558,7 @@ CARDIAC_HOST_DEVICE inline void ToRORd_dynClComputeVariablesBatch
         const double a_hna = std::exp(c_qna * a_vfrt);
         const double a_Knai = c_Knai0 * std::exp(c_delta * a_vfrt / 3.0);
         const double a_Knao = c_Knao0 * std::exp((1.0 - c_delta) * a_vfrt / 3.0);
-        const double a_INab_INab = c_PNab * a_vffrt * (s_Nai * std::exp(a_vfrt) - c_nao) / (std::exp(a_vfrt) - 1.0);
+        const double a_INab_INab = c_PNab * Foam::ghkDrivingForce(a_vfrt, a_vffrt, 1.0, c_F, s_Nai, c_nao);
         const double r_Cajsr = a_Bcajsr * (a_Jtr - a_Jrel);
         const double a_ICaK_i = (1.0 - c_ICaL_fractionSS) * ((1.0 - a_fICaLp) * c_PCaK * a_PhiCaK_i * s_ICaL_d * (a_f * (1.0 - s_ICaL_nca_i) + s_ICaL_jca * a_fca * s_ICaL_nca_i) + a_fICaLp * c_PCaKp * a_PhiCaK_i * s_ICaL_d * (a_fp * (1.0 - s_ICaL_nca_i) + s_ICaL_jca * a_fcap * s_ICaL_nca_i));
         const double a_ICaK_ss = c_ICaL_fractionSS * ((1.0 - a_fICaLp) * c_PCaK * a_PhiCaK_ss * s_ICaL_d * (a_f * (1.0 - s_ICaL_nca_ss) + s_ICaL_jca * a_fca * s_ICaL_nca_ss) + a_fICaLp * c_PCaKp * a_PhiCaK_ss * s_ICaL_d * (a_fp * (1.0 - s_ICaL_nca_ss) + s_ICaL_jca * a_fcap * s_ICaL_nca_ss));

@@ -25,6 +25,7 @@ Author
 
 #include "TWorld_2025Names.H"
 #include "stimulusIO.H"
+#include "ionicNumerics.H"
 
 static const char* TWorldSTATES_NAMES[NUM_STATES] = {
     "v",
@@ -1607,12 +1608,12 @@ TWorldcomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STA
     RATES[ryr_R_p] = CONSTANTS[AC_kim] * ALGEBRAIC[AV_RIcleft_p] - ALGEBRAIC[AV_kiSRCa] * CONSTANTS[AC_caTransFactor] * pow(STATES[caj] / 1.0, CONSTANTS[AC_caExpFactor]) * STATES[ryr_R_p] - (CONSTANTS[AC_caTransFactor2p] * ALGEBRAIC[AV_koSRCa] * pow(STATES[caj] / 1.0, CONSTANTS[AC_caExpFactor2]) * STATES[ryr_R_p] - CONSTANTS[AC_kom] * STATES[ryr_O_p]);
 
     /* *remaining* */
-    ALGEBRAIC[AV_PhiCaK_i] = 1.0 * ALGEBRAIC[AV_vffrt] * (ALGEBRAIC[AV_gamma_ki] * STATES[ki] * exp(1.0 * ALGEBRAIC[AV_vfrt]) - CONSTANTS[AC_gamma_ko] * CONSTANTS[AC_ko]) / (exp(1.0 * ALGEBRAIC[AV_vfrt]) - 1.0);
-    ALGEBRAIC[AV_PhiCaK_ss] = 1.0 * ALGEBRAIC[AV_vffrt] * (ALGEBRAIC[AV_gamma_kss] * STATES[ki] * exp(1.0 * ALGEBRAIC[AV_vfrt]) - CONSTANTS[AC_gamma_ko] * CONSTANTS[AC_ko]) / (exp(1.0 * ALGEBRAIC[AV_vfrt]) - 1.0);
-    ALGEBRAIC[AV_PhiCaL_i] = 4.0 * ALGEBRAIC[AV_vffrt] * (ALGEBRAIC[AV_gamma_cai] * STATES[cai] * exp(2.0 * ALGEBRAIC[AV_vfrt]) - CONSTANTS[AC_gamma_cao] * CONSTANTS[AC_cao]) / (exp(2.0 * ALGEBRAIC[AV_vfrt]) - 1.0);
-    ALGEBRAIC[AV_PhiCaL_ss] = 4.0 * ALGEBRAIC[AV_vffrt] * (ALGEBRAIC[AV_gamma_cass] * STATES[casl] * exp(2.0 * ALGEBRAIC[AV_vfrt]) - CONSTANTS[AC_gamma_cao] * CONSTANTS[AC_cao]) / (exp(2.0 * ALGEBRAIC[AV_vfrt]) - 1.0);
-    ALGEBRAIC[AV_PhiCaNa_i] = 1.0 * ALGEBRAIC[AV_vffrt] * (ALGEBRAIC[AV_gamma_nai] * STATES[nai] * exp(1.0 * ALGEBRAIC[AV_vfrt]) - CONSTANTS[AC_gamma_nao] * CONSTANTS[AC_nao]) / (exp(1.0 * ALGEBRAIC[AV_vfrt]) - 1.0);
-    ALGEBRAIC[AV_PhiCaNa_ss] = 1.0 * ALGEBRAIC[AV_vffrt] * (ALGEBRAIC[AV_gamma_nass] * STATES[nasl] * exp(1.0 * ALGEBRAIC[AV_vfrt]) - CONSTANTS[AC_gamma_nao] * CONSTANTS[AC_nao]) / (exp(1.0 * ALGEBRAIC[AV_vfrt]) - 1.0);
+    ALGEBRAIC[AV_PhiCaK_i] = Foam::ghkDrivingForce(ALGEBRAIC[AV_vfrt], ALGEBRAIC[AV_vffrt], 1.0, CONSTANTS[AC_F], ALGEBRAIC[AV_gamma_ki] * STATES[ki], CONSTANTS[AC_gamma_ko] * CONSTANTS[AC_ko]);
+    ALGEBRAIC[AV_PhiCaK_ss] = Foam::ghkDrivingForce(ALGEBRAIC[AV_vfrt], ALGEBRAIC[AV_vffrt], 1.0, CONSTANTS[AC_F], ALGEBRAIC[AV_gamma_kss] * STATES[ki], CONSTANTS[AC_gamma_ko] * CONSTANTS[AC_ko]);
+    ALGEBRAIC[AV_PhiCaL_i] = Foam::ghkDrivingForce(ALGEBRAIC[AV_vfrt], ALGEBRAIC[AV_vffrt], 2.0, CONSTANTS[AC_F], ALGEBRAIC[AV_gamma_cai] * STATES[cai], CONSTANTS[AC_gamma_cao] * CONSTANTS[AC_cao]);
+    ALGEBRAIC[AV_PhiCaL_ss] = Foam::ghkDrivingForce(ALGEBRAIC[AV_vfrt], ALGEBRAIC[AV_vffrt], 2.0, CONSTANTS[AC_F], ALGEBRAIC[AV_gamma_cass] * STATES[casl], CONSTANTS[AC_gamma_cao] * CONSTANTS[AC_cao]);
+    ALGEBRAIC[AV_PhiCaNa_i] = Foam::ghkDrivingForce(ALGEBRAIC[AV_vfrt], ALGEBRAIC[AV_vffrt], 1.0, CONSTANTS[AC_F], ALGEBRAIC[AV_gamma_nai] * STATES[nai], CONSTANTS[AC_gamma_nao] * CONSTANTS[AC_nao]);
+    ALGEBRAIC[AV_PhiCaNa_ss] = Foam::ghkDrivingForce(ALGEBRAIC[AV_vfrt], ALGEBRAIC[AV_vffrt], 1.0, CONSTANTS[AC_F], ALGEBRAIC[AV_gamma_nass] * STATES[nasl], CONSTANTS[AC_gamma_nao] * CONSTANTS[AC_nao]);
     ALGEBRAIC[AV_ICab_junc] = CONSTANTS[AC_Fjunc] * CONSTANTS[AC_GCab] * (STATES[v] - ALGEBRAIC[AV_ECaj]);
     ALGEBRAIC[AV_ICab_sl] = CONSTANTS[AC_Fsl] * CONSTANTS[AC_GCab] * (STATES[v] - ALGEBRAIC[AV_ECasl]);
     ALGEBRAIC[AV_IKr_alpha] = 0.1161 * exp(0.299 * ALGEBRAIC[AV_vfrt]);

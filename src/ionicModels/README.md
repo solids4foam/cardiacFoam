@@ -41,13 +41,9 @@ Grouped by the tissue each model represents. "Biophysical" models describe the i
 ### Batched and CUDA implementations
 
 Each of the 12 physiological models has a batched implementation in addition
-to its scalar implementation. The ordinary runtime names are
-`AlievPanfilovBatched`, `BuenoOrovioBatched`, `CourtemancheBatched`,
-`FabbriBatched`, `GaurBatched`, `GrandiBatched`, `PerisYagueBatched`,
-`StewartBatched`, `TNNPBatched`, `TWorldBatched`, `ToRORd_dynClBatched` and
-`TrovatoBatched`. The registered `*compactBatched` variants use compact
-per-cell integration support; they use the same model equations and are the
-names used by the GPU tutorial examples.
+to its scalar implementation. Select the registered `<Model>compactBatched`
+runtime name, for example `TWorldcompactBatched`. The `<Model>Batched` classes
+provide internal implementation support and are not registered runtime choices.
 
 The batched implementation stores cell variables in Structure-of-Arrays (SoA)
 layout. Each model's `.Batch.H` contains the host/device equation evaluator,
@@ -62,9 +58,10 @@ Build with `CARDIAC_ENABLE_CUDA=1` to include the model CUDA sources from
 `Make/files-gpu` and link them into `libionicModels`. A batched runtime model
 can then use CUDA when a device is visible, or its host implementation when no
 device is available. The case chooses the scalar or batched model through
-`ionicModel`; there is no separate case-dictionary `cuda` model. For a real
-GPU validation, require a visible device and confirm its selection in the
-solver log so host fallback is not counted as a GPU run.
+`ionicModel`. Set `batchedBackend auto` (default), `host`, or `cuda` in the ionic
+dictionary. `host` selects CPU execution even in a CUDA build. `cuda` requires
+a CUDA build and visible device and fails instead of falling back. The
+`using CUDA device` log is emitted when a nonempty device solve is dispatched.
 
 The batched integrator is configured separately from the scalar ODE solver.
 Rush--Larsen is applied only to states with a mapped gate form; remaining
@@ -78,7 +75,12 @@ resident screening, multi-mesh MPI confirmation and parity-gated recommendations
 
 ### Cell types
 
-`TNNP`, `BuenoOrovio`, `ToRORd_dynCl` and `TWorld` carry their own endocardial, mid-myocardial and epicardial constants. The other eight hold one cell type and support only `myocyte`, scalar and batched alike: heterogeneity there means regions with `baseline myocyte;` plus per-region `ionicConstantOverrides`, since without overrides every region gets identical cells. Cell types can vary across the tissue by named regions (`namedRegions`, from a scalar field) or mesh cell zones (`cellZoneRegions`), with an optional gradient on top.
+`TNNP`, `BuenoOrovio`, `ToRORd_dynCl` and `TWorld` carry endocardial,
+mid-myocardial and epicardial presets and support region-based heterogeneity
+through `namedRegions` or `cellZoneRegions`. The other eight expose `myocyte`
+and uniform constant overrides; region-based heterogeneity is not implemented
+for those batched wrappers. An optional gradient can compose with supported
+heterogeneous configurations.
 
 ### Verification models
 

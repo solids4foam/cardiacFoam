@@ -20,6 +20,7 @@ Description
 \*---------------------------------------------------------------------------*/
 
 #include "TNNP_2004Batch.H"
+#include "TNNP_2004.H"
 #include "batchedIonicCoreCUDA.H"
 #include <cuda_runtime.h>
 #include <algorithm>
@@ -92,6 +93,8 @@ int main()
         {
             Foam::batchedIonicCoreCUDA core;
             core.allocate(2, NUM_STATES, Foam::NUM_TNNP_BATCH_SUPPORT, NUM_CONSTANTS);
+            if (core.d_cellConstants)
+                throw std::runtime_error("homogeneous storage eagerly allocated cell constants");
             std::vector<double> values(NUM_CONSTANTS, 1.0);
             if (!core.uploadConstants(values.data(), values.size())
              || core.uploadConstants(values.data(), values.size()))
@@ -110,6 +113,14 @@ int main()
                 values.size()*sizeof(double), cudaMemcpyDeviceToHost));
             if (std::memcmp(downloaded.data(), values.data(), values.size()*sizeof(double)))
                 throw std::runtime_error("device constants are stale");
+            std::vector<double> cellValues(2*NUM_CONSTANTS,2.0),cellReadback(cellValues.size());
+            core.uploadCellConstants(cellValues.data(),2,NUM_CONSTANTS);
+            if (!core.d_cellConstants) throw std::runtime_error("lazy constant allocation failed");
+            cellValues[1]=3.0;
+            core.uploadCellConstants(cellValues.data(),2,NUM_CONSTANTS);
+            check(cudaMemcpy(cellReadback.data(),core.d_cellConstants,
+                cellValues.size()*sizeof(double),cudaMemcpyDeviceToHost));
+            if (cellReadback!=cellValues) throw std::runtime_error("heterogeneous constant mutation lost");
             core.hostDirty = false;
             core.deviceDirty = true;
             core.free();

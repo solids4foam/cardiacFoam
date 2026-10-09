@@ -66,6 +66,11 @@ protected:
         // Calibrate Euler fusion for the mesh/client count; preserve the default.
         bool useEulerFusion_;
         mutable batchedIonicCoreCUDA cuda_;
+
+    virtual void hostStatesModified() const override
+    {
+        cuda_.markHostStatesModified();
+    }
 #endif // HAS_CUDA
 
         virtual scalar ionicCurrentFromEvaluation

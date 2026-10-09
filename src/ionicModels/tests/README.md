@@ -1,5 +1,41 @@
 # CUDA Euler fusion parity
 
+### Model lifecycle and backend selection
+
+`IonicLifecycle` exercises the actual runtime model APIs for all twelve
+physiological models and the manufactured monodomain wrapper. It covers Euler
+and Rush–Larsen, prescribed/integrated voltage, empty/one/257-cell batches,
+all native tissue presets and TWorld sex presets, voltage prediction/current
+refresh, state replacement after device use, shape rejection, checkpoint
+restore, partial field imports and native heterogeneous initialization.
+TWorld/ToRORd zero-voltage checks also require finite scalar rates.
+
+Build `src/ionicModels/tests/IonicLifecycle` with a CUDA library. Run
+`testIonicLifecycle -case <257-cell mesh case>` in a GPU allocation; the case
+needs ordinary `controlDict`, `fvSchemes`, `fvSolution`, a blockMesh-generated
+257-cell mesh, and its initial time directory. Success prints
+`IONIC_LIFECYCLE_PASS cases=324`. This target requires actual CUDA execution.
+The checked-in fixture and `IonicLifecycle/Allrun` provide that mesh.
+
+`BackendSelection` builds against either a CPU or CUDA library. Run
+`testIonicBackendSelection host|auto|cuda [integrator]` to verify dispatch.
+Unavailable explicit CUDA, invalid backend names and invalid integrators must
+fail. An automatic CPU fallback must not print a CUDA execution marker.
+
+`IonicProtocol` compares host and CUDA state/current evolution over two applied
+S1 stimuli (two seconds of spontaneous activity for Fabbri). For example,
+`testIonicProtocol TWorld rushLarsen 2e-6`. This is a backend correctness test;
+the timestep must be stable for the model/integrator, and the run is not a
+throughput benchmark or a numerical-convergence certificate. `TRACE` voltage
+columns use the model signal's mV units.
+
+`IonicNumerics/IonicNumerics.C` checks the shared GHK removable limit against
+an independent long-double reference, including zero, tiny signed arguments,
+the series switch and equal concentrations. It can be compiled with a standard
+C++ compiler and include paths to `ionicModel/` and `genericWriter/`.
+
+### Kernel fusion
+
 `TNNPEulerFusionParity.C` compares the original separate TNNP GPU RHS/Euler
 kernels with the fused execution. It checks every state, rate and compact
 support value at each update, then current extraction. Cases include 257

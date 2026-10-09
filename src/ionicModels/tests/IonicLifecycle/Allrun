@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Run inside a GPU allocation with the selected isolated ionic library.
+set -euo pipefail
+test_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+export FOAM_SIGFPE=false
+mkdir -p "$test_dir/case/0"
+blockMesh -case "$test_dir/case" > "$test_dir/case/log.blockMesh" 2>&1
+"$FOAM_USER_APPBIN/testIonicLifecycle" -case "$test_dir/case"

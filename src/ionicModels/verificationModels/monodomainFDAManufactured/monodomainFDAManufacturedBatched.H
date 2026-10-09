@@ -56,6 +56,10 @@ class monodomainFDAManufacturedBatched
 #ifdef HAS_CUDA
     bool useDevice_;
     mutable batchedIonicCoreCUDA cuda_;
+    virtual void hostStatesModified() const override
+    {
+        cuda_.markHostStatesModified();
+    }
     double* dVmStateStart_;
     double* dVmStateRate_;
     std::size_t vmBufferSize_;

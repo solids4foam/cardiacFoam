@@ -148,20 +148,7 @@ Foam::StewartBatched::StewartBatched
     ionicModel::setTissueFromDict();
 
 #ifdef HAS_CUDA
-    {
-        int nDevices = 0;
-        cudaError_t err = cudaGetDeviceCount(&nDevices);
-        if (err == cudaSuccess && nDevices > 0)
-        {
-            const int rank = Pstream::myProcNo();
-            const int devId = rank % nDevices;
-            CARDIAC_CUDA_CHECK(cudaSetDevice(devId));
-            useDevice_ = true;
-            Info<< "StewartBatched: rank " << rank
-                << " using CUDA device " << devId
-                << " of " << nDevices << nl;
-        }
-    }
+    useDevice_ = selectCudaBackend();
 #endif
 
     setHotPathSupportSize(NUM_STEWART_BATCH_SUPPORT);
@@ -330,7 +317,8 @@ void Foam::StewartBatched::prepareIOAccess
 #endif
 
 #ifdef HAS_CUDA
-    if (useDevice_ && cuda_.allocated && gpuSelectionNeedsRates(requestedNames))
+    if (useDevice_ && cuda_.allocated && !cuda_.hostDirty
+     && gpuSelectionNeedsRates(requestedNames))
     {
         cuda_.syncRatesDeviceToHost
         (
@@ -406,6 +394,12 @@ void Foam::StewartcompactBatched::solveOnDevice
 )
 {
     const label N = nCells();
+    if (N == 0)
+    {
+        clearVmRate();
+        return;
+    }
+    announceCudaExecution();
     const label nSub = nSubsteps();
     const scalar dtModel = deltaT*timeScaleFactor();
     const scalar dtSubstep = dtModel/scalar(nSub);
@@ -554,6 +548,7 @@ void Foam::StewartcompactBatched::solveOnDevice
     cuda_.downloadIm(Im.data(), static_cast<std::size_t>(N));
     cuda_.deviceDirty = true;
     setIOEvaluationModelTime(tStart + dtModel);
+    clearVmRate();
 }
 #endif // HAS_CUDA
 

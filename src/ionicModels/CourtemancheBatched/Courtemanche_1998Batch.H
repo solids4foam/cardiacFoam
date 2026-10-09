@@ -341,6 +341,7 @@ CARDIAC_HOST_DEVICE inline void CourtemancheComputeVariablesBatch
         RATES_SoA[Nai_BASE   + cellI] =
             (-3.0 * INaK - (3.0 * INaCa + IbNa + INa)) * c_Cm / (c_V_i * c_F);
 
+        RATES_SoA[V_BASE + cellI] = 0.0;
         if (solveVm)
         {
             RATES_SoA[V_BASE + cellI] = -Iion - Istim;

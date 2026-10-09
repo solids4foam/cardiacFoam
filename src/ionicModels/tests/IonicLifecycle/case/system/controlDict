@@ -1,0 +1,2 @@
+FoamFile { version 2.0; format ascii; class dictionary; object controlDict; }
+application testIonicLifecycle; startFrom startTime; startTime 0; stopAt endTime; endTime 1; deltaT 0.000001; writeControl timeStep; writeInterval 1;

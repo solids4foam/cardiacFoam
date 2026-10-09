@@ -172,6 +172,7 @@ CARDIAC_HOST_DEVICE inline void BuenoOrovioComputeVariablesBatch
         RATES_SoA[W_BASE + cellI] = (wSteady - Sw)/tauWEffective;
         RATES_SoA[S_BASE + cellI] = (sSteady - Ss)/tauSLocal;
 
+        RATES_SoA[U_BASE + cellI] = 0.0;
         if (solveVm)
         {
             RATES_SoA[U_BASE + cellI] = -Jion - Istim;

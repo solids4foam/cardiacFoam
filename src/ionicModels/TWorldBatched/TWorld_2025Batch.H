@@ -25,6 +25,7 @@ Author
 
 #include "TWorld_2025Names.H"
 #include "StimulusProtocolPOD.H"
+#include "ionicNumerics.H"
 #include <cmath>
 
 namespace Foam
@@ -682,12 +683,12 @@ CARDIAC_HOST_DEVICE inline void TWorldComputeVariablesBatch
         R(ryr_R_p) = r_ryr_R_p;
 
         /* remaining currents */
-        const double a_PhiCaK_i  = 1.0 * a_vffrt * (a_gamma_ki  * s_ki  * ::exp(1.0 * a_vfrt) - CONSTANTS[AC_gamma_ko] * CONSTANTS[AC_ko]) / (::exp(1.0 * a_vfrt) - 1.0);
-        const double a_PhiCaK_ss = 1.0 * a_vffrt * (a_gamma_kss * s_ki  * ::exp(1.0 * a_vfrt) - CONSTANTS[AC_gamma_ko] * CONSTANTS[AC_ko]) / (::exp(1.0 * a_vfrt) - 1.0);
-        const double a_PhiCaL_i  = 4.0 * a_vffrt * (a_gamma_cai  * s_cai  * ::exp(2.0 * a_vfrt) - CONSTANTS[AC_gamma_cao] * CONSTANTS[AC_cao]) / (::exp(2.0 * a_vfrt) - 1.0);
-        const double a_PhiCaL_ss = 4.0 * a_vffrt * (a_gamma_cass * s_casl * ::exp(2.0 * a_vfrt) - CONSTANTS[AC_gamma_cao] * CONSTANTS[AC_cao]) / (::exp(2.0 * a_vfrt) - 1.0);
-        const double a_PhiCaNa_i = 1.0 * a_vffrt * (a_gamma_nai  * s_nai  * ::exp(1.0 * a_vfrt) - CONSTANTS[AC_gamma_nao] * CONSTANTS[AC_nao]) / (::exp(1.0 * a_vfrt) - 1.0);
-        const double a_PhiCaNa_ss= 1.0 * a_vffrt * (a_gamma_nass * s_nasl * ::exp(1.0 * a_vfrt) - CONSTANTS[AC_gamma_nao] * CONSTANTS[AC_nao]) / (::exp(1.0 * a_vfrt) - 1.0);
+        const double a_PhiCaK_i  = Foam::ghkDrivingForce(a_vfrt, a_vffrt, 1.0, CONSTANTS[AC_F], a_gamma_ki * s_ki, CONSTANTS[AC_gamma_ko] * CONSTANTS[AC_ko]);
+        const double a_PhiCaK_ss = Foam::ghkDrivingForce(a_vfrt, a_vffrt, 1.0, CONSTANTS[AC_F], a_gamma_kss * s_ki, CONSTANTS[AC_gamma_ko] * CONSTANTS[AC_ko]);
+        const double a_PhiCaL_i  = Foam::ghkDrivingForce(a_vfrt, a_vffrt, 2.0, CONSTANTS[AC_F], a_gamma_cai * s_cai, CONSTANTS[AC_gamma_cao] * CONSTANTS[AC_cao]);
+        const double a_PhiCaL_ss = Foam::ghkDrivingForce(a_vfrt, a_vffrt, 2.0, CONSTANTS[AC_F], a_gamma_cass * s_casl, CONSTANTS[AC_gamma_cao] * CONSTANTS[AC_cao]);
+        const double a_PhiCaNa_i = Foam::ghkDrivingForce(a_vfrt, a_vffrt, 1.0, CONSTANTS[AC_F], a_gamma_nai * s_nai, CONSTANTS[AC_gamma_nao] * CONSTANTS[AC_nao]);
+        const double a_PhiCaNa_ss= Foam::ghkDrivingForce(a_vfrt, a_vffrt, 1.0, CONSTANTS[AC_F], a_gamma_nass * s_nasl, CONSTANTS[AC_gamma_nao] * CONSTANTS[AC_nao]);
         const double a_ICab_junc = CONSTANTS[AC_Fjunc] * CONSTANTS[AC_GCab] * (s_v - a_ECaj);
         const double a_ICab_sl   = CONSTANTS[AC_Fsl]   * CONSTANTS[AC_GCab] * (s_v - a_ECasl);
         const double a_IKr_alpha = 0.1161 * ::exp(0.299  * a_vfrt);

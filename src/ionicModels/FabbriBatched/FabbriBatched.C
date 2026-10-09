@@ -154,20 +154,7 @@ Foam::FabbriBatched::FabbriBatched
     setHotPathSupportSize(NUM_FABBRI_BATCH_SUPPORT);
 
 #ifdef HAS_CUDA
-    {
-        int nDevices = 0;
-        cudaError_t err = cudaGetDeviceCount(&nDevices);
-        if (err == cudaSuccess && nDevices > 0)
-        {
-            const int rank = Pstream::myProcNo();
-            const int devId = rank % nDevices;
-            CARDIAC_CUDA_CHECK(cudaSetDevice(devId));
-            useDevice_ = true;
-            Info<< "FabbriBatched: rank " << rank
-                << " using CUDA device " << devId
-                << " of " << nDevices << nl;
-        }
-    }
+    useDevice_ = selectCudaBackend();
 #endif
 
     double initialRates[NUM_STATES] = {0.0};
@@ -332,7 +319,8 @@ void Foam::FabbriBatched::prepareIOAccess
 #endif
 
 #ifdef HAS_CUDA
-    if (useDevice_ && cuda_.allocated && gpuSelectionNeedsRates(requestedNames))
+    if (useDevice_ && cuda_.allocated && !cuda_.hostDirty
+     && gpuSelectionNeedsRates(requestedNames))
     {
         cuda_.syncRatesDeviceToHost
         (
@@ -408,11 +396,34 @@ void Foam::FabbricompactBatched::solveOnDevice
 )
 {
     const label N = nCells();
+    if (N == 0)
+    {
+        clearVmRate();
+        return;
+    }
+    announceCudaExecution();
     const label nSub = nSubsteps();
     const scalar dtModel = deltaT*timeScaleFactor();
     const scalar dtSubstep = dtModel/scalar(nSub);
     const scalar tStart = stepStartTime*timeScaleFactor();
     const bool solveVm = solveVmWithinODESolver();
+    const bool useVmExtrapolant = hasVmRate() && !solveVm;
+    scalarField vmStateStart;
+    scalarField vmStateRate;
+
+    if (useVmExtrapolant)
+    {
+        vmStateStart.setSize(N);
+        vmStateRate.setSize(N);
+        for (label cellI = 0; cellI < N; ++cellI)
+        {
+            const scalar start = vmToState(Vm[cellI]);
+            const scalar end = vmToState(Vm[cellI] + VmRateSI(cellI)*deltaT);
+            vmStateStart[cellI] = start;
+            vmStateRate[cellI] =
+                (mag(dtModel) > VSMALL) ? (end - start)/dtModel : 0.0;
+        }
+    }
 
     stimulusPOD_ = stimulusIO::toPOD(stimulusProtocol());
 
@@ -435,6 +446,14 @@ void Foam::FabbricompactBatched::solveOnDevice
         static_cast<std::size_t>(CONSTANTS_.size())
     );
     cuda_.uploadConstants(CONSTANTS_.cdata(), CONSTANTS_.size());
+    if (useVmExtrapolant)
+    {
+        cuda_.uploadVmExtrapolant
+        (
+            vmStateStart.cdata(), vmStateRate.cdata(),
+            static_cast<std::size_t>(N)
+        );
+    }
 
     if (cuda_.hostDirty)
     {
@@ -460,6 +479,14 @@ void Foam::FabbricompactBatched::solveOnDevice
     for (label sub = 0; sub < nSub; ++sub)
     {
         const scalar tSub = tStart + scalar(sub)*dtSubstep;
+        if (useVmExtrapolant)
+        {
+            cuda_.applyVmExtrapolant
+            (
+                tSub, tStart, static_cast<std::size_t>(membrane_V),
+                static_cast<std::size_t>(N)
+            );
+        }
         launchFabbriBatchKernel
         (
             tSub, cuda_.d_constants, static_cast<int>(N),
@@ -492,6 +519,14 @@ void Foam::FabbricompactBatched::solveOnDevice
         }
     }
 
+    if (useVmExtrapolant)
+    {
+        cuda_.applyVmExtrapolant
+        (
+            tStart + dtModel, tStart, static_cast<std::size_t>(membrane_V),
+            static_cast<std::size_t>(N)
+        );
+    }
     launchFabbriBatchKernel
     (
         tStart + dtModel, cuda_.d_constants, static_cast<int>(N),
@@ -507,6 +542,7 @@ void Foam::FabbricompactBatched::solveOnDevice
     cuda_.downloadIm(Im.data(), static_cast<std::size_t>(N));
     cuda_.deviceDirty = true;
     setIOEvaluationModelTime(tStart + dtModel);
+    clearVmRate();
 }
 #endif // HAS_CUDA
 

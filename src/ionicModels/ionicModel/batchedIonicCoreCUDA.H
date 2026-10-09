@@ -78,6 +78,7 @@ class batchedIonicCoreCUDA
     // is insufficient to decide whether the device copy is current.
     std::vector<double> uploadedConstants_;
     std::size_t nConstants_ = 0;
+    std::size_t nCells_ = 0;
 
 public:
     double* d_states    = nullptr;
@@ -98,6 +99,14 @@ public:
     batchedIonicCoreCUDA(const batchedIonicCoreCUDA&) = delete;
     batchedIonicCoreCUDA& operator=(const batchedIonicCoreCUDA&) = delete;
 
+    // The host now owns a replacement state. A pending device readback must
+    // never overwrite it, and the next device advance must upload every row.
+    void markHostStatesModified()
+    {
+        hostDirty = true;
+        deviceDirty = false;
+    }
+
     ~batchedIonicCoreCUDA()
     {
         free();
@@ -115,16 +124,15 @@ public:
         const std::size_t Nbytes       = sizeof(double)*nStates*nCells;
         const std::size_t supportBytes = sizeof(double)*nSupport*nCells;
         const std::size_t constsBytes  = sizeof(double)*nConstants;
-        const std::size_t cellConstsBytes = sizeof(double)*nConstants*nCells;
         const std::size_t imBytes      = sizeof(double)*nCells;
 
         CARDIAC_CUDA_CHECK(cudaMalloc(&d_states,    Nbytes));
         CARDIAC_CUDA_CHECK(cudaMalloc(&d_rates,     Nbytes));
         CARDIAC_CUDA_CHECK(cudaMalloc(&d_support,   supportBytes));
         CARDIAC_CUDA_CHECK(cudaMalloc(&d_constants, constsBytes));
-        CARDIAC_CUDA_CHECK(cudaMalloc(&d_cellConstants, cellConstsBytes));
         CARDIAC_CUDA_CHECK(cudaMalloc(&d_Im,        imBytes));
         nConstants_ = nConstants;
+        nCells_ = nCells;
         allocated = true;
     }
 
@@ -164,6 +172,20 @@ public:
         const std::size_t nConstants
     )
     {
+        if (!allocated || nConstants != nConstants_ || nCells != nCells_)
+        {
+            FatalErrorInFunction
+                << "Cell-constant upload does not match CUDA storage"
+                << exit(FatalError);
+        }
+        // Homogeneous models never use this potentially large table.
+        if (!d_cellConstants)
+        {
+            CARDIAC_CUDA_CHECK(cudaMalloc
+            (
+                &d_cellConstants, sizeof(double)*nCells*nConstants
+            ));
+        }
         CARDIAC_CUDA_CHECK(cudaMemcpy
         (
             d_cellConstants, h_cellConstants,
@@ -308,6 +330,7 @@ public:
         safeFree(d_vmStateRate);
         uploadedConstants_.clear();
         nConstants_ = 0;
+        nCells_ = 0;
         hostDirty = true;
         deviceDirty = false;
         allocated = false;

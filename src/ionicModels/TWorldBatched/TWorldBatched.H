@@ -66,6 +66,11 @@ protected:
     bool useRushLarsenFusion_;
     bool profileCudaPhases_;
     mutable batchedIonicCoreCUDA cuda_;
+
+    virtual void hostStatesModified() const override
+    {
+        cuda_.markHostStatesModified();
+    }
 #endif
 
     virtual scalar ionicCurrentFromEvaluation

@@ -62,6 +62,11 @@ protected:
 #ifdef HAS_CUDA
     bool useDevice_;
     mutable batchedIonicCoreCUDA cuda_;
+
+    virtual void hostStatesModified() const override
+    {
+        cuda_.markHostStatesModified();
+    }
 #endif
 
     virtual scalar ionicCurrentFromEvaluation

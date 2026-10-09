@@ -35,6 +35,9 @@ Author
 #include "restartStateIO.H"
 #include "PstreamReduceOps.H"
 #include <cmath>
+#ifdef HAS_CUDA
+#include <cuda_runtime.h>
+#endif
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -74,6 +77,8 @@ class batchedIonicModel
         mutable bool ioSynchronized_;
         mutable bool transientAlgebraicsSynchronized_;
         mutable scalar ioEvaluationModelTime_;
+
+        bool cudaExecutionLogged_ = false;
 
 
     // Private Member Functions
@@ -162,6 +167,73 @@ class batchedIonicModel
 
 protected:
 
+        // CPU models have no device mirror. CUDA wrappers invalidate theirs
+        // whenever a public host-state mutation has completed.
+        virtual void hostStatesModified() const {}
+
+        // Explicit CUDA requests must never silently become CPU runs. Auto
+        // retains the established behavior; host permits matched comparisons
+        // with the same CUDA-enabled library and runtime model.
+        bool selectCudaBackend() const
+        {
+            const word backend =
+                dict().lookupOrDefault<word>("batchedBackend", "auto");
+
+            if (backend == "host")
+            {
+                return false;
+            }
+            if (utilitiesMode())
+            {
+                if (backend == "cuda")
+                {
+                    FatalErrorInFunction
+                        << "batchedBackend cuda is not supported in utilities mode"
+                        << exit(FatalError);
+                }
+                return false;
+            }
+#ifdef HAS_CUDA
+            int devices = 0;
+            const cudaError_t status = cudaGetDeviceCount(&devices);
+            if (status == cudaSuccess && devices > 0)
+            {
+                if (cudaSetDevice(Pstream::myProcNo()%devices) != cudaSuccess)
+                {
+                    FatalErrorInFunction << "Cannot select CUDA device"
+                        << exit(FatalError);
+                }
+                return true;
+            }
+            if (backend == "cuda")
+            {
+                FatalErrorInFunction << "batchedBackend cuda requires an available CUDA device"
+                    << exit(FatalError);
+            }
+#endif
+            return false;
+        }
+
+        void announceCudaExecution()
+        {
+#ifdef HAS_CUDA
+            if (!cudaExecutionLogged_)
+            {
+                int device = 0;
+                int devices = 0;
+                if (cudaGetDevice(&device) != cudaSuccess
+                 || cudaGetDeviceCount(&devices) != cudaSuccess)
+                {
+                    FatalErrorInFunction << "Cannot identify CUDA execution device"
+                        << exit(FatalError);
+                }
+                Info<< type() << ": rank " << Pstream::myProcNo()
+                    << " using CUDA device " << device << " of " << devices << nl;
+                cudaExecutionLogged_ = true;
+            }
+#endif
+        }
+
         batchedIonicModel
         (
             const dictionary& dict,
@@ -209,6 +281,31 @@ protected:
             solveScratchSupportSize_(-1),
             solveScratchPredictorState_(false)
         {
+            const word backend =
+                dict.lookupOrDefault<word>("batchedBackend", "auto");
+
+            if (integratorName_ != "euler" && integratorName_ != "rushLarsen")
+            {
+                FatalIOErrorInFunction(dict)
+                    << "Unknown batchedIntegrator '" << integratorName_
+                    << "'. Valid values are euler, rushLarsen."
+                    << exit(FatalIOError);
+            }
+            if (backend != "auto" && backend != "host" && backend != "cuda")
+            {
+                FatalIOErrorInFunction(dict)
+                    << "Unknown batchedBackend '" << backend
+                    << "'. Valid values are auto, host, cuda."
+                    << exit(FatalIOError);
+            }
+#ifndef HAS_CUDA
+            if (backend == "cuda")
+            {
+                FatalIOErrorInFunction(dict)
+                    << "batchedBackend cuda requires a CUDA-enabled build"
+                    << exit(FatalIOError);
+            }
+#endif
             if (nSubsteps_ < 1)
             {
                 nSubsteps_ = 1;
@@ -582,6 +679,7 @@ protected:
                     algebraic(cellI, algI) = algIO[algI];
                 }
             }
+            hostStatesModified();
         }
 
         void clearTransientIOData() const
@@ -969,18 +1067,31 @@ protected:
 
         virtual const PtrList<scalarField>* ioStatesPtr() const override
         {
+            if (!ioSynchronized_)
+            {
+                prepareIOAccess(wordList(), false);
+            }
             ensureIOSynchronized();
             return &ioStates_;
         }
 
         virtual bool setStates(const UList<scalarField>& states) override
         {
-            ensureIOSynchronized();
-
             if (ioStates_.size() != states.size())
             {
                 return false;
             }
+
+            forAll(states, cellI)
+            {
+                if (states[cellI].size() != nStates_)
+                {
+                    return false;
+                }
+            }
+
+            prepareIOAccess(wordList(), false);
+            ensureIOSynchronized();
 
             forAll(states, cellI)
             {
@@ -1168,6 +1279,7 @@ protected:
 
             executor.emitDebugSample(sampleCell, tStart, tEnd, dtModel);
             executor.advanceSubsteps(tStart, tEnd, Im);
+            hostStatesModified();
 
             setIOEvaluationModelTime(tEnd);
 
@@ -1212,6 +1324,7 @@ public:
 
         virtual void refreshRestartState(const fvMesh& mesh) override
         {
+            prepareIOAccess(wordList(), false);
             const volScalarField& Vm = mesh.lookupObject<volScalarField>("Vm");
             scalarField Im(Vm.size(), 0.0);
             const scalar modelTime = mesh.time().value()*timeScaleFactor();
@@ -1247,6 +1360,7 @@ public:
                     ionicCurrentFromHotPathSupportForCell(cellI, supportValues);
             }
 
+            hostStatesModified();
             markIODirty();
             setIOEvaluationModelTime(modelTime);
             prepareIOAccess(wordList(), true);
@@ -1326,6 +1440,7 @@ public:
             const PtrList<volScalarField>& inFields
         ) override
         {
+            prepareIOAccess(wordList(), false);
             ensureIOSynchronized();
             ionicModel::importFields(Vm, fieldNames, inFields);
             clearTransientIOData();

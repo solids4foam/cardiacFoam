@@ -120,20 +120,7 @@ Foam::AlievPanfilovBatched::AlievPanfilovBatched
     ionicModel::setTissueFromDict();
 
 #ifdef HAS_CUDA
-    {
-        int nDevices = 0;
-        cudaError_t err = cudaGetDeviceCount(&nDevices);
-        if (err == cudaSuccess && nDevices > 0)
-        {
-            const int rank = Pstream::myProcNo();
-            const int devId = rank % nDevices;
-            CARDIAC_CUDA_CHECK(cudaSetDevice(devId));
-            useDevice_ = true;
-            Info<< "AlievPanfilovBatched: rank " << rank
-                << " using CUDA device " << devId
-                << " of " << nDevices << nl;
-        }
-    }
+    useDevice_ = selectCudaBackend();
 #endif
 
     double initialRates[NUM_STATES] = {0.0};
@@ -273,7 +260,8 @@ void Foam::AlievPanfilovBatched::prepareIOAccess
 #endif
 
 #ifdef HAS_CUDA
-    if (useDevice_ && cuda_.allocated && gpuSelectionNeedsRates(requestedNames))
+    if (useDevice_ && cuda_.allocated && !cuda_.hostDirty
+     && gpuSelectionNeedsRates(requestedNames))
     {
         cuda_.syncRatesDeviceToHost
         (
@@ -349,6 +337,12 @@ void Foam::AlievPanfilovcompactBatched::solveOnDevice
 )
 {
     const label N = nCells();
+    if (N == 0)
+    {
+        clearVmRate();
+        return;
+    }
+    announceCudaExecution();
     const label nSub = nSubsteps();
     const scalar dtModel = deltaT*timeScaleFactor();
     const scalar dtSubstep = dtModel/scalar(nSub);
@@ -497,6 +491,7 @@ void Foam::AlievPanfilovcompactBatched::solveOnDevice
     cuda_.downloadIm(Im.data(), static_cast<std::size_t>(N));
     cuda_.deviceDirty = true;
     setIOEvaluationModelTime(tStart + dtModel);
+    clearVmRate();
 }
 #endif // HAS_CUDA
 

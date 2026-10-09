@@ -188,6 +188,9 @@ public:
                     state(cellI, stateI) = st[stateI];
                 }
             }
+            hostStatesModified();
+            clearTransientIOData();
+            markIODirty();
         }
     }
 

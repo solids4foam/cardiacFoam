@@ -161,24 +161,7 @@ Foam::monodomainFDAManufacturedBatched::monodomainFDAManufacturedBatched
     syncAllToIO();
 
 #ifdef HAS_CUDA
-    int nDevices = 0;
-    const cudaError_t err = cudaGetDeviceCount(&nDevices);
-    if (err == cudaSuccess && nDevices > 0)
-    {
-        const int rank = Pstream::myProcNo();
-        const int device = rank % nDevices;
-        CARDIAC_CUDA_CHECK(cudaSetDevice(device));
-        useDevice_ = true;
-        Info<< "monodomainFDAManufacturedBatched: rank " << rank
-            << " using CUDA device " << device << " of " << nDevices << nl;
-    }
-    else
-    {
-        WarningInFunction
-            << "monodomainFDAManufacturedBatched: no CUDA device visible ("
-            << cudaGetErrorString(err) << "); falling back to host path."
-            << nl;
-    }
+    useDevice_ = selectCudaBackend();
 #endif
 }
 
@@ -373,6 +356,12 @@ void Foam::monodomainFDAManufacturedBatched::solveOnDevice
 )
 {
     const label N = nCells();
+    if (N == 0)
+    {
+        clearVmRate();
+        return;
+    }
+    announceCudaExecution();
     const label nSub = nSubsteps();
     const scalar dtModel = deltaT*timeScaleFactor();
     const scalar dtSubstep = dtModel/scalar(nSub);
@@ -536,6 +525,7 @@ void Foam::monodomainFDAManufacturedBatched::solveOnDevice
     cuda_.downloadIm(Im.data(), static_cast<std::size_t>(N));
     cuda_.deviceDirty = true;
     setIOEvaluationModelTime(tStart + dtModel);
+    clearVmRate();
 }
 
 
@@ -592,6 +582,17 @@ void Foam::monodomainFDAManufacturedBatched::prepareIOAccess
         (
             supportSoAData(),
             static_cast<std::size_t>(NUM_MONODOMAIN_FDA_BATCH_SUPPORT),
+            static_cast<std::size_t>(nCells())
+        );
+    }
+#endif
+#ifdef HAS_CUDA
+    if (useDevice_ && cuda_.allocated && !cuda_.hostDirty
+     && gpuSelectionNeedsRates(requestedNames))
+    {
+        cuda_.syncRatesDeviceToHost
+        (
+            ratesSoAData(), static_cast<std::size_t>(NUM_STATES),
             static_cast<std::size_t>(nCells())
         );
     }
