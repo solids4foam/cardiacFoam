@@ -33,15 +33,14 @@ Completed validation uses isolated CPU-only and CUDA builds:
   checking reports zero bytes leaked in zero allocations.
 - Existing TWorld/Gaur RHS and Bueno/TNNP fusion/residency regressions pass.
 
-The first cross-build coupled pair (Aliev–Panfilov, Godunov/RL, 1,500 cells,
-4 ms, 2 µs outer step/five ionic substeps) has bitwise-identical Vm, current,
-activation and all states at 2/4 ms. The remaining coupled follow-up is queued
-as Slurm job **10826**, because the node's 192 CPU slots are fully reserved.
-That follow-up compares the frozen pre-refactor and candidate CUDA libraries for
-all eleven myocardial models in Godunov/SBDF2, plus the four models' native
-heterogeneous cases: 30 pairs total, of which 1 is complete. Fabbri remains
-covered by the model-API tests rather than a myocardial slab. The pending matrix
-is not reported as passed. No new throughput gain is claimed for this refactor.
+All 30 cross-build coupled pairs pass with bitwise-identical Vm, current,
+activation and complete ionic states at 2/4 ms: eleven myocardial models in
+Godunov/SBDF2, plus the four models' native heterogeneous cases. These checks use
+1,500 cells, 4 ms duration, a 2 µs outer step and five ionic substeps with
+Rush–Larsen. Both frozen libraries use identical physical inputs. Snapshot
+hashes, finite values and array equality were independently rechecked before
+this validation record was committed. Fabbri remains covered by the model-API
+tests rather than a myocardial slab. No new throughput gain is claimed.
 
 The refactor changes the layout of batched classes. Consumers that include
 those model headers must be rebuilt with the new library. Restart formats and
