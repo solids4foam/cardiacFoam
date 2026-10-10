@@ -36,7 +36,7 @@ Author
 #include "PstreamReduceOps.H"
 #include <cmath>
 #ifdef HAS_CUDA
-#include <cuda_runtime.h>
+#include "batchedIonicCoreCUDA.H"
 #endif
 #ifdef _OPENMP
 #include <omp.h>
@@ -167,9 +167,44 @@ class batchedIonicModel
 
 protected:
 
-        // CPU models have no device mirror. CUDA wrappers invalidate theirs
-        // whenever a public host-state mutation has completed.
+#ifdef HAS_CUDA
+        // One mirror and one backend decision per model instance. All CUDA
+        // wrappers share allocation, residency and host-state invalidation.
+        bool useDevice_ = false;
+        mutable batchedIonicCoreCUDA cuda_;
+
+        virtual void hostStatesModified() const final
+        {
+            cuda_.markHostStatesModified();
+        }
+
+        void prepareCudaStorage(const scalarField& constants) const
+        {
+            cuda_.allocate
+            (
+                static_cast<std::size_t>(nCells_),
+                static_cast<std::size_t>(nStates_),
+                static_cast<std::size_t>(nHotPathSupport_),
+                static_cast<std::size_t>(constants.size())
+            );
+            cuda_.uploadConstants(constants.cdata(), constants.size());
+        }
+
+        void synchronizeCudaStatesAndSupport() const
+        {
+            if (!useDevice_ || !cuda_.deviceDirty) return;
+            cuda_.syncStatesDeviceToHost
+            (
+                statesSoAData(), nStates_, nCells_
+            );
+            cuda_.syncSupportDeviceToHost
+            (
+                supportSoAData(), nHotPathSupport_, nCells_
+            );
+        }
+#else
         virtual void hostStatesModified() const {}
+#endif
 
         // Explicit CUDA requests must never silently become CPU runs. Auto
         // retains the established behavior; host permits matched comparisons
@@ -338,6 +373,9 @@ protected:
                     ioAlgebraics_.set(cellI, new scalarField(nAlgebraics_, 0.0));
                 }
             }
+#ifdef HAS_CUDA
+            useDevice_ = selectCudaBackend();
+#endif
         }
 
         bool useEulerIntegrator() const
@@ -1117,10 +1155,23 @@ protected:
 
         virtual void prepareIOAccess
         (
-            const wordList&,
+            const wordList& requestedNames,
             const bool needsAlgebraics
         ) const override
         {
+#ifdef HAS_CUDA
+            synchronizeCudaStatesAndSupport();
+            if (useDevice_ && cuda_.allocated && !cuda_.hostDirty
+             && gpuSelectionNeedsRates(requestedNames))
+            {
+                cuda_.syncRatesDeviceToHost
+                (
+                    ratesSoAData(), nStates_, nCells_
+                );
+            }
+#else
+            (void)requestedNames;
+#endif
             if (needsAlgebraics)
             {
                 ensureTransientAlgebraicsSynchronized();

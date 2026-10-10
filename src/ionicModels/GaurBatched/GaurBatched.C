@@ -131,7 +131,6 @@ namespace
 }
 
 
-
 Foam::GaurBatched::GaurBatched
 (
     const dictionary& dict,
@@ -151,17 +150,10 @@ Foam::GaurBatched::GaurBatched
         GaurFamilyInfo()
     ),
     stimulusPOD_()
-#ifdef HAS_CUDA
-  , useDevice_(false)
-#endif
 {
     ionicModel::setTissueFromDict();
 
     setHotPathSupportSize(NUM_GAUR_BATCH_SUPPORT);
-
-#ifdef HAS_CUDA
-    useDevice_ = selectCudaBackend();
-#endif
 
     double initialRates[NUM_STATES] = {0.0};
     double initialStates[NUM_STATES] = {0.0};
@@ -207,73 +199,7 @@ Foam::GaurcompactBatched::GaurcompactBatched
     GaurBatched(dict, num, initialDeltaT, solveVmWithinODESolver)
 {}
 
-Foam::GaurBatched::~GaurBatched()
-{
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        cuda_.free();
-    }
-#endif
-}
-
-
-
-
-void Foam::GaurBatched::prepareIOAccess
-(
-    const wordList& requestedNames,
-    const bool needsAlgebraics
-) const
-{
-#ifdef HAS_CUDA
-    if (useDevice_ && cuda_.deviceDirty)
-    {
-        cuda_.syncStatesDeviceToHost
-        (
-            statesSoAData(),
-            static_cast<std::size_t>(NUM_STATES),
-            static_cast<std::size_t>(nCells())
-        );
-        cuda_.syncSupportDeviceToHost
-        (
-            supportSoAData(),
-            static_cast<std::size_t>(NUM_GAUR_BATCH_SUPPORT),
-            static_cast<std::size_t>(nCells())
-        );
-    }
-#endif
-#ifdef HAS_CUDA
-    if (useDevice_ && cuda_.allocated && !cuda_.hostDirty
-     && gpuSelectionNeedsRates(requestedNames))
-    {
-        cuda_.syncRatesDeviceToHost
-        (
-            ratesSoAData(),
-            static_cast<std::size_t>(NUM_STATES),
-            static_cast<std::size_t>(nCells())
-        );
-    }
-#endif
-    configuredBatchedIonicModel::prepareIOAccess(requestedNames, needsAlgebraics);
-}
-
-
-void Foam::GaurBatched::importFields
-(
-    const volScalarField& Vm,
-    const wordList& fieldNames,
-    const PtrList<volScalarField>& inFields
-)
-{
-    configuredBatchedIonicModel::importFields(Vm, fieldNames, inFields);
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        cuda_.hostDirty = true;
-    }
-#endif
-}
+Foam::GaurBatched::~GaurBatched() = default;
 
 
 void Foam::GaurBatched::solveODE
@@ -363,14 +289,7 @@ void Foam::GaurcompactBatched::solveOnDevice
     markIODirty();
     setIOEvaluationModelTime(tStart);
 
-    cuda_.allocate
-    (
-        static_cast<std::size_t>(N),
-        static_cast<std::size_t>(NUM_STATES),
-        static_cast<std::size_t>(nHotPathSupport()),
-        static_cast<std::size_t>(CONSTANTS_.size())
-    );
-    cuda_.uploadConstants(CONSTANTS_.cdata(), CONSTANTS_.size());
+    prepareCudaStorage(CONSTANTS_);
     if (useVmExtrapolant)
     {
         cuda_.uploadVmExtrapolant
@@ -579,7 +498,6 @@ bool Foam::GaurBatched::rushLarsenParametersFromHotPathSupport
 }
 
 
-
 void Foam::GaurBatched::derivatives
 (
     const scalar t,
@@ -590,8 +508,6 @@ void Foam::GaurBatched::derivatives
     scalarField algebraics(NUM_ALGEBRAIC, 0.0);
     evaluateState(t, y, dydt, algebraics);
 }
-
-
 
 
 // ************************************************************************* //

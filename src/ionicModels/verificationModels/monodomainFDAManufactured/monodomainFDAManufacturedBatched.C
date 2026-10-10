@@ -134,7 +134,6 @@ Foam::monodomainFDAManufacturedBatched::monodomainFDAManufacturedBatched
     manufacturedSourceCm_(1.0),
     manufacturedSourceStart_(0)
 #ifdef HAS_CUDA
-  , useDevice_(false)
   , dVmStateStart_(nullptr)
   , dVmStateRate_(nullptr)
   , vmBufferSize_(0)
@@ -160,9 +159,7 @@ Foam::monodomainFDAManufacturedBatched::monodomainFDAManufacturedBatched
     configurePersistentAlgebraics();
     syncAllToIO();
 
-#ifdef HAS_CUDA
-    useDevice_ = selectCudaBackend();
-#endif
+
 }
 
 
@@ -171,7 +168,6 @@ Foam::monodomainFDAManufacturedBatched::~monodomainFDAManufacturedBatched()
 #ifdef HAS_CUDA
     if (useDevice_)
     {
-        cuda_.free();
         if (dVmStateStart_)
         {
             cudaFree(dVmStateStart_);
@@ -446,14 +442,7 @@ void Foam::monodomainFDAManufacturedBatched::solveOnDevice
 
     markIODirty();
     setIOEvaluationModelTime(tStart);
-    cuda_.allocate
-    (
-        static_cast<std::size_t>(N),
-        static_cast<std::size_t>(NUM_STATES),
-        static_cast<std::size_t>(NUM_MONODOMAIN_FDA_BATCH_SUPPORT),
-        static_cast<std::size_t>(CONSTANTS_.size())
-    );
-    cuda_.uploadConstants(CONSTANTS_.cdata(), CONSTANTS_.size());
+    prepareCudaStorage(CONSTANTS_);
 
     if (cuda_.hostDirty)
     {
@@ -560,61 +549,6 @@ void Foam::monodomainFDAManufacturedBatched::evaluateIonicCurrent
     {
         Im[cellI] += manufacturedSourceCorrection(cellI);
     }
-}
-
-
-void Foam::monodomainFDAManufacturedBatched::prepareIOAccess
-(
-    const wordList& requestedNames,
-    const bool needsAlgebraics
-) const
-{
-#ifdef HAS_CUDA
-    if (useDevice_ && cuda_.deviceDirty)
-    {
-        cuda_.syncStatesDeviceToHost
-        (
-            statesSoAData(),
-            static_cast<std::size_t>(NUM_STATES),
-            static_cast<std::size_t>(nCells())
-        );
-        cuda_.syncSupportDeviceToHost
-        (
-            supportSoAData(),
-            static_cast<std::size_t>(NUM_MONODOMAIN_FDA_BATCH_SUPPORT),
-            static_cast<std::size_t>(nCells())
-        );
-    }
-#endif
-#ifdef HAS_CUDA
-    if (useDevice_ && cuda_.allocated && !cuda_.hostDirty
-     && gpuSelectionNeedsRates(requestedNames))
-    {
-        cuda_.syncRatesDeviceToHost
-        (
-            ratesSoAData(), static_cast<std::size_t>(NUM_STATES),
-            static_cast<std::size_t>(nCells())
-        );
-    }
-#endif
-    configuredBatchedIonicModel::prepareIOAccess(requestedNames, needsAlgebraics);
-}
-
-
-void Foam::monodomainFDAManufacturedBatched::importFields
-(
-    const volScalarField& Vm,
-    const wordList& fieldNames,
-    const PtrList<volScalarField>& inFields
-)
-{
-    configuredBatchedIonicModel::importFields(Vm, fieldNames, inFields);
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        cuda_.hostDirty = true;
-    }
-#endif
 }
 
 

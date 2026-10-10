@@ -176,19 +176,14 @@ Foam::BuenoOrovioBatched::BuenoOrovioBatched
         NUM_ALGEBRAIC,
         BuenoOrovioFamilyInfo()
     ),
-#ifdef HAS_CUDA
-    useDevice_(false),
-    useEulerFusion_(dict.lookupOrDefault<Switch>("batchedEulerFusion", false)),
-#endif
     stimulusPOD_()
+#ifdef HAS_CUDA
+  , useEulerFusion_(dict.lookupOrDefault<Switch>("batchedEulerFusion", false))
+#endif
 {
     ionicModel::setTissueFromDict();
 
     setHotPathSupportSize(NUM_BO_BATCH_SUPPORT);
-
-#ifdef HAS_CUDA
-    useDevice_ = selectCudaBackend();
-#endif
 
     double initialRates[NUM_STATES] = {0.0};
     double initialStates[NUM_STATES] = {0.0};
@@ -308,14 +303,7 @@ void Foam::BuenoOroviocompactBatched::solveOnDevice
     markIODirty();
     setIOEvaluationModelTime(tStart);
 
-    cuda_.allocate
-    (
-        static_cast<std::size_t>(N),
-        static_cast<std::size_t>(NUM_STATES),
-        static_cast<std::size_t>(nHotPathSupport()),
-        static_cast<std::size_t>(CONSTANTS_.size())
-    );
-    cuda_.uploadConstants(CONSTANTS_.cdata(), CONSTANTS_.size());
+    prepareCudaStorage(CONSTANTS_);
     if (useVmExtrapolant)
     {
         cuda_.uploadVmExtrapolant
@@ -449,74 +437,7 @@ void Foam::BuenoOroviocompactBatched::solveOnDevice
 }
 #endif // HAS_CUDA
 
-Foam::BuenoOrovioBatched::~BuenoOrovioBatched()
-{
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        cuda_.free();
-    }
-#endif
-}
-
-
-
-
-void Foam::BuenoOrovioBatched::prepareIOAccess
-(
-    const wordList& requestedNames,
-    const bool needsAlgebraics
-) const
-{
-#ifdef HAS_CUDA
-    if (useDevice_ && cuda_.deviceDirty)
-    {
-        cuda_.syncStatesDeviceToHost
-        (
-            statesSoAData(),
-            static_cast<std::size_t>(NUM_STATES),
-            static_cast<std::size_t>(nCells())
-        );
-        cuda_.syncSupportDeviceToHost
-        (
-            supportSoAData(),
-            static_cast<std::size_t>(NUM_BO_BATCH_SUPPORT),
-            static_cast<std::size_t>(nCells())
-        );
-    }
-#endif
-#ifdef HAS_CUDA
-    if (useDevice_ && cuda_.allocated && !cuda_.hostDirty
-     && gpuSelectionNeedsRates(requestedNames))
-    {
-        cuda_.syncRatesDeviceToHost
-        (
-            ratesSoAData(),
-            static_cast<std::size_t>(NUM_STATES),
-            static_cast<std::size_t>(nCells())
-        );
-    }
-#endif
-    configuredBatchedIonicModel::prepareIOAccess(requestedNames, needsAlgebraics);
-}
-
-
-void Foam::BuenoOrovioBatched::importFields
-(
-    const volScalarField& Vm,
-    const wordList& fieldNames,
-    const PtrList<volScalarField>& inFields
-)
-{
-    configuredBatchedIonicModel::importFields(Vm, fieldNames, inFields);
-
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        cuda_.hostDirty = true;
-    }
-#endif
-}
+Foam::BuenoOrovioBatched::~BuenoOrovioBatched() = default;
 
 
 void Foam::BuenoOrovioBatched::solveODE

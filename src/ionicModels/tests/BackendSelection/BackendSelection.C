@@ -29,9 +29,13 @@ int main(int argc, char** argv)
     if (argc!=2 && argc!=3) return 2;
     std::ostringstream text;
     const char* requestedModel=std::getenv("IONIC_BACKEND_MODEL");
-    text<<"ionicModel "<<(requestedModel ? requestedModel : "TWorldcompactBatched")
-        <<"; tissue "<<(requestedModel ? "myocyte" : "epicardialCells")
-        <<"; dimension 2D; sex neutral; batchedBackend "
+    const word modelName=requestedModel ? requestedModel : "TWorldcompactBatched";
+    const bool nativeTissues=modelName=="BuenoOroviocompactBatched"
+        || modelName=="TNNPcompactBatched" || modelName=="TWorldcompactBatched"
+        || modelName=="ToRORd_dynClcompactBatched";
+    text<<"ionicModel "<<modelName
+        <<"; tissue "<<(nativeTissues ? "epicardialCells" : "myocyte")
+        <<"; dimension \"2D\"; sex neutral; batchedBackend "
         <<argv[1]<<"; batchedIntegrator "<<(argc==3 ? argv[2] : "euler")
         <<"; batchedSubsteps 1; solver RKF45;";
     IStringStream input(text.str());

@@ -15,8 +15,9 @@ across ranks), allowing a device reallocation to restore the same contents.
 The review also found that the other eight batched wrappers accepted gradient
 configuration while their evaluators used uniform constants. Both host and CUDA
 now reject this unsupported configuration. Per-cell heterogeneity remains
-implemented for Bueno–Orovio, TNNP, ToRORd_dynCl and TWorld only; extending it to
-the other wrappers remains work to do. Scalar wrappers are unaffected.
+part of Bueno–Orovio, TNNP, ToRORd_dynCl and TWorld only. The other eight models
+have a uniform parameter contract; their absence of heterogeneity is a model
+scope decision, not missing functionality. Scalar wrappers are unaffected.
 
 Validated with OpenFOAM v2412, CUDA 11.5/sm_86 and one RTX 4000 Ada:
 

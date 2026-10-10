@@ -190,17 +190,10 @@ Foam::ToRORd_dynClBatched::ToRORd_dynClBatched
         ToRORd_dynClFamilyInfo()
     ),
     stimulusPOD_()
-#ifdef HAS_CUDA
-  , useDevice_(false)
-#endif
 {
     ionicModel::setTissueFromDict();
 
     setHotPathSupportSize(NUM_TORORD_DYNCL_BATCH_SUPPORT);
-
-#ifdef HAS_CUDA
-    useDevice_ = selectCudaBackend();
-#endif
 
     double initialRates[NUM_STATES] = {0.0};
     double initialStates[NUM_STATES] = {0.0};
@@ -247,74 +240,7 @@ Foam::ToRORd_dynClcompactBatched::ToRORd_dynClcompactBatched
 {}
 
 
-Foam::ToRORd_dynClBatched::~ToRORd_dynClBatched()
-{
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        cuda_.free();
-    }
-#endif
-}
-
-
-
-
-void Foam::ToRORd_dynClBatched::prepareIOAccess
-(
-    const wordList& requestedNames,
-    const bool needsAlgebraics
-) const
-{
-#ifdef HAS_CUDA
-    if (useDevice_ && cuda_.deviceDirty)
-    {
-        cuda_.syncStatesDeviceToHost
-        (
-            statesSoAData(),
-            static_cast<std::size_t>(NUM_STATES),
-            static_cast<std::size_t>(nCells())
-        );
-        cuda_.syncSupportDeviceToHost
-        (
-            supportSoAData(),
-            static_cast<std::size_t>(NUM_TORORD_DYNCL_BATCH_SUPPORT),
-            static_cast<std::size_t>(nCells())
-        );
-    }
-#endif
-#ifdef HAS_CUDA
-    if (useDevice_ && cuda_.allocated && !cuda_.hostDirty
-     && gpuSelectionNeedsRates(requestedNames))
-    {
-        cuda_.syncRatesDeviceToHost
-        (
-            ratesSoAData(),
-            static_cast<std::size_t>(NUM_STATES),
-            static_cast<std::size_t>(nCells())
-        );
-    }
-#endif
-    configuredBatchedIonicModel::prepareIOAccess(requestedNames, needsAlgebraics);
-}
-
-
-void Foam::ToRORd_dynClBatched::importFields
-(
-    const volScalarField& Vm,
-    const wordList& fieldNames,
-    const PtrList<volScalarField>& inFields
-)
-{
-    configuredBatchedIonicModel::importFields(Vm, fieldNames, inFields);
-
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        cuda_.hostDirty = true;
-    }
-#endif
-}
+Foam::ToRORd_dynClBatched::~ToRORd_dynClBatched() = default;
 
 
 void Foam::ToRORd_dynClBatched::solveODE
@@ -404,14 +330,7 @@ void Foam::ToRORd_dynClcompactBatched::solveOnDevice
     markIODirty();
     setIOEvaluationModelTime(tStart);
 
-    cuda_.allocate
-    (
-        static_cast<std::size_t>(N),
-        static_cast<std::size_t>(NUM_STATES),
-        static_cast<std::size_t>(nHotPathSupport()),
-        static_cast<std::size_t>(CONSTANTS_.size())
-    );
-    cuda_.uploadConstants(CONSTANTS_.cdata(), CONSTANTS_.size());
+    prepareCudaStorage(CONSTANTS_);
     if (useVmExtrapolant)
     {
         cuda_.uploadVmExtrapolant
@@ -686,8 +605,6 @@ void Foam::ToRORd_dynClBatched::derivatives
 }
 
 
-
-
 bool Foam::ToRORd_dynClBatched::rushLarsenParametersFromHotPathSupport
 (
     const label stateI,
@@ -735,8 +652,6 @@ bool Foam::ToRORd_dynClBatched::rushLarsenParametersFromHotPathSupport
         tau
     );
 }
-
-
 
 
 // ************************************************************************* //

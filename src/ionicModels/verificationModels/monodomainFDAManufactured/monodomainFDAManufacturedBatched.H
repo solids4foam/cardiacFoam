@@ -54,12 +54,6 @@ class monodomainFDAManufacturedBatched
     label manufacturedSourceStart_;
 
 #ifdef HAS_CUDA
-    bool useDevice_;
-    mutable batchedIonicCoreCUDA cuda_;
-    virtual void hostStatesModified() const override
-    {
-        cuda_.markHostStatesModified();
-    }
     double* dVmStateStart_;
     double* dVmStateRate_;
     std::size_t vmBufferSize_;
@@ -195,19 +189,6 @@ public:
     ) override;
 
     virtual void clearManufacturedSourceTerm() override;
-
-    virtual void prepareIOAccess
-    (
-        const wordList& requestedNames,
-        const bool needsAlgebraics
-    ) const override;
-
-    virtual void importFields
-    (
-        const volScalarField& Vm,
-        const wordList& fieldNames,
-        const PtrList<volScalarField>& inFields
-    ) override;
 
     virtual void derivatives
     (

@@ -166,18 +166,11 @@ Foam::TrovatoBatched::TrovatoBatched
         NUM_ALGEBRAIC,
         TrovatoFamilyInfo()
     ),
-#ifdef HAS_CUDA
-    useDevice_(false),
-#endif
     stimulusPOD_()
 {
     ionicModel::setTissueFromDict();
 
     setHotPathSupportSize(NUM_TROVATO_BATCH_SUPPORT);
-
-#ifdef HAS_CUDA
-    useDevice_ = selectCudaBackend();
-#endif
 
     double initialRates[NUM_STATES] = {0.0};
     double initialStates[NUM_STATES] = {0.0};
@@ -222,17 +215,7 @@ Foam::TrovatocompactBatched::TrovatocompactBatched
     TrovatoBatched(dict, num, initialDeltaT, solveVmWithinODESolver)
 {}
 
-Foam::TrovatoBatched::~TrovatoBatched()
-{
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        cuda_.free();
-    }
-#endif
-}
-
-
+Foam::TrovatoBatched::~TrovatoBatched() = default;
 
 
 Foam::List<Foam::word> Foam::TrovatoBatched::supportedTissueTypes() const
@@ -291,68 +274,6 @@ void Foam::TrovatoBatched::evaluateHotPathState
         );
     }
     supportValues[Foam::TROVATO_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
-}
-
-void Foam::TrovatoBatched::prepareIOAccess
-(
-    const wordList& requestedNames,
-    const bool needsAlgebraics
-) const
-{
-#ifdef HAS_CUDA
-    if (useDevice_ && cuda_.deviceDirty)
-    {
-        cuda_.syncStatesDeviceToHost
-        (
-            statesSoAData(),
-            static_cast<std::size_t>(NUM_STATES),
-            static_cast<std::size_t>(nCells())
-        );
-        cuda_.syncSupportDeviceToHost
-        (
-            supportSoAData(),
-            static_cast<std::size_t>(NUM_TROVATO_BATCH_SUPPORT),
-            static_cast<std::size_t>(nCells())
-        );
-    }
-#endif
-
-#ifdef HAS_CUDA
-    if (useDevice_ && cuda_.allocated && !cuda_.hostDirty
-     && gpuSelectionNeedsRates(requestedNames))
-    {
-        cuda_.syncRatesDeviceToHost
-        (
-            ratesSoAData(),
-            static_cast<std::size_t>(NUM_STATES),
-            static_cast<std::size_t>(nCells())
-        );
-    }
-#endif
-
-    configuredBatchedIonicModel::prepareIOAccess
-    (
-        requestedNames,
-        needsAlgebraics
-    );
-}
-
-
-void Foam::TrovatoBatched::importFields
-(
-    const volScalarField& Vm,
-    const wordList& fieldNames,
-    const PtrList<volScalarField>& inFields
-)
-{
-    configuredBatchedIonicModel::importFields(Vm, fieldNames, inFields);
-
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        cuda_.hostDirty = true;
-    }
-#endif
 }
 
 
@@ -440,14 +361,7 @@ void Foam::TrovatocompactBatched::solveOnDevice
     markIODirty();
     setIOEvaluationModelTime(tStart);
 
-    cuda_.allocate
-    (
-        static_cast<std::size_t>(N),
-        static_cast<std::size_t>(NUM_STATES),
-        static_cast<std::size_t>(nHotPathSupport()),
-        static_cast<std::size_t>(CONSTANTS_.size())
-    );
-    cuda_.uploadConstants(CONSTANTS_.cdata(), CONSTANTS_.size());
+    prepareCudaStorage(CONSTANTS_);
     if (useVmExtrapolant)
     {
         cuda_.uploadVmExtrapolant

@@ -62,15 +62,8 @@ protected:
         mutable StimulusProtocolPOD stimulusPOD_;
 
 #ifdef HAS_CUDA
-        bool useDevice_;
         // Calibrate Euler fusion for the mesh/client count; preserve the default.
         bool useEulerFusion_;
-        mutable batchedIonicCoreCUDA cuda_;
-
-    virtual void hostStatesModified() const override
-    {
-        cuda_.markHostStatesModified();
-    }
 #endif // HAS_CUDA
 
         virtual scalar ionicCurrentFromEvaluation
@@ -180,19 +173,6 @@ public:
             const scalarField& Vm,
             scalarField& Im
         ) override;
-
-        virtual void prepareIOAccess
-        (
-            const wordList& requestedNames,
-            const bool needsAlgebraics
-        ) const override final;
-
-        virtual void importFields
-        (
-            const volScalarField& Vm,
-            const wordList& fieldNames,
-            const PtrList<volScalarField>& inFields
-        ) override final;
 
         virtual void derivatives
         (

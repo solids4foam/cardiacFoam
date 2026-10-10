@@ -142,16 +142,9 @@ Foam::GrandiBatched::GrandiBatched
         NUM_ALGEBRAIC,
         GrandiFamilyInfo()
     ),
-#ifdef HAS_CUDA
-    useDevice_(false),
-#endif
     stimulusPOD_()
 {
     ionicModel::setTissueFromDict();
-
-#ifdef HAS_CUDA
-    useDevice_ = selectCudaBackend();
-#endif
 
     double initialRates[NUM_STATES] = {0.0};
     double initialStates[NUM_STATES] = {0.0};
@@ -198,17 +191,7 @@ Foam::GrandicompactBatched::GrandicompactBatched
     GrandiBatched(dict, num, initialDeltaT, solveVmWithinODESolver)
 {}
 
-Foam::GrandiBatched::~GrandiBatched()
-{
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        cuda_.free();
-    }
-#endif
-}
-
-
+Foam::GrandiBatched::~GrandiBatched() = default;
 
 
 Foam::List<Foam::word> Foam::GrandiBatched::supportedTissueTypes() const
@@ -292,68 +275,6 @@ bool Foam::GrandiBatched::rushLarsenParametersFromHotPathSupport
         steadyState,
         tau
     );
-}
-
-void Foam::GrandiBatched::prepareIOAccess
-(
-    const wordList& requestedNames,
-    const bool needsAlgebraics
-) const
-{
-#ifdef HAS_CUDA
-    if (useDevice_ && cuda_.deviceDirty)
-    {
-        cuda_.syncStatesDeviceToHost
-        (
-            statesSoAData(),
-            static_cast<std::size_t>(NUM_STATES),
-            static_cast<std::size_t>(nCells())
-        );
-        cuda_.syncSupportDeviceToHost
-        (
-            supportSoAData(),
-            static_cast<std::size_t>(NUM_GRANDI_BATCH_SUPPORT),
-            static_cast<std::size_t>(nCells())
-        );
-    }
-#endif
-
-#ifdef HAS_CUDA
-    if (useDevice_ && cuda_.allocated && !cuda_.hostDirty
-     && gpuSelectionNeedsRates(requestedNames))
-    {
-        cuda_.syncRatesDeviceToHost
-        (
-            ratesSoAData(),
-            static_cast<std::size_t>(NUM_STATES),
-            static_cast<std::size_t>(nCells())
-        );
-    }
-#endif
-
-    configuredBatchedIonicModel::prepareIOAccess
-    (
-        requestedNames,
-        needsAlgebraics
-    );
-}
-
-
-void Foam::GrandiBatched::importFields
-(
-    const volScalarField& Vm,
-    const wordList& fieldNames,
-    const PtrList<volScalarField>& inFields
-)
-{
-    configuredBatchedIonicModel::importFields(Vm, fieldNames, inFields);
-
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        cuda_.hostDirty = true;
-    }
-#endif
 }
 
 
@@ -441,14 +362,7 @@ void Foam::GrandicompactBatched::solveOnDevice
     markIODirty();
     setIOEvaluationModelTime(tStart);
 
-    cuda_.allocate
-    (
-        static_cast<std::size_t>(N),
-        static_cast<std::size_t>(NUM_STATES),
-        static_cast<std::size_t>(nHotPathSupport()),
-        static_cast<std::size_t>(CONSTANTS_.size())
-    );
-    cuda_.uploadConstants(CONSTANTS_.cdata(), CONSTANTS_.size());
+    prepareCudaStorage(CONSTANTS_);
     if (useVmExtrapolant)
     {
         cuda_.uploadVmExtrapolant

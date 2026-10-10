@@ -112,16 +112,9 @@ Foam::AlievPanfilovBatched::AlievPanfilovBatched
         NUM_ALGEBRAIC,
         AlievPanfilovFamilyInfo()
     ),
-#ifdef HAS_CUDA
-    useDevice_(false),
-#endif
     stimulusPOD_()
 {
     ionicModel::setTissueFromDict();
-
-#ifdef HAS_CUDA
-    useDevice_ = selectCudaBackend();
-#endif
 
     double initialRates[NUM_STATES] = {0.0};
     double initialStates[NUM_STATES] = {0.0};
@@ -168,16 +161,7 @@ Foam::AlievPanfilovcompactBatched::AlievPanfilovcompactBatched
     AlievPanfilovBatched(dict, num, initialDeltaT, solveVmWithinODESolver)
 {}
 
-Foam::AlievPanfilovBatched::~AlievPanfilovBatched()
-{
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        cuda_.free();
-    }
-#endif
-}
-
+Foam::AlievPanfilovBatched::~AlievPanfilovBatched() = default;
 
 
 Foam::List<Foam::word>
@@ -233,68 +217,6 @@ void Foam::AlievPanfilovBatched::evaluateHotPathState
        *(stateValues[u] - (CONSTANTS_[AC_a] + 1.0));
     supportValues[ALIEVPANFILOV_BATCH_SUPPORT_Iion_cm] =
         algebraics[Iion_cm];
-}
-
-void Foam::AlievPanfilovBatched::prepareIOAccess
-(
-    const wordList& requestedNames,
-    const bool needsAlgebraics
-) const
-{
-#ifdef HAS_CUDA
-    if (useDevice_ && cuda_.deviceDirty)
-    {
-        cuda_.syncStatesDeviceToHost
-        (
-            statesSoAData(),
-            static_cast<std::size_t>(NUM_STATES),
-            static_cast<std::size_t>(nCells())
-        );
-        cuda_.syncSupportDeviceToHost
-        (
-            supportSoAData(),
-            static_cast<std::size_t>(NUM_ALIEVPANFILOV_BATCH_SUPPORT),
-            static_cast<std::size_t>(nCells())
-        );
-    }
-#endif
-
-#ifdef HAS_CUDA
-    if (useDevice_ && cuda_.allocated && !cuda_.hostDirty
-     && gpuSelectionNeedsRates(requestedNames))
-    {
-        cuda_.syncRatesDeviceToHost
-        (
-            ratesSoAData(),
-            static_cast<std::size_t>(NUM_STATES),
-            static_cast<std::size_t>(nCells())
-        );
-    }
-#endif
-
-    configuredBatchedIonicModel::prepareIOAccess
-    (
-        requestedNames,
-        needsAlgebraics
-    );
-}
-
-
-void Foam::AlievPanfilovBatched::importFields
-(
-    const volScalarField& Vm,
-    const wordList& fieldNames,
-    const PtrList<volScalarField>& inFields
-)
-{
-    configuredBatchedIonicModel::importFields(Vm, fieldNames, inFields);
-
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        cuda_.hostDirty = true;
-    }
-#endif
 }
 
 
@@ -382,14 +304,7 @@ void Foam::AlievPanfilovcompactBatched::solveOnDevice
     markIODirty();
     setIOEvaluationModelTime(tStart);
 
-    cuda_.allocate
-    (
-        static_cast<std::size_t>(N),
-        static_cast<std::size_t>(NUM_STATES),
-        static_cast<std::size_t>(nHotPathSupport()),
-        static_cast<std::size_t>(CONSTANTS_.size())
-    );
-    cuda_.uploadConstants(CONSTANTS_.cdata(), CONSTANTS_.size());
+    prepareCudaStorage(CONSTANTS_);
     if (useVmExtrapolant)
     {
         cuda_.uploadVmExtrapolant

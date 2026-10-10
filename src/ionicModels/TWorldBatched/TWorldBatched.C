@@ -269,7 +269,6 @@ Foam::TWorldBatched::TWorldBatched
     ),
     stimulusPOD_()
 #ifdef HAS_CUDA
-  , useDevice_(false)
   , useRushLarsenFusion_(dict.lookupOrDefault<Switch>("batchedRushLarsenFusion", false))
   , profileCudaPhases_(dict.lookupOrDefault<Switch>("batchedCudaDetailedProfiling", false))
 #endif
@@ -278,10 +277,6 @@ Foam::TWorldBatched::TWorldBatched
     ionicModel::setSexFromDict();
 
     setHotPathSupportSize(NUM_TWORLD_BATCH_SUPPORT);
-
-#ifdef HAS_CUDA
-    useDevice_ = selectCudaBackend();
-#endif
 
     double initialRates[NUM_STATES] = {0.0};
     double initialStates[NUM_STATES] = {0.0};
@@ -329,15 +324,7 @@ Foam::TWorldcompactBatched::TWorldcompactBatched
 {}
 
 
-Foam::TWorldBatched::~TWorldBatched()
-{
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        cuda_.free();
-    }
-#endif
-}
+Foam::TWorldBatched::~TWorldBatched() = default;
 
 
 void Foam::TWorldBatched::prepareIOAccess
@@ -350,51 +337,10 @@ void Foam::TWorldBatched::prepareIOAccess
     if (useDevice_ && cuda_.deviceDirty)
     {
         TWorldCudaPhase readback(profileCudaPhases_, "cardiac::ionic.cuda.stateAndSupportReadback");
-        cuda_.syncStatesDeviceToHost
-        (
-            statesSoAData(),
-            static_cast<std::size_t>(NUM_STATES),
-            static_cast<std::size_t>(nCells())
-        );
-        cuda_.syncSupportDeviceToHost
-        (
-            supportSoAData(),
-            static_cast<std::size_t>(NUM_TWORLD_BATCH_SUPPORT),
-            static_cast<std::size_t>(nCells())
-        );
-    }
-#endif
-#ifdef HAS_CUDA
-    if (useDevice_ && cuda_.allocated && !cuda_.hostDirty
-     && gpuSelectionNeedsRates(requestedNames))
-    {
-        cuda_.syncRatesDeviceToHost
-        (
-            ratesSoAData(),
-            static_cast<std::size_t>(NUM_STATES),
-            static_cast<std::size_t>(nCells())
-        );
+        synchronizeCudaStatesAndSupport();
     }
 #endif
     configuredBatchedIonicModel::prepareIOAccess(requestedNames, needsAlgebraics);
-}
-
-
-void Foam::TWorldBatched::importFields
-(
-    const volScalarField& Vm,
-    const wordList& fieldNames,
-    const PtrList<volScalarField>& inFields
-)
-{
-    configuredBatchedIonicModel::importFields(Vm, fieldNames, inFields);
-
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        cuda_.hostDirty = true;
-    }
-#endif
 }
 
 
@@ -488,14 +434,7 @@ void Foam::TWorldcompactBatched::solveOnDevice
 
     hostPrepare.stop();
     TWorldCudaPhase constantsUpload(profileCudaPhases_, "cardiac::ionic.cuda.allocateAndConstants");
-    cuda_.allocate
-    (
-        static_cast<std::size_t>(N),
-        static_cast<std::size_t>(NUM_STATES),
-        static_cast<std::size_t>(nHotPathSupport()),
-        static_cast<std::size_t>(CONSTANTS_.size())
-    );
-    cuda_.uploadConstants(CONSTANTS_.cdata(), CONSTANTS_.size());
+    prepareCudaStorage(CONSTANTS_);
     if (useVmExtrapolant)
     {
         cuda_.uploadVmExtrapolant

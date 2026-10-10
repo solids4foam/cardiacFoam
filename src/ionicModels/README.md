@@ -78,10 +78,17 @@ resident screening, multi-mesh MPI confirmation and parity-gated recommendations
 `TNNP`, `BuenoOrovio`, `ToRORd_dynCl` and `TWorld` carry endocardial,
 mid-myocardial and epicardial presets and support region-based heterogeneity
 through `namedRegions` or `cellZoneRegions`. The other eight expose `myocyte`
-and uniform constant overrides; region-based heterogeneity is not implemented
-for those batched wrappers. Per-cell gradient configurations also require one
+and uniform constant overrides; region-based heterogeneity is outside those
+wrappers' model contract. Per-cell gradient configurations also require one
 of the four supported wrappers; unsupported configurations fail explicitly.
 An optional gradient can compose with supported heterogeneous configurations.
+All twelve wrappers share the batched base's backend selection, CUDA mirror,
+constant residency, state invalidation and IO synchronization. Model classes
+retain their equations, kernel launches and execution options. The manufactured
+batched verification wrapper uses the same lifecycle. Heterogeneity exists only
+for the four models listed above; the others keep their uniform parameter
+contract.
+
 Heterogeneity and sex are fixed during a run. CUDA flattens and uploads per-cell
 constants once, then reuses them until an explicit region or gradient
 configuration call invalidates the table. Ordinary solves do no per-cell
