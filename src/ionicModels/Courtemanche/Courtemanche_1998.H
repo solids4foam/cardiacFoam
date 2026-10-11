@@ -466,6 +466,9 @@ CourtemancheinitConsts(double* CONSTANTS, double* RATES, double *STATES, int tis
 void
 CourtemanchecomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STATES, double* ALGEBRAIC,int tissueFlag, bool solveVmWithinODESolver, const Foam::StimulusProtocol& stimulus)
 {
+    // Populate stimulus before concentration rates consume it.
+    ALGEBRAIC[Istim] = computeIstim(VOI, stimulus);
+
     double AV_B1;
     double AV_B2;
 [[maybe_unused]] double AV_Ca_CMDN;
@@ -652,7 +655,6 @@ CourtemanchecomputeVariables(double VOI, double* CONSTANTS, double* RATES, doubl
 
     RATES[membrane_V] = 0.0;
 
-    ALGEBRAIC[Istim] = computeIstim(VOI, stimulus);
 
     if (solveVmWithinODESolver)
         {

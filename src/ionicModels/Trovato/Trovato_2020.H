@@ -768,6 +768,9 @@ TrovatoinitConsts(double* CONSTANTS, double* RATES, double* STATES, int tissueFl
 void
 TrovatocomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STATES, double* ALGEBRAIC, int tissueFlag, bool solveVmWithinODESolver, const Foam::StimulusProtocol& stimulus)
 {
+    // Populate stimulus before concentration rates consume it.
+    ALGEBRAIC[Istim] = computeIstim(VOI, stimulus);
+
 /* CaMK */
     ALGEBRAIC[AV_CaMKb] = CONSTANTS[AC_CaMKo] * (1.0 - STATES[CaMKt]) / (1.0 + CONSTANTS[AC_KmCaM] / STATES[Cass]);
     ALGEBRAIC[AV_CaMKa] = ALGEBRAIC[AV_CaMKb] + STATES[CaMKt];
@@ -1068,7 +1071,6 @@ TrovatocomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* ST
 
 
 
-    ALGEBRAIC[Istim] = computeIstim(VOI, stimulus);
 
     if (solveVmWithinODESolver)
     {

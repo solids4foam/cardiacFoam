@@ -370,7 +370,7 @@ CARDIAC_HOST_DEVICE inline void TrovatoComputeVariablesBatch
         double alg_AV_xs2ss = 0.0;
         double alg_AV_yss = 0.0;
         double alg_Iion_cm = 0.0;
-        double alg_Istim = 0.0;
+        const double alg_Istim = computeStimulusPOD(VOI, stimulus);
 
         double rate_CaMKt = 0.0;
         double rate_Cacsr = 0.0;
@@ -720,7 +720,6 @@ CARDIAC_HOST_DEVICE inline void TrovatoComputeVariablesBatch
 
 
 
-    alg_Istim = computeStimulusPOD(VOI, stimulus);
 
     if (solveVm)
     {
