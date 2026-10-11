@@ -39,6 +39,12 @@ void launchTWorldEulerStepKernel(double*, const double*, double, int, int, bool,
 void launchTWorldRushLarsenStepKernel(double*, const double*, const double*, double, int, int, bool, int);
 void launchTWorldFusedRushLarsenKernel(double, double, const double*, const double*, bool, int,
     double*, double*, double*, bool, StimulusProtocolPOD);
+void launchTWorldFixedVoltageBatchKernel(double, const double*, const double*, bool, int,
+    double*, double*, double*, int, bool, StimulusProtocolPOD);
+void launchTWorldFixedVoltageRushLarsenKernel(double, double, const double*, const double*, bool, int,
+    double*, double*, double*, bool, StimulusProtocolPOD);
+void launchTWorldFixedVoltageCurrentKernel(double, double, const double*, const double*, bool, int,
+    double*, double*, double*, double*, bool, bool, StimulusProtocolPOD);
 }
 
 namespace
@@ -115,8 +121,8 @@ int main()
                 if (variedStates)
                 {
                     // Exercise activated sodium gates and the fixed calcium/sodium powers.
-                    constexpr double voltages[] = {-90, -80, -40.001, -39.999, -10, 10, 40};
-                    states[v*cells+cell] = voltages[cell%7];
+                    constexpr double voltages[] = {-90, -80, -40.001, -39.999, -10, 0, 10, 40};
+                    states[v*cells+cell] = voltages[cell%8];
                     states[m*cells+cell] = 0.05 + 0.9*(cell%11)/10.0;
                     states[m_P*cells+cell] = 0.05 + 0.9*(cell%13)/12.0;
                     states[caj*cells+cell] = 0.00005 + 0.0001*(cell%11);
@@ -217,6 +223,75 @@ int main()
                 if(finalIon[cell]!=finalSupport[Foam::TWORLD_BATCH_SUPPORT_Iion_cm*cells+cell])
                     throw std::runtime_error("fused final current parity failed");
             compare(ra,rb); compare(aa,ab);
+            // A full first RHS refreshes voltage support each outer update.
+            // Subsequent fixed-V calls must still refresh every state-dependent
+            // rate and support value. Check both production execution paths.
+            if (!solveVm)
+            for (bool fused : {false, true})
+            {
+                sa.upload(states); sb.upload(states); sc.upload(states);
+                for (int outer=0; outer<12; ++outer)
+                {
+                    if (outer == 6)
+                    {
+                        // A new outer voltage invalidates the prior support.
+                        auto a=sa.download(), b=sb.download(), f=sc.download();
+                        for (int cell=0; cell<cells; ++cell)
+                            a[v*cells+cell]=b[v*cells+cell]=f[v*cells+cell]=states[v*cells+cell]+3.0;
+                        sa.upload(a); sb.upload(b); sc.upload(f);
+                    }
+                    if (outer == 8)
+                    {
+                        // Constant changes are also refreshed by the first RHS.
+                        constants[AC_GNa] *= 1.01;
+                        for (int cell=0; cell<cells; ++cell)
+                            cellConstants[cell*NUM_CONSTANTS+AC_GNa] *= 1.01;
+                        c.upload(constants); cc.upload(cellConstants);
+                    }
+                    for (int sub=0; sub<4; ++sub)
+                    {
+                        const double time=(4*outer+sub)*0.00625;
+                        Foam::launchTWorldBatchKernel(time,c.data,cc.data,heterogeneous,
+                            cells,sa.data,ra.data,aa.data,0,false,stimulus);
+                        if (fused)
+                        {
+                            const auto launch=sub ? Foam::launchTWorldFixedVoltageRushLarsenKernel
+                                : Foam::launchTWorldFusedRushLarsenKernel;
+                            launch(time,0.00625,c.data,cc.data,heterogeneous,cells,
+                                sc.data,rc.data,ac.data,false,stimulus);
+                            compare(ra,rc); compare(aa,ac);
+                        }
+                        else
+                        {
+                            const auto launch=sub ? Foam::launchTWorldFixedVoltageBatchKernel
+                                : Foam::launchTWorldBatchKernel;
+                            launch(time,c.data,cc.data,heterogeneous,cells,sb.data,rb.data,ab.data,0,false,stimulus);
+                            compare(ra,rb); compare(aa,ab);
+                            Foam::launchTWorldRushLarsenStepKernel(sb.data,rb.data,ab.data,
+                                0.00625,cells,NUM_STATES,false,v);
+                        }
+                        Foam::launchTWorldRushLarsenStepKernel(sa.data,ra.data,aa.data,
+                            0.00625,cells,NUM_STATES,false,v);
+                        compare(sa,fused ? sc : sb);
+                    }
+                    Foam::launchTWorldBatchKernel((outer+1)*0.025,c.data,cc.data,heterogeneous,
+                        cells,sa.data,ra.data,aa.data,0,false,stimulus);
+                    if (fused)
+                        Foam::launchTWorldFixedVoltageCurrentKernel((outer+1)*0.025,0,c.data,cc.data,
+                            heterogeneous,cells,sc.data,rc.data,ac.data,ion.data,false,false,stimulus);
+                    else
+                        Foam::launchTWorldFixedVoltageBatchKernel((outer+1)*0.025,c.data,cc.data,
+                            heterogeneous,cells,sb.data,rb.data,ab.data,0,false,stimulus);
+                    compare(ra,fused ? rc : rb); compare(aa,fused ? ac : ab);
+                    if (fused)
+                    {
+                        const auto support=aa.download(), current=ion.download();
+                        for (int cell=0; cell<cells; ++cell)
+                            if (current[cell] != support[Foam::TWORLD_BATCH_SUPPORT_Iion_cm*cells+cell])
+                                throw std::runtime_error("fixed-voltage final current mismatch");
+                    }
+                }
+            }
             // Compare actual separate/fused execution, including activated states,
             // partial blocks, heterogeneous constants and the selected ionic step.
             for (double rlDt : {0.0004, 0.00625})

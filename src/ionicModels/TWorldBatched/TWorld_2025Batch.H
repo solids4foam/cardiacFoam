@@ -149,7 +149,7 @@ enum TWORLD_BATCH_SUPPORT_INDEX
 
 static_assert(NUM_TWORLD_BATCH_SUPPORT == 89, "TWorld compact support layout drift");
 
-template<bool writeGateSupport = true>
+template<bool writeGateSupport = true, bool reuseVoltageGateSupport = false>
 CARDIAC_HOST_DEVICE inline void TWorldComputeVariablesBatch
 (
     const double t,
@@ -164,6 +164,8 @@ CARDIAC_HOST_DEVICE inline void TWorldComputeVariablesBatch
     const StimulusProtocolPOD& stimulus
 )
 {
+    static_assert(!reuseVoltageGateSupport || writeGateSupport,
+        "Voltage gate reuse requires populated Rush-Larsen support");
     const double Istim = computeStimulusPOD(t, stimulus);
 
     #define S(si) STATES_SoA[(si)*N + cellI]
@@ -171,6 +173,8 @@ CARDIAC_HOST_DEVICE inline void TWorldComputeVariablesBatch
     #define R(si) RATES_SoA[(si)*N + cellI]
     #define SUP(slot) SUPPORT_SoA[(slot)*N + cellI]
 
+    // Reuse is valid only after a full evaluation at unchanged prescribed V
+    // and constants for the same cell. Calcium/current-dependent gates remain fresh.
     // Load each old state at its first use to reduce CUDA register lifetimes.
     // RHS evaluation leaves states unchanged; Euler advancement happens afterward.
     for (int cellI = beginCell; cellI < endCell; ++cellI)
@@ -342,15 +346,33 @@ CARDIAC_HOST_DEVICE inline void TWorldComputeVariablesBatch
         const double a_dti_develop  = 1.354 + 0.0001 / (::exp((s_v - 167.4) / 15.89) + ::exp(-(s_v - 12.23) / 0.2154));
         const double a_dti_recover  = 1.0 - 0.5 / (1.0 + ::exp((s_v + 70.0) / 20.0));
         const double a_fItop        = s_camk_f_RyR;
-        const double a_tauxtof      = 8.5 * ::exp(-::pow((s_v + 45.0) / 50.0, 2.0)) + 0.5;
-        const double a_tauxtos      = 9.0 / (1.0 + ::exp((s_v + 3.0) / 15.0)) + 0.5;
-        const double a_tauytof      = 85.0 * ::exp(-::pow(s_v + 40.0, 2.0) / 220.0) + 7.0;
-        const double a_tauytos      = 800.0 / (1.0 + ::exp((s_v + 60.0) / 10.0)) + 30.0;
-        const double a_xtoss        = 1.0 / (1.0 + ::exp(-(s_v - 19.0) / 13.0));
-        const double a_xtoss_p      = 1.0 / (1.0 + ::exp(-(s_v - 29.0) / 13.0));
-        const double a_ytoss        = 1.0 / (1.0 + ::exp((s_v + 19.5) / 5.0));
-        const double a_tauytof_p    = a_tauytof  * a_dti_develop * a_dti_recover;
-        const double a_tauytos_p    = a_tauytos * a_dti_develop * a_dti_recover;
+        const double a_tauxtof      = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_tau_xtof)
+            : (8.5 * ::exp(-::pow((s_v + 45.0) / 50.0, 2.0)) + 0.5);
+        const double a_tauxtos      = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_tau_xtos)
+            : (9.0 / (1.0 + ::exp((s_v + 3.0) / 15.0)) + 0.5);
+        const double a_tauytof      = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_tau_ytof)
+            : (85.0 * ::exp(-::pow(s_v + 40.0, 2.0) / 220.0) + 7.0);
+        const double a_tauytos      = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_tau_ytos)
+            : (800.0 / (1.0 + ::exp((s_v + 60.0) / 10.0)) + 30.0);
+        const double a_xtoss        = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_gInf_xtof)
+            : (1.0 / (1.0 + ::exp(-(s_v - 19.0) / 13.0)));
+        const double a_xtoss_p      = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_gInf_xtof_p)
+            : (1.0 / (1.0 + ::exp(-(s_v - 29.0) / 13.0)));
+        const double a_ytoss        = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_gInf_ytof)
+            : (1.0 / (1.0 + ::exp((s_v + 19.5) / 5.0)));
+        const double a_tauytof_p    = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_tau_ytof_p)
+            : (a_tauytof  * a_dti_develop * a_dti_recover);
+        const double a_tauytos_p    = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_tau_ytos_p)
+            : (a_tauytos * a_dti_develop * a_dti_recover);
         const double s_xtof                   = S(xtof);
         const double s_ytof                   = S(ytof);
         const double s_xtof_p                 = S(xtof_p);
@@ -383,21 +405,41 @@ CARDIAC_HOST_DEVICE inline void TWorldComputeVariablesBatch
         const double a_Afcaf     = 0.3 + 0.6 / (1.0 + ::exp((s_v - 9.24247) / 27.96201));
         const double a_Ii        = 0.5 * (s_nai  + s_ki + s_cli + 4.0 * s_cai)  / 1000.0;
         const double a_Iss       = 0.5 * (s_nasl + s_ki + s_cli + 4.0 * s_casl) / 1000.0;
-        const double a_dPss      = ((1.0323 * ::exp(-1.0553 * ::exp(-0.081 * (s_v + 12.62483))) <= 1.0) ? 1.0323 * ::exp(-1.0553 * ::exp(-0.081 * (s_v + 12.62483))) : 1.0);
-        const double a_dss       = ((1.0763 * ::exp(-1.007  * ::exp(-0.0829 * (s_v + 3.62483)))  <= 1.0) ? 1.0763 * ::exp(-1.007  * ::exp(-0.0829 * (s_v + 3.62483)))  : 1.0);
+        const double a_dPss      = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_gInf_d_P)
+            : (((1.0323 * ::exp(-1.0553 * ::exp(-0.081 * (s_v + 12.62483))) <= 1.0) ? 1.0323 * ::exp(-1.0553 * ::exp(-0.081 * (s_v + 12.62483))) : 1.0));
+        const double a_dss       = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_gInf_d)
+            : (((1.0763 * ::exp(-1.007  * ::exp(-0.0829 * (s_v + 3.62483)))  <= 1.0) ? 1.0763 * ::exp(-1.007  * ::exp(-0.0829 * (s_v + 3.62483)))  : 1.0));
         const double a_fICaLp    = s_camk_f_ICaL;
-        const double a_fss       = 1.0 / (1.0 + ::exp((s_v + 19.58) / 3.696));
-        const double a_fss_P     = 1.0 / (1.0 + ::exp((s_v + 25.58) / 3.696));
-        const double a_jcass     = 1.0 / (1.0 + ::exp((s_v + 17.66945) / 3.21501));
+        const double a_fss       = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_gInf_ff)
+            : (1.0 / (1.0 + ::exp((s_v + 19.58) / 3.696)));
+        const double a_fss_P     = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_gInf_ff_P)
+            : (1.0 / (1.0 + ::exp((s_v + 25.58) / 3.696)));
+        const double a_jcass     = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_gInf_jca)
+            : (1.0 / (1.0 + ::exp((s_v + 17.66945) / 3.21501)));
         const double s_jca                    = S(jca);
         const double a_km2n      = s_jca * 0.84191;
         const double a_sigmoidTransition  = 1.0 - 1.0 / (1.0 + 1.86532 * s_caj  / 0.032);
         const double a_sigmoidTransition2 = 1.0 - 1.0 / (1.0 + 1.86532 * s_casl / 0.032);
-        const double a_td        = 1.5 + 1.0 / (::exp(-0.05 * (s_v + 6.0)) + ::exp(0.09 * (s_v + 14.0)));
-        const double a_tfcaf     = 13.50673 + 1.0 / (0.1542 * ::exp(-(s_v - 1.31611) / 11.3396) + 0.1542 * ::exp((s_v - 1.31611) / 11.3396));
-        const double a_tfcas     = 177.95813 + 1.0 / (4.73955000000000025e-04 * ::exp(-(s_v - 0.79049) / 0.81777) + 4.73955000000000025e-04 * ::exp((s_v + 2.40474) / 1.90812));
-        const double a_tff       = 6.17111 + 1.0 / (0.00126 * ::exp(-(s_v + 26.63596) / 9.69961) + 0.00126 * ::exp((s_v + 26.63596) / 9.69961));
-        const double a_tfs       = 2.71922488999999996e+03 + 1.0 / (7.19411000000000014e-05 * ::exp(-(s_v + 5.74631) / 10.8769) + 7.19411000000000014e-05 * ::exp((s_v + 5.74631) / 16.31535));
+        const double a_td        = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_tau_d)
+            : (1.5 + 1.0 / (::exp(-0.05 * (s_v + 6.0)) + ::exp(0.09 * (s_v + 14.0))));
+        const double a_tfcaf     = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_tau_fcaf)
+            : (13.50673 + 1.0 / (0.1542 * ::exp(-(s_v - 1.31611) / 11.3396) + 0.1542 * ::exp((s_v - 1.31611) / 11.3396)));
+        const double a_tfcas     = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_tau_fcas)
+            : (177.95813 + 1.0 / (4.73955000000000025e-04 * ::exp(-(s_v - 0.79049) / 0.81777) + 4.73955000000000025e-04 * ::exp((s_v + 2.40474) / 1.90812)));
+        const double a_tff       = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_tau_ff)
+            : (6.17111 + 1.0 / (0.00126 * ::exp(-(s_v + 26.63596) / 9.69961) + 0.00126 * ::exp((s_v + 26.63596) / 9.69961)));
+        const double a_tfs       = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_tau_fs)
+            : (2.71922488999999996e+03 + 1.0 / (7.19411000000000014e-05 * ::exp(-(s_v + 5.74631) / 10.8769) + 7.19411000000000014e-05 * ::exp((s_v + 5.74631) / 16.31535)));
         const double a_Afcas     = 1.0 - a_Afcaf;
         const double a_anca      = 1.0 / (CONSTANTS[AC_k2n] / a_km2n + ::pow(1.0 + CONSTANTS[AC_Kmn] / s_caj,  3.80763));
         const double a_anca_i    = 1.0 / (CONSTANTS[AC_k2n] / a_km2n + ::pow(1.0 + CONSTANTS[AC_Kmn] / s_casl, 3.80763));
@@ -514,19 +556,37 @@ CARDIAC_HOST_DEVICE inline void TWorldComputeVariablesBatch
         const double a_bh    = ((s_v >= -40.0) ? 0.77 / (0.13 * (1.0 + ::exp(-(s_v + 10.66) / 11.1))) : 2.7 * ::exp(0.079 * s_v) + 310000.0 * ::exp(0.3485 * s_v));
         const double a_bj    = ((s_v >= -40.0) ? 0.6 * ::exp(0.057 * s_v) / (1.0 + ::exp(-0.1 * (s_v + 32.0))) : 0.02424 * ::exp(-0.01052 * s_v) / (1.0 + ::exp(-0.1378 * (s_v + 40.14))));
         const double a_fINap = s_camk_f_RyR;
-        const double a_hss   = 1.0 / ::pow(1.0 + ::exp((s_v + 71.55) / 7.43), 2.0);
-        const double a_hss_P = 1.0 / ::pow(1.0 + ::exp((s_v + 76.55) / 7.43), 2.0);
-        const double a_hssp  = 1.0 / ::pow(1.0 + ::exp((s_v + 77.55) / 7.43), 2.0);
-        const double a_hssp_P = 1.0 / ::pow(1.0 + ::exp((s_v + 82.55) / 7.43), 2.0);
-        const double a_mss   = 1.0 / ::pow(1.0 + ::exp(-(s_v + 56.86) / 9.03), 2.0);
-        const double a_mss_P = 1.0 / ::pow(1.0 + ::exp(-(s_v + 61.86) / 9.03), 2.0);
-        const double a_tm    = 0.1292 * ::exp(-::pow((s_v + 45.79) / 15.54, 2.0)) + 0.06487 * ::exp(-::pow((s_v - 4.823) / 51.12, 2.0));
+        const double a_hss   = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_gInf_h)
+            : (1.0 / ::pow(1.0 + ::exp((s_v + 71.55) / 7.43), 2.0));
+        const double a_hss_P = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_gInf_h_P)
+            : (1.0 / ::pow(1.0 + ::exp((s_v + 76.55) / 7.43), 2.0));
+        const double a_hssp  = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_gInf_hp)
+            : (1.0 / ::pow(1.0 + ::exp((s_v + 77.55) / 7.43), 2.0));
+        const double a_hssp_P = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_gInf_hp_P)
+            : (1.0 / ::pow(1.0 + ::exp((s_v + 82.55) / 7.43), 2.0));
+        const double a_mss   = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_gInf_m)
+            : (1.0 / ::pow(1.0 + ::exp(-(s_v + 56.86) / 9.03), 2.0));
+        const double a_mss_P = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_gInf_m_P)
+            : (1.0 / ::pow(1.0 + ::exp(-(s_v + 61.86) / 9.03), 2.0));
+        const double a_tm    = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_tau_m)
+            : (0.1292 * ::exp(-::pow((s_v + 45.79) / 15.54, 2.0)) + 0.06487 * ::exp(-::pow((s_v - 4.823) / 51.12, 2.0)));
         const double a_fINa_BP  = a_fINap * CONSTANTS[AC_fINa_P];
         const double a_jss      = a_hss;
         const double a_jss_P    = a_hss_P;
         const double a_jssp_P   = a_hssp_P;
-        const double a_th    = 1.0 / (a_ah + a_bh);
-        const double a_tj    = 1.0 / (a_aj + a_bj);
+        const double a_th    = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_tau_h)
+            : (1.0 / (a_ah + a_bh));
+        const double a_tj    = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_tau_j)
+            : (1.0 / (a_aj + a_bj));
         const double s_m                      = S(m);
         const double r_m     = (a_mss   - s_m)    / a_tm;
         R(m) = r_m;
@@ -571,10 +631,18 @@ CARDIAC_HOST_DEVICE inline void TWorldComputeVariablesBatch
 
         /* INaL */
         const double a_fINaLp  = s_camk_f_RyR;
-        const double a_hLss    = 1.0 / (1.0 + ::exp((s_v + 87.61) / 7.488));
-        const double a_hLssp   = 1.0 / (1.0 + ::exp((s_v + 93.81) / 7.488));
-        const double a_mLss    = 1.0 / (1.0 + ::exp(-(s_v + 42.85) / 5.264));
-        const double a_tmL     = 0.1292 * ::exp(-::pow((s_v + 45.79) / 15.54, 2.0)) + 0.06487 * ::exp(-::pow((s_v - 4.823) / 51.12, 2.0));
+        const double a_hLss    = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_gInf_hL)
+            : (1.0 / (1.0 + ::exp((s_v + 87.61) / 7.488)));
+        const double a_hLssp   = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_gInf_hLp)
+            : (1.0 / (1.0 + ::exp((s_v + 93.81) / 7.488)));
+        const double a_mLss    = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_gInf_mL)
+            : (1.0 / (1.0 + ::exp(-(s_v + 42.85) / 5.264)));
+        const double a_tmL     = reuseVoltageGateSupport
+            ? SUP(TWORLD_BATCH_SUPPORT_tau_mL)
+            : (0.1292 * ::exp(-::pow((s_v + 45.79) / 15.54, 2.0)) + 0.06487 * ::exp(-::pow((s_v - 4.823) / 51.12, 2.0)));
         const double a_GNaL    = CONSTANTS[AC_GNaL_b] * CONSTANTS[AC_INaL_multiplier] * (1.0 + a_fINaLp) * CONSTANTS[gnalTissueScale];
         const double s_hL                     = S(hL);
         const double r_hL      = (a_hLss  - s_hL)  / CONSTANTS[AC_thL];

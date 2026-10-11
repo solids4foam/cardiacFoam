@@ -153,7 +153,7 @@ namespace
         }
     }
 
-    template<bool writeGateSupport>
+    template<bool writeGateSupport, bool reuseVoltageGateSupport = false>
     __global__ void tWorldBatchKernel
     (
         const double t,
@@ -177,7 +177,7 @@ namespace
         const double* cellConstants =
             useCellConstants ? CELL_CONSTANTS + cellI*NUM_CONSTANTS : CONSTANTS;
 
-        TWorldComputeVariablesBatch<writeGateSupport>
+        TWorldComputeVariablesBatch<writeGateSupport, reuseVoltageGateSupport>
         (
             t, cellConstants, N, cellI, cellI + 1,
             STATES, RATES, SUPPORT,
@@ -187,7 +187,7 @@ namespace
 
 
     // Compute every derivative before advancing any state. Cells are independent.
-    template<bool advanceEuler>
+    template<bool advanceEuler, bool reuseVoltageGateSupport = false>
     __global__ void tWorldFusedEulerKernel
     (
         double t, double dt, const double* __restrict__ CONSTANTS,
@@ -201,7 +201,7 @@ namespace
         if (cellI >= N) return;
         const double* constants = useCellConstants
             ? CELL_CONSTANTS + cellI*NUM_CONSTANTS : CONSTANTS;
-        TWorldComputeVariablesBatch<!advanceEuler>
+        TWorldComputeVariablesBatch<!advanceEuler, reuseVoltageGateSupport>
         (
             t, constants, N, cellI, cellI + 1,
             STATES, RATES, SUPPORT, solveVm, stimulus
@@ -222,6 +222,7 @@ namespace
     }
 
 
+    template<bool reuseVoltageGateSupport = false>
     __global__ void tWorldFusedRushLarsenKernel
     (
         double t, double dt, const double* __restrict__ CONSTANTS,
@@ -235,7 +236,7 @@ namespace
         const double* constants = useCellConstants
             ? CELL_CONSTANTS + cellI*NUM_CONSTANTS : CONSTANTS;
         // Unlike Euler, Rush–Larsen needs gate steady states and time constants.
-        TWorldComputeVariablesBatch<true>
+        TWorldComputeVariablesBatch<true, reuseVoltageGateSupport>
         (t, constants, N, cellI, cellI + 1, STATES, RATES, SUPPORT, solveVm, stimulus);
         tWorldRushLarsenAdvanceCell
         (STATES, RATES, SUPPORT, dt, N, NUM_STATES, solveVm, v, cellI);
@@ -350,6 +351,22 @@ void launchTWorldEulerRhsKernel
 }
 
 
+// Later fixed-voltage evaluations reuse support populated by the first RHS.
+void launchTWorldFixedVoltageBatchKernel
+(
+    double t, const double* constants, const double* cellConstants,
+    bool useCellConstants, int N, double* states, double* rates,
+    double* support, int tissueFlag, bool solveVm, StimulusProtocolPOD stimulus
+)
+{
+    (void)tissueFlag;
+    tWorldBatchKernel<true, true><<<nBlocks(N), blockSize>>>
+    (t, constants, cellConstants, useCellConstants, N,
+     states, rates, support, solveVm, stimulus);
+    CUDA_LAUNCH_CHECK();
+}
+
+
 void launchTWorldFusedEulerKernel
 (
     double t, double dt, const double* constants, const double* cellConstants,
@@ -381,9 +398,40 @@ void launchTWorldFusedRushLarsenKernel
     double* support, bool solveVm, StimulusProtocolPOD stimulus
 )
 {
-    tWorldFusedRushLarsenKernel<<<nBlocks(N), blockSize>>>
+    tWorldFusedRushLarsenKernel<><<<nBlocks(N), blockSize>>>
     (t, dt, constants, cellConstants, useCellConstants, N,
      states, rates, support, solveVm, stimulus);
+    CUDA_LAUNCH_CHECK();
+}
+
+
+void launchTWorldFixedVoltageRushLarsenKernel
+(
+    double t, double dt, const double* constants, const double* cellConstants,
+    bool useCellConstants, int N, double* states, double* rates,
+    double* support, bool solveVm, StimulusProtocolPOD stimulus
+)
+{
+    tWorldFusedRushLarsenKernel<true><<<nBlocks(N), blockSize>>>
+    (t, dt, constants, cellConstants, useCellConstants, N,
+     states, rates, support, solveVm, stimulus);
+    CUDA_LAUNCH_CHECK();
+}
+
+
+void launchTWorldFixedVoltageCurrentKernel
+(
+    double t, double dt, const double* constants, const double* cellConstants,
+    bool useCellConstants, int N, double* states, double* rates,
+    double* support, double* Im, bool advanceEuler, bool solveVm,
+    StimulusProtocolPOD stimulus
+)
+{
+    (void)dt;
+    (void)advanceEuler;
+    tWorldFusedEulerKernel<false, true><<<nBlocks(N), blockSize>>>
+    (t, 0.0, constants, cellConstants, useCellConstants, N,
+     states, rates, support, Im, solveVm, stimulus);
     CUDA_LAUNCH_CHECK();
 }
 

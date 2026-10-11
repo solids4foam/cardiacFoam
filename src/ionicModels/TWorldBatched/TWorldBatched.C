@@ -187,6 +187,24 @@ namespace Foam
         StimulusProtocolPOD stimulus
     );
 
+    void launchTWorldFixedVoltageBatchKernel
+    (
+        double, const double*, const double*, bool, int,
+        double*, double*, double*, int, bool, StimulusProtocolPOD
+    );
+
+    void launchTWorldFixedVoltageRushLarsenKernel
+    (
+        double, double, const double*, const double*, bool, int,
+        double*, double*, double*, bool, StimulusProtocolPOD
+    );
+
+    void launchTWorldFixedVoltageCurrentKernel
+    (
+        double, double, const double*, const double*, bool, int,
+        double*, double*, double*, double*, bool, bool, StimulusProtocolPOD
+    );
+
     void launchTWorldFusedEulerKernel
     (
         double, double, const double*, const double*, bool, int,
@@ -399,6 +417,8 @@ void Foam::TWorldcompactBatched::solveOnDevice
     const bool solveVm = solveVmWithinODESolver();
     const int tFlag = static_cast<int>(tissue());
     const bool useVmExtrapolant = hasVmRate() && !solveVm;
+    const bool fixedVoltageRushLarsen =
+        !solveVm && !useVmExtrapolant && !useEulerIntegrator();
     scalarField vmStateStart;
     scalarField vmStateRate;
 
@@ -502,7 +522,10 @@ void Foam::TWorldcompactBatched::solveOnDevice
         else if (useRushLarsenFusion_)
         {
             TWorldCudaPhase fused(profileCudaPhases_, "cardiac::ionic.cuda.fusedRushLarsenSubmit");
-            launchTWorldFusedRushLarsenKernel
+            const auto launch = fixedVoltageRushLarsen && sub > 0
+                ? launchTWorldFixedVoltageRushLarsenKernel
+                : launchTWorldFusedRushLarsenKernel;
+            launch
             (
                 tSub, static_cast<double>(dtSubstep),
                 cuda_.d_constants, cuda_.d_cellConstants,
@@ -514,7 +537,10 @@ void Foam::TWorldcompactBatched::solveOnDevice
         else
         {
             TWorldCudaPhase rhs(profileCudaPhases_, "cardiac::ionic.cuda.rhsSubmit");
-            launchTWorldBatchKernel
+            const auto launch = fixedVoltageRushLarsen && sub > 0
+                ? launchTWorldFixedVoltageBatchKernel
+                : launchTWorldBatchKernel;
+            launch
             (
                 tSub, cuda_.d_constants, cuda_.d_cellConstants,
                 hasHeterogeneousConstants(), static_cast<int>(N),
@@ -548,7 +574,10 @@ void Foam::TWorldcompactBatched::solveOnDevice
     TWorldCudaPhase finalCurrent(profileCudaPhases_, "cardiac::ionic.cuda.finalCurrentSubmit");
     if (useEulerIntegrator() || useRushLarsenFusion_)
     {
-        launchTWorldFusedEulerKernel
+        const auto launch = fixedVoltageRushLarsen
+            ? launchTWorldFixedVoltageCurrentKernel
+            : launchTWorldFusedEulerKernel;
+        launch
         (
             tStart + dtModel, 0.0, cuda_.d_constants, cuda_.d_cellConstants,
             hasHeterogeneousConstants(), static_cast<int>(N),
@@ -558,7 +587,10 @@ void Foam::TWorldcompactBatched::solveOnDevice
     }
     else
     {
-        launchTWorldBatchKernel
+        const auto launch = fixedVoltageRushLarsen
+            ? launchTWorldFixedVoltageBatchKernel
+            : launchTWorldBatchKernel;
+        launch
         (
             tStart + dtModel,
             cuda_.d_constants,
