@@ -25,6 +25,7 @@ Author
 
 #include "Fabbri_2017Names.H"
 #include "stimulusIO.H"
+#include "ionicNumerics.H"
 
 static const char* FabbriSTATES_NAMES[NUM_STATES] = {
     "membrane_V",
@@ -636,18 +637,26 @@ FabbricomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STA
     {
         const double _V = ALGEBRAIC[AV_V];
         const double _R = CONSTANTS[AC_RTONF];
-        const double _g2 = (fabs(_V) < 1e-7) ? (_R * 0.5) : (_V / (1.0 - exp(-2.0 * _V / _R)));
-        const double _g1 = (fabs(_V) < 1e-7) ? _R         : (_V / (1.0 - exp(-_V / _R)));
+        const double _g2 = ::fabs(2.0*_V/_R) < 1.0e-4
+                    ? (_R/2.0)*Foam::xOverExpm1(-2.0*_V/_R)
+                    : ((fabs(_V) < 1e-7) ? (_R * 0.5) : (_V / (1.0 - exp(-2.0 * _V / _R))));
+        const double _g1 = ::fabs(1.0*_V/_R) < 1.0e-4
+                    ? (_R/1.0)*Foam::xOverExpm1(-1.0*_V/_R)
+                    : ((fabs(_V) < 1e-7) ? _R         : (_V / (1.0 - exp(-_V / _R))));
         ALGEBRAIC[AV_i_siCa] = 2.0 * CONSTANTS[AC_P_CaL] * _g2 / _R * (STATES[Ca_sub] - CONSTANTS[AC_Cao] * exp(-2.0 * _V / _R)) * STATES[ICaL_dL_gate_dL] * STATES[ICaL_fL_gate_fL] * STATES[ICaL_fCa_gate_fCa];
         ALGEBRAIC[AV_i_siK]  = 0.000365 * CONSTANTS[AC_P_CaL] * _g1 / _R * (CONSTANTS[AC_Ki] - CONSTANTS[AC_Ko] * exp(-_V / _R)) * STATES[ICaL_dL_gate_dL] * STATES[ICaL_fL_gate_fL] * STATES[ICaL_fCa_gate_fCa];
         ALGEBRAIC[AV_i_siNa] = 1.85e-05 * CONSTANTS[AC_P_CaL] * _g1 / _R * (ALGEBRAIC[AV_Nai] - CONSTANTS[AC_Nao] * exp(-_V / _R)) * STATES[ICaL_dL_gate_dL] * STATES[ICaL_fL_gate_fL] * STATES[ICaL_fCa_gate_fCa];
     }
     ALGEBRAIC[AV_i_CaL_i_CaL] = (ALGEBRAIC[AV_i_siCa] + ALGEBRAIC[AV_i_siK] + ALGEBRAIC[AV_i_siNa]) * (1.0 - CONSTANTS[AC_ACh_block]) * 1.0 * CONSTANTS[AC_i_CaL_Iso_increase];
     /* i_CaL_dL_gate */
-    ALGEBRAIC[AV_adVm] = ((ALGEBRAIC[AV_V] == -41.8) ? -41.80001 : ((ALGEBRAIC[AV_V] == 0.0) ? 0.0 : ((ALGEBRAIC[AV_V] == -6.8) ? -6.80001 : ALGEBRAIC[AV_V])));
-    ALGEBRAIC[AV_bdVm] = ((ALGEBRAIC[AV_V] == -1.8) ? -1.80001 : ALGEBRAIC[AV_V]);
-    ALGEBRAIC[AV_alpha_dL] = -0.02839 * (ALGEBRAIC[AV_adVm] + 41.8) / (exp(-(ALGEBRAIC[AV_adVm] + 41.8) / 2.5) - 1.0) - 0.0849 * (ALGEBRAIC[AV_adVm] + 6.8) / (exp(-(ALGEBRAIC[AV_adVm] + 6.8) / 4.8) - 1.0);
-    ALGEBRAIC[AV_beta_dL] = 0.01143 * (ALGEBRAIC[AV_bdVm] + 1.8) / (exp((ALGEBRAIC[AV_bdVm] + 1.8) / 2.5) - 1.0);
+    ALGEBRAIC[AV_adVm] = ALGEBRAIC[AV_V];
+    ALGEBRAIC[AV_bdVm] = ALGEBRAIC[AV_V];
+    ALGEBRAIC[AV_alpha_dL] = (::fabs(-(ALGEBRAIC[AV_adVm] + 41.8)/2.5) < 1.0e-4 || ::fabs(-(ALGEBRAIC[AV_adVm] + 6.8)/4.8) < 1.0e-4)
+                ? .02839*2.5*Foam::xOverExpm1(-(ALGEBRAIC[AV_adVm] + 41.8)/2.5) + .0849*4.8*Foam::xOverExpm1(-(ALGEBRAIC[AV_adVm] + 6.8)/4.8)
+                : (-0.02839 * (ALGEBRAIC[AV_adVm] + 41.8) / (exp(-(ALGEBRAIC[AV_adVm] + 41.8) / 2.5) - 1.0) - 0.0849 * (ALGEBRAIC[AV_adVm] + 6.8) / (exp(-(ALGEBRAIC[AV_adVm] + 6.8) / 4.8) - 1.0));
+    ALGEBRAIC[AV_beta_dL] = ::fabs((ALGEBRAIC[AV_bdVm] + 1.8)/2.5) < 1.0e-4
+                ? .01143*2.5*Foam::xOverExpm1((ALGEBRAIC[AV_bdVm] + 1.8)/2.5)
+                : (0.01143 * (ALGEBRAIC[AV_bdVm] + 1.8) / (exp((ALGEBRAIC[AV_bdVm] + 1.8) / 2.5) - 1.0));
     ALGEBRAIC[AV_dL_infinity] = 1.0 / (1.0 + exp(-(ALGEBRAIC[AV_V] - CONSTANTS[AC_V_dL] - CONSTANTS[AC_Iso_shift_dL]) / (CONSTANTS[AC_k_dL] * (1.0 + CONSTANTS[AC_Iso_slope_dL] / 100.0))));
     ALGEBRAIC[AV_tau_dL] = 1.0 / (ALGEBRAIC[AV_alpha_dL] + ALGEBRAIC[AV_beta_dL]);  // alpha/beta in ms^-1
     RATES[ICaL_dL_gate_dL] = (ALGEBRAIC[AV_dL_infinity] - STATES[ICaL_dL_gate_dL]) / ALGEBRAIC[AV_tau_dL];
@@ -660,7 +669,9 @@ FabbricomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STA
     {
         const double _V = ALGEBRAIC[AV_V];
         const double _R = CONSTANTS[AC_RTONF];
-        const double _g2 = (fabs(_V) < 1e-7) ? (_R * 0.5) : (_V / (1.0 - exp(-2.0 * _V / _R)));
+        const double _g2 = ::fabs(2.0*_V/_R) < 1.0e-4
+                    ? (_R/2.0)*Foam::xOverExpm1(-2.0*_V/_R)
+                    : ((fabs(_V) < 1e-7) ? (_R * 0.5) : (_V / (1.0 - exp(-2.0 * _V / _R))));
         ALGEBRAIC[AV_i_CaT_i_CaT] = 2.0 * CONSTANTS[AC_P_CaT] * _g2 / _R * (STATES[Ca_sub] - CONSTANTS[AC_Cao] * exp(-2.0 * _V / _R)) * STATES[ICaT_dT_gate_dT] * STATES[ICaT_fT_gate_fT];
     }
 
@@ -743,7 +754,9 @@ FabbricomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STA
     ALGEBRAIC[AV_E0_m] = ALGEBRAIC[AV_V] + 41.0;
     ALGEBRAIC[AV_beta_m] = 8000.0 * exp(-0.056 * (ALGEBRAIC[AV_V] + 66.0));
     ALGEBRAIC[AV_m_infinity] = 1.0 / (1.0 + exp(-(ALGEBRAIC[AV_V] + 42.0504) / 8.3106));
-    ALGEBRAIC[AV_alpha_m] = ((fabs(ALGEBRAIC[AV_E0_m]) < CONSTANTS[AC_delta_m]) ? 2000.0 : 200.0 * ALGEBRAIC[AV_E0_m] / (1.0 - exp(-0.1 * ALGEBRAIC[AV_E0_m])));
+    ALGEBRAIC[AV_alpha_m] = ::fabs(-.1*ALGEBRAIC[AV_E0_m]) < 1.0e-4
+                ? 2000.0*Foam::xOverExpm1(-.1*ALGEBRAIC[AV_E0_m])
+                : (((fabs(ALGEBRAIC[AV_E0_m]) < CONSTANTS[AC_delta_m]) ? 2000.0 : 200.0 * ALGEBRAIC[AV_E0_m] / (1.0 - exp(-0.1 * ALGEBRAIC[AV_E0_m]))));
     ALGEBRAIC[AV_tau_m] = 1000.0 / (ALGEBRAIC[AV_alpha_m] + ALGEBRAIC[AV_beta_m]);  // s^-1
     RATES[INa_m_gate_m] = (ALGEBRAIC[AV_m_infinity] - STATES[INa_m_gate_m]) / ALGEBRAIC[AV_tau_m];
     /* i_f_y_gate */
@@ -752,13 +765,17 @@ FabbricomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STA
         const double _sh = CONSTANTS[AC_ACh_shift] + CONSTANTS[AC_i_f_y_gate_Iso_shift];
         const double _x1 = _V + 148.8 - _sh;
         const double _x2 = _V + 87.3  - _sh;
-        const double _t1 = (fabs(_x1) < 1e-7)
+        const double _t1 = ::fabs(.066*_x1) < 1.0e-4
+                ? (.36/.066)*Foam::xOverExpm1(.066*_x1)
+                : ((fabs(_x1) < 1e-7)
             ? (0.36 / 0.066)
-            : (0.36 * _x1 / (exp(0.066 * _x1) - 1.0));
-        const double _t2 = (fabs(_x2) < 1e-7)
+            : (0.36 * _x1 / (exp(0.066 * _x1) - 1.0)));
+        const double _t2 = ::fabs(-.2*_x2) < 1.0e-4
+                ? .5*Foam::xOverExpm1(-.2*_x2)
+                : ((fabs(_x2) < 1e-7)
             ? 0.5
             : ((-0.2 * _x2 > 700.0) ? 0.0
-               : (0.1 * _x2 / (1.0 - exp(-0.2 * _x2))));
+               : (0.1 * _x2 / (1.0 - exp(-0.2 * _x2)))));
         const double _raw_s = 1.0 / (_t1 + _t2) - 0.054;  // result in seconds
         const double _raw   = _raw_s * 1000.0;             // convert to ms
         ALGEBRAIC[AV_tau_y] = (_raw > 1.0) ? _raw : 1.0;

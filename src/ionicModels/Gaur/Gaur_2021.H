@@ -689,7 +689,9 @@ GaurcomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STATE
     RATES[I_Na_m] = (ALGEBRAIC[AV_m_inf] - STATES[I_Na_m]) / ALGEBRAIC[AV_tau_m];
 
     /* INaL */
-    ALGEBRAIC[AV_aml] = 0.32 * ((STATES[cell_v] == -47.13) ? 10.0 : -(STATES[cell_v] + 47.13) / (exp(-0.1 * (STATES[cell_v] + 47.13)) - 1.0));
+    ALGEBRAIC[AV_aml] = ::fabs(-.1*(STATES[cell_v] + 47.13)) < 1.0e-4
+            ? 3.2*Foam::xOverExpm1(-.1*(STATES[cell_v] + 47.13))
+            : (0.32 * ((STATES[cell_v] == -47.13) ? 10.0 : -(STATES[cell_v] + 47.13) / (exp(-0.1 * (STATES[cell_v] + 47.13)) - 1.0)));
     ALGEBRAIC[AV_bml] = 0.08 * exp(-STATES[cell_v] / 11.0);
     ALGEBRAIC[AV_hl_inf] = 1.0 / (1.0 + exp((STATES[cell_v] + 91.0) / 6.1));
     ALGEBRAIC[AV_INaL_INaL] = CONSTANTS[AC_GNaL] * STATES[INaL_ml] * STATES[INaL_ml] * STATES[INaL_ml] * STATES[INaL_hl] * (STATES[cell_v] - ALGEBRAIC[AV_ENa]);

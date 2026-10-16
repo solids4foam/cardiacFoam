@@ -25,6 +25,7 @@ Author
 
 #include "Courtemanche_1998Names.H"
 #include "StimulusProtocolPOD.H"
+#include "ionicNumerics.H"
 #include <cmath>
 
 namespace Foam
@@ -193,10 +194,13 @@ CARDIAC_HOST_DEVICE inline void CourtemancheComputeVariablesBatch
             : 1.0 / (1.0 + std::exp((V + 10.0) / -8.0));
         const double d_tau =reuseVoltageGateSupport
             ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_tau_d*N + cellI]
-            : (std::fabs(V + 10.0) < 1e-6)
+            :
+                (::fabs((V + 10.0)/6.24) < 1.0e-4)
+                ? 1.0/(.035*6.24*(Foam::xOverExpm1(-(V + 10.0)/6.24) + Foam::xOverExpm1((V + 10.0)/6.24)))
+                : ((std::fabs(V + 10.0) < 1e-6)
           ? 1.0 / (6.24 * 2.0 * 0.035)
           : (1.0 - std::exp((V + 10.0) / -6.24))
-            / (0.035 * (V + 10.0) * (1.0 + std::exp((V + 10.0) / -6.24)));
+            / (0.035 * (V + 10.0) * (1.0 + std::exp((V + 10.0) / -6.24))));
 
         const double f_inf = reuseVoltageGateSupport
             ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_gInf_f*N + cellI]
@@ -233,10 +237,13 @@ CARDIAC_HOST_DEVICE inline void CourtemancheComputeVariablesBatch
             : 1.0 - 1.0 / (1.0 + std::exp(-(V - 40.0) / 17.0));
         const double w_tau =reuseVoltageGateSupport
             ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_tau_cajsr_w*N + cellI]
-            : 6.0 * ((std::fabs(V - 7.9) < 1e-6)
+            :
+                (::fabs((V - 7.9)/5.0) < 1.0e-4)
+                ? 6.0/(5.0*(Foam::xOverExpm1(-(V - 7.9)/5.0) + .3*Foam::xOverExpm1((V - 7.9)/5.0)))
+                : (6.0 * ((std::fabs(V - 7.9) < 1e-6)
           ? 2.0 / 13.0
           : (1.0 - std::exp(-(V - 7.9) / 5.0))
-            / ((1.0 + 0.3 * std::exp(-(V - 7.9) / 5.0)) * (V - 7.9)));
+            / ((1.0 + 0.3 * std::exp(-(V - 7.9) / 5.0)) * (V - 7.9))));
 
         const double Fn =
             1e-12 * c_V_rel * Irel
@@ -255,11 +262,15 @@ CARDIAC_HOST_DEVICE inline void CourtemancheComputeVariablesBatch
             ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_gInf_xr*N + cellI]
             : 1.0 / (1.0 + std::exp((V + 14.1) / -6.5));
         const double xr_alpha =
-            0.0003 * ((std::fabs(V + 14.1) < 1e-6)
-          ? 5.0 : (V + 14.1) / (1.0 - std::exp((V + 14.1) / -5.0)));
+            (::fabs(-(V + 14.1)/5.0) < 1.0e-4)
+                ? .0003*5.0*Foam::xOverExpm1(-(V + 14.1)/5.0)
+                : (0.0003 * ((std::fabs(V + 14.1) < 1e-6)
+          ? 5.0 : (V + 14.1) / (1.0 - std::exp((V + 14.1) / -5.0))));
         const double xr_beta =
-            7.3898e-05 * ((std::fabs(V - 3.3328) < 1e-7)
-          ? 5.1237 : (V - 3.3328) / (std::exp((V - 3.3328) / 5.1237) - 1.0));
+            (::fabs((V - 3.3328)/5.1237) < 1.0e-4)
+                ? 7.3898e-5*5.1237*Foam::xOverExpm1((V - 3.3328)/5.1237)
+                : (7.3898e-05 * ((std::fabs(V - 3.3328) < 1e-7)
+          ? 5.1237 : (V - 3.3328) / (std::exp((V - 3.3328) / 5.1237) - 1.0)));
         const double xr_tau = reuseVoltageGateSupport
             ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_tau_xr*N + cellI]
             : 1.0 / (xr_alpha + xr_beta);
@@ -269,11 +280,15 @@ CARDIAC_HOST_DEVICE inline void CourtemancheComputeVariablesBatch
             ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_gInf_xs*N + cellI]
             : 1.0 / std::sqrt(1.0 + std::exp((V - 19.9) / -12.7));
         const double xs_alpha =
-            4e-05 * ((std::fabs(V - 19.9) < 1e-6)
-          ? 17.0 : (V - 19.9) / (1.0 - std::exp((V - 19.9) / -17.0)));
+            (::fabs(-(V - 19.9)/17.0) < 1.0e-4)
+                ? 4e-5*17.0*Foam::xOverExpm1(-(V - 19.9)/17.0)
+                : (4e-05 * ((std::fabs(V - 19.9) < 1e-6)
+          ? 17.0 : (V - 19.9) / (1.0 - std::exp((V - 19.9) / -17.0))));
         const double xs_beta =
-            3.5e-05 * ((std::fabs(V - 19.9) < 1e-6)
-          ? 9.0 : (V - 19.9) / (std::exp((V - 19.9) / 9.0) - 1.0));
+            (::fabs((V - 19.9)/9.0) < 1.0e-4)
+                ? 3.5e-5*9.0*Foam::xOverExpm1((V - 19.9)/9.0)
+                : (3.5e-05 * ((std::fabs(V - 19.9) < 1e-6)
+          ? 9.0 : (V - 19.9) / (std::exp((V - 19.9) / 9.0) - 1.0)));
         const double xs_tau = reuseVoltageGateSupport
             ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_tau_xs*N + cellI]
             : 0.5 / (xs_alpha + xs_beta);
@@ -321,10 +336,12 @@ CARDIAC_HOST_DEVICE inline void CourtemancheComputeVariablesBatch
         const double j_tau = reuseVoltageGateSupport
             ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_tau_j*N + cellI]
             : 1.0 / (j_alpha + j_beta);
-        const double m_alpha = (V == -47.13)
+        const double m_alpha = (::fabs(-.1*(V + 47.13)) < 1.0e-4)
+                ? 3.2*Foam::xOverExpm1(-.1*(V + 47.13))
+                : ((V == -47.13)
           ? 3.2
           : 0.32 * (V + 47.13)
-            / (1.0 - std::exp(-0.1 * (V + 47.13)));
+            / (1.0 - std::exp(-0.1 * (V + 47.13))));
         const double m_beta = 0.08 * std::exp(-V / 11.0);
         const double m_inf = reuseVoltageGateSupport
             ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_gInf_m*N + cellI]

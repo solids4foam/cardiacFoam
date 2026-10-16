@@ -195,3 +195,5 @@ rejection without changing a case. Their scalar counterparts are unaffected.
 `BuenoSwitchStudy/` compares sharp and smoothed Bueno–Orovio switches with independent scalar rate references, real production CUDA advancement, paced-cell protocols and timestep refinement. The production default is unchanged; see [the controlled study](../../../BUENO_SWITCH_COMPARISON.md) for the repeated-pacing counterexample and native tissue measurements.
 
 `PerisYagueBoundary/` checks independent analytic gate limits and complete scalar/host/CUDA RHS and RL advancement around Peris–Yague singular voltages; see [the correction evidence](../../../PERISYAGUE_NUMERICAL_BOUNDARIES.md).
+
+`RemainingGateLimits/` independently checks Courtemanche, Fabbri and Gaur singular gate neighborhoods and Fabbri GHK limits; see [the all-model numerical review](../../../ALL_MODEL_NUMERICAL_REVIEW.md).

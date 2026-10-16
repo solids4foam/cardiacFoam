@@ -1,5 +1,11 @@
 # Remaining-model switch and numerical-limit audit
 
+The [completed all-model review](ALL_MODEL_NUMERICAL_REVIEW.md) addresses the
+Fabbri/Courtemanche findings below and the newly exposed Gaur late-sodium
+neighborhood. This earlier audit and its open-item descriptions are retained
+as historical evidence; the linked report gives the current disposition of
+all 12 models.
+
 After [adopting the original sharp Bueno switches](BUENO_SHARP_IMPLEMENTATION.md),
 all 12 physiological model pairs were scanned and their scalar/shared evaluator
 call sites inspected. There are no remaining active `smoothHeaviside` or
