@@ -28,13 +28,10 @@ Author
 #include "StimulusProtocolPOD.H"
 #include <cmath>
 
-CARDIAC_HOST_DEVICE inline double bo_smoothHeaviside
-(
-    const double x,
-    const double width = 1.0e-4
-)
+// Match the original scalar model, including H(0) = H(-0) = 0.
+CARDIAC_HOST_DEVICE inline double bo_heaviside(const double x)
 {
-    return 0.5 * (1.0 + std::tanh(x / width));
+    return static_cast<double>(x > 0.0);
 }
 
 
@@ -120,10 +117,10 @@ CARDIAC_HOST_DEVICE inline void BuenoOrovioComputeVariablesBatch
         const double Sw = STATES_SoA[W_BASE + cellI];
         const double Ss = STATES_SoA[S_BASE + cellI];
 
-        const double hV  = bo_smoothHeaviside(Su - c_thetaV);
-        const double hW  = bo_smoothHeaviside(Su - c_thetaW);
-        const double hVm = bo_smoothHeaviside(Su - c_thetaVm);
-        const double hO  = bo_smoothHeaviside(Su - c_thetaO);
+        const double hV  = bo_heaviside(Su - c_thetaV);
+        const double hW  = bo_heaviside(Su - c_thetaW);
+        const double hVm = bo_heaviside(Su - c_thetaVm);
+        const double hO  = bo_heaviside(Su - c_thetaO);
 
         const double tauSoLocal =
             c_tauSo1 + (c_tauSo2 - c_tauSo1)
@@ -152,7 +149,7 @@ CARDIAC_HOST_DEVICE inline void BuenoOrovioComputeVariablesBatch
 
         const double Jion = Jfi + Jso + Jsi;
 
-        const double vInftyLocal = bo_smoothHeaviside(c_thetaVm - Su);
+        const double vInftyLocal = bo_heaviside(c_thetaVm - Su);
 
         const double wInftyLocal =
             (1.0 - hO) * (1.0 - Su / c_tauWInfty)

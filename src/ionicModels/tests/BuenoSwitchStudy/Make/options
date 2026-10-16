@@ -1,5 +1,5 @@
 EXE_INC = \
-    -DHAS_CUDA -DSTUDY_SHARP=$(STUDY_SHARP) \
+    -DHAS_CUDA -DSTUDY_SHARP=$(if $(STUDY_SHARP),$(STUDY_SHARP),1) \
     -I$(PWD)/../../lnInclude \
     -I$(PWD)/../../../genericWriter/lnInclude \
     -I$(CUDA_HOME)/include

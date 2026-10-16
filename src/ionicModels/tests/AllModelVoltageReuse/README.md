@@ -12,11 +12,10 @@ The other six models do not define native spatial heterogeneity.
 Every case performs twelve outer updates with four real CUDA Rush–Larsen
 advances each. The first RHS must refresh poisoned support. Later RHS and endpoint
 evaluations compare full/reused complete rates, support, states and current,
-including host and scalar references. Bueno–Orovio uses an independent
-scalar rate-form reference with the existing batched smoothing (width 1e-4);
-its original sharp-switch scalar is also checked wherever switches saturate.
-Near thresholds those preexisting formulations are different, so this suite
-does not claim unconditional Bueno scalar/batched equivalence. Inputs change between outer updates:
+including host and scalar references. Bueno–Orovio now uses the original
+sharp-switch scalar evaluator unconditionally, including threshold samples;
+the shared host/CUDA evaluator preserves H(0) = 0.
+Inputs change between outer updates:
 voltage, constants and a dynamic gate/calcium state. Null-support full evaluation
 is checked separately. Existing parity tolerance is `1e-12 + 1e-12*abs(reference)`;
 bitwise equality is reported independently for CUDA full/reused outputs.

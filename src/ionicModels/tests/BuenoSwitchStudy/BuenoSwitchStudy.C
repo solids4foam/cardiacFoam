@@ -82,7 +82,7 @@ void launchAdvance(double* state,const double* rates,const double* support,doubl
 }
 void parity()
 {
-    near(bo_smoothHeaviside(0),STUDY_SHARP?0:0.5,"compiled formulation");
+    near(bo_heaviside(0),STUDY_SHARP?0:0.5,"compiled formulation");
     int cases=0;double maximum=0;
     for(int n:{1,257})for(bool solve:{false,true})for(bool euler:{false,true})
     for(double dt:{0.0004,0.00625})for(int fixture=0;fixture<5;++fixture)

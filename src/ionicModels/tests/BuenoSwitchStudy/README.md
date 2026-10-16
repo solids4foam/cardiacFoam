@@ -1,7 +1,14 @@
-Study-only sharp/smooth Bueno–Orovio comparison. The production default is not
-changed. Build against a frozen smooth or experimental sharp header/library with
-`STUDY_SHARP=0` or `STUDY_SHARP=1`, respectively, then run `testBuenoSwitchStudy`
-inside a Slurm GPU allocation. The executable checks its compiled formulation.
+The production Bueno–Orovio host/CUDA evaluator now uses the original sharp
+Heaviside convention, H(0) = 0. Build with `wmake` against the candidate
+library and run `testBuenoSwitchStudy` inside a Slurm GPU allocation;
+`STUDY_SHARP` defaults to 1. The executable checks its compiled formulation.
+
+The archived sharp/smooth experiment remains documented in
+[the comparison](../../../../BUENO_SWITCH_COMPARISON.md). Reproducing its smooth
+variant requires the archived smooth source/library, its original helper name
+in the test driver, and `STUDY_SHARP=0`; setting the macro alone does not change
+the production equations. See [the sharp adoption](../../../../BUENO_SHARP_IMPLEMENTATION.md)
+for the current production change and validation.
 
 The direct test covers 80 configurations: 1/257 cells, prescribed/solved voltage,
 Euler/Rush–Larsen, two identical timesteps across formulations, all three native

@@ -53,40 +53,8 @@ struct Model
     }
     static void scalar(double t,double* c,double* r,double* s,double* a,const Foam::StimulusProtocol& p)
     {
-        // The existing batched model explicitly smooths the scalar model's
-        // sharp switches. Use the original scalar rate form with that switch,
-        // independently of the batch evaluator's effective tau/steady form.
-        const auto h=[](double x) { return 0.5*(1+std::tanh(x/1e-4)); };
-        const double hv=h(s[::u]-c[thetaV]),hw=h(s[::u]-c[thetaW]);
-        const double hvm=h(s[::u]-c[thetaVMinus]),ho=h(s[::u]-c[thetaO]);
-        const double tv=(1-hvm)*c[tauV1Minus]+hvm*c[tauV2Minus];
-        const double tw=c[tauW1Minus]+(c[tauW2Minus]-c[tauW1Minus])
-            *(1+std::tanh(c[kWMinus]*(s[::u]-c[uWMinus])))/2;
-        const double ts=(1-hw)*c[tauS1]+hw*c[tauS2];
-        const double vi=h(c[thetaVMinus]-s[::u]);
-        const double wi=(1-ho)*(1-s[::u]/c[tauWInfty])+ho*c[wInftyStar];
-        r[::v]=(1-hv)*(vi-s[::v])/tv-hv*s[::v]/c[tauVPlus];
-        r[::w]=(1-hw)*(wi-s[::w])/tw-hw*s[::w]/c[tauWPlus];
-        r[::s]=((1+std::tanh(c[kS]*(s[::u]-c[uS])))/2-s[::s])/ts;
+        BuenoOroviocomputeVariables(t,c,r,s,a,0,false,p);
         r[::u]=0;
-        const double to=(1-ho)*c[tauO1]+ho*c[tauO2];
-        const double tso=c[tauSo1]+(c[tauSo2]-c[tauSo1])
-            *(1+std::tanh(c[kSo]*(s[::u]-c[uSo])))/2;
-        a[Jion]=-s[::v]*hv*(s[::u]-c[thetaV])*(c[uU]-s[::u])/c[tauFi]
-            +(s[::u]-c[uO])*(1-hw)/to+hw/tso-hw*s[::w]*s[::s]/c[tauSi];
-        // Require the actual sharp scalar model too wherever all switches are
-        // exactly saturated. At thresholds the two existing models differ.
-        if ((hv==0 || hv==1) && (hw==0 || hw==1) && (hvm==0 || hvm==1)
-            && (ho==0 || ho==1) && (vi==0 || vi==1))
-        {
-            double sr[NUM_STATES]={},sa[NUM_ALGEBRAIC]={};
-            BuenoOroviocomputeVariables(t,c,sr,s,sa,0,false,p);
-            for (int k=0;k<NUM_STATES;++k)
-                if (std::abs(sr[k]-r[k])>1e-12*(1+std::abs(sr[k])))
-                    throw std::runtime_error("Bueno sharp/smoothed scalar away from switches");
-            if (std::abs(sa[Jion]-a[Jion])>1e-12*(1+std::abs(sa[Jion])))
-                throw std::runtime_error("Bueno scalar current away from switches");
-        }
     }
     static void advance(double* s,const double* r,const double* a,double dt,int n)
     { Foam::launchBuenoRushLarsenStepKernel(s,r,a,dt,n,nStates,false,voltage); }

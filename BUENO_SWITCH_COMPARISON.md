@@ -1,5 +1,9 @@
 # Bueno–Orovio sharp/smooth switch study (2026-10-16)
 
+This is the historical experiment at `f76df4c9`. The subsequently authorized
+[sharp adoption](BUENO_SHARP_IMPLEMENTATION.md) changes the production default;
+statements below about an unchanged default describe the experiment itself.
+
 ## Decision
 
 A sharp Heaviside works in the actual CUDA backend. GPU execution does not
