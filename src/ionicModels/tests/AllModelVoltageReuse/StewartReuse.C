@@ -26,7 +26,7 @@ struct Model
     }
     static void vary(double* s,int cell,const double*)
     {
-        const double voltages[]={-85.0,-60.0,-40.0,-10.0,-9.0,-47.13,0.0,20.0};
+        const double voltages[]={-85.0,-60.0,-40.0,-10.0,-9.0,-47.13,0.0,20.0,15.0};
         s[voltage]=voltages[cell%(sizeof(voltages)/sizeof(voltages[0]))];
         const int gates[]={Ihyperpolarization_activated_current_y_gate_y,Irapid_time_dependent_potassium_current_Xr1_gate_Xr1,Irapid_time_dependent_potassium_current_Xr2_gate_Xr2,Islow_time_dependent_potassium_current_Xs_gate_Xs,Ifast_sodium_current_m_gate_m,Ifast_sodium_current_h_gate_h,Ifast_sodium_current_j_gate_j,IL_type_Ca_current_d_gate_d,IL_type_Ca_current_f_gate_f,IL_type_Ca_current_f2_gate_f2,IL_type_Ca_current_fCass_gate_fCass,Itransient_outward_current_s_gate_s,Itransient_outward_current_r_gate_r};
         for (int gate:gates) s[gate]=std::min(0.99,std::max(1e-8,s[gate]*(1+0.002*(cell%7))));

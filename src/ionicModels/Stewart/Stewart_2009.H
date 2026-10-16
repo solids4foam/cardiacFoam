@@ -24,6 +24,7 @@ Author
 \*---------------------------------------------------------------------------*/
 
 #include "Stewart_2009Names.H"
+#include "ionicNumerics.H"
 #include "stimulusIO.H"
 
 static const char* StewartSTATES_NAMES[NUM_STATES] = {
@@ -504,7 +505,9 @@ StewartcomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* ST
     ALGEBRAIC[AV_i_to] = CONSTANTS[AC_g_to] * STATES[Itransient_outward_current_r_gate_r] * STATES[Itransient_outward_current_s_gate_s] * (STATES[membrane_V] - ALGEBRAIC[AV_E_K]);
 
     /* *remaining* */
-    ALGEBRAIC[AV_i_CaL] = CONSTANTS[AC_g_CaL] * STATES[IL_type_Ca_current_d_gate_d] * STATES[IL_type_Ca_current_f_gate_f] * STATES[IL_type_Ca_current_f2_gate_f2] * STATES[IL_type_Ca_current_fCass_gate_fCass] * 4.0 * (STATES[membrane_V] - 15.0) * pow(CONSTANTS[AC_F],
+    ALGEBRAIC[AV_i_CaL] = ::fabs(2.0*(STATES[membrane_V] - 15.0)*CONSTANTS[AC_F]/(CONSTANTS[AC_R]*CONSTANTS[AC_T])) < 1.0e-4
+                ? CONSTANTS[AC_g_CaL]*STATES[IL_type_Ca_current_d_gate_d]*STATES[IL_type_Ca_current_f_gate_f]*STATES[IL_type_Ca_current_f2_gate_f2]*STATES[IL_type_Ca_current_fCass_gate_fCass]*Foam::ghkDrivingForce((STATES[membrane_V] - 15.0)*CONSTANTS[AC_F]/(CONSTANTS[AC_R]*CONSTANTS[AC_T]), (STATES[membrane_V] - 15.0)*CONSTANTS[AC_F]*CONSTANTS[AC_F]/(CONSTANTS[AC_R]*CONSTANTS[AC_T]), 2.0, CONSTANTS[AC_F], 0.25*STATES[Ca_ss], CONSTANTS[AC_Ca_o])
+                : CONSTANTS[AC_g_CaL] * STATES[IL_type_Ca_current_d_gate_d] * STATES[IL_type_Ca_current_f_gate_f] * STATES[IL_type_Ca_current_f2_gate_f2] * STATES[IL_type_Ca_current_fCass_gate_fCass] * 4.0 * (STATES[membrane_V] - 15.0) * pow(CONSTANTS[AC_F],
                                                                                                                       2.0) / (CONSTANTS[AC_R] * CONSTANTS[AC_T]) * (0.25 * STATES[Ca_ss] * exp(2.0 * (STATES[membrane_V] - 15.0) * CONSTANTS[AC_F] / (CONSTANTS[AC_R] * CONSTANTS[AC_T])) - CONSTANTS[AC_Ca_o]) / (exp(2.0 * (STATES[membrane_V] - 15.0) * CONSTANTS[AC_F] / (CONSTANTS[AC_R] * CONSTANTS[AC_T])) - 1.0);
     ALGEBRAIC[AV_i_b_Ca] = CONSTANTS[AC_g_bca] * (STATES[membrane_V] - ALGEBRAIC[AV_E_Ca]);
     ALGEBRAIC[AV_i_f_K] = STATES[Ihyperpolarization_activated_current_y_gate_y] * CONSTANTS[AC_g_f_K] * (STATES[membrane_V] - ALGEBRAIC[AV_E_K]);

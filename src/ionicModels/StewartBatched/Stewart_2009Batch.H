@@ -26,6 +26,7 @@ Author
 #pragma once
 
 #include "Stewart_2009Names.H"
+#include "ionicNumerics.H"
 #include "StimulusProtocolPOD.H"
 #include <cmath>
 
@@ -364,7 +365,9 @@ CARDIAC_HOST_DEVICE inline void StewartComputeVariablesBatch
             alg_AV_i_to = CONSTANTS[AC_g_to] * state_Itransient_outward_current_r_gate_r * state_Itransient_outward_current_s_gate_s * (state_membrane_V - alg_AV_E_K);
 
             /* *remaining* */
-            alg_AV_i_CaL = CONSTANTS[AC_g_CaL] * state_IL_type_Ca_current_d_gate_d * state_IL_type_Ca_current_f_gate_f * state_IL_type_Ca_current_f2_gate_f2 * state_IL_type_Ca_current_fCass_gate_fCass * 4.0 * (state_membrane_V - 15.0) * pow(CONSTANTS[AC_F],
+            alg_AV_i_CaL = ::fabs(2.0*(state_membrane_V - 15.0)*CONSTANTS[AC_F]/(CONSTANTS[AC_R]*CONSTANTS[AC_T])) < 1.0e-4
+                ? CONSTANTS[AC_g_CaL]*state_IL_type_Ca_current_d_gate_d*state_IL_type_Ca_current_f_gate_f*state_IL_type_Ca_current_f2_gate_f2*state_IL_type_Ca_current_fCass_gate_fCass*Foam::ghkDrivingForce((state_membrane_V - 15.0)*CONSTANTS[AC_F]/(CONSTANTS[AC_R]*CONSTANTS[AC_T]), (state_membrane_V - 15.0)*CONSTANTS[AC_F]*CONSTANTS[AC_F]/(CONSTANTS[AC_R]*CONSTANTS[AC_T]), 2.0, CONSTANTS[AC_F], 0.25*state_Ca_ss, CONSTANTS[AC_Ca_o])
+                : CONSTANTS[AC_g_CaL] * state_IL_type_Ca_current_d_gate_d * state_IL_type_Ca_current_f_gate_f * state_IL_type_Ca_current_f2_gate_f2 * state_IL_type_Ca_current_fCass_gate_fCass * 4.0 * (state_membrane_V - 15.0) * pow(CONSTANTS[AC_F],
                                                                                                                               2.0) / (CONSTANTS[AC_R] * CONSTANTS[AC_T]) * (0.25 * state_Ca_ss * exp(2.0 * (state_membrane_V - 15.0) * CONSTANTS[AC_F] / (CONSTANTS[AC_R] * CONSTANTS[AC_T])) - CONSTANTS[AC_Ca_o]) / (exp(2.0 * (state_membrane_V - 15.0) * CONSTANTS[AC_F] / (CONSTANTS[AC_R] * CONSTANTS[AC_T])) - 1.0);
             alg_AV_i_b_Ca = CONSTANTS[AC_g_bca] * (state_membrane_V - alg_AV_E_Ca);
             alg_AV_i_f_K = state_Ihyperpolarization_activated_current_y_gate_y * CONSTANTS[AC_g_f_K] * (state_membrane_V - alg_AV_E_K);

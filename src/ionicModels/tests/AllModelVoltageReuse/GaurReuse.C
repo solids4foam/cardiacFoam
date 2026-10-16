@@ -26,7 +26,7 @@ struct Model
     }
     static void vary(double* s,int cell,const double*)
     {
-        const double voltages[]={-85.0,-60.0,-40.0,-10.0,-9.0,-47.13,0.0,20.0};
+        const double voltages[]={-85.0,-60.0,-40.0,-10.0,-9.0,-47.13,0.0,20.0,-1e-14,1e-14};
         s[voltage]=voltages[cell%(sizeof(voltages)/sizeof(voltages[0]))];
         const int gates[]={I_Na_m,I_Na_h,I_Na_j,INaL_ml,INaL_hl,ICaL_d,ICaL_fca,ICaL_ff,ICaL_fs,IKr_xr,IKs_xs1,IKs_xs2,CICR_Jrel1,CICR_Jrel2,ITo_aa};
         for (int gate:gates) s[gate]=std::min(0.99,std::max(1e-8,s[gate]*(1+0.002*(cell%7))));

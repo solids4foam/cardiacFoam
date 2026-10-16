@@ -189,3 +189,5 @@ both backends. `IONIC_BACKEND_MODEL=<unsupported compact wrapper>` and
 rejection without changing a case. Their scalar counterparts are unaffected.
 
 `AllModelVoltageReuse/` covers the seven remaining fixed-voltage reuse evaluators and the justified Aliev–Panfilov full-evaluation fallback; see its README for fixtures and validation limits.
+
+`RemainingIonicBoundaries/` independently reproduces and checks Stewart shifted-GHK and Gaur near-zero limits across scalar/host/CUDA; its README records the finite-limit and full/reused regression coverage.
