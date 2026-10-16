@@ -191,3 +191,5 @@ rejection without changing a case. Their scalar counterparts are unaffected.
 `AllModelVoltageReuse/` covers the seven remaining fixed-voltage reuse evaluators and the justified Aliev–Panfilov full-evaluation fallback; see its README for fixtures and validation limits.
 
 `RemainingIonicBoundaries/` independently reproduces and checks Stewart shifted-GHK and Gaur near-zero limits across scalar/host/CUDA; its README records the finite-limit and full/reused regression coverage.
+
+`BuenoSwitchStudy/` compares sharp and smoothed Bueno–Orovio switches with independent scalar rate references, real production CUDA advancement, paced-cell protocols and timestep refinement. The production default is unchanged; see [the controlled study](../../../BUENO_SWITCH_COMPARISON.md) for the repeated-pacing counterexample and native tissue measurements.

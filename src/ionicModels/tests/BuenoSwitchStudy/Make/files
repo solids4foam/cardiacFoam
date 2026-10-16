@@ -1,0 +1,4 @@
+BuenoSwitchStudy.C
+BuenoSwitchStudy_cuda.cu
+
+EXE = $(FOAM_USER_APPBIN)/testBuenoSwitchStudy
