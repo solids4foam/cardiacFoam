@@ -1,6 +1,10 @@
 # GPU electrophysiology: current handoff
 
-Read this first. This replaces the chronological status appendices; historical
+**Historical handoff, last covering the 6–7 October work.** For the full branch
+and current status, read [the branch guide](IONIC_GPU_IMPLEMENTATION_STATUS.md).
+The proposed next steps below are historical, not current outstanding tasks.
+
+At that checkpoint, this replaced the chronological status appendices; historical
 snapshots remain in git history through 12a312cc. The dedicated optimization
 reports below remain the evidence of completed work.
 
