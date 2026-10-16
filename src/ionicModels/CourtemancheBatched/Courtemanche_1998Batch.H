@@ -69,6 +69,7 @@ enum COURTEMANCHE_BATCH_SUPPORT_INDEX
 
 static_assert(NUM_COURTEMANCHE_BATCH_SUPPORT == 31, "Courtemanche compact support layout drift");
 
+template<bool reuseVoltageGateSupport = false>
 CARDIAC_HOST_DEVICE inline void CourtemancheComputeVariablesBatch
 (
     const double t,
@@ -83,6 +84,8 @@ CARDIAC_HOST_DEVICE inline void CourtemancheComputeVariablesBatch
     const StimulusProtocolPOD& stimulus
 )
 {
+    // First-full evaluation and fixed effective voltage/constants are required.
+
     const double Istim = computeStimulusPOD(t, stimulus);
 
     const double c_CMDN_max     = CONSTANTS[AC_CMDN_max];
@@ -185,16 +188,22 @@ CARDIAC_HOST_DEVICE inline void CourtemancheComputeVariablesBatch
         const double IupLeak  = c_I_up_max * CaUp / c_Ca_up_max;
         const double Itr      = (CaUp - CaRel) / c_tau_tr;
 
-        const double d_inf = 1.0 / (1.0 + std::exp((V + 10.0) / -8.0));
-        const double d_tau =
-            (std::fabs(V + 10.0) < 1e-6)
+        const double d_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_gInf_d*N + cellI]
+            : 1.0 / (1.0 + std::exp((V + 10.0) / -8.0));
+        const double d_tau =reuseVoltageGateSupport
+            ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_tau_d*N + cellI]
+            : (std::fabs(V + 10.0) < 1e-6)
           ? 1.0 / (6.24 * 2.0 * 0.035)
           : (1.0 - std::exp((V + 10.0) / -6.24))
             / (0.035 * (V + 10.0) * (1.0 + std::exp((V + 10.0) / -6.24)));
 
-        const double f_inf = 1.0 / (1.0 + std::exp((V + 28.0) / 6.9));
-        const double f_tau =
-            9.0 / (0.0197 * std::exp(-std::pow(0.0337, 2.0) * std::pow(V + 10.0, 2.0)) + 0.02);
+        const double f_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_gInf_f*N + cellI]
+            : 1.0 / (1.0 + std::exp((V + 28.0) / 6.9));
+        const double f_tau =reuseVoltageGateSupport
+            ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_tau_f*N + cellI]
+            : 9.0 / (0.0197 * std::exp(-std::pow(0.0337, 2.0) * std::pow(V + 10.0, 2.0)) + 0.02);
         const double fCa_inf = 1.0 / (1.0 + Cai / 0.00035);
         const double ICaL = c_gCaL * s_d * s_f * s_fCa * (V - c_ECaL);
 
@@ -219,9 +228,12 @@ CARDIAC_HOST_DEVICE inline void CourtemancheComputeVariablesBatch
         const double ENa = c_RTF * std::log(c_Nao / Nai);
 
         const double Irel = c_K_rel * s_u * s_u * s_v * s_w * (CaRel - Cai);
-        const double w_inf = 1.0 - 1.0 / (1.0 + std::exp(-(V - 40.0) / 17.0));
-        const double w_tau =
-            6.0 * ((std::fabs(V - 7.9) < 1e-6)
+        const double w_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_gInf_cajsr_w*N + cellI]
+            : 1.0 - 1.0 / (1.0 + std::exp(-(V - 40.0) / 17.0));
+        const double w_tau =reuseVoltageGateSupport
+            ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_tau_cajsr_w*N + cellI]
+            : 6.0 * ((std::fabs(V - 7.9) < 1e-6)
           ? 2.0 / 13.0
           : (1.0 - std::exp(-(V - 7.9) / 5.0))
             / ((1.0 + 0.3 * std::exp(-(V - 7.9) / 5.0)) * (V - 7.9)));
@@ -239,34 +251,50 @@ CARDIAC_HOST_DEVICE inline void CourtemancheComputeVariablesBatch
         const double IK1 = c_gK1 * (V - EK) / (1.0 + std::exp(0.07 * (V + 80.0)));
 
         const double IKr = c_gKr * s_xr * (V - EK) / (1.0 + std::exp((V + 15.0) / 22.4));
-        const double xr_inf = 1.0 / (1.0 + std::exp((V + 14.1) / -6.5));
+        const double xr_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_gInf_xr*N + cellI]
+            : 1.0 / (1.0 + std::exp((V + 14.1) / -6.5));
         const double xr_alpha =
             0.0003 * ((std::fabs(V + 14.1) < 1e-6)
           ? 5.0 : (V + 14.1) / (1.0 - std::exp((V + 14.1) / -5.0)));
         const double xr_beta =
             7.3898e-05 * ((std::fabs(V - 3.3328) < 1e-7)
           ? 5.1237 : (V - 3.3328) / (std::exp((V - 3.3328) / 5.1237) - 1.0));
-        const double xr_tau = 1.0 / (xr_alpha + xr_beta);
+        const double xr_tau = reuseVoltageGateSupport
+            ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_tau_xr*N + cellI]
+            : 1.0 / (xr_alpha + xr_beta);
 
         const double IKs = c_gKs * s_xs * s_xs * (V - EK);
-        const double xs_inf = 1.0 / std::sqrt(1.0 + std::exp((V - 19.9) / -12.7));
+        const double xs_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_gInf_xs*N + cellI]
+            : 1.0 / std::sqrt(1.0 + std::exp((V - 19.9) / -12.7));
         const double xs_alpha =
             4e-05 * ((std::fabs(V - 19.9) < 1e-6)
           ? 17.0 : (V - 19.9) / (1.0 - std::exp((V - 19.9) / -17.0)));
         const double xs_beta =
             3.5e-05 * ((std::fabs(V - 19.9) < 1e-6)
           ? 9.0 : (V - 19.9) / (std::exp((V - 19.9) / 9.0) - 1.0));
-        const double xs_tau = 0.5 / (xs_alpha + xs_beta);
+        const double xs_tau = reuseVoltageGateSupport
+            ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_tau_xs*N + cellI]
+            : 0.5 / (xs_alpha + xs_beta);
 
         const double gKur = c_gKur_base * (1.0 + 10.0 / (1.0 + std::exp((V - 15.0) / -13.0)));
-        const double ua_inf = 1.0 / (1.0 + std::exp((V + 30.3) / -9.6));
+        const double ua_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_gInf_ua*N + cellI]
+            : 1.0 / (1.0 + std::exp((V + 30.3) / -9.6));
         const double ua_alpha = 0.65 / (std::exp((V + 10.0) / -8.5) + std::exp((V - 30.0) / -59.0));
         const double ua_beta = 0.65 / (2.5 + std::exp((V + 82.0) / 17.0));
-        const double ua_tau = 1.0 / (ua_alpha + ua_beta) / c_KQ10;
-        const double ui_inf = 1.0 / (1.0 + std::exp((V - 99.45) / 27.48));
+        const double ua_tau = reuseVoltageGateSupport
+            ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_tau_ua*N + cellI]
+            : 1.0 / (ua_alpha + ua_beta) / c_KQ10;
+        const double ui_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_gInf_ui*N + cellI]
+            : 1.0 / (1.0 + std::exp((V - 99.45) / 27.48));
         const double ui_alpha = 1.0 / (21.0 + std::exp((V - 185.0) / -28.0));
         const double ui_beta = 1.0 / std::exp((V - 158.0) / -16.0);
-        const double ui_tau = 1.0 / (ui_alpha + ui_beta) / c_KQ10;
+        const double ui_tau = reuseVoltageGateSupport
+            ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_tau_ui*N + cellI]
+            : 1.0 / (ui_alpha + ui_beta) / c_KQ10;
         const double IKur = gKur * s_ua * s_ua * s_ua * s_ui * (V - EK);
 
         const double INa = c_gNa * s_m * s_m * s_m * s_h * s_j * (V - ENa);
@@ -274,8 +302,12 @@ CARDIAC_HOST_DEVICE inline void CourtemancheComputeVariablesBatch
         const double h_beta = (V < -40.0)
           ? 3.56 * std::exp(0.079 * V) + 310000.0 * std::exp(0.35 * V)
           : 1.0 / (0.13 * (1.0 + std::exp((V + 10.66) / -11.1)));
-        const double h_inf = h_alpha / (h_alpha + h_beta);
-        const double h_tau = 1.0 / (h_alpha + h_beta);
+        const double h_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_gInf_h*N + cellI]
+            : h_alpha / (h_alpha + h_beta);
+        const double h_tau = reuseVoltageGateSupport
+            ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_tau_h*N + cellI]
+            : 1.0 / (h_alpha + h_beta);
         const double j_alpha = (V < -40.0)
           ? (-127140.0 * std::exp(0.2444 * V) - 3.474e-05 * std::exp(-0.04391 * V))
             * (V + 37.78) / (1.0 + std::exp(0.311 * (V + 79.23)))
@@ -283,25 +315,41 @@ CARDIAC_HOST_DEVICE inline void CourtemancheComputeVariablesBatch
         const double j_beta = (V < -40.0)
           ? 0.1212 * std::exp(-0.01052 * V) / (1.0 + std::exp(-0.1378 * (V + 40.14)))
           : 0.3 * std::exp(-2.535e-07 * V) / (1.0 + std::exp(-0.1 * (V + 32.0)));
-        const double j_inf = j_alpha / (j_alpha + j_beta);
-        const double j_tau = 1.0 / (j_alpha + j_beta);
+        const double j_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_gInf_j*N + cellI]
+            : j_alpha / (j_alpha + j_beta);
+        const double j_tau = reuseVoltageGateSupport
+            ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_tau_j*N + cellI]
+            : 1.0 / (j_alpha + j_beta);
         const double m_alpha = (V == -47.13)
           ? 3.2
           : 0.32 * (V + 47.13)
             / (1.0 - std::exp(-0.1 * (V + 47.13)));
         const double m_beta = 0.08 * std::exp(-V / 11.0);
-        const double m_inf = m_alpha / (m_alpha + m_beta);
-        const double m_tau = 1.0 / (m_alpha + m_beta);
+        const double m_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_gInf_m*N + cellI]
+            : m_alpha / (m_alpha + m_beta);
+        const double m_tau = reuseVoltageGateSupport
+            ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_tau_m*N + cellI]
+            : 1.0 / (m_alpha + m_beta);
 
         const double Ito = c_gto * s_oa * s_oa * s_oa * s_oi * (V - EK);
         const double oa_alpha = 0.65 / (std::exp((V + 10.0) / -8.5) + std::exp((V - 30.0) / -59.0));
         const double oa_beta = 0.65 / (2.5 + std::exp((V + 82.0) / 17.0));
-        const double oa_inf = 1.0 / (1.0 + std::exp((V + 20.47) / -17.54));
-        const double oa_tau = 1.0 / (oa_alpha + oa_beta) / c_KQ10;
+        const double oa_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_gInf_oa*N + cellI]
+            : 1.0 / (1.0 + std::exp((V + 20.47) / -17.54));
+        const double oa_tau = reuseVoltageGateSupport
+            ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_tau_oa*N + cellI]
+            : 1.0 / (oa_alpha + oa_beta) / c_KQ10;
         const double oi_alpha = 1.0 / (18.53 + std::exp((V + 113.7) / 10.95));
         const double oi_beta = 1.0 / (35.56 + std::exp((V + 1.26) / -7.44));
-        const double oi_inf = 1.0 / (1.0 + std::exp((V + 43.1) / 5.3));
-        const double oi_tau = 1.0 / (oi_alpha + oi_beta) / c_KQ10;
+        const double oi_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_gInf_oi*N + cellI]
+            : 1.0 / (1.0 + std::exp((V + 43.1) / 5.3));
+        const double oi_tau = reuseVoltageGateSupport
+            ? SUPPORT_SoA[COURTEMANCHE_BATCH_SUPPORT_tau_oi*N + cellI]
+            : 1.0 / (oi_alpha + oi_beta) / c_KQ10;
 
         const double CaRelKm = CaRel + c_Km_CSQN;
         const double B1 =

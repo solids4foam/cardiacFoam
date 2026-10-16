@@ -1,48 +1,12 @@
-**Other-model voltage-support reuse audit — 11 October 2026**
+**Other-model voltage-support reuse audit — current status, 16 October 2026**
 
-**16 October follow-up:** ToRORd reuse has since been implemented and checked
-(`de0d7684`); TNNP reuse also passes its direct, sanitizer, regression and
-matched native checks; see [TNNP_FIXED_VOLTAGE_REUSE.md](TNNP_FIXED_VOLTAGE_REUSE.md).
-A new Luna audit, reviewed
-against the source, covers all nine remaining physiological models and the
-manufactured wrapper. The historical slot inventory below remains useful;
-the refreshed inventory here counts **complete eligible gate pairs**, including
-constant taus, rather than distinct expressions or expensive computations.
+The [complete rollout and per-file evidence](ALL_MODEL_FIXED_VOLTAGE_REUSE.md) now implements the shared guard and selective coefficient reuse for Courtemanche, Peris–Yague, Stewart, Gaur, Grandi, Fabbri and Bueno–Orovio. Together with TWorld, ToRORd, TNNP and Trovato, all eleven eligible physiological models are covered. Aliev–Panfilov retains full evaluation because recovery tau changes with recovery state at fixed voltage; the manufactured wrapper has no physiological channel coefficient set. These are justified policies, not missing backends. This completes reuse coverage without changing timesteps, substep counts, methods, precision or tolerances.
 
-Trovato has subsequently passed its [36-root implementation and matched native
-checks](TROVATO_FIXED_VOLTAGE_REUSE.md), leaving eight physiological models from
-this inventory without a reuse rollout. Its row is retained to document the
-eligibility decision and exclusions; the inventory is not an implementation
-claim for the other models.
+New roots: Courtemanche 24, PerisYague 21, Stewart 24, Gaur 18, Grandi 23, Fabbri 31 and Bueno 6. Dynamic calcium/release/current terms and required alpha/beta consumers remain fresh. Fabbri bypasses reuse during internal time-dependent clamp; normal solved-voltage, predictor and Euler bypasses remain. Native heterogeneity belongs only to Bueno, TNNP, ToRORd and TWorld; no additional heterogeneity/sex feature is inferred.
 
-| Audited model | Eligible pairs / dispatched pairs | Required exclusions or restriction |
-|---|---:|---|
-| Trovato | 28 / 30 | Keep both RyR release pairs fresh. ICaL `nca` is outside this RL set and remains fresh. |
-| Fabbri | 16 / 17 | Exclude calcium-dependent `fCa`; conservatively disable reuse during internal voltage clamp. |
-| Grandi | 13 / 15 | Exclude both calcium-buffer pairs; late-sodium `ml` retains alpha/beta work under its original rate equation. |
-| Courtemanche | 12 / 15 | Exclude `fCa` and release `u/v`; release `w` is voltage-only. |
-| Stewart | 12 / 13 | Exclude calcium-dependent `fCass`. |
-| Gaur | 12 / 15 | Exclude `fca` and both release pairs; `aa` retains alpha/beta work under its original rate equation. |
-| PerisYague | 11 / 15 | Exclude `fCa`, `qCa`, release `u/v`; release `w` is voltage-only. |
-| Bueno–Orovio | 3 / 3 | Small RHS; measurement must justify added support loads. |
-| Aliev–Panfilov | 0 / 1 | Recovery tau depends on evolving recovery state. Its cheap voltage-only steady state alone is not a reusable pair. |
+The complete report records 120 direct configurations plus eight Aliev checks, zero sanitizer errors, all-model regressions and three matched native pairs for each model (plus Bueno's heterogeneous fixture). Four new model paths are byte-identical in direct checks; PerisYague, Stewart and Gaur remain within unchanged tolerances. Benefits and limits are reported separately per model.
 
-Trovato's dense subset is now implemented and validated. Its calcium-related gate names do not
-imply calcium-dependent coefficients: `fcaf/fcafp/fcas/jca` use the voltage-only
-`fss` steady state; current multipliers and `nca` still depend on evolving
-calcium/CaMK/gate states. Fabbri's usual spontaneously integrated voltage would
-bypass fixed-voltage reuse. For all candidates, preserve the full rate/current
-contract, first-full evaluation, per-outer-step refresh and solved/predicted
-voltage/Euler bypass. Pair counts alone do not predict speedup. Shared roots,
-constant taus and alpha/beta consumers reduce the useful substitution count.
-
-The Grandi concern has now been [independently reproduced and corrected](GRANDI_NUMERICAL_BOUNDARIES.md),
-including late sodium at -47.13 mV, calcium activation at its shifted threshold
-and GHK currents at zero, on scalar/host/CUDA paths. Its reuse rollout must
-use that corrected baseline. The manufactured wrapper has
-no physiological gate-pair set to target. No further model implementations
-are changed by this audit. Detailed Luna notes are archived under
-`/home/simao/cardiacFoam-runs/tnnp-voltage-reuse-20261016/other-model-coefficient-audit.md`.
+The Grandi finite-limit correction is separately committed as `714b366e` and is part of the optimization baseline. The new reference check also exposes an existing Bueno distinction: sharp scalar switches versus width-1e-4 smoothing in both batched backends. Reuse preserves batched behavior; this is not unconditional scalar/batched mathematical equivalence. Stewart's shifted GHK boundary and Gaur's near-zero neighborhoods are identified for a separate correctness follow-up. The original audit below remains historical source evidence, not the current implementation state.
 
 **Original 11 October audit follows; implementation status is historical.**
 

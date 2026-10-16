@@ -73,6 +73,7 @@ enum FABBRI_BATCH_SUPPORT_INDEX
 
 static_assert(NUM_FABBRI_BATCH_SUPPORT == 35, "Fabbri compact support layout drift");
 
+template<bool reuseVoltageGateSupport = false>
 CARDIAC_HOST_DEVICE inline void FabbriComputeVariablesBatch
 (
     const double VOI,
@@ -87,6 +88,10 @@ CARDIAC_HOST_DEVICE inline void FabbriComputeVariablesBatch
     const StimulusProtocolPOD& stimulus
 )
 {
+    // First-full evaluation and fixed effective voltage/constants are required.
+    const bool reuseGateSupport = reuseVoltageGateSupport
+        && CONSTANTS[AC_clamp_mode] < 1.0;
+
     using std::exp;
     using std::fabs;
     using std::log;
@@ -302,13 +307,21 @@ CARDIAC_HOST_DEVICE inline void FabbriComputeVariablesBatch
             alg_AV_bdVm = ((alg_AV_V == -1.8) ? -1.80001 : alg_AV_V);
             alg_AV_alpha_dL = -0.02839 * (alg_AV_adVm + 41.8) / (exp(-(alg_AV_adVm + 41.8) / 2.5) - 1.0) - 0.0849 * (alg_AV_adVm + 6.8) / (exp(-(alg_AV_adVm + 6.8) / 4.8) - 1.0);
             alg_AV_beta_dL = 0.01143 * (alg_AV_bdVm + 1.8) / (exp((alg_AV_bdVm + 1.8) / 2.5) - 1.0);
-            alg_AV_dL_infinity = 1.0 / (1.0 + exp(-(alg_AV_V - CONSTANTS[AC_V_dL] - CONSTANTS[AC_Iso_shift_dL]) / (CONSTANTS[AC_k_dL] * (1.0 + CONSTANTS[AC_Iso_slope_dL] / 100.0))));
-            alg_AV_tau_dL = 1.0 / (alg_AV_alpha_dL + alg_AV_beta_dL);
+            alg_AV_dL_infinity = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_gInf_dL*N + cellI]
+                : 1.0 / (1.0 + exp(-(alg_AV_V - CONSTANTS[AC_V_dL] - CONSTANTS[AC_Iso_shift_dL]) / (CONSTANTS[AC_k_dL] * (1.0 + CONSTANTS[AC_Iso_slope_dL] / 100.0))));
+            alg_AV_tau_dL = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_tau_dL*N + cellI]
+                : 1.0 / (alg_AV_alpha_dL + alg_AV_beta_dL);
             RATES_SoA[ICaL_dL_gate_dL * N + cellI] = (alg_AV_dL_infinity - state_ICaL_dL_gate_dL) / alg_AV_tau_dL;
 
             /* i_CaL_fL_gate */
-            alg_AV_tau_fL = (44.3 + 230.0 * exp(-pow((alg_AV_V + 36.0) / 10.0, 2.0)));
-            alg_AV_fL_infinity = 1.0 / (1.0 + exp((alg_AV_V + 37.4 + CONSTANTS[AC_shift_fL]) / (5.3 + CONSTANTS[AC_k_fL])));
+            alg_AV_tau_fL = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_tau_fL*N + cellI]
+                : (44.3 + 230.0 * exp(-pow((alg_AV_V + 36.0) / 10.0, 2.0)));
+            alg_AV_fL_infinity = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_gInf_fL*N + cellI]
+                : 1.0 / (1.0 + exp((alg_AV_V + 37.4 + CONSTANTS[AC_shift_fL]) / (5.3 + CONSTANTS[AC_k_fL])));
             RATES_SoA[ICaL_fL_gate_fL * N + cellI] = (alg_AV_fL_infinity - state_ICaL_fL_gate_fL) / alg_AV_tau_fL;
 
             /* i_CaT */
@@ -320,31 +333,53 @@ CARDIAC_HOST_DEVICE inline void FabbriComputeVariablesBatch
             }
 
             /* i_CaT_dT_gate */
-            alg_AV_dT_infinity = 1.0 / (1.0 + exp(-(alg_AV_V + 38.3) / 5.5));
-            alg_AV_tau_dT = 1.0 / (1.068 * exp((alg_AV_V + 38.3) / 30.0) + 1.068 * exp(-(alg_AV_V + 38.3) / 30.0));
+            alg_AV_dT_infinity = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_gInf_dT*N + cellI]
+                : 1.0 / (1.0 + exp(-(alg_AV_V + 38.3) / 5.5));
+            alg_AV_tau_dT = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_tau_dT*N + cellI]
+                : 1.0 / (1.068 * exp((alg_AV_V + 38.3) / 30.0) + 1.068 * exp(-(alg_AV_V + 38.3) / 30.0));
             RATES_SoA[ICaT_dT_gate_dT * N + cellI] = (alg_AV_dT_infinity - state_ICaT_dT_gate_dT) / alg_AV_tau_dT;
 
             /* i_CaT_fT_gate */
-            alg_AV_fT_infinity = 1.0 / (1.0 + exp((alg_AV_V + 58.7) / 3.8));
-            alg_AV_tau_fT = 1000.0 / (16.67 * exp(-(alg_AV_V + 75.0) / 83.3) + 16.67 * exp((alg_AV_V + 75.0) / 15.38)) + CONSTANTS[AC_offset_fT];
+            alg_AV_fT_infinity = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_gInf_fT*N + cellI]
+                : 1.0 / (1.0 + exp((alg_AV_V + 58.7) / 3.8));
+            alg_AV_tau_fT = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_tau_fT*N + cellI]
+                : 1000.0 / (16.67 * exp(-(alg_AV_V + 75.0) / 83.3) + 16.67 * exp((alg_AV_V + 75.0) / 15.38)) + CONSTANTS[AC_offset_fT];
             RATES_SoA[ICaT_fT_gate_fT * N + cellI] = (alg_AV_fT_infinity - state_ICaT_fT_gate_fT) / alg_AV_tau_fT;
 
             /* i_KACh_a_gate */
             alg_AV_beta_a = 10.0 * exp(0.0133 * (alg_AV_V + 40.0));
-            alg_AV_a_infinity = CONSTANTS[AC_alpha_a] / (CONSTANTS[AC_alpha_a] + alg_AV_beta_a);
-            alg_AV_tau_a = 1000.0 / (CONSTANTS[AC_alpha_a] + alg_AV_beta_a);
+            alg_AV_a_infinity = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_gInf_a*N + cellI]
+                : CONSTANTS[AC_alpha_a] / (CONSTANTS[AC_alpha_a] + alg_AV_beta_a);
+            alg_AV_tau_a = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_tau_a*N + cellI]
+                : 1000.0 / (CONSTANTS[AC_alpha_a] + alg_AV_beta_a);
             RATES_SoA[IKACh_a_gate_a * N + cellI] = (alg_AV_a_infinity - state_IKACh_a_gate_a) / alg_AV_tau_a;
 
             /* i_Kr_pa_gate */
-            alg_AV_pa_infinity = 1.0 / (1.0 + exp(-(alg_AV_V + 10.0144) / 7.6607));
-            alg_AV_tau_paF = 1000.0 / (30.0 * exp(alg_AV_V / 10.0) + exp(-alg_AV_V / 12.0));
-            alg_AV_tau_paS = 8.46553540000000049e+02 / (4.2 * exp(alg_AV_V / 17.0) + 0.15 * exp(-alg_AV_V / 21.6));
+            alg_AV_pa_infinity = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_gInf_paS*N + cellI]
+                : 1.0 / (1.0 + exp(-(alg_AV_V + 10.0144) / 7.6607));
+            alg_AV_tau_paF = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_tau_paF*N + cellI]
+                : 1000.0 / (30.0 * exp(alg_AV_V / 10.0) + exp(-alg_AV_V / 12.0));
+            alg_AV_tau_paS = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_tau_paS*N + cellI]
+                : 8.46553540000000049e+02 / (4.2 * exp(alg_AV_V / 17.0) + 0.15 * exp(-alg_AV_V / 21.6));
             RATES_SoA[IKr_pa_gate_paF * N + cellI] = (alg_AV_pa_infinity - state_IKr_pa_gate_paF) / alg_AV_tau_paF;
             RATES_SoA[IKr_pa_gate_paS * N + cellI] = (alg_AV_pa_infinity - state_IKr_pa_gate_paS) / alg_AV_tau_paS;
 
             /* i_Kr_pi_gate */
-            alg_AV_pi_infinity = 1.0 / (1.0 + exp((alg_AV_V + 28.6) / 17.1));
-            alg_AV_tau_pi = 1000.0 / (100.0 * exp(-alg_AV_V / 54.645) + 656.0 * exp(alg_AV_V / 106.157));
+            alg_AV_pi_infinity = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_gInf_pi*N + cellI]
+                : 1.0 / (1.0 + exp((alg_AV_V + 28.6) / 17.1));
+            alg_AV_tau_pi = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_tau_pi*N + cellI]
+                : 1000.0 / (100.0 * exp(-alg_AV_V / 54.645) + 656.0 * exp(alg_AV_V / 106.157));
             RATES_SoA[IKr_pi_gate_piy * N + cellI] = (alg_AV_pi_infinity - state_IKr_pi_gate_piy) / alg_AV_tau_pi;
 
             /* i_Ks */
@@ -354,18 +389,30 @@ CARDIAC_HOST_DEVICE inline void FabbriComputeVariablesBatch
             /* i_Ks_n_gate */
             alg_AV_alpha_n = 28.0 / (1.0 + exp(-(alg_AV_V - 40.0 - CONSTANTS[AC_i_Ks_n_gate_Iso_shift]) / 3.0));
             alg_AV_beta_n = 1.0 * exp(-(alg_AV_V - CONSTANTS[AC_i_Ks_n_gate_Iso_shift] - 5.0) / 25.0);
-            alg_AV_n_infinity = sqrt(1.0 / (1.0 + exp(-(alg_AV_V + 0.6383 - CONSTANTS[AC_i_Ks_n_gate_Iso_shift]) / 10.7071)));
-            alg_AV_tau_n = 1000.0 / (alg_AV_alpha_n + alg_AV_beta_n);
+            alg_AV_n_infinity = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_gInf_n*N + cellI]
+                : sqrt(1.0 / (1.0 + exp(-(alg_AV_V + 0.6383 - CONSTANTS[AC_i_Ks_n_gate_Iso_shift]) / 10.7071)));
+            alg_AV_tau_n = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_tau_n*N + cellI]
+                : 1000.0 / (alg_AV_alpha_n + alg_AV_beta_n);
             RATES_SoA[IKs_n_gate_n * N + cellI] = (alg_AV_n_infinity - state_IKs_n_gate_n) / alg_AV_tau_n;
 
             /* i_Kur_rKur_gate */
-            alg_AV_r_Kur_infinity = 1.0 / (1.0 + exp((alg_AV_V + 6.0) / -8.6));
-            alg_AV_tau_r_Kur = 9.0 / (1.0 + exp((alg_AV_V + 5.0) / 12.0)) + 0.5;
+            alg_AV_r_Kur_infinity = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_gInf_r_Kur*N + cellI]
+                : 1.0 / (1.0 + exp((alg_AV_V + 6.0) / -8.6));
+            alg_AV_tau_r_Kur = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_tau_r_Kur*N + cellI]
+                : 9.0 / (1.0 + exp((alg_AV_V + 5.0) / 12.0)) + 0.5;
             RATES_SoA[IKur_rKur_gate_r_Kur * N + cellI] = (alg_AV_r_Kur_infinity - state_IKur_rKur_gate_r_Kur) / alg_AV_tau_r_Kur;
 
             /* i_Kur_sKur_gate */
-            alg_AV_s_Kur_infinity = 1.0 / (1.0 + exp((alg_AV_V + 7.5) / 10.0));
-            alg_AV_tau_s_Kur = 590.0 / (1.0 + exp((alg_AV_V + 60.0) / 10.0)) + 3050.0;
+            alg_AV_s_Kur_infinity = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_gInf_s_Kur*N + cellI]
+                : 1.0 / (1.0 + exp((alg_AV_V + 7.5) / 10.0));
+            alg_AV_tau_s_Kur = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_tau_s_Kur*N + cellI]
+                : 590.0 / (1.0 + exp((alg_AV_V + 60.0) / 10.0)) + 3050.0;
             RATES_SoA[IKur_sKur_gate_s_Kur * N + cellI] = (alg_AV_s_Kur_infinity - state_IKur_sKur_gate_s_Kur) / alg_AV_tau_s_Kur;
 
             /* i_Na */
@@ -393,16 +440,24 @@ CARDIAC_HOST_DEVICE inline void FabbriComputeVariablesBatch
             /* i_Na_h_gate */
             alg_AV_alpha_h = 20.0 * exp(-0.125 * (alg_AV_V + 75.0));
             alg_AV_beta_h = 2000.0 / (320.0 * exp(-0.1 * (alg_AV_V + 75.0)) + 1.0);
-            alg_AV_h_infinity = 1.0 / (1.0 + exp((alg_AV_V + 69.804) / 4.4565));
-            alg_AV_tau_h = 1000.0 / (alg_AV_alpha_h + alg_AV_beta_h);
+            alg_AV_h_infinity = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_gInf_h*N + cellI]
+                : 1.0 / (1.0 + exp((alg_AV_V + 69.804) / 4.4565));
+            alg_AV_tau_h = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_tau_h*N + cellI]
+                : 1000.0 / (alg_AV_alpha_h + alg_AV_beta_h);
             RATES_SoA[INa_h_gate_h * N + cellI] = (alg_AV_h_infinity - state_INa_h_gate_h) / alg_AV_tau_h;
 
             /* i_Na_m_gate */
             alg_AV_E0_m = alg_AV_V + 41.0;
             alg_AV_beta_m = 8000.0 * exp(-0.056 * (alg_AV_V + 66.0));
-            alg_AV_m_infinity = 1.0 / (1.0 + exp(-(alg_AV_V + 42.0504) / 8.3106));
+            alg_AV_m_infinity = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_gInf_m*N + cellI]
+                : 1.0 / (1.0 + exp(-(alg_AV_V + 42.0504) / 8.3106));
             alg_AV_alpha_m = ((fabs(alg_AV_E0_m) < CONSTANTS[AC_delta_m]) ? 2000.0 : 200.0 * alg_AV_E0_m / (1.0 - exp(-0.1 * alg_AV_E0_m)));
-            alg_AV_tau_m = 1000.0 / (alg_AV_alpha_m + alg_AV_beta_m);
+            alg_AV_tau_m = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_tau_m*N + cellI]
+                : 1000.0 / (alg_AV_alpha_m + alg_AV_beta_m);
             RATES_SoA[INa_m_gate_m * N + cellI] = (alg_AV_m_infinity - state_INa_m_gate_m) / alg_AV_tau_m;
 
             /* i_f_y_gate */
@@ -418,19 +473,31 @@ CARDIAC_HOST_DEVICE inline void FabbriComputeVariablesBatch
                        : (0.1 * _x2 / (1.0 - exp(-0.2 * _x2))));
                 const double _raw_s = 1.0 / (_t1 + _t2) - 0.054;
                 const double _raw = _raw_s * 1000.0;
-                alg_AV_tau_y = (_raw > 1.0) ? _raw : 1.0;
+                alg_AV_tau_y = reuseGateSupport
+                    ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_tau_y*N + cellI]
+                    : (_raw > 1.0) ? _raw : 1.0;
             }
-            alg_AV_y_infinity = ((alg_AV_V < -(80.0 - CONSTANTS[AC_ACh_shift] - CONSTANTS[AC_i_f_y_gate_Iso_shift] - CONSTANTS[AC_y_shift])) ? 0.01329 + 0.99921 / (1.0 + exp((alg_AV_V + 97.134 - CONSTANTS[AC_ACh_shift] - CONSTANTS[AC_i_f_y_gate_Iso_shift] - CONSTANTS[AC_y_shift]) / 8.1752)) : 0.0002501 * exp(-(alg_AV_V - CONSTANTS[AC_ACh_shift] - CONSTANTS[AC_i_f_y_gate_Iso_shift] - CONSTANTS[AC_y_shift]) / 12.861));
+            alg_AV_y_infinity = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_gInf_y*N + cellI]
+                : ((alg_AV_V < -(80.0 - CONSTANTS[AC_ACh_shift] - CONSTANTS[AC_i_f_y_gate_Iso_shift] - CONSTANTS[AC_y_shift])) ? 0.01329 + 0.99921 / (1.0 + exp((alg_AV_V + 97.134 - CONSTANTS[AC_ACh_shift] - CONSTANTS[AC_i_f_y_gate_Iso_shift] - CONSTANTS[AC_y_shift]) / 8.1752)) : 0.0002501 * exp(-(alg_AV_V - CONSTANTS[AC_ACh_shift] - CONSTANTS[AC_i_f_y_gate_Iso_shift] - CONSTANTS[AC_y_shift]) / 12.861));
             RATES_SoA[If_y_gate_y * N + cellI] = (alg_AV_y_infinity - state_If_y_gate_y) / alg_AV_tau_y;
 
             /* i_to_q_gate */
-            alg_AV_q_infinity = 1.0 / (1.0 + exp((alg_AV_V + 49.0) / 13.0));
-            alg_AV_tau_q = 0.6 * (65.17 / (0.57 * exp(-0.08 * (alg_AV_V + 44.0)) + 0.065 * exp(0.1 * (alg_AV_V + 45.93))) + 10.1);
+            alg_AV_q_infinity = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_gInf_q*N + cellI]
+                : 1.0 / (1.0 + exp((alg_AV_V + 49.0) / 13.0));
+            alg_AV_tau_q = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_tau_q*N + cellI]
+                : 0.6 * (65.17 / (0.57 * exp(-0.08 * (alg_AV_V + 44.0)) + 0.065 * exp(0.1 * (alg_AV_V + 45.93))) + 10.1);
             RATES_SoA[Ito_q_gate_q * N + cellI] = (alg_AV_q_infinity - state_Ito_q_gate_q) / alg_AV_tau_q;
 
             /* i_to_r_gate */
-            alg_AV_r_infinity = 1.0 / (1.0 + exp(-(alg_AV_V - 19.3) / 15.0));
-            alg_AV_tau_r = 0.66 * 1.4 * (15.59 / (1.037 * exp(0.09 * (alg_AV_V + 30.61)) + 0.369 * exp(-0.12 * (alg_AV_V + 23.84))) + 2.98);
+            alg_AV_r_infinity = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_gInf_r*N + cellI]
+                : 1.0 / (1.0 + exp(-(alg_AV_V - 19.3) / 15.0));
+            alg_AV_tau_r = reuseGateSupport
+                ? SUPPORT_SoA[FABBRI_BATCH_SUPPORT_tau_r*N + cellI]
+                : 0.66 * 1.4 * (15.59 / (1.037 * exp(0.09 * (alg_AV_V + 30.61)) + 0.369 * exp(-0.12 * (alg_AV_V + 23.84))) + 2.98);
             RATES_SoA[Ito_r_gate_r * N + cellI] = (alg_AV_r_infinity - state_Ito_r_gate_r) / alg_AV_tau_r;
 
             /* *remaining* */

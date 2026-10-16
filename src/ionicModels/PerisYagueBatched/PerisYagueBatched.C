@@ -75,6 +75,18 @@ namespace Foam
         StimulusProtocolPOD stimulus
     );
 
+    void launchPerisYagueFixedVoltageBatchKernel
+    (
+        double t,
+        const double* d_CONSTANTS,
+        int N,
+        const double* d_STATES,
+        double* d_RATES,
+        double* d_SUPPORT,
+        bool solveVm,
+        StimulusProtocolPOD stimulus
+    );
+
     void launchPerisYagueEulerStepKernel
     (
         double* d_STATES,
@@ -357,6 +369,7 @@ void Foam::PerisYaguecompactBatched::solveOnDevice
     const scalar tStart = stepStartTime*timeScaleFactor();
     const bool solveVm = solveVmWithinODESolver();
     const bool useVmExtrapolant = hasVmRate() && !solveVm;
+    const bool fixedVoltageRushLarsen = canReuseVoltageGateSupport();
     scalarField vmStateStart;
     scalarField vmStateRate;
 
@@ -435,7 +448,9 @@ void Foam::PerisYaguecompactBatched::solveOnDevice
                 static_cast<std::size_t>(N)
             );
         }
-        launchPerisYagueBatchKernel
+        const auto launch = fixedVoltageRushLarsen && sub > 0
+            ? launchPerisYagueFixedVoltageBatchKernel : launchPerisYagueBatchKernel;
+        launch
         (
             tSub, cuda_.d_constants, static_cast<int>(N),
             cuda_.d_states, cuda_.d_rates, cuda_.d_support,
@@ -477,7 +492,9 @@ void Foam::PerisYaguecompactBatched::solveOnDevice
             static_cast<std::size_t>(N)
         );
     }
-    launchPerisYagueBatchKernel
+    const auto launchEndpoint = fixedVoltageRushLarsen
+        ? launchPerisYagueFixedVoltageBatchKernel : launchPerisYagueBatchKernel;
+    launchEndpoint
     (
         tStart + dtModel, cuda_.d_constants, static_cast<int>(N),
         cuda_.d_states, cuda_.d_rates, cuda_.d_support,

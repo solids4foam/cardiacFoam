@@ -67,6 +67,7 @@ enum STEWART_BATCH_SUPPORT_INDEX
 
 static_assert(NUM_STEWART_BATCH_SUPPORT == 27, "Stewart compact support layout drift");
 
+template<bool reuseVoltageGateSupport = false>
 CARDIAC_HOST_DEVICE inline void StewartComputeVariablesBatch
 (
     const double VOI,
@@ -81,6 +82,8 @@ CARDIAC_HOST_DEVICE inline void StewartComputeVariablesBatch
     const StimulusProtocolPOD& stimulus
 )
 {
+    // First-full evaluation and fixed effective voltage/constants are required.
+
     using std::exp;
     using std::fabs;
     using std::log;
@@ -197,14 +200,22 @@ CARDIAC_HOST_DEVICE inline void StewartComputeVariablesBatch
         /* L_type_Ca_current_d_gate */
             alg_AV_alpha_d = 1.4 / (1.0 + exp((-35.0 - state_membrane_V) / 13.0)) + 0.25;
             alg_AV_beta_d = 1.4 / (1.0 + exp((state_membrane_V + 5.0) / 5.0));
-            alg_AV_d_inf = 1.0 / (1.0 + exp((-8.0 - state_membrane_V) / 7.5));
+            alg_AV_d_inf = reuseVoltageGateSupport
+                ? SUPPORT_SoA[STEWART_BATCH_SUPPORT_gInf_d*N + cellI]
+                : 1.0 / (1.0 + exp((-8.0 - state_membrane_V) / 7.5));
             alg_AV_gamma_d = 1.0 / (1.0 + exp((50.0 - state_membrane_V) / 20.0));
-            alg_AV_tau_d = 1.0 * alg_AV_alpha_d * alg_AV_beta_d + alg_AV_gamma_d;
+            alg_AV_tau_d = reuseVoltageGateSupport
+                ? SUPPORT_SoA[STEWART_BATCH_SUPPORT_tau_d*N + cellI]
+                : 1.0 * alg_AV_alpha_d * alg_AV_beta_d + alg_AV_gamma_d;
             RATES_SoA[IL_type_Ca_current_d_gate_d * N + cellI] = (alg_AV_d_inf - state_IL_type_Ca_current_d_gate_d) / alg_AV_tau_d;
 
             /* L_type_Ca_current_f2_gate */
-            alg_AV_f2_inf = 0.67 / (1.0 + exp((state_membrane_V + 35.0) / 7.0)) + 0.33;
-            alg_AV_tau_f2 = 562.0 * exp(-pow(state_membrane_V + 27.0, 2.0) / 240.0) + 31.0 / (1.0 + exp((25.0 - state_membrane_V) / 10.0)) + 80.0 / (1.0 + exp((state_membrane_V + 30.0) / 10.0));
+            alg_AV_f2_inf = reuseVoltageGateSupport
+                ? SUPPORT_SoA[STEWART_BATCH_SUPPORT_gInf_f2*N + cellI]
+                : 0.67 / (1.0 + exp((state_membrane_V + 35.0) / 7.0)) + 0.33;
+            alg_AV_tau_f2 = reuseVoltageGateSupport
+                ? SUPPORT_SoA[STEWART_BATCH_SUPPORT_tau_f2*N + cellI]
+                : 562.0 * exp(-pow(state_membrane_V + 27.0, 2.0) / 240.0) + 31.0 / (1.0 + exp((25.0 - state_membrane_V) / 10.0)) + 80.0 / (1.0 + exp((state_membrane_V + 30.0) / 10.0));
             RATES_SoA[IL_type_Ca_current_f2_gate_f2 * N + cellI] = (alg_AV_f2_inf - state_IL_type_Ca_current_f2_gate_f2) / alg_AV_tau_f2;
 
             /* L_type_Ca_current_fCass_gate */
@@ -213,8 +224,12 @@ CARDIAC_HOST_DEVICE inline void StewartComputeVariablesBatch
             RATES_SoA[IL_type_Ca_current_fCass_gate_fCass * N + cellI] = (alg_AV_fCass_inf - state_IL_type_Ca_current_fCass_gate_fCass) / alg_AV_tau_fCass;
 
             /* L_type_Ca_current_f_gate */
-            alg_AV_f_inf = 1.0 / (1.0 + exp((state_membrane_V + 20.0) / 7.0));
-            alg_AV_tau_f = 1102.5 * exp(-pow(state_membrane_V + 27.0, 2.0) / 225.0) + 200.0 / (1.0 + exp((13.0 - state_membrane_V) / 10.0)) + 180.0 / (1.0 + exp((state_membrane_V + 30.0) / 10.0)) + 20.0;
+            alg_AV_f_inf = reuseVoltageGateSupport
+                ? SUPPORT_SoA[STEWART_BATCH_SUPPORT_gInf_f*N + cellI]
+                : 1.0 / (1.0 + exp((state_membrane_V + 20.0) / 7.0));
+            alg_AV_tau_f = reuseVoltageGateSupport
+                ? SUPPORT_SoA[STEWART_BATCH_SUPPORT_tau_f*N + cellI]
+                : 1102.5 * exp(-pow(state_membrane_V + 27.0, 2.0) / 225.0) + 200.0 / (1.0 + exp((13.0 - state_membrane_V) / 10.0)) + 180.0 / (1.0 + exp((state_membrane_V + 30.0) / 10.0)) + 20.0;
             RATES_SoA[IL_type_Ca_current_f_gate_f * N + cellI] = (alg_AV_f_inf - state_IL_type_Ca_current_f_gate_f) / alg_AV_tau_f;
 
             /* calcium_pump_current */
@@ -224,60 +239,96 @@ CARDIAC_HOST_DEVICE inline void StewartComputeVariablesBatch
             /* fast_sodium_current_h_gate */
             alg_AV_alpha_h = ((state_membrane_V < -40.0) ? 0.057 * exp(-(state_membrane_V + 80.0) / 6.8) : 0.0);
             alg_AV_beta_h = ((state_membrane_V < -40.0) ? 2.7 * exp(0.079 * state_membrane_V) + 310000.0 * exp(0.3485 * state_membrane_V) : 0.77 / (0.13 * (1.0 + exp((state_membrane_V + 10.66) / -11.1))));
-            alg_AV_h_inf = 1.0 / pow(1.0 + exp((state_membrane_V + 71.55) / 7.43), 2.0);
-            alg_AV_tau_h = 1.0 / (alg_AV_alpha_h + alg_AV_beta_h);
+            alg_AV_h_inf = reuseVoltageGateSupport
+                ? SUPPORT_SoA[STEWART_BATCH_SUPPORT_gInf_h*N + cellI]
+                : 1.0 / pow(1.0 + exp((state_membrane_V + 71.55) / 7.43), 2.0);
+            alg_AV_tau_h = reuseVoltageGateSupport
+                ? SUPPORT_SoA[STEWART_BATCH_SUPPORT_tau_h*N + cellI]
+                : 1.0 / (alg_AV_alpha_h + alg_AV_beta_h);
             RATES_SoA[Ifast_sodium_current_h_gate_h * N + cellI] = (alg_AV_h_inf - state_Ifast_sodium_current_h_gate_h) / alg_AV_tau_h;
 
             /* fast_sodium_current_j_gate */
             alg_AV_alpha_j = ((state_membrane_V < -40.0) ? (-25428.0 * exp(0.2444 * state_membrane_V) - 6.948e-06 * exp(-0.04391 * state_membrane_V)) * (state_membrane_V + 37.78) / 1.0 / (1.0 + exp(0.311 * (state_membrane_V + 79.23))) : 0.0);
             alg_AV_beta_j = ((state_membrane_V < -40.0) ? 0.02424 * exp(-0.01052 * state_membrane_V) / (1.0 + exp(-0.1378 * (state_membrane_V + 40.14))) : 0.6 * exp(0.057 * state_membrane_V) / (1.0 + exp(-0.1 * (state_membrane_V + 32.0))));
-            alg_AV_j_inf = 1.0 / pow(1.0 + exp((state_membrane_V + 71.55) / 7.43), 2.0);
-            alg_AV_tau_j = 1.0 / (alg_AV_alpha_j + alg_AV_beta_j);
+            alg_AV_j_inf = reuseVoltageGateSupport
+                ? SUPPORT_SoA[STEWART_BATCH_SUPPORT_gInf_j*N + cellI]
+                : 1.0 / pow(1.0 + exp((state_membrane_V + 71.55) / 7.43), 2.0);
+            alg_AV_tau_j = reuseVoltageGateSupport
+                ? SUPPORT_SoA[STEWART_BATCH_SUPPORT_tau_j*N + cellI]
+                : 1.0 / (alg_AV_alpha_j + alg_AV_beta_j);
             RATES_SoA[Ifast_sodium_current_j_gate_j * N + cellI] = (alg_AV_j_inf - state_Ifast_sodium_current_j_gate_j) / alg_AV_tau_j;
 
             /* fast_sodium_current_m_gate */
             alg_AV_alpha_m = 1.0 / (1.0 + exp((-60.0 - state_membrane_V) / 5.0));
             alg_AV_beta_m = 0.1 / (1.0 + exp((state_membrane_V + 35.0) / 5.0)) + 0.1 / (1.0 + exp((state_membrane_V - 50.0) / 200.0));
-            alg_AV_m_inf = 1.0 / pow(1.0 + exp((-56.86 - state_membrane_V) / 9.03), 2.0);
-            alg_AV_tau_m = 1.0 * alg_AV_alpha_m * alg_AV_beta_m;
+            alg_AV_m_inf = reuseVoltageGateSupport
+                ? SUPPORT_SoA[STEWART_BATCH_SUPPORT_gInf_m*N + cellI]
+                : 1.0 / pow(1.0 + exp((-56.86 - state_membrane_V) / 9.03), 2.0);
+            alg_AV_tau_m = reuseVoltageGateSupport
+                ? SUPPORT_SoA[STEWART_BATCH_SUPPORT_tau_m*N + cellI]
+                : 1.0 * alg_AV_alpha_m * alg_AV_beta_m;
             RATES_SoA[Ifast_sodium_current_m_gate_m * N + cellI] = (alg_AV_m_inf - state_Ifast_sodium_current_m_gate_m) / alg_AV_tau_m;
 
             /* hyperpolarization_activated_current_y_gate */
             alg_AV_alpha_y = 1.0 * exp(-2.9 - 0.04 * state_membrane_V);
             alg_AV_beta_y = 1.0 * exp(3.6 + 0.11 * state_membrane_V);
-            alg_AV_y_inf = 1.0 / (1.0 + exp((state_membrane_V + 80.6) / 6.8));
-            alg_AV_tau_y = 4000.0 / (alg_AV_alpha_y + alg_AV_beta_y);
+            alg_AV_y_inf = reuseVoltageGateSupport
+                ? SUPPORT_SoA[STEWART_BATCH_SUPPORT_gInf_y*N + cellI]
+                : 1.0 / (1.0 + exp((state_membrane_V + 80.6) / 6.8));
+            alg_AV_tau_y = reuseVoltageGateSupport
+                ? SUPPORT_SoA[STEWART_BATCH_SUPPORT_tau_y*N + cellI]
+                : 4000.0 / (alg_AV_alpha_y + alg_AV_beta_y);
             RATES_SoA[Ihyperpolarization_activated_current_y_gate_y * N + cellI] = (alg_AV_y_inf - state_Ihyperpolarization_activated_current_y_gate_y) / alg_AV_tau_y;
 
             /* rapid_time_dependent_potassium_current_Xr1_gate */
             alg_AV_alpha_xr1 = 450.0 / (1.0 + exp((-45.0 - state_membrane_V) / 10.0));
             alg_AV_beta_xr1 = 6.0 / (1.0 + exp((state_membrane_V + 30.0) / 11.5));
-            alg_AV_xr1_inf = 1.0 / (1.0 + exp((-26.0 - state_membrane_V) / 7.0));
-            alg_AV_tau_xr1 = 1.0 * alg_AV_alpha_xr1 * alg_AV_beta_xr1;
+            alg_AV_xr1_inf = reuseVoltageGateSupport
+                ? SUPPORT_SoA[STEWART_BATCH_SUPPORT_gInf_xr1*N + cellI]
+                : 1.0 / (1.0 + exp((-26.0 - state_membrane_V) / 7.0));
+            alg_AV_tau_xr1 = reuseVoltageGateSupport
+                ? SUPPORT_SoA[STEWART_BATCH_SUPPORT_tau_xr1*N + cellI]
+                : 1.0 * alg_AV_alpha_xr1 * alg_AV_beta_xr1;
             RATES_SoA[Irapid_time_dependent_potassium_current_Xr1_gate_Xr1 * N + cellI] = (alg_AV_xr1_inf - state_Irapid_time_dependent_potassium_current_Xr1_gate_Xr1) / alg_AV_tau_xr1;
 
             /* rapid_time_dependent_potassium_current_Xr2_gate */
             alg_AV_alpha_xr2 = 3.0 / (1.0 + exp((-60.0 - state_membrane_V) / 20.0));
             alg_AV_beta_xr2 = 1.12 / (1.0 + exp((state_membrane_V - 60.0) / 20.0));
-            alg_AV_xr2_inf = 1.0 / (1.0 + exp((state_membrane_V + 88.0) / 24.0));
-            alg_AV_tau_xr2 = 1.0 * alg_AV_alpha_xr2 * alg_AV_beta_xr2;
+            alg_AV_xr2_inf = reuseVoltageGateSupport
+                ? SUPPORT_SoA[STEWART_BATCH_SUPPORT_gInf_xr2*N + cellI]
+                : 1.0 / (1.0 + exp((state_membrane_V + 88.0) / 24.0));
+            alg_AV_tau_xr2 = reuseVoltageGateSupport
+                ? SUPPORT_SoA[STEWART_BATCH_SUPPORT_tau_xr2*N + cellI]
+                : 1.0 * alg_AV_alpha_xr2 * alg_AV_beta_xr2;
             RATES_SoA[Irapid_time_dependent_potassium_current_Xr2_gate_Xr2 * N + cellI] = (alg_AV_xr2_inf - state_Irapid_time_dependent_potassium_current_Xr2_gate_Xr2) / alg_AV_tau_xr2;
 
             /* slow_time_dependent_potassium_current_Xs_gate */
             alg_AV_alpha_xs = 1400.0 / sqrt(1.0 + exp((5.0 - state_membrane_V) / 6.0));
             alg_AV_beta_xs = 1.0 / (1.0 + exp((state_membrane_V - 35.0) / 15.0));
-            alg_AV_xs_inf = 1.0 / (1.0 + exp((-5.0 - state_membrane_V) / 14.0));
-            alg_AV_tau_xs = 1.0 * alg_AV_alpha_xs * alg_AV_beta_xs + 80.0;
+            alg_AV_xs_inf = reuseVoltageGateSupport
+                ? SUPPORT_SoA[STEWART_BATCH_SUPPORT_gInf_xs*N + cellI]
+                : 1.0 / (1.0 + exp((-5.0 - state_membrane_V) / 14.0));
+            alg_AV_tau_xs = reuseVoltageGateSupport
+                ? SUPPORT_SoA[STEWART_BATCH_SUPPORT_tau_xs*N + cellI]
+                : 1.0 * alg_AV_alpha_xs * alg_AV_beta_xs + 80.0;
             RATES_SoA[Islow_time_dependent_potassium_current_Xs_gate_Xs * N + cellI] = (alg_AV_xs_inf - state_Islow_time_dependent_potassium_current_Xs_gate_Xs) / alg_AV_tau_xs;
 
             /* transient_outward_current_r_gate */
-            alg_AV_r_inf = 1.0 / (1.0 + exp((20.0 - state_membrane_V) / 13.0));
-            alg_AV_tau_r = 10.45 * exp(-pow(state_membrane_V + 40.0, 2.0) / 1800.0) + 7.3;
+            alg_AV_r_inf = reuseVoltageGateSupport
+                ? SUPPORT_SoA[STEWART_BATCH_SUPPORT_gInf_r*N + cellI]
+                : 1.0 / (1.0 + exp((20.0 - state_membrane_V) / 13.0));
+            alg_AV_tau_r = reuseVoltageGateSupport
+                ? SUPPORT_SoA[STEWART_BATCH_SUPPORT_tau_r*N + cellI]
+                : 10.45 * exp(-pow(state_membrane_V + 40.0, 2.0) / 1800.0) + 7.3;
             RATES_SoA[Itransient_outward_current_r_gate_r * N + cellI] = (alg_AV_r_inf - state_Itransient_outward_current_r_gate_r) / alg_AV_tau_r;
 
             /* transient_outward_current_s_gate */
-            alg_AV_s_inf = 1.0 / (1.0 + exp((state_membrane_V + 27.0) / 13.0));
-            alg_AV_tau_s = 85.0 * exp(-pow(state_membrane_V + 25.0, 2.0) / 320.0) + 5.0 / (1.0 + exp((state_membrane_V - 40.0) / 5.0)) + 42.0;
+            alg_AV_s_inf = reuseVoltageGateSupport
+                ? SUPPORT_SoA[STEWART_BATCH_SUPPORT_gInf_s*N + cellI]
+                : 1.0 / (1.0 + exp((state_membrane_V + 27.0) / 13.0));
+            alg_AV_tau_s = reuseVoltageGateSupport
+                ? SUPPORT_SoA[STEWART_BATCH_SUPPORT_tau_s*N + cellI]
+                : 85.0 * exp(-pow(state_membrane_V + 25.0, 2.0) / 320.0) + 5.0 / (1.0 + exp((state_membrane_V - 40.0) / 5.0)) + 42.0;
             RATES_SoA[Itransient_outward_current_s_gate_s * N + cellI] = (alg_AV_s_inf - state_Itransient_outward_current_s_gate_s) / alg_AV_tau_s;
 
             /* calcium_dynamics */

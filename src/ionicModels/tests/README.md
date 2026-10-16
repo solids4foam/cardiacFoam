@@ -187,3 +187,5 @@ The other eight batched wrappers reject region and gradient heterogeneity in
 both backends. `IONIC_BACKEND_MODEL=<unsupported compact wrapper>` and
 `IONIC_TEST_GRADIENT=1` let `testIonicBackendSelection host|cuda` check that
 rejection without changing a case. Their scalar counterparts are unaffected.
+
+`AllModelVoltageReuse/` covers the seven remaining fixed-voltage reuse evaluators and the justified Aliev–Panfilov full-evaluation fallback; see its README for fixtures and validation limits.

@@ -75,6 +75,18 @@ namespace Foam
         StimulusProtocolPOD stimulus
     );
 
+    void launchCourtemancheFixedVoltageBatchKernel
+    (
+        double t,
+        const double* d_CONSTANTS,
+        int N,
+        const double* d_STATES,
+        double* d_RATES,
+        double* d_SUPPORT,
+        bool solveVm,
+        StimulusProtocolPOD stimulus
+    );
+
     void launchCourtemancheEulerStepKernel
     (
         double* d_STATES,
@@ -386,6 +398,7 @@ void Foam::CourtemanchecompactBatched::solveOnDevice
     const scalar tStart = stepStartTime*timeScaleFactor();
     const bool solveVm = solveVmWithinODESolver();
     const bool useVmExtrapolant = hasVmRate() && !solveVm;
+    const bool fixedVoltageRushLarsen = canReuseVoltageGateSupport();
     scalarField vmStateStart;
     scalarField vmStateRate;
 
@@ -464,7 +477,9 @@ void Foam::CourtemanchecompactBatched::solveOnDevice
                 static_cast<std::size_t>(N)
             );
         }
-        launchCourtemancheBatchKernel
+        const auto launch = fixedVoltageRushLarsen && sub > 0
+            ? launchCourtemancheFixedVoltageBatchKernel : launchCourtemancheBatchKernel;
+        launch
         (
             tSub, cuda_.d_constants, static_cast<int>(N),
             cuda_.d_states, cuda_.d_rates, cuda_.d_support,
@@ -506,7 +521,9 @@ void Foam::CourtemanchecompactBatched::solveOnDevice
             static_cast<std::size_t>(N)
         );
     }
-    launchCourtemancheBatchKernel
+    const auto launchEndpoint = fixedVoltageRushLarsen
+        ? launchCourtemancheFixedVoltageBatchKernel : launchCourtemancheBatchKernel;
+    launchEndpoint
     (
         tStart + dtModel, cuda_.d_constants, static_cast<int>(N),
         cuda_.d_states, cuda_.d_rates, cuda_.d_support,

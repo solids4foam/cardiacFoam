@@ -167,6 +167,14 @@ class batchedIonicModel
 
 protected:
 
+        // Common eligibility only; each model must prove its coefficient inputs
+        // are invariant and perform a full first evaluation every outer update.
+        bool canReuseVoltageGateSupport(const bool modelAllowsReuse=true) const
+        {
+            return modelAllowsReuse && !solveVmWithinODESolver()
+                && !hasVmRate() && !useEulerIntegrator();
+        }
+
 #ifdef HAS_CUDA
         // One mirror and one backend decision per model instance. All CUDA
         // wrappers share allocation, residency and host-state invalidation.

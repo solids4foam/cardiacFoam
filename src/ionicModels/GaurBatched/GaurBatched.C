@@ -60,6 +60,13 @@ namespace Foam
         const double* d_STATES, double* d_RATES, double* d_SUPPORT,
         int tissueFlag, bool solveVm, StimulusProtocolPOD stimulus
     );
+
+    void launchGaurFixedVoltageBatchKernel
+    (
+        double t, const double* d_CONSTANTS, int N,
+        const double* d_STATES, double* d_RATES, double* d_SUPPORT,
+        int tissueFlag, bool solveVm, StimulusProtocolPOD stimulus
+    );
     void launchGaurEulerStepKernel
     (
         double* d_STATES, const double* d_RATES, double dt,
@@ -255,6 +262,7 @@ void Foam::GaurcompactBatched::solveOnDevice
     const scalar tStart = stepStartTime*timeScaleFactor();
     const bool solveVm = solveVmWithinODESolver();
     const bool useVmExtrapolant = hasVmRate() && !solveVm;
+    const bool fixedVoltageRushLarsen = canReuseVoltageGateSupport();
     scalarField vmStateStart;
     scalarField vmStateRate;
 
@@ -334,7 +342,9 @@ void Foam::GaurcompactBatched::solveOnDevice
                 static_cast<std::size_t>(N)
             );
         }
-        launchGaurBatchKernel
+        const auto launch = fixedVoltageRushLarsen && sub > 0
+            ? launchGaurFixedVoltageBatchKernel : launchGaurBatchKernel;
+        launch
         (
             tSub, cuda_.d_constants, static_cast<int>(N),
             cuda_.d_states, cuda_.d_rates, cuda_.d_support,
@@ -376,7 +386,9 @@ void Foam::GaurcompactBatched::solveOnDevice
             static_cast<std::size_t>(N)
         );
     }
-    launchGaurBatchKernel
+    const auto launchEndpoint = fixedVoltageRushLarsen
+        ? launchGaurFixedVoltageBatchKernel : launchGaurBatchKernel;
+    launchEndpoint
     (
         tStart + dtModel, cuda_.d_constants, static_cast<int>(N),
         cuda_.d_states, cuda_.d_rates, cuda_.d_support,

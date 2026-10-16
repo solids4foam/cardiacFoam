@@ -104,6 +104,21 @@ namespace Foam
         StimulusProtocolPOD stimulus
     );
 
+    void launchBuenoFixedVoltageBatchKernel
+    (
+        double t,
+        const double* d_CONSTANTS,
+        const double* d_CELL_CONSTANTS,
+        bool useCellConstants,
+        int N,
+        const double* d_STATES,
+        double* d_RATES,
+        double* d_SUPPORT,
+        int tissueFlag,
+        bool solveVm,
+        StimulusProtocolPOD stimulus
+    );
+
     void launchBuenoFusedEulerKernel
     (
         double, double, const double*, const double*, bool, int,
@@ -269,6 +284,7 @@ void Foam::BuenoOroviocompactBatched::solveOnDevice
     const scalar tStart = stepStartTime*timeScaleFactor();
     const bool solveVm = solveVmWithinODESolver();
     const bool useVmExtrapolant = hasVmRate() && !solveVm;
+    const bool fixedVoltageRushLarsen = canReuseVoltageGateSupport();
     scalarField vmStateStart;
     scalarField vmStateRate;
 
@@ -362,7 +378,9 @@ void Foam::BuenoOroviocompactBatched::solveOnDevice
         }
         else
         {
-            launchBuenoBatchKernel
+            const auto launch = fixedVoltageRushLarsen && sub > 0
+                ? launchBuenoFixedVoltageBatchKernel : launchBuenoBatchKernel;
+            launch
             (
                 tSub, cuda_.d_constants, cuda_.d_cellConstants,
                 hasHeterogeneousConstants(), static_cast<int>(N),
@@ -413,7 +431,9 @@ void Foam::BuenoOroviocompactBatched::solveOnDevice
     }
     else
     {
-        launchBuenoBatchKernel
+        const auto launchEndpoint = fixedVoltageRushLarsen
+            ? launchBuenoFixedVoltageBatchKernel : launchBuenoBatchKernel;
+        launchEndpoint
         (
             tStart + dtModel,
             cuda_.d_constants,

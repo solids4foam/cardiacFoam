@@ -418,7 +418,7 @@ void Foam::TWorldcompactBatched::solveOnDevice
     const int tFlag = static_cast<int>(tissue());
     const bool useVmExtrapolant = hasVmRate() && !solveVm;
     const bool fixedVoltageRushLarsen =
-        !solveVm && !useVmExtrapolant && !useEulerIntegrator();
+        canReuseVoltageGateSupport();
     scalarField vmStateStart;
     scalarField vmStateRate;
 

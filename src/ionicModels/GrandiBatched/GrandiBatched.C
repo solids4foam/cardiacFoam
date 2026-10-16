@@ -77,6 +77,18 @@ namespace Foam
         StimulusProtocolPOD stimulus
     );
 
+    void launchGrandiFixedVoltageBatchKernel
+    (
+        double t,
+        const double* d_CONSTANTS,
+        int N,
+        const double* d_STATES,
+        double* d_RATES,
+        double* d_SUPPORT,
+        bool solveVm,
+        StimulusProtocolPOD stimulus
+    );
+
     void launchGrandiEulerStepKernel
     (
         double* d_STATES,
@@ -329,6 +341,7 @@ void Foam::GrandicompactBatched::solveOnDevice
     const scalar tStart = stepStartTime*timeScaleFactor();
     const bool solveVm = solveVmWithinODESolver();
     const bool useVmExtrapolant = hasVmRate() && !solveVm;
+    const bool fixedVoltageRushLarsen = canReuseVoltageGateSupport();
     scalarField vmStateStart;
     scalarField vmStateRate;
 
@@ -407,7 +420,9 @@ void Foam::GrandicompactBatched::solveOnDevice
                 static_cast<std::size_t>(N)
             );
         }
-        launchGrandiBatchKernel
+        const auto launch = fixedVoltageRushLarsen && sub > 0
+            ? launchGrandiFixedVoltageBatchKernel : launchGrandiBatchKernel;
+        launch
         (
             tSub, cuda_.d_constants, static_cast<int>(N),
             cuda_.d_states, cuda_.d_rates, cuda_.d_support,
@@ -449,7 +464,9 @@ void Foam::GrandicompactBatched::solveOnDevice
             static_cast<std::size_t>(N)
         );
     }
-    launchGrandiBatchKernel
+    const auto launchEndpoint = fixedVoltageRushLarsen
+        ? launchGrandiFixedVoltageBatchKernel : launchGrandiBatchKernel;
+    launchEndpoint
     (
         tStart + dtModel, cuda_.d_constants, static_cast<int>(N),
         cuda_.d_states, cuda_.d_rates, cuda_.d_support,

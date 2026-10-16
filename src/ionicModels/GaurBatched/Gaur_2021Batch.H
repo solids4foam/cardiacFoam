@@ -78,6 +78,7 @@ CARDIAC_HOST_DEVICE inline double gaurEighthPower(const double value)
     return fourth * fourth;
 }
 
+template<bool reuseVoltageGateSupport = false>
 CARDIAC_HOST_DEVICE inline void GaurComputeVariablesBatch
 (
     const double t,
@@ -92,6 +93,8 @@ CARDIAC_HOST_DEVICE inline void GaurComputeVariablesBatch
     const StimulusProtocolPOD& stimulus
 )
 {
+    // First-full evaluation and fixed effective voltage/constants are required.
+
     const double Istim = computeStimulusPOD(t, stimulus);
 
     const double c_F = CONSTANTS[AC_F];
@@ -276,32 +279,58 @@ CARDIAC_HOST_DEVICE inline void GaurComputeVariablesBatch
         const double bb_h = ((s_cell_v >= -40.0) ? 0.77 / (0.13 * (1.0 + std::exp(-(s_cell_v + 10.66) / 11.1))) : 2.7 * std::exp(0.079 * s_cell_v) + 310000.0 * std::exp(0.3485 * s_cell_v));
         const double bb_j = ((s_cell_v >= -40.0) ? 0.6 * std::exp(0.057 * s_cell_v) / (1.0 + std::exp(-0.1 * (s_cell_v + 32.0))) : 0.02424 * std::exp(-0.01052 * s_cell_v) / (1.0 + std::exp(-0.1378 * (s_cell_v + 40.14))));
         const double bb_m = 0.1 / (1.0 + std::exp((s_cell_v + 35.0) / 5.0)) + 0.1 / (1.0 + std::exp((s_cell_v - 50.0) / 200.0));
-        const double h_inf = 1.0 / ((1.0 + std::exp((s_cell_v + 71.55) / 7.43)) * (1.0 + std::exp((s_cell_v + 71.55) / 7.43)));
-        const double m_inf = 1.0 / ((1.0 + std::exp((-56.86 - s_cell_v) / 9.03)) * (1.0 + std::exp((-56.86 - s_cell_v) / 9.03)));
+        const double h_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[GAUR_BATCH_SUPPORT_gInf_h*N + cellI]
+            : 1.0 / ((1.0 + std::exp((s_cell_v + 71.55) / 7.43)) * (1.0 + std::exp((s_cell_v + 71.55) / 7.43)));
+        const double m_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[GAUR_BATCH_SUPPORT_gInf_m*N + cellI]
+            : 1.0 / ((1.0 + std::exp((-56.86 - s_cell_v) / 9.03)) * (1.0 + std::exp((-56.86 - s_cell_v) / 9.03)));
         const double INa = c_GNa * s_I_Na_m * s_I_Na_m * s_I_Na_m * s_I_Na_h * s_I_Na_j * (s_cell_v - ENa);
         const double j_inf = h_inf;
-        const double tau_h = 1.0 / (aa_h + bb_h);
-        const double tau_j = 1.0 / (aa_j + bb_j);
-        const double tau_m = aa_m * bb_m;
+        const double tau_h = reuseVoltageGateSupport
+            ? SUPPORT_SoA[GAUR_BATCH_SUPPORT_tau_h*N + cellI]
+            : 1.0 / (aa_h + bb_h);
+        const double tau_j = reuseVoltageGateSupport
+            ? SUPPORT_SoA[GAUR_BATCH_SUPPORT_tau_j*N + cellI]
+            : 1.0 / (aa_j + bb_j);
+        const double tau_m = reuseVoltageGateSupport
+            ? SUPPORT_SoA[GAUR_BATCH_SUPPORT_tau_m*N + cellI]
+            : aa_m * bb_m;
 
         const double aml = 0.32 * ((s_cell_v == -47.13) ? 10.0 : -(s_cell_v + 47.13) / (std::exp(-0.1 * (s_cell_v + 47.13)) - 1.0));
         const double bml = 0.08 * std::exp(-s_cell_v / 11.0);
-        const double hl_inf = 1.0 / (1.0 + std::exp((s_cell_v + 91.0) / 6.1));
+        const double hl_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[GAUR_BATCH_SUPPORT_gInf_hl*N + cellI]
+            : 1.0 / (1.0 + std::exp((s_cell_v + 91.0) / 6.1));
         const double INaL_val = c_GNaL * s_INaL_ml * s_INaL_ml * s_INaL_ml * s_INaL_hl * (s_cell_v - ENa);
-        const double ml_inf = aml / (aml + bml);
-        const double tau_ml = 1.0 / (aml + bml);
+        const double ml_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[GAUR_BATCH_SUPPORT_gInf_ml*N + cellI]
+            : aml / (aml + bml);
+        const double tau_ml = reuseVoltageGateSupport
+            ? SUPPORT_SoA[GAUR_BATCH_SUPPORT_tau_ml*N + cellI]
+            : 1.0 / (aml + bml);
 
         const double PhiCaK = c_F * (0.75 * s_kss * std::exp(vfrt) - 0.75 * c_ko) * ((s_cell_v == 0.0) ? 1.0 : vfrt / (std::exp(vfrt) - 1.0));
         const double PhiCaL = 2.0 * c_F * (s_cass * std::exp(2.0 * (s_cell_v * c_F / (c_R * c_T))) - 0.341 * c_cao) * ((s_cell_v == 0.0) ? 1.0 : 2.0 * vfrt / (std::exp(2.0 * vfrt) - 1.0));
         const double PhiCaNa = c_F * (0.75 * s_nass * std::exp(vfrt) - 0.75 * c_nao) * ((s_cell_v == 0.0) ? 1.0 : vfrt / (std::exp(vfrt) - 1.0));
         const double f_act = s_ICaL_ff * s_ICaL_fs;
-        const double tau_d = 0.6 + 1.0 / (std::exp(-0.05 * (s_cell_v + 6.0)) + std::exp(0.09 * (s_cell_v + 14.0)));
+        const double tau_d = reuseVoltageGateSupport
+            ? SUPPORT_SoA[GAUR_BATCH_SUPPORT_tau_d*N + cellI]
+            : 0.6 + 1.0 / (std::exp(-0.05 * (s_cell_v + 6.0)) + std::exp(0.09 * (s_cell_v + 14.0)));
         const double tau_fca = 10.0 * CaMK_f + 0.5 + 1.0 / (1.0 + s_cass / 0.003);
-        const double tau_ff = 7.0 + 1.0 / (0.0045 * std::exp(-(s_cell_v + 20.0) / 10.0) + 0.0045 * std::exp((s_cell_v + 20.0) / 10.0));
-        const double tau_fs = 70.0 + 1.0 / (3.5e-05 * std::exp(-(s_cell_v + 5.0) / 4.0) + 3.5e-05 * std::exp((s_cell_v + 5.0) / 6.0));
+        const double tau_ff = reuseVoltageGateSupport
+            ? SUPPORT_SoA[GAUR_BATCH_SUPPORT_tau_ff*N + cellI]
+            : 7.0 + 1.0 / (0.0045 * std::exp(-(s_cell_v + 20.0) / 10.0) + 0.0045 * std::exp((s_cell_v + 20.0) / 10.0));
+        const double tau_fs = reuseVoltageGateSupport
+            ? SUPPORT_SoA[GAUR_BATCH_SUPPORT_tau_fs*N + cellI]
+            : 70.0 + 1.0 / (3.5e-05 * std::exp(-(s_cell_v + 5.0) / 4.0) + 3.5e-05 * std::exp((s_cell_v + 5.0) / 6.0));
         const double ICaL_val = c_PCa * PhiCaL * s_ICaL_d * f_act * s_ICaL_fca;
-        const double d_inf = 1.0 / (1.0 + std::exp(-(s_cell_v - c_vhalf_d) / 6.2));
-        const double f_inf = 1.0 / (1.0 + std::exp((s_cell_v - c_vhalff) / 4.9)) + 0.35 / (1.0 + std::exp((45.0 - s_cell_v) / 20.0));
+        const double d_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[GAUR_BATCH_SUPPORT_gInf_d*N + cellI]
+            : 1.0 / (1.0 + std::exp(-(s_cell_v - c_vhalf_d) / 6.2));
+        const double f_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[GAUR_BATCH_SUPPORT_gInf_ff*N + cellI]
+            : 1.0 / (1.0 + std::exp((s_cell_v - c_vhalff) / 4.9)) + 0.35 / (1.0 + std::exp((45.0 - s_cell_v) / 20.0));
         const double ICaK = c_PCaK * PhiCaK * s_ICaL_d * f_act * s_ICaL_fca;
         const double ICaNa = c_PCaNa * PhiCaNa * s_ICaL_d * f_act * s_ICaL_fca;
         const double fca_inf = 0.3 / (1.0 - ((ICaL_val > 0.0) ? 0.0 : ICaL_val / 0.05)) + 0.55 / (1.0 + s_cass / 0.003) + 0.15;
@@ -309,14 +338,24 @@ CARDIAC_HOST_DEVICE inline void GaurComputeVariablesBatch
         const double fs_inf = f_inf;
 
         const double rkr = 1.0 / (1.0 + std::exp((s_cell_v + 22.0) / 15.0));
-        const double tau_xr = 12.98 + 1.0 / (0.3652 * std::exp((s_cell_v - 31.66) / 3.869) + 4.123e-05 * std::exp(-(s_cell_v - 47.78) / 20.38));
-        const double xr_inf = 1.0 / (1.0 + std::exp(-(s_cell_v + 56.8) / 17.8));
+        const double tau_xr = reuseVoltageGateSupport
+            ? SUPPORT_SoA[GAUR_BATCH_SUPPORT_tau_xr*N + cellI]
+            : 12.98 + 1.0 / (0.3652 * std::exp((s_cell_v - 31.66) / 3.869) + 4.123e-05 * std::exp(-(s_cell_v - 47.78) / 20.38));
+        const double xr_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[GAUR_BATCH_SUPPORT_gInf_xr*N + cellI]
+            : 1.0 / (1.0 + std::exp(-(s_cell_v + 56.8) / 17.8));
         const double IKr_val = c_GKr * std::sqrt(c_ko / 5.4) * s_IKr_xr * rkr * (s_cell_v - EK);
 
         const double KsCa = 1.0 + 0.6 / (1.0 + std::pow(3.8e-05 / s_cai, 1.4));
-        const double tau_xs1 = 300.0 + 1.0 / (1e-06 * std::exp((s_cell_v + 50.0) / 20.0) + 0.04 * std::exp(-(s_cell_v + 50.0) / 20.0));
-        const double tau_xs2 = 1.0 / (0.01 * std::exp((s_cell_v - 50.0) / 20.0) + 0.0193 * std::exp(-(s_cell_v + 66.54) / 31.0));
-        const double xs1_inf = 1.0 / (1.0 + std::exp(-(s_cell_v - 25.1) / 37.1));
+        const double tau_xs1 = reuseVoltageGateSupport
+            ? SUPPORT_SoA[GAUR_BATCH_SUPPORT_tau_xs1*N + cellI]
+            : 300.0 + 1.0 / (1e-06 * std::exp((s_cell_v + 50.0) / 20.0) + 0.04 * std::exp(-(s_cell_v + 50.0) / 20.0));
+        const double tau_xs2 = reuseVoltageGateSupport
+            ? SUPPORT_SoA[GAUR_BATCH_SUPPORT_tau_xs2*N + cellI]
+            : 1.0 / (0.01 * std::exp((s_cell_v - 50.0) / 20.0) + 0.0193 * std::exp(-(s_cell_v + 66.54) / 31.0));
+        const double xs1_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[GAUR_BATCH_SUPPORT_gInf_xs1*N + cellI]
+            : 1.0 / (1.0 + std::exp(-(s_cell_v - 25.1) / 37.1));
         const double IKs_val = c_GKs * KsCa * s_IKs_xs1 * s_IKs_xs2 * (s_cell_v - EKs);
         const double xs2_inf = xs1_inf;
 

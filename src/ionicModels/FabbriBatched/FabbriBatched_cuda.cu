@@ -32,6 +32,7 @@ namespace
 {
     constexpr int blockSize = 256;
 
+    template<bool reuseVoltageGateSupport = false>
     __global__ void fabbriBatchKernel
     (
         const double t,
@@ -50,7 +51,7 @@ namespace
             return;
         }
 
-        FabbriComputeVariablesBatch
+        FabbriComputeVariablesBatch<reuseVoltageGateSupport>
         (
             t, CONSTANTS, N, cellI, cellI + 1,
             STATES, RATES, SUPPORT,
@@ -127,7 +128,28 @@ void launchFabbriBatchKernel
     StimulusProtocolPOD stimulus
 )
 {
-    fabbriBatchKernel<<<nBlocks(N), blockSize>>>
+    fabbriBatchKernel<false><<<nBlocks(N), blockSize>>>
+    (
+        t, d_CONSTANTS, N,
+        d_STATES, d_RATES, d_SUPPORT,
+        solveVm, stimulus
+    );
+    CUDA_LAUNCH_CHECK();
+}
+
+void launchFabbriFixedVoltageBatchKernel
+(
+    double t,
+    const double* d_CONSTANTS,
+    int N,
+    const double* d_STATES,
+    double* d_RATES,
+    double* d_SUPPORT,
+    bool solveVm,
+    StimulusProtocolPOD stimulus
+)
+{
+    fabbriBatchKernel<true><<<nBlocks(N), blockSize>>>
     (
         t, d_CONSTANTS, N,
         d_STATES, d_RATES, d_SUPPORT,

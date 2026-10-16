@@ -32,6 +32,7 @@ namespace
 {
     constexpr int blockSize = 256;
 
+    template<bool reuseVoltageGateSupport = false>
     __global__ void gaurBatchKernel
     (
         const double t,
@@ -50,7 +51,7 @@ namespace
             return;
         }
 
-        GaurComputeVariablesBatch
+        GaurComputeVariablesBatch<reuseVoltageGateSupport>
         (
             t, CONSTANTS, N, cellI, cellI + 1,
             STATES, RATES, SUPPORT,
@@ -131,7 +132,32 @@ void launchGaurBatchKernel
     // GPU path requires homogeneous single-tissue mesh.
     // Per-cell tissue heterogeneity is not yet implemented on GPU.
     (void)tissueFlag;
-    gaurBatchKernel<<<nBlocks(N), blockSize>>>
+    gaurBatchKernel<false><<<nBlocks(N), blockSize>>>
+    (
+        t, d_CONSTANTS, N,
+        d_STATES, d_RATES, d_SUPPORT,
+        solveVm, stimulus
+    );
+    CUDA_LAUNCH_CHECK();
+}
+
+void launchGaurFixedVoltageBatchKernel
+(
+    double t,
+    const double* d_CONSTANTS,
+    int N,
+    const double* d_STATES,
+    double* d_RATES,
+    double* d_SUPPORT,
+    int tissueFlag,
+    bool solveVm,
+    StimulusProtocolPOD stimulus
+)
+{
+    // GPU path requires homogeneous single-tissue mesh.
+    // Per-cell tissue heterogeneity is not yet implemented on GPU.
+    (void)tissueFlag;
+    gaurBatchKernel<true><<<nBlocks(N), blockSize>>>
     (
         t, d_CONSTANTS, N,
         d_STATES, d_RATES, d_SUPPORT,

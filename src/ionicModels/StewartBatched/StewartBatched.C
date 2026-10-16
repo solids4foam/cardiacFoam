@@ -75,6 +75,18 @@ namespace Foam
         StimulusProtocolPOD stimulus
     );
 
+    void launchStewartFixedVoltageBatchKernel
+    (
+        double t,
+        const double* d_CONSTANTS,
+        int N,
+        const double* d_STATES,
+        double* d_RATES,
+        double* d_SUPPORT,
+        bool solveVm,
+        StimulusProtocolPOD stimulus
+    );
+
     void launchStewartEulerStepKernel
     (
         double* d_STATES,
@@ -327,6 +339,7 @@ void Foam::StewartcompactBatched::solveOnDevice
     const scalar tStart = stepStartTime*timeScaleFactor();
     const bool solveVm = solveVmWithinODESolver();
     const bool useVmExtrapolant = hasVmRate() && !solveVm;
+    const bool fixedVoltageRushLarsen = canReuseVoltageGateSupport();
     scalarField vmStateStart;
     scalarField vmStateRate;
 
@@ -405,7 +418,9 @@ void Foam::StewartcompactBatched::solveOnDevice
                 static_cast<std::size_t>(N)
             );
         }
-        launchStewartBatchKernel
+        const auto launch = fixedVoltageRushLarsen && sub > 0
+            ? launchStewartFixedVoltageBatchKernel : launchStewartBatchKernel;
+        launch
         (
             tSub, cuda_.d_constants, static_cast<int>(N),
             cuda_.d_states, cuda_.d_rates, cuda_.d_support,
@@ -447,7 +462,9 @@ void Foam::StewartcompactBatched::solveOnDevice
             static_cast<std::size_t>(N)
         );
     }
-    launchStewartBatchKernel
+    const auto launchEndpoint = fixedVoltageRushLarsen
+        ? launchStewartFixedVoltageBatchKernel : launchStewartBatchKernel;
+    launchEndpoint
     (
         tStart + dtModel, cuda_.d_constants, static_cast<int>(N),
         cuda_.d_states, cuda_.d_rates, cuda_.d_support,

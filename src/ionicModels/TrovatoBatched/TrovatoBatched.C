@@ -341,7 +341,7 @@ void Foam::TrovatocompactBatched::solveOnDevice
     const bool solveVm = solveVmWithinODESolver();
     const bool useVmExtrapolant = hasVmRate() && !solveVm;
     const bool fixedVoltageRushLarsen =
-        !solveVm && !useVmExtrapolant && !useEulerIntegrator();
+        canReuseVoltageGateSupport();
     scalarField vmStateStart;
     scalarField vmStateRate;
 
