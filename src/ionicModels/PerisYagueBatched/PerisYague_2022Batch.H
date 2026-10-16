@@ -25,6 +25,7 @@ Author
 
 #include "PerisYague_2022Names.H"
 #include "StimulusProtocolPOD.H"
+#include "ionicNumerics.H"
 #include <cmath>
 
 namespace Foam
@@ -196,9 +197,11 @@ CARDIAC_HOST_DEVICE inline void PerisYagueComputeVariablesBatch
         const double ECa = 0.5 * c_RTF * std::log(c_Cao / Cai);
         const double ECl = -c_RTF * std::log(c_Clo / Cli);
 
-        const double am = (std::fabs(V + 47.13) < 1e-6)
+        const double am = (::fabs(-.1*(V + 47.13)) < 1.0e-4)
+                ? 3.2*Foam::xOverExpm1(-.1*(V + 47.13))
+                : ((std::fabs(V + 47.13) < 1e-6)
                           ? 3.2
-                          : 0.32 * (V + 47.13) / (1.0 - std::exp(-0.1 * (V + 47.13)));
+                          : 0.32 * (V + 47.13) / (1.0 - std::exp(-0.1 * (V + 47.13))));
         const double bm = 0.08 * std::exp(-V / 11.0);
         const double m_inf = reuseVoltageGateSupport
             ? SUPPORT_SoA[PERISYAGUE_BATCH_SUPPORT_gInf_m*N + cellI]
@@ -238,8 +241,12 @@ CARDIAC_HOST_DEVICE inline void PerisYagueComputeVariablesBatch
 
         const double IK1 = c_gK1 * (V - EK - 5.0) / (1.0 + std::exp(0.063 * (V + 70.0)));
 
-        const double axr = 0.0003 * (V + 14.1) / (1.0 - std::exp(-(V + 14.1) / 5.0));
-        const double bxr = 7.3898e-5 * (V - 3.3328) / (std::exp((V - 3.3328) / 5.1237) - 1.0);
+        const double axr = (::fabs(-(V + 14.1)/5.0) < 1.0e-4)
+                ? .0003*5.0*Foam::xOverExpm1(-(V + 14.1)/5.0)
+                : (0.0003 * (V + 14.1) / (1.0 - std::exp(-(V + 14.1) / 5.0)));
+        const double bxr = (::fabs((V - 3.3328)/5.1237) < 1.0e-4)
+                ? 7.3898e-5*5.1237*Foam::xOverExpm1((V - 3.3328)/5.1237)
+                : (7.3898e-5 * (V - 3.3328) / (std::exp((V - 3.3328) / 5.1237) - 1.0));
         const double xr_inf = reuseVoltageGateSupport
             ? SUPPORT_SoA[PERISYAGUE_BATCH_SUPPORT_gInf_xr*N + cellI]
             : axr / (axr + bxr);
@@ -248,8 +255,12 @@ CARDIAC_HOST_DEVICE inline void PerisYagueComputeVariablesBatch
             : 1.0 / (axr + bxr);
         const double IKr = c_gKr * s_xr * (V - EK) / (1.0 + std::exp((V + 15.0) / 22.4));
 
-        const double axs = 4e-5 * (V - 18.80816) / (1.0 - std::exp(-(V - 18.80816) / 17.0));
-        const double bxs = 3.5e-5 * (V - 18.80816) / (std::exp((V - 18.80816) / 9.0) - 1.0);
+        const double axs = (::fabs(-(V - 18.80816)/17.0) < 1.0e-4)
+                ? 4e-5*17.0*Foam::xOverExpm1(-(V - 18.80816)/17.0)
+                : (4e-5 * (V - 18.80816) / (1.0 - std::exp(-(V - 18.80816) / 17.0)));
+        const double bxs = (::fabs((V - 18.80816)/9.0) < 1.0e-4)
+                ? 3.5e-5*9.0*Foam::xOverExpm1((V - 18.80816)/9.0)
+                : (3.5e-5 * (V - 18.80816) / (std::exp((V - 18.80816) / 9.0) - 1.0));
         const double xs_inf = reuseVoltageGateSupport
             ? SUPPORT_SoA[PERISYAGUE_BATCH_SUPPORT_gInf_xs*N + cellI]
             : 1.0 / std::sqrt(1.0 + std::exp(-(V - 19.9) / 12.7));
@@ -291,10 +302,13 @@ CARDIAC_HOST_DEVICE inline void PerisYagueComputeVariablesBatch
         const double V_plus_5 = V + 5.0;
         const double d_tau = reuseVoltageGateSupport
             ? SUPPORT_SoA[PERISYAGUE_BATCH_SUPPORT_tau_d*N + cellI]
-            : (std::fabs(V_plus_5) < 1e-6)
+            :
+                (::fabs((V + 5.0)/6.24) < 1.0e-4)
+                ? 1.0/(.035*6.24*(Foam::xOverExpm1(-(V + 5.0)/6.24) + Foam::xOverExpm1((V + 5.0)/6.24)))
+                : ((std::fabs(V_plus_5) < 1e-6)
                              ? 1.0
                              : (1.0 - std::exp(-V_plus_5 / 6.24))
-                               / (0.035 * V_plus_5 * (1.0 + std::exp(-V_plus_5 / 6.24)));
+                               / (0.035 * V_plus_5 * (1.0 + std::exp(-V_plus_5 / 6.24))));
 
         const double f_inf = reuseVoltageGateSupport
             ? SUPPORT_SoA[PERISYAGUE_BATCH_SUPPORT_gInf_f*N + cellI]
@@ -352,11 +366,14 @@ CARDIAC_HOST_DEVICE inline void PerisYagueComputeVariablesBatch
         const double V_minus_7_9 = V - 7.9;
         const double w_tau = reuseVoltageGateSupport
             ? SUPPORT_SoA[PERISYAGUE_BATCH_SUPPORT_tau_ryr_w*N + cellI]
-            : 6.0
+            :
+                (::fabs((V - 7.9)/5.0) < 1.0e-4)
+                ? 6.0/(5.0*(Foam::xOverExpm1(-(V - 7.9)/5.0) + .3*Foam::xOverExpm1((V - 7.9)/5.0)))
+                : (6.0
                              * ((std::fabs(V_minus_7_9) < 1e-6)
                                 ? 2.0 / 13.0
                                 : (1.0 - std::exp(-V_minus_7_9 / 5.0))
-                                  / ((1.0 + 0.3 * std::exp(-V_minus_7_9 / 5.0)) * V_minus_7_9));
+                                  / ((1.0 + 0.3 * std::exp(-V_minus_7_9 / 5.0)) * V_minus_7_9)));
 
         const double u_inf_ryr = 1.0 / (1.0 + std::exp(-(Fn - c_c1) / c_c2));
         const double v_inf_ryr = 1.0 - 1.0 / (1.0 + std::exp(-(Fn - 0.2 * c_c1) / c_c2));
