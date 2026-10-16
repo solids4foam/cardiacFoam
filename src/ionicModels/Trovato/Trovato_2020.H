@@ -25,6 +25,7 @@ Author
 
 #include "Trovato_2020Names.H"
 #include "stimulusIO.H"
+#include "ionicNumerics.H"
 
 static const char* TrovatoSTATES_NAMES[NUM_STATES] = {
     "membrane_v",
@@ -1047,11 +1048,41 @@ TrovatocomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* ST
     RATES[ryr_Jrel2] = (ALGEBRAIC[AV_irelss2] - STATES[ryr_Jrel2]) / ALGEBRAIC[AV_ireltau2];
 
     /* *remaining* */
-    ALGEBRAIC[AV_PhiCaK] = 1.0 * ALGEBRAIC[AV_vffrt] * (0.75 * STATES[Kss] * exp(1.0 * ALGEBRAIC[AV_vfrt]) - 0.75 * CONSTANTS[AC_ko]) / (exp(1.0 * ALGEBRAIC[AV_vfrt]) - 1.0);
-    ALGEBRAIC[AV_PhiCaL] = 4.0 * ALGEBRAIC[AV_vffrt] * (STATES[Cass] * exp(2.0 * ALGEBRAIC[AV_vfrt]) - 0.341 * CONSTANTS[AC_cao]) / (exp(2.0 * ALGEBRAIC[AV_vfrt]) - 1.0);
-    ALGEBRAIC[AV_PhiCaNa] = 1.0 * ALGEBRAIC[AV_vffrt] * (0.75 * STATES[Nass] * exp(1.0 * ALGEBRAIC[AV_vfrt]) - 0.75 * CONSTANTS[AC_nao]) / (exp(1.0 * ALGEBRAIC[AV_vfrt]) - 1.0);
-    ALGEBRAIC[AV_ICab_ICab] = CONSTANTS[AC_PCab] * 4.0 * ALGEBRAIC[AV_vffrt] * (STATES[Casl] * exp(2.0 * ALGEBRAIC[AV_vfrt]) - 0.341 * CONSTANTS[AC_cao]) / (exp(2.0 * ALGEBRAIC[AV_vfrt]) - 1.0);
-    ALGEBRAIC[AV_INab_INab] = CONSTANTS[AC_PNab] * ALGEBRAIC[AV_vffrt] * (STATES[Nasl] * exp(ALGEBRAIC[AV_vfrt]) - CONSTANTS[AC_nao]) / (exp(ALGEBRAIC[AV_vfrt]) - 1.0);
+    ALGEBRAIC[AV_PhiCaK] = fabs(1.0*ALGEBRAIC[AV_vfrt]) < 1.0e-4
+        ? Foam::ghkDrivingForce
+        (
+            ALGEBRAIC[AV_vfrt], ALGEBRAIC[AV_vffrt], 1.0, CONSTANTS[AC_F],
+            0.75*STATES[Kss], 0.75*CONSTANTS[AC_ko]
+        )
+        : 1.0 * ALGEBRAIC[AV_vffrt] * (0.75 * STATES[Kss] * exp(1.0 * ALGEBRAIC[AV_vfrt]) - 0.75 * CONSTANTS[AC_ko]) / (exp(1.0 * ALGEBRAIC[AV_vfrt]) - 1.0);
+    ALGEBRAIC[AV_PhiCaL] = fabs(2.0*ALGEBRAIC[AV_vfrt]) < 1.0e-4
+        ? Foam::ghkDrivingForce
+        (
+            ALGEBRAIC[AV_vfrt], ALGEBRAIC[AV_vffrt], 2.0, CONSTANTS[AC_F],
+            STATES[Cass], 0.341*CONSTANTS[AC_cao]
+        )
+        : 4.0 * ALGEBRAIC[AV_vffrt] * (STATES[Cass] * exp(2.0 * ALGEBRAIC[AV_vfrt]) - 0.341 * CONSTANTS[AC_cao]) / (exp(2.0 * ALGEBRAIC[AV_vfrt]) - 1.0);
+    ALGEBRAIC[AV_PhiCaNa] = fabs(1.0*ALGEBRAIC[AV_vfrt]) < 1.0e-4
+        ? Foam::ghkDrivingForce
+        (
+            ALGEBRAIC[AV_vfrt], ALGEBRAIC[AV_vffrt], 1.0, CONSTANTS[AC_F],
+            0.75*STATES[Nass], 0.75*CONSTANTS[AC_nao]
+        )
+        : 1.0 * ALGEBRAIC[AV_vffrt] * (0.75 * STATES[Nass] * exp(1.0 * ALGEBRAIC[AV_vfrt]) - 0.75 * CONSTANTS[AC_nao]) / (exp(1.0 * ALGEBRAIC[AV_vfrt]) - 1.0);
+    ALGEBRAIC[AV_ICab_ICab] = fabs(2.0*ALGEBRAIC[AV_vfrt]) < 1.0e-4
+        ? CONSTANTS[AC_PCab]*Foam::ghkDrivingForce
+        (
+            ALGEBRAIC[AV_vfrt], ALGEBRAIC[AV_vffrt], 2.0, CONSTANTS[AC_F],
+            STATES[Casl], 0.341*CONSTANTS[AC_cao]
+        )
+        : CONSTANTS[AC_PCab] * 4.0 * ALGEBRAIC[AV_vffrt] * (STATES[Casl] * exp(2.0 * ALGEBRAIC[AV_vfrt]) - 0.341 * CONSTANTS[AC_cao]) / (exp(2.0 * ALGEBRAIC[AV_vfrt]) - 1.0);
+    ALGEBRAIC[AV_INab_INab] = fabs(1.0*ALGEBRAIC[AV_vfrt]) < 1.0e-4
+        ? CONSTANTS[AC_PNab]*Foam::ghkDrivingForce
+        (
+            ALGEBRAIC[AV_vfrt], ALGEBRAIC[AV_vffrt], 1.0, CONSTANTS[AC_F],
+            STATES[Nasl], CONSTANTS[AC_nao]
+        )
+        : CONSTANTS[AC_PNab] * ALGEBRAIC[AV_vffrt] * (STATES[Nasl] * exp(ALGEBRAIC[AV_vfrt]) - CONSTANTS[AC_nao]) / (exp(ALGEBRAIC[AV_vfrt]) - 1.0);
     RATES[Ksl] = -(ALGEBRAIC[AV_Ito_Ito] + ALGEBRAIC[AV_Isus_Isus] + ALGEBRAIC[AV_IKr_IKr] + ALGEBRAIC[AV_IKs_IKs] + ALGEBRAIC[AV_IfK] + ALGEBRAIC[AV_IK1_IK1] + ALGEBRAIC[Istim] - 2.0 * ALGEBRAIC[AV_INaK_INaK]) * CONSTANTS[AC_cm] * CONSTANTS[AC_Acap] / (CONSTANTS[AC_F] * CONSTANTS[AC_vsl]) + ALGEBRAIC[AV_JdiffK] * CONSTANTS[AC_vss] / CONSTANTS[AC_vsl] + -ALGEBRAIC[AV_JgapK];
     ALGEBRAIC[AV_ICaK] = (1.0 - ALGEBRAIC[AV_fICaLp]) * CONSTANTS[AC_PCaK] * ALGEBRAIC[AV_PhiCaK] * STATES[ICaL_d] * (ALGEBRAIC[AV_f] * (1.0 - STATES[ICaL_nca]) + STATES[ICaL_jca] * ALGEBRAIC[AV_fca] * STATES[ICaL_nca]) + ALGEBRAIC[AV_fICaLp] * CONSTANTS[AC_PCaKp] * ALGEBRAIC[AV_PhiCaK] * STATES[ICaL_d] * (ALGEBRAIC[AV_fp] * (1.0 - STATES[ICaL_nca]) + STATES[ICaL_jca] * ALGEBRAIC[AV_fcap] * STATES[ICaL_nca]);
     ALGEBRAIC[AV_ICaL_ICaL] = (1.0 - ALGEBRAIC[AV_fICaLp]) * CONSTANTS[AC_PCa] * ALGEBRAIC[AV_PhiCaL] * STATES[ICaL_d] * (ALGEBRAIC[AV_f] * (1.0 - STATES[ICaL_nca]) + STATES[ICaL_jca] * ALGEBRAIC[AV_fca] * STATES[ICaL_nca]) + ALGEBRAIC[AV_fICaLp] * CONSTANTS[AC_PCap] * ALGEBRAIC[AV_PhiCaL] * STATES[ICaL_d] * (ALGEBRAIC[AV_fp] * (1.0 - STATES[ICaL_nca]) + STATES[ICaL_jca] * ALGEBRAIC[AV_fcap] * STATES[ICaL_nca]);

@@ -293,7 +293,14 @@ CARDIAC_HOST_DEVICE inline void TNNPComputeVariablesBatch
                                       / (s_K_i + c_P_kna * s_Na_i));
         const double a_i_Ks  = c_g_Ks * std::pow(s_Xs, 2.00000) * (s_V - a_E_Ks);
 
-        const double a_i_CaL = (c_g_CaL * s_d * s_f * s_fCa * 4.00000 * s_V
+        // The original division is 0/0 at V=0, before any gate update.
+        const double a_i_CaL = std::fabs(2.0*s_V*c_FRT_V) < 1.0e-4
+            ? c_g_CaL*s_d*s_f*s_fCa*Foam::ghkDrivingForce
+              (
+                  s_V*c_FRT_V, s_V*c_F*c_F/(c_R*c_T),
+                  2.0, c_F, s_Ca_i, 0.341000*c_Ca_o
+              )
+            : (c_g_CaL * s_d * s_f * s_fCa * 4.00000 * s_V
                                * std::pow(c_F, 2.00000) / (c_R * c_T))
                              * (s_Ca_i * std::exp(2.00000 * s_V * c_FRT_V)
                                - 0.341000 * c_Ca_o)

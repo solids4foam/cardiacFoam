@@ -25,6 +25,7 @@ Author
 
 #include "Trovato_2020Names.H"
 #include "StimulusProtocolPOD.H"
+#include "ionicNumerics.H"
 #include <cmath>
 
 namespace Foam
@@ -696,11 +697,41 @@ CARDIAC_HOST_DEVICE inline void TrovatoComputeVariablesBatch
     rate_ryr_Jrel2 = (alg_AV_irelss2 - state_ryr_Jrel2) / alg_AV_ireltau2;
 
     /* *remaining* */
-    alg_AV_PhiCaK = 1.0 * alg_AV_vffrt * (0.75 * state_Kss * exp(1.0 * alg_AV_vfrt) - 0.75 * CONSTANTS[AC_ko]) / (exp(1.0 * alg_AV_vfrt) - 1.0);
-    alg_AV_PhiCaL = 4.0 * alg_AV_vffrt * (state_Cass * exp(2.0 * alg_AV_vfrt) - 0.341 * CONSTANTS[AC_cao]) / (exp(2.0 * alg_AV_vfrt) - 1.0);
-    alg_AV_PhiCaNa = 1.0 * alg_AV_vffrt * (0.75 * state_Nass * exp(1.0 * alg_AV_vfrt) - 0.75 * CONSTANTS[AC_nao]) / (exp(1.0 * alg_AV_vfrt) - 1.0);
-    alg_AV_ICab_ICab = CONSTANTS[AC_PCab] * 4.0 * alg_AV_vffrt * (state_Casl * exp(2.0 * alg_AV_vfrt) - 0.341 * CONSTANTS[AC_cao]) / (exp(2.0 * alg_AV_vfrt) - 1.0);
-    alg_AV_INab_INab = CONSTANTS[AC_PNab] * alg_AV_vffrt * (state_Nasl * exp(alg_AV_vfrt) - CONSTANTS[AC_nao]) / (exp(alg_AV_vfrt) - 1.0);
+    alg_AV_PhiCaK = fabs(1.0*alg_AV_vfrt) < 1.0e-4
+        ? Foam::ghkDrivingForce
+        (
+            alg_AV_vfrt, alg_AV_vffrt, 1.0, CONSTANTS[AC_F],
+            0.75*state_Kss, 0.75*CONSTANTS[AC_ko]
+        )
+        : 1.0 * alg_AV_vffrt * (0.75 * state_Kss * exp(1.0 * alg_AV_vfrt) - 0.75 * CONSTANTS[AC_ko]) / (exp(1.0 * alg_AV_vfrt) - 1.0);
+    alg_AV_PhiCaL = fabs(2.0*alg_AV_vfrt) < 1.0e-4
+        ? Foam::ghkDrivingForce
+        (
+            alg_AV_vfrt, alg_AV_vffrt, 2.0, CONSTANTS[AC_F],
+            state_Cass, 0.341*CONSTANTS[AC_cao]
+        )
+        : 4.0 * alg_AV_vffrt * (state_Cass * exp(2.0 * alg_AV_vfrt) - 0.341 * CONSTANTS[AC_cao]) / (exp(2.0 * alg_AV_vfrt) - 1.0);
+    alg_AV_PhiCaNa = fabs(1.0*alg_AV_vfrt) < 1.0e-4
+        ? Foam::ghkDrivingForce
+        (
+            alg_AV_vfrt, alg_AV_vffrt, 1.0, CONSTANTS[AC_F],
+            0.75*state_Nass, 0.75*CONSTANTS[AC_nao]
+        )
+        : 1.0 * alg_AV_vffrt * (0.75 * state_Nass * exp(1.0 * alg_AV_vfrt) - 0.75 * CONSTANTS[AC_nao]) / (exp(1.0 * alg_AV_vfrt) - 1.0);
+    alg_AV_ICab_ICab = fabs(2.0*alg_AV_vfrt) < 1.0e-4
+        ? CONSTANTS[AC_PCab]*Foam::ghkDrivingForce
+        (
+            alg_AV_vfrt, alg_AV_vffrt, 2.0, CONSTANTS[AC_F],
+            state_Casl, 0.341*CONSTANTS[AC_cao]
+        )
+        : CONSTANTS[AC_PCab] * 4.0 * alg_AV_vffrt * (state_Casl * exp(2.0 * alg_AV_vfrt) - 0.341 * CONSTANTS[AC_cao]) / (exp(2.0 * alg_AV_vfrt) - 1.0);
+    alg_AV_INab_INab = fabs(1.0*alg_AV_vfrt) < 1.0e-4
+        ? CONSTANTS[AC_PNab]*Foam::ghkDrivingForce
+        (
+            alg_AV_vfrt, alg_AV_vffrt, 1.0, CONSTANTS[AC_F],
+            state_Nasl, CONSTANTS[AC_nao]
+        )
+        : CONSTANTS[AC_PNab] * alg_AV_vffrt * (state_Nasl * exp(alg_AV_vfrt) - CONSTANTS[AC_nao]) / (exp(alg_AV_vfrt) - 1.0);
     rate_Ksl = -(alg_AV_Ito_Ito + alg_AV_Isus_Isus + alg_AV_IKr_IKr + alg_AV_IKs_IKs + alg_AV_IfK + alg_AV_IK1_IK1 + alg_Istim - 2.0 * alg_AV_INaK_INaK) * CONSTANTS[AC_cm] * CONSTANTS[AC_Acap] / (CONSTANTS[AC_F] * CONSTANTS[AC_vsl]) + alg_AV_JdiffK * CONSTANTS[AC_vss] / CONSTANTS[AC_vsl] + -alg_AV_JgapK;
     alg_AV_ICaK = (1.0 - alg_AV_fICaLp) * CONSTANTS[AC_PCaK] * alg_AV_PhiCaK * state_ICaL_d * (alg_AV_f * (1.0 - state_ICaL_nca) + state_ICaL_jca * alg_AV_fca * state_ICaL_nca) + alg_AV_fICaLp * CONSTANTS[AC_PCaKp] * alg_AV_PhiCaK * state_ICaL_d * (alg_AV_fp * (1.0 - state_ICaL_nca) + state_ICaL_jca * alg_AV_fcap * state_ICaL_nca);
     alg_AV_ICaL_ICaL = (1.0 - alg_AV_fICaLp) * CONSTANTS[AC_PCa] * alg_AV_PhiCaL * state_ICaL_d * (alg_AV_f * (1.0 - state_ICaL_nca) + state_ICaL_jca * alg_AV_fca * state_ICaL_nca) + alg_AV_fICaLp * CONSTANTS[AC_PCap] * alg_AV_PhiCaL * state_ICaL_d * (alg_AV_fp * (1.0 - state_ICaL_nca) + state_ICaL_jca * alg_AV_fcap * state_ICaL_nca);
