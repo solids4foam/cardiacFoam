@@ -122,6 +122,21 @@ namespace Foam
         StimulusProtocolPOD stimulus
     );
 
+    void launchToRORd_dynClFixedVoltageBatchKernel
+    (
+        double t,
+        const double* d_CONSTANTS,
+        const double* d_CELL_CONSTANTS,
+        bool useCellConstants,
+        int N,
+        const double* d_STATES,
+        double* d_RATES,
+        double* d_SUPPORT,
+        int tissueFlag,
+        bool solveVm,
+        StimulusProtocolPOD stimulus
+    );
+
     void launchToRORd_dynClEulerStepKernel
     (
         double* d_STATES,
@@ -296,6 +311,8 @@ void Foam::ToRORd_dynClcompactBatched::solveOnDevice
     const scalar tStart = stepStartTime*timeScaleFactor();
     const bool solveVm = solveVmWithinODESolver();
     const bool useVmExtrapolant = hasVmRate() && !solveVm;
+    const bool fixedVoltageRushLarsen =
+        !solveVm && !useVmExtrapolant && !useEulerIntegrator();
     scalarField vmStateStart;
     scalarField vmStateRate;
 
@@ -376,7 +393,10 @@ void Foam::ToRORd_dynClcompactBatched::solveOnDevice
                 static_cast<std::size_t>(N)
             );
         }
-        launchToRORd_dynClBatchKernel
+        const auto launch = fixedVoltageRushLarsen && sub > 0
+            ? launchToRORd_dynClFixedVoltageBatchKernel
+            : launchToRORd_dynClBatchKernel;
+        launch
         (
             tSub,
             cuda_.d_constants,
@@ -422,7 +442,10 @@ void Foam::ToRORd_dynClcompactBatched::solveOnDevice
             static_cast<std::size_t>(N)
         );
     }
-    launchToRORd_dynClBatchKernel
+    const auto launchEndpoint = fixedVoltageRushLarsen
+        ? launchToRORd_dynClFixedVoltageBatchKernel
+        : launchToRORd_dynClBatchKernel;
+    launchEndpoint
     (
         tStart + dtModel,
         cuda_.d_constants,
