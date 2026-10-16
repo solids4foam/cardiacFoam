@@ -68,6 +68,20 @@ namespace Foam
         bool solveVm,
         StimulusProtocolPOD stimulus
     );
+    void launchTnnpFixedVoltageBatchKernel
+    (
+        double t,
+        const double* d_CONSTANTS,
+        const double* d_CELL_CONSTANTS,
+        bool useCellConstants,
+        int N,
+        double* d_STATES,
+        double* d_RATES,
+        double* d_SUPPORT,
+        int tissueFlag,
+        bool solveVm,
+        StimulusProtocolPOD stimulus
+    );
     void launchTnnpFusedEulerKernel
     (
         double t,
@@ -256,6 +270,8 @@ void Foam::TNNPcompactBatched::solveOnDevice
     const bool solveVm = solveVmWithinODESolver();
     const int tFlag = static_cast<int>(tissue());
     const bool useVmExtrapolant = hasVmRate() && !solveVm;
+    const bool fixedVoltageRushLarsen =
+        !solveVm && !useVmExtrapolant && !useEulerIntegrator();
     scalarField vmStateStart;
     scalarField vmStateRate;
 
@@ -350,7 +366,10 @@ void Foam::TNNPcompactBatched::solveOnDevice
         }
         else
         {
-            launchTnnpBatchKernel
+            const auto launch = fixedVoltageRushLarsen && sub > 0
+                ? launchTnnpFixedVoltageBatchKernel
+                : launchTnnpBatchKernel;
+            launch
             (
                 tSub, cuda_.d_constants, cuda_.d_cellConstants,
                 hasHeterogeneousConstants(), static_cast<int>(N),
@@ -392,7 +411,10 @@ void Foam::TNNPcompactBatched::solveOnDevice
     }
     else
     {
-        launchTnnpBatchKernel
+        const auto launchEndpoint = fixedVoltageRushLarsen
+            ? launchTnnpFixedVoltageBatchKernel
+            : launchTnnpBatchKernel;
+        launchEndpoint
         (
             tStart + dtModel,
             cuda_.d_constants,

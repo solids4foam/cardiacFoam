@@ -39,6 +39,11 @@ equations at zero/near-zero voltage against independent finite GHK limits,
 plus full rates/support and actual Rush–Larsen state updates. See its README
 for fixtures, tolerances and baseline reproduction instructions.
 
+`TnnpFixedVoltageReuse` compares full and reused TNNP voltage-gate support
+through repeated CUDA Rush–Larsen updates, including native/blended tissue,
+zero-voltage and branch-boundary cells, fresh first evaluations and changed
+inputs between outer steps. See its README for the direct parity contract.
+
 ### Kernel fusion
 
 `TNNPEulerFusionParity.C` compares the original separate TNNP GPU RHS/Euler

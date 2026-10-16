@@ -20,4 +20,4 @@ Slurm job **11152** reproduces the original defect. Job **11156** rebuilds the f
 
 Baseline ionic SHA256: `77e8e2e7feabc8c1c7f7634ac2bbcdd069f382a4d3167262a056b4c1dc1afa76`. Corrected ionic SHA256: `08061bab812cf131002ab346faffea3a697f5f13ef60f3fcc3bc42e0d0151ec9`. Source hashes, the preserved failing baseline, pass logs and formula audit are under `/home/simao/cardiacFoam-runs/ionic-ghk-boundary-20261016`, with frozen libraries, binaries and source in `/mnt/backup/simao/cardiacFoam-runs/ionic-ghk-boundary-20261016`.
 
-The next optimization candidate remains TNNP voltage-gate coefficient reuse, followed by separately justified model-specific work. This correction closes the identified TNNP/Trovato zero-voltage gap before that rollout.
+This correction closes the identified TNNP/Trovato zero-voltage gap before the subsequent [TNNP voltage-gate reuse rollout](TNNP_FIXED_VOLTAGE_REUSE.md), which also passes its independent checks. Further model-specific optimization remains separate work.

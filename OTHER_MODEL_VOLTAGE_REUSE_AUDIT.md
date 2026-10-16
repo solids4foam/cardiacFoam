@@ -1,5 +1,45 @@
 **Other-model voltage-support reuse audit — 11 October 2026**
 
+**16 October follow-up:** ToRORd reuse has since been implemented and checked
+(`de0d7684`); TNNP reuse also passes its direct, sanitizer, regression and
+matched native checks; see [TNNP_FIXED_VOLTAGE_REUSE.md](TNNP_FIXED_VOLTAGE_REUSE.md).
+A new Luna audit, reviewed
+against the source, covers all nine remaining physiological models and the
+manufactured wrapper. The historical slot inventory below remains useful;
+the refreshed inventory here counts **complete eligible gate pairs**, including
+constant taus, rather than distinct expressions or expensive computations.
+
+| Remaining model | Eligible pairs / dispatched pairs | Required exclusions or restriction |
+|---|---:|---|
+| Trovato | 28 / 30 | Keep both RyR release pairs fresh. ICaL `nca` is outside this RL set and remains fresh. |
+| Fabbri | 16 / 17 | Exclude calcium-dependent `fCa`; conservatively disable reuse during internal voltage clamp. |
+| Grandi | 13 / 15 | Exclude both calcium-buffer pairs; late-sodium `ml` retains alpha/beta work under its original rate equation. |
+| Courtemanche | 12 / 15 | Exclude `fCa` and release `u/v`; release `w` is voltage-only. |
+| Stewart | 12 / 13 | Exclude calcium-dependent `fCass`. |
+| Gaur | 12 / 15 | Exclude `fca` and both release pairs; `aa` retains alpha/beta work under its original rate equation. |
+| PerisYague | 11 / 15 | Exclude `fCa`, `qCa`, release `u/v`; release `w` is voltage-only. |
+| Bueno–Orovio | 3 / 3 | Small RHS; measurement must justify added support loads. |
+| Aliev–Panfilov | 0 / 1 | Recovery tau depends on evolving recovery state. Its cheap voltage-only steady state alone is not a reusable pair. |
+
+Trovato is the next dense candidate. Its calcium-related gate names do not
+imply calcium-dependent coefficients: `fcaf/fcafp/fcas/jca` use the voltage-only
+`fss` steady state; current multipliers and `nca` still depend on evolving
+calcium/CaMK/gate states. Fabbri's usual spontaneously integrated voltage would
+bypass fixed-voltage reuse. For all candidates, preserve the full rate/current
+contract, first-full evaluation, per-outer-step refresh and solved/predicted
+voltage/Euler bypass. Pair counts alone do not predict speedup. Shared roots,
+constant taus and alpha/beta consumers reduce the useful substitution count.
+
+Before a Grandi rollout, independently probe the unguarded late-sodium alpha
+expression at/near -47.13 mV (`Grandi_2011Batch.H:329`); source inspection shows
+another removable zero-over-zero form. This refresh does not claim a runtime
+reproduction or fix for that separate concern. The manufactured wrapper has
+no physiological gate-pair set to target. No further model implementations
+are changed by this audit. Detailed Luna notes are archived under
+`/home/simao/cardiacFoam-runs/tnnp-voltage-reuse-20261016/other-model-coefficient-audit.md`.
+
+**Original 11 October audit follows; implementation status is historical.**
+
 Read-only source audit at `64b483493ed11045a22a43d9d6fcf6cdee91d80d`. TWorld's committed change is specific to its batch evaluator, CUDA kernels and wrapper dispatch. The common ionic backend owns the support buffers, but does not automatically cache model equations. None of the other eleven physiological models currently implements this within-update reuse. This report identifies candidates; it does not establish their correctness or speedup through execution.
 
 The applicable invariant is the voltage actually used by each RHS, rather than merely the voltage passed into `solveODE`. Each audited CUDA wrapper imports prescribed voltage once, then executes `nSubsteps()` RHS/advance pairs and a final RHS/current evaluation. A voltage predictor updates voltage each substep, and solved-voltage integration evolves it. The TWorld guard—prescribed voltage, no predictor, Rush–Larsen—therefore applies to most models, with an additional Fabbri clamp exception below. First evaluation of every outer update must remain full. Static per-cell constants may participate in a cached expression because each cell's table remains unchanged within that update, and the next outer update refreshes the coefficients.
