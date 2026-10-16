@@ -36,10 +36,10 @@ contract, first-full evaluation, per-outer-step refresh and solved/predicted
 voltage/Euler bypass. Pair counts alone do not predict speedup. Shared roots,
 constant taus and alpha/beta consumers reduce the useful substitution count.
 
-Before a Grandi rollout, independently probe the unguarded late-sodium alpha
-expression at/near -47.13 mV (`Grandi_2011Batch.H:329`); source inspection shows
-another removable zero-over-zero form. This refresh does not claim a runtime
-reproduction or fix for that separate concern. The manufactured wrapper has
+The Grandi concern has now been [independently reproduced and corrected](GRANDI_NUMERICAL_BOUNDARIES.md),
+including late sodium at -47.13 mV, calcium activation at its shifted threshold
+and GHK currents at zero, on scalar/host/CUDA paths. Its reuse rollout must
+use that corrected baseline. The manufactured wrapper has
 no physiological gate-pair set to target. No further model implementations
 are changed by this audit. Detailed Luna notes are archived under
 `/home/simao/cardiacFoam-runs/tnnp-voltage-reuse-20261016/other-model-coefficient-audit.md`.

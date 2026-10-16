@@ -25,6 +25,7 @@ Author
 
 #include "Grandi_2011Names.H"
 #include "stimulusIO.H"
+#include "ionicNumerics.H"
 
 static const char* GrandiSTATES_NAMES[NUM_STATES] = {
     "membrane_V",
@@ -707,7 +708,9 @@ GrandicomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STA
     ALGEBRAIC[AV_inal_hl_inf] = 1.0 / (1.0 + exp((STATES[membrane_V] + 91.0) / 6.1));
 
     /* inal_ml */
-    ALGEBRAIC[AV_inal_ml_a] = 0.32 * (STATES[membrane_V] + 47.13) / (1.0 - exp(-0.1 * (STATES[membrane_V] + 47.13)));
+    ALGEBRAIC[AV_inal_ml_a] = fabs(-0.1*(STATES[membrane_V]+47.13)) < 1.0e-4
+        ? 3.2*Foam::xOverExpm1(-0.1*(STATES[membrane_V]+47.13))
+        : 0.32 * (STATES[membrane_V] + 47.13) / (1.0 - exp(-0.1 * (STATES[membrane_V] + 47.13)));
     ALGEBRAIC[AV_inal_ml_b] = 0.08 * exp(-STATES[membrane_V] / 11.0);
     ALGEBRAIC[AV_inal_ml_tau] = 1.0 / (ALGEBRAIC[AV_inal_ml_a] + ALGEBRAIC[AV_inal_ml_b]);
     ALGEBRAIC[AV_inal_ml_inf] = ALGEBRAIC[AV_inal_ml_a] * ALGEBRAIC[AV_inal_ml_tau];
@@ -738,7 +741,9 @@ GrandicomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STA
 
     /* ical_d */
     ALGEBRAIC[AV_ical_d_inf] = 1.0 / (1.0 + exp(-(STATES[membrane_V] + 3.0 * CONSTANTS[AC_ISO] + 9.0) / 6.0));
-    ALGEBRAIC[AV_ical_d_tau] = ALGEBRAIC[AV_ical_d_inf] * (1.0 - exp(-(STATES[membrane_V] + 3.0 * CONSTANTS[AC_ISO] + 9.0) / 6.0)) / (0.035 * (STATES[membrane_V] + 3.0 * CONSTANTS[AC_ISO] + 9.0));
+    ALGEBRAIC[AV_ical_d_tau] = fabs(-(STATES[membrane_V]+3.0*CONSTANTS[AC_ISO]+9.0)/6.0) < 1.0e-4
+        ? ALGEBRAIC[AV_ical_d_inf]/(0.21*Foam::xOverExpm1(-(STATES[membrane_V]+3.0*CONSTANTS[AC_ISO]+9.0)/6.0))
+        : ALGEBRAIC[AV_ical_d_inf] * (1.0 - exp(-(STATES[membrane_V] + 3.0 * CONSTANTS[AC_ISO] + 9.0) / 6.0)) / (0.035 * (STATES[membrane_V] + 3.0 * CONSTANTS[AC_ISO] + 9.0));
 
     /* ical_f */
     ALGEBRAIC[AV_ical_f_inf] = 1.0 / (1.0 + exp((STATES[membrane_V] + 3.0 * CONSTANTS[AC_ISO] + 30.0) / 7.0)) + 0.2 / (1.0 + exp((50.0 - STATES[membrane_V] - 3.0 * CONSTANTS[AC_ISO]) / 20.0));
@@ -788,11 +793,21 @@ GrandicomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STA
     ALGEBRAIC[AV_ical_fCaB_sl_tau] = 1.0 / (1.7 * STATES[Ca_sl] + 0.0119);
     ALGEBRAIC[AV_ical_fCaB_sl_inf] = 1.7 * STATES[Ca_sl] * ALGEBRAIC[AV_ical_fCaB_sl_tau];
     RATES[Ical_fCaB_sl] = (1.7 * STATES[Ca_sl] * (1.0 - STATES[Ical_fCaB_sl]) - 0.0119 * STATES[Ical_fCaB_sl]) * 1.0;
-    ALGEBRAIC[AV_ibarca_jn] = CONSTANTS[AC_pCa] * 4.0 * (STATES[membrane_V] * CONSTANTS[AC_F] * CONSTANTS[AC_FRT]) * (0.341 * STATES[Ca_jn] * exp(2.0 * STATES[membrane_V] * CONSTANTS[AC_FRT]) - 0.341 * CONSTANTS[AC_Ca_o]) / (exp(2.0 * STATES[membrane_V] * CONSTANTS[AC_FRT]) - 1.0) * CONSTANTS[AC_f_conducting];
-    ALGEBRAIC[AV_ibarca_sl] = CONSTANTS[AC_pCa] * 4.0 * (STATES[membrane_V] * CONSTANTS[AC_F] * CONSTANTS[AC_FRT]) * (0.341 * STATES[Ca_sl] * exp(2.0 * STATES[membrane_V] * CONSTANTS[AC_FRT]) - 0.341 * CONSTANTS[AC_Ca_o]) / (exp(2.0 * STATES[membrane_V] * CONSTANTS[AC_FRT]) - 1.0) * CONSTANTS[AC_f_conducting];
-    ALGEBRAIC[AV_ibark] = CONSTANTS[AC_pK] * STATES[membrane_V] * CONSTANTS[AC_F] * CONSTANTS[AC_FRT] * (0.75 * STATES[K_i] * exp(STATES[membrane_V] * CONSTANTS[AC_FRT]) - 0.75 * CONSTANTS[AC_K_o]) / (exp(STATES[membrane_V] * CONSTANTS[AC_FRT]) - 1.0) * CONSTANTS[AC_f_conducting];
-    ALGEBRAIC[AV_ibarna_jn] = CONSTANTS[AC_pNa] * STATES[membrane_V] * CONSTANTS[AC_F] * CONSTANTS[AC_FRT] * (0.75 * STATES[Na_jn] * exp(STATES[membrane_V] * CONSTANTS[AC_FRT]) - 0.75 * CONSTANTS[AC_Na_o]) / (exp(STATES[membrane_V] * CONSTANTS[AC_FRT]) - 1.0) * CONSTANTS[AC_f_conducting];
-    ALGEBRAIC[AV_ibarna_sl] = CONSTANTS[AC_pNa] * STATES[membrane_V] * CONSTANTS[AC_F] * CONSTANTS[AC_FRT] * (0.75 * STATES[Na_sl] * exp(STATES[membrane_V] * CONSTANTS[AC_FRT]) - 0.75 * CONSTANTS[AC_Na_o]) / (exp(STATES[membrane_V] * CONSTANTS[AC_FRT]) - 1.0) * CONSTANTS[AC_f_conducting];
+    ALGEBRAIC[AV_ibarca_jn] = fabs(2.0*STATES[membrane_V]*CONSTANTS[AC_FRT]) < 1.0e-4
+        ? CONSTANTS[AC_pCa]*CONSTANTS[AC_f_conducting]*Foam::ghkDrivingForce(STATES[membrane_V]*CONSTANTS[AC_FRT], STATES[membrane_V]*CONSTANTS[AC_F]*CONSTANTS[AC_FRT], 2.0, CONSTANTS[AC_F], 0.341*STATES[Ca_jn], 0.341*CONSTANTS[AC_Ca_o])
+        : CONSTANTS[AC_pCa] * 4.0 * (STATES[membrane_V] * CONSTANTS[AC_F] * CONSTANTS[AC_FRT]) * (0.341 * STATES[Ca_jn] * exp(2.0 * STATES[membrane_V] * CONSTANTS[AC_FRT]) - 0.341 * CONSTANTS[AC_Ca_o]) / (exp(2.0 * STATES[membrane_V] * CONSTANTS[AC_FRT]) - 1.0) * CONSTANTS[AC_f_conducting];
+    ALGEBRAIC[AV_ibarca_sl] = fabs(2.0*STATES[membrane_V]*CONSTANTS[AC_FRT]) < 1.0e-4
+        ? CONSTANTS[AC_pCa]*CONSTANTS[AC_f_conducting]*Foam::ghkDrivingForce(STATES[membrane_V]*CONSTANTS[AC_FRT], STATES[membrane_V]*CONSTANTS[AC_F]*CONSTANTS[AC_FRT], 2.0, CONSTANTS[AC_F], 0.341*STATES[Ca_sl], 0.341*CONSTANTS[AC_Ca_o])
+        : CONSTANTS[AC_pCa] * 4.0 * (STATES[membrane_V] * CONSTANTS[AC_F] * CONSTANTS[AC_FRT]) * (0.341 * STATES[Ca_sl] * exp(2.0 * STATES[membrane_V] * CONSTANTS[AC_FRT]) - 0.341 * CONSTANTS[AC_Ca_o]) / (exp(2.0 * STATES[membrane_V] * CONSTANTS[AC_FRT]) - 1.0) * CONSTANTS[AC_f_conducting];
+    ALGEBRAIC[AV_ibark] = fabs(1.0*STATES[membrane_V]*CONSTANTS[AC_FRT]) < 1.0e-4
+        ? CONSTANTS[AC_pK]*CONSTANTS[AC_f_conducting]*Foam::ghkDrivingForce(STATES[membrane_V]*CONSTANTS[AC_FRT], STATES[membrane_V]*CONSTANTS[AC_F]*CONSTANTS[AC_FRT], 1.0, CONSTANTS[AC_F], 0.75*STATES[K_i], 0.75*CONSTANTS[AC_K_o])
+        : CONSTANTS[AC_pK] * STATES[membrane_V] * CONSTANTS[AC_F] * CONSTANTS[AC_FRT] * (0.75 * STATES[K_i] * exp(STATES[membrane_V] * CONSTANTS[AC_FRT]) - 0.75 * CONSTANTS[AC_K_o]) / (exp(STATES[membrane_V] * CONSTANTS[AC_FRT]) - 1.0) * CONSTANTS[AC_f_conducting];
+    ALGEBRAIC[AV_ibarna_jn] = fabs(1.0*STATES[membrane_V]*CONSTANTS[AC_FRT]) < 1.0e-4
+        ? CONSTANTS[AC_pNa]*CONSTANTS[AC_f_conducting]*Foam::ghkDrivingForce(STATES[membrane_V]*CONSTANTS[AC_FRT], STATES[membrane_V]*CONSTANTS[AC_F]*CONSTANTS[AC_FRT], 1.0, CONSTANTS[AC_F], 0.75*STATES[Na_jn], 0.75*CONSTANTS[AC_Na_o])
+        : CONSTANTS[AC_pNa] * STATES[membrane_V] * CONSTANTS[AC_F] * CONSTANTS[AC_FRT] * (0.75 * STATES[Na_jn] * exp(STATES[membrane_V] * CONSTANTS[AC_FRT]) - 0.75 * CONSTANTS[AC_Na_o]) / (exp(STATES[membrane_V] * CONSTANTS[AC_FRT]) - 1.0) * CONSTANTS[AC_f_conducting];
+    ALGEBRAIC[AV_ibarna_sl] = fabs(1.0*STATES[membrane_V]*CONSTANTS[AC_FRT]) < 1.0e-4
+        ? CONSTANTS[AC_pNa]*CONSTANTS[AC_f_conducting]*Foam::ghkDrivingForce(STATES[membrane_V]*CONSTANTS[AC_FRT], STATES[membrane_V]*CONSTANTS[AC_F]*CONSTANTS[AC_FRT], 1.0, CONSTANTS[AC_F], 0.75*STATES[Na_sl], 0.75*CONSTANTS[AC_Na_o])
+        : CONSTANTS[AC_pNa] * STATES[membrane_V] * CONSTANTS[AC_F] * CONSTANTS[AC_FRT] * (0.75 * STATES[Na_sl] * exp(STATES[membrane_V] * CONSTANTS[AC_FRT]) - 0.75 * CONSTANTS[AC_Na_o]) / (exp(STATES[membrane_V] * CONSTANTS[AC_FRT]) - 1.0) * CONSTANTS[AC_f_conducting];
     ALGEBRAIC[AV_ICaL_Ca_jn] = CONSTANTS[AC_Fjn_CaL] * ALGEBRAIC[AV_ibarca_jn] * STATES[Ical_d] * STATES[Ical_f] * (1.0 - STATES[Ical_fCaB_jn] + CONSTANTS[AC_fcaCaj]) * pow(CONSTANTS[AC_Q10CaL],
                                                                                                                                      CONSTANTS[AC_Q]) * 0.45;
     ALGEBRAIC[AV_ICaL_Ca_sl] = CONSTANTS[AC_Fsl_CaL] * ALGEBRAIC[AV_ibarca_sl] * STATES[Ical_d] * STATES[Ical_f] * (1.0 - STATES[Ical_fCaB_sl] + CONSTANTS[AC_fcaCaMSL]) * pow(CONSTANTS[AC_Q10CaL],

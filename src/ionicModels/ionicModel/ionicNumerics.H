@@ -27,6 +27,17 @@ License
 namespace Foam
 {
 
+// Removable ratio used by shifted exponential channel-rate expressions.
+CARDIAC_HOST_DEVICE inline double xOverExpm1(const double x)
+{
+    if (::fabs(x) < 1.0e-4)
+    {
+        const double x2 = x*x;
+        return 1.0 - 0.5*x + x2*(1.0/12.0 - x2/720.0);
+    }
+    return x/(::exp(x)-1.0);
+}
+
 // GHK driving force z^2*vffrt*(inside*exp(z*vfrt)-outside)/(exp(z*vfrt)-1).
 // Retain the established expression away from zero. Around zero, factor out
 // x/(exp(x)-1) and evaluate its analytic series, including the exact limit.

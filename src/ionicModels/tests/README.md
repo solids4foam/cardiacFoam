@@ -34,6 +34,11 @@ an independent long-double reference, including zero, tiny signed arguments,
 the series switch and equal concentrations. It can be compiled with a standard
 C++ compiler and include paths to `ionicModel/` and `genericWriter/`.
 
+`GrandiBoundary` reproduces and checks the late-sodium, calcium activation
+and zero-voltage GHK removable limits across scalar, host-batched and CUDA
+evaluation, including actual Rush–Larsen updates. See its README and the
+separate baseline correction report.
+
 `IonicGhkBoundary` checks TNNP and Trovato scalar, host-batched and CUDA
 equations at zero/near-zero voltage against independent finite GHK limits,
 plus full rates/support and actual Rush–Larsen state updates. See its README

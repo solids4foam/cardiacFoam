@@ -92,7 +92,7 @@ public:
 };
 
 template<class Model>
-void run(int backend)
+void run(int backend, const std::vector<double>& extraVoltages={})
 {
     const std::string label = std::string(Model::name())+" backend="+std::to_string(backend);
     Foam::StimulusProtocol stimulus;
@@ -104,6 +104,7 @@ void run(int backend)
     const double boundary = 1e-4*Model::rtOverF(constants.data());
     std::vector<double> voltages = {0.0,-0.0,-1e-14,1e-14,-1e-10,1e-10,
         -1e-6,1e-6,-0.01,0.01,-85.0,-40.0,20.0,50.0};
+    voltages.insert(voltages.begin(),extraVoltages.begin(),extraVoltages.end());
     // Both valences, both signs, and adjacent doubles around branch boundaries.
     for (double scale : {-1.0,-0.5,0.5,1.0})
     {
