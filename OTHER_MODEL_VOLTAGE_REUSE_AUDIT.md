@@ -9,7 +9,13 @@ manufactured wrapper. The historical slot inventory below remains useful;
 the refreshed inventory here counts **complete eligible gate pairs**, including
 constant taus, rather than distinct expressions or expensive computations.
 
-| Remaining model | Eligible pairs / dispatched pairs | Required exclusions or restriction |
+Trovato has subsequently passed its [36-root implementation and matched native
+checks](TROVATO_FIXED_VOLTAGE_REUSE.md), leaving eight physiological models from
+this inventory without a reuse rollout. Its row is retained to document the
+eligibility decision and exclusions; the inventory is not an implementation
+claim for the other models.
+
+| Audited model | Eligible pairs / dispatched pairs | Required exclusions or restriction |
 |---|---:|---|
 | Trovato | 28 / 30 | Keep both RyR release pairs fresh. ICaL `nca` is outside this RL set and remains fresh. |
 | Fabbri | 16 / 17 | Exclude calcium-dependent `fCa`; conservatively disable reuse during internal voltage clamp. |
@@ -21,7 +27,7 @@ constant taus, rather than distinct expressions or expensive computations.
 | Bueno–Orovio | 3 / 3 | Small RHS; measurement must justify added support loads. |
 | Aliev–Panfilov | 0 / 1 | Recovery tau depends on evolving recovery state. Its cheap voltage-only steady state alone is not a reusable pair. |
 
-Trovato is the next dense candidate. Its calcium-related gate names do not
+Trovato's dense subset is now implemented and validated. Its calcium-related gate names do not
 imply calcium-dependent coefficients: `fcaf/fcafp/fcas/jca` use the voltage-only
 `fss` steady state; current multipliers and `nca` still depend on evolving
 calcium/CaMK/gate states. Fabbri's usual spontaneously integrated voltage would

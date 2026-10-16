@@ -100,6 +100,7 @@ enum TROVATO_BATCH_SUPPORT_INDEX
 
 static_assert(NUM_TROVATO_BATCH_SUPPORT == 61, "Trovato compact support layout drift");
 
+template<bool reuseVoltageGateSupport = false>
 CARDIAC_HOST_DEVICE inline void TrovatoComputeVariablesBatch
 (
     const double VOI,
@@ -114,6 +115,8 @@ CARDIAC_HOST_DEVICE inline void TrovatoComputeVariablesBatch
     const StimulusProtocolPOD& stimulus
 )
 {
+    // Reuse requires full support at unchanged prescribed voltage/constants.
+    // Calcium/CaMK, release, nca, rates and current remain fresh.
     using std::exp;
     using std::fabs;
     using std::log;
@@ -548,27 +551,45 @@ CARDIAC_HOST_DEVICE inline void TrovatoComputeVariablesBatch
     alg_AV_EKs = CONSTANTS[AC_R] * CONSTANTS[AC_T] / CONSTANTS[AC_F] * log((CONSTANTS[AC_ko] + CONSTANTS[AC_PKNa] * CONSTANTS[AC_nao]) / (state_Ksl + CONSTANTS[AC_PKNa] * state_Nasl));
 
     /* ICaT */
-    alg_AV_bss = 1.0 / (1.0 + exp(-(state_membrane_v + 30.0) / 7.0));
-    alg_AV_gss = 1.0 / (1.0 + exp((state_membrane_v + 61.0) / 5.0));
-    alg_AV_taub = 1.0 / (1.068 * exp((state_membrane_v + 16.3) / 30.0) + 1.068 * exp(-(state_membrane_v + 16.3) / 30.0));
-    alg_AV_taug = 1.0 / (0.015 * exp((state_membrane_v + 71.7) / 15.4) + 0.015 * exp(-(state_membrane_v + 71.7) / 83.3));
+    alg_AV_bss = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_gInf_ICaT_b*N + cellI]
+        : 1.0 / (1.0 + exp(-(state_membrane_v + 30.0) / 7.0));
+    alg_AV_gss = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_gInf_ICaT_g*N + cellI]
+        : 1.0 / (1.0 + exp((state_membrane_v + 61.0) / 5.0));
+    alg_AV_taub = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_tau_ICaT_b*N + cellI]
+        : 1.0 / (1.068 * exp((state_membrane_v + 16.3) / 30.0) + 1.068 * exp(-(state_membrane_v + 16.3) / 30.0));
+    alg_AV_taug = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_tau_ICaT_g*N + cellI]
+        : 1.0 / (0.015 * exp((state_membrane_v + 71.7) / 15.4) + 0.015 * exp(-(state_membrane_v + 71.7) / 83.3));
     alg_AV_ICaT_ICaT = CONSTANTS[AC_GCaT] * state_ICaT_b * state_ICaT_g * (state_membrane_v - alg_AV_ECa);
     rate_ICaT_b = (alg_AV_bss - state_ICaT_b) / alg_AV_taub;
     rate_ICaT_g = (alg_AV_gss - state_ICaT_g) / alg_AV_taug;
 
     /* IK1 */
     alg_AV_rk1 = 1.0 / (1.0 + exp((state_membrane_v + 116.0 - 5.5 * CONSTANTS[AC_ko]) / 11.0));
-    alg_AV_txk1 = 122.2 / (exp(-(state_membrane_v + 127.2) / 20.36) + exp((state_membrane_v + 236.8) / 69.33));
-    alg_AV_xk1ss = 1.0 / (1.0 + exp(-(state_membrane_v + 2.5538 * CONSTANTS[AC_ko] + 144.59) / (1.5692 * CONSTANTS[AC_ko] + 3.8115)));
+    alg_AV_txk1 = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_tau_IK1_xk1*N + cellI]
+        : 122.2 / (exp(-(state_membrane_v + 127.2) / 20.36) + exp((state_membrane_v + 236.8) / 69.33));
+    alg_AV_xk1ss = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_gInf_IK1_xk1*N + cellI]
+        : 1.0 / (1.0 + exp(-(state_membrane_v + 2.5538 * CONSTANTS[AC_ko] + 144.59) / (1.5692 * CONSTANTS[AC_ko] + 3.8115)));
     alg_AV_IK1_IK1 = CONSTANTS[AC_GK1] * 2.3238 * sqrt(CONSTANTS[AC_ko] / 5.4) * alg_AV_rk1 * state_IK1_xk1 * (state_membrane_v - alg_AV_EK);
     rate_IK1_xk1 = (alg_AV_xk1ss - state_IK1_xk1) / alg_AV_txk1;
 
     /* IKr */
     alg_AV_Axrf = 1.0 / (1.0 + exp((state_membrane_v + 54.81) / 38.21));
     alg_AV_rkr = 1.0 / (1.0 + exp((state_membrane_v + 55.0) / (0.32 * 75.0))) * 1.0 / (1.0 + exp((state_membrane_v - 10.0) / (0.32 * 30.0)));
-    alg_AV_txrf = 12.98 + 1.0 / (0.3652 * exp((state_membrane_v + 17.6 - 31.66) / 3.869) + 4.123e-05 * exp(-(state_membrane_v + 17.6 - 47.78) / 20.38));
-    alg_AV_txrs = 1.865 + 1.0 / (0.06629 * exp((state_membrane_v + 17.2 - 34.7) / 7.355) + 1.128e-05 * exp(-(state_membrane_v + 17.2 - 29.74) / 25.94));
-    alg_AV_xrss = 1.0 / (1.0 + exp(-(state_membrane_v + 8.337) / 6.789));
+    alg_AV_txrf = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_tau_IKr_xrf*N + cellI]
+        : 12.98 + 1.0 / (0.3652 * exp((state_membrane_v + 17.6 - 31.66) / 3.869) + 4.123e-05 * exp(-(state_membrane_v + 17.6 - 47.78) / 20.38));
+    alg_AV_txrs = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_tau_IKr_xrs*N + cellI]
+        : 1.865 + 1.0 / (0.06629 * exp((state_membrane_v + 17.2 - 34.7) / 7.355) + 1.128e-05 * exp(-(state_membrane_v + 17.2 - 29.74) / 25.94));
+    alg_AV_xrss = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_gInf_IKr_xrf*N + cellI]
+        : 1.0 / (1.0 + exp(-(state_membrane_v + 8.337) / 6.789));
     alg_AV_Axrs = 1.0 - alg_AV_Axrf;
     rate_IKr_xrf = (alg_AV_xrss - state_IKr_xrf) / alg_AV_txrf;
     rate_IKr_xrs = (alg_AV_xrss - state_IKr_xrs) / alg_AV_txrs;
@@ -577,9 +598,15 @@ CARDIAC_HOST_DEVICE inline void TrovatoComputeVariablesBatch
 
     /* IKs */
     alg_AV_KsCa = 1.0 + 0.6 / (1.0 + pow(3.8e-05 / state_Casl, 1.4));
-    alg_AV_txs1 = 817.3 + 1.0 / (0.0002326 * exp((state_membrane_v + 48.28) / 17.8) + 0.001292 * exp(-(state_membrane_v + 210.0) / 230.0));
-    alg_AV_txs2 = 1.0 / (0.01 * exp((state_membrane_v - 50.0) / 20.0) + 0.0193 * exp(-(state_membrane_v + 66.54) / 31.0));
-    alg_AV_xs1ss = 1.0 / (1.0 + exp(-(state_membrane_v + 11.6) / 8.932));
+    alg_AV_txs1 = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_tau_IKs_xs1*N + cellI]
+        : 817.3 + 1.0 / (0.0002326 * exp((state_membrane_v + 48.28) / 17.8) + 0.001292 * exp(-(state_membrane_v + 210.0) / 230.0));
+    alg_AV_txs2 = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_tau_IKs_xs2*N + cellI]
+        : 1.0 / (0.01 * exp((state_membrane_v - 50.0) / 20.0) + 0.0193 * exp(-(state_membrane_v + 66.54) / 31.0));
+    alg_AV_xs1ss = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_gInf_IKs_xs1*N + cellI]
+        : 1.0 / (1.0 + exp(-(state_membrane_v + 11.6) / 8.932));
     alg_AV_IKs_IKs = CONSTANTS[AC_GKs] * alg_AV_KsCa * state_IKs_xs1 * state_IKs_xs2 * (state_membrane_v - alg_AV_EKs);
     alg_AV_xs2ss = alg_AV_xs1ss;
     rate_IKs_xs1 = (alg_AV_xs1ss - state_IKs_xs1) / alg_AV_txs1;
@@ -587,15 +614,29 @@ CARDIAC_HOST_DEVICE inline void TrovatoComputeVariablesBatch
 
     /* INa */
     alg_AV_fINap = 1.0 / (1.0 + CONSTANTS[AC_KmCaMK] / alg_AV_CaMKa);
-    alg_AV_hssp = 1.0 / (1.0 + exp((state_membrane_v + 84.7) / 6.22));
-    alg_AV_thf = 1.0 / (3.686e-06 * exp(-(state_membrane_v + 3.8875) / 7.8579) + 16.0 * exp((state_membrane_v - 0.4963) / 9.1843));
-    alg_AV_ths = 1.0 / (0.009794 * exp(-(state_membrane_v + 17.95) / 28.05) + 0.3343 * exp((state_membrane_v + 5.73) / 56.66));
-    alg_AV_tj = 4.859 + 1.0 / (0.8628 * exp(-(state_membrane_v + 116.7258) / 7.6005) + 1.1096 * exp((state_membrane_v + 6.2719) / 9.0358));
-    alg_AV_hss = 1.0 / (1.0 + exp((state_membrane_v + CONSTANTS[AC_hssV1]) / CONSTANTS[AC_hssV2]));
-    alg_AV_mss = 1.0 / (1.0 + exp(-(state_membrane_v + CONSTANTS[AC_mssV1]) / CONSTANTS[AC_mssV2]));
+    alg_AV_hssp = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_gInf_INa_hsp*N + cellI]
+        : 1.0 / (1.0 + exp((state_membrane_v + 84.7) / 6.22));
+    alg_AV_thf = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_tau_INa_hf*N + cellI]
+        : 1.0 / (3.686e-06 * exp(-(state_membrane_v + 3.8875) / 7.8579) + 16.0 * exp((state_membrane_v - 0.4963) / 9.1843));
+    alg_AV_ths = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_tau_INa_hs*N + cellI]
+        : 1.0 / (0.009794 * exp(-(state_membrane_v + 17.95) / 28.05) + 0.3343 * exp((state_membrane_v + 5.73) / 56.66));
+    alg_AV_tj = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_tau_INa_j*N + cellI]
+        : 4.859 + 1.0 / (0.8628 * exp(-(state_membrane_v + 116.7258) / 7.6005) + 1.1096 * exp((state_membrane_v + 6.2719) / 9.0358));
+    alg_AV_hss = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_gInf_INa_hf*N + cellI]
+        : 1.0 / (1.0 + exp((state_membrane_v + CONSTANTS[AC_hssV1]) / CONSTANTS[AC_hssV2]));
+    alg_AV_mss = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_gInf_INa_m*N + cellI]
+        : 1.0 / (1.0 + exp(-(state_membrane_v + CONSTANTS[AC_mssV1]) / CONSTANTS[AC_mssV2]));
     alg_AV_thsp = 3.0 * alg_AV_ths;
     alg_AV_tjp = 1.46 * alg_AV_tj;
-    alg_AV_tm = 1.0 / (CONSTANTS[AC_mtD1] * exp((state_membrane_v + CONSTANTS[AC_mtV1]) / CONSTANTS[AC_mtV2]) + CONSTANTS[AC_mtD2] * exp(-(state_membrane_v + CONSTANTS[AC_mtV3]) / CONSTANTS[AC_mtV4]));
+    alg_AV_tm = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_tau_INa_m*N + cellI]
+        : 1.0 / (CONSTANTS[AC_mtD1] * exp((state_membrane_v + CONSTANTS[AC_mtV1]) / CONSTANTS[AC_mtV2]) + CONSTANTS[AC_mtD2] * exp(-(state_membrane_v + CONSTANTS[AC_mtV3]) / CONSTANTS[AC_mtV4]));
     alg_AV_h = CONSTANTS[AC_Ahf] * state_INa_hf + CONSTANTS[AC_Ahs] * state_INa_hs;
     alg_AV_hp = CONSTANTS[AC_Ahf] * state_INa_hf + CONSTANTS[AC_Ahs] * state_INa_hsp;
     alg_AV_jss = alg_AV_hss;
@@ -608,8 +649,12 @@ CARDIAC_HOST_DEVICE inline void TrovatoComputeVariablesBatch
     rate_INa_jp = (alg_AV_jss - state_INa_jp) / alg_AV_tjp;
 
     /* If */
-    alg_AV_tauy = 2000.0 / (exp((state_membrane_v + 57.0) / 60.0) + exp(-(state_membrane_v + 132.0) / 10.0));
-    alg_AV_yss = 1.0 / (1.0 + exp((state_membrane_v + 87.0) / 9.5));
+    alg_AV_tauy = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_tau_If_y*N + cellI]
+        : 2000.0 / (exp((state_membrane_v + 57.0) / 60.0) + exp(-(state_membrane_v + 132.0) / 10.0));
+    alg_AV_yss = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_gInf_If_y*N + cellI]
+        : 1.0 / (1.0 + exp((state_membrane_v + 87.0) / 9.5));
     alg_AV_IfK = CONSTANTS[AC_GfK] * state_If_y * state_If_y * (state_membrane_v - alg_AV_EK);
     alg_AV_IfNa = CONSTANTS[AC_GfNa] * state_If_y * state_If_y * (state_membrane_v - alg_AV_ENa);
     rate_If_y = (alg_AV_yss - state_If_y) / alg_AV_tauy;
@@ -620,11 +665,21 @@ CARDIAC_HOST_DEVICE inline void TrovatoComputeVariablesBatch
     alg_AV_Isus_Isus = CONSTANTS[AC_Gsus] * alg_AV_asus * (state_membrane_v - alg_AV_EK);
 
     /* Ito */
-    alg_AV_ass = 1.0 / (1.0 + exp((20.0 - state_membrane_v) / 13.0));
-    alg_AV_iss = 1.0 / (1.0 + exp((27.0 + state_membrane_v) / 13.0));
-    alg_AV_taua = 1.0515 / (1.0 / (1.2089 * (1.0 + exp(-(state_membrane_v - 18.4099) / 29.3814))) + 3.5 / (1.0 + exp((state_membrane_v + 100.0) / 29.3814)));
-    alg_AV_tauif = 6.162 + 1.0 / (0.3933 * exp(-(state_membrane_v + 100.0) / 100.0) + 0.08004 * exp((state_membrane_v - 8.0) / 8.59));
-    alg_AV_tauis = 43.0 + 1.0 / (0.001416 * exp(-(state_membrane_v + 96.52) / 59.05) + 1.78e-08 * exp((state_membrane_v + 114.1) / 8.079));
+    alg_AV_ass = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_gInf_Ito_a*N + cellI]
+        : 1.0 / (1.0 + exp((20.0 - state_membrane_v) / 13.0));
+    alg_AV_iss = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_gInf_Ito_i1*N + cellI]
+        : 1.0 / (1.0 + exp((27.0 + state_membrane_v) / 13.0));
+    alg_AV_taua = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_tau_Ito_a*N + cellI]
+        : 1.0515 / (1.0 / (1.2089 * (1.0 + exp(-(state_membrane_v - 18.4099) / 29.3814))) + 3.5 / (1.0 + exp((state_membrane_v + 100.0) / 29.3814)));
+    alg_AV_tauif = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_tau_Ito_i2*N + cellI]
+        : 6.162 + 1.0 / (0.3933 * exp(-(state_membrane_v + 100.0) / 100.0) + 0.08004 * exp((state_membrane_v - 8.0) / 8.59));
+    alg_AV_tauis = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_tau_Ito_i1*N + cellI]
+        : 43.0 + 1.0 / (0.001416 * exp(-(state_membrane_v + 96.52) / 59.05) + 1.78e-08 * exp((state_membrane_v + 114.1) / 8.079));
     alg_AV_Ito_Ito = CONSTANTS[AC_Gto] * state_Ito_a * state_Ito_i1 * state_Ito_i2 * (state_membrane_v - alg_AV_EK);
     rate_Ito_a = (alg_AV_ass - state_Ito_a) / alg_AV_taua;
     rate_Ito_i1 = (alg_AV_iss - state_Ito_i1) / alg_AV_tauis;
@@ -632,9 +687,15 @@ CARDIAC_HOST_DEVICE inline void TrovatoComputeVariablesBatch
 
     /* INaL */
     alg_AV_fINaLp = 1.0 / (1.0 + CONSTANTS[AC_KmCaMK] / alg_AV_CaMKa);
-    alg_AV_hLss = 1.0 / (1.0 + exp((state_membrane_v + 87.61) / 7.488));
-    alg_AV_hLssp = 1.0 / (1.0 + exp((state_membrane_v + 93.81) / 7.488));
-    alg_AV_mLss = 1.0 / (1.0 + exp(-(state_membrane_v + 42.85) / 5.264));
+    alg_AV_hLss = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_gInf_INaL_hL*N + cellI]
+        : 1.0 / (1.0 + exp((state_membrane_v + 87.61) / 7.488));
+    alg_AV_hLssp = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_gInf_INaL_hLp*N + cellI]
+        : 1.0 / (1.0 + exp((state_membrane_v + 93.81) / 7.488));
+    alg_AV_mLss = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_gInf_INaL_mL*N + cellI]
+        : 1.0 / (1.0 + exp(-(state_membrane_v + 42.85) / 5.264));
     alg_AV_tmL = alg_AV_tm;
     alg_AV_INaL_INaL = CONSTANTS[AC_GNaL] * (state_membrane_v - alg_AV_ENa) * state_INaL_mL * ((1.0 - alg_AV_fINaLp) * state_INaL_hL + alg_AV_fINaLp * state_INaL_hLp);
     rate_INaL_hL = (alg_AV_hLss - state_INaL_hL) / CONSTANTS[AC_thL];
@@ -643,15 +704,29 @@ CARDIAC_HOST_DEVICE inline void TrovatoComputeVariablesBatch
 
     /* ICaL */
     alg_AV_Afcaf = 0.3 + 0.6 / (1.0 + exp((state_membrane_v - 10.0) / 10.0));
-    alg_AV_dss = 1.0 / (1.0 + exp(-(state_membrane_v + 3.94 + 3.3) / 4.23));
+    alg_AV_dss = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_gInf_ICaL_d*N + cellI]
+        : 1.0 / (1.0 + exp(-(state_membrane_v + 3.94 + 3.3) / 4.23));
     alg_AV_fICaLp = 1.0 / (1.0 + CONSTANTS[AC_KmCaMK] / alg_AV_CaMKa);
-    alg_AV_fss = 1.0 / (1.0 + exp((state_membrane_v + 19.58 + 3.3) / 3.696));
+    alg_AV_fss = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_gInf_ICaL_ff*N + cellI]
+        : 1.0 / (1.0 + exp((state_membrane_v + 19.58 + 3.3) / 3.696));
     alg_AV_km2n = state_ICaL_jca * 1.0;
-    alg_AV_td = 0.6 + 1.0 / (exp(-0.05 * (state_membrane_v + 6.0)) + exp(0.09 * (state_membrane_v + 14.0)));
-    alg_AV_tfcaf = 0.72 * (7.0 + 1.0 / (0.04 * exp(-(state_membrane_v + 15.19 - 4.0) / 7.0) + 0.04 * exp((state_membrane_v + 15.19 - 4.0) / 7.0)));
-    alg_AV_tfcas = 0.49 * (100.0 + 1.0 / (0.00012 * exp(-(state_membrane_v + 15.19) / 3.0) + 0.00012 * exp((state_membrane_v + 15.19) / 7.0)));
-    alg_AV_tff = 7.0 + 1.0 / (0.0045 * exp(-(state_membrane_v + 20.0 + 15.19) / 10.0) + 0.0045 * exp((state_membrane_v + 20.0 + 15.19) / 10.0));
-    alg_AV_tfs = 1000.0 + 1.0 / (3.5e-05 * exp(-(state_membrane_v + 5.0 + 15.19) / 4.0) + 3.5e-05 * exp((state_membrane_v + 5.0 + 15.19) / 6.0));
+    alg_AV_td = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_tau_ICaL_d*N + cellI]
+        : 0.6 + 1.0 / (exp(-0.05 * (state_membrane_v + 6.0)) + exp(0.09 * (state_membrane_v + 14.0)));
+    alg_AV_tfcaf = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_tau_ICaL_fcaf*N + cellI]
+        : 0.72 * (7.0 + 1.0 / (0.04 * exp(-(state_membrane_v + 15.19 - 4.0) / 7.0) + 0.04 * exp((state_membrane_v + 15.19 - 4.0) / 7.0)));
+    alg_AV_tfcas = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_tau_ICaL_fcas*N + cellI]
+        : 0.49 * (100.0 + 1.0 / (0.00012 * exp(-(state_membrane_v + 15.19) / 3.0) + 0.00012 * exp((state_membrane_v + 15.19) / 7.0)));
+    alg_AV_tff = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_tau_ICaL_ff*N + cellI]
+        : 7.0 + 1.0 / (0.0045 * exp(-(state_membrane_v + 20.0 + 15.19) / 10.0) + 0.0045 * exp((state_membrane_v + 20.0 + 15.19) / 10.0));
+    alg_AV_tfs = reuseVoltageGateSupport
+        ? SUPPORT_SoA[TROVATO_BATCH_SUPPORT_tau_ICaL_fs*N + cellI]
+        : 1000.0 + 1.0 / (3.5e-05 * exp(-(state_membrane_v + 5.0 + 15.19) / 4.0) + 3.5e-05 * exp((state_membrane_v + 5.0 + 15.19) / 6.0));
     alg_AV_Afcas = 1.0 - alg_AV_Afcaf;
     alg_AV_anca = 1.0 / (CONSTANTS[AC_k2n] / alg_AV_km2n + pow(1.0 + CONSTANTS[AC_Kmn] / state_Cass, 4.0));
     alg_AV_fcass = alg_AV_fss;

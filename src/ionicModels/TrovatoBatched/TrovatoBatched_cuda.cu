@@ -32,6 +32,7 @@ namespace
 {
     constexpr int blockSize = 256;
 
+    template<bool reuseVoltageGateSupport = false>
     __global__ void trovatoBatchKernel
     (
         const double t,
@@ -50,7 +51,7 @@ namespace
             return;
         }
 
-        TrovatoComputeVariablesBatch
+        TrovatoComputeVariablesBatch<reuseVoltageGateSupport>
         (
             t, CONSTANTS, N, cellI, cellI + 1,
             STATES, RATES, SUPPORT,
@@ -127,7 +128,29 @@ void launchTrovatoBatchKernel
     StimulusProtocolPOD stimulus
 )
 {
-    trovatoBatchKernel<<<nBlocks(N), blockSize>>>
+    trovatoBatchKernel<false><<<nBlocks(N), blockSize>>>
+    (
+        t, d_CONSTANTS, N,
+        d_STATES, d_RATES, d_SUPPORT,
+        solveVm, stimulus
+    );
+    CUDA_LAUNCH_CHECK();
+}
+
+
+void launchTrovatoFixedVoltageBatchKernel
+(
+    double t,
+    const double* d_CONSTANTS,
+    int N,
+    const double* d_STATES,
+    double* d_RATES,
+    double* d_SUPPORT,
+    bool solveVm,
+    StimulusProtocolPOD stimulus
+)
+{
+    trovatoBatchKernel<true><<<nBlocks(N), blockSize>>>
     (
         t, d_CONSTANTS, N,
         d_STATES, d_RATES, d_SUPPORT,

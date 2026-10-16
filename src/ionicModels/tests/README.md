@@ -44,6 +44,11 @@ through repeated CUDA Rush–Larsen updates, including native/blended tissue,
 zero-voltage and branch-boundary cells, fresh first evaluations and changed
 inputs between outer steps. See its README for the direct parity contract.
 
+`TrovatoFixedVoltageReuse` compares full and selectively reused Trovato
+coefficients while retaining fresh RyR release, calcium/CaMK and `nca` terms.
+Its README describes the 46-state/61-support contract and uniform parameter
+fixtures; Trovato has no native heterogeneity fixture.
+
 ### Kernel fusion
 
 `TNNPEulerFusionParity.C` compares the original separate TNNP GPU RHS/Euler

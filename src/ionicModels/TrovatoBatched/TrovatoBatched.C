@@ -101,6 +101,18 @@ namespace Foam
         StimulusProtocolPOD stimulus
     );
 
+    void launchTrovatoFixedVoltageBatchKernel
+    (
+        double t,
+        const double* d_CONSTANTS,
+        int N,
+        const double* d_STATES,
+        double* d_RATES,
+        double* d_SUPPORT,
+        bool solveVm,
+        StimulusProtocolPOD stimulus
+    );
+
     void launchTrovatoEulerStepKernel
     (
         double* d_STATES,
@@ -328,6 +340,8 @@ void Foam::TrovatocompactBatched::solveOnDevice
     const scalar tStart = stepStartTime*timeScaleFactor();
     const bool solveVm = solveVmWithinODESolver();
     const bool useVmExtrapolant = hasVmRate() && !solveVm;
+    const bool fixedVoltageRushLarsen =
+        !solveVm && !useVmExtrapolant && !useEulerIntegrator();
     scalarField vmStateStart;
     scalarField vmStateRate;
 
@@ -406,7 +420,10 @@ void Foam::TrovatocompactBatched::solveOnDevice
                 static_cast<std::size_t>(N)
             );
         }
-        launchTrovatoBatchKernel
+        const auto launch = fixedVoltageRushLarsen && sub > 0
+            ? launchTrovatoFixedVoltageBatchKernel
+            : launchTrovatoBatchKernel;
+        launch
         (
             tSub, cuda_.d_constants, static_cast<int>(N),
             cuda_.d_states, cuda_.d_rates, cuda_.d_support,
@@ -448,7 +465,10 @@ void Foam::TrovatocompactBatched::solveOnDevice
             static_cast<std::size_t>(N)
         );
     }
-    launchTrovatoBatchKernel
+    const auto launchEndpoint = fixedVoltageRushLarsen
+        ? launchTrovatoFixedVoltageBatchKernel
+        : launchTrovatoBatchKernel;
+    launchEndpoint
     (
         tStart + dtModel, cuda_.d_constants, static_cast<int>(N),
         cuda_.d_states, cuda_.d_rates, cuda_.d_support,
