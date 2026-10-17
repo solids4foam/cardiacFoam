@@ -1,5 +1,8 @@
 # GPU electrophysiology branch guide — 16 October 2026
 
+For the connected methods, preserved ODE research/tools and tables of measured
+gains, read [the parent guide](GPU_ELECTROPHYSIOLOGY_README.md) first.
+
 Start here for branch `GPU-electrophysiology-characterization`. It was created
 on 4 October from `fa49cfa9`, the active-tension-characterization branch tip.
 **The batched models and CUDA kernels already existed at that starting point.**
@@ -124,15 +127,18 @@ Use these documents according to the question being asked:
 | [IONIC_GPU_CORE_CUMULATIVE.md](IONIC_GPU_CORE_CUMULATIVE.md) | Direct old/new code-only timing for TWorld and ToRORd. Read the measured comparison; its older remaining-work list is superseded by this guide and later completion reports. |
 | [BUENO_SHARP_IMPLEMENTATION.md](BUENO_SHARP_IMPLEMENTATION.md) | Exact production Heaviside change and post-adoption checks. Read [BUENO_SWITCH_COMPARISON.md](BUENO_SWITCH_COMPARISON.md) only for the experiment and ODE explanation behind that decision. |
 | [IONIC_GPU_COMMON_BACKEND.md](IONIC_GPU_COMMON_BACKEND.md) | Shared lifecycle construction and its all-model API/coupled parity evidence. [IONIC_GPU_HETEROGENEITY_RESIDENCY.md](IONIC_GPU_HETEROGENEITY_RESIDENCY.md) explains the static-constant transfer removal. |
-| [GPU_EP_ACCURACY_PERFORMANCE_REPORT.md](GPU_EP_ACCURACY_PERFORMANCE_REPORT.md) | Separate, frozen timestep/accuracy study. Its 95-case tables describe numerical choices; neither its old timings nor old next steps describe the final library. The current worktree copy also contains preexisting uncommitted edits, preserved by this reconciliation. |
+| [GPU_EP_ACCURACY_PERFORMANCE_REPORT.md](GPU_EP_ACCURACY_PERFORMANCE_REPORT.md) | Separate, frozen timestep/accuracy study. Its 95-case tables describe numerical choices; neither its old timings nor old next steps describe the final library. The previously local ending update is retained in the parent-guide preservation commit. |
 
 The other optimization, profiling and numerical-boundary reports are supporting
 evidence for individual experiments. Their dated proposals and "remaining work"
 sections are historical snapshots, not an accumulated task list. In particular,
 `GPU_EP_HANDOFF.md` and the old `GPU_EP_NEXT_*` plans are not current instructions.
-The untracked `GPU_ODE_IMPLEMENTATION_PLAN.md`, `GPU_ODE_ADVERSARIAL_WORKFLOW.md`,
-`TWorldGroupedTransport/` and `TWorldRLReplay/` are preexisting work in progress;
-they are not committed production features or evidence of completed optimizations.
+The previously local `GPU_ODE_IMPLEMENTATION_PLAN.md`,
+`GPU_ODE_ADVERSARIAL_WORKFLOW.md`, `TWorldGroupedTransport/` and `TWorldRLReplay/`
+are now retained with [their parent guide](GPU_ELECTROPHYSIOLOGY_README.md).
+They contain valuable completed diagnostic evidence as well as historical plans
+and a synthetic transport scaffold. They are not deployed production grouping
+features. The parent guide distinguishes those outcomes and indexes the files.
 
 To inspect the actual code delta independently, use
 `git diff fa49cfa9..afe65be4 -- src/ionicModels`.
@@ -143,6 +149,6 @@ the reports refer to their recorded revisions; earlier timing results are not
 silently reassigned to the final library. The original installation and other
 checkout were preserved; tested candidate builds live in the study archives.
 
-This reconciliation and the final-library replay change documentation and
-evidence only. No production or test source is edited. Existing unrelated
-worktree changes remain untouched.
+The reconciliation and final-library replay change documentation and evidence
+only. The later parent-guide preservation commit adds the previously local
+diagnostic tools without changing their contents or production implementation.

@@ -1,0 +1,12 @@
+EXE_INC = \
+    -DHAS_CUDA \
+    -I$(PWD)/../../lnInclude \
+    -I$(PWD)/../../../genericWriter/lnInclude \
+    -I$(CUDA_HOME)/include
+
+EXE_LIBS = \
+    -L$(FOAM_USER_LIBBIN) -lionicModels \
+    -L$(CUDA_HOME)/lib64 -lcudart
+
+$(eval sinclude $(WM_DIR)/rules/General/cuda)
+$(eval cuFLAGS = $(if $(CUDA_HOST_CXX),-ccbin $(CUDA_HOST_CXX)) $(GFLAGS) -DNoRepository $(cuARCH) $(cuOPT) $(cuDBUG) -I$(PWD)/../../TWorld -I$(PWD)/../../TWorldBatched -I$(PWD)/../../lnInclude -I$(PWD)/../../../genericWriter/lnInclude -I$(LIB_SRC)/OpenFOAM/lnInclude -I$(LIB_SRC)/OSspecific/POSIX/lnInclude $(patsubst -iquote%,-I%,$(LIB_HEADER_DIRS)))

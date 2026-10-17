@@ -336,21 +336,29 @@ new production kernel changes were made by this accuracy campaign.
 
 ## Work still required
 
-1. Time matching CPU execution for the new accepted Godunov/Euler and
-   Godunov/Rush–Larsen winners; check long backend parity at those settings.
-2. Repeat selected timings and compare 24/48/96 ranks, recording CPU affinity
-   and actual one-GPU/MPS sharing. Reuse prior calibration; do not infer a
-   96-rank optimum or transfer an older workload's CPU win to this workload.
+1. The selected 24-rank Godunov/Rush–Larsen winner now has a matched host run
+   and full saved-output parity. It measured 78.559 s on host versus 41.622 s
+   for unfused CUDA and 41.277 s for fused CUDA; see
+   [the detailed matched report](TWORLD_GPU_RUSH_LARSEN_FUSION.md). Repeat the
+   host timing in balanced order before treating the ratio as stable. A matched
+   host timing for the accepted Godunov/Euler winner remains a separate question.
+2. Higher-rank results exist but do not form one transferable scaling curve:
+   the 52.5k/48-rank TWorld RL attempt had an anomalous diffusion/LDU slowdown,
+   while a counterbalanced 210k 24/48-rank GPU-only run gave a 5.2% gain at 48.
+   There is still no 96-rank result for the new accuracy operating points. Keep
+   mesh size fixed when comparing rank counts and record affinity/MPS evidence.
 3. Audit SBDF2's observed temporal order and coupling predictions before a
    paper claims superiority or inferiority of a numerical method.
-4. Resume core GPU profiling on a fixed accepted workload. Separate upload,
-   submission, synchronization, download, current refresh and host preparation.
-   Any code change must preserve parity; numerical changes require an explicit
-   accuracy check. Rush–Larsen fusion is one possible implementation experiment.
+4. Existing 24-rank TWorld/RL profiling and CUDA timeline work already split
+   host preparation, submission, wait and current copy. Repeat profiling only
+   for a changed path or a question the retained traces cannot answer. Any code
+   change must preserve parity; numerical changes require an explicit accuracy
+   check. Rush–Larsen fusion remains opt-in because its measured end-to-end gain
+   over unfused CUDA was small and mixed.
 
-Current practical choice remains GPU/24 Godunov/Rush–Larsen 25 µs/n4, pending
-those matched CPU and higher-rank measurements. No new jobs were submitted to
-write this report.
+The practical accepted point remains GPU/24 Godunov/Rush–Larsen 25 µs/n4. The
+matched case establishes a workload-specific GPU speedup; it does not establish
+a universal backend/rank-count winner or a multi-GPU scaling result.
 
 ## Full measured configuration table
 
