@@ -9,6 +9,7 @@ usage()
 {
     cat <<USAGE 1>&2
 Usage: ./Allrun [leadField|bath] [sealed|stock] [parallel] [-endTime t]
+                [-laplacian corrected|bounded]
 
 Bidomain idealized ventricles inside the idealized torso, with the
 body-surface ECG at nine electrodes.
@@ -24,6 +25,11 @@ body-surface ECG at nine electrodes.
                 system/decomposeParDict, reconstructPar
   -endTime t    end time in seconds (default 0.6, the QRS and the T wave;
                 system/controlDict)
+  -laplacian corrected|bounded
+                Laplacian of Vm in the heart, laplacian(Gi,Vm): Gauss linear
+                corrected (default), or boundedCorrectionGauss with the MC
+                limiter and band 0.1, which limits the explicit correction so
+                that it does not deepen a minimum of Vm (README)
 
 leadField builds the lead fields for each run (they depend on the wall
 treatment) and needs cardiacFoam built with solids4foam and PETSc.
@@ -35,6 +41,7 @@ coupling=leadField
 wall=sealed
 parallelRun=false
 endTime=
+laplacian=corrected
 while [ "$#" -gt 0 ]
 do
     case "$1" in
@@ -46,6 +53,14 @@ do
             endTime="$2"
             awk -v t="$endTime" 'BEGIN { exit !(t ~ /^[0-9]*\.?[0-9]+([eE][-+]?[0-9]+)?$/ && t > 0) }' \
                 || { echo "-endTime requires a positive number." 1>&2; exit 2; }
+            shift
+            ;;
+        -laplacian)
+            [ "$#" -ge 2 ] || usage
+            case "$2" in
+                corrected|bounded) laplacian="$2" ;;
+                *) echo "-laplacian takes corrected or bounded, not '$2'." 1>&2; exit 2 ;;
+            esac
             shift
             ;;
         -h|-help|--help) usage ;;
@@ -89,6 +104,13 @@ else
     : > local/gradSchemes
 fi
 [ -z "$endTime" ] || echo "endTime $endTime;" > local/time
+if [ "$laplacian" = bounded ]
+then
+    echo "laplacian(interpolate(conductivityIntracellular),Vm) boundedCorrectionGauss linear corrected MC 0.1;" \
+        > local/laplacianSchemes
+else
+    : > local/laplacianSchemes
+fi
 
 echo "torsoCoupling $coupling;" > local/coupling
 if [ "$coupling" = leadField ]
@@ -104,7 +126,7 @@ else
     # PIMPLE nOuterCorrectors passes of (global phiE, Vm)
     echo "bathPredictorCorrector yes;" > local/myocardium
 fi
-echo "Torso coupling: $coupling, wall treatment: $wall"
+echo "Torso coupling: $coupling, wall treatment: $wall, Laplacian of Vm: $laplacian"
 
 cp -a "$geometry"/constant/polyMesh constant/polyMesh
 mkdir -p 0
@@ -128,5 +150,10 @@ else
     [ "$coupling" = bath ] || runApplication buildLeadFields
     runApplication cardiacFoam
 fi
+
+# Lowest Vm of the myocardium at each written time
+runApplication postProcess -dict system/myocardiumVmMin -fields '(Vm)' -noZero
+mv postProcessing/myocardiumVmMin/*/volFieldValue.dat postProcessing/myocardiumVmMin.dat
+rm -rf postProcessing/myocardiumVmMin
 
 #------------------------------------------------------------------------------

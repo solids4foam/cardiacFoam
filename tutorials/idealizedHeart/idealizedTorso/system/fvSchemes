@@ -36,6 +36,9 @@ divSchemes
 laplacianSchemes
 {
     default         Gauss linear corrected;
+    // Heart Vm term: local/laplacianSchemes, written by Allrun. corrected:
+    // the default; bounded: boundedCorrectionGauss for laplacian(Gi,Vm)
+    #include "<case>/local/laplacianSchemes"
 }
 
 interpolationSchemes

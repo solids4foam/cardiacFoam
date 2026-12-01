@@ -14,6 +14,26 @@ Both couplings use the same heart, mesh, ionic regions, Purkinje network, time
 step, wall treatment, electrodes and reference point. Their difference is the
 effect of the torso on the heart, together with the wall rule below.
 
+## Regression
+
+Tier: `full` (expected skip in lightweight mode; needs solids4foam and PETSc).
+
+`regression/regressionTest.sh` runs
+`./Allrun leadField sealed parallel -endTime 0.03 -laplacian bounded` (6
+subdomains, `scotch`; about 16 min on 6 cores): by 30 ms the Purkinje network
+has excited the endocardium and the front is in the wall. It compares
+`regression/idealizedTorso.reference` (4 rows, values frozen from an earlier
+run of the code): the lowest `Vm` of the myocardium at 25 and 30 ms
+(`postProcessing/myocardiumVmMin.dat`, tolerance 1e-4 V), which with
+`-laplacian corrected` are about 12 and 14 mV lower, and the electrode
+potentials E5 and LL at 30 ms (`postProcessing/torsoECG.dat`, tolerance
+2e-5 V). The `bath` coupling has no run here; its heart-bath interface is
+checked by `manufacturedSolutions/bathBidomain/slab`.
+
+```bash
+./regression/regressionTest.sh
+```
+
 ## Geometry
 
 `../mesh/heartTorso` (Git LFS) holds the mesh and its `0/` fields. The
@@ -105,6 +125,44 @@ layered and `wallCurrent` problems).
 fields depend on it (it enters their signature), so each `leadField` run
 builds its own.
 
+## Laplacian of Vm
+
+| Option | `laplacian(interpolate(conductivityIntracellular),Vm)` |
+|---|---|
+| `-laplacian corrected` (default) | `Gauss linear corrected` |
+| `-laplacian bounded` | `boundedCorrectionGauss linear corrected MC 0.1` |
+
+`Allrun` writes the choice to `local/laplacianSchemes`. The one entry is used
+by the intracellular term of the `Vm` equation, by the source of the heart
+`phiE` equation and by the heart source of the lead-field ECG, so the three
+stay the same operator. `laplacian(...,phiE)` keeps `Gauss linear corrected`:
+the lead fields need a linear operator, and `buildLeadFields` stops on a
+limited one.
+
+On these tetrahedra, with fibres oblique to the faces, the explicit correction
+of `Gauss linear corrected` draws current out of resting cells just ahead of
+the front, and `Vm` there goes below rest. `boundedCorrectionGauss` keeps the
+implicit two-point flux and limits only that correction, so the correction
+does not deepen a minimum of `Vm` (`src/numericsModels/README.md`). The
+explicit `phiE` term of the `Vm` equation is not limited.
+
+With `leadField` and the sealed wall on this mesh:
+
+| | `corrected` | `bounded` |
+|---|---|---|
+| lowest `Vm` farther than `pvjRadius` from every junction, 25 ms | -111.3 mV | -88.9 mV |
+| cells below -85 mV farther than `pvjRadius` from every junction, 30 ms | 2161 | 16 |
+| lowest `Vm` of the myocardium, 25 ms | -111.3 mV | -99.6 mV, inside a junction ball |
+| activated cells, 30 ms | 6610 | 6293 |
+
+Inside the junction balls the dip comes from the explicit junction current,
+which the scheme does not limit. The electrode potentials early in the QRS differ
+between the two schemes on this mesh, through the ECG source.
+
+After the solve, `Allrun` writes the lowest `Vm` of the myocardium at each
+written time to `postProcessing/myocardiumVmMin.dat` (`postProcess -dict
+system/myocardiumVmMin`).
+
 ## Time and output
 
 `endTime` 0.6 s covers the QRS and the T wave.
@@ -134,6 +192,7 @@ every time step (`postProcessing/torsoECG.dat`).
 | `sealed`, `stock` | wall treatment | `sealed` |
 | `parallel` | `decomposePar`, `buildLeadFields` (`leadField`), `cardiacFoam`, `reconstructPar`, `redistributeRestartState` on the ranks of `system/decomposeParDict` (6, scotch) | serial |
 | `-endTime t` | end time (s) | 0.6 |
+| `-laplacian corrected\|bounded` | Laplacian of `Vm` in the heart (see "Laplacian of Vm") | `corrected` |
 
 `Allrun` writes the coupling to `local/coupling` and its myocardium keys to
 `local/myocardium`:
@@ -161,6 +220,8 @@ residual by about 8 times (median 3.3e-3 to 3.4e-4).
 ## Outputs
 
 - `postProcessing/torsoECG.dat`: the nine electrode potentials every time step.
+- `postProcessing/myocardiumVmMin.dat`: the lowest `Vm` of the myocardium at
+  each written time.
 - Every 5 ms: the heart fields (`Vm`, `phiE`, `activationTime`, ...) and, with
   `bath`, the global `phiE`, `VmGlobal` and `sigmaTotal`. Each write is
   reconstructed, with the ionic restart state.
@@ -174,6 +235,11 @@ idealizedTorso/
 ├── Allrun
 ├── Allclean
 ├── README.md
+├── regression/
+│   ├── regressionTest.sh
+│   ├── idealizedTorso.reference
+│   ├── full-only
+│   └── needs-solids4foam
 ├── constant/
 │   ├── electroProperties
 │   ├── heartConductivity
@@ -185,5 +251,6 @@ idealizedTorso/
     ├── controlDict
     ├── decomposeParDict
     ├── fvSchemes
-    └── fvSolution
+    ├── fvSolution
+    └── myocardiumVmMin
 ```
