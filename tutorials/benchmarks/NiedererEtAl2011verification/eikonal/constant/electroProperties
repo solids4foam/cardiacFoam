@@ -1,0 +1,37 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2412                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      electroProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+myocardiumSolver  eikonalSolver;
+
+eikonalSolverCoeffs
+{
+    conductivitySource field;
+    chi   [0 -1 0 0 0 0 0] 140000;
+    cm    [-1 -4 4 0 0 2 0] 0.01;
+    c0    [0 0 -0.5 0 0 0 0] 66;
+    #includeIfPresent "<case>/local/c0"
+    sealedHeartBoundary true;
+    #includeIfPresent "<case>/local/sealed"
+    eikonalAdvectionDiffusionApproach true;
+    useGraphPrePopulation true;
+
+    // The stimulus block of the monodomain case
+    stimulusLocationMin (0 0 5.5e-3);
+    stimulusLocationMax (1.5e-3 1.5e-3 7e-3);
+}
+
+// ************************************************************************* //

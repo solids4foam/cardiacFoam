@@ -18,7 +18,7 @@ running it.
 tutorials/
 ├── electrophysiologyProtocols/    small EP checks: cells, restitution, CV, re-entry, Purkinje
 ├── electromechanicsProtocols/     small electromechanics checks: supports
-├── benchmarks/                    published benchmarks (Niederer et al. 2011 slab, monodomain and bidomain)
+├── benchmarks/                    published benchmarks (Niederer et al. 2011 slab: monodomain, bidomain and eikonal)
 ├── manufacturedSolutions/         verification against known solutions, by equation
 │   ├── generators/                the definition of each manufactured solution
 │   ├── monodomain/  eikonal/  bidomain/  bathBidomain/  leadFieldECG/  electromechanics/
@@ -74,7 +74,7 @@ Single-cell and meshless cases: an ionic model integrated without a spatial PDE.
 | [`electrophysiologyProtocols/cableProtocol/monodomain1DCableCV`](electrophysiologyProtocols/cableProtocol/monodomain1DCableCV/README.md) | Measure and refine 1D conduction velocity | lightweight or full | `none` (monodomain: `monodomain/cube`, Niederer) |
 | [`electrophysiologyProtocols/rotorInstability`](electrophysiologyProtocols/rotorInstability/README.md) | Exercise sustained re-entry and activation-time behavior | lightweight or full | `full` |
 | [`electrophysiologyProtocols/purkinjeRestitution2D`](electrophysiologyProtocols/purkinjeRestitution2D/README.md) | Pace a Purkinje network coupled to a 2D slab over several beats, antegrade and retrograde | lightweight or full | `full` |
-| [`benchmarks/NiedererEtAl2011verification`](benchmarks/NiedererEtAl2011verification/README.md) | Run the Niederer et al. (2011) slab benchmark | lightweight or full | `full` |
+| [`benchmarks/NiedererEtAl2011verification/monodomain`](benchmarks/NiedererEtAl2011verification/monodomain/README.md) | Run the Niederer et al. (2011) slab benchmark with the monodomain model | lightweight or full | `full` |
 | [`manufacturedSolutions/monodomain/cube`](manufacturedSolutions/monodomain/cube/README.md) | Verify the monodomain and the pseudo-ECG on the unit cube | lightweight or full | `standard` |
 | [`manufacturedSolutions/monodomain/sphericalShell`](manufacturedSolutions/monodomain/sphericalShell/README.md) | Verify the monodomain on a spherical shell with sealed curved walls | lightweight or full | `standard` |
 | [`manufacturedSolutions/monodomain/coupled1D3DCube`](manufacturedSolutions/monodomain/coupled1D3DCube/README.md) | Verify the 1D-3D Purkinje-myocardial coupling on the unit cube | lightweight or full | `standard` |
@@ -90,6 +90,7 @@ Single-cell and meshless cases: an ionic model integrated without a spatial PDE.
 | [`manufacturedSolutions/eikonal/cube`](manufacturedSolutions/eikonal/cube/README.md) | Verify activation time and the eikonal ECG on the unit cube | lightweight or full | `standard` |
 | [`manufacturedSolutions/eikonal/sphericalShell`](manufacturedSolutions/eikonal/sphericalShell/README.md) | Verify the eikonal solver on a spherical shell with sealed curved walls | lightweight or full | `standard` |
 | [`manufacturedSolutions/eikonal/coupled1D3DSphere`](manufacturedSolutions/eikonal/coupled1D3DSphere/README.md) | Verify the path from a graph into tissue against an exact solution (needs gmsh) | lightweight or full | `standard` (expected skip without gmsh) |
+| [`benchmarks/NiedererEtAl2011verification/eikonal`](benchmarks/NiedererEtAl2011verification/eikonal/README.md) | Run the Niederer et al. (2011) slab with the eikonal solver, with the fibre direction and the wall treatment as options | lightweight or full | `full` |
 
 ### Bidomain
 

@@ -3,7 +3,7 @@
 The Niederer et al. (2011) resolutions with the bidomain model: Δx = 0.5,
 0.2 and 0.1 mm at Δt = 0.005 ms, for the published conductivities and for
 the equal-anisotropy set. The equal set solves the discrete monodomain
-problem of the [monodomain case](../../../../README.md) (see
+problem of the [monodomain tutorial](../../../../monodomain/README.md) (see
 [What the equal set reproduces](../../../README.md#what-the-equal-set-reproduces)),
 so its rows are compared with the monodomain case at the same Δx and Δt; the
 published rows give the bidomain activation times of the benchmark.
@@ -51,7 +51,7 @@ axes are the `Allrun` options (`dx`, `dt`, `endTime`, `conductivity`,
 ## Comparison with the monodomain case
 
 The monodomain rows with the same Δx, Δt and end time are those of the
-monodomain [`cartesianConvergence`](../../../../setup/studies/cartesianConvergence/sweep_hex_convergence.json)
+monodomain [`cartesianConvergence`](../../../../monodomain/setup/studies/cartesianConvergence/sweep_hex_convergence.json)
 study at `deltaT 5e-6`. Equal against monodomain is a consistency check of
 the bidomain implementation: the two differ by the tolerances of the linear
 solves and of the outer `phiE`-`Vm` iterations. Published against equal is

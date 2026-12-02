@@ -26,7 +26,7 @@ None. The monodomain solver is checked by
 [`manufacturedSolutions/monodomain/cube`](../../../manufacturedSolutions/monodomain/cube/README.md)
 (standard) against an exact solution, and with a published ionic model on a
 slab by
-[`benchmarks/NiedererEtAl2011verification`](../../../benchmarks/NiedererEtAl2011verification/README.md)
+[`benchmarks/NiedererEtAl2011verification/monodomain`](../../../benchmarks/NiedererEtAl2011verification/monodomain/README.md)
 (full). What this case adds is the CV and restitution measurement protocol.
 
 ## Folder structure

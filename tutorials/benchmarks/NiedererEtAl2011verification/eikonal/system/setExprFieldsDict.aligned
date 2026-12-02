@@ -1,0 +1,36 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2412                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      setExprFieldsDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Tissue tensor of the eikonal variant with the fibres along x, the tensor of
+// the monodomain case: diag(SL, ST, ST) with the longitudinal and transverse
+// conductivities of constant/electroProperties.monodomain.
+
+readFields      ();
+
+expressions
+(
+    Conductivity
+    {
+        field       Conductivity;
+
+        expression
+        #{
+            symmTensor(0.1334177215, 0, 0, 0.01760617761, 0, 0.01760617761)
+        #};
+    }
+);
+
+// ************************************************************************* //
