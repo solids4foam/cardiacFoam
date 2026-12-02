@@ -1,0 +1,14 @@
+# Reference grammar: tutorials/regression/lib.sh.
+# probe <file> <time> <column> <expected> <tolerance>
+#
+# ./Allrun leadField sealed parallel -endTime 0.03 -laplacian bounded
+#
+# Lowest Vm of the myocardium (V), postProcessing/myocardiumVmMin.dat. At 25 ms
+# it lies inside a junction ball; with -laplacian corrected it is -0.1113 V,
+# ahead of the front, 2.6 mm from the nearest junction.
+probe  postProcessing/myocardiumVmMin.dat  0.025  2   -0.0995604679   1e-4
+probe  postProcessing/myocardiumVmMin.dat  0.03   2   -0.0948850391   1e-4
+#
+# Electrode potentials (V) at 30 ms, postProcessing/torsoECG.dat.
+probe  postProcessing/torsoECG.dat         0.03   E5   1.98947643e-03  2e-5
+probe  postProcessing/torsoECG.dat         0.03   LL   6.35777210e-04  2e-5

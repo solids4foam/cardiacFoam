@@ -1,0 +1,43 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2412                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      myocardiumVmMin;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Lowest Vm in the myocardium at each written time, run by Allrun after the
+// solve: postProcess -dict system/myocardiumVmMin -fields '(Vm)'. Below the
+// resting potential it measures the undershoot ahead of the front
+// (-laplacian of Allrun).
+
+functions
+{
+    myocardiumVmMin
+    {
+        type            volFieldValue;
+        libs            ("libfieldFunctionObjects.so");
+        writeFields     false;
+        log             false;
+
+        regionType      cellZone;
+        name            myocardium;
+        operation       min;
+
+        fields
+        (
+            Vm
+        );
+    }
+}
+
+// ************************************************************************* //
