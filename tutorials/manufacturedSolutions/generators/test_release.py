@@ -15,14 +15,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 GENERATORS = ["fda_monodomain_mms.py", "rotated_monodomain_mms.py", "shell_monodomain_mms.py",
               "pseudo_ecg_mms.py", "graph_monodomain_mms.py", "coupled_1d3d_mms.py",
-              "cartesian_eikonal_mms.py", "eikonal_ecg_mms.py", "shell_eikonal_mms.py",
+              "radial_eikonal_mms.py", "cartesian_eikonal_mms.py", "eikonal_ecg_mms.py",
+              "shell_eikonal_mms.py",
               "fda_bidomain_mms.py", "fda_bath_bidomain_mms.py", "shell_bidomain_mms.py",
               "slab_leadfield_mms.py",
               "shell_mms.py", "bath_shell_bidomain_mms.py", "template_mms.py"]
 DOCUMENTS = ["docs/monodomain/monodomain_mms.qmd", "docs/eikonal/eikonal_mms.qmd",
              "docs/bidomain/bidomain_mms.qmd", "docs/leadField/leadField_mms.qmd"]
 
-# Code spellings that must not reach the printed formulas (the paper writes
+# Code spellings that must not reach the printed formulas (the documents write
 # V_m, psi, sigma, C_m and D, r for the template duration and rise).
 FORBIDDEN = [r"\bVm\b", r"\btau\b", r"\bcm\b", r"\brise\b", r"\bduration\b"]
 
@@ -117,7 +118,7 @@ ANALYTIC_FIGURES = {
     "monodomain": ["fda_cube.png", "rotated_cube.png", "shell_monodomain.png",
                    "pseudo_ecg.png", "graph_1d3d_geometry.png", "graph_1d3d_fields.png"],
     "eikonal": ["cartesian_eikonal.png", "eikonal_ecg.png", "shell_eikonal.png",
-                "shell_eikonal_c0.png"],
+                "shell_eikonal_c0.png", "radial_eikonal.png"],
     "bidomain": ["fda_bidomain_cube.png", "shell_bidomain.png", "shell_bidomain_sources.png"],
     "leadField": ["slab_geometry.png", "slab_potential.png", "shell_regions.png",
                   "shell_fields.png"],
