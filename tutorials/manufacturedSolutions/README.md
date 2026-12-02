@@ -33,7 +33,7 @@ manufacturedSolutions/
 | | [`sphericalShell`](leadFieldECG/sphericalShell/README.md) | heart shell between a conducting ball and an outer torso, needs PETSc |
 | [electromechanics](electromechanics/README.md) | [`totalLagrangianEM`](electromechanics/totalLagrangianEM/README.md) | unit cube, needs solids4foam |
 
-The Niederer slab benchmark, monodomain and bidomain, is in
+The Niederer slab benchmark, monodomain, bidomain and eikonal, is in
 [`../benchmarks`](../benchmarks/NiedererEtAl2011verification/README.md).
 
 ## Definitions of the manufactured solutions

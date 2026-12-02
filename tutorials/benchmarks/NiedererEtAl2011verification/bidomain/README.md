@@ -2,7 +2,7 @@
 
 The Niederer et al. (2011) slab benchmark solved with the bidomain model: the
 geometry, stimulus, ionic model, probe points and probe lines of the
-[monodomain case](../README.md), with `bidomainSolver` in place of
+[monodomain tutorial](../monodomain/README.md), with `bidomainSolver` in place of
 `monodomainSolver`.
 
 - Electro model: `bidomainSolver`, `solutionAlgorithm implicit`
@@ -125,7 +125,7 @@ exists.
 | `-conductivity equal\|published` | conductivity set | `equal` |
 
 The defaults are the mesh and time settings of the monodomain case, so
-`./Allrun` and `../Allrun` solve the same discrete problem with the two
+`./Allrun` and `../monodomain/Allrun` solve the same discrete problem with the two
 models.
 
 After the run, `postProcess -func Niedererpoints -latestTime` and

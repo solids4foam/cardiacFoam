@@ -1,0 +1,66 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2412                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      fvSolution;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+solvers
+{
+    "activationTime|activationTimeFinal"
+    {
+        solver          PCG;
+        preconditioner  DIC;
+        tolerance       1e-11;
+        relTol          0.0;
+    }
+
+    asymmetric_activationTime
+    {
+        solver          PBiCGStab;
+        preconditioner  DILU;
+        tolerance       1e-11;
+        relTol          0.0;
+    }
+}
+
+PIMPLE
+{
+    nOuterCorrectors    8000;
+    #includeIfPresent "<case>/local/outer"
+
+    residualControl
+    {
+        activationTime
+        {
+            relTol          0.0;
+            tolerance       1e-8;
+            #includeIfPresent "<case>/local/tolerance"
+        }
+    }
+}
+
+relaxationFactors
+{
+    equations
+    {
+        "activationTime.*"    0.5;
+    }
+    fields
+    {
+    }
+}
+
+#includeIfPresent "<case>/local/relaxation"
+
+// ************************************************************************* //

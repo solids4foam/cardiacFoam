@@ -1,0 +1,15 @@
+# Reference grammar: tutorials/regression/lib.sh.
+# probe <file> <time> <column> <expected> <tolerance>
+# Allrun parallel -dx 5e-4 -fibres rotated -wall sealedWall: one steady solve
+# written at time 1. The probes sit at the slab corners and centre, the line
+# points at 2 mm (point 10), 10 mm (point 50) and the far corner (point 100).
+# The values are frozen from an earlier run of the code and agree with the
+# serial run to 3e-11 s; the 0.5 mm rotated-fibre fields match the archive of
+# the P1 eikonal wall-treatment study to 7e-10 of the maximum.
+probe  postProcessing/Niedererpoints/0/activationTime  1  4   0.0343051738789  1e-7
+probe  postProcessing/Niedererpoints/0/activationTime  1  6   0.00645237230037 1e-7
+probe  postProcessing/Niedererpoints/0/activationTime  1  9   0.0367366791654  1e-7
+probe  postProcessing/Niedererpoints/0/activationTime  1  10  0.0155234608418  1e-7
+probe  postProcessing/Niedererlines/0/activationTime   1  12  0.00124969203084 1e-7
+probe  postProcessing/Niedererlines/0/activationTime   1  52  0.0155234608418  1e-7
+probe  postProcessing/Niedererlines/0/activationTime   1  102 0.0367373456406 1e-7

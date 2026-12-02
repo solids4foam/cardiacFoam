@@ -1,0 +1,53 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2412                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      setExprFieldsDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Tissue tensor of the eikonal variant, fibres in the x-z plane rotating
+// linearly from -60 to +60 degrees across the 3 mm y extent:
+//   G = ST I + (SL - ST) f f^T,  f = (cos theta, 0, sin theta)
+// SL and ST are the longitudinal and transverse conductivities of the
+// monodomain tensor in constant/electroProperties.monodomain.
+
+readFields      ();
+
+expressions
+(
+    Conductivity
+    {
+        field       Conductivity;
+
+        variables
+        (
+            "SL = 0.1334177215"
+            "ST = 0.01760617761"
+            "theta = (-60 + 120*pos().y()/0.003)*pi()/180"
+        );
+
+        expression
+        #{
+            symmTensor
+            (
+                ST + (SL - ST)*sqr(cos(theta)),
+                0,
+                (SL - ST)*cos(theta)*sin(theta),
+                ST,
+                0,
+                ST + (SL - ST)*sqr(sin(theta))
+            )
+        #};
+    }
+);
+
+// ************************************************************************* //
