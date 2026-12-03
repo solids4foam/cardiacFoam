@@ -51,12 +51,12 @@ problems.
 
 The activation-time field (`-conductivity rotated`, default, or `axis`; 1D/2D/3D)
 and the eikonal-driven ECG are defined in the construction document
-[eikonal_mms.pdf](../../generators/docs/eikonal/eikonal_mms.pdf), sections
+[eikonal_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/eikonal/eikonal_mms.pdf), sections
 "Cartesian eikonal field" and "Eikonal-driven ECG", with the generators
-[`cartesian_eikonal_mms.py`](../../generators/cartesian_eikonal_mms.py) and
-[`eikonal_ecg_mms.py`](../../generators/eikonal_ecg_mms.py) and the NumPy
-references [`cartesian_eikonal.py`](../../generators/reference/cartesian_eikonal.py)
-and [`eikonal_ecg.py`](../../generators/reference/eikonal_ecg.py). The exact
+[`cartesian_eikonal_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/cartesian_eikonal_mms.py) and
+[`eikonal_ecg_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/eikonal_ecg_mms.py) and the NumPy
+references [`cartesian_eikonal.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/cartesian_eikonal.py)
+and [`eikonal_ecg.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/eikonal_ecg.py). The exact
 activation time is imposed on every face and on the cells of smallest centre
 `x`, `y` or `z`. The solver evaluates the ECG with the reconstructed `grad psi`
 of the computed field; the reference is a Gauss-Legendre order-48 quadrature of

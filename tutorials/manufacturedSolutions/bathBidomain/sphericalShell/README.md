@@ -5,7 +5,7 @@
 The bath shell: a bidomain heart shell `0.5 < |x| < 1` coupled every step to
 the bath ball `bloodPool` (`|x| < 0.5`) and the outer bath `1 < |x| < 1.5`
 (`torsoCoupling bath`), verified against the manufactured solution of
-[`bath_shell_bidomain_mms.py`](../../generators/bath_shell_bidomain_mms.py)
+[`bath_shell_bidomain_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/bath_shell_bidomain_mms.py)
 by `manufacturedShellBathBidomainVerifier`.
 
 The solution carries what a bath adds to the heart-only bidomain on curved
