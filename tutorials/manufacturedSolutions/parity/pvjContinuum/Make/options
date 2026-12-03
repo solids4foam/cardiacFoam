@@ -1,4 +1,4 @@
-VERIF = ../../../../../src/verificationModels
+VERIF = ../../../../src/verificationModels
 
 EXE_INC = \
     -I$(VERIF) \

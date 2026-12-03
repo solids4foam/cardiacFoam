@@ -1,5 +1,5 @@
-VERIF = ../../../../src/verificationModels
-TEMPLATE = ../../../../src/electroModels/ecgModels/eikonalECG
+VERIF = ../../../src/verificationModels
+TEMPLATE = ../../../src/electroModels/ecgModels/eikonalECG
 
 EXE_INC = \
     -I$(VERIF) \

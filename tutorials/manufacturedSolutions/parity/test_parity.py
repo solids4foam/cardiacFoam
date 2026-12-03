@@ -3,11 +3,13 @@ generated regions together with the hand-written guards, quadratures and
 wrappers around them), evaluated by the `mmsParity` OpenFOAM app, against a
 NumPy reference.
 
-Only the cardiacFoam checkout can build `mmsParity`; a release folder has no
-OpenFOAM, so generator tests import `compare` lazily and skip when
-`parity_available()` reports why the harness cannot run.  Run directly
-(`pytest parity/test_parity.py`) the smoke tests FAIL, not skip, without
-OpenFOAM.
+Only the cardiacFoam checkout can build `mmsParity`.  The generator tests of the
+cardiac-mms repository import `compare` lazily (with CARDIACFOAM_ROOT set, that
+repository's conftest.py puts the parent of this directory on sys.path) and
+skip when `parity_available()` reports why the harness cannot run.  Run
+directly (`pytest tutorials/manufacturedSolutions/parity/test_parity.py`) the
+smoke tests FAIL, not skip, without OpenFOAM or, for the junction test, without
+the cardiac-mms modules (CARDIAC_MMS_ROOT).
 
 Protocol of `mmsParity <case> <d> [key=value ...]`
 --------------------------------------------------
@@ -49,14 +51,19 @@ radial            1        slope scaledTime (s = x; keys Pe=, a= required)
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
 
 HERE = Path(__file__).resolve().parent
+# This directory is the package `parity`: its parent has to be importable for
+# `from parity import pvj_parity`.
+if str(HERE.parent) not in sys.path:
+    sys.path.insert(0, str(HERE.parent))
 APP = HERE / "mmsParity"
-_VERIFICATION = HERE.parents[3] / "src" / "verificationModels"
+_VERIFICATION = HERE.parents[2] / "src" / "verificationModels"
 # The app and the reference headers it compiles (inline, so a header edit
 # needs a rebuild of the app).
 SOURCES = [
@@ -69,7 +76,7 @@ SOURCES = [
     _VERIFICATION / "bidomainVerification" / "manufacturedFDABidomainReference.H",
     _VERIFICATION / "ecgVerification" / "manufacturedLeadFieldECGReference.H",
     _VERIFICATION / "bathBidomainVerification" / "manufacturedFDABathBidomainReference.H",
-    HERE.parents[3] / "src" / "electroModels" / "ecgModels" / "eikonalECG"
+    HERE.parents[2] / "src" / "electroModels" / "ecgModels" / "eikonalECG"
     / "manufacturedTemplate.H",
 ]
 DEFAULT_BASHRC = Path("/Volumes/OpenFOAM-v2412/etc/bashrc")

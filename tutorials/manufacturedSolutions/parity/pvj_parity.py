@@ -1,29 +1,41 @@
 """Parity harness of the continuum junction: the C++ class pvjContinuumReference
 (src/verificationModels/coupledVerification), run by the `pvjContinuumParity` OpenFOAM
-application on a mesh, against the NumPy module mms_common/pvj_continuum.py.
+application on a mesh, against the NumPy module mms_common/pvj_continuum.py of the
+cardiac-mms repository, found through CARDIAC_MMS_ROOT (the top directory of a checkout)
+unless it is already importable.
 
-cardiacFoam-only, like parity/test_parity.py, whose OpenFOAM environment it reuses.  The
+Like parity/test_parity.py, whose OpenFOAM environment it reuses, it needs cardiacFoam.  The
 application is built by `wmake` into parity/pvjContinuum/; `write_case` writes a polyMesh
 and the case dictionary, `run_case` runs the application and parses its records
 (`G` cell geometry, `S` support integrals, `I` cell integrals).
 """
 
+import os
 import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
 
-from mms_common.pvj_meshes import polymesh_arrays
-from parity.test_parity import _bash, _bashrc, parity_available  # noqa: F401  (re-exported)
+if os.environ.get("CARDIAC_MMS_ROOT"):
+    sys.path.insert(0, os.environ["CARDIAC_MMS_ROOT"])
+
+try:
+    from mms_common.pvj_meshes import polymesh_arrays  # noqa: E402
+except ModuleNotFoundError as err:
+    raise ModuleNotFoundError(
+        "mms_common of the cardiac-mms repository is not importable: set CARDIAC_MMS_ROOT "
+        "to the top directory of a checkout") from err
+from parity.test_parity import _bash, _bashrc, parity_available  # noqa: E402,F401  (re-exported)
 
 HERE = Path(__file__).resolve().parent
 APP_DIR = HERE / "pvjContinuum"
 APP = APP_DIR / "pvjContinuumParity"
-_SRC = HERE.parents[3] / "src" / "verificationModels" / "coupledVerification"
+_SRC = HERE.parents[2] / "src" / "verificationModels" / "coupledVerification"
 SOURCES = [
     APP_DIR / "pvjContinuumParity.C", APP_DIR / "Make" / "files", APP_DIR / "Make" / "options",
     _SRC / "pvjContinuumReference.C", _SRC / "pvjContinuumReference.H",
-    HERE.parents[3] / "src" / "verificationModels" / "monodomainVerification"
+    HERE.parents[2] / "src" / "verificationModels" / "monodomainVerification"
     / "manufacturedFDAReference.H",
 ]
 
