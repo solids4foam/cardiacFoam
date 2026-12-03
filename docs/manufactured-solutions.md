@@ -13,7 +13,7 @@ code can use it.
 
 | You want to | Go to |
 |---|---|
-| read how each manufactured solution is built | the four construction documents of cardiac-mms: [monodomain](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/monodomain/monodomain_mms.pdf), [eikonal](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/eikonal/eikonal_mms.pdf), [bidomain and bath bidomain](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/bidomain/bidomain_mms.pdf), [lead-field ECG](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/leadField/leadField_mms.pdf) |
+| read how each manufactured solution is built | the five construction documents of cardiac-mms: [monodomain](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/monodomain/monodomain_mms.pdf), [eikonal](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/eikonal/eikonal_mms.pdf), [bidomain](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/bidomain/bidomain_mms.pdf), [bidomain with a bath](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/bathBidomain/bathBidomain_mms.pdf), [lead-field ECG](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/leadField/leadField_mms.pdf) |
 | use an exact solution in your own code | [`reference/`](https://github.com/svcHeidi/cardiac-mms/tree/v1/reference) of cardiac-mms: one NumPy-only module per case |
 | change or add a manufactured solution | cardiac-mms: the sympy generators and their self-checks; "Creating a new manufactured solution" in its README and in every document, starting from `template_mms.py` |
 | run a verification case in cardiacFoam | [`tutorials/manufacturedSolutions/`](../tutorials/manufacturedSolutions/README.md): grouped by equation, then one folder per geometry, each with `Allrun` and a regression |
@@ -51,7 +51,7 @@ The tutorial cases are folders of `tutorials/manufacturedSolutions/`.
 ```text
 cardiac-mms: *_mms.py  (sympy, checked before writing)
    ├── reference/*.py        NumPy exact solutions, for any code
-   ├── latex/*.tex           formulas printed by the four documents
+   ├── latex/*.tex           formulas printed by the five documents
    └── C++ reference headers src/verificationModels/**/*Reference.H  (this repository)
 ```
 

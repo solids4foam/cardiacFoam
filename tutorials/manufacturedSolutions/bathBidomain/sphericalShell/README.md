@@ -57,7 +57,8 @@ with `f = S fhat` and `h = S hhat` the shells' base fields, `omega` zero on
 both spheres, `g` the correction that makes the extracellular current
 continuous through `Ge`, `m` and `q` the corrections that seal `phi_i`, and
 `beta_j r_j` the bath part of the common mode. The construction and its
-self-checks are in the generator's docstring and in the P2 bath record.
+self-checks are in the generator's docstring and in the "Bath shell" section of
+[the bath-bidomain document](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/bathBidomain/bathBidomain_mms.pdf).
 
 The ionic model is `monodomainFDAManufactured` (3D); the verifier adds the
 applied current `beta Vm - div(Gi grad phi_i)` to the `Vm` equation and the

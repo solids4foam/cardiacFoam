@@ -40,11 +40,12 @@ The Niederer slab benchmark, monodomain, bidomain and eikonal, is in
 
 The definition of each monodomain, bidomain, eikonal and lead-field
 manufactured solution is in the [cardiac-mms](https://github.com/svcHeidi/cardiac-mms/blob/v1/README.md) repository, release
-`v1`: the sympy generators, the NumPy reference modules, and the four
+`v1`: the sympy generators, the NumPy reference modules, and the five
 construction documents
 ([monodomain_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/monodomain/monodomain_mms.pdf),
 [eikonal_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/eikonal/eikonal_mms.pdf),
 [bidomain_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/bidomain/bidomain_mms.pdf),
+[bathBidomain_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/bathBidomain/bathBidomain_mms.pdf),
 [leadField_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/leadField/leadField_mms.pdf)). The C++ reference
 headers in `src/verificationModels/` are generated from the generators, in
 whole or in marked regions, and [`parity/`](parity) compares them with the NumPy
