@@ -2,7 +2,6 @@
 
 name = "buildLeadFields"
 description = "Solve the discrete adjoint heart+torso problem of each electrode of a torsoECG domain with torsoCoupling leadField and write its lead field."
-category = "field-setup"
 
 purpose = """
 For each electrode of the torsoECG entry of the top-level ecgDomains block
@@ -25,55 +24,11 @@ record (solver entry, PETSc iterations and converged reason, and a
 per-electrode fingerprint) that torsoECG checks at load.
 """
 
-inputs = [
-  "constant/electroProperties",
-  "constant/polyMesh",
-  "system/fvSchemes",
-  "system/fvSolution",
-  "<torso conductivity field, e.g. bodyAndOrgansConductivity>",
-]
-
 outputs = [
   "constant/leadField_<electrode>",
   "constant/leadFieldSignature",
   "constant/leadFieldBuildRecord",
+  "constant/leadField_*",
 ]
 
-requires_mesh = true
 example = "buildLeadFields -case ./bathTorso"
-
-[[flags]]
-name = "-region"
-description = "Mesh region (default: region0)."
-takes_value = true
-argument_kind = "word"
-
-[[flags]]
-name = "-ecgDomain"
-description = "ecgDomains entry with ecgSolver torsoECG to build (default: the only one; fatal when there are none or several)."
-takes_value = true
-argument_kind = "word"
-
-[[produces]]
-artifact_id = "lead_fields"
-path_pattern = "constant/leadField_*"
-format = "openfoam_log"
-description = "One volScalarField lead field per electrode on the base mesh."
-produced_by = "buildLeadFields"
-time_indexed = false
-
-[[produces]]
-artifact_id = "lead_field_signature"
-path_pattern = "constant/leadFieldSignature"
-format = "openfoam_log"
-description = "Decomposition-independent conductor signature the lead fields were built for."
-produced_by = "buildLeadFields"
-time_indexed = false
-
-[[produces]]
-artifact_id = "lead_field_build_record"
-path_pattern = "constant/leadFieldBuildRecord"
-format = "openfoam_log"
-description = "The leadField solver entry, and per electrode the PETSc iterations, the converged reason and the fingerprint torsoECG checks at load."
-produced_by = "buildLeadFields"
-time_indexed = false

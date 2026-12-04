@@ -10,17 +10,11 @@ every myocardium cell starts at its region's state. Runs serial or -parallel
 after decomposePar.
 """
 
-inputs = [
-  "constant/electroProperties",
-  "system/setIonicRestartStateDict",
-]
-
+# {time} is the start time. With -region <name>, the file sits under {time}/<name>/.
+# With -parallel, each processor writes its own file under processor*/.
 outputs = [
-  "<startTime>/<Model>State",
+  "{time}/<Model>State",
+  "processor*/{time}/<Model>State",
 ]
-
-requires_mesh = true
 
 example = "setIonicRestartState -case ./myCase"
-
-category = "field-setup"

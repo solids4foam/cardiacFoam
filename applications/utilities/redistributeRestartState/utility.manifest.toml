@@ -11,19 +11,10 @@ into the processor directories (-decompose), so a reconstructed case is a
 complete restart point and a serial state can start a parallel run.
 """
 
-inputs = [
-  "processor*/constant/polyMesh/cellProcAddressing",
-  "processor*/<time>/<Model>State",
-  "<time>/<Model>State",
-]
-
+# With -region <name>, each file sits under {time}/<name>/ (or processor*/{time}/<name>/).
 outputs = [
-  "<time>/<Model>State",
-  "processor*/<time>/<Model>State",
+  "{time}/<Model>State",
+  "processor*/{time}/<Model>State",
 ]
-
-requires_mesh = false
 
 example = "redistributeRestartState -latestTime"
-
-category = "parallel"

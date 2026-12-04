@@ -2,7 +2,6 @@
 
 name = "sweepCurrents"
 description = "Sweep ionic currents and gating variables against membrane voltage for a configured ionic model."
-category = "post-processing"
 
 purpose = """
 Reads constant/sweepCurrents (which specifies the ionicModel, tissue type,
@@ -14,20 +13,8 @@ to print available current names without running any sweep, which is useful for
 exploring a new ionic model.
 """
 
-inputs = [
-  "constant/sweepCurrents",
-]
-
 outputs = [
   "postProcessing/<model>_<tissue>_<current>_sweep.txt",
 ]
 
-requires_mesh = false
 example = "sweepCurrents -case ./singleCell_run"
-
-[[produces]]
-artifact_id = "current_sweep_csv"
-path_pattern = "postProcessing/<model>_<tissue>_<current>_sweep.txt"
-format = "csv_sweep"
-description = "CSV file of ionic current and gating variable values over a Vm sweep range."
-produced_by = "sweepCurrents"
