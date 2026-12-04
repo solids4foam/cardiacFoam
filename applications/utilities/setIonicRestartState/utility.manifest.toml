@@ -13,8 +13,8 @@ after decomposePar.
 # {time} is the start time. With -region <name>, the file sits under {time}/<name>/.
 # With -parallel, each processor writes its own file under processor*/.
 outputs = [
-  "{time}/<Model>State",
-  "processor*/{time}/<Model>State",
+  "{time}/*State",
+  "processor*/{time}/*State",
 ]
 
 example = "setIonicRestartState -case ./myCase"

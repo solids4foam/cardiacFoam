@@ -13,8 +13,8 @@ complete restart point and a serial state can start a parallel run.
 
 # With -region <name>, each file sits under {time}/<name>/ (or processor*/{time}/<name>/).
 outputs = [
-  "{time}/<Model>State",
-  "processor*/{time}/<Model>State",
+  "{time}/*State",
+  "processor*/{time}/*State",
 ]
 
 example = "redistributeRestartState -latestTime"

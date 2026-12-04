@@ -13,9 +13,6 @@ case and is serial only.
 """
 
 outputs = [
-  "0/ConductivityIntracellular",
-  "0/ConductivityExtracellular",
-  "0/bodyAndOrgansConductivity",
   "constant/cellDecomposition",
   "0/*Conductivity*",
 ]

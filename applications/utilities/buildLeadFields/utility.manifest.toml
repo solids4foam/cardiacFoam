@@ -25,10 +25,9 @@ per-electrode fingerprint) that torsoECG checks at load.
 """
 
 outputs = [
-  "constant/leadField_<electrode>",
+  "constant/leadField_*",
   "constant/leadFieldSignature",
   "constant/leadFieldBuildRecord",
-  "constant/leadField_*",
 ]
 
 example = "buildLeadFields -case ./bathTorso"

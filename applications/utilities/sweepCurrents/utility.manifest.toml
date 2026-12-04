@@ -14,7 +14,7 @@ exploring a new ionic model.
 """
 
 outputs = [
-  "postProcessing/<model>_<tissue>_<current>_sweep.txt",
+  "postProcessing/*_*_*_sweep.txt",
 ]
 
 example = "sweepCurrents -case ./singleCell_run"
