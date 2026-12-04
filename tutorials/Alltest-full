@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# -------------------------------------------------------------------------
+# cardiacFoam tutorials: Alltest-full
+#
+# Full regression tests: the published benchmarks, the tissue protocols
+# and the idealized-heart cases, compared with their reference data. Run
+# locally; it does not repeat the Alltest-regression cases.
+#
+# Usage:
+#   CARDIAC_REGRESSION_BUILD_MODE=<with-solids4foam|lightweight> ./Alltest-full [--only PATTERN]...
+#   ./Alltest-full --list
+#
+# Output: one line per case on screen; logs/, summary.txt and summary.json
+# under ../tutorialsTest-full/. See tutorials/README.md, "Testing the
+# tutorials", and regression/runner.sh.
+# -------------------------------------------------------------------------
+exec bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/regression/runner.sh" full "$@"

@@ -238,7 +238,7 @@ idealizedTorso/
 ├── regression/
 │   ├── regressionTest.sh
 │   ├── idealizedTorso.reference
-│   ├── full-only
+│   ├── tier
 │   └── needs-solids4foam
 ├── constant/
 │   ├── electroProperties

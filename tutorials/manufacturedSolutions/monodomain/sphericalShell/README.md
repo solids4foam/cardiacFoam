@@ -25,7 +25,7 @@ wall-gradient rows, and with `-ecg` the pseudo-ECG errors.
 
 ## Regression
 
-Tier: `standard`.
+Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` runs `./Allrun parallel` with the case
 defaults only (hex cubed sphere, `N = 12`, `T = 0.2`, sealed-wall gradient,

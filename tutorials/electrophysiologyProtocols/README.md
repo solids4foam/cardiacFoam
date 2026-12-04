@@ -69,11 +69,11 @@ regression gate (e.g. its `tworldVsGaur` study).
 
 | Case | Tier |
 | --- | --- |
-| `singleCell` | `standard` |
-| `ionicHeterogeneity` | `standard` (including the `ionicConstantOverrides` run) |
+| `singleCell` | `regression` |
+| `ionicHeterogeneity` | `regression` (including the `ionicConstantOverrides` run) |
 | `rotorInstability` | `full` |
 | `purkinjeRestitution2D` | `full` |
-| `restitutionCurves_s1s2Protocol` | `standard` (the S2 stimulus and the Euler integrator) |
+| `restitutionCurves_s1s2Protocol` | `regression` (the S2 stimulus and the Euler integrator) |
 | `cableProtocol/monodomain1DCableCV` | `none`: the monodomain is checked by `manufacturedSolutions/monodomain/cube` and the Niederer benchmark |
 | `cableProtocol/eikonal1DCableCV` | `none`: the eikonal solver is checked by `manufacturedSolutions/eikonal/cube` |
 

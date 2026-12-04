@@ -35,7 +35,7 @@ checkElectrodeConfiguration()
             return 1
         fi
     done
-    echo "PASS: pseudo-ECG electrode configuration contains ${EXPECTED_ELECTRODES[*]}"
+    regression_record pass "pseudo-ECG electrode configuration contains ${EXPECTED_ELECTRODES[*]}"
 }
 
 regression_init "Monodomain pseudo-ECG manufactured-solution regression test" \

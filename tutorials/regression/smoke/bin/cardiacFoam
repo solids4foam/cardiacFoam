@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# ============================================================
+# cardiacFoam stand-in for tutorials/Alltest (the smoke level)
+#
+# tutorials/regression/runner.sh puts this directory first on PATH while a
+# tutorial's Allrun runs on its copy. Every "cardiacFoam" the Allrun starts,
+# serial or under mpirun, comes here first. It caps the run at
+# CARDIAC_SMOKE_STEPS time steps (default 5) by setting, in the case's
+# system/controlDict,
+#
+#     writeControl timeStep;  writeInterval <steps>;  stopAt nextWrite;
+#     writeFormat ascii;
+#
+# so the solver stops at its first write, in text the smoke checks can read
+# for nan and inf, then runs the real cardiacFoam
+# (the next one on PATH) with the same arguments. These settings are made
+# after the Allrun's own edits of the controlDict, so they hold whatever the
+# Allrun sets endTime to.
+#
+# It refuses (exit 3) to edit a controlDict that git tracks: the smoke level
+# only ever runs on copies.
+# ============================================================
+set -euo pipefail
+
+steps="${CARDIAC_SMOKE_STEPS:-5}"
+shimDir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+caseDir="."
+args=("$@")
+for (( i = 0; i < ${#args[@]}; i++ )); do
+    if [[ "${args[i]}" == -case && $(( i + 1 )) -lt ${#args[@]} ]]; then
+        caseDir="${args[i + 1]}"
+    fi
+done
+dict="${caseDir}/system/controlDict"
+
+# macOS System Integrity Protection clears DYLD_LIBRARY_PATH for this
+# script; OpenFOAM keeps a copy in FOAM_LD_LIBRARY_PATH (as RunFunctions does)
+if [[ -n "${FOAM_LD_LIBRARY_PATH:-}" && -z "${DYLD_LIBRARY_PATH:-}" ]]; then
+    export DYLD_LIBRARY_PATH="${FOAM_LD_LIBRARY_PATH}"
+fi
+
+done="${dict}.smoke"
+lock="${dict}.smoke.lock"
+checksum() { cksum < "${dict}"; }
+
+capRun()
+{
+    foamDictionary "${dict}" -entry writeControl -set timeStep > /dev/null
+    foamDictionary "${dict}" -entry writeInterval -set "${steps}" > /dev/null
+    foamDictionary "${dict}" -entry stopAt -set nextWrite > /dev/null
+    foamDictionary "${dict}" -entry writeFormat -set ascii > /dev/null
+}
+
+isCapped() { [[ -f "${done}" && "$(cat "${done}")" == "$(checksum)" ]]; }
+
+if [[ -f "${dict}" ]]; then
+    if git -C "$(dirname "${dict}")" ls-files --error-unmatch controlDict > /dev/null 2>&1; then
+        echo "smoke: refusing to edit ${dict}: it is tracked by git" >&2
+        exit 3
+    fi
+
+    # The ranks of a parallel run all start here: one edits the controlDict
+    # under a lock, the others wait for it. A controlDict already capped (and
+    # not rewritten since) is left alone.
+    if ! isCapped; then
+        if mkdir "${lock}" 2> /dev/null; then
+            trap 'rmdir "${lock}" 2> /dev/null || true' EXIT
+            # another rank may have capped it between the check and the lock
+            if ! isCapped; then
+                capRun
+                checksum > "${done}"
+            fi
+            rmdir "${lock}"
+            trap - EXIT
+        else
+            t=0
+            while [[ -d "${lock}" ]] && (( t++ < 1200 )); do sleep 0.1; done
+        fi
+    fi
+fi
+echo "smoke: capped at ${steps} time steps" >&2
+
+IFS=: read -r -a pathDirs <<< "${PATH}"
+for d in "${pathDirs[@]}"; do
+    [[ -n "${d}" && -d "${d}" ]] || continue
+    [[ "$(cd "${d}" && pwd)" == "${shimDir}" ]] && continue
+    if [[ -x "${d}/cardiacFoam" ]]; then
+        exec "${d}/cardiacFoam" "$@"
+    fi
+done
+echo "smoke: no cardiacFoam on PATH besides this stand-in" >&2
+exit 127

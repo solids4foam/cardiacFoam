@@ -57,7 +57,7 @@ tutorials/benchmarks/NiedererEtAl2011verification/eikonal/
 ├── regression/
 │   ├── regressionTest.sh
 │   ├── eikonal.reference
-│   └── full-only
+│   └── tier
 ├── Allrun
 ├── Allclean
 └── README.md

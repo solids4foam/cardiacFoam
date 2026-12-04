@@ -23,7 +23,7 @@ the eikonal-driven ECG errors against its reference integral.
 
 ## Regression
 
-Tier: `standard`.
+Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` runs `./Allrun parallel` with the case
 defaults only (3D hexahedra, rotated conductivity, `N = 20`, advection-diffusion

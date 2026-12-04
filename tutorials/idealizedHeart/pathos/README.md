@@ -33,4 +33,4 @@ structural conduction problem.
   activated.
 - `ionicPathology`: tier `none`. Its solver path is that of `../electroHeart`
   (`full`), and `ionicConstantOverrides` is checked by
-  `../../electrophysiologyProtocols/ionicHeterogeneity` (`standard`).
+  `../../electrophysiologyProtocols/ionicHeterogeneity` (`regression`).

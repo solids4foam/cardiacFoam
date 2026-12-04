@@ -21,7 +21,7 @@ conductivities are diagonal, so no wall treatment enters.
 
 ## Regression
 
-Tier: `standard`.
+Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` runs the case defaults (3D hexahedra, `N = 20`,
 `T = 0.2`) serially and compares `postProcessing/3D_20_cells.dat` with

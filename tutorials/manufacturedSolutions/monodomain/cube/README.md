@@ -22,7 +22,7 @@ integral.
 
 ## Regression
 
-Tier: `standard`.
+Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` first checks that `constant/electroProperties`
 names the electrodes E1-E5, then runs `./Allrun parallel` with the case

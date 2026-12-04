@@ -25,7 +25,7 @@ against the exact solution in the bulk, at the wall and beside the ball.
 
 ## Regression
 
-Tier: `standard`.
+Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` runs `./Allrun` three times in serial, once
 per seed profile: `front` and `flat` with the case defaults (`N = 10`,

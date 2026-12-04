@@ -29,7 +29,7 @@ solve of the same conductor and with the exact torso potential.
 
 ## Regression
 
-Tier: `standard`.
+Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` runs `Allrun parallel` twice on the default
 mesh (hex, `N = 10`, monodomain, `dt = 0.01`, `endTime = 0.05`, two ranks,

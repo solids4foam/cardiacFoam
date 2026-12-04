@@ -48,7 +48,8 @@ for seedProfile in front flat curvedFront; do
     regression_run_or_fail "${runArgs[@]}"
 
     # A run that reaches the iteration cap still prints End
-    regression_check_solver_logs -e 'PIMPLE: converged' || { regression_write_report; exit 1; }
+    regression_check_solver_logs -e 'PIMPLE: converged' \
+        || { regression_fail "the outer iteration did not converge"; regression_finish; }
 
     REGRESSION_SUMMARY_FILE="postProcessing/radial_errors.dat"
     regression_require_output "radial eikonal error summary" \

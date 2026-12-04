@@ -72,7 +72,7 @@ tutorials/electromechanicsProtocols/springSupportedSlab/
 ├── regression/
 │   ├── regressionTest.sh
 │   ├── springSupportedSlab.reference
-│   └── full-only, needs-solids4foam
+│   └── tier, needs-solids4foam
 ├── Allrun
 └── Allclean
 ```

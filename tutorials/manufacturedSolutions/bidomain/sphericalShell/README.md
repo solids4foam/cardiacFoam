@@ -25,7 +25,7 @@ ionic-state errors against the exact field to `postProcessing/`.
 
 ## Regression
 
-Tier: `standard`.
+Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` runs the case defaults (hex cubed sphere,
 `N = 12`, `T = 0.2`; no gmsh needed) in parallel on four ranks (scotch) and

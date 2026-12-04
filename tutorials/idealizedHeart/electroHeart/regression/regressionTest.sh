@@ -18,7 +18,7 @@ fi
 # same point is the one conductionBlock's lbbb check requires to stay
 # un-activated; here it must have activated.
 #
-# Full tier (regression/full-only). The three solver variants, each with
+# Alltest-full (regression/tier). The three solver variants, each with
 # its own solver path, on the human Purkinje tree; the pig tree is only a
 # different input and is not run. Each variant has its own reference,
 # regression/injection.<variant>.reference: monodomain activates the probe at

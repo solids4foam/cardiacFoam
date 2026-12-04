@@ -36,10 +36,15 @@ set -u
 # preparation (Allprepare). Then ./comparisons checks that
 # options change (or leave unchanged) the results they should.
 #
-# Usage: regression/regressionTest.sh [--update-manifests] [check ...]
+# Usage: regression/regressionTest.sh [--update-manifests] [--report PATH] [check ...]
 #
 #   check               run only the named checks (default: all)
 #   --update-manifests  rewrite the manifests of the passing checks that ran
+#   --report PATH       write every check and comparison as JSON (lib.sh)
+#
+# Each check and each comparison is one check of tutorials/regression/lib.sh:
+# it prints PASS, FAIL or SKIP with its name, and the run ends with the
+# library's verdict line.
 # ============================================================
 
 caseDir="$(cd "${BASH_SOURCE[0]%/*}/.." && pwd)"
@@ -48,16 +53,21 @@ runRoot="${caseDir}/runs"
 
 updateManifests=0
 selected=()
-for arg in "$@"; do
-    case "${arg}" in
+reportArgs=()
+while (( $# > 0 )); do
+    case "$1" in
         --update-manifests) updateManifests=1 ;;
+        --report)
+            (( $# >= 2 )) || { echo "--report requires a path" >&2; exit 2; }
+            reportArgs=(--report "$2"); shift ;;
         -h|--help)
             sed -n '/^# Usage:/,/^# ====/p' "${BASH_SOURCE[0]}" | sed '$d; s/^# \{0,1\}//'
             exit 0
             ;;
-        -*) echo "Unknown option: ${arg}"; exit 2 ;;
-        *) selected+=("${arg}") ;;
+        -*) echo "Unknown option: $1"; exit 2 ;;
+        *) selected+=("$1") ;;
     esac
+    shift
 done
 
 # Files a run wrote, relative to the run directory: every time directory
@@ -132,14 +142,12 @@ runCheck()
     # in lightweight mode
     for edit in "$@"; do
         if [[ "${edit}" == needs=* && "${edit}" != needs=solids4foam ]]; then
-            echo "FAIL: ${name}: unknown requirement ${edit}"
-            failures=$((failures + 1))
+            regression_record fail "${name}" "unknown requirement ${edit}"
             return 0
         fi
         if [[ "${edit}" == needs=solids4foam \
             && "${CARDIAC_REGRESSION_BUILD_MODE:-}" == lightweight ]]; then
-            echo "SKIP: ${name} (needs cardiacFoam built with solids4foam)"
-            skips=$((skips + 1))
+            regression_record skip "${name}" "needs solids4foam (lightweight build)"
             return 0
         fi
     done
@@ -148,8 +156,7 @@ runCheck()
     for edit in "$@"; do
         if [[ "${edit}" == skip=* \
             && ",${edit#skip=}," == *",${WM_PROJECT_VERSION:-},"* ]]; then
-            echo "SKIP: ${name} (not supported on OpenFOAM ${WM_PROJECT_VERSION})"
-            skips=$((skips + 1))
+            regression_record skip "${name}" "skips on OpenFOAM ${WM_PROJECT_VERSION}"
             return 0
         fi
     done
@@ -167,7 +174,7 @@ runCheck()
             expectFatal "${name}" "${expect}" "${runDir}"/log.*
             return
         fi
-        echo "FAIL: ${name}: case preparation failed"
+        regression_record fail "${name}" "case preparation failed"
         regressionDumpLog "${runDir}/log.Allprepare"
         return 1
     }
@@ -205,14 +212,14 @@ DICT
             runApplication redistributeRestartState > /dev/null || exit 4
         ) || rc=$?
         if (( rc == 1 || rc == 3 || rc == 4 )); then
-            echo "FAIL: ${name}: decomposePar, reconstructPar or redistributeRestartState failed"
+            regression_record fail "${name}" "decomposePar, reconstructPar or redistributeRestartState failed"
             regressionDumpLog "${runDir}/log.decomposePar"
             regressionDumpLog "${runDir}/log.reconstructPar"
             regressionDumpLog "${runDir}/log.redistributeRestartState"
             return 1
         fi
         if (( rc == 5 )); then
-            echo "FAIL: ${name}: Allprepare.parallel failed"
+            regression_record fail "${name}" "Allprepare.parallel failed"
             regressionDumpLog "${runDir}/log.Allprepare.parallel"
             return 1
         fi
@@ -226,7 +233,7 @@ DICT
 
     if [[ "${expect}" == pass ]]; then
         if (( rc != 0 )); then
-            echo "FAIL: ${name}: cardiacFoam exited with status ${rc}"
+            regression_record fail "${name}" "cardiacFoam exited with status ${rc}"
             regressionDumpLog "${runDir}/log.cardiacFoam"
             return 1
         fi
@@ -241,14 +248,14 @@ DICT
         if [[ -n "${post}" ]]; then
             cp "${caseDir}/post/${post}" "${runDir}/Allpost"
             (cd "${runDir}" && ./Allpost > log.Allpost 2>&1) || {
-                echo "FAIL: ${name}: post-processing (post/${post}) failed"
+                regression_record fail "${name}" "post-processing (post/${post}) failed"
                 regressionDumpLog "${runDir}/log.Allpost"
                 return 1
             }
             logs+=("log.${post}")
         fi
         (cd "${runDir}" && checkSolverLogs "${logs[@]}" > /dev/null) || {
-            echo "FAIL: ${name}: run did not complete cleanly"
+            regression_record fail "${name}" "run did not complete cleanly"
             regressionDumpLog "${runDir}/log.cardiacFoam"
             return 1
         }
@@ -257,25 +264,25 @@ DICT
         if (( updateManifests )); then
             mkdir -p "${manifestDir}"
             writtenFiles "${runDir}" > "${manifest}"
-            echo "PASS: ${name} (manifest updated)"
+            regression_record pass "${name}" "manifest updated"
             return 0
         fi
         if [[ ! -f "${manifest}" ]]; then
-            echo "FAIL: ${name}: no manifest ${manifest#"${caseDir}"/}"
+            regression_record fail "${name}" "no manifest ${manifest#"${caseDir}"/}"
             return 1
         fi
         if ! diff -u "${manifest}" <(writtenFiles "${runDir}") \
             > "${runDir}/manifest.diff"; then
-            echo "FAIL: ${name}: written files differ from the manifest"
+            regression_record fail "${name}" "written files differ from the manifest"
             cat "${runDir}/manifest.diff"
             return 1
         fi
-        echo "PASS: ${name}"
+        regression_record pass "${name}"
         return 0
     fi
 
     if (( rc == 0 )); then
-        echo "FAIL: ${name}: cardiacFoam succeeded, expected a fatal error"
+        regression_record fail "${name}" "cardiacFoam succeeded, expected a fatal error"
         return 1
     fi
     expectFatal "${name}" "${expect}" "${runDir}/log.cardiacFoam"
@@ -290,49 +297,91 @@ expectFatal()
     local text="${expect#fail:}" log
     text="${text//\~/ }"
     if ! grep -aqs 'FOAM FATAL' "$@"; then
-        echo "FAIL: ${name}: failed without a FOAM FATAL error"
+        regression_record fail "${name}" "failed without a FOAM FATAL error"
         for log in "$@"; do regressionDumpLog "${log}"; done
         return 1
     fi
     for log in "$@"; do
         if tr -d '\000' < "${log}" \
             | sed -n '/FOAM FATAL/,$p' | grep -qF -- "${text}"; then
-            echo "PASS: ${name} (fails as expected, mentions '${text}')"
+            regression_record pass "${name}" "fails as expected, mentions '${text}'"
             return 0
         fi
     done
-    echo "FAIL: ${name}: fatal error does not mention '${text}'"
+    regression_record fail "${name}" "fatal error does not mention '${text}'"
     for log in "$@"; do regressionDumpLog "${log}"; done
     return 1
 }
 
-echo "============================================================"
-echo "Configuration checks"
-echo "============================================================"
+regression_init "Configuration checks" "" "${reportArgs[@]+"${reportArgs[@]}"}"
 
-checks=0
-failures=0
-skips=0
-failed=()
+# runComparison <relation> <checkA> <checkB> <file>: one line of
+# ./comparisons. "same" requires identical files, "differ" different ones,
+# and "close:<rtol>:<atol>" requires everything both runs wrote to match
+# within the tolerances (applications/scripts/cardiacCompareCases). A line
+# whose checks did not both run is recorded as skipped.
+runComparison()
+{
+    local relation="$1" nameA="$2" nameB="$3" file="$4"
+    local label="${relation} ${nameA} ${nameB}" missing
+    local fileA="${runRoot}/${nameA}/${file}" fileB="${runRoot}/${nameB}/${file}"
 
+    for missing in "${nameA}" "${nameB}"; do
+        if [[ ! -d "${runRoot}/${missing}" ]]; then
+            regression_record skip "${label}" "check ${missing} did not run"
+            return 0
+        fi
+    done
+
+    if [[ "${relation}" == close:* ]]; then
+        local rtol atol compareLog="${runRoot}/compare.${nameA}.${nameB}.log"
+        IFS=: read -r _ rtol atol <<< "${relation}"
+        # A parallel run records "../constant" as the location of its
+        # *.withDefaultValues, so leave those out. The <model>State restart
+        # files are compared: redistributeRestartState gathers them after
+        # reconstructPar, so serial and parallel runs both have them.
+        if "${compareTool}" --rtol "${rtol}" --atol "${atol:-0}" \
+            --exclude system --exclude '*.withDefaultValues' \
+            --exclude manifest.diff "${fileA}" "${fileB}" \
+            > "${compareLog}" 2>&1
+        then
+            regression_record pass "${label}" "match within rtol ${rtol}, atol ${atol:-0}"
+        else
+            regression_record fail "${label}" "differ beyond rtol ${rtol}, atol ${atol:-0}"
+            grep -v '^$' "${compareLog}" | head -20
+        fi
+    elif [[ ! -f "${fileA}" || ! -f "${fileB}" ]]; then
+        regression_record fail "${label}" "${file} missing"
+    elif cmp -s "${fileA}" "${fileB}"; then
+        if [[ "${relation}" == same ]]; then
+            regression_record pass "${label}" "same ${file}"
+        else
+            regression_record fail "${label}" "same ${file}, expected a difference"
+        fi
+    elif [[ "${relation}" == differ ]]; then
+        regression_record pass "${label}" "different ${file}"
+    else
+        regression_record fail "${label}" "different ${file}, expected the same"
+    fi
+}
+
+selectedChecks=0
 while IFS=$' \t' read -r name base variant expect edits; do
     [[ -z "${name}" || "${name}" == \#* ]] && continue
 
     isSelected "${name}" || continue
 
-    checks=$((checks + 1))
+    selectedChecks=$((selectedChecks + 1))
     IFS=' ' read -r -a editList <<< "${edits:-}"
-    if ! runCheck "${name}" "${base}" "${variant}" "${expect}" \
-        "${editList[@]+"${editList[@]}"}"; then
-        failures=$((failures + 1))
-        failed+=("${name}")
-    fi
+    runCheck "${name}" "${base}" "${variant}" "${expect}" \
+        "${editList[@]+"${editList[@]}"}" || true
 done < "${caseDir}/checks"
 
-# Comparisons between the outputs of two checks that both ran (see
-# ./comparisons): "same" requires identical files, "differ" different ones,
-# and "close:<rtol>:<atol>" requires everything both runs wrote to match
-# within the tolerances (using applications/scripts/cardiacCompareCases)
+if (( selectedChecks == 0 )); then
+    echo "no check matched: $(printf '%s ' "${selected[@]+"${selected[@]}"}")" >&2
+    exit 2
+fi
+
 compareTool="${caseDir}"
 until [[ -x "${compareTool}/applications/scripts/cardiacCompareCases" \
     || "${compareTool}" == / ]]
@@ -343,65 +392,8 @@ compareTool="${compareTool}/applications/scripts/cardiacCompareCases"
 
 while IFS=$' \t' read -r relation nameA nameB file; do
     [[ -z "${relation}" || "${relation}" == \#* ]] && continue
-    [[ -d "${runRoot}/${nameA}" && -d "${runRoot}/${nameB}" ]] || continue
     isSelected "${nameA}" && isSelected "${nameB}" || continue
-
-    fileA="${runRoot}/${nameA}/${file}"
-    fileB="${runRoot}/${nameB}/${file}"
-    checks=$((checks + 1))
-
-    if [[ "${relation}" == close:* ]]; then
-        IFS=: read -r _ rtol atol <<< "${relation}"
-        compareLog="${runRoot}/compare.${nameA}.${nameB}.log"
-        # A parallel run records "../constant" as the location of its
-        # *.withDefaultValues, so leave those out. The <model>State restart
-        # files are compared: redistributeRestartState gathers them after
-        # reconstructPar, so serial and parallel runs both have them.
-        if "${compareTool}" --rtol "${rtol}" --atol "${atol:-0}" \
-            --exclude system --exclude '*.withDefaultValues' \
-            --exclude manifest.diff "${fileA}" "${fileB}" \
-            > "${compareLog}" 2>&1
-        then
-            echo "PASS: ${nameA} and ${nameB} match within rtol ${rtol}," \
-                "atol ${atol:-0}"
-        else
-            echo "FAIL: ${nameA} and ${nameB} differ beyond rtol ${rtol}," \
-                "atol ${atol:-0}"
-            grep -v '^$' "${compareLog}" | head -20
-            failures=$((failures + 1))
-            failed+=("${relation}:${nameA}:${nameB}")
-        fi
-    elif [[ ! -f "${fileA}" || ! -f "${fileB}" ]]; then
-        echo "FAIL: ${relation} ${nameA} ${nameB}: ${file} missing"
-        failures=$((failures + 1))
-        failed+=("${relation}:${nameA}:${nameB}")
-    elif cmp -s "${fileA}" "${fileB}"; then
-        if [[ "${relation}" == same ]]; then
-            echo "PASS: ${nameA} and ${nameB} give the same ${file}"
-        else
-            echo "FAIL: ${nameA} and ${nameB} give the same ${file}, expected a difference"
-            failures=$((failures + 1))
-            failed+=("${relation}:${nameA}:${nameB}")
-        fi
-    else
-        if [[ "${relation}" == differ ]]; then
-            echo "PASS: ${nameA} and ${nameB} give different ${file}"
-        else
-            echo "FAIL: ${nameA} and ${nameB} give different ${file}, expected the same"
-            failures=$((failures + 1))
-            failed+=("${relation}:${nameA}:${nameB}")
-        fi
-    fi
+    runComparison "${relation}" "${nameA}" "${nameB}" "${file}"
 done < "${caseDir}/comparisons"
 
-echo
-if (( checks == 0 )); then
-    echo "FAIL: no check matched: $(printf '%s ' "${selected[@]}")"
-    exit 1
-fi
-if (( failures > 0 )); then
-    echo "Configuration checks FAILED (${failures}/${checks}): $(printf '%s ' "${failed[@]}")"
-    exit 1
-fi
-echo "Configuration checks PASSED (${checks} checks, ${skips} skipped)"
-exit 0
+regression_finish

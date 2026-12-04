@@ -24,7 +24,7 @@ graph errors and the junction errors of each terminal against that reference.
 
 ## Regression
 
-Tier: `standard`.
+Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` runs `./Allrun` in serial with the case
 defaults only (gmsh tetrahedra `N = 10`, seed 1, two terminals on the
