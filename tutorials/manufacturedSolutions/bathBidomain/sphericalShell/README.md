@@ -39,7 +39,7 @@ anisotropic interfaces, convex (`|x| = 1`) and concave (`|x| = 0.5`):
 
 ## Regression
 
-Tier: `regression`.
+Tier: `regression` (expected skip on v2312).
 
 `regression/regressionTest.sh` runs the case defaults (3D hex cubed sphere,
 `N = 12`, `conormalHarmonic`, insulated outer sphere, parameter set `default`,
@@ -52,7 +52,15 @@ electrodes and the body surface. It runs in serial because a scotch
 decomposition is not reproducible from run to run.
 
 The values are frozen from a run, with absolute tolerances of about `1e-5` of
-each value. No markers apply. Run it alone with:
+each value.
+
+Marker: `regression/skips-on-openfoam` lists `v2312`, and the script exits 77
+(skip) on that version. In the CI v2312 image (x86_64) 44 of the 56 error rows
+differ from the reference by `1e-5` to `5e-4` relative, while the v2412 and
+v2512 images reproduce it; the ionic-state rows show the same size of
+difference as the heart-only
+[`bidomain/sphericalShell`](../../bidomain/sphericalShell/README.md) case on
+that image, and the cause is not isolated. Run it alone with:
 
 ```bash
 ./regression/regressionTest.sh

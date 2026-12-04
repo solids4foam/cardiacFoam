@@ -106,7 +106,7 @@ Single-cell and meshless cases: an ionic model integrated without a spatial PDE.
 | Case | Purpose | Build mode | Regression |
 | --- | --- | --- | --- |
 | [`manufacturedSolutions/bathBidomain/slab`](manufacturedSolutions/bathBidomain/slab/README.md) | Verify the heart and bath fields and the heart-bath interface | lightweight or full | `regression` |
-| [`manufacturedSolutions/bathBidomain/sphericalShell`](manufacturedSolutions/bathBidomain/sphericalShell/README.md) | Verify the two-way bath bidomain on curved heart-bath interfaces around a blood pool, with rotated unequal heart tensors and a varying bath conductivity | lightweight or full | `regression` |
+| [`manufacturedSolutions/bathBidomain/sphericalShell`](manufacturedSolutions/bathBidomain/sphericalShell/README.md) | Verify the two-way bath bidomain on curved heart-bath interfaces around a blood pool, with rotated unequal heart tensors and a varying bath conductivity | lightweight or full | `regression` (expected skip on v2312) |
 
 ### Lead-field ECG
 
@@ -248,9 +248,10 @@ Today the solids4foam cases are `electromechanicsProtocols/springSupportedSlab`,
 `idealizedHeart/electroMechHeart`, `idealizedHeart/idealizedTorso` and the two
 `manufacturedSolutions/leadFieldECG` cases, whose conductor solve goes through
 solids4foam's PETSc layer. `manufacturedSolutions/bidomain/sphericalShell`
-skips on `v2312`, where its Vm and ionic-state error rows differ from the
-reference in the CI image. `manufacturedSolutions/eikonal/coupled1D3DSphere`
-and `manufacturedSolutions/monodomain/coupled1D3DShell` need `gmsh`.
+and `manufacturedSolutions/bathBidomain/sphericalShell` skip on `v2312`,
+where their error rows differ from the reference in the CI image.
+`manufacturedSolutions/eikonal/coupled1D3DSphere` and
+`manufacturedSolutions/monodomain/coupled1D3DShell` need `gmsh`.
 `configurationChecks` is not in `Alltest`: its `Allrun` is its regression,
 and some of its runs must stop with a FOAM FATAL error. Neither is
 `electrophysiologyProtocols/ionicHeterogeneity`, whose `Allrun` runs
