@@ -61,9 +61,6 @@ reaction-diffusion network coupling in parallel.
 `singleCell` and `ionicHeterogeneity` also check the action-potential
 shape and duration of a tissue type or an ionic parametrisation (e.g. an
 `ionicConstantOverrides` block) at single-cell or meshless scale.
-`singleCell` holds comparisons of this kind as studies under
-`setup/studies/`, with descriptive figures and a metrics table, not a
-regression gate (e.g. its `tworldVsGaur` study).
 
 ## Regression
 

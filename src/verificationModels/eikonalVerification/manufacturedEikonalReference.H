@@ -23,10 +23,10 @@ Description
 
     The formulas between "// BEGIN GENERATED <name>" and
     "// END GENERATED <name>" are written from the sympy definitions in
-    tutorials/manufacturedSolutions/generators: cartesian_eikonal_mms.py (k,
-    tau, grad tau, K_M, source) and eikonal_ecg_mms.py (eikonal-ECG
-    kernel).  Regenerate them with --write and compare with --check; the
-    rest of the file is hand-written.
+    the cardiac-mms repository (https://github.com/svcHeidi/cardiac-mms):
+    cartesian_eikonal_mms.py (k, tau, grad tau, K_M, source) and
+    eikonal_ecg_mms.py (eikonal-ECG kernel).  Regenerate them with --write
+    and compare with --check; the rest of the file is hand-written.
 
 Author
     Simao Nieto de Castro, UCD.

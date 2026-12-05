@@ -24,7 +24,7 @@ Description
     sphere insulated (solution 0) or grounded at c0 (solution 1).
 
     Regenerate from generators/:
-        python bath_shell_bidomain_mms.py --write ../../../src/verificationModels/bathBidomainVerification/manufacturedShellBathBidomainReference.H
+        python bath_shell_bidomain_mms.py --write $CARDIACFOAM_ROOT/src/verificationModels/bathBidomainVerification/manufacturedShellBathBidomainReference.H
 
     sympy 1.14.0
 \*---------------------------------------------------------------------------*/

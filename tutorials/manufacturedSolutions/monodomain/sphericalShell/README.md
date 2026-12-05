@@ -47,11 +47,11 @@ No marker applies.
 Origin: this work.
 
 The shell field and its conductivity are defined in the construction document
-[monodomain_mms.pdf](../../generators/docs/monodomain/monodomain_mms.pdf),
+[monodomain_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/monodomain/monodomain_mms.pdf),
 section "Sealed spherical shell", with the generator
-[`shell_monodomain_mms.py`](../../generators/shell_monodomain_mms.py) and the
+[`shell_monodomain_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/shell_monodomain_mms.py) and the
 NumPy reference
-[`shell_monodomain.py`](../../generators/reference/shell_monodomain.py). The
+[`shell_monodomain.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/shell_monodomain.py). The
 inner sphere is the patch `endocardium` and the outer sphere the patch
 `epicardium`.
 
@@ -119,7 +119,7 @@ The ECG domain is the case variable `_ecgDomains` of
 `constant/electroProperties`; `local/ecg` makes it the `ecgDomains` block
 (`ecgDomains { $:_ecgDomains; }`), so without `-ecg` the case runs no ECG. The verifier's reference at electrode `e` is the
 shell integral of the pseudo-ECG section of
-[monodomain_mms.pdf](../../generators/docs/monodomain/monodomain_mms.pdf), with
+[monodomain_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/monodomain/monodomain_mms.pdf), with
 `F`, `grad F`, `G`, `r1` and `r2` from `manufacturedShellMonodomainReference.H`
 (unscaled, as in the cube case). Order `q` is a spherical tensor
 rule; the reference is `q = 96`, checked against `q = 6 12 24 48`

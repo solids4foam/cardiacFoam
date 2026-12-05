@@ -49,14 +49,14 @@ problem are this work.
 
 The FDA field (`-field fda`, 1D/2D/3D) and the anisotropic field (`-field
 anisotropic`, 3D, default) are defined in the construction document
-[monodomain_mms.pdf](../../generators/docs/monodomain/monodomain_mms.pdf), sections
+[monodomain_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/monodomain/monodomain_mms.pdf), sections
 "FDA cube", "Rotated anisotropic cube" and "Pseudo-ECG", with the generators
-[`fda_monodomain_mms.py`](../../generators/fda_monodomain_mms.py),
-[`rotated_monodomain_mms.py`](../../generators/rotated_monodomain_mms.py) and
-[`pseudo_ecg_mms.py`](../../generators/pseudo_ecg_mms.py) and the NumPy references
-[`fda_monodomain.py`](../../generators/reference/fda_monodomain.py),
-[`rotated_monodomain.py`](../../generators/reference/rotated_monodomain.py) and
-[`pseudo_ecg.py`](../../generators/reference/pseudo_ecg.py). The pseudo-ECG at 161
+[`fda_monodomain_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/fda_monodomain_mms.py),
+[`rotated_monodomain_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/rotated_monodomain_mms.py) and
+[`pseudo_ecg_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/pseudo_ecg_mms.py) and the NumPy references
+[`fda_monodomain.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/fda_monodomain.py),
+[`rotated_monodomain.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/rotated_monodomain.py) and
+[`pseudo_ecg.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/pseudo_ecg.py). The pseudo-ECG at 161
 electrodes is compared with a Gauss-Legendre order-96 reference integral of the
 same field. `sigmaExtracellular` is `1/(4 pi)` = `0.07957747154594767`, for which
 `1/(4 pi sigmaExtracellular)` is exactly 1 in double precision, so the ECG is

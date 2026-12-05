@@ -1,0 +1,8 @@
+Make/darwin*/
+Make/linux*/
+lnInclude/
+mmsParity
+pvjContinuum/Make/darwin*/
+pvjContinuum/Make/linux*/
+pvjContinuum/lnInclude/
+pvjContinuum/pvjContinuumParity

@@ -1,8 +1,8 @@
 # Eikonal manufactured solutions
 
 Verification of the eikonal solver against manufactured and exact solutions,
-one case per geometry. The manufactured solutions are defined in
-[`../generators/`](../generators/README.md); each case README describes the
+one case per geometry. The manufactured solutions are defined in the
+[cardiac-mms](https://github.com/svcHeidi/cardiac-mms/blob/v1/README.md) repository; each case README describes the
 problem, the options and the checks.
 
 | Case | Geometry | What it verifies |

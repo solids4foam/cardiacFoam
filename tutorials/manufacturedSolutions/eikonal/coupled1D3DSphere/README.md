@@ -57,7 +57,7 @@ Origin: this work.
 With isotropic `M = m I` and a field of the radius alone, the eikonal equation
 becomes `-m (psi'' + 2 psi'/r) + V psi' = 1`, `V = c0 sqrt(m)`, with `psi(R) = Tk`
 and `psi'(Ro) = 0`. The closed form is in
-[`radial_eikonal_mms.py`](../../generators/radial_eikonal_mms.py), and
+[`radial_eikonal_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/radial_eikonal_mms.py), and
 `manufacturedRadialEikonalVerifier` evaluates it inside the solver with no manufactured
 source. The surface condition follows the seed profile: `psi(R) = Tk` for `flat`,
 `psi(R) = Tk + R/V` for `front`, and for `curvedFront` the same solution measured from
