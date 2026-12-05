@@ -407,6 +407,26 @@ test_shim_refuses_tracked_controlDict()
     assert_eq no "$([[ -f cardiacFoam.calls ]] && echo yes || echo no)" "solver not called"
 }
 
+# startThreeRanks: three shim starts at once in ./case, as the ranks of a
+# parallel run; prints 0 when every one exits 0
+startThreeRanks()
+{
+    local shimDir r=0 p1 p2 p3
+    shimDir="$(dirname "${SHIM}")"
+    cd case || return 1
+    export PATH="${shimDir}:${PWD}/../stubs:${PATH}"
+    "${SHIM}" -parallel 2> ../e1 &
+    p1=$!
+    "${SHIM}" -parallel 2> ../e2 &
+    p2=$!
+    "${SHIM}" -parallel 2> ../e3 &
+    p3=$!
+    wait "${p1}" || r=1
+    wait "${p2}" || r=1
+    wait "${p3}" || r=1
+    echo "${r}"
+}
+
 test_shim_parallel_ranks_wait()
 {
     makeStubs
@@ -415,10 +435,7 @@ test_shim_parallel_ranks_wait()
     mkdir -p case/system
     echo 'endTime 1;' > case/system/controlDict
     local rcs
-    rcs="$(cd case && export PATH="$(dirname "${SHIM}"):${PWD}/../stubs:${PATH}" \
-        && { "${SHIM}" -parallel 2> ../e1 & p1=$!; "${SHIM}" -parallel 2> ../e2 & p2=$!; \
-             "${SHIM}" -parallel 2> ../e3 & p3=$!; \
-             r=0; wait $p1 || r=1; wait $p2 || r=1; wait $p3 || r=1; echo $r; })"
+    rcs="$(startThreeRanks)"
     assert_eq 0 "${rcs}" "every rank reaches the solver"
     assert_eq 3 "$(wc -l < cardiacFoam.calls | tr -d ' ')" "three solver starts"
     assert_eq 4 "$(wc -l < foamDictionary.calls | tr -d ' ')" "the controlDict is capped once"
