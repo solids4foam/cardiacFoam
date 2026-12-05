@@ -39,8 +39,32 @@ anisotropic interfaces, convex (`|x| = 1`) and concave (`|x| = 0.5`):
 
 ## Regression
 
-Tier: `none`. No regression runs this case; the bath coupling is checked by
-[`bathBidomain/slab`](../slab/README.md).
+Tier: `regression` (expected skip on v2312).
+
+`regression/regressionTest.sh` runs the case defaults (3D hex cubed sphere,
+`N = 12`, `conormalHarmonic`, insulated outer sphere, parameter set `default`,
+`T = 0.2`) in serial and compares them with `regression/bathShell.reference`
+(58 rows) from `postProcessing/3D_hex_12_cells.dat`: the cells per direction,
+the final time and 56 error rows. The error rows are the L1, L2 and Linf errors
+of `Vm`, `u1`, `u2`, `phiI` and `phiE_gauge`, and the L2 errors of the zone rows
+(`pool`, `heart`, `bath`), the bulk, boundary, interface and gradient rows, the
+electrodes and the body surface. It runs in serial because a scotch
+decomposition is not reproducible from run to run.
+
+The values are frozen from a run, with absolute tolerances of about `1e-5` of
+each value.
+
+Marker: `regression/skips-on-openfoam` lists `v2312`, and the script exits 77
+(skip) on that version. In the CI v2312 image (x86_64) 44 of the 56 error rows
+differ from the reference by `1e-5` to `5e-4` relative, while the v2412 and
+v2512 images reproduce it; the ionic-state rows show the same size of
+difference as the heart-only
+[`bidomain/sphericalShell`](../../bidomain/sphericalShell/README.md) case on
+that image, and the cause is not isolated. Run it alone with:
+
+```bash
+./regression/regressionTest.sh
+```
 
 ## Problem
 
