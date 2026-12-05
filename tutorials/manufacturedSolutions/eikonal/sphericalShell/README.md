@@ -26,7 +26,7 @@ and with `-ecg` the eikonal ECG errors.
 
 ## Regression
 
-Tier: `standard`.
+Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` runs `./Allrun parallel` with the case
 defaults only (hex cubed sphere, `N = 12`, sealed-wall gradient,

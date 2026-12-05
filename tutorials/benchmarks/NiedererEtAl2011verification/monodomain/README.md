@@ -58,7 +58,7 @@ tutorials/benchmarks/NiedererEtAl2011verification/monodomain/
 ├── regression/
 │   ├── regressionTest.sh
 │   ├── NiedererEtAl2011.reference
-│   └── full-only
+│   └── tier
 ├── Allrun
 ├── Allclean
 └── README.md

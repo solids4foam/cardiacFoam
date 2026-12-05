@@ -27,18 +27,25 @@
 #     regression_compare
 #     regression_finish
 #
+# Every check prints one verdict line, "PASS <label>[: detail]",
+# "FAIL <label>[: reason]" or "SKIP <label>: reason", and the case ends with
+# "Regression test PASSED|FAILED (<passed>/<run> checks[, <k> skipped])".
+# Reference rows are checked by regression_compare; any other check is
+# recorded with regression_record <pass|fail|skip> <label> [reason]. A case
+# passes when no check failed and at least one ran.
+#
 # Options accepted by regression_init (from the script's "$@"):
 #     --check-only     compare existing outputs; regression_run does nothing
-#     --report PATH    write the comparison evidence as JSON to PATH
+#     --report PATH    write the evidence as JSON to PATH (schema_version 2:
+#                      status, checks run, failures, skipped, and one row
+#                      per check with status passed|failed|skipped)
 #     --help
 #
 # Environment:
 #     CARDIAC_REGRESSION_BUILD_MODE   with-solids4foam | lightweight
-#         Set by Alltest-regression. regression_require_solids4foam exits
-#         with REGRESSION_SKIP_CODE (77) under lightweight.
-#     CARDIAC_REGRESSION_SCOPE        standard | full   (default standard)
-#         Read by Alltest-regression, not by the cases: standard runs the
-#         cases without regression/full-only, full runs every case.
+#         Set for the cases by tutorials/regression/runner.sh (Alltest,
+#         Alltest-regression, Alltest-full). regression_require_solids4foam
+#         exits with REGRESSION_SKIP_CODE (77) under lightweight.
 #
 # Reference grammar. One check per line, whitespace separated, '#' starts
 # a comment. Paths are relative to the case root; a path that does not
@@ -90,6 +97,7 @@ REGRESSION_SUMMARY_FILE=""
 REGRESSION_ALLRUN_LOG="log.Allrun"
 REGRESSION_CHECKS=0
 REGRESSION_FAILURES=0
+REGRESSION_SKIPPED=0
 REGRESSION_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[1]:-$0}")" && pwd)"
 REGRESSION_CASE_DIR="$(cd "${REGRESSION_SCRIPT_DIR}/.." && pwd)"
 REGRESSION_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -172,13 +180,33 @@ regression_run_exit_hooks()
     done
 }
 
+# regression_record <pass|fail|skip> <label> [reason]: one check that is not
+# a reference row. A pass or a fail counts as a check run; a skip is counted
+# apart and never fails the case. Returns 0 whatever the status, so a case
+# script under 'set -e' carries on to the next check. Prints "PASS <label>", "FAIL <label>[:
+# <reason>]" or "SKIP <label>: <reason>".
+regression_record()
+{
+    local status="$1" label="$2" reason="${3:-}" verb row
+    case "${status}" in
+        pass) verb=PASS; row=passed
+              REGRESSION_CHECKS=$((REGRESSION_CHECKS + 1)) ;;
+        fail) verb=FAIL; row=failed
+              REGRESSION_CHECKS=$((REGRESSION_CHECKS + 1))
+              REGRESSION_FAILURES=$((REGRESSION_FAILURES + 1)) ;;
+        skip) verb=SKIP; row=skipped
+              REGRESSION_SKIPPED=$((REGRESSION_SKIPPED + 1)) ;;
+        *) echo "regression_record: unknown status '${status}'" >&2; return 2 ;;
+    esac
+    echo "${verb} ${label}${reason:+: ${reason}}"
+    regression_report_row check "${label}" "" "" "" "" "" "" "${row}" \
+        "$(regression_json_string "${reason}")"
+}
+
 # regression_fail <message>: one failed check that is not a reference row.
 regression_fail()
 {
-    REGRESSION_CHECKS=$((REGRESSION_CHECKS + 1))
-    REGRESSION_FAILURES=$((REGRESSION_FAILURES + 1))
-    echo "FAIL: $1"
-    regression_report_row check "" "" "" "" "" "" "" failed "$(regression_json_string "$1")"
+    regression_record fail "$1"
 }
 
 # regression_require_run_mode: for cases whose variants cannot be compared
@@ -248,8 +276,8 @@ regression_require_solids4foam()
     fi
 
     if ! regression_electromechanics_lib_built; then
-        echo "FAIL: solids4foam is available, but libelectroMechanicalModels is not compiled."
-        echo "      Rebuild cardiacFoam in full mode before running this regression."
+        regression_fail "solids4foam is available, but libelectroMechanicalModels is not compiled (rebuild cardiacFoam in full mode)"
+        regression_write_report
         exit 1
     fi
 }
@@ -354,13 +382,13 @@ regression_run()
     ./Allclean > /dev/null 2>&1 || true
 
     if ! ./Allrun "$@" > "${REGRESSION_ALLRUN_LOG}" 2>&1; then
-        echo "FAIL: Allrun $* exited non-zero. Surfacing logs:"
+        echo "Allrun $* exited non-zero. Surfacing logs:"
         regression_dump_logs
         return 1
     fi
 
     if ! regression_check_solver_logs; then
-        echo "FAIL: Allrun $* finished but a solver log is incomplete or reports a fatal error. Surfacing logs:"
+        echo "Allrun $* finished but a solver log is incomplete or reports a fatal error. Surfacing logs:"
         regression_dump_logs
         return 1
     fi
@@ -385,17 +413,17 @@ regression_check_solver_logs()
     fi
     for logFile in "${logs[@]+"${logs[@]}"}"; do
         if [[ ! -f "${logFile}" ]]; then
-            echo "FAIL: expected log file not found: ${logFile}"
+            echo "expected log file not found: ${logFile}"
             failures=$((failures + 1))
         elif ! grep -Eq "${endPattern}" "${logFile}"; then
-            echo "FAIL: ${logFile} has no line matching '${endPattern}' (run did not complete)"
+            echo "${logFile} has no line matching '${endPattern}' (run did not complete)"
             failures=$((failures + 1))
         fi
     done
     for logFile in log.*; do
         [[ -f "${logFile}" ]] || continue
         if grep -Eq 'FOAM FATAL|FOAM aborting' "${logFile}"; then
-            echo "FAIL: ${logFile} reports a fatal error"
+            echo "${logFile} reports a fatal error"
             failures=$((failures + 1))
         fi
     done
@@ -405,7 +433,11 @@ regression_check_solver_logs()
 # regression_run_or_fail [Allrun arguments...]: regression_run, exiting 1 on failure.
 regression_run_or_fail()
 {
-    regression_run "$@" || { regression_write_report; exit 1; }
+    regression_run "$@" || {
+        regression_fail "Allrun $* did not complete"
+        regression_write_report
+        exit 1
+    }
 }
 
 # ------------------------------------------------------------
@@ -459,17 +491,17 @@ regression_require_output()
     local label="$1" file="$2" text="${3:-}"
 
     if [[ -z "${file}" || ! -s "${file}" ]]; then
-        echo "FAIL: ${label} not found${file:+ at ${file}}"
+        regression_fail "${label} not found${file:+ at ${file}}"
         [[ -f log.cardiacFoam ]] && regression_log_tail cardiacFoam log.cardiacFoam 40
         regression_write_report
         exit 1
     fi
     if [[ -n "${text}" ]] && ! grep -q -- "${text}" "${file}"; then
-        echo "FAIL: ${label} at ${file} does not contain '${text}'"
+        regression_fail "${label} at ${file} does not contain '${text}'"
         regression_write_report
         exit 1
     fi
-    echo "PASS: ${label} detected in ${file}"
+    regression_record pass "${label} detected in ${file}"
 }
 
 # ------------------------------------------------------------
@@ -678,15 +710,16 @@ regression_write_report()
     mkdir -p "$(dirname "${REGRESSION_REPORT_PATH}")"
     {
         printf '{\n'
-        printf '  "schema_version": 1,\n'
+        printf '  "schema_version": 2,\n'
         printf '  "mode": "%s",\n' "$( (( REGRESSION_CHECK_ONLY )) && printf 'check-only' || printf 'run-and-check')"
         printf '  "reference_file": "%s",\n' "$(regression_json_string "${REGRESSION_REF_FILE}")"
-        printf '  "status": "%s",\n' "$( (( REGRESSION_FAILURES == 0 )) && printf 'passed' || printf 'failed')"
+        printf '  "status": "%s",\n' "$(regression_passed && printf 'passed' || printf 'failed')"
         printf '  "checks": %s,\n' "${REGRESSION_CHECKS}"
         printf '  "failures": %s,\n' "${REGRESSION_FAILURES}"
+        printf '  "skipped": %s,\n' "${REGRESSION_SKIPPED}"
         printf '  "results": ['
         if [[ -n "${REGRESSION_REPORT_ROWS}" && -s "${REGRESSION_REPORT_ROWS}" ]]; then
-            paste -sd, "${REGRESSION_REPORT_ROWS}"
+            paste -sd, "${REGRESSION_REPORT_ROWS}" | tr -d '\n'
         fi
         printf ']\n}\n'
     } > "${REGRESSION_REPORT_PATH}"
@@ -708,7 +741,7 @@ regression_check()
     REGRESSION_CHECKS=$((REGRESSION_CHECKS + 1))
 
     if [[ -z "${actual}" ]]; then
-        echo "FAIL: ${label}: value not found"
+        echo "FAIL ${label}: value not found"
         REGRESSION_FAILURES=$((REGRESSION_FAILURES + 1))
         regression_report_row "${kind}" "${file}" "${time}" "${column}" "${expected}" "${tolerance}" "" "" failed value-not-found
         return 1
@@ -723,7 +756,7 @@ regression_check()
         REGRESSION_FAILURES=$((REGRESSION_FAILURES + 1))
     fi
 
-    printf "%s: %s actual=%.9g expected=%.9g difference=%.3g tolerance=%.3g\n" \
+    printf "%s %s: actual=%.9g expected=%.9g difference=%.3g tolerance=%.3g\n" \
         "${status}" "${label}" "${actual}" "${expected}" "${diffAbs}" "${tolerance}"
     regression_report_row "${kind}" "${file}" "${time}" "${column}" "${expected}" "${tolerance}" \
         "${actual}" "${diffAbs}" "$(tr 'A-Z' 'a-z' <<< "${status}")ed" "${reason}"
@@ -736,7 +769,7 @@ regression_missing()
     local label="$1" kind="$2" file="$3" expected="$4" tolerance="$5"
     REGRESSION_CHECKS=$((REGRESSION_CHECKS + 1))
     REGRESSION_FAILURES=$((REGRESSION_FAILURES + 1))
-    echo "FAIL: ${label}: missing output file ${file}"
+    echo "FAIL ${label}: missing output file ${file}"
     regression_report_row "${kind}" "${file}" "" "" "${expected}" "${tolerance}" "" "" failed missing-output
 }
 
@@ -749,9 +782,7 @@ regression_compare()
     local file resolved actual expected tolerance n
 
     if [[ ! -f "${refFile}" ]]; then
-        echo "FAIL: reference file not found: ${refFile}"
-        REGRESSION_CHECKS=$((REGRESSION_CHECKS + 1))
-        REGRESSION_FAILURES=$((REGRESSION_FAILURES + 1))
+        regression_fail "reference file not found: ${refFile}"
         return 1
     fi
 
@@ -765,8 +796,7 @@ regression_compare()
         case "${kind}" in
             probe|csv)
                 if (( n != 6 )); then
-                    echo "FAIL: ${refFile}: '${kind}' rows need 5 fields: ${line}"
-                    REGRESSION_CHECKS=$((REGRESSION_CHECKS + 1)); REGRESSION_FAILURES=$((REGRESSION_FAILURES + 1))
+                    regression_fail "${refFile}: '${kind}' rows need 5 fields: ${line}"
                     continue
                 fi
                 file="${f[1]}"; expected="${f[4]}"; tolerance="${f[5]}"
@@ -784,8 +814,7 @@ regression_compare()
                 ;;
             final)
                 if (( n != 5 )); then
-                    echo "FAIL: ${refFile}: 'final' rows need 4 fields: ${line}"
-                    REGRESSION_CHECKS=$((REGRESSION_CHECKS + 1)); REGRESSION_FAILURES=$((REGRESSION_FAILURES + 1))
+                    regression_fail "${refFile}: 'final' rows need 4 fields: ${line}"
                     continue
                 fi
                 file="${f[1]}"; expected="${f[3]}"; tolerance="${f[4]}"
@@ -799,8 +828,7 @@ regression_compare()
                 ;;
             summary)
                 if (( n != 4 )); then
-                    echo "FAIL: ${refFile}: 'summary' rows need 3 fields: ${line}"
-                    REGRESSION_CHECKS=$((REGRESSION_CHECKS + 1)); REGRESSION_FAILURES=$((REGRESSION_FAILURES + 1))
+                    regression_fail "${refFile}: 'summary' rows need 3 fields: ${line}"
                     continue
                 fi
                 actual="$(regression_summary_value "${f[1]}")" || actual=""
@@ -809,8 +837,7 @@ regression_compare()
                 ;;
             error)
                 if (( n != 5 )); then
-                    echo "FAIL: ${refFile}: 'error' rows need 4 fields: ${line}"
-                    REGRESSION_CHECKS=$((REGRESSION_CHECKS + 1)); REGRESSION_FAILURES=$((REGRESSION_FAILURES + 1))
+                    regression_fail "${refFile}: 'error' rows need 4 fields: ${line}"
                     continue
                 fi
                 actual="$(regression_error_metric "${f[1]}" "${f[2]}")" || actual=""
@@ -821,8 +848,7 @@ regression_compare()
                 if declare -F regression_case_check > /dev/null; then
                     regression_case_check "${f[@]}" || true
                 else
-                    echo "FAIL: ${refFile}: unknown reference kind '${kind}'"
-                    REGRESSION_CHECKS=$((REGRESSION_CHECKS + 1)); REGRESSION_FAILURES=$((REGRESSION_FAILURES + 1))
+                    regression_fail "${refFile}: unknown reference kind '${kind}'"
                 fi
                 ;;
         esac
@@ -831,18 +857,34 @@ regression_compare()
     (( REGRESSION_FAILURES == 0 ))
 }
 
-# regression_finish: summary line, report, exit status.
+# regression_passed: no check failed and at least one check ran.
+regression_passed()
+{
+    (( REGRESSION_FAILURES == 0 && REGRESSION_CHECKS > 0 ))
+}
+
+# regression_finish: verdict line, report, exit status. A case passes when no
+# check failed and at least one check ran; skipped checks never fail it.
 regression_finish()
 {
+    local passed=$((REGRESSION_CHECKS - REGRESSION_FAILURES))
+    local counts="${passed}/${REGRESSION_CHECKS} checks"
+    (( REGRESSION_SKIPPED > 0 )) && counts="${counts}, ${REGRESSION_SKIPPED} skipped"
     echo
     echo "============================================================"
-    if (( REGRESSION_FAILURES == 0 )); then
-        echo "Regression test PASSED (${REGRESSION_CHECKS} checks)"
+    if regression_passed; then
+        echo "Regression test PASSED (${counts})"
         echo "============================================================"
         regression_write_report
         exit 0
     fi
-    echo "Regression test FAILED (${REGRESSION_FAILURES}/${REGRESSION_CHECKS} checks)"
+    if (( REGRESSION_CHECKS == 0 )); then
+        local skips=""
+        (( REGRESSION_SKIPPED > 0 )) && skips=", ${REGRESSION_SKIPPED} skipped"
+        echo "Regression test FAILED (0 checks run${skips})"
+    else
+        echo "Regression test FAILED (${counts})"
+    fi
     echo "============================================================"
     regression_write_report
     exit 1

@@ -23,6 +23,6 @@ cd monodomain    # or bidomain, eikonal
 Each tutorial has a `full`-tier regression:
 
 ```bash
-CARDIAC_REGRESSION_SCOPE=full CARDIAC_REGRESSION_BUILD_MODE=lightweight \
-    ./tutorials/Alltest-regression --only 'benchmarks/NiedererEtAl2011verification/*'
+CARDIAC_REGRESSION_BUILD_MODE=lightweight \
+    ./tutorials/Alltest-full --only 'benchmarks/NiedererEtAl2011verification/*'
 ```

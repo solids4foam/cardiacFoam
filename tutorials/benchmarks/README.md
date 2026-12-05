@@ -17,6 +17,6 @@ cd tutorials/benchmarks/NiedererEtAl2011verification/monodomain    # or bidomain
 The regression is in the `full` tier; from the repository root:
 
 ```bash
-CARDIAC_REGRESSION_SCOPE=full CARDIAC_REGRESSION_BUILD_MODE=lightweight \
-    ./tutorials/Alltest-regression --only 'benchmarks/NiedererEtAl2011verification/*'
+CARDIAC_REGRESSION_BUILD_MODE=lightweight \
+    ./tutorials/Alltest-full --only 'benchmarks/NiedererEtAl2011verification/*'
 ```

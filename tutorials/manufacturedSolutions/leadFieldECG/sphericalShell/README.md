@@ -24,7 +24,7 @@ and its slab and layered references.
 
 ## Regression
 
-Tier: `standard`.
+Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` runs the case defaults (hex cubed sphere,
 `N = 12`, one time step of `0.001`) serially and compares

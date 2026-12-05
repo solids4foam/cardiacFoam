@@ -12,15 +12,15 @@ endocardial cell twice at a 1000 ms cycle length, integrates the
 - **Exercises:** `singleCellSolver`, the TWorld ionic model with the RKF45
   integrator, the `LandNiedererTWorld` active-tension model and the
   single-cell trace writers. Only this case checks a calcium-handling ionic
-  model and an active-tension model against reference values in the
-  `standard` tier.
+  model and an active-tension model against reference values in
+  `Alltest-regression`.
 - **Use it for:** looking at one ionic model's action potential, calcium
   transient and active tension before using the model in tissue; ionic-model
   and tissue sweeps (`setup/sweep_ionic_model_tissue.json`).
 
 ## Regression
 
-Tier: `standard`.
+Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` runs `Allrun` (serial, the committed 2 s run)
 and compares six values in `regression/singleCell.reference` with frozen

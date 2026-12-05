@@ -17,7 +17,7 @@ same probe with the constant overrides of `constant/ionicConstantOverrides`.
 
 ## Regression
 
-Tier: `standard`.
+Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` runs the probe twice, seconds each:
 

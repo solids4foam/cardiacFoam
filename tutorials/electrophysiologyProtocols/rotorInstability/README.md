@@ -20,7 +20,7 @@ at 2 s. It runs to 4 s and samples `activationTime` at five probes
 
 ## Regression
 
-Tier: `full` (marker `regression/full-only`).
+Tier: `full` (`Alltest-full`, marker `regression/tier`).
 
 `regression/regressionTest.sh` runs `Allrun parallel` (6 subdomains,
 `scotch`) with `endTime` 1 instead of the tutorial's 4 s, so the third
@@ -51,7 +51,7 @@ tutorials/electrophysiologyProtocols/rotorInstability/
 │   ├── fvSolution
 │   └── rotorpoints
 ├── regression/
-│   ├── full-only
+│   ├── tier
 │   ├── regressionTest.sh
 │   └── rotorInstability.reference
 ├── Allrun

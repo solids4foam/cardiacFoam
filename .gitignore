@@ -5,7 +5,7 @@
 notes.txt
 todo*
 tutorialsTest
-tutorialsTest-regression
+tutorialsTest-*
 
 # Build log files
 log.Allwmake

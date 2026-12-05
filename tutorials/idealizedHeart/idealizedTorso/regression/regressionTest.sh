@@ -19,7 +19,7 @@ fi
 # myocardium (system/myocardiumVmMin) at 25 and 30 ms, which stays at the
 # resting potential, and three body-surface potentials at 30 ms.
 #
-# Full tier (regression/full-only); needs the full solids4foam build with
+# Alltest-full (regression/tier); needs the full solids4foam build with
 # PETSc for buildLeadFields (regression/needs-solids4foam).
 
 regression_init "Idealized torso bidomain regression test" \

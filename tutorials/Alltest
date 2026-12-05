@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# -------------------------------------------------------------------------
+# cardiacFoam tutorials: Alltest
+#
+# Smoke test: every tutorial Allrun, cut to a few time steps on a copy,
+# must finish with no FOAM FATAL error, take at least one time step and stay
+# finite. It checks no values.
+#
+# Usage:
+#   CARDIAC_REGRESSION_BUILD_MODE=<with-solids4foam|lightweight> ./Alltest [--only PATTERN]...
+#   ./Alltest --list
+#
+# Output: one line per case on screen; logs/, summary.txt and summary.json
+# under ../tutorialsTest-smoke/. See tutorials/README.md, "Testing the
+# tutorials", and regression/runner.sh.
+# -------------------------------------------------------------------------
+exec bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/regression/runner.sh" smoke "$@"

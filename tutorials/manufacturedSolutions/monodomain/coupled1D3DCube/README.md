@@ -27,7 +27,7 @@ or from the continuum kernel (`-reference continuum`).
 
 ## Regression
 
-Tier: `standard`.
+Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` runs `./Allrun` in serial with the case
 defaults only (`N = 20`, the 21-node graph, unidirectional explicit transfer,

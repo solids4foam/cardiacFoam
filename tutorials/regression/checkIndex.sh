@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Checks that the canonical case table in tutorials/README.md agrees with
-# the regression suite. The Regression column of every case row names its
-# tier: `standard`, `full` or `none`. A row marked `standard` must be a
-# discovered case without regression/full-only, a row marked `full` a
-# discovered case with it, and every discovered case must have such a row.
+# Checks that the case table in tutorials/README.md agrees with the test
+# scripts. The Regression column of every case row names its level:
+# `regression`, `full` or `none`. A row marked `regression` must be a case
+# that Alltest-regression lists, a row marked `full` one that Alltest-full
+# lists, and every listed case must have such a row. Every regression/tier
+# file must contain exactly "full".
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
@@ -18,33 +19,40 @@ indexed()
         }' "${ROOT_DIR}/README.md" | sort
 }
 
-listed="$("${ROOT_DIR}/Alltest-regression" --list)"
-strip() { sed -E 's/  \((full-only|needs-solids4foam|needs-tools|skips on:[^)]*)\)//g' | sort; }
-discoveredStandard="$(grep -v '(full-only)' <<< "${listed}" | strip || true)"
-discoveredFull="$(grep '(full-only)' <<< "${listed}" | strip || true)"
+listed() { "${ROOT_DIR}/$1" --list | sed -E 's/  \([^)]*\)//g' | sort; }
 
 status=0
-compareTier()
+compareLevel()
 {
-    local tier="$1" indexedCases="$2" discoveredCases="$3" missing
+    local level="$1" indexedCases="$2" discoveredCases="$3" missing
     missing="$(comm -13 <(echo "${indexedCases}") <(echo "${discoveredCases}") | grep . || true)"
     if [[ -n "${missing}" ]]; then
-        echo "FAIL: in the ${tier} tier but not marked \`${tier}\` in tutorials/README.md:"
+        echo "FAIL: run by the ${level} level but not marked \`${level}\` in tutorials/README.md:"
         printf '  %s\n' ${missing}
         status=1
     fi
     missing="$(comm -23 <(echo "${indexedCases}") <(echo "${discoveredCases}") | grep . || true)"
     if [[ -n "${missing}" ]]; then
-        echo "FAIL: marked \`${tier}\` in tutorials/README.md but not in the ${tier} tier:"
+        echo "FAIL: marked \`${level}\` in tutorials/README.md but not run by the ${level} level:"
         printf '  %s\n' ${missing}
         status=1
     fi
 }
-compareTier standard "$(indexed standard)" "${discoveredStandard}"
-compareTier full "$(indexed full)" "${discoveredFull}"
+
+regressionCases="$(listed Alltest-regression)"
+fullCases="$(listed Alltest-full)"
+compareLevel regression "$(indexed regression)" "${regressionCases}"
+compareLevel full "$(indexed full)" "${fullCases}"
+
+while IFS= read -r tierFile; do
+    if [[ "$(tr -d '[:space:]' < "${tierFile}")" != full ]]; then
+        echo "FAIL: ${tierFile#"${ROOT_DIR}"/} must contain exactly 'full'"
+        status=1
+    fi
+done < <(find "${ROOT_DIR}" -path '*/regression/tier' -not -path '*/results/*')
 
 if (( status == 0 )); then
-    echo "PASS: tutorials/README.md index and Alltest-regression agree" \
-         "($(grep -c . <<< "${discoveredStandard}") standard, $(grep -c . <<< "${discoveredFull}") full)"
+    echo "PASS: tutorials/README.md index and the test scripts agree" \
+         "($(grep -c . <<< "${regressionCases}") regression, $(grep -c . <<< "${fullCases}") full)"
 fi
 exit "${status}"

@@ -7,7 +7,7 @@ directories are not part of this documented contract.
 
 Every case has its own `README.md`. It opens with the same two sections:
 **What it does** (what the case runs, what it exercises, what to use it for)
-and **Regression** (its tier, and what the regression runs and checks, or
+and **Regression** (its test level, and what the regression runs and checks, or
 which case covers it). Inputs, options, cost and outputs follow. The tables
 here only say what a case is for and where it is; read the case README before
 running it.
@@ -52,10 +52,11 @@ without solids4foam, `full` with it.
 
 ## Cases by equation
 
-`Regression` is the case's tier in the cross-case `Alltest-regression` runner
-(see [Regression tiers](#regression-tiers)): `standard`, `full`, or `none` with
-the cases that cover it. `regression/checkIndex.sh` fails when this column and
-the runner disagree.
+`Regression` is the script that checks the case against its reference data
+(see [Testing the tutorials](#testing-the-tutorials)): `regression`
+(`Alltest-regression`), `full` (`Alltest-full`), or `none` with the cases that
+cover it. `regression/checkIndex.sh` fails when this column and the scripts
+disagree. Every case with an `Allrun` is also run by `Alltest`.
 
 ### Ionic models, no tissue equation
 
@@ -63,9 +64,9 @@ Single-cell and meshless cases: an ionic model integrated without a spatial PDE.
 
 | Case | Purpose | Build mode | Regression |
 | --- | --- | --- | --- |
-| [`electrophysiologyProtocols/singleCell`](electrophysiologyProtocols/singleCell/README.md) | Single-point action-potential runs and ionic-model sweeps | lightweight or full | `standard` |
-| [`electrophysiologyProtocols/ionicHeterogeneity`](electrophysiologyProtocols/ionicHeterogeneity/README.md) | Probe transmural ionic heterogeneity without a tissue PDE | lightweight or full | `standard` |
-| [`electrophysiologyProtocols/restitutionCurves_s1s2Protocol`](electrophysiologyProtocols/restitutionCurves_s1s2Protocol/README.md) | Generate S1-S2 action-potential-duration restitution curves | lightweight or full | `standard` |
+| [`electrophysiologyProtocols/singleCell`](electrophysiologyProtocols/singleCell/README.md) | Single-point action-potential runs and ionic-model sweeps | lightweight or full | `regression` |
+| [`electrophysiologyProtocols/ionicHeterogeneity`](electrophysiologyProtocols/ionicHeterogeneity/README.md) | Probe transmural ionic heterogeneity without a tissue PDE | lightweight or full | `regression` |
+| [`electrophysiologyProtocols/restitutionCurves_s1s2Protocol`](electrophysiologyProtocols/restitutionCurves_s1s2Protocol/README.md) | Generate S1-S2 action-potential-duration restitution curves | lightweight or full | `regression` |
 
 ### Monodomain
 
@@ -75,10 +76,10 @@ Single-cell and meshless cases: an ionic model integrated without a spatial PDE.
 | [`electrophysiologyProtocols/rotorInstability`](electrophysiologyProtocols/rotorInstability/README.md) | Exercise sustained re-entry and activation-time behavior | lightweight or full | `full` |
 | [`electrophysiologyProtocols/purkinjeRestitution2D`](electrophysiologyProtocols/purkinjeRestitution2D/README.md) | Pace a Purkinje network coupled to a 2D slab over several beats, antegrade and retrograde | lightweight or full | `full` |
 | [`benchmarks/NiedererEtAl2011verification/monodomain`](benchmarks/NiedererEtAl2011verification/monodomain/README.md) | Run the Niederer et al. (2011) slab benchmark with the monodomain model | lightweight or full | `full` |
-| [`manufacturedSolutions/monodomain/cube`](manufacturedSolutions/monodomain/cube/README.md) | Verify the monodomain and the pseudo-ECG on the unit cube | lightweight or full | `standard` |
-| [`manufacturedSolutions/monodomain/sphericalShell`](manufacturedSolutions/monodomain/sphericalShell/README.md) | Verify the monodomain on a spherical shell with sealed curved walls | lightweight or full | `standard` |
-| [`manufacturedSolutions/monodomain/coupled1D3DCube`](manufacturedSolutions/monodomain/coupled1D3DCube/README.md) | Verify the 1D-3D Purkinje-myocardial coupling on the unit cube | lightweight or full | `standard` |
-| [`manufacturedSolutions/monodomain/coupled1D3DShell`](manufacturedSolutions/monodomain/coupled1D3DShell/README.md) | Verify the 1D-3D junction against its continuum definition on the shell (needs gmsh) | lightweight or full | `standard` (expected skip without gmsh) |
+| [`manufacturedSolutions/monodomain/cube`](manufacturedSolutions/monodomain/cube/README.md) | Verify the monodomain and the pseudo-ECG on the unit cube | lightweight or full | `regression` |
+| [`manufacturedSolutions/monodomain/sphericalShell`](manufacturedSolutions/monodomain/sphericalShell/README.md) | Verify the monodomain on a spherical shell with sealed curved walls | lightweight or full | `regression` |
+| [`manufacturedSolutions/monodomain/coupled1D3DCube`](manufacturedSolutions/monodomain/coupled1D3DCube/README.md) | Verify the 1D-3D Purkinje-myocardial coupling on the unit cube | lightweight or full | `regression` |
+| [`manufacturedSolutions/monodomain/coupled1D3DShell`](manufacturedSolutions/monodomain/coupled1D3DShell/README.md) | Verify the 1D-3D junction against its continuum definition on the shell (needs gmsh) | lightweight or full | `regression` (expected skip without gmsh) |
 | [`idealizedHeart/pathos/conductionBlock`](idealizedHeart/pathos/conductionBlock/README.md) | Model left or right bundle-branch block structurally | lightweight or full | `full` |
 | [`idealizedHeart/pathos/ionicPathology`](idealizedHeart/pathos/ionicPathology/README.md) | Model acute ischemia or Brugada syndrome type-1 | lightweight or full | `none` (solver: `electroHeart`; overrides: `ionicHeterogeneity`) |
 
@@ -87,9 +88,9 @@ Single-cell and meshless cases: an ionic model integrated without a spatial PDE.
 | Case | Purpose | Build mode | Regression |
 | --- | --- | --- | --- |
 | [`electrophysiologyProtocols/cableProtocol/eikonal1DCableCV`](electrophysiologyProtocols/cableProtocol/eikonal1DCableCV/README.md) | Compare eikonal 1D conduction velocity across resolutions | lightweight or full | `none` (eikonal: `eikonal/cube`) |
-| [`manufacturedSolutions/eikonal/cube`](manufacturedSolutions/eikonal/cube/README.md) | Verify activation time and the eikonal ECG on the unit cube | lightweight or full | `standard` |
-| [`manufacturedSolutions/eikonal/sphericalShell`](manufacturedSolutions/eikonal/sphericalShell/README.md) | Verify the eikonal solver on a spherical shell with sealed curved walls | lightweight or full | `standard` |
-| [`manufacturedSolutions/eikonal/coupled1D3DSphere`](manufacturedSolutions/eikonal/coupled1D3DSphere/README.md) | Verify the path from a graph into tissue against an exact solution (needs gmsh) | lightweight or full | `standard` (expected skip without gmsh) |
+| [`manufacturedSolutions/eikonal/cube`](manufacturedSolutions/eikonal/cube/README.md) | Verify activation time and the eikonal ECG on the unit cube | lightweight or full | `regression` |
+| [`manufacturedSolutions/eikonal/sphericalShell`](manufacturedSolutions/eikonal/sphericalShell/README.md) | Verify the eikonal solver on a spherical shell with sealed curved walls | lightweight or full | `regression` |
+| [`manufacturedSolutions/eikonal/coupled1D3DSphere`](manufacturedSolutions/eikonal/coupled1D3DSphere/README.md) | Verify the path from a graph into tissue against an exact solution (needs gmsh) | lightweight or full | `regression` (expected skip without gmsh) |
 | [`benchmarks/NiedererEtAl2011verification/eikonal`](benchmarks/NiedererEtAl2011verification/eikonal/README.md) | Run the Niederer et al. (2011) slab with the eikonal solver, with the fibre direction and the wall treatment as options | lightweight or full | `full` |
 
 ### Bidomain
@@ -97,14 +98,14 @@ Single-cell and meshless cases: an ionic model integrated without a spatial PDE.
 | Case | Purpose | Build mode | Regression |
 | --- | --- | --- | --- |
 | [`benchmarks/NiedererEtAl2011verification/bidomain`](benchmarks/NiedererEtAl2011verification/bidomain/README.md) | Run the Niederer et al. (2011) slab benchmark with the bidomain model, with the published conductivities or an equal-anisotropy set that reproduces the monodomain case | lightweight or full | `full` |
-| [`manufacturedSolutions/bidomain/cube`](manufacturedSolutions/bidomain/cube/README.md) | Verify spatial bidomain convergence on the unit cube | lightweight or full | `standard` |
-| [`manufacturedSolutions/bidomain/sphericalShell`](manufacturedSolutions/bidomain/sphericalShell/README.md) | Verify the heart-only bidomain on a spherical shell with sealed curved walls | lightweight or full | `standard` (expected skip on v2312) |
+| [`manufacturedSolutions/bidomain/cube`](manufacturedSolutions/bidomain/cube/README.md) | Verify spatial bidomain convergence on the unit cube | lightweight or full | `regression` |
+| [`manufacturedSolutions/bidomain/sphericalShell`](manufacturedSolutions/bidomain/sphericalShell/README.md) | Verify the heart-only bidomain on a spherical shell with sealed curved walls | lightweight or full | `regression` (expected skip on v2312) |
 
 ### Bidomain with bath
 
 | Case | Purpose | Build mode | Regression |
 | --- | --- | --- | --- |
-| [`manufacturedSolutions/bathBidomain/slab`](manufacturedSolutions/bathBidomain/slab/README.md) | Verify the heart and bath fields and the heart-bath interface | lightweight or full | `standard` |
+| [`manufacturedSolutions/bathBidomain/slab`](manufacturedSolutions/bathBidomain/slab/README.md) | Verify the heart and bath fields and the heart-bath interface | lightweight or full | `regression` |
 | [`manufacturedSolutions/bathBidomain/sphericalShell`](manufacturedSolutions/bathBidomain/sphericalShell/README.md) | Verify the two-way bath bidomain on curved heart-bath interfaces around a blood pool, with rotated unequal heart tensors and a varying bath conductivity | lightweight or full | `none` (bath coupling: `bathBidomain/slab`) |
 
 ### Lead-field ECG
@@ -114,8 +115,8 @@ the source.
 
 | Case | Purpose | Build mode | Regression |
 | --- | --- | --- | --- |
-| [`manufacturedSolutions/leadFieldECG`](manufacturedSolutions/leadFieldECG/README.md) | Verify the lead-field ECG against a direct forward solve of the same heart-torso conductor and against the exact potential of an insulated slab and of a layered torso with a current across it | full only, with PETSc | `standard` (expected skip in lightweight mode) |
-| [`manufacturedSolutions/leadFieldECG/sphericalShell`](manufacturedSolutions/leadFieldECG/sphericalShell/README.md) | Verify the lead-field ECG on a curved heart shell between a conducting ball and an outer torso bounded by a sphere, with body-surface electrodes | full only, with PETSc | `standard` (expected skip in lightweight mode) |
+| [`manufacturedSolutions/leadFieldECG`](manufacturedSolutions/leadFieldECG/README.md) | Verify the lead-field ECG against a direct forward solve of the same heart-torso conductor and against the exact potential of an insulated slab and of a layered torso with a current across it | full only, with PETSc | `regression` (expected skip in lightweight mode) |
+| [`manufacturedSolutions/leadFieldECG/sphericalShell`](manufacturedSolutions/leadFieldECG/sphericalShell/README.md) | Verify the lead-field ECG on a curved heart shell between a conducting ball and an outer torso bounded by a sphere, with body-surface electrodes | full only, with PETSc | `regression` (expected skip in lightweight mode) |
 
 ### Whole heart, solver chosen at run time
 
@@ -129,16 +130,40 @@ the source.
 | Case | Purpose | Build mode | Regression |
 | --- | --- | --- | --- |
 | [`electromechanicsProtocols/springSupportedSlab`](electromechanicsProtocols/springSupportedSlab/README.md) | Show spring (Robin) supports: slab shortening from isometric to free as the end-spring stiffness drops | full only | `full` (expected skip in lightweight mode) |
-| [`manufacturedSolutions/electromechanics/totalLagrangianEM`](manufacturedSolutions/electromechanics/totalLagrangianEM/README.md) | Verify coupled monodomain and nonlinear solid mechanics | full only | `standard` (expected skip in lightweight mode) |
+| [`manufacturedSolutions/electromechanics/totalLagrangianEM`](manufacturedSolutions/electromechanics/totalLagrangianEM/README.md) | Verify coupled monodomain and nonlinear solid mechanics | full only | `regression` (expected skip in lightweight mode) |
 | [`idealizedHeart/electroMechHeart`](idealizedHeart/electroMechHeart/README.md) | Couple whole-ventricle electrophysiology to the solid on the same anatomy | full only | `full` (expected skip in lightweight mode) |
 
 ### Configuration
 
 | Case | Purpose | Build mode | Regression |
 | --- | --- | --- | --- |
-| [`configurationChecks`](configurationChecks/README.md) | Check which `electroProperties` configurations are accepted, what they write, and which are rejected | lightweight or full | `standard` |
+| [`configurationChecks`](configurationChecks/README.md) | Check which `electroProperties` configurations are accepted, what they write, and which are rejected | lightweight or full | `regression` |
 
-## Regression tiers
+## Testing the tutorials
+
+Three scripts test the tutorials. Each runs its cases on copies under
+`../tutorialsTest-<level>/`, so the tutorial tree is never modified, and each
+needs the build mode set explicitly:
+
+| Script | Level | Runs | Checks |
+| --- | --- | --- | --- |
+| `Alltest` | `smoke` | every tracked tutorial `Allrun`, cut to a few time steps | that it finishes cleanly (below); no values |
+| `Alltest-regression` | `regression` | the manufactured solutions (`manufacturedSolutions/`), the single-cell and meshless ionic cases `singleCell`, `ionicHeterogeneity` and `restitutionCurves_s1s2Protocol`, and `configurationChecks` | the results against the case's reference data |
+| `Alltest-full` | `full` | the published benchmarks, the tissue protocols and the idealized-heart cases | the results against the case's reference data |
+
+CI runs `Alltest` and `Alltest-regression` on every change. `Alltest-full`
+runs locally and does not repeat the `Alltest-regression` cases: run both for
+everything.
+
+```bash
+./tutorials/Alltest-regression --list
+CARDIAC_REGRESSION_BUILD_MODE=lightweight ./tutorials/Alltest
+CARDIAC_REGRESSION_BUILD_MODE=lightweight ./tutorials/Alltest-regression
+CARDIAC_REGRESSION_BUILD_MODE=with-solids4foam ./tutorials/Alltest-full
+CARDIAC_REGRESSION_BUILD_MODE=lightweight ./tutorials/Alltest-regression --only 'bidomain/cube'
+./tutorials/regression/checkIndex.sh          # this index against the scripts
+bash tutorials/regression/tests/runTests.sh   # the test machinery itself
+```
 
 A case has a regression only if it exercises something that no other
 regression exercises: a code path, a coupling, a boundary condition, a
@@ -148,67 +173,101 @@ runs are cheap. A case whose code paths are all covered elsewhere (a
 pathology that only changes inputs, a measurement protocol on a solver
 verified elsewhere) has none, and its README names the cases that cover it.
 
-| Tier | Runs | Cases |
-| --- | --- | --- |
-| `standard` | by default, and in CI | the manufactured solutions (`manufacturedSolutions/`), `configurationChecks`, and the single-cell and meshless ionic cases `singleCell`, `ionicHeterogeneity` and `restitutionCurves_s1s2Protocol` |
-| `full` | locally, with `CARDIAC_REGRESSION_SCOPE=full` (the standard cases as well) | the published benchmarks, the tissue protocols and the whole-heart cases: physical models on real fronts and anatomy, which the manufactured solutions do not have |
-| `none` | never | the cases the index marks `none` |
-
-The standard tier is the gate for every change: the manufactured solutions
+`Alltest-regression` is the gate for every change: the manufactured solutions
 check the operators against exact solutions, the single-cell cases the
 action potential, its overrides and its S1-S2 restitution, and
-`configurationChecks` the configuration contract.
+`configurationChecks` the configuration contract. `Alltest-full` adds the
+physical models on real fronts and anatomy, which the manufactured solutions
+do not have.
 
-A case is in the full tier when its regression folder holds the empty marker
-file `regression/full-only`.
+### Output
 
-## Cross-case regression entrypoint
+On screen, one line per case, and each failing check under its case:
 
-The aggregate runner discovers every case with a `regression/regressionTest.sh`,
-copies it outside the source tutorial tree without its generated output, and
-runs the script there. `--list` prints the discovered cases with their
-markers and `--only PATTERN` restricts a run. Select the build mode
-explicitly:
-
-```bash
-./tutorials/Alltest-regression --list
-CARDIAC_REGRESSION_BUILD_MODE=lightweight ./tutorials/Alltest-regression
-CARDIAC_REGRESSION_BUILD_MODE=with-solids4foam ./tutorials/Alltest-regression
-CARDIAC_REGRESSION_SCOPE=full CARDIAC_REGRESSION_BUILD_MODE=with-solids4foam ./tutorials/Alltest-regression
-CARDIAC_REGRESSION_BUILD_MODE=lightweight ./tutorials/Alltest-regression --only 'bidomain/cube'
-./tutorials/regression/checkIndex.sh      # this index against the discovered cases
+```text
+[ 3/17] manufacturedSolutions/monodomain/cube      PASS  12/12 checks          41 s
+[ 4/17] manufacturedSolutions/leadFieldECG         SKIP  needs solids4foam (lightweight build)
+[ 5/17] configurationChecks                        FAIL  58/60 checks, 2 skipped  612 s
+          FAIL bidomainParallel: written files differ from the manifest
 ```
 
-In the standard tier the runner lists the full-tier cases it leaves out; a
-full-tier case selected with `--only` runs only with
-`CARDIAC_REGRESSION_SCOPE=full`.
+The run ends with `PASSED|FAILED (<p> passed, <f> failed, <s> skipped of <N>
+cases)` and the failing cases. In `../tutorialsTest-<level>/`:
 
-A case that needs cardiacFoam built with solids4foam carries an empty marker
-file `regression/needs-solids4foam`; today those are
-`electromechanicsProtocols/springSupportedSlab`,
+- `logs/<case>.log`: everything the case printed (`/` in the path becomes `__`);
+- `summary.txt`: the same table;
+- `summary.json`: per case its status, the reason for a skip, the duration, the
+  check counts and every check row (label, expected, actual, tolerance, status,
+  reason).
+
+Within a case each check prints `PASS <label>`, `FAIL <label>: <reason>` or
+`SKIP <label>: <reason>`, and the case ends with `Regression test
+PASSED|FAILED (<passed>/<run> checks[, <k> skipped])`. A skipped check never
+fails a case; a case in which no check ran fails.
+
+### The smoke checks
+
+`Alltest` puts `regression/smoke/bin/cardiacFoam` first on `PATH`. Every
+`cardiacFoam` an `Allrun` starts goes through it: it sets `writeControl
+timeStep`, `writeInterval 5`, `stopAt nextWrite` and `writeFormat ascii` in
+the copy's `system/controlDict` (`CARDIAC_SMOKE_STEPS` changes the 5), then runs
+the real solver. A case passes when
+
+1. its `Allrun` exits 0;
+2. every `log.*` is free of `FOAM FATAL`, and every `log.cardiacFoam*` has its
+   `End` line;
+3. every `log.cardiacFoam*` shows at least one time step (and at least one
+   exists);
+4. no `nan` or `inf` appears in a solver log or in the fields of the latest
+   time directory;
+
+and `FOAM Warning` lines are counted on the case line without failing it.
+`Alltest` checks no values.
+
+In lightweight mode the 23 cases that run take about two minutes in all on a
+14-core workstation, the slowest about 15 s.
+
+### Markers
+
+In a case's `regression/` folder:
+
+| File | Meaning |
+| --- | --- |
+| `tier` containing `full` | the case is in `Alltest-full`; without it, in `Alltest-regression` |
+| `needs-solids4foam` | needs cardiacFoam built with solids4foam: skipped in lightweight mode |
+| `needs-tools` | the tools it needs, one per line: skipped when they are missing |
+| `skips-on-openfoam` | OpenFOAM versions, one per line, on which it is skipped |
+| `no-smoke` | one line: why the case is not in `Alltest` |
+| `smoke-args` | one line: the arguments `Alltest` gives the case's `Allrun`, for an `Allrun` with no default variant |
+
+Every skip prints its reason. Any other exit 77 of a regression script fails
+the run.
+
+Today the solids4foam cases are `electromechanicsProtocols/springSupportedSlab`,
 `manufacturedSolutions/electromechanics/totalLagrangianEM`,
-`idealizedHeart/electroMechHeart` and the two `manufacturedSolutions/leadFieldECG`
-cases, whose conductor solve goes through solids4foam's PETSc layer. In
-lightweight mode their regression scripts exit 77 and the runner reports an
-expected skip. A case that cannot run on some OpenFOAM versions lists them in
-`regression/skips-on-openfoam`; today `manufacturedSolutions/bidomain/sphericalShell`
-lists `v2312`, where its Vm and ionic-state error rows differ from the
-reference in the CI image. A case that needs tools beyond OpenFOAM has the
-marker `regression/needs-tools`; today
-`manufacturedSolutions/eikonal/coupled1D3DSphere` and
-`manufacturedSolutions/monodomain/coupled1D3DShell`. Any other exit-77 skip
-fails the aggregate run. In `with-solids4foam` mode no skip is expected, so a
-missing solids4foam build fails these cases instead of skipping them. In CI
-only the `with-solids4foam` job that builds solids4foam from the submodule
-runs them; every other job runs the regressions in lightweight mode.
+`idealizedHeart/electroMechHeart`, `idealizedHeart/idealizedTorso` and the two
+`manufacturedSolutions/leadFieldECG` cases, whose conductor solve goes through
+solids4foam's PETSc layer. `manufacturedSolutions/bidomain/sphericalShell`
+skips on `v2312`, where its Vm and ionic-state error rows differ from the
+reference in the CI image. `manufacturedSolutions/eikonal/coupled1D3DSphere`
+and `manufacturedSolutions/monodomain/coupled1D3DShell` need `gmsh`.
+`configurationChecks` is not in `Alltest`: its `Allrun` is its regression,
+and some of its runs must stop with a FOAM FATAL error. Neither is
+`electrophysiologyProtocols/ionicHeterogeneity`, whose `Allrun` runs
+`ionicHeterogeneityProbe` rather than `cardiacFoam`; `Alltest-regression`
+runs it. In
+`with-solids4foam` mode no solids4foam skip is expected, so a missing
+solids4foam build fails these cases instead of skipping them. In CI only the
+`with-solids4foam` job that builds solids4foam from the submodule runs them;
+every other job runs in lightweight mode.
 
 ### What a regression runs
 
 A regression checks that a case still runs, through every feature it exists
 to exercise, and that its results have not changed. It is not the tutorial:
-**every standard regression finishes in a few minutes on a 4-vCPU CI runner**,
-about five on the slowest, and every full regression in a few minutes on a
-workstation. When the tutorial takes longer, the case's
+**every `Alltest-regression` case finishes in a few minutes on a 4-vCPU CI
+runner**, about five on the slowest, and every `Alltest-full` case in a few
+minutes on a workstation. When the tutorial takes longer, the case's
 `regression/regressionTest.sh` runs a smaller configuration of it:
 
 - a shorter `endTime`, ending soon after the last event the reference checks;
@@ -223,7 +282,7 @@ every reference checks values that move when the result changes; a probe
 that reads `-1` (not yet activated) is checked only alongside probes that
 have activated.
 
-One full-tier case does not meet the time bound: `idealizedHeart/electroMechHeart`.
+One `Alltest-full` case does not meet the time bound: `idealizedHeart/electroMechHeart`.
 Its ionic model is integrated over the 123k-cell heart and its solid solved
 every step, and its stimulus starts at 2 ms, so even the 10 ms the regression
 runs (the tutorial runs 20 ms) take 9 to 15 minutes on a 14-core workstation.

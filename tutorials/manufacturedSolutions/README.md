@@ -65,7 +65,7 @@ cd tutorials/manufacturedSolutions/bidomain/cube
 ```
 
 `tutorials/Alltest-regression` runs the regressions. Every case here is in
-the `standard` tier, the one CI runs; `--only` selects cases by path:
+`Alltest-regression`, the level CI runs; `--only` selects cases by path:
 
 ```bash
 CARDIAC_REGRESSION_BUILD_MODE=lightweight \

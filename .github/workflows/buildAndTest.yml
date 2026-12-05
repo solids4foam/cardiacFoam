@@ -1,6 +1,7 @@
-# Build cardiacFoam against solids4foam and run the tutorial regressions of
-# the standard tier (tutorials/README.md, "Regression tiers"); the full tier
-# is run locally.
+# Build cardiacFoam against solids4foam, then run the tutorial smoke test
+# (tutorials/Alltest) and the regressions (tutorials/Alltest-regression); see
+# tutorials/README.md, "Testing the tutorials". tutorials/Alltest-full runs
+# locally.
 #
 # Three kinds of leg:
 #   lightweight            electrophysiology-only build, every OpenFOAM image;
@@ -15,7 +16,7 @@
 #   with-solids4foam/submodule
 #                          full build against modules/solids4foam, the pinned
 #                          solids4foam cardiacFoam targets, built in the job.
-#                          Every standard regression runs, solids4foam ones included.
+#                          Every Alltest-regression case runs, solids4foam ones included.
 
 name: Build and test
 
@@ -218,7 +219,12 @@ jobs:
         shell: bash
         run: ./tutorials/regression/checkIndex.sh
 
+      - name: Tutorial test machinery
+        shell: bash
+        run: bash tutorials/regression/tests/runTests.sh
+
       - name: Build cardiacFoam
+        id: build
         shell: bash -l {0}
         run: |
           echo "Sourcing OpenFOAM environment"
@@ -234,6 +240,27 @@ jobs:
           source "$GITHUB_WORKSPACE/.ci-leg-env.sh"
 
           CARDIAC_REGRESSION_BUILD_MODE="${{ matrix.regression_mode }}" ./tutorials/Alltest-regression
+
+      # Runs after a failed regression step, but not after a failed build
+      - name: Tutorial smoke test
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        shell: bash -l {0}
+        run: |
+          source ${{ matrix.container-image.source }}
+          source "$GITHUB_WORKSPACE/.ci-leg-env.sh"
+
+          CARDIAC_REGRESSION_BUILD_MODE="${{ matrix.regression_mode }}" ./tutorials/Alltest
+
+      - name: Upload tutorial test summaries and logs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: tutorial-tests-${{ strategy.job-index }}
+          path: |
+            tutorialsTest-*/summary.txt
+            tutorialsTest-*/summary.json
+            tutorialsTest-*/logs/
+          if-no-files-found: ignore
 
       - name: PETSc sanity check
         shell: bash -l {0}

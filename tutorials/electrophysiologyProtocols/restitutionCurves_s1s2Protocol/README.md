@@ -18,7 +18,7 @@ the Vm trace after 16 s to `postProcessing/`; the
 
 ## Regression
 
-Tier: `standard`.
+Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` runs the tutorial as it is (serial, about
 10 s) and checks `Vm` of

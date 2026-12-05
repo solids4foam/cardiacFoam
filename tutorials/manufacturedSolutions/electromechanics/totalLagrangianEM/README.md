@@ -29,7 +29,7 @@ with solids4foam.
 
 ## Regression
 
-Tier: `standard`.
+Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` runs the case serially at `N = 20` with
 `-dt 0.00224215`, the step of the reference values, to `endTime 0.1` (45

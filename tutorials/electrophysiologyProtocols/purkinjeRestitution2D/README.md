@@ -26,7 +26,7 @@ Each run writes the network's node values to
 
 ## Regression
 
-Tier: `full` (marker `regression/full-only`).
+Tier: `full` (`Alltest-full`, marker `regression/tier`).
 
 `regression/regressionTest.sh` runs `Allrun <variant> parallel` (4
 subdomains, `scotch`) for `retrograde`, `monodomain` and `antegrade`, and

@@ -29,7 +29,7 @@ interfaces are planar and normal to `x`. The solution is built by
 
 ## Regression
 
-Tier: `standard`.
+Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` runs the case defaults (3D hex, `N = 20`,
 `groundElectrode`, predictor-corrector on, `T = 0.2`) in parallel on six ranks
