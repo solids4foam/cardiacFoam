@@ -23,27 +23,8 @@ IMPORTANT — two post-import steps are always required:
 Then run: checkMeshGeometry && checkMesh to validate.
 """
 
-inputs = [
-  "<vtk-file>",
-]
-
 outputs = [
   "constant/polyMesh",
 ]
 
-requires_mesh = false
-
-positional_args = [
-  {name = "vtk_file", argument_kind = "path", description = "Input legacy ASCII VTK file (UNSTRUCTURED_GRID) to import."},
-]
-
 example = "newVtkUnstructuredToFoam myMesh.vtk -case ./myCase"
-
-category = "io-conversion"
-
-[[produces]]
-artifact_id = "vtk_imported_polymesh"
-path_pattern = "constant/polyMesh"
-format = "openfoam_log"
-description = "Imported OpenFOAM polyMesh directory from the input VTK file, including any reconstructed volFields."
-produced_by = "newVtkUnstructuredToFoam"

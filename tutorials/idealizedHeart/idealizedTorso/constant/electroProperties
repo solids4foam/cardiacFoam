@@ -15,16 +15,16 @@ FoamFile
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
-// Bidomain myocardium in the idealized torso. The torso coupling, local/coupling
-// written by Allrun: leadField (heart-only bidomain, recorded through lead
-// fields; the torso does not feed back) or bath (one phiE over the heart and
-// the torso, solved with Vm every step).
+// Bidomain myocardium in the idealized torso. The values below are Allrun's
+// defaults (leadField, sealed); Allrun writes its other options to local/,
+// which overrides them.
 myocardiumSolver bidomainSolver;
 
 bidomainSolverCoeffs
 {
-    // Wall treatment: local/wall, written by Allrun (sealed or stock)
-    #include "<case>/local/wall"
+    // Wall treatment: sealed; stock (local/wall) sets it false
+    sealedHeartBoundary true;
+    #includeIfPresent "<case>/local/wall"
 
     // The heart phiE at the heart-torso wall: zeroGradient, the trace the
     // lead-field conductor supports, for both couplings
@@ -75,10 +75,13 @@ bidomainSolverCoeffs
 
     electrophysicsAdvanceScheme staggeredElectrophysicsAdvanceScheme;
 
-    // By coupling, local/myocardium written by Allrun: leadField, the
-    // reference of the heart-only phiE (phiERefPoint, a point inside the
-    // myocardium); bath, bathPredictorCorrector
-    #include "<case>/local/myocardium"
+    // leadField: the heart-only phiE is pure Neumann, pinned at a point
+    // inside the myocardium. bath (local/myocardium) removes the point, since
+    // the torso phiERefPoint pins the global phiE, and sets
+    // bathPredictorCorrector
+    phiERefPoint       (0.06137746404 0.023833610115 0.0039119150485);
+    phiEReferenceValue 0;
+    #includeIfPresent "<case>/local/myocardium"
 
     conductionNetworkDomains
     {
@@ -146,7 +149,11 @@ torso
     phiEReferenceValue 0;
 }
 
-#include "<case>/local/coupling"
+// leadField: heart-only bidomain, recorded through lead fields; the torso
+// does not feed back. bath (local/coupling): one phiE over the heart and the
+// torso, solved with Vm every step
+torsoCoupling leadField;
+#includeIfPresent "<case>/local/coupling"
 
 // Body-surface electrodes (leadField: lead fields; bath: phiE of the electrode
 // cell): the six precordial positions and the limb leads,
