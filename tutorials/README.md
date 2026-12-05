@@ -20,7 +20,7 @@ tutorials/
 ├── electromechanicsProtocols/     small electromechanics checks: supports
 ├── benchmarks/                    published benchmarks (Niederer et al. 2011 slab: monodomain, bidomain and eikonal)
 ├── manufacturedSolutions/         verification against known solutions, by equation
-│   ├── generators/                the definition of each manufactured solution
+│   ├── parity/                    OpenFOAM parity harness of the generated reference headers
 │   ├── monodomain/  eikonal/  bidomain/  bathBidomain/  leadFieldECG/  electromechanics/
 ├── idealizedHeart/                anatomical biventricular cases (EP, EM, pathologies)
 ├── configurationChecks/           which electroProperties configurations are accepted

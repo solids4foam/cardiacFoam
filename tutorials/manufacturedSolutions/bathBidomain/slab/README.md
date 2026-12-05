@@ -8,7 +8,10 @@ slabs, on Cartesian hexahedra (`-mesh hex`, default) or conformal gmsh
 tetrahedra (`-mesh tet`). It writes the field errors against the exact
 solution and, with `bathBidomainInterfaceMetrics`, the interface diagnostics at
 `x = 0` and `x = 1`. The exact potentials depend on `x` only and the
-interfaces are planar and normal to `x`.
+interfaces are planar and normal to `x`. The solution is built by
+[`fda_bath_bidomain_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/fda_bath_bidomain_mms.py) and described in the
+"FDA bath slab" section of
+[the bath-bidomain document](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/bathBidomain/bathBidomain_mms.pdf).
 
 - **Exercises:** the global heart+bath `phiE` equation (`torsoCoupling bath`),
   the intracellular no-flux and the current continuity across the two

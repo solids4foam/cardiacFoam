@@ -51,10 +51,10 @@ the regression. No marker applies.
 Origin: this work.
 
 The sealed shell field is defined in the construction document
-[eikonal_mms.pdf](../../generators/docs/eikonal/eikonal_mms.pdf), section
+[eikonal_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/eikonal/eikonal_mms.pdf), section
 "Sealed spherical shell", with the generator
-[`shell_eikonal_mms.py`](../../generators/shell_eikonal_mms.py) and the NumPy
-reference [`shell_eikonal.py`](../../generators/reference/shell_eikonal.py); the
+[`shell_eikonal_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/shell_eikonal_mms.py) and the NumPy
+reference [`shell_eikonal.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/shell_eikonal.py); the
 conductivity is that of the
 [monodomain shell](../../monodomain/sphericalShell/README.md). The
 inner sphere is the patch `endocardium` and the outer sphere the patch
@@ -62,7 +62,7 @@ inner sphere is the patch `endocardium` and the outer sphere the patch
 pins the cells whose centre lies within `0.15` of the stimulus point to the
 exact `psi` (the nearest cell when the mesh is too coarse to have a centre in
 that ball) and imposes no value on a patch. `python3 shell_eikonal_mms.py
---report`, in [the generator folder](../../generators/README.md), lists the
+--report`, in [the cardiac-mms repository](https://github.com/svcHeidi/cardiac-mms/blob/v1/README.md), lists the
 critical points of `psi` on the walls.
 
 ### Stack
@@ -154,7 +154,7 @@ The ECG domain is the case variable `_ecgDomains` of
 `grad Vm = -U'(t - psi) grad psi` and `grad psi` the cell gradient of
 `fvSchemes` (so `-wallGradient` reaches the ECG). The verifier's reference at
 electrode `e` and sample time `t` is the same functional of the exact field
-(the ECG section of [eikonal_mms.pdf](../../generators/docs/eikonal/eikonal_mms.pdf)),
+(the ECG section of [eikonal_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/eikonal/eikonal_mms.pdf)),
 with `psi`, `grad psi`, `G`, `r1` and `r2` from
 `manufacturedShellEikonalReference.H` and `c0` from `eikonalSolverCoeffs`
 (unscaled, as in the cube case). The integrand does not
