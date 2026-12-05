@@ -92,7 +92,6 @@ rm -rf local
 mkdir local
 if [ "$wall" = sealed ]
 then
-    echo "sealedHeartBoundary true;" > local/wall
     cat > local/gradSchemes <<EOF
 grad(Vm)                sealedWallLeastSquares;
 grad(Vm.component(0))   sealedWallLeastSquares;
@@ -112,19 +111,16 @@ else
     : > local/laplacianSchemes
 fi
 
-echo "torsoCoupling $coupling;" > local/coupling
-if [ "$coupling" = leadField ]
+# constant/electroProperties holds the leadField defaults
+if [ "$coupling" = bath ]
 then
-    # The heart-only phiE is pure Neumann: pin it at a point inside the
-    # myocardium
-    cat > local/myocardium <<EOF
-phiERefPoint       (0.06137746404 0.023833610115 0.0039119150485);
-phiEReferenceValue 0;
-EOF
-else
+    echo "torsoCoupling bath;" > local/coupling
     # The torso phiERefPoint pins the global phiE. Each step: Vm, then the
     # PIMPLE nOuterCorrectors passes of (global phiE, Vm)
-    echo "bathPredictorCorrector yes;" > local/myocardium
+    cat > local/myocardium <<EOF
+#remove (phiERefPoint phiEReferenceValue)
+bathPredictorCorrector yes;
+EOF
 fi
 echo "Torso coupling: $coupling, wall treatment: $wall, Laplacian of Vm: $laplacian"
 

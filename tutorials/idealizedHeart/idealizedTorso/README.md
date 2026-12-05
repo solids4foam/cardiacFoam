@@ -194,12 +194,16 @@ every time step (`postProcessing/torsoECG.dat`).
 | `-endTime t` | end time (s) | 0.6 |
 | `-laplacian corrected\|bounded` | Laplacian of `Vm` in the heart (see "Laplacian of Vm") | `corrected` |
 
-`Allrun` writes the coupling to `local/coupling` and its myocardium keys to
-`local/myocardium`:
+`constant/electroProperties` holds the defaults, `leadField` and `sealed`:
+`torsoCoupling leadField`, `sealedHeartBoundary true` and the reference point
+of the heart-only `phiE`. `Allrun` writes the other options to `local/`, which
+the dictionary includes when present:
 
-- `leadField`: the reference point of the heart-only `phiE`;
-- `bath`: `bathPredictorCorrector yes`, so each step solves `Vm` and then the
-  two PIMPLE passes (`nOuterCorrectors 2`) of the global `phiE` and `Vm`.
+- `stock`: `sealedHeartBoundary false` in `local/wall`;
+- `bath`: `torsoCoupling bath` in `local/coupling`, and in `local/myocardium`
+  the heart-only reference point removed and `bathPredictorCorrector yes`, so
+  each step solves `Vm` and then the two PIMPLE passes (`nOuterCorrectors 2`)
+  of the global `phiE` and `Vm`.
 
 `leadField` needs cardiacFoam built with solids4foam and PETSc
 (`buildLeadFields`). `bath` does not.
