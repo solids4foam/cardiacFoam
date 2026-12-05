@@ -19,8 +19,9 @@ Description
     Exact source-free eikonal solution around a held ball in a sealed sphere,
     in s = r/L with L = Ro - R, a = R/L, b = a + 1 and Pe = c0 L/sqrt(m):
     (w' + 2 w/s)/Pe = w - 1, w(b) = 0, where w = V dpsi/dr and V = c0 sqrt(m).
-    The generator tutorials/manufacturedSolutions/generators/radial_eikonal_mms.py
-    derives it and tests these samples.
+    The generator radial_eikonal_mms.py of the cardiac-mms repository
+    (https://github.com/svcHeidi/cardiac-mms) derives it and tests these
+    samples.
 
 Author
     Simao Nieto de Castro, UCD.

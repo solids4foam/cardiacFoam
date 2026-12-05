@@ -68,7 +68,7 @@ The ionic model closes the `Vm` equation with `I_s = sqrt(1 + t) (beta F -
 div(Gi grad Fi))`, `F = Fi - Fe`; the `phiE` equation takes
 `s_e = sqrt(1 + t) (div(Gi grad Fi) + div(Ge grad Fe))`, whose integral over the
 shell is zero. The generator is
-[`shell_bidomain_mms.py`](../../generators/README.md).
+[`shell_bidomain_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/shell_bidomain_mms.py).
 
 ### Stack
 

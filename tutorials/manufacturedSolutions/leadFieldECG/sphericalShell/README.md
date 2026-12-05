@@ -54,7 +54,7 @@ PETSc. Run it alone with:
 ## Problem
 
 The exact fields are the transmission solution of
-[`shell_mms.py`](../../generators/shell_mms.py)
+[`shell_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/shell_mms.py)
 (`ecgVerification/manufacturedShellLeadFieldECGReference.H`):
 
 ```text

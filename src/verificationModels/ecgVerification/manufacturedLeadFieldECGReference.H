@@ -42,9 +42,9 @@ Description
 
     The formulas between "// BEGIN GENERATED <name>" and
     "// END GENERATED <name>" are written from the sympy definitions in
-    tutorials/manufacturedSolutions/generators/slab_leadfield_mms.py.
-    Regenerate them with --write and compare with --check; the rest of the
-    file is hand-written.
+    slab_leadfield_mms.py of the cardiac-mms repository
+    (https://github.com/svcHeidi/cardiac-mms).  Regenerate them with --write and
+    compare with --check; the rest of the file is hand-written.
 
 Author
     Simao Nieto de Castro. All rights reserved.

@@ -23,7 +23,7 @@ Description
     (manufacturedShellLeadFieldECGVerifier).
 
     Regenerate from generator/:
-        python shell_mms.py --write ../../../src/verificationModels/ecgVerification/manufacturedShellLeadFieldECGReference.H
+        python shell_mms.py --write $CARDIACFOAM_ROOT/src/verificationModels/ecgVerification/manufacturedShellLeadFieldECGReference.H
 
     sympy 1.14.0
 \*---------------------------------------------------------------------------*/

@@ -55,14 +55,14 @@ are this work.
 
 The tissue field, the graph field and the junction are defined in the
 construction document
-[monodomain_mms.pdf](../../generators/docs/monodomain/monodomain_mms.pdf), sections
+[monodomain_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/monodomain/monodomain_mms.pdf), sections
 "Coupled 1D--3D junction", "Purkinje graph" and "FDA cube", with the generators
-[`coupled_1d3d_mms.py`](../../generators/coupled_1d3d_mms.py),
-[`graph_monodomain_mms.py`](../../generators/graph_monodomain_mms.py) and
-[`fda_monodomain_mms.py`](../../generators/fda_monodomain_mms.py) and the NumPy
-references [`coupled_1d3d.py`](../../generators/reference/coupled_1d3d.py),
-[`graph_monodomain.py`](../../generators/reference/graph_monodomain.py) and
-[`fda_monodomain.py`](../../generators/reference/fda_monodomain.py). Neither the
+[`coupled_1d3d_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/coupled_1d3d_mms.py),
+[`graph_monodomain_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/graph_monodomain_mms.py) and
+[`fda_monodomain_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/fda_monodomain_mms.py) and the NumPy
+references [`coupled_1d3d.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/coupled_1d3d.py),
+[`graph_monodomain.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/graph_monodomain.py) and
+[`fda_monodomain.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/fda_monodomain.py). Neither the
 graph nor the tissue receives a bulk manufactured source; the applied terms are
 the exact junction source and, for bidirectional coupling, the graph terminal
 term.

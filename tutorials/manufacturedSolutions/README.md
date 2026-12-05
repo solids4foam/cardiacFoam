@@ -6,13 +6,13 @@ grouped by the equation they solve, then by the geometry they exercise.
 
 ```text
 manufacturedSolutions/
-├── generators/       the definition of each manufactured solution
 ├── monodomain/       cube, sphericalShell, coupled1D3DCube, coupled1D3DShell
 ├── eikonal/          cube, sphericalShell, coupled1D3DSphere
 ├── bidomain/         cube, sphericalShell
 ├── bathBidomain/     slab
 ├── leadFieldECG/     slab and layered torso, sphericalShell
-└── electromechanics/ totalLagrangianEM
+├── electromechanics/ totalLagrangianEM
+└── parity/           compiles the generated C++ reference headers and compares them with the NumPy references
 ```
 
 ## Cases
@@ -38,16 +38,19 @@ The Niederer slab benchmark, monodomain, bidomain and eikonal, is in
 
 ## Definitions of the manufactured solutions
 
-[`generators/`](generators/README.md) holds the definition of each monodomain,
-bidomain, eikonal and lead-field manufactured solution: the sympy generators,
-the NumPy reference modules, and the four construction documents
-([monodomain_mms.pdf](generators/docs/monodomain/monodomain_mms.pdf),
-[eikonal_mms.pdf](generators/docs/eikonal/eikonal_mms.pdf),
-[bidomain_mms.pdf](generators/docs/bidomain/bidomain_mms.pdf),
-[leadField_mms.pdf](generators/docs/leadField/leadField_mms.pdf)). The C++ reference
+The definition of each monodomain, bidomain, eikonal and lead-field
+manufactured solution is in the [cardiac-mms](https://github.com/svcHeidi/cardiac-mms/blob/v1/README.md) repository, release
+`v1`: the sympy generators, the NumPy reference modules, and the five
+construction documents
+([monodomain_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/monodomain/monodomain_mms.pdf),
+[eikonal_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/eikonal/eikonal_mms.pdf),
+[bidomain_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/bidomain/bidomain_mms.pdf),
+[bathBidomain_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/bathBidomain/bathBidomain_mms.pdf),
+[leadField_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/leadField/leadField_mms.pdf)). The C++ reference
 headers in `src/verificationModels/` are generated from the generators, in
-whole or in marked regions. The case READMEs describe how to run a case and
-point to these definitions.
+whole or in marked regions, and [`parity/`](parity) compares them with the NumPy
+references. The case READMEs describe how to run a case and point to these
+definitions.
 
 ## Run a case
 
