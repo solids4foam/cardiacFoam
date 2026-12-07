@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use cardiacFoam in your research, please cite it using the metadata below."
+type: software
+authors:
+  - family-names: "Nieto de Castro"
+    given-names: "Simão"
+    affiliation: "University College Dublin"
+  - family-names: "Cardiff"
+    given-names: "Philip"
+    affiliation: "University College Dublin"
+    orcid: "https://orcid.org/0000-0002-4824-427X"
+title: "cardiacFoam: an OpenFOAM toolbox for cardiac electrophysiology and electromechanics"
+version: "0.1"
+license: "GPL-3.0-or-later"
+repository-code: "https://github.com/solids4foam/cardiacFoam"
+keywords:
+  - cardiac electrophysiology
+  - cardiac electromechanics
+  - OpenFOAM
+  - finite volume method
+  - solids4foam

@@ -1,0 +1,41 @@
+{
+  "title": "cardiacFoam: an OpenFOAM toolbox for cardiac electrophysiology and electromechanics",
+  "upload_type": "software",
+  "license": "gpl-3.0-or-later",
+  "creators": [
+    {
+      "name": "Nieto de Castro, Simão",
+      "affiliation": "University College Dublin"
+    },
+    {
+      "name": "Cardiff, Philip",
+      "affiliation": "University College Dublin",
+      "orcid": "0000-0002-4824-427X"
+    }
+  ],
+  "keywords": [
+    "cardiac electrophysiology",
+    "cardiac electromechanics",
+    "OpenFOAM",
+    "finite volume method",
+    "solids4foam"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/solids4foam/solids4foam",
+      "relation": "requires",
+      "resource_type": "software",
+      "scheme": "url"
+    }
+  ],
+  "grants": [
+    {
+      "id": "10.13039/501100000780::101088740"
+    }
+  ],
+  "communities": [
+    {
+      "identifier": "xenosim"
+    }
+  ]
+}

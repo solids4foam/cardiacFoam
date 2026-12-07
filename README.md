@@ -75,12 +75,21 @@ CARDIAC_REGRESSION_BUILD_MODE=lightweight ./tutorials/Alltest-regression
 
 For a full build, use `CARDIAC_REGRESSION_BUILD_MODE=with-solids4foam`. The mode must match how you built.
 
-## Licence and citation
-
-cardiacFoam is active research software, released under the [GNU GPL v3](LICENSE). If you use it in published work, please cite: **cardiacFOAM**.
 `./tutorials/Alltest-regression --list` prints the discovered cases and
 `--only PATTERN` runs a subset, e.g. `--only bidomain --only purkinje`. Every
 case's `regression/regressionTest.sh` is a short declaration on top of
 `tutorials/regression/lib.sh`, which runs the case, fails when a solver log
 is incomplete or reports a fatal error, and compares the outputs against the
 case's `regression/*.reference`.
+
+## Licence and citation
+
+cardiacFoam is active research software, released under the [GNU GPL v3](LICENSE). If you use it in published work, please cite the archived release you used: each GitHub release is archived on [Zenodo](https://zenodo.org/communities/xenosim) with its own DOI, and the citation metadata is in [CITATION.cff](CITATION.cff) (GitHub's "Cite this repository" button).
+
+## Funding
+
+![Funded by the European Union and the European Research Council](fundingLogoERC-EU.png)
+
+Funded by the European Union. Views and opinions expressed are however those of the author(s) only and do not necessarily reflect those of the European Union or the European Research Council Executive Agency. Neither the European Union nor the granting authority can be held responsible for them.
+
+This work is supported by ERC grant XenoSim, 101088740 ([CORDIS](https://cordis.europa.eu/project/id/101088740)).
