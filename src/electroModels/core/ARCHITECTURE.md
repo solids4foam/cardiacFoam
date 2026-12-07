@@ -38,9 +38,13 @@ Domain-agnostic: works with volumetric meshes, 1D graphs, or abstract solvers.
 ```
 
 electroDomainInterface
-├─ myocardiumDomain  (myocardiumDomain/)
+├─ myocardiumDomainInterface  (myocardiumDomain/)
+│  ├─ myocardiumDomain
+│  └─ eikonalMyocardiumDomain
 ├─ conductionSystemDomain  (conductionSystemDomain/)
-└─ ecgDomain  (ecgDomain/)
+├─ ecgDomain  (ecgDomain/)
+└─ electroStateDomain
+   └─ extracellularPotentialDomain  (extracellularPotentialDomain/)
 
 ```
 
@@ -198,9 +202,15 @@ just holds the assembled pieces.
 Dictionary-driven factory.
 
 ```cpp
-auto myocardium = myocardiumDomainInterface::New(mesh, electroProperties);
+auto myocardium = myocardiumDomainInterface::New
+(
+    mesh, solverType, electroProperties, initialDeltaT, externalPhiE
+);
 system.setMyocardium(myocardium);
 ```
+
+Here `electroProperties` is the model's `<myocardiumSolver>Coeffs`
+dictionary, not the top level of `constant/electroProperties`.
 
 Builder functions, called in this order by the caller (`electrophysiologyModel`'s
 constructor) — the order matters, since later calls depend on state set up by
@@ -226,7 +236,9 @@ domain to already be configured (`system.hasMyocardium()`). It runs before
 state providers `configureECGDomains(...)` routes a `torsoECG` domain to.
 
 Conduction (PVJ) couplings are built inside `configureConductionDomains(...)`
-from a top-level `domainCouplings` block; each entry resolves against the
+from the `domainCouplings` block of `<myocardiumSolver>Coeffs` (beside
+`conductionNetworkDomains`, not at the top level of `electroProperties`);
+each entry resolves against the
 conduction domain via `conductionNetworkDomain <name>`. ECG domains take no
 coupling: an ECG reads the myocardium (or bath) state directly, and
 `torsoCoupling` couples the torso.
@@ -451,17 +463,17 @@ New solver-family branching belongs in a domain-layer factory, not in the builde
 │  • Reads constant/electroProperties                         │
 │  • Owns electrophysicsSystem                                │
 │  • Implements electroStateProvider (exposes Vm, phiE, σ)   │
-│  • Entry point: evolve(t, dt)                               │
+│  • Entry point: evolve()                                    │
 └─────────────────────────────────────────────────────────────┘
                             ↓
 ┌─────────────────────────────────────────────────────────────┐
 │ electrophysicsSystem (domain container)                     │
-│  • myocardium (implements electroVolumeFieldDomain)         │
+│  • myocardium (implements myocardiumDomainInterface)        │
 │  • potentialDomain (optional, implements electroStateDomain)│
 │  • advanceScheme                                             │
 │  • conductionDomains (Purkinje graphs)                       │
 │  • ecgDomains (ECG solvers)                                  │
-│  • couplers (Purkinje↔myocardium, myocardium→ECG)          │
+│  • couplers (Purkinje↔myocardium; ECG reads state directly) │
 └─────────────────────────────────────────────────────────────┘
                             ↓
 ┌──────────────────────────────┬──────────────────────────────┐

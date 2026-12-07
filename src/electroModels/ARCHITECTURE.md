@@ -30,6 +30,33 @@ lightweight modes. The build-mode boundary is outside this library:
 
 ---
 
+## Vocabulary
+
+The terms used in this library, and the nearest solids4foam term for readers
+coming from there.
+
+| Term | Meaning here | Examples | Nearest solids4foam term |
+|---|---|---|---|
+| **model** | The run-time-selected `physicsModel` that a solver evolves; selected in `constant/physicsProperties` (`type electroModel;` or `type electroMechanicalModel;`) and then by a key in its own properties dictionary | `electrophysiologyModel` (selected as `monodomainSolver`, `bidomainSolver` or `eikonalSolver`), `singleCellSolver`; `sequentialElectroMechanical` (in `electroMechanicalModels`) | `solidModel`, `fluidModel`, `fluidSolidInterface` |
+| **`<name>Coeffs`** | The sub-dictionary of the selected name, holding its settings | `monodomainSolverCoeffs` | `<solidModel>Coeffs`, e.g. `kirchhoffPlateCoeffs` |
+| **domain** | A region of the problem with its own mesh (or graph) and fields, advanced in time by the model; implements `electroDomainInterface` | `myocardiumDomain`, `conductionSystemDomain`, `extracellularPotentialDomain`, `ecgDomain` | the solid or fluid region of a `fluidSolidInterface` |
+| **solver** (kernel) | The numerical method a domain uses, run-time selected inside that domain | `myocardiumSolver` (`monodomainSolver`, `bidomainSolver`), `conductionSystemSolver`, `ecgSolver` | the discretisation inside a `solidModel` (no separate selector) |
+| **ionic model** | The cell-level membrane model, evaluated in every cell or node | `BuenoOrovio`, `TNNP` | mechanical law (the `type` of an entry in the `mechanical` list of `mechanicalProperties`) |
+| **coupler** | The exchange law between two domains, applied between their advances | `reactionDiffusionPvjCoupler`, `eikonalPvjCoupler` | the interface coupling of `fluidSolidInterface` (with `interfaceToInterfaceMapping`) |
+| **advance scheme** | The order in which the domains and couplers are advanced in one time step | `staggeredElectrophysicsAdvanceScheme` | the coupling algorithm of a `fluidSolidInterface`: closest is the single-pass `weakCoupling`; `fixedRelaxation`, `Aitken`, `IQNILS` iterate to strong coupling. In solids4foam this choice is the `fluidSolidInterface` type itself, not a separate selector |
+
+Two differences to keep in mind:
+
+- In solids4foam the key that selects the model is named after the model
+  family (`solidModel kirchhoffPlate;`). Here the spatial electro model is
+  selected by `myocardiumSolver <name>`, whose values are the names of the
+  myocardium kernels (`monodomainSolver`, `bidomainSolver`) plus
+  `eikonalSolver`, which has no kernel.
+- A solids4foam `solidModel` is one class per method. Here one model
+  assembles several domains, each of which selects its own solver.
+
+---
+
 ## Directory structure
 
 ```
@@ -65,7 +92,7 @@ The framework backbone. Owns orchestration only; domain-family selection is dele
 | `electroModel.H/C` | OpenFOAM `physicsModel` subclass. Solver-level entry point. Owns the `electrophysicsSystem`, drives the time loop via `evolve()`, and delegates all stepping to the system. |
 | `system/electrophysicsSystem.H/C` | Holds the assembled domain hierarchy: typed `myocardium_`, `conductionDomains_`, `ecgDomains_`, and coupling model lists. Implements the ordered advance → couple → write sequence. |
 | `system/electrophysicsSystemBuilder.H/C` | Builds the full system from `electroProperties`. Instantiates the myocardium domain through `myocardiumDomainInterface::New(...)`, then assembles conduction and ECG-stage domains. |
-| `electrophysiologyModel/` | Top-level myocardium-centered orchestration wrapper registered under `monodomainSolver`, `bidomainSolver`, and `eikonalSolver`. Owns ionic model, verification model, and field export lists. |
+| `electrophysiologyModel/` | Top-level myocardium-centered orchestration wrapper registered under `monodomainSolver`, `bidomainSolver`, and `eikonalSolver`. Assembles the domains through the builder; the reaction-diffusion myocardium domain, not this class, owns the ionic model and verification model and reads/writes the ionic restart state (the eikonal domain has no ionic model). |
 | `advanceSchemes/electrophysicsAdvanceScheme.H/C` | Abstract time-advance strategy. Defines when the ionic solve and the diffusion solve are called relative to each other. |
 | `advanceSchemes/staggered/` | Staggered (operator-split) time advance: single-pass weak coupling. |
 | `electroDomainInterface.H` | Minimal lifecycle contract that all electro domains implement. Pure virtual: `time()`, `advance(t0, dt)`. Optional no-ops: `prepareTimeStep()`, `write()`, `end()`. |
@@ -85,9 +112,10 @@ Primary 3D cardiac region. Selects concrete solvers via `myocardiumDomainInterfa
 
 **`myocardiumDomain`**
 
-- Inherits: `electroDomainInterface`, `electroVolumeFieldDomain`,
-  `tissueCouplingEndpoint`, `electroStateProvider`
-- Owns: `autoPtr<myocardiumSolver>`, `ionicModel&`
+- Inherits: `myocardiumDomainInterface` (hence `electroDomainInterface`,
+  `tissueCouplingEndpoint`, `electroStateProvider`), `electroVolumeFieldDomain`
+- Owns: `autoPtr<myocardiumSolver>`, `autoPtr<ionicModel>` and the optional
+  `autoPtr<electroVerificationModel>`; reads and writes the ionic restart state
 
 - Fields: `Vm_` (transmembrane voltage), `sourceField_` (external current injection)
 
@@ -343,7 +371,7 @@ monodomainSolverCoeffs
     {
         purkinjeNetwork
         {
-            conductionSystemDomain  purkinjeNetworkModel;
+            conductionSystemDomain  purkinjeGraphModel;
             // ...
             purkinjeGraphModelCoeffs
             {
