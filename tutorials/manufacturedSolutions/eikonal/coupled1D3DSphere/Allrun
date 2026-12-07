@@ -177,7 +177,6 @@ conductionNetworkDomains
             purkinjeCV  [ 0 1 -1 0 0 0 0 ] $purkinjeCV;
             chi         14000;
             cm          0.01;
-            vm1DRest    -0.084;
             rootStimulus { node 0; startTime 0.0; }
             outputVariables { export (activationTime); debug (); }
         }

@@ -88,6 +88,9 @@ class conductionSystemDomain
     label localStartNode_;
     label nLocalNodes_;
 
+    //- Does the network define a membrane potential?
+    bool hasVm_;
+
     scalarField terminalCurrent_;
     scalarField terminalSource_;
 

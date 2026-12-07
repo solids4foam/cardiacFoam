@@ -173,7 +173,7 @@ myocardiumDomain::myocardiumDomain
             IOobject::AUTO_WRITE
         ),
         resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_),
-        dimensionedScalar("Vm", dimVoltage, -0.084),
+        dimensionedScalar(dimVoltage, Zero),
         "zeroGradient"
     ),
     sourceField_
@@ -383,6 +383,27 @@ myocardiumDomain::myocardiumDomain
             << mesh().time().startTimeIndex() << "; the Iion and Vm "
             << "histories are rebuilt, so the first two steps take the "
             << "same first-order start-up as a run from t = 0." << endl;
+    }
+
+    // Without a Vm file each cell starts from its ionic model's initial state
+    if
+    (
+        !verificationModelPtr_
+     && ionicModel_.verificationFamily().empty()
+     && !hasStartTimeVm()
+    )
+    {
+        if (!ionicModel_.VmFromState(Vm_.primitiveFieldRef()))
+        {
+            FatalErrorInFunction
+                << "No Vm at the start time and " << ionicModel_.type()
+                << " does not expose its initial state. Provide "
+                << Vm_.mesh().time().timeName() << "/Vm."
+                << exit(FatalError);
+        }
+
+        Vm_.correctBoundaryConditions();
+        VmPrev_ = Vm_;
     }
 
     validateNoIonicStimulus();
@@ -949,18 +970,32 @@ bool myocardiumDomain::readRestartState()
 }
 
 
-void myocardiumDomain::setVmFromRestartState()
+bool myocardiumDomain::hasStartTimeVm() const
 {
-    // A Vm file at the start time holds the more recent potential
+    // A sub-mesh myocardium reads its fields from the support mesh
+    const fvMesh& fileMesh =
+    (
+        meshSubsetPtr_.valid() && meshSubsetPtr_->hasSubMesh()
+      ? supportMesh_
+      : Vm_.mesh()
+    );
+
     IOobject VmHeader
     (
         Vm_.name(),
-        Vm_.mesh().time().timeName(),
-        Vm_.mesh(),
+        fileMesh.time().timeName(),
+        fileMesh,
         IOobject::MUST_READ
     );
 
-    if (VmHeader.typeHeaderOk<volScalarField>(true))
+    return VmHeader.typeHeaderOk<volScalarField>(true);
+}
+
+
+void myocardiumDomain::setVmFromRestartState()
+{
+    // A Vm file at the start time holds the more recent potential
+    if (hasStartTimeVm())
     {
         return;
     }

@@ -99,6 +99,9 @@ class singleCellSolver
     //- Disallow default bitwise assignment
     void operator=(const singleCellSolver&);
 
+    //- Vm (V) from the cell's state: the cell integrates Vm itself
+    void updateVmFromState();
+
 
 public:
 

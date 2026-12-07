@@ -209,7 +209,7 @@ void checkConductionNetworks(const dictionary& networks)
     ({
         "conductionSystemSolver", "graphFile", "chi", "cm",
         "purkinjeConductivity", "purkinjeFibreRadius", "purkinjeCV",
-        "vm1DRest", "rootStimulus", "verificationModel",
+        "rootStimulus", "verificationModel",
         "activationVmThreshold", "apdNominal", "minimumDI90",
         "escapeInterval", "referenceConductance", "useEdgeConductance",
         "stimulus"
