@@ -1,0 +1,60 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| cardiacFoam: the OpenFOAM heart project                                     |
+| Version:     v0.1                                                           |
+| Web:         https://cardiacFoam.github.io                                  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      topoSetDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// atria x < 25 mm, ventricles x > 25 mm (holds the Purkinje junctions)
+actions
+(
+    {
+        name    atriaCells;
+        type    cellSet;
+        action  new;
+        source  boxToCell;
+        sourceInfo
+        {
+            box (-1 -1 -1) (0.025 1 1);
+        }
+    }
+    {
+        name    ventriclesCells;
+        type    cellSet;
+        action  new;
+        source  boxToCell;
+        sourceInfo
+        {
+            box (0.025 -1 -1) (1 1 1);
+        }
+    }
+    {
+        name    atria;
+        type    cellZoneSet;
+        action  new;
+        source  setToCellZone;
+        sourceInfo
+        {
+            set atriaCells;
+        }
+    }
+    {
+        name    ventricles;
+        type    cellZoneSet;
+        action  new;
+        source  setToCellZone;
+        sourceInfo
+        {
+            set ventriclesCells;
+        }
+    }
+);
+
+// ************************************************************************* //

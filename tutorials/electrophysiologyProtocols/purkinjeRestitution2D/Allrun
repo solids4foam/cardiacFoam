@@ -10,7 +10,8 @@ set -e
 #   retrograde - restitutionEikonalSolver1D network activated from the tissue
 #     through one junction, twice; the wave returns to the tissue at the others.
 #   monodomain - monodomain1DSolver network, reactionDiffusionPvjCoupler with
-#     implicit coupling and linear kernel, root paced twice.
+#     implicit coupling and linear kernel, root paced twice; the slab is split
+#     into a Courtemanche atria half and a BuenoOrovio ventricles half.
 #   parallel   - decompose and run cardiacFoam in parallel.
 variant="antegrade"
 parallelRun=false
@@ -27,6 +28,10 @@ ln -sf "controlDict.$variant" system/controlDict
 echo "Active variant: $variant"
 
 runApplication blockMesh
+
+if [ "$variant" = monodomain ]; then
+    runApplication topoSet
+fi
 
 if $parallelRun; then
     runApplication decomposePar

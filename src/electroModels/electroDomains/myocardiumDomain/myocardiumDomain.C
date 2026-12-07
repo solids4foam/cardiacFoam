@@ -473,11 +473,7 @@ void myocardiumDomain::updateActivationTime()
 
 void myocardiumDomain::validateNoIonicStimulus() const
 {
-    const StimulusProtocol& ionicStim = ionicModel_.stimulusProtocol();
-    if
-    (
-        stimulusIO::hasActiveStimulus(ionicStim)
-    )
+    if (ionicModel_.hasActiveStimulus())
     {
         FatalErrorInFunction
             << "Detected active ionic-model stimulus protocol while using "
@@ -942,7 +938,11 @@ bool myocardiumDomain::readRestartState()
     if (loaded)
     {
         setVmFromRestartState();
-        ionicModel_.refreshRestartState(Vm_.mesh());
+        ionicModel_.refreshRestartState
+        (
+            Vm_.mesh().time().value(),
+            Vm_.primitiveField()
+        );
     }
 
     return loaded;
@@ -965,9 +965,7 @@ void myocardiumDomain::setVmFromRestartState()
         return;
     }
 
-    const PtrList<scalarField>* statesPtr = ionicModel_.ioStatesPtr();
-
-    if (!statesPtr)
+    if (!ionicModel_.VmFromState(Vm_.primitiveFieldRef()))
     {
         WarningInFunction
             << "Vm not set from the restart state: " << ionicModel_.type()
@@ -975,22 +973,6 @@ void myocardiumDomain::setVmFromRestartState()
         return;
     }
 
-    if (statesPtr->size() != Vm_.size())
-    {
-        FatalErrorInFunction
-            << "Restart state holds " << statesPtr->size() << " cells, but Vm"
-            << " has " << Vm_.size() << "."
-            << exit(FatalError);
-    }
-
-    const ionicModelIO::VmTransform transform = ionicModel_.ioVmTransform();
-
-    // Model voltage in mV, field in V
-    forAll(Vm_, cellI)
-    {
-        const scalarField& state = (*statesPtr)[cellI];
-        Vm_[cellI] = 1e-3*(transform ? transform(state) : state[0]);
-    }
     Vm_.correctBoundaryConditions();
 
     Info<< "Vm set from the " << ionicModel_.type() << " restart state: "

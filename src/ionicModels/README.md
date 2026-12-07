@@ -1,6 +1,6 @@
 # ionicModels
 
-The cell models: published cardiac ionic models that give the electrical response of a cell. The myocardium and Purkinje domains each run one, and single-cell runs use them directly. Every model is converted from its CellML description by [cellML2foam](../../applications/scripts/cellML2foam/README.md).
+The cell models: published cardiac ionic models that give the electrical response of a cell. A Purkinje domain runs one; a myocardium runs one, or one per region with `ionicModels`; single-cell runs use them directly. Every model is converted from its CellML description by [cellML2foam](../../applications/scripts/cellML2foam/README.md).
 
 ## What's available
 
@@ -45,6 +45,20 @@ Every model also comes as a GPU-ready batched version: `AlievPanfilovcompactBatc
 ### Cell types
 
 `TNNP`, `BuenoOrovio`, `ToRORd_dynCl` and `TWorld` carry their own endocardial, mid-myocardial and epicardial constants. The other eight hold one cell type and support only `myocyte`, scalar and batched alike: heterogeneity there means regions with `baseline myocyte;` plus per-region `ionicConstantOverrides`, since without overrides every region gets identical cells. Cell types can vary across the tissue by named regions (`namedRegions`, from a scalar field) or mesh cell zones (`cellZoneRegions`), with an optional gradient on top.
+
+### Several models in one myocardium
+
+An `ionicModels` block in the myocardium coefficients gives each region its own model, for example atrial and ventricular cells on one mesh. Each block selects its cells by a `cellZone`, or by a `field` and a `range (min max)`; every myocardium cell belongs to exactly one block. A block holds the same keys as a single-model myocardium (`ionicModel`, `tissue`, `ionicHeterogeneity`, `ionicConstantOverrides`, `outputVariables`), checked against that block's model. Keys set outside `ionicModels`, such as the ODE solver settings, apply to every block.
+
+```text
+ionicModels
+{
+    atria      { cellZone atria;      ionicModel Courtemanche; tissue myocyte; }
+    ventricles { cellZone ventricles; ionicModel BuenoOrovio;  tissue epicardialCells; }
+}
+```
+
+Each block writes its restart state to `<Model>State.<block>`. Exported variables are written per cell from that cell's model, and are zero where the model has no such variable. Pre-pacing, verification models and `eikonalMonodomainPvjCoupler` stop with an error when `ionicModels` is set. [purkinjeRestitution2D](../../tutorials/electrophysiologyProtocols/purkinjeRestitution2D/README.md) (`monodomain` variant) runs a Courtemanche half and a BuenoOrovio half.
 
 ### Verification models
 

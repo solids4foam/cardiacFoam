@@ -215,8 +215,12 @@ class ionicModel
         virtual void writeRestartState(const fvMesh&) const
         {}
 
-        virtual void refreshRestartState(const fvMesh&)
+        //- Recompute rates and algebraics from the loaded state at Vm (V), t (s)
+        virtual void refreshRestartState(const scalar, const scalarField&)
         {}
+
+        //- Vm (V) from the current state; false without exposed states
+        virtual bool VmFromState(scalarField& Vm) const;
 
 
 
@@ -568,6 +572,12 @@ public:
         const StimulusProtocol& stimulusProtocol() const
         {
             return stimulus_;
+        }
+
+        //- Does this model drive its own stimulus protocol?
+        virtual bool hasActiveStimulus() const
+        {
+            return stimulusIO::hasActiveStimulus(stimulus_);
         }
 
         //- Return available state variable names for this model
