@@ -9,8 +9,7 @@ heartBoundaryLeakage [-time ...] [-zone myocardium|none] [-exposedPatch <patch>]
     [-analyticField xy] [-insulated] [-insulationDelta] \
     [-gradientBias] [-phiETrace zeroGradient|global|conductivityWeighted] \
     [-conductivityExtracellular ConductivityExtracellular] \
-    [-exactPhiE bathFDA -mmsSe <s_e> [-mmsK 0.7071067811865476] [-mmsAlpha 0.01]] \
-    [-restDrift] [-restValue -0.084]
+    [-exactPhiE bathFDA -mmsSe <s_e> [-mmsK 0.7071067811865476] [-mmsAlpha 0.01]]
 ```
 
 One line per time, columns in order:
@@ -21,7 +20,6 @@ One line per time, columns in order:
 | `L_<field> Lnorm_<field>` | per field |
 | `L` | |
 | `delta_<field>=<max>/<scale>@cell<i>(<x>)` | `-insulationDelta`, per field |
-| `driftWall driftInner` | `-restDrift` |
 | `gradBiasWall gradBiasWallMax gradBiasInner` | `-gradientBias` |
 | `globalBiasWall` | `-gradientBias -exactPhiE` |
 | `d_r phiRefPredicted phiRefSolved relErr` | `-refPoint` |

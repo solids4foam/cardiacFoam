@@ -234,8 +234,6 @@ int main(int argc, char *argv[])
     argList::addOption("mmsK", "scalar", "bathFDA k");
     argList::addOption("mmsAlpha", "scalar", "bathFDA alpha");
     argList::addOption("mmsSe", "scalar", "bathFDA s_e");
-    argList::addOption("restValue", "scalar", "Vm rest value for -restDrift");
-    argList::addBoolOption("restDrift", "max|Vm - restValue| on wall and interior heart cells");
 
     #include "setRootCase.H"
     #include "createTime.H"
@@ -309,10 +307,6 @@ int main(int argc, char *argv[])
         Info<< " L_" << fieldNames[i] << " Lnorm_" << fieldNames[i];
     }
     Info<< " L";
-    if (args.found("restDrift"))
-    {
-        Info<< " driftWall driftInner";
-    }
     if (args.found("gradientBias"))
     {
         Info<< " gradBiasWall gradBiasWallMax gradBiasInner";
@@ -390,42 +384,6 @@ int main(int argc, char *argv[])
             Info<< ' ' << Lpsi << ' ' << LpsiNorm;
         }
         Info<< ' ' << L;
-
-        if (args.found("restDrift") && subsetterPtr && exposedI >= 0)
-        {
-            const volScalarField VmBase
-            (
-                IOobject
-                (
-                    "Vm", runTime.timeName(), mesh,
-                    IOobject::MUST_READ, IOobject::NO_WRITE,
-                    IOobject::NO_REGISTER
-                ),
-                mesh
-            );
-            const scalar restValue(args.getOrDefault<scalar>("restValue", -0.084));
-            boolList wall(sub.nCells(), false);
-            for (const label cellI : sub.boundary()[exposedI].faceCells())
-            {
-                wall[cellI] = true;
-            }
-            scalar driftWall = 0, driftInner = 0;
-            forAll(cellMap, cellI)
-            {
-                const scalar d = mag(VmBase[cellMap[cellI]] - restValue);
-                if (wall[cellI])
-                {
-                    driftWall = max(driftWall, d);
-                }
-                else
-                {
-                    driftInner = max(driftInner, d);
-                }
-            }
-            reduce(driftWall, maxOp<scalar>());
-            reduce(driftInner, maxOp<scalar>());
-            Info<< ' ' << driftWall << ' ' << driftInner;
-        }
 
         if (args.found("gradientBias") && subsetterPtr && exposedI >= 0)
         {
