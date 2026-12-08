@@ -110,13 +110,6 @@ void Foam::electrophysiologyModel::writeRestartState() const
 }
 
 
-void Foam::electrophysiologyModel::writeFields(const Time& runTime)
-{
-    electroModel::writeFields(runTime);
-    writeRestartState();
-}
-
-
 void Foam::electrophysiologyModel::setDeltaT(Time& runTime)
 {
     if
