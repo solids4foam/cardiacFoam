@@ -31,9 +31,9 @@ defineTypeNameWithName(electrophysiologyModel, "electrophysiologyModel");
 defineDebugSwitch(electrophysiologyModel, 0);
 
 //  Register under the dict keys that users write in electroProperties.
-//  Both "monodomainSolver" and "bidomainSolver" map to this single class;
-//  electroModel::New passes the selected name, which the builder uses to
-//  build the myocardium domain and its kernel.
+//  "monodomainSolver", "bidomainSolver" and "eikonalSolver" all map to this
+//  single class; electroModel::New passes the selected name, which the
+//  builder uses to build the myocardium domain and its kernel.
 addNamedToRunTimeSelectionTable
 (
     electroModel,
@@ -77,8 +77,8 @@ Foam::electrophysiologyModel::electrophysiologyModel
     // The torso coupling, read once: with a bath the bath domain owns phiE
     const torsoCoupling::type coupling = torsoCoupling::read(*this);
 
-    // Assemble MyocardiumDomain (FVM kernel + ionic model + optional
-    // verification) or EikonalMyocardiumDomain for the solver type
+    // Assemble myocardiumDomain (FVM kernel + ionic model + optional
+    // verification) or eikonalMyocardiumDomain for the solver type
     electrophysicsSystemBuilder::configureMyocardiumDomain
     (
         domainSystem_,
