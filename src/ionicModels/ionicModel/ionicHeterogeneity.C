@@ -353,9 +353,7 @@ Foam::ionicHeterogeneity::namedRegionWeightsAt
     label idx = nRegions - 1;
     for (label i = 0; i < nRegions; ++i)
     {
-        // Exact boundaries belong to the lower field region, matching the
-        // legacy transmuralBandWeights() convention for hard assignment and
-        // zero-width transitions.
+        // An exact boundary belongs to the lower field region
         if (t <= regions[i].rangeMax || i == nRegions - 1)
         {
             idx = i;

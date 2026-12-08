@@ -129,13 +129,9 @@ the model defaults.
 ## Purkinje conduction network
 
 `constant/purkinjeGraph` (copied in by `Allrun` from `../mesh/constant/`)
-is a biventricular Purkinje tree grown on this mesh by
-`generatePurkinjeTree`, from UVC fields derived from `tm`/`tv`/`apicobasal`
-(`uvc_transmural = 1-tm`, `uvc_intraventricular = 2*tv-1`,
-`uvc_longitudinal = apicobasal`). Seeds were deduced from the AHA
-segmentation `setCardiacAnatomy` computes, using the nearest LV/RV
-endocardial point to the basal-septal AHA segments (`{2,3}` for LV, `21`
-for RV). `electroProperties.*`'s `conductionNetworkDomains.purkinjeNetwork`
+is a biventricular Purkinje tree grown on this mesh. Its seeds are the LV
+and RV endocardial points nearest the basal-septal AHA segments (2 and 3
+for the LV, 21 for the RV). `electroProperties.*`'s `conductionNetworkDomains.purkinjeNetwork`
 reads it via `graphFile purkinjeGraph;`, root node 0.
 
 All three variants conduct along the tree at ~3.3 m/s: `hybrid`'s
@@ -153,12 +149,11 @@ both copied in as `constant/purkinjeGraph`, so no dictionary changes:
 | `pig` | `../mesh/constant/purkinjeGraphPig` | transmural insertion | 920 (360/560) | 83% |
 
 The pig tree uses the same His, LV and RV seeds and growth parameters; only
-the terminals differ. LV terminals are chosen by `terminalSelectionModel
-weightedField` from the Garcia-Bustos subendocardial/intramural weights
-`setPurkinjeMorphometry` writes (122 subendocardial, 238 intramural), RV
-keeps `allLeaves`, and both march into the wall (`terminalModel transmural`,
-`gradientFollow` to a random depth in 0.25-0.4 of wall thickness); 3 of 560
-RV marches leave the mesh. 46 PVJs on the basal rim sit up to 0.5 mm past
+the terminals differ. The LV terminals follow the Garcia-Bustos
+subendocardial/intramural proportions (122 subendocardial, 238 intramural),
+the RV keeps every leaf, and the terminals of both ventricles extend into
+the wall to a random depth of 0.25-0.4 of the wall thickness; 3 of the 560
+RV terminals leave the mesh. 46 PVJs on the basal rim sit up to 0.5 mm past
 the open base plane.
 
 Each junction's current is spread over the tissue within `pvjRadius` of it,
@@ -169,16 +164,13 @@ sphere dilutes the current: at `2.5e-3` only 26% of the pig
 tree's intramural junctions captured the tissue within 40 ms under
 `hybrid`. At `1.65e-3` every junction of both trees captures; at `rPvj 1000`
 intramural junctions capture after ~11 ms against ~5 ms at the surface, so
-the pig tree activates slightly more slowly than the human tree, and faster below `rPvj` 300
-(`untracked_development/idealizedHeart/pvjCouplingSweep`).
-"Inside the wall" counts PVJs deeper than 0.15 of the wall thickness. The
-generation record is `cases/idealizedBivEllipsoidPig` in
-cardiacCoreStandalone.
+the pig tree activates slightly more slowly than the human tree, and faster below `rPvj` 300.
+"Inside the wall" counts PVJs deeper than 0.15 of the wall thickness.
 
 ## ECG electrodes
 
 `ecgDomains.ECG.electrodePositions` are placed by angle around the LV long
-axis in omnidriver's LV frame (`compute_lv_frame`: `L` apex-to-base, `S` LV
+axis in the LV frame (`L` apex-to-base, `S` LV
 centre to RV centre, anterior `A = L x S`, here `-z`): V1..V6 at 35, 65, 100,
 135, 170, 205 deg from `S` toward `A`, each at its original apex-base height
 and 25mm from the nearest tissue. V1 thus faces the anterior RV free wall

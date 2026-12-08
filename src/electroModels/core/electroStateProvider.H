@@ -105,17 +105,16 @@ public:
         return nullptr;
     }
 
-    //- Optional split conductivity channels for models that distinguish
+    //- Optional split conductivity channels for providers that distinguish
     //  between intracellular and extracellular media.
-    //  By default these fall back to the legacy conductivityPtr() channel.
     virtual const volTensorField* intracellularConductivityPtr() const
     {
-        return conductivityPtr();
+        return nullptr;
     }
 
     virtual const volTensorField* extracellularConductivityPtr() const
     {
-        return conductivityPtr();
+        return nullptr;
     }
 };
 

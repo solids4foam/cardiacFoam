@@ -84,8 +84,8 @@ public:
         const dictionary&         dict
     );
 
-    //- Prepare coupling terms consumed by the secondary advance.
-    //  This hook runs before the auxiliary/secondary domain is advanced.
+    //- Prepare coupling terms consumed by the secondary domain advance.
+    //  Runs before the secondary domain is advanced.
     virtual void prepareSecondaryCoupling
     (
         scalar t0,
@@ -96,25 +96,13 @@ public:
         {
             preProcessCoupling();
         }
-        (void)t0;
         (void)dt;
     }
 
-    //- Prepare coupling terms consumed by the primary myocardium advance.
-    //  This hook runs after the network-domain advance and before the
-    //  myocardium reaction/diffusion solve. The default keeps backward
-    //  compatibility with older single-phase coupling models.
+    //- Prepare coupling terms consumed by the primary domain advance.
+    //  Runs after the secondary domain advance and before the primary
+    //  domain solve.
     virtual void preparePrimaryCoupling
-    (
-        scalar t0,
-        scalar dt
-    )
-    {
-        prepareCoupling(t0, dt);
-    }
-
-    //- Legacy single-phase coupling hook.
-    virtual void prepareCoupling
     (
         scalar t0,
         scalar dt
