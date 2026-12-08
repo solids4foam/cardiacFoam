@@ -91,8 +91,7 @@ Read-only, pointer-based state interface for one-way downstream coupling
 | `phiEPtr()` | `const volScalarField*` or `nullptr` (monodomain → nullptr) |
 | `conductivityPtr()` | `const volTensorField*` or `nullptr` |
 | `chiPtr()` / `CmPtr()` / `c0Ptr()` | `const dimensionedScalar*` or `nullptr` |
-| `intracellularConductivityPtr()` | Falls back to `conductivityPtr()` |
-| `extracellularConductivityPtr()` | Falls back to `conductivityPtr()` |
+| `intracellularConductivityPtr()` / `extracellularConductivityPtr()` | `const volTensorField*` or `nullptr` (non-null for a bidomain myocardium only) |
 | `mesh()` / `baseMesh()` | Active mesh / base mesh |
 | `subsetFaceMapPtr()` / `subsetCellMapPtr()` | Non-null only for submesh strategy |
 

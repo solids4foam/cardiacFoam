@@ -145,36 +145,6 @@ word findFieldInstance(const fvMesh& supportMesh, const word& fieldName)
     return instance;
 }
 
-
-void validateLegacySymmetry(const volTensorField& field)
-{
-    scalar maxAsymmetry = 0.0;
-    scalar maxMagnitude = 0.0;
-
-    forAll(field, celli)
-    {
-        maxAsymmetry = max
-        (
-            maxAsymmetry,
-            mag(field[celli] - field[celli].T())
-        );
-        maxMagnitude = max(maxMagnitude, mag(field[celli]));
-    }
-
-    reduce(maxAsymmetry, maxOp<scalar>());
-    reduce(maxMagnitude, maxOp<scalar>());
-
-    const scalar tolerance = 1e-12*max(scalar(1), maxMagnitude);
-    if (maxAsymmetry > tolerance)
-    {
-        FatalErrorInFunction
-            << "Legacy conductivity field '" << field.name()
-            << "' is a volTensorField but is not symmetric. max|D-D.T| = "
-            << maxAsymmetry << ", tolerance = " << tolerance << "."
-            << exit(FatalError);
-    }
-}
-
 } // End anonymous namespace
 
 
@@ -187,20 +157,7 @@ tmp<volTensorField> readConductivityField
     const conductivityFieldSpec& spec
 )
 {
-    word source("uniform");
-
-    if (coefficients.found("conductivitySource"))
-    {
-        source = word(coefficients.lookup("conductivitySource"));
-    }
-    else
-    {
-        WarningInFunction
-            << "No conductivitySource specified in " << coefficients.name()
-            << "; using the legacy default 'uniform'. Add either "
-            << "'conductivitySource uniform;' or 'conductivitySource field;'."
-            << endl;
-    }
+    const word source(coefficients.get<word>("conductivitySource"));
 
     if (source == "uniform")
     {
@@ -245,30 +202,14 @@ tmp<volTensorField> readConductivityField
             << exit(FatalIOError);
     }
 
-    word fieldName(spec.fieldName);
-    word instance = findFieldInstance(supportMesh, fieldName);
-
-    if (instance.empty() && spec.internalName != spec.fieldName)
-    {
-        const word legacyInstance =
-            findFieldInstance(supportMesh, spec.internalName);
-
-        if (!legacyInstance.empty())
-        {
-            fieldName = spec.internalName;
-            instance = legacyInstance;
-            WarningInFunction
-                << "Reading deprecated conductivity field name '" << fieldName
-                << "'. Regenerate it as canonical field '" << spec.fieldName
-                << "'." << endl;
-        }
-    }
+    const word& fieldName = spec.fieldName;
+    const word instance(findFieldInstance(supportMesh, fieldName));
 
     if (instance.empty())
     {
         FatalIOErrorInFunction(coefficients)
-            << "conductivitySource is 'field' but canonical field '"
-            << spec.fieldName << "' was not found at or before time "
+            << "conductivitySource is 'field' but field '" << fieldName
+            << "' was not found at or before time "
             << supportMesh.time().timeName() << "."
             << exit(FatalIOError);
     }
@@ -282,78 +223,44 @@ tmp<volTensorField> readConductivityField
         IOobject::NO_WRITE
     );
 
-    if (fieldIO.typeHeaderOk<volSymmTensorField>(true))
+    if (!fieldIO.typeHeaderOk<volSymmTensorField>(true))
     {
-        volSymmTensorField symmetricField
-        (
-            IOobject
-            (
-                fieldName,
-                instance,
-                supportMesh,
-                IOobject::MUST_READ,
-                IOobject::NO_WRITE
-            ),
-            supportMesh
-        );
-
-        tmp<volTensorField> tsupport
-        (
-            widenSymmetricField(symmetricField, spec.internalName)
-        );
-
-        Info<< "Conductivity source: field " << instance << '/' << fieldName
-            << " (volSymmTensorField) -> " << spec.internalName << nl << endl;
-
-        return mapToSolverMesh
-        (
-            tsupport(),
-            solverMesh,
-            supportMesh,
-            meshSubsetPtr,
-            spec.internalName
-        );
+        FatalIOErrorInFunction(coefficients)
+            << "Conductivity field '" << instance << '/' << fieldName
+            << "' has class '" << fieldIO.headerClassName()
+            << "'; expected volSymmTensorField."
+            << exit(FatalIOError);
     }
 
-    if (fieldIO.typeHeaderOk<volTensorField>(true))
-    {
-        volTensorField legacyField
+    volSymmTensorField symmetricField
+    (
+        IOobject
         (
-            IOobject
-            (
-                fieldName,
-                instance,
-                supportMesh,
-                IOobject::MUST_READ,
-                IOobject::NO_WRITE
-            ),
-            supportMesh
-        );
-
-        validateLegacySymmetry(legacyField);
-
-        WarningInFunction
-            << "Reading legacy volTensorField conductivity '" << fieldName
-            << "'. Canonical conductivity fields are volSymmTensorField."
-            << endl;
-
-        return mapToSolverMesh
-        (
-            legacyField,
-            solverMesh,
+            fieldName,
+            instance,
             supportMesh,
-            meshSubsetPtr,
-            spec.internalName
-        );
-    }
+            IOobject::MUST_READ,
+            IOobject::NO_WRITE
+        ),
+        supportMesh
+    );
 
-    FatalIOErrorInFunction(coefficients)
-        << "Conductivity field '" << instance << '/' << fieldName
-        << "' has class '" << fieldIO.headerClassName()
-        << "'; expected volSymmTensorField."
-        << exit(FatalIOError);
+    tmp<volTensorField> tsupport
+    (
+        widenSymmetricField(symmetricField, spec.internalName)
+    );
 
-    return tmp<volTensorField>(nullptr);
+    Info<< "Conductivity source: field " << instance << '/' << fieldName
+        << " (volSymmTensorField) -> " << spec.internalName << nl << endl;
+
+    return mapToSolverMesh
+    (
+        tsupport(),
+        solverMesh,
+        supportMesh,
+        meshSubsetPtr,
+        spec.internalName
+    );
 }
 
 } // End namespace Foam

@@ -197,16 +197,6 @@ public:
         return &c0_;
     }
 
-    virtual const volTensorField* intracellularConductivityPtr() const override
-    {
-        return &conductivity_;
-    }
-
-    virtual const volTensorField* extracellularConductivityPtr() const override
-    {
-        return &conductivity_;
-    }
-
     virtual void advance(scalar t0, scalar dt) override;
 
     virtual void advance

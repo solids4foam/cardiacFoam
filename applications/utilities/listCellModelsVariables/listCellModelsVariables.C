@@ -115,21 +115,11 @@ void writeHeader
 )
 {
     os  << "\n========== listCellModelsVariables ==========\n\n"
-        << "Selected physicsModel: " << physicsType << nl;
-
-    if (electroDict.found("myocardiumSolver"))
-    {
-        os << "Selected myocardiumSolver: "
-           << word(electroDict.lookup("myocardiumSolver")) << nl;
-    }
-    else if (electroDict.found("electroModel"))
-    {
-        os << "Selected legacy electroModel: "
-           << word(electroDict.lookup("electroModel")) << nl;
-    }
-
-    os << "Selected ionicModel: "
-       << word(modelDict.lookup("ionicModel")) << nl;
+        << "Selected physicsModel: " << physicsType << nl
+        << "Selected myocardiumSolver: "
+        << word(electroDict.lookup("myocardiumSolver")) << nl
+        << "Selected ionicModel: "
+        << word(modelDict.lookup("ionicModel")) << nl;
 }
 
 

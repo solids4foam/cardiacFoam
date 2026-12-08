@@ -232,7 +232,7 @@ public:
 
     virtual bool restartTension(scalarField& Ta) const override;
 
-    // Optional legacy override, but calculateTension is the real entry point
+    //- Pure virtual in activeTensionModel; never called, calculateTension advances every cell
     virtual void solveAtPoint
     (
         const label integrationPtI,
@@ -240,9 +240,7 @@ public:
         const scalar lambda,
         scalar& Ta
     ) override
-    {
-        // Not used by calculateTension in batched models
-    }
+    {}
 
     // Scalar derivatives override (unused by batched architecture)
     virtual void derivatives
