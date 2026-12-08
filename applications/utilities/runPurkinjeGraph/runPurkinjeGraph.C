@@ -29,36 +29,12 @@ Author
 #include "fvCFD.H"
 #include "IOdictionary.H"
 #include "conductionSystemDomain.H"
+#include "electroPropertiesKeys.H"
 
 using namespace Foam;
 
 namespace
 {
-
-const dictionary& selectElectroModelCoeffs
-(
-    const IOdictionary& electroProperties
-)
-{
-    const word solverType
-    (
-        electroProperties.lookupOrDefault<word>
-        (
-            "myocardiumSolver",
-            "monodomainSolver"
-        )
-    );
-
-    const word coeffsName(solverType + "Coeffs");
-
-    if (electroProperties.found(coeffsName))
-    {
-        return electroProperties.subDict(coeffsName);
-    }
-
-    return electroProperties;
-}
-
 
 const dictionary& selectConductionDomainDict
 (
@@ -130,7 +106,7 @@ int main(int argc, char *argv[])
     );
 
     const dictionary& electroCoeffs =
-        selectElectroModelCoeffs(electroProperties);
+        electroPropertiesKeys::myocardiumCoeffs(electroProperties);
 
     word selectedDomainName;
     const dictionary& domainDict =

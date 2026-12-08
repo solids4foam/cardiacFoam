@@ -94,12 +94,25 @@ sequentialElectroMechanical::sequentialElectroMechanical
         ) == "templates"
     )
     {
+        // The ionicHeterogeneity of the electro model's myocardium Coeffs
+        const dictionary* hetDictPtr =
+            electro().electroProperties().findDict("ionicHeterogeneity");
+
+        if (!hetDictPtr)
+        {
+            FatalIOErrorInFunction(electro().electroProperties())
+                << "activeTensionSignal templates needs an ionicHeterogeneity "
+                << "block in " << electro().electroProperties().dictName()
+                << " of electroProperties." << exit(FatalIOError);
+        }
+
         templateProviderPtr_.reset
         (
             new templateSignalProvider
             (
                 electro().mesh(),
-                electroMechanicalProperties().subDict("activeTensionTemplates")
+                electroMechanicalProperties().subDict("activeTensionTemplates"),
+                *hetDictPtr
             )
         );
         staticActivation_ = !prov;

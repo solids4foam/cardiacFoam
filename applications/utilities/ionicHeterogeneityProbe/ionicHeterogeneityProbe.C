@@ -35,6 +35,7 @@ Author
 #include "ionicModel.H"
 #include "ionicHeterogeneity.H"
 #include "Switch.H"
+#include "electroPropertiesKeys.H"
 
 #include <cmath>
 
@@ -45,20 +46,7 @@ namespace
 
 dictionary electroModelDict(const IOdictionary& electroDict)
 {
-    if (electroDict.found("myocardiumSolver"))
-    {
-        word myocardiumSolverName;
-        electroDict.lookup("myocardiumSolver") >> myocardiumSolverName;
-
-        const word coeffsName(myocardiumSolverName + "Coeffs");
-
-        if (electroDict.found(coeffsName))
-        {
-            return electroDict.subDict(coeffsName);
-        }
-    }
-
-    return dictionary(electroDict);
+    return electroPropertiesKeys::myocardiumCoeffs(electroDict);
 }
 
 

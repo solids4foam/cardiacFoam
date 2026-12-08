@@ -206,7 +206,7 @@ leadFieldConductor::leadFieldConductor
 )
 :
     baseMesh_(baseMesh),
-    solverType_(electroProperties.get<word>("myocardiumSolver")),
+    solverType_(electroPropertiesKeys::myocardiumSolverType(electroProperties)),
     bidomain_(solverType_ == "bidomainSolver"),
     bathHeartPhiETrace_(heartPhiETrace::type::zeroGradient),
     sealedHeartBoundary_

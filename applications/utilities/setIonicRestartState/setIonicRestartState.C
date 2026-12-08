@@ -41,6 +41,7 @@ Author
 #include "OSspecific.H"
 #include "ionicHeterogeneity.H"
 #include "restartStateIO.H"
+#include "electroPropertiesKeys.H"
 
 using namespace Foam;
 
@@ -48,14 +49,6 @@ using namespace Foam;
 
 namespace
 {
-
-//- Myocardium coefficients: <myocardiumSolver>Coeffs
-const dictionary& myocardiumCoeffs(const dictionary& electroDict)
-{
-    const word solverName(electroDict.get<word>("myocardiumSolver"));
-    return electroDict.subDict(solverName + "Coeffs");
-}
-
 
 //- Expand a path and resolve it against the case root
 fileName casePath(fileName name, const Time& runTime)
@@ -109,7 +102,8 @@ int main(int argc, char *argv[])
         )
     );
 
-    const dictionary& coeffs = myocardiumCoeffs(electroDict);
+    const dictionary& coeffs =
+        electroPropertiesKeys::myocardiumCoeffs(electroDict);
     const word model(coeffs.get<word>("ionicModel"));
 
     if (coeffs.found("cellZone"))
