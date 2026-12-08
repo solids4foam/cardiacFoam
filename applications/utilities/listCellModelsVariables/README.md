@@ -17,6 +17,10 @@ which state, algebraic, and constant variables are available for
    - **Rates** — (active-tension models only) rate-of-change variables
 5. Writes the same report to `postProcessing/listCellModelsVariables.txt`.
 
+A verification cell model (`monodomainFDAManufactured`,
+`bidomainFDAManufactured`, `bathBidomainFDAManufactured`) is reported as
+such and not listed: it exists only for the manufactured-solution cases.
+
 Supported `physicsProperties.type` values:
 
 - `electroModel`

@@ -135,6 +135,14 @@ void writeHeader
 
 void writeIonicReport(Ostream& os, const ionicModel& model)
 {
+    if (!model.verificationFamily().empty())
+    {
+        os  << nl << model.type() << " is a verification cell model (family "
+            << model.verificationFamily() << "), used only by the "
+            << "manufactured-solution cases; it is not listed." << nl;
+        return;
+    }
+
     const wordList constantsNames = model.constantVariableNames();
     const wordList states = model.stateVariableNames();
     const wordList algebraic = model.algebraicVariableNames();
