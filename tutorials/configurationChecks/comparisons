@@ -34,6 +34,11 @@ differ  bidomain                             bidomainPurkinjeReactionDiffusion  
 same    monodomainExplicit                   monodomainFieldConductivity                      0.005/Vm
 same    monodomainExplicit                   monodomainVerificationNone                       0.005/Vm
 same    monodomainExplicit                   monodomainCaseVariable                           0.005/Vm
+# The same ionic model in two ionicModels blocks: each cell integrates as
+# before, so the run and its restart are bit-identical
+same    monodomainExplicit                   monodomainIonicModels                            0.005/Vm
+same    monodomainExplicit                   monodomainIonicModels                            0.005/ionicCurrent
+same    monodomainExplicitRestart            monodomainIonicModelsRestart                     0.01/Vm
 same    monodomainPurkinjeReactionDiffusion  monodomainPurkinjeIonicExport                    0.005/Vm
 same    monodomainExplicit                   monodomainPseudoECG                              0.005/Vm
 same    bidomain                             bidomainPseudoECG                                0.005/Vm
