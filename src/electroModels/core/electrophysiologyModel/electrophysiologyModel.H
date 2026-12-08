@@ -100,9 +100,6 @@ public:
 
         virtual void writeRestartState() const override;
 
-        //- Write fields and the ionic restart state
-        virtual void writeFields(const Time& runTime) override;
-
     //- Destructor
     virtual ~electrophysiologyModel() = default;
 };

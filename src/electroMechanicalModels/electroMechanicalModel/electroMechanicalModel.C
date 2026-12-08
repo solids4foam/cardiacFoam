@@ -182,8 +182,10 @@ void Foam::electroMechanicalModel::setDeltaT(Time& runTime)
 
 void Foam::electroMechanicalModel::writeFields(const Time& runTime)
 {
-    // The solid calls runTime.write() which writes both region fields
+    // The solid calls runTime.write(), which writes the registered fields of
+    // both regions; the electro model then writes the rest of its output
     solid().writeFields(runTime);
+    electro().writeElectroOutput();
 }
 
 
