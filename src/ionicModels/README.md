@@ -62,7 +62,7 @@ ionicModels
 }
 ```
 
-Each block writes its restart state to `<Model>State.<block>`. Exported variables are written per cell from that cell's model, and are zero where the model has no such variable. Pre-pacing, verification models and `eikonalMonodomainPvjCoupler` stop with an error when `ionicModels` is set. [purkinjeRestitution2D](../../tutorials/electrophysiologyProtocols/purkinjeRestitution2D/README.md) (`monodomain` variant) runs a Courtemanche half and a BuenoOrovio half.
+Each block writes its restart state to `<Model>State.<block>`, and beside it `ionicModelCells.<block>`, the cell of each of its rows; `redistributeRestartState` moves both, and a restart stops if the two do not match the block's cells. Exported variables are written per cell from that cell's model, and are zero where the model has no such variable. Pre-pacing, verification models and `eikonalMonodomainPvjCoupler` stop with an error when `ionicModels` is set. [purkinjeRestitution2D](../../tutorials/electrophysiologyProtocols/purkinjeRestitution2D/README.md) (`monodomain` variant) runs a Courtemanche half and a BuenoOrovio half.
 
 ### Verification models
 

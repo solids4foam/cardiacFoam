@@ -28,20 +28,20 @@ Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` (which `Allrun` calls) has its own driver and
 message format; it uses only helpers from the shared library, not its
-reference grammar. It runs the 149 checks in `checks`, serial except the 18
-`np=2` checks, then the 53 comparisons in `comparisons`:
+reference grammar. It runs the 151 checks in `checks`, serial except the 18
+`np=2` and 2 `np=3` checks, then the 55 comparisons in `comparisons`:
 
-- 67 `pass` checks: every log must end cleanly with no FOAM FATAL error, and
-  the written files must match `regression/manifests/<name>` (67 manifests).
-  10 of them also run a script from `post/` (`restartLatestTime` 7 times,
+- 69 `pass` checks: every log must end cleanly with no FOAM FATAL error, and
+  the written files must match `regression/manifests/<name>` (69 manifests).
+  11 of them also run a script from `post/` (`restartLatestTime` 8 times,
   `recomputePseudoECG`, `eikonalECGGradientCheck`,
   `bathBidomainInterfaceMetrics`).
 - 82 `fail:<text>` checks: the run or its preparation must stop with a FOAM
   FATAL error that mentions `<text>`.
-- 53 comparisons: 17 `same` (identical file), 15 `differ` (the option has an
-  effect) and 21 `close:<rtol>:<atol>` (parallel against serial, and the
+- 55 comparisons: 17 `same` (identical file), 15 `differ` (the option has an
+  effect) and 23 `close:<rtol>:<atol>` (parallel against serial, and the
   recomputed against the solver's pseudo-ECG, with
-  `applications/scripts/cardiacCompareCases`; 20 at rtol 1e-6, atol 1e-12,
+  `applications/scripts/cardiacCompareCases`; 22 at rtol 1e-6, atol 1e-12,
   one at rtol 1e-7, atol 1e-15). A comparison is skipped unless both of its
   checks ran.
 
@@ -73,8 +73,8 @@ base case:
   cover unknown selector values, invalid combinations such as `torsoECG`
   without a torso, and misspelt or unknown keywords and values, whose error
   must name the closest valid one (`did you mean ...`).
-- `np=2` checks run a variant on two processors (simple decomposition) and
-  reconstruct it.
+- `np=N` checks run a variant on N processors (simple decomposition in x)
+  and reconstruct it.
 - `post=<script>` checks also run a post-processing utility on the result,
   from `post/<script>`, e.g. `recomputePseudoECG`, or restart the run from
   its latest time to twice its end time (`restartLatestTime`).
@@ -142,12 +142,14 @@ level, so they are compared within a tolerance.
 - `monodomainIonicModels` runs the ionic model of `monodomainExplicit` in two
   `ionicModels` blocks, on the cellZones `left` and `right` of its own
   `system/topoSetDict`, and writes the restart states
-  `BuenoOrovioState.left` and `BuenoOrovioState.right`; its results are
+  `BuenoOrovioState.left` and `BuenoOrovioState.right` with their cell lists
+  `ionicModelCells.left` and `ionicModelCells.right`; its results are
   identical to those of `monodomainExplicit`. `monodomainIonicModelsPrePacing`
   adds a `constant/prePacingProperties`, which `ionicModels` refuses.
-  `ionicModels` has no `np=2` check: after every parallel run the checks
-  gather the restart states with `redistributeRestartState`, which stops on
-  the states of `ionicModels` blocks.
+  `monodomainIonicModelsParallel` and `monodomainIonicModelsRestartParallel`
+  run it on 3 processors, the middle one holding cells of both blocks; the
+  block states and cell lists that `redistributeRestartState` gathers match
+  the serial run's.
 - `base/slab/constant/purkinjeGraph`: root 0 at (1, 5) mm branches at node 1
   (3, 5) mm to the junctions 2 (5, 3) mm and 3 (5, 7) mm, subdivided into
   ~0.5 mm segments so `monodomain1DSolver` has a cable to integrate. The

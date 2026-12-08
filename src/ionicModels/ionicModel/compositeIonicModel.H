@@ -90,6 +90,9 @@ class compositeIonicModel
             scalarField& full
         ) const;
 
+        //- Fatal if block k's cell list differs from its integration points
+        void checkBlockCells(const fvMesh& mesh, const label k) const;
+
         //- No copy construct
         compositeIonicModel(const compositeIonicModel&) = delete;
 
