@@ -16,13 +16,18 @@ physicsModel::New()             physicsProperties: type electroModel
 
 The eikonal spatial entry uses `eikonalMyocardiumDomain` rather than the
 `myocardiumSolver` kernel table. `singleCellSolver` registers directly in the
-parent `electroModel` table and bypasses this spatial assembly. For spatial
-entries, `<name>Coeffs` is the builder's configuration root of the heart;
-its optional public blocks include `conductionNetworkDomains` and
-`domainCouplings`. The top level of `electroProperties` holds the region
-outside the heart and the ECG: `torso`, `torsoCoupling` (`bath` or
-`leadField`) and `ecgDomains`. Domain-specific selectors include
-`conductionSystemSolver` and `ecgSolver`.
+parent `electroModel` table and bypasses this spatial assembly.
+
+`electroDictionaries` reads the case input, one file per domain or model in
+the `constant` directory of the electro mesh: the root `electroProperties`
+(`myocardiumSolver`, `torsoCoupling none | bath | leadField`, the switches
+`conductionSystem` and `ecg`, or `activeTension` for `singleCellSolver`),
+`myocardiumProperties`, `ionicProperties` (not for `eikonalSolver`), and,
+as the root declares them, `conductionSystemProperties`, `torsoProperties`,
+`ecgProperties` and the single-cell `activeTensionProperties`. The builder
+hands each domain its dictionary. Domain-specific selectors include
+`conductionSystemDomain`, `conductionSystemSolver`, `electroDomainCoupler`
+and `ecgSolver`.
 
 This complete electrophysiology path is built in both full solids4foam and
 lightweight modes. The build-mode boundary is outside this library:
@@ -91,7 +96,7 @@ The framework backbone. Owns orchestration only; domain-family selection is dele
 |---|---|
 | `electroModel.H/C` | OpenFOAM `physicsModel` subclass. Solver-level entry point. Owns the `electrophysicsSystem`, drives the time loop via `evolve()`, and delegates all stepping to the system. |
 | `system/electrophysicsSystem.H/C` | Holds the assembled domain hierarchy: typed `myocardium_`, `conductionDomains_`, `ecgDomains_`, and coupling model lists. Implements the ordered advance → couple → write sequence. |
-| `system/electrophysicsSystemBuilder.H/C` | Builds the full system from `electroProperties`. Instantiates the myocardium domain through `myocardiumDomainInterface::New(...)`, then assembles conduction and ECG-stage domains. |
+| `system/electrophysicsSystemBuilder.H/C` | Builds the full system from the electro dictionaries (`electroDictionaries`). Instantiates the myocardium domain through `myocardiumDomainInterface::New(...)`, then assembles conduction and ECG-stage domains. |
 | `electrophysiologyModel/` | Top-level myocardium-centered orchestration wrapper registered under `monodomainSolver`, `bidomainSolver`, and `eikonalSolver`. Assembles the domains through the builder; the reaction-diffusion myocardium domain, not this class, owns the ionic model and verification model and reads/writes the ionic restart state (the eikonal domain has no ionic model). |
 | `advanceSchemes/electrophysicsAdvanceScheme.H/C` | Abstract time-advance strategy. Defines when the ionic solve and the diffusion solve are called relative to each other. |
 | `advanceSchemes/staggered/` | Staggered (operator-split) time advance: single-pass weak coupling. |
@@ -216,7 +221,7 @@ domain. Implements `electroStateDomain`.
 - Writes `phiE`, `sigmaTotal`, and `VmGlobal` through the normal electro-model
   output path at OpenFOAM output times.
 
-**`ecgSolver`** — abstract ECG solver base. Registered implementations selected by the `ecgSolver` key in `electroProperties`.
+**`ecgSolver`** — abstract ECG solver base. Registered implementations selected by the `ecgSolver` key of an `ecgProperties` entry.
 
 ### `conductionSystemDomain/`
 
@@ -228,7 +233,7 @@ The Purkinje/His-bundle network. Advances activation on a graph or 1D cable, the
 
 - Owns: `autoPtr<conductionSystemSolver>`, `conductionGraph`, ionic model state, PVJ metadata
 
-- `conductionSystemSolver` — abstract 1D solver; registered implementations selected under `purkinjeGraphModelCoeffs`
+- `conductionSystemSolver` — abstract 1D solver; registered implementations selected by `conductionSystemSolver` in the network entry of `conductionSystemProperties`, independently of the myocardium solver
 
 ---
 
@@ -278,7 +283,7 @@ The classes these models are built from:
 |---|---|---|---|
 | `infiniteMediumLeadField` | `infiniteMediumLeadField/` | `pseudoECG`, `eikonalECG` | The lead field of an infinite homogeneous medium and its `1/(4 pi sigmaExtracellular)` scaling |
 | `leadFieldECG` | `leadFieldECG/` | `torsoECG` (`torsoCoupling leadField`) | Loads the lead fields of `buildLeadFields`, checks their signature and evaluates the channels from the heart source of `Vm` |
-| `leadFieldConductor` | `leadFieldECG/` | `leadFieldECG`, `buildLeadFields`, the lead-field verifiers | The `passiveConductor` of an ECG domain: the heart sub-mesh, Gi and Ge (those of a running bidomain heart), the torso block, the electrodes of the ECG domain and the signature |
+| `leadFieldConductor` | `leadFieldECG/` | `leadFieldECG`, `buildLeadFields`, the lead-field verifiers | The `passiveConductor` of an ECG domain: the heart sub-mesh, Gi and Ge (those of a running bidomain heart), `torsoProperties`, the electrodes of the ECG domain and the signature |
 | `leadFieldAdjoint` | `leadFieldECG/` | `buildLeadFields` | The transpose of the explicit part of the conductor's operator (`probedOperator`) and the self-checks of the build |
 
 `tissueTemplates.H`, beside `eikonalECG`, holds the compiled endo/mid/epi
@@ -357,32 +362,36 @@ myocardium Vm matrix diagonal.
 
 ---
 
-## Runtime selection configuration (`electroProperties`)
+## Runtime selection configuration
 
 ```cpp
-myocardiumSolver  monodomainSolver;
+// constant/electroProperties
+myocardiumSolver    monodomainSolver;
+torsoCoupling       none;
+conductionSystem    yes;
+ecg                 no;
 
-monodomainSolverCoeffs
+// constant/ionicProperties
+ionicModel  BuenoOrovio;
+// ...
+
+// constant/conductionSystemProperties
+purkinjeNetwork
 {
-    ionicModel  BuenoOrovio;
+    conductionSystemDomain  purkinjeGraphModel;
+    conductionSystemSolver  monodomain1DSolver;  // default; or: eikonalSolver1D | restitutionEikonalSolver1D
     // ...
-
-    conductionNetworkDomains
+    ionic
     {
-        purkinjeNetwork
-        {
-            conductionSystemDomain  purkinjeGraphModel;
-            // ...
-            purkinjeGraphModelCoeffs
-            {
-                conductionSystemSolver  monodomain1DSolver;  // default; or: eikonalSolver1D | restitutionEikonalSolver1D
-                ionicModel  BuenoOrovio;
-                // ...
-            }
-        }
+        ionicModel  BuenoOrovio;
+        // ...
+    }
+    coupling
+    {
+        electroDomainCoupler  reactionDiffusionPvjCoupler;
+        // ...
     }
 }
-
 ```
 
 ---

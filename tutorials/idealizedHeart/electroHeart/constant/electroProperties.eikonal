@@ -15,104 +15,11 @@ FoamFile
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
-myocardiumSolver eikonalSolver;
+// Variant eikonal
 
-eikonalSolverCoeffs
-{
-    sealedHeartBoundary true;
-    conductivitySource field;
-    chi         [ 0 -1 0 0 0 0 0 ] 140000;
-    cm          [ -1 -4 4 0 0 2 0 ] 0.01;
-    c0          [ 0 0 -0.5 0 0 0 0 ] 29.7;
-
-    eikonalAdvectionDiffusionApproach true;
-    useGraphPrePopulation true;
-    electrophysicsAdvanceScheme staggeredElectrophysicsAdvanceScheme;
-
-    // No seed box: the Purkinje junctions seed the myocardium
-
-    ionicHeterogeneity
-    {
-        mode              namedRegions;
-        field             t;
-        transitionMode    blend;
-        transitionWidth   0.1;
-        smoothing         smoothstep;
-        regions
-        {
-            endocardialCells { range (0 0.3); }
-            mCells           { range (0.3 0.7); }
-            epicardialCells  { range (0.7 1); }
-        }
-    }
-
-    conductionNetworkDomains
-    {
-        purkinjeNetwork
-        {
-            conductionSystemDomain purkinjeGraphModel;
-
-            purkinjeGraphModelCoeffs
-            {
-                conductionSystemSolver eikonalSolver1D;
-                graphFile              purkinjeGraph;
-
-                purkinjeCV  [ 0 1 -1 0 0 0 0 ] 3.33;
-                chi         14000;
-                cm          0.01;
-
-                rootStimulus
-                {
-                    node      0;
-                    startTime 0.0;
-                }
-
-                outputVariables
-                {
-                    export (activationTime);
-                    debug  ();
-                }
-            }
-        }
-    }
-
-    domainCouplings
-    {
-        purkinjeToMyocardium
-        {
-            electroDomainCoupler    eikonalPvjCoupler;
-            seedProfile             front;
-            conductionNetworkDomain purkinjeNetwork;
-            pvjRadius               1.65e-3;
-            couplingMode            unidirectional;
-        }
-    }
-}
-
-ecgDomains
-{
-    ECG
-    {
-        ecgSolver eikonalECG;
-        sigmaExtracellular 0.2;
-
-        sampling
-        {
-            start  0;
-            end    0.04;
-            deltaT 1e-4;
-        }
-
-        electrodePositions
-        {
-            V1 (0.010407  0.056280  -0.050468);
-            V2 (0.030086  0.016628  -0.061925);
-            V3 (0.052524 -0.019359  -0.050439);
-            V4 (0.070768 -0.037057  -0.026220);
-            V5 (0.073474 -0.043547  -0.003609);
-            V6 (0.068323 -0.043011   0.018866);
-        }
-    }
-}
+myocardiumSolver    eikonalSolver;
+torsoCoupling       none;
+conductionSystem    yes;    // constant/conductionSystemProperties
+ecg                 yes;    // constant/ecgProperties
 
 // ************************************************************************* //

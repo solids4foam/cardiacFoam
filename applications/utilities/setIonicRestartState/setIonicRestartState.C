@@ -36,7 +36,7 @@ Author
 #include "Time.H"
 #include "fvMesh.H"
 #include "volFields.H"
-#include "IOdictionary.H"
+#include "electroDictionaries.H"
 #include "IFstream.H"
 #include "OSspecific.H"
 #include "ionicHeterogeneity.H"
@@ -48,14 +48,6 @@ using namespace Foam;
 
 namespace
 {
-
-//- Myocardium coefficients: <myocardiumSolver>Coeffs
-const dictionary& myocardiumCoeffs(const dictionary& electroDict)
-{
-    const word solverName(electroDict.get<word>("myocardiumSolver"));
-    return electroDict.subDict(solverName + "Coeffs");
-}
-
 
 //- Expand a path and resolve it against the case root
 fileName casePath(fileName name, const Time& runTime)
@@ -94,25 +86,14 @@ int main(int argc, char *argv[])
     #include "createTime.H"
     #include "createNamedMesh.H"
 
-    // Region definition: the case's own ionicHeterogeneity block
+    // Region definition: the ionicHeterogeneity block of ionicProperties
 
-    const IOdictionary electroDict
-    (
-        IOobject
-        (
-            "electroProperties",
-            runTime.constant(),
-            mesh,
-            IOobject::MUST_READ,
-            IOobject::NO_WRITE,
-            false
-        )
-    );
+    const electroDictionaries dictionaries(runTime, mesh.name());
 
-    const dictionary& coeffs = myocardiumCoeffs(electroDict);
+    const dictionary& coeffs = dictionaries.ionic();
     const word model(coeffs.get<word>("ionicModel"));
 
-    if (coeffs.found("cellZone"))
+    if (dictionaries.myocardium().found("cellZone"))
     {
         FatalErrorInFunction
             << "Myocardium cellZone subsets are not supported: the state"

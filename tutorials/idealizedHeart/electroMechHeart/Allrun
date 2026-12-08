@@ -51,8 +51,25 @@ done
 # monodomain (default): monodomainSolver tissue, Cai from its ionic model.
 # eikonal: eikonalSolver tissue, Cai from single-cell templates at
 #   t - activationTime; the activation is solved once in the first step.
-ln -sf "electroProperties.$variant" constant/electro/electroProperties
-ln -sf "electroMechanicalProperties.$variant" constant/electroMechanicalProperties
+# Remove every dictionary link of a previous run, never a regular file: the
+# electro dictionaries in constant/electro, and electroMechanicalProperties
+# and activeTensionProperties in constant
+for f in electroProperties myocardiumProperties ionicProperties \
+         conductionSystemProperties torsoProperties ecgProperties
+do
+    [ -L "constant/electro/$f" ] && rm "constant/electro/$f"
+done
+for f in electroMechanicalProperties activeTensionProperties
+do
+    [ -L "constant/$f" ] && rm "constant/$f"
+done
+
+# Link the variant's dictionaries; eikonal has no cell model.
+# constant/activeTensionProperties is a plain file shared by both variants.
+ln -s "electroProperties.$variant"    constant/electro/electroProperties
+ln -s "myocardiumProperties.$variant" constant/electro/myocardiumProperties
+[ "$variant" = eikonal ] || ln -s "ionicProperties.$variant" constant/electro/ionicProperties
+ln -s "electroMechanicalProperties.$variant" constant/electroMechanicalProperties
 echo "Active solver variant: $variant"
 
 requireFullElectroMechanicalBuild

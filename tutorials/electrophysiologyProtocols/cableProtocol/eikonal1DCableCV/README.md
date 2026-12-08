@@ -34,6 +34,7 @@ tutorials/electrophysiologyProtocols/cableProtocol/eikonal1DCableCV/
 │   └── activationTime
 ├── constant/
 │   ├── electroProperties
+│   ├── myocardiumProperties
 │   └── physicsProperties
 ├── system/
 │   ├── blockMeshDict
@@ -116,16 +117,14 @@ The calibration workflow is:
 
 1. run the cable
 2. measure CV
-3. adjust `conductivity` (or `c0`) in `constant/electroProperties`
+3. adjust `conductivity` (or `c0`) in `constant/myocardiumProperties`
 4. rerun until the central-cable CV matches the target physiology
 
-The primary CV tuning parameter in this case is:
+The primary CV tuning parameter in this case is, in
+`constant/myocardiumProperties`:
 
 ```cpp
-eikonalSolverCoeffs
-{
-    conductivity  ...
-}
+conductivity  ...
 ```
 
 Increasing `conductivity` increases CV; decreasing it lowers CV.

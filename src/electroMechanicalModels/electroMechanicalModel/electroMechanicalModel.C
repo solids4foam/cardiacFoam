@@ -19,6 +19,8 @@ License
 
 #include "electroMechanicalModel.H"
 #include "addToRunTimeSelectionTable.H"
+#include "activeTensionKeys.H"
+#include "dictionaryKeyCheck.H"
 
 // * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
 
@@ -62,6 +64,7 @@ namespace Foam
 Foam::electroMechanicalModel::electroMechanicalModel
 (
     const word& type,
+    const wordList& modelKeys,
     Time& runTime,
     const word& region
 )
@@ -78,18 +81,43 @@ Foam::electroMechanicalModel::electroMechanicalModel
             IOobject::NO_WRITE
         )
     ),
-    electroMechanicalProperties_(subDict(type + "Coeffs")),
+    activeTensionProperties_
+    (
+        IOobject
+        (
+            "activeTensionProperties",
+            runTime.constant(),
+            runTime,
+            IOobject::MUST_READ,
+            IOobject::NO_WRITE,
+            false
+        )
+    ),
     electro_(),
     solid_()
 {
+    // The selector, the regions and the keys of the model, flat
+    wordRes allowed
+    ({
+        wordRe("FoamFile"), wordRe("electroMechanicalModel"),
+        wordRe("electroRegion"), wordRe("solidRegion")
+    });
+    for (const word& key : modelKeys)
+    {
+        allowed.append(wordRe(key));
+    }
+    dictionaryKeyCheck::checkKeys(*this, allowed);
+
+    activeTensionKeys::check(activeTensionProperties_);
+
     const word electroRegion
     (
-        resolvedRegion(runTime, electroMechanicalProperties_, "electro", "electro")
+        resolvedRegion(runTime, *this, "electro", "electro")
     );
 
     const word solidRegion
     (
-        resolvedRegion(runTime, electroMechanicalProperties_, "solid", "solid")
+        resolvedRegion(runTime, *this, "solid", "solid")
     );
 
     Info<< "Electro-mechanical model: electro region = " << electroRegion
@@ -191,6 +219,11 @@ void Foam::electroMechanicalModel::end()
 {
     this->regIOobject::rename(this->IOobject::name() + ".withDefaultValues");
     this->regIOobject::write();
+    activeTensionProperties_.rename
+    (
+        activeTensionProperties_.IOobject::name() + ".withDefaultValues"
+    );
+    activeTensionProperties_.regIOobject::write();
     electro().end();
     solid().end();
 }

@@ -26,13 +26,16 @@ Author
 {
     const word& myoSolver = this->myocardiumSolverType();
     {
-        const dictionary& coeffs = this->electroProperties();
+        const electroDictionaries& dicts = this->dictionaries();
+        const dictionary& myocardium = dicts.myocardium();
+        const dictionary& cellModel =
+            dicts.ionicPtr() ? *dicts.ionicPtr() : myocardium;
 
-        const word advanceScheme(coeffs.lookupOrDefault<word>("electrophysicsAdvanceScheme", "staggeredElectrophysicsAdvanceScheme"));
+        const word advanceScheme(myocardium.lookupOrDefault<word>("electrophysicsAdvanceScheme", "staggeredElectrophysicsAdvanceScheme"));
 
         const label meshDim = this->mesh().nGeometricD();
         string dimStr = Foam::name(meshDim) + "D";
-        if (coeffs.found("conductionNetworkDomains"))
+        if (dicts.conductionSystemPtr())
         {
             dimStr += "-1D";
         }
@@ -55,7 +58,7 @@ Author
         // 1. Myocardium
         Info<< "  myocardium          : " << myoSolver << nl;
 
-        if (const dictionary* blocksPtr = coeffs.findDict("ionicModels"))
+        if (const dictionary* blocksPtr = cellModel.findDict("ionicModels"))
         {
             for (const entry& e : *blocksPtr)
             {
@@ -70,98 +73,88 @@ Author
         else
         {
             Info<< "    Ionic Model       : "
-                << coeffs.lookupOrDefault<word>("ionicModel", "none") << nl;
+                << cellModel.lookupOrDefault<word>("ionicModel", "none") << nl;
         }
 
-        if (coeffs.found("ionicHeterogeneity"))
+        if (cellModel.found("ionicHeterogeneity"))
         {
-            const dictionary& het = coeffs.subDict("ionicHeterogeneity");
+            const dictionary& het = cellModel.subDict("ionicHeterogeneity");
             const word mode = het.lookupOrDefault<word>("mode", "none");
             Info<< "    Heterogeneity     : " << mode << nl;
         }
         else
         {
-            const word tissue = coeffs.lookupOrDefault<word>("tissue", "none");
+            const word tissue = cellModel.lookupOrDefault<word>("tissue", "none");
             if (tissue != "none")
             {
                 Info<< "    Tissue Region     : " << tissue << nl;
             }
         }
 
-        // 2. Conduction / Purkinje
-        if (coeffs.found("conductionNetworkDomains"))
+        // 2. Conduction networks
+        if (const dictionary* networksPtr = dicts.conductionSystemPtr())
         {
-            const dictionary& condDicts = coeffs.subDict("conductionNetworkDomains");
-            forAllConstIters(condDicts, iter)
+            for (const entry& e : *networksPtr)
             {
-                if (iter().isDict())
+                if (!e.isDict())
                 {
-                    const word condName = iter().keyword();
-                    const dictionary& condDict = iter().dict();
-                    const word condSolverWrapper = condDict.lookupOrDefault<word>("conductionSystemDomain", "none");
+                    continue;
+                }
 
-                    if (condSolverWrapper != "none" && condDict.found(condSolverWrapper + "Coeffs"))
+                const word condName = e.keyword();
+                const dictionary& condDict = e.dict();
+                const word innerSolver = condDict.lookupOrDefault<word>("conductionSystemSolver", "monodomain1DSolver");
+                const dictionary& condIonic = condDict.subOrEmptyDict("ionic");
+                const word cIonic = condIonic.lookupOrDefault<word>("ionicModel", "none");
+
+                string padCond("  " + condName);
+                while(padCond.size() < 22) padCond += " ";
+
+                Info<< nl << padCond.c_str() << ": " << innerSolver << nl;
+                if (cIonic != "none")
+                {
+                    Info<< "    Ionic Model       : " << cIonic << nl;
+                }
+
+                if (condIonic.found("ionicHeterogeneity"))
+                {
+                    const dictionary& het = condIonic.subDict("ionicHeterogeneity");
+                    const word mode = het.lookupOrDefault<word>("mode", "none");
+                    Info<< "    Heterogeneity     : " << mode << nl;
+                }
+                else
+                {
+                    const word cTissue = condIonic.lookupOrDefault<word>("tissue", "none");
+                    if (cTissue != "none")
                     {
-                        const dictionary& condCoeffs = condDict.subDict(condSolverWrapper + "Coeffs");
-                        const word innerSolver = condCoeffs.lookupOrDefault<word>("conductionSystemSolver", condSolverWrapper);
-                        const word cIonic = condCoeffs.lookupOrDefault<word>("ionicModel", "none");
-
-                        string padCond("  " + condName);
-                        while(padCond.size() < 22) padCond += " ";
-
-                        Info<< nl << padCond.c_str() << ": " << innerSolver << nl;
-                        if (cIonic != "none")
-                        {
-                            Info<< "    Ionic Model       : " << cIonic << nl;
-                        }
-
-                        if (condCoeffs.found("ionicHeterogeneity"))
-                        {
-                            const dictionary& het = condCoeffs.subDict("ionicHeterogeneity");
-                            const word mode = het.lookupOrDefault<word>("mode", "none");
-                            Info<< "    Heterogeneity     : " << mode << nl;
-                        }
-                        else
-                        {
-                            const word cTissue = condCoeffs.lookupOrDefault<word>("tissue", "none");
-                            if (cTissue != "none")
-                            {
-                                Info<< "    Tissue Region     : " << cTissue << nl;
-                            }
-                        }
-                    }
-                    else
-                    {
-                        string padCond("  " + condName);
-                        while(padCond.size() < 22) padCond += " ";
-                        Info<< nl << padCond.c_str() << ": " << condSolverWrapper << nl;
+                        Info<< "    Tissue Region     : " << cTissue << nl;
                     }
                 }
             }
         }
 
         // 3. Torso
-        if (this->found("torsoCoupling"))
+        if (dicts.torsoCoupling() != torsoCoupling::type::none)
         {
             Info<< nl << "  torso               : "
-                << this->get<word>("torsoCoupling") << " coupling" << nl;
+                << torsoCoupling::name(dicts.torsoCoupling())
+                << " coupling" << nl;
         }
 
         // 4. ECG Domains
-        if (this->found("ecgDomains"))
+        if (const dictionary* ecgPtr = dicts.ecgPtr())
         {
-            const dictionary& ecgDicts = this->subDict("ecgDomains");
-            forAllConstIters(ecgDicts, iter)
+            for (const entry& e : *ecgPtr)
             {
                 if
                 (
-                    iter().isDict()
-                 && iter().keyword() != "electrodePositions"
-                 && !iter().keyword().starts_with('_')
+                    e.isDict()
+                 && e.keyword() != "electrodePositions"
+                 && !e.keyword().starts_with('_')
                 )
                 {
-                    const word ecgName = iter().keyword();
-                    const dictionary& ecgDict = iter().dict();
+                    const word ecgName = e.keyword();
+                    const dictionary& ecgDict = e.dict();
                     const word ecgSolver(ecgDict.get<word>("ecgSolver"));
 
                     string padEcg("  " + ecgName);

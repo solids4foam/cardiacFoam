@@ -55,29 +55,30 @@ tensor rotationAboutDiagonal(const scalar angle)
 }
 
 
-//- The eikonalPvjCoupler block of domainCouplings, or nullptr when there is none
-const dictionary* seedingCoupler(const dictionary& coeffs)
+//- The coupling of the conduction network whose electroDomainCoupler is
+//  eikonalPvjCoupler, or nullptr when there is none
+const dictionary* seedingCoupler(const dictionary& conductionSystem)
 {
     const dictionary* coupler = nullptr;
-    if (const dictionary* couplings = coeffs.findDict("domainCouplings"))
+    for (const entry& e : conductionSystem)
     {
-        for (const entry& e : *couplings)
+        const dictionary* couplingPtr =
+            e.isDict() ? e.dict().findDict("coupling") : nullptr;
+
+        if
+        (
+            couplingPtr
+         && couplingPtr->lookupOrDefault<word>("electroDomainCoupler", word::null)
+         == eikonalPvjCoupler::typeName
+        )
         {
-            if
-            (
-                e.isDict()
-             && e.dict().lookupOrDefault<word>("electroDomainCoupler", word::null)
-             == eikonalPvjCoupler::typeName
-            )
+            if (coupler)
             {
-                if (coupler)
-                {
-                    FatalIOErrorInFunction(*couplings)
-                        << "The radial verifier takes one eikonalPvjCoupler."
-                        << exit(FatalIOError);
-                }
-                coupler = &e.dict();
+                FatalIOErrorInFunction(conductionSystem)
+                    << "The radial verifier takes one eikonalPvjCoupler."
+                    << exit(FatalIOError);
             }
+            coupler = couplingPtr;
         }
     }
     return coupler;
@@ -86,10 +87,16 @@ const dictionary* seedingCoupler(const dictionary& coeffs)
 
 //- The seed profile of the ball: the coupler's when one seeds the ball,
 //  otherwise the verifier's own, flat or exact, with which it holds the ball
-word readSeedProfile(const dictionary& coeffs, const scalar R, const vector& axes)
+word readSeedProfile
+(
+    const dictionary& myocardiumDict,
+    const dictionary& conductionSystem,
+    const scalar R,
+    const vector& axes
+)
 {
-    const dictionary& verifierDict = coeffs.subDict("verificationModel");
-    const dictionary* coupler = seedingCoupler(coeffs);
+    const dictionary& verifierDict = myocardiumDict.subDict("verificationModel");
+    const dictionary* coupler = seedingCoupler(conductionSystem);
     if (!coupler)
     {
         const word profile(verifierDict.get<word>("seedProfile"));
@@ -151,7 +158,8 @@ void manufacturedRadialEikonalVerifier::selfTest()
 
 manufacturedRadialEikonalVerifier::manufacturedRadialEikonalVerifier
 (
-    const dictionary& electroProperties,
+    const dictionary& myocardiumDict,
+    const dictionary& conductionSystem,
     const fvMesh& mesh,
     const volTensorField& conductivity,
     const dimensionedScalar& chi,
@@ -160,17 +168,17 @@ manufacturedRadialEikonalVerifier::manufacturedRadialEikonalVerifier
     const Switch& eikonalAdvectionDiffusionApproach
 )
 :
-    eikonalVerificationModel(electroProperties),
+    eikonalVerificationModel(myocardiumDict),
     mesh_(mesh),
     conductivity_(conductivity),
-    L_(electroProperties.subDict("verificationModel").get<scalar>("wallThickness")),
-    a_(electroProperties.subDict("verificationModel").get<scalar>("ballRatio")),
-    terminalTime_(electroProperties.subDict("verificationModel").get<scalar>("terminalTime")),
-    sigma_(electroProperties.subDict("verificationModel").get<scalar>("sigma")),
-    axes_(electroProperties.subDict("verificationModel").get<vector>("axes")),
-    Q_(rotationAboutDiagonal(electroProperties.subDict("verificationModel").get<scalar>("angle"))),
-    seededByCoupler_(seedingCoupler(electroProperties) != nullptr),
-    seedProfile_(readSeedProfile(electroProperties, a_*L_, axes_)),
+    L_(myocardiumDict.subDict("verificationModel").get<scalar>("wallThickness")),
+    a_(myocardiumDict.subDict("verificationModel").get<scalar>("ballRatio")),
+    terminalTime_(myocardiumDict.subDict("verificationModel").get<scalar>("terminalTime")),
+    sigma_(myocardiumDict.subDict("verificationModel").get<scalar>("sigma")),
+    axes_(myocardiumDict.subDict("verificationModel").get<vector>("axes")),
+    Q_(rotationAboutDiagonal(myocardiumDict.subDict("verificationModel").get<scalar>("angle"))),
+    seededByCoupler_(seedingCoupler(conductionSystem) != nullptr),
+    seedProfile_(readSeedProfile(myocardiumDict, conductionSystem, a_*L_, axes_)),
     chiCm_(chi.value()*Cm.value()),
     V_(c0.value()*Foam::sqrt(sigma_/chiCm_)),
     Pe_(c0.value()*L_/Foam::sqrt(sigma_/chiCm_)),
@@ -181,7 +189,7 @@ manufacturedRadialEikonalVerifier::manufacturedRadialEikonalVerifier
 
     if (!eikonalAdvectionDiffusionApproach)
     {
-        FatalIOErrorInFunction(electroProperties)
+        FatalIOErrorInFunction(myocardiumDict)
             << typeName << " needs eikonalAdvectionDiffusionApproach true."
             << exit(FatalIOError);
     }
@@ -191,13 +199,13 @@ manufacturedRadialEikonalVerifier::manufacturedRadialEikonalVerifier
      || axes_.x() <= 0 || axes_.y() <= 0 || axes_.z() <= 0 || Pe_ <= 0
     )
     {
-        FatalIOErrorInFunction(electroProperties.subDict("verificationModel"))
+        FatalIOErrorInFunction(myocardiumDict.subDict("verificationModel"))
             << "wallThickness, ballRatio, sigma, axes and c0 must be positive."
             << exit(FatalIOError);
     }
     if (seedProfile_ == "curvedFront" && 2/Pe_ > a_)
     {
-        FatalIOErrorInFunction(electroProperties.subDict("verificationModel"))
+        FatalIOErrorInFunction(myocardiumDict.subDict("verificationModel"))
             << "seedProfile curvedFront needs ballRatio at least 2/Pe = " << 2/Pe_
             << ": the exact field holds outside the critical radius."
             << exit(FatalIOError);

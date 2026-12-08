@@ -9,7 +9,7 @@
     "mode": "zip",
     "independent": {
       "system/fvSchemes:gradSchemes.default": ["Gauss linear", "leastSquares", "leastSquares", "leastSquares", "Gauss linear", "leastSquares", "leastSquares", "leastSquares", "Gauss linear", "leastSquares", "leastSquares", "leastSquares", "Gauss linear", "leastSquares", "leastSquares", "leastSquares"],
-      "constant/electroProperties:eikonalSolverCoeffs.conductivity": [
+      "constant/myocardiumProperties:conductivity": [
         {
           "value": [0.111453302, 0, 0, 0.12158542, 0, 0.030396355],
           "dimensions": [-1, -3, 3, 0, 0, 2, 0]
@@ -75,7 +75,7 @@
           "dimensions": [-1, -3, 3, 0, 0, 2, 0]
         }
       ],
-      "constant/electroProperties:eikonalSolverCoeffs.eikonalAdvectionDiffusionApproach": [false, false, false, true, false, false, false, true, false, false, false, true, false, false, false, true],
+      "constant/myocardiumProperties:eikonalAdvectionDiffusionApproach": [false, false, false, true, false, false, false, true, false, false, false, true, false, false, false, true],
       "tetNumberCells": [10, 10, 10, 10, 20, 20, 20, 20, 30, 30, 30, 30, 40, 40, 40, 40],
       "caseId": ["GaussLinear_axis_explicit_N10", "leastSquares_axis_explicit_N10", "leastSquares_rotated_explicit_N10", "leastSquares_rotated_advectionDiffusion_N10", "GaussLinear_axis_explicit_N20", "leastSquares_axis_explicit_N20", "leastSquares_rotated_explicit_N20", "leastSquares_rotated_advectionDiffusion_N20", "GaussLinear_axis_explicit_N30", "leastSquares_axis_explicit_N30", "leastSquares_rotated_explicit_N30", "leastSquares_rotated_advectionDiffusion_N30", "GaussLinear_axis_explicit_N40", "leastSquares_axis_explicit_N40", "leastSquares_rotated_explicit_N40", "leastSquares_rotated_advectionDiffusion_N40"]
     }

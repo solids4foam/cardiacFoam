@@ -5,7 +5,7 @@ The couplers that pass data between electrical domains, and the interfaces the d
 ## What's available
 
 - Coupling endpoints (`electroDomainCouplingEndpoints.H`): `tissueCouplingEndpoint`, implemented by the myocardium; and `networkCouplingEndpoint`, implemented by the Purkinje network.
-- `electroDomainCoupler`: the base class for couplers.
+- `electroDomainCoupler`: the base class for couplers. A coupler is selected by `electroDomainCoupler` in the `coupling` sub-dictionary of a network entry of `conductionSystemProperties`, independently of the network's `conductionSystemSolver`; the fields it writes are named after that entry (`lastObservedTissueActivation.<network>`, `vmTemplateOffset.<network>`).
 - The Purkinje–muscle junction (PVJ) family, which links the Purkinje network to the myocardium:
   - `pvjCoupler`, the family's base class, and `pvjMapper`, which finds the tissue cells at each junction and moves sources between the network and the tissue mesh;
   - `eikonalPvjCoupler`, `eikonalMonodomainPvjCoupler` and `reactionDiffusionPvjCoupler`. The last passes a resistive current,

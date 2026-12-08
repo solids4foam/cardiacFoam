@@ -3,7 +3,7 @@
     "entry": "restitutionCurves",
     "cases_root": "tutorials",
     "ionicModel": "TWorld",
-    "constant/electroProperties:singleCellSolverCoeffs.tissue": "epicardialCells"
+    "constant/ionicProperties:tissue": "epicardialCells"
   },
   "sweep": {
     "mode": "zip",

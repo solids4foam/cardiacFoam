@@ -42,16 +42,16 @@ template<class Type>
 Field<Type> toMyocardium
 (
     const fvMesh& mesh,
-    const dictionary& electroProperties,
+    const dictionary& cellModel,
     const Field<Type>& fullValues
 )
 {
-    if (!electroProperties.found("cellZone"))
+    if (!cellModel.found("cellZone"))
     {
         return fullValues;
     }
 
-    const word cellZoneName(electroProperties.lookup("cellZone"));
+    const word cellZoneName(cellModel.lookup("cellZone"));
     const label zoneId = mesh.cellZones().findZoneID(cellZoneName);
 
     if (zoneId < 0)
@@ -72,7 +72,7 @@ Field<Type> toMyocardium
 scalarField readTransmuralDistance
 (
     const fvMesh& mesh,
-    const dictionary& electroProperties,
+    const dictionary& cellModel,
     const dictionary& heterogeneityDict
 )
 {
@@ -150,14 +150,14 @@ scalarField readTransmuralDistance
         fullValues = transmuralField.primitiveField();
     }
 
-    return toMyocardium(mesh, electroProperties, fullValues);
+    return toMyocardium(mesh, cellModel, fullValues);
 }
 
 
 scalarField readNamedScalarField
 (
     const fvMesh& mesh,
-    const dictionary& electroProperties,
+    const dictionary& cellModel,
     const word& fieldName
 )
 {
@@ -174,7 +174,7 @@ scalarField readNamedScalarField
         mesh
     );
 
-    return toMyocardium(mesh, electroProperties, namedField.primitiveField());
+    return toMyocardium(mesh, cellModel, namedField.primitiveField());
 }
 
 
@@ -189,7 +189,7 @@ scalarField pointValues(const scalarField& values, const labelList* points)
 void configureHeterogeneity
 (
     const fvMesh& mesh,
-    const dictionary& electroProperties,
+    const dictionary& cellModel,
     const dictionary& modelDict,
     ionicModel& model,
     const labelList* points
@@ -218,7 +218,7 @@ void configureHeterogeneity
         (
             pointValues
             (
-                readTransmuralDistance(mesh, electroProperties, heterogeneityDict),
+                readTransmuralDistance(mesh, cellModel, heterogeneityDict),
                 points
             ),
             heterogeneityDict
@@ -238,7 +238,7 @@ void configureHeterogeneity
             (
                 pointValues
                 (
-                    readNamedScalarField(mesh, electroProperties, fieldName),
+                    readNamedScalarField(mesh, cellModel, fieldName),
                     points
                 ),
                 axisDict
@@ -252,7 +252,7 @@ void configureHeterogeneity
 labelList readBlockOfCell
 (
     const fvMesh& mesh,
-    const dictionary& electroProperties,
+    const dictionary& cellModel,
     const dictionary& blocksDict,
     const wordList& blockNames
 )
@@ -339,7 +339,7 @@ labelList readBlockOfCell
         }
     }
 
-    const labelList blockOfCell(toMyocardium(mesh, electroProperties, fullBlock));
+    const labelList blockOfCell(toMyocardium(mesh, cellModel, fullBlock));
 
     label nUnassigned = 0;
     for (const label k : blockOfCell)
@@ -366,7 +366,7 @@ labelList readBlockOfCell
 autoPtr<ionicModel> newCompositeIonicModel
 (
     const fvMesh& mesh,
-    const dictionary& electroProperties,
+    const dictionary& cellModel,
     const label nCells,
     const scalar initialDeltaT
 )
@@ -380,15 +380,15 @@ autoPtr<ionicModel> newCompositeIonicModel
         }
     )
     {
-        if (electroProperties.found(key))
+        if (cellModel.found(key))
         {
-            FatalIOErrorInFunction(electroProperties)
+            FatalIOErrorInFunction(cellModel)
                 << "'" << key << "' belongs inside an ionicModels block when "
                 << "ionicModels is set." << exit(FatalIOError);
         }
     }
 
-    const dictionary& blocksDict = electroProperties.subDict("ionicModels");
+    const dictionary& blocksDict = cellModel.subDict("ionicModels");
 
     DynamicList<word> names;
     for (const entry& e : blocksDict)
@@ -408,7 +408,7 @@ autoPtr<ionicModel> newCompositeIonicModel
 
     const labelList blockOfCell
     (
-        readBlockOfCell(mesh, electroProperties, blocksDict, blockNames)
+        readBlockOfCell(mesh, cellModel, blocksDict, blockNames)
     );
 
     if (blockOfCell.size() != nCells)
@@ -424,7 +424,7 @@ autoPtr<ionicModel> newCompositeIonicModel
 
     forAll(blockNames, k)
     {
-        dictionary* memberDictPtr = new dictionary(electroProperties);
+        dictionary* memberDictPtr = new dictionary(cellModel);
         memberDictPtr->remove("ionicModels");
         memberDictPtr->merge(blocksDict.subDict(blockNames[k]));
         memberDictPtr->remove("cellZone");
@@ -438,7 +438,7 @@ autoPtr<ionicModel> newCompositeIonicModel
     compositeIonicModel* compositePtr =
         new compositeIonicModel
         (
-            electroProperties,
+            cellModel,
             blockNames,
             memberDictRefs,
             blockOfCell,
@@ -450,7 +450,7 @@ autoPtr<ionicModel> newCompositeIonicModel
         configureHeterogeneity
         (
             mesh,
-            electroProperties,
+            cellModel,
             memberDicts[k],
             compositePtr->member(k),
             &compositePtr->points(k)
@@ -467,7 +467,9 @@ autoPtr<myocardiumDomainInterface> myocardiumDomainInterface::New
 (
     const fvMesh& mesh,
     const word& solverType,
-    const dictionary& electroProperties,
+    const dictionary& myocardium,
+    const dictionary* cellModelPtr,
+    const dictionary& conductionSystem,
     scalar initialDeltaT,
     const bool externalPhiE
 )
@@ -476,13 +478,24 @@ autoPtr<myocardiumDomainInterface> myocardiumDomainInterface::New
     {
         return autoPtr<myocardiumDomainInterface>
         (
-            new eikonalMyocardiumDomain(mesh, electroProperties)
+            new eikonalMyocardiumDomain(mesh, myocardium, conductionSystem)
         );
     }
 
-    const bool composite = electroProperties.found("ionicModels");
+    if (!cellModelPtr)
+    {
+        FatalErrorInFunction
+            << "myocardiumSolver " << solverType << " integrates a cell "
+            << "model, but no ionicProperties was given."
+            << exit(FatalError);
+    }
+
+    // ionicProperties with the entries of myocardiumProperties
+    const dictionary& cellModel = *cellModelPtr;
+
+    const bool composite = cellModel.found("ionicModels");
     const label nCells =
-        myocardiumDomain::configuredCellCount(mesh, electroProperties);
+        myocardiumDomain::configuredCellCount(mesh, myocardium);
 
     autoPtr<ionicModel> ionicModelPtr;
 
@@ -498,21 +511,21 @@ autoPtr<myocardiumDomainInterface> myocardiumDomainInterface::New
         ionicModelPtr =
             newCompositeIonicModel
             (
-                mesh, electroProperties, nCells, initialDeltaT
+                mesh, cellModel, nCells, initialDeltaT
             );
     }
     else
     {
-        ionicModelPtr = ionicModel::New(electroProperties, nCells, initialDeltaT);
+        ionicModelPtr = ionicModel::New(cellModel, nCells, initialDeltaT);
 
         configureHeterogeneity
         (
-            mesh, electroProperties, electroProperties, ionicModelPtr(), nullptr
+            mesh, cellModel, cellModel, ionicModelPtr(), nullptr
         );
     }
 
     autoPtr<electroVerificationModel> verificationModelPtr =
-        electroVerificationModel::New(electroProperties);
+        electroVerificationModel::New(cellModel);
 
     if (composite && verificationModelPtr)
     {
@@ -527,7 +540,7 @@ autoPtr<myocardiumDomainInterface> myocardiumDomainInterface::New
         (
             mesh,
             solverType,
-            electroProperties,
+            myocardium,
             std::move(ionicModelPtr),
             std::move(verificationModelPtr),
             externalPhiE
@@ -541,14 +554,14 @@ autoPtr<myocardiumDomainInterface> myocardiumDomainInterface::New
         volScalarField& Vm = tissuePtr->VmRef();
 
         scalarField heterogeneityFieldValues;
-        if (electroProperties.found("ionicHeterogeneity"))
+        if (cellModel.found("ionicHeterogeneity"))
         {
             heterogeneityFieldValues =
                 readTransmuralDistance
                 (
                     mesh,
-                    electroProperties,
-                    electroProperties.subDict("ionicHeterogeneity")
+                    cellModel,
+                    cellModel.subDict("ionicHeterogeneity")
                 );
         }
 
@@ -557,9 +570,9 @@ autoPtr<myocardiumDomainInterface> myocardiumDomainInterface::New
             new myocardiumPrePacing
             (
                 Vm.mesh(),
-                electroProperties,
+                cellModel,
                 initialDeltaT,
-                electroProperties.found("ionicHeterogeneity")
+                cellModel.found("ionicHeterogeneity")
               ? &heterogeneityFieldValues
               : nullptr,
                 Vm.size()

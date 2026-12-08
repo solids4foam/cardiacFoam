@@ -24,11 +24,11 @@ integral.
 
 Tier: `regression` (`Alltest-regression`).
 
-`regression/regressionTest.sh` first checks that `constant/electroProperties`
-names the electrodes E1-E5, then runs `./Allrun parallel` with the case
-defaults only (3D hexahedra, anisotropic field, `N = 20`, `T = 0.2`,
-`godunov` and `backward`, six ranks with scotch); none of the other `Allrun`
-options is run. It compares 34 rows: `regression/cube.reference` (19 rows)
+`regression/regressionTest.sh` first checks that
+`constant/ecgProperties.pseudoECG` names the electrodes E1-E5, then runs
+`./Allrun parallel` with the case defaults only (3D hexahedra, anisotropic
+field, `N = 20`, `T = 0.2`, `godunov` and `backward`, six ranks with scotch);
+none of the other `Allrun` options is run. It compares 34 rows: `regression/cube.reference` (19 rows)
 holds the cells per direction, the final time, 12 error norms of `Vm`, `u1`,
 `u2` and the boundary and gradient rows, and the final pseudo-ECG values of
 E1-E5; `regression/cube.ecg.reference` (15 rows) holds the L1, L2 and Linf
@@ -89,18 +89,25 @@ the unscaled sum the reference integrates.
 ./Allclean
 ```
 
-Every option writes a file in `local/`, which the dictionaries include;
-`Allclean` removes `local/` and the mesh. `Allrun` stops with
-`run ./Allclean first` if a mesh log exists.
+The electro dictionaries are `constant/ionicProperties` and the variant files
+`constant/electroProperties.pseudoECG|noECG`,
+`constant/myocardiumProperties.anisotropic|fda` and
+`constant/ecgProperties.pseudoECG`, which `Allrun` links under their plain
+names: `-field` selects the myocardium, `-dim 3` the root with the pseudo-ECG
+and `ecgProperties`, `-dim 1|2` the root without ECG. Default:
+`electroProperties.pseudoECG`, `myocardiumProperties.anisotropic`,
+`ecgProperties.pseudoECG`. Every other option writes a file in `local/`,
+which the dictionaries include; `Allclean` removes the links, `local/` and the
+mesh. `Allrun` stops with `run ./Allclean first` if a mesh log exists.
 
 | option | effect | default |
 |---|---|---|
 | `parallel` | `decomposePar` (6 subdomains, scotch), parallel `cardiacFoam`, `reconstructPar -latestTime` | serial |
 | `-mesh hex\|tet` | blockMesh box or gmsh tetrahedra (3D) | hex |
-| `-dim 1\|2\|3` | dimension of the hex box; the pseudo-ECG runs in 3D only | 3 |
+| `-dim 1\|2\|3` | dimension of the hex box; the pseudo-ECG runs in 3D only (`electroProperties.pseudoECG` or `.noECG`) | 3 |
 | `-N n` | cells per unit length; tet: element size `1/n` | 20 |
 | `-seed n` | gmsh random seed (`-mesh tet`) | 1 |
-| `-field anisotropic\|fda` | manufactured field, conductivity, verifiers | anisotropic |
+| `-field anisotropic\|fda` | manufactured field, conductivity, verifiers (`myocardiumProperties.anisotropic` or `.fda`) | anisotropic |
 | `-gradient leastSquares\|GaussLinear` | cell-gradient reconstruction | leastSquares |
 | `-dt x` | time step | `endTime/ceil(endTime/(0.00892857 (10/N)^2))` |
 | `-endTime x` | end time | 0.2 |
@@ -154,7 +161,8 @@ point is placed by exiting the cube along the ray from the centre
 
 **Electrodes (spherical shell).** Five directions with `|e| = 1.2, 1.4, 1.6,
 1.8, 2.0`. The pseudo-ECG of the shell field is off unless `Allrun -ecg`
-writes `ecg yes;` to `local/ecg`. The reference integrates
+links `electroProperties.pseudoECG` (`ecg yes`) and
+`ecgProperties.pseudoECG`. The reference integrates
 `(G grad F).(x - e)/|x - e|^3` over the shell with a spherical Gauss rule;
 electrodes lie outside the outer sphere `|x| = 1`. `Allrun -electrodes <file>`
 copies the file in (`name (x y z);` lines, `|x| > 1`).

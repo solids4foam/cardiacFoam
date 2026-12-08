@@ -61,7 +61,7 @@ for variant in "${VARIANTS[@]}"; do
 
     if [[ "${variant}" == monodomain ]]; then
         rm -rf postProcessing
-        if runPurkinjeGraph -case . -conductionDomain purkinjeNetwork > log.runPurkinjeGraph 2>&1; then
+        if runPurkinjeGraph -case . -network purkinjeNetwork > log.runPurkinjeGraph 2>&1; then
             regression_compare regression/monodomain.graphUtility.reference || true
         else
             regression_fail "runPurkinjeGraph exited non-zero"

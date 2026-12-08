@@ -35,10 +35,14 @@ pathology parametrisations, not a code path.
 - conduction system: `purkinjeGraphModel` with `monodomain1DSolver`,
   unmodified `graphFile purkinjeGraph` — unlike `../conductionBlock`,
   neither variant here touches the graph
-- ECG: `ecgDomains.ECG.ecgSolver pseudoECG`
+- ECG: `ecgSolver pseudoECG` in the `ECG` entry of `constant/ecgProperties`
 
-`constant/electroProperties` is a symlink, set by `Allrun`, to either
-`electroProperties.ischemia` or `electroProperties.brugada` — the two
+`constant/electroProperties`, `myocardiumProperties`,
+`conductionSystemProperties` and `ecgProperties` are plain files shared by the
+two variants. `constant/ionicProperties` (the myocardium's cell model) is a
+link, set by `Allrun`, to either `ionicProperties.ischemia` or
+`ionicProperties.brugada`; it is listed in the case's `.gitignore`, and
+`Allclean` removes it. There is no default variant. The two
 files are identical except for the `ionicConstantOverrides` block:
 
 - **ischemia**: early ischemic zone (10-15 min) — `K_o` 5.4→8.0 mM
@@ -58,7 +62,7 @@ radius valid on this mesh.
 
 ## Tissue heterogeneity
 
-`monodomainSolverCoeffs.ionicHeterogeneity` (`mode namedRegions;`) classifies
+`ionicHeterogeneity` in `ionicProperties.*` (`mode namedRegions;`) classifies
 cells into `endocardialCells`/`mCells`/`epicardialCells` regions
 (`range (0 0.3)`/`range (0.3 0.7)`/`range (0.7 1)`) from `field t;`,
 `system/setExprFieldsDict`'s
@@ -76,7 +80,7 @@ for either variant here).
 
 ## ECG electrodes
 
-`ecgDomains.ECG.electrodePositions` are placed by angle around the LV long
+`ECG.electrodePositions` (`constant/ecgProperties`) are placed by angle around the LV long
 axis in the LV frame (`L` apex-to-base, `S` LV centre to RV centre, anterior
 `A = L x S`, here `-z`): V1..V6 at 35, 65, 100, 135, 170, 205 deg from `S`
 toward `A`, each at its original apex-base height and 25 mm from the nearest

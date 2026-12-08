@@ -209,8 +209,8 @@ def compute_segment_cv(positions: list[tuple[float, float, float]], activation_t
 
 
 def _read_stimulus_start_time_list(case_dir: Path) -> list[float]:
-    """The case's schedule, read from ``constant/electroProperties``."""
-    path = case_dir / "constant" / "electroProperties"
+    """The case's schedule, read from ``constant/myocardiumProperties``."""
+    path = case_dir / "constant" / "myocardiumProperties"
     text = path.read_text(encoding="ascii")
     match = re.search(r"stimulusStartTimeList\s*\(([^)]*)\)", text)
     if match is None:
@@ -631,7 +631,7 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "--n-s1", type=int, default=None,
-        help="How many of constant/electroProperties's own stimulusStartTimeList entries are S1.",
+        help="How many of constant/myocardiumProperties's own stimulusStartTimeList entries are S1.",
     )
     parser.add_argument(
         "--n-s2", type=int, default=None,

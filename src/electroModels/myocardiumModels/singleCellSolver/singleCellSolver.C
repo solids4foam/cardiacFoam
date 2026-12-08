@@ -55,7 +55,7 @@ singleCellSolver::singleCellSolver
     (
         ionicModel::New
         (
-            ionicProperties(),
+            dictionaries().cellModel(),
             1,
             runTime.deltaTValue(),
             true
@@ -65,7 +65,7 @@ singleCellSolver::singleCellSolver
     (
         electroVerificationModel::New
         (
-            electroProperties()
+            dictionaries().cellModel()
         )
     ),
     activeTensionModelPtr_(),
@@ -112,14 +112,14 @@ singleCellSolver::singleCellSolver
     mkDir(outputDir);
 
     const word outputSuffix =
-        ionicModelIO::constantOverrideOutputSuffix(electroProperties());
+        ionicModelIO::constantOverrideOutputSuffix(dictionaries().ionic());
 
     word outputName =
         ionicModelPtr_->type()
       + "_"
       + ionicModelPtr_->tissueName()
       + "_"
-      + stimulusIO::protocolSuffix(electroProperties());
+      + stimulusIO::protocolSuffix(dictionaries().myocardium());
 
     if (!outputSuffix.empty())
     {
@@ -200,11 +200,11 @@ singleCellSolver::singleCellSolver
     }
     ionicModelPtr_->writeHeader(output);
 
-    if (electroProperties().found("activeTensionModel"))
+    if (const dictionary* activeTensionPtr = dictionaries().activeTensionPtr())
     {
         activeTensionModelPtr_ = activeTensionModel::New
         (
-            electroProperties(),
+            *activeTensionPtr,
             1
         );
         activeTensionModelPtr_->setElectromechanicalSignalProvider(*ionicModelPtr_);
@@ -290,7 +290,13 @@ bool singleCellSolver::evolve()
         );
     }
 
-    if (ionicModelIO::shouldWriteStep(t0, t1, electroProperties(), false))
+    if
+    (
+        ionicModelIO::shouldWriteStep
+        (
+            t0, t1, dictionaries().myocardium(), false
+        )
+    )
     {
         ionicModelPtr_->write(runTime().value(), outputPtr_.ref());
         if (activeTensionModelPtr_)

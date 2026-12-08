@@ -38,6 +38,7 @@ Description
 #include "HashSet.H"
 #include "fvMeshSubset.H"
 #include "passiveConductor.H"
+#include "electroDictionaries.H"
 #include "sealedWallPolicy.H"
 #include "conductivityFieldIO.H"
 #include "bathBidomainVerification/manufacturedFDABathBidomainReference.H"
@@ -241,20 +242,10 @@ int main(int argc, char* argv[])
         mesh
     );
 
-    Info<< "Reading electroProperties" << nl;
+    Info<< "Reading electroProperties and the files it declares" << nl;
 
-    IOdictionary electroProperties
-    (
-        IOobject
-        (
-            "electroProperties",
-            runTime.constant(),
-            mesh,
-            IOobject::MUST_READ,
-            IOobject::NO_WRITE
-        )
-    );
-    const dictionary& coeffs = electroProperties.subDict("bidomainSolverCoeffs");
+    const electroDictionaries dictionaries(runTime);
+    const dictionary& coeffs = dictionaries.myocardium();
     const dictionary& verification = coeffs.subDict("verificationModel");
     const scalar k = verification.get<scalar>("k");
     const scalar alpha = verification.get<scalar>("alpha");

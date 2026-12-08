@@ -96,27 +96,56 @@ isSelected()
     return 1
 }
 
-# Apply "path=value" (set) and "path!" (remove) edits to electroProperties,
-# after the case preparation, so that a preparation step such as
-# buildLeadFields sees the variant's own dictionary. The run options "np=N",
-# "post=<script>", "skip=<version>" and "needs=solids4foam" are handled by
-# runCheck and skipped here.
+# Apply the edits to the dictionaries in constant/ after the case
+# preparation, so that a preparation step such as buildLeadFields sees the
+# variant's own dictionaries: "<file>:<path>=<value>" sets an entry of
+# constant/<file>, "<file>:<path>!" removes it and "<file>!" removes
+# constant/<file>. The run options "np=N", "post=<script>", "skip=<version>"
+# and "needs=solids4foam" are handled by runCheck and skipped here. An edit
+# that names a file that does not exist, or that foamDictionary cannot
+# apply, returns 1.
 applyEdits()
 {
-    local edit
+    local edit file entry value
     for edit in "$@"; do
         if [[ "${edit}" == np=* || "${edit}" == post=* \
             || "${edit}" == skip=* || "${edit}" == needs=* ]]; then
             continue
+        fi
+
+        if [[ "${edit}" == *:* ]]; then
+            file="${edit%%:*}"
+            entry="${edit#*:}"
         elif [[ "${edit}" == *'!' ]]; then
-            foamDictionary -precision 17 constant/electroProperties \
-                -entry "${edit%!}" -remove > /dev/null
+            file="${edit%!}"
+            entry=""
         else
+            echo "edit ${edit}: not <file>:<path>=<value>, <file>:<path>!" \
+                "or <file>!" >&2
+            return 1
+        fi
+
+        if [[ -z "${file}" || ! -f "constant/${file}" ]]; then
+            echo "edit ${edit}: constant/${file} does not exist" >&2
+            return 1
+        fi
+
+        if [[ -z "${entry}" ]]; then
+            rm "constant/${file}"
+        elif [[ "${entry}" == *'!' ]]; then
+            foamDictionary -precision 17 "constant/${file}" \
+                -entry "${entry%!}" -remove > /dev/null || return 1
+        elif [[ "${entry}" == *=* ]]; then
             # A value cannot hold a space in the checks file, so it is
             # written as ~, as in fail:<text>
-            local value="${edit#*=}"
-            foamDictionary -precision 17 constant/electroProperties \
-                -entry "${edit%%=*}" -set "${value//\~/ }" > /dev/null
+            value="${entry#*=}"
+            foamDictionary -precision 17 "constant/${file}" \
+                -entry "${entry%%=*}" -set "${value//\~/ }" > /dev/null \
+                || return 1
+        else
+            echo "edit ${edit}: not <file>:<path>=<value> or" \
+                "<file>:<path>!" >&2
+            return 1
         fi
     done
 }
@@ -206,7 +235,7 @@ DICT
             if [[ -x Allprepare.parallel ]]; then
                 ./Allprepare.parallel > log.Allprepare.parallel 2>&1 || exit 5
             fi
-            applyEdits "$@"
+            applyEdits "$@" > log.edits 2>&1 || exit 6
             runParallel cardiacFoam > /dev/null || exit 2
             runApplication reconstructPar > /dev/null || exit 3
             runApplication redistributeRestartState > /dev/null || exit 4
@@ -226,9 +255,15 @@ DICT
     else
         (
             cd "${runDir}" || exit 1
-            applyEdits "$@"
+            applyEdits "$@" > log.edits 2>&1 || exit 6
             cardiacFoam > log.cardiacFoam 2>&1
         ) || rc=$?
+    fi
+
+    if (( rc == 6 )); then
+        regression_record fail "${name}" "an edit could not be applied"
+        regressionDumpLog "${runDir}/log.edits"
+        return 1
     fi
 
     if [[ "${expect}" == pass ]]; then

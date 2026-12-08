@@ -21,7 +21,7 @@ Application
 Description
     Recompute the pseudo-ECG from stored Vm and conductivity fields without
     re-running the full simulation. Reads electrode positions from
-    constant/electroProperties, then iterates over every stored time
+    constant/ecgProperties, then iterates over every stored time
     directory, applies the Gima-Rudy dipole integral:
 
         phi(P) = sum_c  [ (sigma_c . grad(Vm)_c) . (x_c - P) * V_c
@@ -29,7 +29,7 @@ Description
 
     and writes postProcessing/pseudoECG.dat (or a user-specified file).
 
-    Use this utility after changing electrode positions in electroProperties
+    Use this utility after changing electrode positions in ecgProperties
     so you do not need to re-run the 3-D simulation.
 
 Usage
@@ -48,7 +48,7 @@ Author
 \*---------------------------------------------------------------------------*/
 
 #include "fvCFD.H"
-#include "IOdictionary.H"
+#include "electroDictionaries.H"
 #include "OFstream.H"
 #include "fvc.H"
 #include "PstreamReduceOps.H"
@@ -87,22 +87,12 @@ List<vector> readElectrodePositions
 }
 
 
-const dictionary& findECGDict
-(
-    const dictionary& electroProperties
-)
+// The first ECG entry with its own electrodePositions, else with shared ones
+const dictionary& findECGDict(const dictionary& ecgProperties)
 {
-    if (!electroProperties.found("ecgDomains"))
-    {
-        FatalErrorInFunction
-            << "Cannot find 'ecgDomains' in constant/electroProperties."
-            << exit(FatalError);
-    }
-
-    const dictionary& ecgDomains = electroProperties.subDict("ecgDomains");
     const dictionary* fallbackDomainPtr = nullptr;
 
-    forAllConstIter(dictionary, ecgDomains, iter)
+    forAllConstIter(dictionary, ecgProperties, iter)
     {
         if (iter().isDict() && iter().keyword() != "electrodePositions")
         {
@@ -119,40 +109,16 @@ const dictionary& findECGDict
         }
     }
 
-    if (fallbackDomainPtr && ecgDomains.found("electrodePositions"))
+    if (fallbackDomainPtr && ecgProperties.found("electrodePositions"))
     {
         return *fallbackDomainPtr;
     }
 
     FatalErrorInFunction
-        << "No ECG domain with 'electrodePositions' found inside ecgDomains."
+        << "No ECG domain with 'electrodePositions' found in ecgProperties."
         << exit(FatalError);
 
-    return ecgDomains;
-}
-
-
-const dictionary& activeMyocardiumCoeffs
-(
-    const IOdictionary& electroProperties,
-    word& solverType
-)
-{
-    solverType =
-        electroProperties.lookupOrDefault<word>
-        (
-            "myocardiumSolver",
-            "monodomainSolver"
-        );
-
-    const word coeffsName(solverType + "Coeffs");
-
-    if (electroProperties.found(coeffsName))
-    {
-        return electroProperties.subDict(coeffsName);
-    }
-
-    return electroProperties;
+    return ecgProperties;
 }
 
 
@@ -161,7 +127,7 @@ int main(int argc, char *argv[])
     argList::addNote
     (
         "Recompute pseudo-ECG from stored Vm and conductivity fields.\n"
-        "Electrode positions are read from constant/electroProperties.\n"
+        "Electrode positions are read from constant/ecgProperties.\n"
         "Output: postProcessing/pseudoECG.dat"
     );
 
@@ -203,22 +169,10 @@ int main(int argc, char *argv[])
 
     const word vmFieldName = args.getOrDefault<word>("vmField", "Vm");
 
-    IOdictionary electroProperties
-    (
-        IOobject
-        (
-            "electroProperties",
-            runTime.caseConstant(),
-            runTime,
-            IOobject::MUST_READ,
-            IOobject::NO_WRITE,
-            false
-        )
-    );
-
-    word myocardiumSolverType;
-    const dictionary& myocardiumCoeffs =
-        activeMyocardiumCoeffs(electroProperties, myocardiumSolverType);
+    // electroProperties and the files it declares
+    const electroDictionaries dictionaries(runTime);
+    const word myocardiumSolverType(dictionaries.myocardiumSolver());
+    const dictionary& myocardium = dictionaries.myocardium();
 
     const word canonicalSigmaFieldName
     (
@@ -234,14 +188,13 @@ int main(int argc, char *argv[])
             canonicalSigmaFieldName
         );
 
-    const dictionary& ecgDict = findECGDict(electroProperties);
-
-    const dictionary& ecgDomains = electroProperties.subDict("ecgDomains");
+    const dictionary& ecgProperties = dictionaries.ecg();
+    const dictionary& ecgDict = findECGDict(ecgProperties);
     const dictionary* electrodeDictPtr = ecgDict.findDict("electrodePositions");
 
     if (!electrodeDictPtr)
     {
-        electrodeDictPtr = ecgDomains.findDict("electrodePositions");
+        electrodeDictPtr = ecgProperties.findDict("electrodePositions");
     }
 
     if (!electrodeDictPtr)
@@ -276,7 +229,7 @@ int main(int argc, char *argv[])
         mesh,
         mesh,
         nullptr,
-        myocardiumCoeffs,
+        myocardium,
         conductivityFieldSpec
         {
             sigmaFieldName,
@@ -363,7 +316,7 @@ int main(int argc, char *argv[])
         sealedWallPolicy::publish
         (
             Vm,
-            myocardiumCoeffs.get<Switch>("sealedHeartBoundary")
+            myocardium.get<Switch>("sealedHeartBoundary")
         );
 
         const tmp<volVectorField> tgradVm = fvc::grad(Vm);

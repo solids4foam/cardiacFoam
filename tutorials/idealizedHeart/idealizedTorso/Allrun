@@ -111,17 +111,19 @@ else
     : > local/laplacianSchemes
 fi
 
-# constant/electroProperties holds the leadField defaults
-if [ "$coupling" = bath ]
-then
-    echo "torsoCoupling bath;" > local/coupling
-    # The torso phiERefPoint pins the global phiE. Each step: Vm, then the
-    # PIMPLE nOuterCorrectors passes of (global phiE, Vm)
-    cat > local/myocardium <<EOF
-#remove (phiERefPoint phiEReferenceValue)
-bathPredictorCorrector yes;
-EOF
-fi
+# Remove every electro dictionary link of a previous run, never a regular file
+for f in electroProperties myocardiumProperties ionicProperties \
+         conductionSystemProperties torsoProperties ecgProperties \
+         activeTensionProperties
+do
+    [ -L "constant/$f" ] && rm "constant/$f"
+done
+
+# The torso coupling is the root dictionary's torsoCoupling; the myocardium,
+# the torso conductor and the other dictionaries are the same for both. bath:
+# the torso phiERefPoint pins the global phiE. Each step: Vm, then the PIMPLE
+# nOuterCorrectors passes of (global phiE, Vm)
+ln -s "electroProperties.$coupling" constant/electroProperties
 echo "Torso coupling: $coupling, wall treatment: $wall, Laplacian of Vm: $laplacian"
 
 cp -a "$geometry"/constant/polyMesh constant/polyMesh

@@ -2,7 +2,7 @@
   "base": {
     "entry": "manufacturedMonodomain1D3D",
     "cases_root": "tutorials",
-    "constant/electroProperties:monodomainSolverCoeffs.domainCouplings.couplingA.rPvj": 1e6
+    "constant/conductionSystemProperties:purkinjeNetwork.coupling.rPvj": 1e6
   },
   "sweep": {
     "mode": "zip",

@@ -39,7 +39,7 @@ ecgElectrodes readEcgElectrodes
     {
         FatalIOErrorInFunction(ecgDict)
             << "ECG domain " << ecgDict.dictName() << " has no electrodes: "
-            << "give electrodePositions in the domain or in ecgDomains."
+            << "give electrodePositions in the domain or at the top level of ecgProperties."
             << exit(FatalIOError);
     }
 

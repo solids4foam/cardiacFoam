@@ -1,6 +1,7 @@
 /* Core */
 core/electroModel.C
-core/electroPropertiesKeys.C
+core/electroDictionaryKeys.C
+core/electroDictionaries.C
 core/electroStateDomain.C
 core/verificationModels/electroVerificationModel.C
 core/verificationModels/couplingVerificationModel.C

@@ -46,6 +46,7 @@ word eikonalVerificationModel::selectedType(const dictionary& dict)
 autoPtr<eikonalVerificationModel> eikonalVerificationModel::New
 (
     const dictionary& dict,
+    const dictionary& conductionSystem,
     const fvMesh& mesh,
     const volTensorField& conductivity,
     const dimensionedScalar& chi,
@@ -87,6 +88,7 @@ autoPtr<eikonalVerificationModel> eikonalVerificationModel::New
         cstrIter()
         (
             dict,
+            conductionSystem,
             mesh,
             conductivity,
             chi,

@@ -83,6 +83,9 @@ measured differences.
 tutorials/benchmarks/NiedererEtAl2011verification/bidomain/
 ├── constant/
 │   ├── electroProperties
+│   ├── myocardiumProperties.equal
+│   ├── myocardiumProperties.published
+│   ├── ionicProperties
 │   └── physicsProperties
 ├── system/
 │   ├── blockMeshDict
@@ -111,9 +114,12 @@ tutorials/benchmarks/NiedererEtAl2011verification/bidomain/
 ./Allclean
 ```
 
-Every option writes a file in `local/`, which the dictionaries include; with
-no options the case runs the dictionary defaults. `Allclean` removes `local/`
-and the mesh. `Allrun` stops with `run ./Allclean first` if a mesh log
+`-dx`, `-dt` and `-endTime` each write a file in `local/`, which the
+dictionaries include; without them the case runs the dictionary defaults.
+`-conductivity` links `constant/myocardiumProperties` to
+`myocardiumProperties.equal` or `myocardiumProperties.published`. Default:
+`equal`, i.e. `myocardiumProperties.equal`. `Allclean` removes `local/`, the
+link and the mesh. `Allrun` stops with `run ./Allclean first` if a mesh log
 exists.
 
 | option | effect | default |
@@ -122,7 +128,7 @@ exists.
 | `-dx x` | isotropic cell size in metres; `0.02/x`, `0.003/x` and `0.007/x` must be integers (`5e-4`: 40 x 6 x 14, `1e-4`: 200 x 30 x 70 cells) | `2e-4` (100 x 15 x 35 cells) |
 | `-dt x` | time step in seconds | `1e-5` |
 | `-endTime x` | end time in seconds, also the write interval | `0.015`, written every `5e-3` |
-| `-conductivity equal\|published` | conductivity set | `equal` |
+| `-conductivity equal\|published` | conductivity set, `constant/myocardiumProperties.<set>` | `equal` |
 
 The defaults are the mesh and time settings of the monodomain case, so
 `./Allrun` and `../monodomain/Allrun` solve the same discrete problem with the two
@@ -156,8 +162,12 @@ and the references hold to 1e-6 s. The regression takes about two minutes.
 
 ## Notes on dictionary entries
 
-`constant/electroProperties` holds the equal set; `-conductivity published`
-writes `local/conductivity`, included at the end of `bidomainSolverCoeffs`.
+`constant/myocardiumProperties.equal` holds the equal set and
+`constant/myocardiumProperties.published` the published one; the two files
+differ only in `conductivityIntracellular` and `conductivityExtracellular`.
+`constant/electroProperties` (`myocardiumSolver bidomainSolver;`,
+`torsoCoupling none;`, `conductionSystem no;`, `ecg no;`) and
+`constant/ionicProperties` are the same for both sets.
 `phiERefPoint (0.01995 0.00295 0.00005)` lies in the corner cell farthest from
 the stimulus at every `-dx` of the ladder, away from cell faces, and
 `phiEReferenceValue 0` fixes `phiE` there. `sealedHeartBoundary false` and the

@@ -173,8 +173,8 @@ Outer iterations to the `1e-8` tolerance:
   (stock) iterations.
 
 Larger `c0` (sealed wall gradient, seed 1; `c0` edited in
-`constant/electroProperties`, for example
-`sed -i.bak 's/^\( *c0 *\[[^]]*\]\) *1;/\1 5;/' constant/electroProperties`).
+`constant/myocardiumProperties`, for example
+`sed -i.bak 's/^\( *c0 *\[[^]]*\]\) *1;/\1 5;/' constant/myocardiumProperties`).
 `psi` scales as `1/c0`, so `c0 L2` compares the errors across `c0`:
 
 | c0 | N | relaxation | outer iterations | outer residual over the last iterations | activationTime L2 | c0 L2 |

@@ -4,7 +4,7 @@
     "cases_root": "tutorials",
     "dx": 0.0001,
     "system/controlDict:deltaT": 1e-05,
-    "constant/electroProperties:monodomainSolverCoeffs.conductivity": {
+    "constant/myocardiumProperties:conductivity": {
       "value": [
         2.3,
         0.0,
@@ -23,8 +23,8 @@
         0
       ]
     },
-    "constant/electroProperties:monodomainSolverCoeffs.tissue": "myocyte",
-    "constant/electroProperties:monodomainSolverCoeffs.ionicModel": "Stewart"
+    "constant/ionicProperties:tissue": "myocyte",
+    "constant/ionicProperties:ionicModel": "Stewart"
   },
   "sweep": {
     "mode": "cross_product",

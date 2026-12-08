@@ -10,7 +10,8 @@ usage()
     cat <<USAGE
 Usage: ${0##*/} [parallel] [OPTION]...
 
-Options (parameters are written to local/ and included by the dictionaries):
+Options (-conductivity, -dim and -electrodes link dictionary variants of constant/; the
+other values are written to local/ and included by the dictionaries):
   parallel                  decomposePar, run cardiacFoam in parallel, reconstructPar
   -mesh hex|tet             blockMesh box (default) or gmsh tetrahedra of the unit cube
                             (box.geo.template, 3D only)
@@ -172,48 +173,42 @@ mkdir local
 
 echo "N $N;" > local/mesh
 
-if [ "$conductivity" = axis ]
+# Electro dictionaries: remove the links of a previous run, then link the
+# variants of this run. -conductivity selects the myocardium; the ECG and its
+# verifier are 3D only, at the electrodes of -electrodes
+for f in electroProperties myocardiumProperties ionicProperties \
+         conductionSystemProperties torsoProperties ecgProperties \
+         activeTensionProperties
+do
+    [ -L "constant/$f" ] && rm "constant/$f"
+done
+ln -s "myocardiumProperties.$conductivity" constant/myocardiumProperties
+if [ "$dim" = 3 ]
 then
-    tensor="( 0.111453302 0 0 0.121585420 0 0.030396355 )"
+    ln -s electroProperties.eikonalECG constant/electroProperties
+    ln -s "ecgProperties.$electrodes" constant/ecgProperties
 else
-    tensor="( 0.106875 -0.0084931 -0.022561 0.116682 -0.0130256 0.0398782 )"
+    ln -s electroProperties.noECG constant/electroProperties
 fi
+
 if [ "$formulation" = advectionDiffusion ]
 then
     advectionDiffusion=true
 else
     advectionDiffusion=false
 fi
-cat > local/field <<EOF
-conductivity    [ -1 -3 3 0 0 2 0 ] $tensor;
-eikonalAdvectionDiffusionApproach $advectionDiffusion;
-EOF
+echo "eikonalAdvectionDiffusionApproach $advectionDiffusion;" > local/formulation
 
 echo "writeErrorField $errorField;" > local/verifier
 
-# The ECG and its verifier are 3D only
-if [ "$dim" != 3 ]
-then
-    echo "#remove ecgDomains" > local/ecg
-fi
-if [ "$electrodes" = five ]
-then
-    echo '#remove "R.*"' > local/electrodes
-fi
 if [ "$template" = sine ]
 then
-    cat > local/ecgTemplate <<EOF
-sampling
-{
-    start           0;
-    end             2;
-    deltaT          0.01;
-}
-verificationModel
-{
-    template    sine;
-}
+    cat > local/ecgSampling <<EOF
+start           0;
+end             2;
+deltaT          0.01;
 EOF
+    echo "template    sine;" > local/ecgTemplate
 fi
 
 if [ "$gradient" = GaussLinear ]

@@ -8,9 +8,12 @@ it into a full coupled run.
 
 ## What it does
 
-1. Reads `constant/electroProperties` and selects the `conductionNetworkDomains`
-   block from the active solver coefficients.
-2. Constructs a `conductionSystemDomain` from the chosen graph dictionary.
+1. Reads the electro dictionaries of the case (`constant/electroProperties`
+   and the files it declares) and selects one network entry of
+   `constant/conductionSystemProperties`.
+2. Constructs a `conductionSystemDomain` from that entry (its graph, its
+   `conductionSystemSolver` and, when the solver integrates one, the cell
+   model of its `ionic` sub-dictionary).
 3. Advances the domain using the time controls in `system/controlDict`.
 4. Writes domain output at each `writeControl` interval.
 
@@ -24,7 +27,7 @@ runPurkinjeGraph [options]
 
 | Option | Default | Description |
 |---|---|---|
-| `-conductionDomain <name>` | first entry | Name of the `conductionNetworkDomains` sub-dictionary to run |
+| `-network <name>` | the only entry | Entry of `conductionSystemProperties` to run; required when the file holds more than one |
 
 ## Notes
 
@@ -34,6 +37,6 @@ runPurkinjeGraph [options]
   `system/controlDict`.
 - Runs in serial only (`noParallel`).
 - No myocardium coupling currents are injected; terminal PVJ buffers are zero
-  throughout.
+  throughout, and the entry's `coupling` sub-dictionary is not read.
 - Output fields follow the domain's normal write rules (`conductionSystemDomain`
   writes nodal `Vm1D`, `activationTime`, and Purkinje edge data).

@@ -34,7 +34,11 @@ word ecgSolver::selectedType(const dictionary& dict)
 }
 
 
-autoPtr<ecgSolver> ecgSolver::New(const dictionary& dict)
+autoPtr<ecgSolver> ecgSolver::New
+(
+    const dictionary& dict,
+    const electroDictionaries& dictionaries
+)
 {
     const word solverType(selectedType(dict));
 
@@ -51,7 +55,7 @@ autoPtr<ecgSolver> ecgSolver::New(const dictionary& dict)
             << exit(FatalError);
     }
 
-    return autoPtr<ecgSolver>(ctorPtr(dict));
+    return autoPtr<ecgSolver>(ctorPtr(dict, dictionaries));
 }
 
 } // End namespace Foam

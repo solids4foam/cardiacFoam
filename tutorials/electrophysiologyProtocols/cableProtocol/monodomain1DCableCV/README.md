@@ -35,6 +35,8 @@ slab by
 tutorials/electrophysiologyProtocols/cableProtocol/monodomain1DCableCV/
 ├── constant/
 │   ├── electroProperties
+│   ├── myocardiumProperties
+│   ├── ionicProperties
 │   └── physicsProperties
 ├── system/
 │   ├── blockMeshDict
@@ -122,8 +124,8 @@ omnidriver --plugin cardiacfoam plan --strict --entry cable1DCVConvergence \
     --cases-root <tutorials root> --scratch-dir <scratch>
 ```
 
-That workflow mutates `blockMeshDict`, `controlDict`, and `electroProperties`
-per case (a `dx` axis, in metres, resolves the block-mesh rewrite) and
+That workflow mutates `blockMeshDict`, `controlDict`, `myocardiumProperties`
+and `ionicProperties` per case (a `dx` axis, in metres, resolves the block-mesh rewrite) and
 writes the CV summary each case's own `setup/extract_cv.py`/manual sweep
 still drives (see "Outputs" below). Its own committed sweep grid is
 `setup/studies/cvConvergence/sweep_cv_convergence.json`.
@@ -166,8 +168,8 @@ reference measurement rather than this Stewart value.
 ### Restitution postprocessing contract
 
 `setup/postProcessing_cableRestitution.py` reads the applied schedule from
-this case's own `constant/electroProperties:monodomainSolverCoeffs
-.externalStimulus.stimulusStartTimeList`, split into S1/S2 by the `--n-s1`/
+this case's own
+`constant/myocardiumProperties:externalStimulus.stimulusStartTimeList`, split into S1/S2 by the `--n-s1`/
 `--n-s2` (and, for a DI90 run, `--reference-repolarization90-s`) arguments
 the record's own `s1s2SpatialProtocol` axis passes it. It associates each detected activation with a labelled stimulus,
 and classifies the branch into exactly one `protocol_outcome`:
@@ -205,16 +207,14 @@ The calibration workflow is:
 1. choose an ionic model and tissue type
 2. run the cable
 3. measure CV
-4. adjust `conductivity` in `constant/electroProperties`
+4. adjust `conductivity` in `constant/myocardiumProperties`
 5. rerun until the central-cable CV matches the target physiology
 
-The primary CV tuning parameter in this case is:
+The primary CV tuning parameter in this case is, in
+`constant/myocardiumProperties`:
 
 ```cpp
-monodomainSolverCoeffs
-{
-    conductivity  ...
-}
+conductivity  ...
 ```
 
 Increasing `conductivity` increases CV; decreasing it lowers CV.
@@ -268,7 +268,7 @@ For a new ionic model or tissue phenotype:
 
 ## Notes on dictionary entries
 
-The tissue conductivity in `constant/electroProperties` is this tutorial's
+The tissue conductivity in `constant/myocardiumProperties` is this tutorial's
 calibration parameter. The committed 2.3 S/m is the conductivity of the
 Stewart/myocyte restitution calibration, whose central CV runs from 1.40 m/s
 at DI90 62 ms to 3.33 m/s at 401 ms

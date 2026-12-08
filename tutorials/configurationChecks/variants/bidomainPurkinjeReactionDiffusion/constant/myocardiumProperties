@@ -1,0 +1,33 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| cardiacFoam: the OpenFOAM heart project                                     |
+| Version:     v0.1                                                           |
+| Web:         https://cardiacFoam.github.io                                  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      myocardiumProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+sealedHeartBoundary false;
+conductivitySource uniform;
+conductivityIntracellular [ -1 -3 3 0 0 2 0 ] (0.04 0 0 0.04 0 0.02);
+conductivityExtracellular [ -1 -3 3 0 0 2 0 ] (0.08 0 0 0.08 0 0.04);
+chi   [ 0 -1 0 0 0 0 0 ] 140000;
+cm    [ -1 -4 4 0 0 2 0 ] 0.01;
+
+solutionAlgorithm    implicit;
+
+phiERefPoint       (0.0095 0.0095 5e-05);
+phiEReferenceValue 0;
+
+electrophysicsAdvanceScheme staggeredElectrophysicsAdvanceScheme;
+
+// No tissue stimulus: the network root is the only activation, so the
+// myocardium is excited through the junctions alone.
+
+// ************************************************************************* //

@@ -46,17 +46,17 @@ namespace
 // pinned at its cell, both required unless the bath owns phiE
 autoPtr<Tuple2<point, scalar>> readPhiEReference
 (
-    const dictionary& electroProperties,
+    const dictionary& myocardiumDict,
     const bool externalPhiE
 )
 {
     if
     (
-        electroProperties.found("phiEReferenceValue")
-     && !electroProperties.found("phiERefPoint")
+        myocardiumDict.found("phiEReferenceValue")
+     && !myocardiumDict.found("phiERefPoint")
     )
     {
-        FatalIOErrorInFunction(electroProperties)
+        FatalIOErrorInFunction(myocardiumDict)
             << "phiEReferenceValue is set but phiERefPoint is not; the value "
             << "is applied at the cell containing phiERefPoint"
             << exit(FatalIOError);
@@ -69,8 +69,8 @@ autoPtr<Tuple2<point, scalar>> readPhiEReference
 
     return autoPtr<Tuple2<point, scalar>>::New
     (
-        electroProperties.get<point>("phiERefPoint"),
-        electroProperties.get<scalar>("phiEReferenceValue")
+        myocardiumDict.get<point>("phiERefPoint"),
+        myocardiumDict.get<scalar>("phiEReferenceValue")
     );
 }
 
@@ -82,7 +82,7 @@ bidomainSolver::bidomainSolver
     const fvMesh& mesh,
     const fvMesh& supportMesh,
     const fvMeshSubset* meshSubsetPtr,
-    const dictionary& electroProperties,
+    const dictionary& myocardiumDict,
     const bool externalPhiE
 )
 :
@@ -113,7 +113,7 @@ bidomainSolver::bidomainSolver
             "conductivityIntracellular",
             "conductivityIntracellular"
         },
-        electroProperties
+        myocardiumDict
     )),
     Ge_(initialiseConductivityTensor
     (
@@ -126,7 +126,7 @@ bidomainSolver::bidomainSolver
             "conductivityExtracellular",
             "conductivityExtracellular"
         },
-        electroProperties
+        myocardiumDict
     )),
     GiPlusGe_
     (
@@ -142,9 +142,9 @@ bidomainSolver::bidomainSolver
     ),
     sealedHeartBoundary_
     (
-        electroProperties.get<Switch>("sealedHeartBoundary")
+        myocardiumDict.get<Switch>("sealedHeartBoundary")
     ),
-    phiEReferencePtr_(readPhiEReference(electroProperties, externalPhiE)),
+    phiEReferencePtr_(readPhiEReference(myocardiumDict, externalPhiE)),
     verifierPtr_(nullptr)
 {
     // With a bath the bath domain owns, solves and writes the heart phiE,
@@ -192,8 +192,8 @@ label bidomainSolver::referenceCell() const
         FatalErrorInFunction
             << "bidomainSolver requires phiERefPoint when it solves the "
             << "local extracellular potential. For bidomain-bath cases, "
-            << "set torso and torsoCoupling bath so a global phiE field is "
-            << "bound."
+            << "set torsoCoupling bath in electroProperties, with "
+            << "constant/torsoProperties, so a global phiE field is bound."
             << exit(FatalError);
     }
 

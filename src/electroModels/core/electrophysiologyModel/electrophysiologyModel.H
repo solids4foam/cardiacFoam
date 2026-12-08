@@ -37,10 +37,10 @@ Description
     optional verification model, and reads/writes the ionic restart state;
     this class owns none of them. The eikonal domain has no ionic model.
 
-    The concrete myocardium domain is selected by the myocardiumSolver
-    name. Reaction-diffusion runs (monodomainSolver, bidomainSolver)
-    construct myocardiumDomain, while activation-time runs (eikonalSolver)
-    construct eikonalMyocardiumDomain.
+    The concrete myocardium domain is selected by the myocardiumSolver of
+    electroProperties. Reaction-diffusion runs (monodomainSolver,
+    bidomainSolver) construct myocardiumDomain, while activation-time runs
+    (eikonalSolver) construct eikonalMyocardiumDomain.
 
 Author
     Simao Nieto de Castro, UCD.

@@ -7,4 +7,11 @@ cd "${0%/*}" || exit 1
 cleanCase
 rm -rf postProcessing
 rm -f log.* graphUtilityFinal.vtk
-rm -f constant/electroProperties system/controlDict
+# Remove the electro dictionary links of a previous run
+for f in electroProperties myocardiumProperties ionicProperties \
+         conductionSystemProperties torsoProperties ecgProperties \
+         activeTensionProperties
+do
+    [ -L "constant/$f" ] && rm "constant/$f"
+done
+rm -f system/controlDict

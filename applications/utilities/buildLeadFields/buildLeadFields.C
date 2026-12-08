@@ -70,7 +70,7 @@ Author
 \*---------------------------------------------------------------------------*/
 
 #include "fvCFD.H"
-#include "electroPropertiesKeys.H"
+#include "electroDictionaries.H"
 #include "leadFieldConductor.H"
 #include "leadFieldAdjoint.H"
 #include "conductorLinearSolve.H"
@@ -95,15 +95,20 @@ IOobject fieldIO
 }
 
 
-// The requested torsoECG entry of ecgDomains, or the only one.
-word selectEcgDomain(const dictionary& ecgDomains, const word& requested)
+// The requested torsoECG entry of ecgProperties, or the only one.
+word selectEcgDomain(const dictionary& ecgProperties, const word& requested)
 {
     const word torsoType("torsoECG");
     wordList names;
-    for (const entry& e : ecgDomains)
+    for (const entry& e : ecgProperties)
     {
         const dictionary* d = e.dictPtr();
-        if (d && ecgSolver::selectedType(*d) == torsoType)
+        if
+        (
+            d
+         && e.keyword() != "electrodePositions"
+         && ecgSolver::selectedType(*d) == torsoType
+        )
         {
             names.append(e.keyword());
         }
@@ -111,8 +116,8 @@ word selectEcgDomain(const dictionary& ecgDomains, const word& requested)
 
     if (requested.empty() ? names.size() != 1 : !names.found(requested))
     {
-        FatalIOErrorInFunction(ecgDomains)
-            << "Need exactly one ecgDomains entry with ecgSolver "
+        FatalIOErrorInFunction(ecgProperties)
+            << "Need exactly one ecgProperties entry with ecgSolver "
             << "torsoECG, or -ecgDomain naming one of them. Entries: "
             << names << ", -ecgDomain: '" << requested << "'."
             << exit(FatalIOError);
@@ -136,7 +141,7 @@ int main(int argc, char *argv[])
     argList::addOption
     (
         "ecgDomain", "name",
-        "torsoECG entry of ecgDomains (default: the only one)"
+        "torsoECG entry of ecgProperties (default: the only one)"
     );
 
     #include "setRootCase.H"
@@ -146,26 +151,15 @@ int main(int argc, char *argv[])
     // Lead fields and signature keep every digit
     IOstream::defaultPrecision(std::numeric_limits<scalar>::max_digits10);
 
-    // constant/[region/]electroProperties of the undecomposed case
-    const IOdictionary electroProperties
-    (
-        IOobject
-        (
-            "electroProperties", runTime.caseConstant(), mesh,
-            IOobject::MUST_READ, IOobject::NO_WRITE, false
-        )
-    );
-    electroPropertiesKeys::check
-    (
-        electroProperties, electroProperties.get<word>("myocardiumSolver")
-    );
+    // The electro dictionaries in constant/[region/] of the undecomposed case
+    const electroDictionaries dictionaries(runTime, mesh.name());
     const word ecgDomainName = selectEcgDomain
     (
-        electroProperties.subDict("ecgDomains"),
+        dictionaries.ecg(),
         args.getOrDefault<word>("ecgDomain", word::null)
     );
 
-    const leadFieldConductor lfc(mesh, electroProperties, ecgDomainName);
+    const leadFieldConductor lfc(mesh, dictionaries, ecgDomainName);
     const passiveConductor& conductor = lfc.conductor();
     const scalar residualTolerance =
         mesh.solverDict("leadField").get<scalar>("residualTolerance");

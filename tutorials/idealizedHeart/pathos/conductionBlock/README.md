@@ -42,9 +42,11 @@ its own run.
 - conduction system: `purkinjeGraphModel` with `monodomain1DSolver`, graph
   `purkinjeGraph` (a symlink to `purkinjeGraph.lbbb` or `purkinjeGraph.rbbb`,
   set by `Allrun`)
-- ECG: `ecgDomains.ECG.ecgSolver pseudoECG`
+- ECG: `ecgSolver pseudoECG` in the `ECG` entry of `constant/ecgProperties`
 
-`constant/electroProperties` itself never changes between variants — it
+The electro dictionaries (`constant/electroProperties`,
+`myocardiumProperties`, `ionicProperties`, `conductionSystemProperties`,
+`ecgProperties`) never change between variants — `conductionSystemProperties`
 always reads `graphFile purkinjeGraph;`. Only the graph file differs.
 
 Purkinje conduction and junction coupling: `purkinjeConductivity 0.4` S/m
@@ -63,7 +65,7 @@ other anatomy fields there (`fiber`, `sheet`, `sheetNormal`, `tv`,
 
 ## Tissue heterogeneity
 
-`monodomainSolverCoeffs.ionicHeterogeneity` (`mode namedRegions;`) classifies
+`ionicHeterogeneity` in `constant/ionicProperties` (`mode namedRegions;`) classifies
 cells into `endocardialCells`/`mCells`/`epicardialCells` regions
 (`range (0 0.3)`/`range (0.3 0.7)`/`range (0.7 1)`) from `field t;`,
 `system/setExprFieldsDict`'s
@@ -95,7 +97,7 @@ numbering.
 
 ## ECG electrodes
 
-`ecgDomains.ECG.electrodePositions` are placed by angle around the LV long
+`ECG.electrodePositions` (`constant/ecgProperties`) are placed by angle around the LV long
 axis in the LV frame (`L` apex-to-base, `S` LV centre to RV centre, anterior
 `A = L x S`, here `-z`): V1..V6 at 35, 65, 100, 135, 170, 205 deg from `S`
 toward `A`, each at its original apex-base height and 25 mm from the nearest
@@ -116,6 +118,6 @@ tissue.
 `system/injectionProbe` holds two probes. Probe 0 is the LV free-wall cell
 near graph PMJ node 211, blocked in `lbbb`; probe 1 is the RV tissue cell near
 graph PMJ node 8151, blocked in `rbbb`. The intact side activates before the
-regression cutoff in each variant. `electroProperties` uses the Purkinje
+regression cutoff in each variant. `conductionSystemProperties` uses the Purkinje
 conduction velocity and `pvjRadius` of `../../electroHeart` (see its
 README).

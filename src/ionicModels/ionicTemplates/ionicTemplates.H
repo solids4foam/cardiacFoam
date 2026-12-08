@@ -83,9 +83,6 @@ List<DynamicTemplate> generate
     const Time& runTime
 );
 
-//- ionicHeterogeneity of electroProperties or of its myocardium solver Coeffs
-const dictionary* findHeterogeneityDict(const dictionary& electroProperties);
-
 //- Per-cell weight of each region, index-aligned with the templates
 List<scalarField> regionWeights
 (

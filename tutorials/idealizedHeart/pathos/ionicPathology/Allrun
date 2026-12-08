@@ -9,7 +9,7 @@ set -e
 # Variant selection
 # -------------------------
 # One purkinjeGraph (unmodified), two ionic-pathology variants of
-# electroProperties. No default - pick one explicitly.
+# ionicProperties. No default - pick one explicitly.
 variant=""
 parallelRun=false
 for arg in "$@"; do
@@ -33,8 +33,17 @@ EOF
     exit 1
 fi
 
-ln -sf "electroProperties.$variant" constant/electroProperties
-echo "Active ionic-pathology variant: $variant (constant/electroProperties -> electroProperties.$variant)"
+# Remove every electro dictionary link of a previous run, never a regular file
+for f in electroProperties myocardiumProperties ionicProperties \
+         conductionSystemProperties torsoProperties ecgProperties \
+         activeTensionProperties
+do
+    [ -L "constant/$f" ] && rm "constant/$f"
+done
+
+# The variants differ in the myocardium's cell model only
+ln -s "ionicProperties.$variant" constant/ionicProperties
+echo "Active ionic-pathology variant: $variant (constant/ionicProperties -> ionicProperties.$variant)"
 
 # -------------------------
 # Mesh and anatomy field preparation

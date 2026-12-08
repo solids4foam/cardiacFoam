@@ -119,22 +119,29 @@ templates.
 ./Allclean
 ```
 
-Every option writes a file in `local/`, which the dictionaries include;
-`Allclean` removes `local/` and the mesh. `Allrun` stops with
-`run ./Allclean first` if a mesh log exists.
+The electro dictionaries are the variant files
+`constant/electroProperties.eikonalECG|noECG`,
+`constant/myocardiumProperties.rotated|axis` and
+`constant/ecgProperties.five|all`, which `Allrun` links under their plain
+names: `-conductivity` selects the myocardium, `-dim 3` the root with the ECG
+and `-electrodes` the `ecgProperties`, `-dim 1|2` the root without ECG.
+Default: `electroProperties.eikonalECG`, `myocardiumProperties.rotated`,
+`ecgProperties.five`. Every other option writes a file in `local/`, which the
+dictionaries include; `Allclean` removes the links, `local/` and the mesh.
+`Allrun` stops with `run ./Allclean first` if a mesh log exists.
 
 | option | effect | default |
 |---|---|---|
 | `parallel` | `decomposePar` (6 subdomains, scotch), parallel `cardiacFoam`, `reconstructPar -latestTime` | serial |
 | `-mesh hex\|tet` | blockMesh box or gmsh tetrahedra (3D) | hex |
-| `-dim 1\|2\|3` | dimension of the hex box; the ECG runs in 3D only | 3 |
+| `-dim 1\|2\|3` | dimension of the hex box; the ECG runs in 3D only (`electroProperties.eikonalECG` or `.noECG`) | 3 |
 | `-N n` | cells per unit length; tet: element size `1/n` | 20 |
 | `-seed n` | gmsh random seed (`-mesh tet`) | 1 |
-| `-conductivity rotated\|axis` | conductivity tensor | rotated |
+| `-conductivity rotated\|axis` | conductivity tensor (`myocardiumProperties.rotated` or `.axis`) | rotated |
 | `-formulation advectionDiffusion\|explicit` | metric term as a bounded convection term or explicit | advectionDiffusion |
 | `-gradient leastSquares\|GaussLinear` | cell-gradient reconstruction | leastSquares |
 | `-tolerance x` | outer fixed-point residual tolerance | `1e-8` |
-| `-electrodes five\|all` | ECG at E1-E5, or at E1-E5 and the 156 random electrodes R1-R156 | five |
+| `-electrodes five\|all` | ECG at E1-E5, or at E1-E5 and the 156 random electrodes R1-R156 (`ecgProperties.five` or `.all`) | five |
 | `-template singleEvent\|sine` | manufactured ECG template and its sampling | singleEvent |
 | `-errorField` | write `activationTimeError` and the cell centres to the final time | off |
 
@@ -187,8 +194,9 @@ uniform in `[0.05, 1.0]`. The spherical shell uses five directions with
 
 **Spherical shell.** The mesh is the cubed-sphere shell described in
 [sphericalShell](../sphericalShell/README.md#mesh). The eikonal-driven ECG of the shell field is off
-unless `Allrun -ecg` writes `ecg yes;` to `local/ecg`; the template, its
-parameters and its sampling are those of the cube case, and `-template sine`
-writes `local/ecgTemplate`. The reference integrates the same kernel over the
+unless `Allrun -ecg` links `electroProperties.eikonalECG` (`ecg yes`) and
+`ecgProperties.eikonalECG`; the template, its parameters and its sampling are
+those of the cube case, and `-template sine` writes `local/ecgSampling` and
+`local/ecgTemplate`. The reference integrates the same kernel over the
 shell with a spherical Gauss rule; electrodes lie outside the outer sphere
 `|x| = 1`.

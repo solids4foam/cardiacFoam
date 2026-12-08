@@ -75,8 +75,29 @@ bool manufacturedSolidForce::read(const dictionary& dict)
     applied_.setSize(fieldNames_.size(), false);
 
     // Active-tension parameters are deduced from the (top-level)
-    // electroMechanicalProperties dictionary so that the manufactured body
+    // activeTensionProperties dictionary so that the manufactured body
     // force can never drift from the active-tension model the solver runs.
+    IOdictionary activeTensionProps
+    (
+        IOobject
+        (
+            "activeTensionProperties",
+            mesh_.time().constant(),
+            mesh_.time(),
+            IOobject::MUST_READ,
+            IOobject::NO_WRITE,
+            false
+        )
+    );
+
+    const dictionary& constants = activeTensionProps.subDict("constants");
+
+    Tmax_ = constants.get<scalar>("Tmax");
+    V0_ = constants.get<scalar>("V0");
+    gamma_ = constants.get<scalar>("gamma");
+
+    // TaScale and the verifier are entries of the (top-level)
+    // electroMechanicalProperties dictionary.
     IOdictionary emProps
     (
         IOobject
@@ -90,24 +111,15 @@ bool manufacturedSolidForce::read(const dictionary& dict)
         )
     );
 
-    const word emModel(emProps.get<word>("electroMechanicalModel"));
-    const dictionary& emCoeffs = emProps.subDict(emModel + "Coeffs");
-    const dictionary& constants = emCoeffs.subDict("constants");
-
-    Tmax_ = constants.get<scalar>("Tmax");
-    V0_ = constants.get<scalar>("V0");
-    gamma_ = constants.get<scalar>("gamma");
-
     // The coupler multiplies Ta by TaScale before it enters the solid stress,
     // so the manufactured body force must use the same effective amplitude.
-    const scalar TaScale = emCoeffs.getOrDefault<scalar>("TaScale", 1e3);
+    const scalar TaScale = emProps.getOrDefault<scalar>("TaScale", 1e3);
     Tmax_ *= TaScale;
 
     // Manufactured displacement amplitude. Read from the same entry the
     // displacement BC uses so the two impose the same manufactured solution.
     amplitude_ =
-        emCoeffs.subDict("verificationModel")
-       .get<vector>("amplitude");
+        emProps.subDict("verificationModel").get<vector>("amplitude");
 
     // Passive material parameters are deduced from the solid-region
     // mechanicalProperties passive law.

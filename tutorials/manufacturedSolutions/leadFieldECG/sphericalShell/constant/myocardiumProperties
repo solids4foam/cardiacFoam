@@ -1,0 +1,39 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \    /   O peration     | Version:  2412                                  |
+|   \  /    A nd           | Website:  www.openfoam.com                      |
+|    \/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version         2;
+    format          ascii;
+    class           dictionary;
+    location        "constant";
+    object          myocardiumProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+sealedHeartBoundary true;
+bathHeartPhiETrace zeroGradient;
+cellZone        myocardium;
+conductivitySource field;
+chi             [ 0 -1 0 0 0 0 0 ] 3;
+cm              [ -1 -4 4 0 0 2 0 ] 2;
+solutionAlgorithm implicit;
+timeCouplingScheme godunov;
+// Heart potential pin (inside the myocardium)
+phiERefPoint    ( 0.7413 0.0317 0.0291 );
+phiEReferenceValue 0;
+externalStimulus
+{
+    stimulusLocationMin ( 0 0 0 );
+    stimulusLocationMax ( 0 0 0 );
+    stimulusDuration [ 0 0 1 0 0 0 0 ] 0;
+    stimulusIntensity [ 0 -3 0 0 0 1 0 ] 0;
+    stimulusStartTime 0;
+}
+
+
+// ************************************************************************* //

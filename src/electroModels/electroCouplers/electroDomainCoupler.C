@@ -42,8 +42,8 @@ autoPtr<electroDomainCoupler> electroDomainCoupler::New
     if (modelType.empty())
     {
         FatalErrorInFunction
-            << "No electro-domain coupling model specified in dictionary '"
-            << dict.dictName() << "'." << nl
+            << "No electro-domain coupling model specified in the coupling "
+            << "sub-dictionary of '" << dict.parent().dictName() << "'." << nl
             << "Expected key electroDomainCoupler."
             << exit(FatalError);
     }

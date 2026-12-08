@@ -1,4 +1,5 @@
 EXE_INC = \
+    -I../../../src/electroModels/lnInclude \
     -I../../../src/activeTensionModels/lnInclude \
     -I../../../src/ionicModels/lnInclude \
     -I../../../src/genericWriter/lnInclude \
@@ -9,6 +10,7 @@ EXE_INC = \
 
 EXE_LIBS = \
     -L$(FOAM_USER_LIBBIN) \
+    -lelectroModels \
     -lactiveTensionModels \
     -lgenericWriter \
     -lionicModels \

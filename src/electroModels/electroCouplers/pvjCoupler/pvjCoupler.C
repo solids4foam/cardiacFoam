@@ -111,10 +111,11 @@ pvjCoupler::pvjCoupler
     (
         IOobject
         (
+            // Named after the network entry that holds this coupling
             IOobject::groupName
             (
                 "lastObservedTissueActivation",
-                dict.dictName()
+                dict.parent().dictName()
             ),
             primaryDomain.mesh().time().timeName(),
             primaryDomain.mesh(),

@@ -6,20 +6,35 @@ The electromechanics part of the core: it couples the electrophysiology to a sol
 
 - `sequentialElectroMechanical`: each timestep it advances the electrophysiology, computes the active tension `Ta` with the chosen active-tension model, and advances the solid, in one pass with no outer correctors. `electroMechanicalModel` is its base class; it follows solids4foam's `fluidSolidInterface` pattern, which is also the intended route to fluid–structure interaction.
 
-The active tension reads `Vm` or `Cai` from the electrophysiology's ionic model. With `activeTensionSignal templates;` it reads them instead from single-cell templates, one per `ionicHeterogeneity` region, evaluated at `t - activationTime` in each cell. This drives the mechanics from an eikonal activation: the activation is solved once in the first step and the controlDict `deltaT` drives the run. `activeTensionTemplates` takes the same entries as `eikonalECG`'s `personalizedTemplates` ([eikonalECG README](../electroModels/ecgModels/eikonalECG/README.md)):
+Input is two dictionaries in the case's `constant/`: `electroMechanicalProperties` selects the model with `electroMechanicalModel` and holds the coupling directly after it (`electroRegion`, `solidRegion`, `TaScale`, `activeTensionSignal`, `activeTensionTemplates`, `verificationModel`; any other keyword stops the run), and `activeTensionProperties` holds the active-tension model (`activeTensionModel`, its `constants`, `initialStates`, ODE settings and outputs). The electrophysiology reads its own dictionaries from `constant/<electroRegion>/`, starting with `electroProperties`.
 
 ```cpp
-sequentialElectroMechanicalCoeffs
+// constant/activeTensionProperties
+activeTensionModel  LandNiedererTWorld;
+
+ODESolver
 {
-    activeTensionModel   LandNiedererTWorld;
-    activeTensionSignal  templates;   // electro (default) | templates
-    activeTensionTemplates
-    {
-        ionicModelConfig { ionicModel TNNP; tissue epicardialCells; solver RKF45; singleCellStimulus { ... } }
-        nBeats     1;
-        duration   0.5;
-        dt         1e-5;
-    }
+    solver      RKF45;
+    absTol      1e-8;
+    relTol      1e-6;
+}
+```
+
+The active tension reads `Vm` or `Cai` from the electrophysiology's ionic model. With `activeTensionSignal templates;` it reads them instead from single-cell templates, one per `ionicHeterogeneity` region (that of `ionicProperties`, or of `myocardiumProperties` for an `eikonalSolver` heart), evaluated at `t - activationTime` in each cell. This drives the mechanics from an eikonal activation: the activation is solved once in the first step and the controlDict `deltaT` drives the run. `activeTensionTemplates` takes the same entries as `eikonalECG`'s `personalizedTemplates` ([eikonalECG README](../electroModels/ecgModels/eikonalECG/README.md)):
+
+```cpp
+// constant/electroMechanicalProperties
+electroMechanicalModel  sequentialElectroMechanical;
+
+electroRegion        electro;
+solidRegion          solid;
+activeTensionSignal  templates;   // electro (default) | templates
+activeTensionTemplates
+{
+    ionicModelConfig { ionicModel TNNP; tissue epicardialCells; solver RKF45; singleCellStimulus { ... } }
+    nBeats     1;
+    duration   0.5;
+    dt         1e-5;
 }
 ```
 

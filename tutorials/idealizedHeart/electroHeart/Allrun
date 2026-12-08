@@ -35,8 +35,27 @@ for arg in "$@"; do
     esac
 done
 
-ln -sf "electroProperties.$variant" constant/electroProperties
-echo "Active solver variant: $variant (constant/electroProperties -> electroProperties.$variant)"
+# Remove every electro dictionary link of a previous run, never a regular file
+for f in electroProperties myocardiumProperties ionicProperties \
+         conductionSystemProperties torsoProperties ecgProperties \
+         activeTensionProperties
+do
+    [ -L "constant/$f" ] && rm "constant/$f"
+done
+
+# Link the variant's dictionaries. monodomain and hybrid share the root, the
+# myocardium, its cell model and the pseudo-ECG; eikonal has no cell model.
+case "$variant" in
+    monodomain) myo=monodomain; net=monodomain; ecg=pseudoECG ;;
+    hybrid)     myo=monodomain; net=hybrid;     ecg=pseudoECG ;;
+    eikonal)    myo=eikonal;    net=eikonal;    ecg=eikonalECG ;;
+esac
+ln -s "electroProperties.$myo"           constant/electroProperties
+ln -s "myocardiumProperties.$myo"        constant/myocardiumProperties
+[ "$myo" = eikonal ] || ln -s "ionicProperties.$myo" constant/ionicProperties
+ln -s "conductionSystemProperties.$net"  constant/conductionSystemProperties
+ln -s "ecgProperties.$ecg"               constant/ecgProperties
+echo "Active solver variant: $variant (electroProperties.$myo, myocardiumProperties.$myo, conductionSystemProperties.$net, ecgProperties.$ecg)"
 
 # system/controlDict is shared by the three variants (endTime 0.04). The
 # regression probe activates at 28.6ms (monodomain) and 28.9ms (hybrid) on the

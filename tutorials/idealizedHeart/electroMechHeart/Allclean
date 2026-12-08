@@ -19,7 +19,7 @@ cleanSnappyFiles
 rm -rf constant/electro/polyMesh
 rm -rf constant/solid/polyMesh
 rm -rf processor*
-rm -f constant/electro/electroProperties.withDefaultValues
+rm -f constant/electro/*.withDefaultValues constant/*.withDefaultValues
 rm -f constant/solid/solidProperties.withDefaultValues
 rm -f log.*
 
@@ -28,10 +28,20 @@ rm -f log.*
 # fields behind. These are solver output, never source data.
 find . -maxdepth 1 -regex '\./-?[0-9]+\(\.[0-9]+\)?' ! -name '0' -exec rm -rf {} +
 
+# The variant dictionaries are links made by Allrun: remove every such link,
+# never a regular file.
+for f in electroProperties myocardiumProperties ionicProperties \
+         conductionSystemProperties torsoProperties ecgProperties
+do
+    [ -L "constant/electro/$f" ] && rm "constant/electro/$f"
+done
+for f in electroMechanicalProperties activeTensionProperties
+do
+    [ -L "constant/$f" ] && rm "constant/$f"
+done
+
 # f0, sheet, tm, and Conductivity are copied in from ../mesh/0/ and f0f is
 # made from f0 by Allrun, not supplied source in this case directory - remove
 # them.
 # t is derived by setExprFields from tm, also not source.
 rm -f 0/solid/f0 0/solid/f0f 0/solid/sheet 0/electro/tm 0/solid/tm 0/electro/Conductivity 0/electro/t
-# The variant dictionaries are symlinks made by Allrun.
-rm -f constant/electro/electroProperties constant/electroMechanicalProperties

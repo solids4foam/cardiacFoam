@@ -10,7 +10,8 @@ usage()
     cat <<USAGE
 Usage: ${0##*/} [parallel] [OPTION]...
 
-Options (parameters are written to local/ and included by the dictionaries):
+Options (-ecg links dictionary variants of constant/; the other values are written to
+local/ and included by the dictionaries):
   parallel                  decomposePar, run cardiacFoam in parallel, reconstructPar
   -mesh hex|tet             blockMesh cubed sphere (default) or gmsh tetrahedra
                             (shell.geo.template)
@@ -230,7 +231,7 @@ echo "N $N;" > local/mesh
 
 if $conormalStabilisation
 then
-    echo "eikonalConormalStabilisation true;" > local/metric
+    echo "eikonalConormalStabilisation true;" > local/stabilisation
 fi
 
 if [ "$relaxation" = none ]
@@ -254,28 +255,35 @@ then
     echo "c0 [ 0 0 -0.5 0 0 0 0 ] $c0;" > local/c0
 fi
 
+# Electro dictionaries: remove the links of a previous run, then link the
+# root of this run and, with -ecg, the ECG domain
+for f in electroProperties myocardiumProperties ionicProperties \
+         conductionSystemProperties torsoProperties ecgProperties \
+         activeTensionProperties
+do
+    [ -L "constant/$f" ] && rm "constant/$f"
+done
 if $ecg
 then
-    echo 'ecgDomains { $:_ecgDomains; }' > local/ecg
+    ln -s electroProperties.eikonalECG constant/electroProperties
+    ln -s ecgProperties.eikonalECG constant/ecgProperties
     # The sine template and sampling of the cube case, with the higher
     # quadrature orders its shorter wavelength in space needs
     if [ "$template" = sine ]
     then
+        cat > local/ecgSampling <<EOF
+start           0;
+end             2;
+deltaT          0.01;
+EOF
         cat > local/ecgTemplate <<EOF
-sampling
-{
-    start           0;
-    end             2;
-    deltaT          0.01;
-}
-verificationModel
-{
-    template    sine;
-    referenceQuadratureOrder    192;
-    checkQuadratureOrders    (48 96 128);
-}
+template    sine;
+referenceQuadratureOrder    192;
+checkQuadratureOrders    (48 96 128);
 EOF
     fi
+else
+    ln -s electroProperties.noECG constant/electroProperties
 fi
 
 # The stock control overrides the gradient entries of system/fvSchemes

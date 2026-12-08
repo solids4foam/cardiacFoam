@@ -33,11 +33,14 @@ def _dict_scalar(text: str, keyword: str) -> str | None:
 
 
 def _case_labels(case_dir: Path) -> tuple[str, str, str]:
-    """Read (solver, ionic_model, tissue) from the case's own electroProperties."""
-    text = (case_dir / "constant" / "electroProperties").read_text()
-    solver = (_dict_scalar(text, "myocardiumSolver") or "unknown").removesuffix("Solver")
-    ionic_model = _dict_scalar(text, "ionicModel") or "unknown"
-    tissue = _dict_scalar(text, "tissue") or "unknown"
+    """Read (solver, ionic_model, tissue) from the case's own electroProperties and ionicProperties."""
+    constant_dir = case_dir / "constant"
+    root_text = (constant_dir / "electroProperties").read_text()
+    solver = (_dict_scalar(root_text, "myocardiumSolver") or "unknown").removesuffix("Solver")
+    ionic_path = constant_dir / "ionicProperties"
+    ionic_text = ionic_path.read_text() if ionic_path.is_file() else ""
+    ionic_model = _dict_scalar(ionic_text, "ionicModel") or "unknown"
+    tissue = _dict_scalar(ionic_text, "tissue") or "unknown"
     return solver, ionic_model, tissue
 
 

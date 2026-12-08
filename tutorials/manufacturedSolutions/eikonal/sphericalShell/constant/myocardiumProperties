@@ -1,0 +1,40 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  2412                                  |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+FoamFile
+{
+    version         2;
+    format          ascii;
+    class           dictionary;
+    location        "constant";
+    object          myocardiumProperties;
+}
+
+conductivitySource field;
+chi             [ 0 -1 0 0 0 0 0 ] 3;
+cm              [ -1 -4 4 0 0 2 0 ] 2;
+c0              [ 0 0 -0.5 0 0 0 0 ] 1;
+// Allrun -c0
+#includeIfPresent "<case>/local/c0"
+sealedHeartBoundary true;
+eikonalAdvectionDiffusionApproach true;
+// Allrun -formulation
+#includeIfPresent "<case>/local/formulation"
+eikonalConormalStabilisation false;
+// Allrun -conormalStabilisation
+#includeIfPresent "<case>/local/stabilisation"
+useGraphPrePopulation true;
+verificationModel
+{
+    type    manufacturedShellEikonalVerifier;
+    N       12;
+    // Allrun -N, -exactStart, -pinnedRadius, -eigenvalues and -fibreAngles
+    #includeIfPresent "<case>/local/verification"
+}
+
+// ************************************************************************* //

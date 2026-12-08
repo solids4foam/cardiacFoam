@@ -39,6 +39,8 @@ values.
 tutorials/benchmarks/NiedererEtAl2011verification/monodomain/
 ├── constant/
 │   ├── electroProperties
+│   ├── myocardiumProperties
+│   ├── ionicProperties
 │   └── physicsProperties
 ├── system/
 │   ├── blockMeshDict
@@ -69,20 +71,29 @@ tutorials/benchmarks/NiedererEtAl2011verification/monodomain/
 `constant/electroProperties`:
 
 ```cpp
-myocardiumSolver monodomainSolver;
+myocardiumSolver    monodomainSolver;
+torsoCoupling       none;
+conductionSystem    no;
+ecg                 no;
+```
 
-monodomainSolverCoeffs
+`constant/myocardiumProperties`:
+
+```cpp
+solutionAlgorithm implicit;   // or explicit via sweeps
+
+externalStimulus
 {
-    ionicModel TNNPcompactBatched;
-    batchedIntegrator rushLarsen;
-    tissue epicardialCells;
-    solutionAlgorithm implicit;   // or explicit via sweeps
-
-    externalStimulus
-    {
-        ...
-    }
+    ...
 }
+```
+
+`constant/ionicProperties`:
+
+```cpp
+ionicModel TNNPcompactBatched;
+batchedIntegrator rushLarsen;
+tissue epicardialCells;
 ```
 
 ## Execution flow
@@ -127,6 +138,6 @@ The Δx 0.1 mm cases take hours each and are meant for an HPC run.
 
 ## Notes on dictionary entries
 
-`constant/electroProperties` selects the batched TNNP model with Rush-Larsen
+`constant/ionicProperties` selects the batched TNNP model with Rush-Larsen
 gating: the same wavefront as TNNP, much faster. The batched models do not use
 the `ODESolver`, so there is no `solver` or `maxSteps` entry.

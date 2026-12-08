@@ -86,8 +86,21 @@ The restitution constants and how they were measured are described in
 ./Allclean
 ```
 
-`Allrun` links `constant/electroProperties` and `system/controlDict` to the
-chosen variant.
+`Allrun` links `constant/myocardiumProperties`,
+`constant/conductionSystemProperties` and `system/controlDict` to the chosen
+variant. Default: `antegrade`, i.e. `myocardiumProperties.antegrade`,
+`conductionSystemProperties.antegrade` and `controlDict.antegrade`.
+
+| Variant | `myocardiumProperties` | `conductionSystemProperties` | `controlDict` |
+| --- | --- | --- | --- |
+| `antegrade` | `.antegrade` | `.antegrade` | `.antegrade` |
+| `retrograde` | `.retrograde` | `.retrograde` | `.retrograde` |
+| `monodomain` | `.antegrade` | `.monodomain` | `.monodomain` |
+
+`constant/electroProperties` (`myocardiumSolver monodomainSolver;`,
+`torsoCoupling none;`, `conductionSystem yes;`, `ecg no;`) and
+`constant/ionicProperties` (the slab's cell model) are the same for every
+variant.
 
 ## Outputs
 
@@ -121,16 +134,21 @@ them in mm.
 
 **Variants.**
 
-- `electroProperties.antegrade`: no tissue stimulus; every myocardial
+- `antegrade` (`myocardiumProperties.antegrade`,
+  `conductionSystemProperties.antegrade`): no tissue stimulus; every myocardial
   activation enters through a junction. `apdNominal`, `minimumDI90` and
   `escapeInterval` use the compiled defaults. The escape occurs at 1.20247 s;
   root beats at intervals of 0.4975 s and 0.4 s are captured, and the beat at
   0.3 s falls below `apdNominal + minimumDI90`.
-- `electroProperties.retrograde`: two tissue beats 0.5 s apart, each on the
-  junction at node 4.
-- `electroProperties.monodomain`: current is injected at the root node over
-  each stimulus window. `ionicModels` runs Courtemanche (`myocyte`) on the
-  `atria` cell zone, x < 25 mm, and BuenoOrovio (`epicardialCells`) on the
-  `ventricles` cell zone, which holds the three junctions; the ODE solver
-  settings outside `ionicModels` apply to both. `Allrun` creates the zones
-  with `topoSet` for this variant only.
+- `retrograde` (`myocardiumProperties.retrograde`,
+  `conductionSystemProperties.retrograde`): two tissue beats 0.5 s apart
+  (`externalStimulus`), each on the junction at node 4; the network entry has
+  no `rootStimulus`.
+- `monodomain` (`myocardiumProperties.antegrade`,
+  `conductionSystemProperties.monodomain`): current is injected at the root
+  node over each stimulus window; the network's cell model is its `ionic { }`
+  block. `ionicModels` in `ionicProperties.monodomain` runs Courtemanche
+  (`myocyte`) on the `atria` cell zone, x < 25 mm, and BuenoOrovio
+  (`epicardialCells`) on the `ventricles` cell zone, which holds the three
+  junctions; the ODE solver settings outside `ionicModels` apply to both.
+  `Allrun` creates the zones with `topoSet` for this variant only.

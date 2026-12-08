@@ -18,7 +18,7 @@ FoamFile
 // linearly from -60 to +60 degrees across the 3 mm y extent:
 //   G = ST I + (SL - ST) f f^T,  f = (cos theta, 0, sin theta)
 // SL and ST are the longitudinal and transverse conductivities of the
-// monodomain tensor in constant/electroProperties.monodomain.
+// monodomain tensor in ../monodomain/constant/myocardiumProperties.
 
 readFields      ();
 

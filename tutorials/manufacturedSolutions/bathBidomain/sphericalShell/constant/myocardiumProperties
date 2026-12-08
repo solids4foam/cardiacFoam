@@ -1,0 +1,68 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v1912                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version         2;
+    format          ascii;
+    class           dictionary;
+    location        "constant";
+    object          myocardiumProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The intracellular space is sealed on both spheres
+sealedHeartBoundary true;
+bathHeartPhiETrace zeroGradient;
+bathPredictorCorrector yes;
+// Allrun -trace and -predictorCorrector
+#includeIfPresent "<case>/local/myocardium"
+cellZone        myocardium;
+conductivitySource field;
+chi             [ 0 -1 0 0 0 0 0 ] 3;
+cm              [ -1 -4 4 0 0 2 0 ] 2;
+timeCouplingScheme godunov;
+verificationModel
+{
+    type            manufacturedShellBathBidomainVerifier;
+    N               12;
+    outerClosure    insulated;
+    parameterSet    default;
+    // Allrun -N, -outer and -parameterSet
+    #includeIfPresent "<case>/local/verification"
+    // Body surface: the curved conductor's eight electrodes at |x| = 1.47
+    // and its probes in the outer bath and the pool
+    electrodePositions
+    {
+        surface1        ( 1.2228 0.8015 -0.1527 );
+        surface2        ( 0.2016 0.6627 1.2966 );
+        surface3        ( 1.1745 -0.8486 -0.2475 );
+        surface4        ( -0.2508 1.3845 -0.4257 );
+        surface5        ( -0.3203 -0.8630 1.1461 );
+        surface6        ( 0.1463 -0.3572 -1.4184 );
+        surface7        ( -1.3923 0.4245 0.2054 );
+        surface8        ( -0.8235 -1.1660 -0.3509 );
+        outerNear       ( 0.0517 1.0713 0.0811 );
+        outerSide       ( -1.2117 -0.4313 0.6271 );
+        outerFar        ( 0.9113 0.8121 -0.6730 );
+        pool            ( 0.1131 -0.0733 0.2117 );
+    }
+}
+solutionAlgorithm implicit;
+phiERefPoint    ( 0.7413 0.0317 0.0291 );
+phiEReferenceValue 0;
+externalStimulus
+{
+    stimulusLocationMin ( 0 0 0 );
+    stimulusLocationMax ( 0 0 0 );
+    stimulusDuration [ 0 0 1 0 0 0 0 ] 0;
+    stimulusIntensity [ 0 -3 0 0 0 1 0 ] 0;
+    stimulusStartTime 0;
+}
+
+
+// ************************************************************************* //

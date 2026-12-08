@@ -3,7 +3,7 @@
     "entry": "manufacturedBathBidomain",
     "cases_root": "tutorials",
     "parallel": true,
-    "constant/electroProperties:bidomainSolverCoeffs.bathPredictorCorrector": false
+    "constant/myocardiumProperties:bathPredictorCorrector": false
   },
   "sweep": {
     "mode": "zip",

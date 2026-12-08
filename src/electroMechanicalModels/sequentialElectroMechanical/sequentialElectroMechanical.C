@@ -47,7 +47,18 @@ sequentialElectroMechanical::sequentialElectroMechanical
     const word& region
 )
 :
-    electroMechanicalModel(typeName, runTime, region),
+    electroMechanicalModel
+    (
+        typeName,
+        // dimension: read by manufacturedElectromechanicsVerifier
+        wordList
+        ({
+            "TaScale", "activeTensionSignal", "activeTensionTemplates",
+            "verificationModel", "dimension"
+        }),
+        runTime,
+        region
+    ),
     Ta_
     (
         IOobject
@@ -71,7 +82,7 @@ sequentialElectroMechanical::sequentialElectroMechanical
     (
         activeTensionModel::New
         (
-            electroMechanicalProperties(),
+            activeTensionProperties(),
             electro().mesh().nCells()
         )
     ),
@@ -94,12 +105,26 @@ sequentialElectroMechanical::sequentialElectroMechanical
         ) == "templates"
     )
     {
+        // ionicHeterogeneity of ionicProperties, or myocardiumProperties
+        const dictionary* heterogeneityPtr =
+            electro().dictionaries().heterogeneityDict();
+
+        if (!heterogeneityPtr)
+        {
+            FatalIOErrorInFunction(electroMechanicalProperties())
+                << "Template signals need an ionicHeterogeneity block in "
+                << "ionicProperties or, for eikonalSolver, in "
+                << "myocardiumProperties."
+                << exit(FatalIOError);
+        }
+
         templateProviderPtr_.reset
         (
             new templateSignalProvider
             (
                 electro().mesh(),
-                electroMechanicalProperties().subDict("activeTensionTemplates")
+                electroMechanicalProperties().subDict("activeTensionTemplates"),
+                *heterogeneityPtr
             )
         );
         staticActivation_ = !prov;
@@ -239,7 +264,8 @@ sequentialElectroMechanical::sequentialElectroMechanical
         verificationModelPtr_ =
             electromechanicalVerificationModel::New
             (
-                electroMechanicalProperties()
+                electroMechanicalProperties(),
+                activeTensionProperties()
             );
     }
 
@@ -346,7 +372,7 @@ void sequentialElectroMechanical::prePaceActiveTension
         autoPtr<ionicModel> cellPtr = prePacing.newSingleCell(regionI, true);
 
         autoPtr<activeTensionModel> tensionPtr =
-            activeTensionModel::New(electroMechanicalProperties(), 1);
+            activeTensionModel::New(activeTensionProperties(), 1);
         tensionPtr->setElectromechanicalSignalProvider(cellPtr());
         tensionPtr->validateProvider();
 

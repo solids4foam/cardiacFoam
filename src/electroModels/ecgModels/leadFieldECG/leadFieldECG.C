@@ -25,11 +25,11 @@ namespace Foam
 
 leadFieldECG::leadFieldECG
 (
-    const dictionary& electroProperties,
+    const electroDictionaries& dictionaries,
     const word& ecgDomainName
 )
 :
-    electroProperties_(electroProperties),
+    dictionaries_(dictionaries),
     ecgDomainName_(ecgDomainName),
     conductorPtr_(),
     heartWeights_(),
@@ -49,7 +49,7 @@ void leadFieldECG::load
         new leadFieldConductor
         (
             provider,
-            electroProperties_,
+            dictionaries_,
             ecgDomainName_,
             electrodeNames,
             electrodePositions

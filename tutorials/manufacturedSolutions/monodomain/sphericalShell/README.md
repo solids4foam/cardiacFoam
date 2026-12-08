@@ -90,8 +90,14 @@ cellZone, `myocardium`.
 ./Allclean
 ```
 
-Every option writes a file in `local/`, which the dictionaries include;
-`Allclean` removes `local/`, `0/` and the mesh. `Allrun` stops with
+The electro dictionaries are `constant/myocardiumProperties`,
+`constant/ionicProperties` and the variant files
+`constant/electroProperties.noECG|pseudoECG` and
+`constant/ecgProperties.pseudoECG`, which `Allrun` links under their plain
+names. Default: `electroProperties.noECG` and no `ecgProperties`; `-ecg`
+links `electroProperties.pseudoECG` and `ecgProperties.pseudoECG`. Every
+other option writes a file in `local/`, which the dictionaries include;
+`Allclean` removes the links, `local/`, `0/` and the mesh. `Allrun` stops with
 `run ./Allclean first` if a mesh log exists, and, for `-mesh tet`, when `gmsh`
 or `gmshToFoam` is missing or gmsh reports an error.
 
@@ -104,7 +110,7 @@ or `gmshToFoam` is missing or gmsh reports an error.
 | `-wallGradient sealed\|stock` | `sealedWallLeastSquares` or the stock `leastSquares` for `grad(Vm)` | sealed |
 | `-dt x` | time step | `endTime/ceil(endTime/(0.00892857 (10/N)^2))` |
 | `-endTime x` | end time | 0.2 |
-| `-ecg` | the pseudo-ECG at E1-E5 and its shell reference (writes `local/ecg`) | off |
+| `-ecg` | the pseudo-ECG at E1-E5 and its shell reference (links `electroProperties.pseudoECG` and `ecgProperties.pseudoECG`) | off |
 | `-electrodes file` | with `-ecg`: extra `name (x y z);` electrodes, `\|x\| > 1` (copied to `local/electrodes`) | none |
 
 `postProcessing/3D_<hex|tet>_<N>_cells.dat` holds the error summary
@@ -115,9 +121,9 @@ rows of
 
 ## Pseudo-ECG (`-ecg`)
 
-The ECG domain is the case variable `_ecgDomains` of
-`constant/electroProperties`; `local/ecg` makes it the `ecgDomains` block
-(`ecgDomains { $:_ecgDomains; }`), so without `-ecg` the case runs no ECG. The verifier's reference at electrode `e` is the
+The ECG domain is `constant/ecgProperties.pseudoECG`; `-ecg` links it as
+`constant/ecgProperties` beside the root `electroProperties.pseudoECG`
+(`ecg yes`), so without `-ecg` the case runs no ECG. The verifier's reference at electrode `e` is the
 shell integral of the pseudo-ECG section of
 [monodomain_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/monodomain/monodomain_mms.pdf), with
 `F`, `grad F`, `G`, `r1` and `r2` from `manufacturedShellMonodomainReference.H`

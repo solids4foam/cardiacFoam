@@ -2,7 +2,9 @@
 
 `src/ionicModels` holds the runtime-selectable cellular models used by
 cardiacFoam. Models are constructed through the `Foam::ionicModel` factory and
-selected from the `ionicModel` entry in `electroProperties`.
+selected from the `ionicModel` entry of the dictionary the caller passes:
+`ionicProperties` for the myocardium, the `ionic` sub-dictionary of a
+`conductionSystemProperties` entry for a conduction network.
 
 The compiled model set, from `src/ionicModels/Make/files`:
 
@@ -158,11 +160,8 @@ debug output filtering, and coupling-signal discovery.
 ```text
 outputVariables
 {
-    ionic
-    {
-        export (...);
-        debug  (...);
-    }
+    export (...);
+    debug  (...);
 }
 ```
 

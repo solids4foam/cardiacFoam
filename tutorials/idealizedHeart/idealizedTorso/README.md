@@ -194,14 +194,29 @@ every time step (`postProcessing/torsoECG.dat`).
 | `-endTime t` | end time (s) | 0.6 |
 | `-laplacian corrected\|bounded` | Laplacian of `Vm` in the heart (see "Laplacian of Vm") | `corrected` |
 
-`constant/electroProperties` holds the defaults, `leadField` and `sealed`:
-`torsoCoupling leadField`, `sealedHeartBoundary true` and the reference point
-of the heart-only `phiE`. `Allrun` writes the other options to `local/`, which
-the dictionary includes when present:
+The electro dictionaries in `constant/`:
 
-- `stock`: `sealedHeartBoundary false` in `local/wall`;
-- `bath`: `torsoCoupling bath` in `local/coupling`, and in `local/myocardium`
-  the heart-only reference point removed and `bathPredictorCorrector yes`, so
+| File | Holds |
+|---|---|
+| `electroProperties.leadField`, `electroProperties.bath` | the root: `myocardiumSolver bidomainSolver`, `torsoCoupling`, `conductionSystem yes`, `ecg yes` |
+| `myocardiumProperties` | the bidomain myocardium: wall, cell zone, conductivity source, `chi`, `cm`, algorithm, the reference point of the heart-only `phiE` |
+| `ionicProperties` | the myocardium's cell model and its regions |
+| `conductionSystemProperties` | the Purkinje network, its cell model (`ionic`) and its coupling to the myocardium (`coupling`) |
+| `torsoProperties` | the torso conductor, the same for both couplings |
+| `ecgProperties` | the `torsoECG` electrodes |
+
+The two couplings differ in the root alone. `Allrun` removes the electro
+dictionary links of a previous run and links `constant/electroProperties` to
+`electroProperties.<coupling>`. Default: `leadField`, i.e.
+`electroProperties.leadField`. The link is listed in the case's `.gitignore`,
+and `Allclean` removes it.
+
+- `stock`: `Allrun` writes `sealedHeartBoundary false` to `local/wall`, which
+  `myocardiumProperties` includes when present, directly after its default
+  `sealedHeartBoundary true`;
+- `bath`: `torsoCoupling bath` in `electroProperties.bath`. The heart-only
+  reference point of `myocardiumProperties` is not read, and
+  `bathPredictorCorrector` keeps its default `yes`, so
   each step solves `Vm` and then the two PIMPLE passes (`nOuterCorrectors 2`)
   of the global `phiE` and `Vm`.
 
@@ -245,7 +260,13 @@ idealizedTorso/
 │   ├── tier
 │   └── needs-solids4foam
 ├── constant/
-│   ├── electroProperties
+│   ├── electroProperties.leadField
+│   ├── electroProperties.bath
+│   ├── myocardiumProperties
+│   ├── ionicProperties
+│   ├── conductionSystemProperties
+│   ├── torsoProperties
+│   ├── ecgProperties
 │   ├── heartConductivity
 │   ├── physicsProperties
 │   └── prePacingProperties

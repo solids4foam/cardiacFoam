@@ -27,11 +27,20 @@ y = [-0.0040, 0.0020] m
 z = [0.0030, 0.0060] m
 ```
 
-`monodomainSolverCoeffs.ionicHeterogeneity` (`mode namedRegions;`) classifies cells into `endocardialCells`/`mCells`/`epicardialCells` regions (`range (0 0.3)`/`range (0.3 0.7)`/`range (0.7 1)`) from a field that must be 0 at the endocardium and 1 at the epicardium — the opposite of this mesh's `tm` convention. `system/electro/setExprFieldsDict` derives `t = 1 - tm` for it to read; `Allrun` runs `setExprFields -region electro` for this.
+`ionicHeterogeneity` (`mode namedRegions;`; in `constant/electro/ionicProperties.monodomain`, and in `constant/electro/myocardiumProperties.eikonal` for the `eikonal` variant, which has no cell model) classifies cells into `endocardialCells`/`mCells`/`epicardialCells` regions (`range (0 0.3)`/`range (0.3 0.7)`/`range (0.7 1)`) from a field that must be 0 at the endocardium and 1 at the epicardium — the opposite of this mesh's `tm` convention. `system/electro/setExprFieldsDict` derives `t = 1 - tm` for it to read; `Allrun` runs `setExprFields -region electro` for this.
 
 ## Variants
 
-`./Allrun` runs the `monodomain` variant; `./Allrun eikonal` runs the `eikonal` variant. `Allrun` links `constant/electro/electroProperties` and `constant/electroMechanicalProperties` to the chosen variant's `.monodomain` or `.eikonal` files.
+`./Allrun` runs the `monodomain` variant; `./Allrun eikonal` runs the `eikonal` variant. The variant dictionaries are tracked as `<file>.monodomain` and `<file>.eikonal`; `Allrun` removes the links of a previous run and links the chosen variant's set under the plain names:
+
+| linked name | `monodomain` (default) | `eikonal` |
+|---|---|---|
+| `constant/electro/electroProperties` | `.monodomain` | `.eikonal` |
+| `constant/electro/myocardiumProperties` | `.monodomain` | `.eikonal` |
+| `constant/electro/ionicProperties` | `.monodomain` | none (no cell model) |
+| `constant/electroMechanicalProperties` | `.monodomain` | `.eikonal` |
+
+Default: `monodomain`, i.e. `constant/electro/electroProperties.monodomain`, `constant/electro/myocardiumProperties.monodomain`, `constant/electro/ionicProperties.monodomain` and `constant/electroMechanicalProperties.monodomain`. `constant/activeTensionProperties` is a plain file shared by both variants. The linked names are listed in the case's `.gitignore`, and `Allclean` removes them.
 
 - `monodomain`: `monodomainSolver` tissue; the active tension reads `Cai` from the TNNP ionic model in each cell.
 - `eikonal`: `eikonalSolver` tissue with the same mesh, conductivity, `c0` as `../electroHeart` and the same apical box, where the activation time is 0. The activation is solved once in the first step. With `activeTensionSignal templates;` the active tension reads `Cai` from TNNP single-cell templates, one per `ionicHeterogeneity` region, at `t - activationTime`. The templates' time zero is their upstroke. `stim_start 0` makes the first template sample TNNP's initial state, the resting state the monodomain variant starts from. The eikonal variant activates the apex at 0 ms, the monodomain variant at 3.2 ms (stimulus at 2 ms).
@@ -44,7 +53,7 @@ For a more physiological pumping simulation, replace the zero endocardial tracti
 
 ## Parameter scope
 
-The isotropic passive law (`E=100 kPa`, `nu=0.3`) is a first-integration-test approximation. `monodomainSolverCoeffs` sets `conductivitySource field;`, reading the anisotropic conductivity tensor `Conductivity` (`0/electro/Conductivity`, a `volSymmTensorField`) rather than a uniform value. Active mechanics use the rule-based fibre field `f0`; the passive mechanics remain an isotropic neo-Hookean approximation. Review and calibrate passive, active, cavity-pressure, and pericardial parameters before using this case for physiological predictions.
+The isotropic passive law (`E=100 kPa`, `nu=0.3`) is a first-integration-test approximation. `constant/electro/myocardiumProperties.*` sets `conductivitySource field;`, reading the anisotropic conductivity tensor `Conductivity` (`0/electro/Conductivity`, a `volSymmTensorField`) rather than a uniform value. Active mechanics use the rule-based fibre field `f0`; the passive mechanics remain an isotropic neo-Hookean approximation. Review and calibrate passive, active, cavity-pressure, and pericardial parameters before using this case for physiological predictions.
 
 ## Run prerequisites
 
@@ -52,8 +61,8 @@ This needs cardiacFoam compiled with solids4foam, including `libelectroMechanica
 
 ## Notes on dictionary entries
 
-**Stimulus.** The apical stimulus box in `constant/electro/electroProperties`
-contains 26 cell centres at the mesh apex, where the supplied `apicobasal`
+**Stimulus.** The apical stimulus box in
+`constant/electro/myocardiumProperties.*` contains 26 cell centres at the mesh apex, where the supplied `apicobasal`
 coordinate is smallest. All values are SI: the shared mesh in `../mesh/` is
 already in adult-heart-scale metres and `Allrun` copies it as-is. The ionic
 and mechanical states remain at rest for 2 ms before the apical pacing pulse
@@ -65,12 +74,13 @@ is 5 ms.
 **Active tension.** `0/solid/Ta` is the initial active tension. The
 electromechanical model registers and solves `Ta`, but the solid model builds
 its stiffness while it is constructed, before that field exists, so
-`electroMechanicalLaw` reads `Ta` from this file. Both
-`constant/electroMechanicalProperties.*` select the scalar
+`electroMechanicalLaw` reads `Ta` from this file.
+`constant/activeTensionProperties` selects the scalar
 `LandNiedererTWorld` model, integrated with the `ODESolver` settings (`RKF45`,
-`absTol 1e-8`, `relTol 1e-6`); the `eikonal` variant adds
-`activeTensionSignal templates` and its `activeTensionTemplates` (see
-Variants). The batched versions of the active-tension models are listed in
+`absTol 1e-8`, `relTol 1e-6`), for both variants.
+`constant/electroMechanicalProperties.*` name the two regions; the `eikonal`
+variant adds `activeTensionSignal templates` and its `activeTensionTemplates`
+(see Variants). The batched versions of the active-tension models are listed in
 [`src/activeTensionModels/README.md`](../../../src/activeTensionModels/README.md).
 
 **Solid solver.** In `constant/solid/solidProperties`, `rTol` is the relative

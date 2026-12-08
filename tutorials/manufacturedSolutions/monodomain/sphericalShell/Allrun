@@ -10,7 +10,8 @@ usage()
     cat <<USAGE
 Usage: ${0##*/} [parallel] [OPTION]...
 
-Options (parameters are written to local/ and included by the dictionaries):
+Options (-ecg links dictionary variants of constant/; the other values are written to
+local/ and included by the dictionaries):
   parallel                  decomposePar, run cardiacFoam in parallel, reconstructPar
   -mesh hex|tet             blockMesh cubed sphere (default) or gmsh tetrahedra
                             (shell.geo.template)
@@ -156,10 +157,21 @@ mkdir local
 echo "N $N;" > local/mesh
 echo "N $N;" > local/verification
 
+# Electro dictionaries: remove the links of a previous run, then link the
+# root of this run and, with -ecg, the ECG domain
+for f in electroProperties myocardiumProperties ionicProperties \
+         conductionSystemProperties torsoProperties ecgProperties \
+         activeTensionProperties
+do
+    [ -L "constant/$f" ] && rm "constant/$f"
+done
 if $ecg
 then
-    echo 'ecgDomains { $:_ecgDomains; }' > local/ecg
+    ln -s electroProperties.pseudoECG constant/electroProperties
+    ln -s ecgProperties.pseudoECG constant/ecgProperties
     [ -z "$electrodes" ] || cp "$electrodes" local/electrodes
+else
+    ln -s electroProperties.noECG constant/electroProperties
 fi
 
 # The stock control overrides the gradient entries of system/fvSchemes

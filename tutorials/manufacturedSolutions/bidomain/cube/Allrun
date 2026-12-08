@@ -167,10 +167,8 @@ mkdir local
 
 echo "N $N;" > local/mesh
 
-cat > local/field <<EOF
-dimension           "${dim}D";
-timeCouplingScheme  $coupling;
-EOF
+echo "dimension           \"${dim}D\";" > local/dimension
+echo "timeCouplingScheme  $coupling;" > local/timeCoupling
 
 if [ "$gradient" = GaussLinear ]
 then
@@ -187,7 +185,7 @@ grad(Vm.component(0))   sealedWallLeastSquares;
 grad(phiE)              sealedWallLeastSquares;
 grad(phiE.component(0)) sealedWallLeastSquares;
 EOF
-    echo "sealedHeartBoundary true;" >> local/field
+    echo "sealedHeartBoundary true;" > local/wall
 fi
 
 echo "ddt(Vm)         $ddt;" > local/ddt

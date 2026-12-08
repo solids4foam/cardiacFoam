@@ -25,6 +25,11 @@ Description
     electroModel and a solidModel in separate regions, and delegates to
     derived classes for the coupling scheme.
 
+    constant/electroMechanicalProperties selects the model and holds its
+    coupling flat: electroRegion, solidRegion and the keys the model reads;
+    any other keyword is fatal. constant/activeTensionProperties holds the
+    active-tension model, checked by activeTensionKeys.
+
 Author
     Philip Cardiff, UCD. All rights reserved.
 
@@ -59,8 +64,8 @@ class electroMechanicalModel
 {
     // Private data
 
-        //- Electro-mechanical properties dictionary
-        dictionary& electroMechanicalProperties_;
+        //- constant/activeTensionProperties
+        IOdictionary activeTensionProperties_;
 
         //- Electro solver
         autoPtr<electroModel> electro_;
@@ -82,10 +87,10 @@ protected:
 
     // Protected Member Functions
 
-        //- Return sub-dictionary
+        //- constant/electroMechanicalProperties
         dictionary& electroMechanicalProperties()
         {
-            return electroMechanicalProperties_;
+            return *this;
         }
 
 
@@ -112,10 +117,12 @@ public:
 
     // Constructors
 
-        //- Construct from components
+        //- Construct from components; modelKeys are the keys of
+        //  electroMechanicalProperties that the model reads
         electroMechanicalModel
         (
             const word& type,
+            const wordList& modelKeys,
             Time& runTime,
             const word& region = dynamicFvMesh::defaultRegion
         );
@@ -146,10 +153,16 @@ public:
                 return electro_().runTime();
             }
 
-            //- Return sub-dictionary
+            //- constant/electroMechanicalProperties
             const dictionary& electroMechanicalProperties() const
             {
-                return electroMechanicalProperties_;
+                return *this;
+            }
+
+            //- constant/activeTensionProperties
+            const dictionary& activeTensionProperties() const
+            {
+                return activeTensionProperties_;
             }
 
             //- Return electro model

@@ -10,7 +10,8 @@ usage()
     cat <<USAGE
 Usage: ${0##*/} [parallel] [OPTION]...
 
-Options (parameters are written to local/ and included by the dictionaries):
+Options (-field and -dim link dictionary variants of constant/; the other values are
+written to local/ and included by the dictionaries):
   parallel                  decomposePar, run cardiacFoam in parallel, reconstructPar
   -mesh hex|tet             blockMesh box (default) or gmsh tetrahedra of the unit cube
                             (box.geo.template, 3D only)
@@ -167,33 +168,33 @@ mkdir local
 
 echo "N $N;" > local/mesh
 
-# The manufactured field selects the conductivity, the field verifier and the
-# pseudo-ECG reference
+# Electro dictionaries: remove the links of a previous run, then link the
+# variants of this run. The manufactured field selects the myocardium (its
+# conductivity and field verifier); the pseudo-ECG and its verifier are 3D only
+for f in electroProperties myocardiumProperties ionicProperties \
+         conductionSystemProperties torsoProperties ecgProperties \
+         activeTensionProperties
+do
+    [ -L "constant/$f" ] && rm "constant/$f"
+done
+ln -s "myocardiumProperties.$field" constant/myocardiumProperties
+if [ "$dim" = 3 ]
+then
+    ln -s electroProperties.pseudoECG constant/electroProperties
+    ln -s ecgProperties.pseudoECG constant/ecgProperties
+else
+    ln -s electroProperties.noECG constant/electroProperties
+fi
+
+echo "timeCouplingScheme  $coupling;" > local/timeCoupling
+echo "dimension           \"${dim}D\";" > local/dimension
+# The pseudo-ECG reference matched to the field
 if [ "$field" = anisotropic ]
 then
-    conductivity="( 0.106875 -0.0084931 -0.022561 0.116682 -0.0130256 0.0398782 )"
-    verifier=manufacturedAnisotropicMonodomainVerifier
-    anisotropicECG=yes
+    echo "anisotropic     yes;" > local/ecgVerification
 else
-    conductivity="( 0.111453302 0 0 0.121585420 0 0.030396355 )"
-    verifier=manufacturedFDAMonodomainVerifier
-    anisotropicECG=no
+    echo "anisotropic     no;" > local/ecgVerification
 fi
-cat > local/field <<EOF
-conductivity        [ -1 -3 3 0 0 2 0 ] $conductivity;
-dimension           "${dim}D";
-timeCouplingScheme  $coupling;
-EOF
-# The pseudo-ECG and its verifier are 3D only
-if [ "$dim" != 3 ]
-then
-    echo "#remove ecgDomains" > local/ecg
-fi
-echo "type    $verifier;" > local/verifier
-cat > local/ecgVerification <<EOF
-dimension       "${dim}D";
-anisotropic     $anisotropicECG;
-EOF
 
 if [ "$gradient" = GaussLinear ]
 then

@@ -95,7 +95,7 @@ when the outer sphere is insulated.
   `sealedHeartBoundary true`, `conductivitySource field` (Gi and Ge written
   by `setManufacturedFields`), `timeCouplingScheme godunov`, `ddt(Vm)`
   `backward`, `bathPredictorCorrector yes`, `bathHeartPhiETrace zeroGradient`;
-- bath: the top-level `torso` block with cellZones `bloodPool` and `bath`,
+- bath: `constant/torsoProperties` with cellZones `bloodPool` and `bath`,
   `bodyAndOrgansConductivity` (written by `setManufacturedFields`),
   `conormalHarmonic` (with `distanceWeightedHarmonic` the cross term of
   the interface faces uses a cell gradient fitted across the kink of
@@ -114,13 +114,20 @@ when the outer sphere is insulated.
 ./Allclean
 ```
 
+The electro dictionaries are `constant/electroProperties`,
+`constant/myocardiumProperties`, `constant/ionicProperties` and the variant
+files `constant/torsoProperties.insulated|grounded`, which `Allrun` links as
+`constant/torsoProperties` by `-outer`. Default: `torsoProperties.insulated`.
+Every other option writes a file in `local/`, which the dictionaries include;
+`Allclean` removes the link, `local/`, `0/` and the mesh.
+
 | option | effect | default |
 |---|---|---|
 | `parallel` | `decomposePar` (6 subdomains, scotch), `cardiacFoam` in parallel, `reconstructPar` | serial |
 | `-mesh hex\|tet` | blockMesh cubed sphere or gmsh tetrahedra (`shell.geo.template`) | hex |
 | `-N n` | cells per unit length; hex: a multiple of 4; tet: element size `1/n` | 12 |
 | `-seed n` | gmsh random seed (`-mesh tet`) | 1 |
-| `-outer insulated\|grounded` | outer sphere insulated, or grounded at the `c0` of the parameter set (0.1 default, -0.05 alternate) | insulated |
+| `-outer insulated\|grounded` | outer sphere insulated, or grounded at the `c0` of the parameter set (0.1 default, -0.05 alternate; `torsoProperties.insulated` or `.grounded`) | insulated |
 | `-parameterSet default\|alternate` | manufactured parameters; `alternate` turns the common mode on | default |
 | `-interface distanceWeightedHarmonic\|conormalHarmonic` | `interfaceConductivityInterpolation` | conormalHarmonic |
 | `-trace zeroGradient\|global` | `bathHeartPhiETrace` | zeroGradient |

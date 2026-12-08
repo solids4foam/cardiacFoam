@@ -2,12 +2,12 @@
 
 ## What it does
 
-Short runs that check how cardiacFoam turns `constant/electroProperties` into
-models: which dictionary configurations are accepted, what each writes, and
-which are rejected and with which message. These are not a physical
-tutorial. Each line of [`checks`](checks) runs one configuration on a small
-base case; [`comparisons`](comparisons) then compares the outputs of pairs of
-checks.
+Short runs that check how cardiacFoam turns the electro dictionaries of
+`constant/` into models: which dictionary configurations are accepted, what
+each writes, and which are rejected and with which message. These are not a
+physical tutorial. Each line of [`checks`](checks) runs one configuration on
+a small base case; [`comparisons`](comparisons) then compares the outputs of
+pairs of checks.
 
 - **Exercises:** run-time selection and keyword reading of
   `electroProperties` for the monodomain, bidomain, eikonal and single-cell
@@ -97,13 +97,27 @@ reproduces the pseudo-ECG written by the solver; these use
 | `base/bath` | 1-D bath-myocardium-bath column (60 cells); bidomain with the extracellular potential domain |
 | `base/leadFieldBox` | 3-D heart+torso box (16 x 5 x 5 cells) sheared in y and z, so that every face is non-orthogonal; the heart touches outer patches and its wall is the processor boundary of a 2-subdomain simple decomposition. Its `Allprepare` builds the lead fields; the variants exercise the discrete adjoint with rotated conductivities |
 | `base/singleCell` | one cell; `singleCellSolver` |
-| `variants/<name>` | files copied over a base, at least `constant/electroProperties` |
+| `base/electroMechanics` | `system/controlDict` and `constant/physicsProperties` (`electroMechanicalModel`) only: its checks stop while the electromechanical model reads its dictionaries, before a mesh is read |
+| `variants/<name>` | files copied over a base: `constant/electroProperties`, `constant/myocardiumProperties` and the other electro dictionaries the variant's root reads, and any other file the variant changes; `variants/electroMechanics`: `constant/electroMechanicalProperties` and `constant/activeTensionProperties` |
 | `post/<script>` | post-processing run after the solver by `post=<script>` checks |
-| `regression/manifests` | files written by each `pass` check |
+| `regression/manifests` | files written by each `pass` check; for the tissue solvers these include the `constant/<file>.withDefaultValues` of every electro dictionary the run reads |
 
-Invalid configurations are mostly a valid variant plus a one-entry
-`foamDictionary` edit, given in the `checks` file. Edits are applied after
-the case preparation, so a variant's own `Allprepare` (for example the
+Invalid configurations are mostly a valid variant plus one or two edits,
+given in the `checks` file and applied with `foamDictionary` to the
+dictionaries in `constant/`. Every edit names its file:
+
+```text
+<file>:<path>=<value>   set an entry of constant/<file>, e.g. myocardiumProperties:solutionAlgorithm=expicit
+<file>:<path>!          remove it, e.g. conductionSystemProperties:purkinjeNetwork/coupling!
+<file>!                 remove constant/<file>, e.g. ecgProperties!
+```
+
+`<path>` separates sub-dictionaries with `/`, and spaces in values are
+written as `~`. A feature is switched off with two edits, its switch and its
+file (`electroProperties:ecg=no ecgProperties!`); either edit alone is a
+`fail` check of the declaration. An edit whose file does not exist, or that
+`foamDictionary` cannot apply, fails the check. Edits are applied after the
+case preparation, so a variant's own `Allprepare` (for example the
 `buildLeadFields` step of the lead-field variants) prepares the unedited
 configuration. A variant's `Allprepare.parallel`, if present, runs after
 `decomposePar` in `np=N` checks.
@@ -133,7 +147,8 @@ level, so they are compared within a tolerance.
   to 0.06 across the 20 columns of cells, so it jumps across the periodic
   faces.
 - The `eikonalECG` variant builds its transmural waveform templates from the
-  block in its `constant/electroProperties`.
+  `ionicHeterogeneity` region map in its `constant/myocardiumProperties`; the
+  eikonal variants have no `ionicProperties`.
 - The single-cell variants (`singleCellBuenoOrovio`,
   `singleCellTWorldActiveTension`) give one beat at 20 ms; `singleCellStimulus`
   times are in ms.

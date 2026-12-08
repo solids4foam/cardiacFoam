@@ -48,7 +48,7 @@ namespace dictionaryKeyCheck
 void checkKeys(const dictionary& dict, const wordRes& allowed);
 
 //- checkKeys on every sub-dictionary of dict, for blocks of user-named
-//  entries such as ecgDomains. A non-dictionary entry is rejected unless
+//  entries such as ecgProperties. A non-dictionary entry is rejected unless
 //  allowedEntries matches it; a sub-dictionary named in skipped is not
 //  checked.
 void checkNamedBlocks

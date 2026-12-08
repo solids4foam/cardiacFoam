@@ -1,0 +1,27 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     |
+    \\  /    A nd           |
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      electroProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Variant graph (default): Allrun -seedProfile flat|front|curvedFront on the
+// isotropic sphere, with the graph and coupler of
+// conductionSystemProperties.graph
+
+myocardiumSolver    eikonalSolver;
+torsoCoupling       none;
+conductionSystem    yes;
+ecg                 no;
+
+// ************************************************************************* //

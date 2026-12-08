@@ -7,7 +7,17 @@ cd "${0%/*}" || exit 1
 cleanCase
 rm -rf case.foam postProcessing local
 rm -f log.*
-rm -f constant/electroProperties.withDefaultValues
+rm -f constant/*.withDefaultValues
+
+# constant/electroProperties is a link to the root dictionary of the coupling
+# (leadField/bath) Allrun selected last: remove every electro dictionary link,
+# never a regular file
+for f in electroProperties myocardiumProperties ionicProperties \
+         conductionSystemProperties torsoProperties ecgProperties \
+         activeTensionProperties
+do
+    [ -L "constant/$f" ] && rm "constant/$f"
+done
 
 # Solved time directories (cleanCase has been observed to leave them behind)
 find . -maxdepth 1 -regex '\./-?[0-9]+\(\.[0-9]+\)?' ! -name '0' -exec rm -rf {} +

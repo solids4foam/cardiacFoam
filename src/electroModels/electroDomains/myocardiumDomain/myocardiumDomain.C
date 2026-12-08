@@ -85,7 +85,7 @@ autoPtr<myocardiumDomain> myocardiumDomain::New
 (
     const fvMesh& supportMesh,
     const word& solverType,
-    const dictionary& electroProperties,
+    const dictionary& myocardiumDict,
     autoPtr<ionicModel> ionic,
     autoPtr<electroVerificationModel> verifier,
     const bool externalPhiE
@@ -93,7 +93,7 @@ autoPtr<myocardiumDomain> myocardiumDomain::New
 {
     autoPtr<fvMeshSubset> meshSubsetPtr
     (
-        createMyocardiumMeshSubset(supportMesh, electroProperties)
+        createMyocardiumMeshSubset(supportMesh, myocardiumDict)
     );
     const fvMesh& myocardiumMesh =
         resolveMyocardiumMesh(supportMesh, meshSubsetPtr);
@@ -103,7 +103,7 @@ autoPtr<myocardiumDomain> myocardiumDomain::New
         new myocardiumDomain
         (
             supportMesh,
-            electroProperties,
+            myocardiumDict,
             std::move(ionic),
             std::move(verifier),
             myocardiumSolver::New
@@ -112,7 +112,7 @@ autoPtr<myocardiumDomain> myocardiumDomain::New
                 supportMesh,
                 meshSubsetPtr.valid() ? &meshSubsetPtr() : nullptr,
                 solverType,
-                electroProperties,
+                myocardiumDict,
                 externalPhiE
             ),
             meshSubsetPtr
@@ -124,15 +124,15 @@ autoPtr<myocardiumDomain> myocardiumDomain::New
 label myocardiumDomain::configuredCellCount
 (
     const fvMesh& mesh,
-    const dictionary& electroProperties
+    const dictionary& myocardiumDict
 )
 {
-    if (!electroProperties.found("cellZone"))
+    if (!myocardiumDict.found("cellZone"))
     {
         return mesh.nCells();
     }
 
-    const word cellZoneName(electroProperties.lookup("cellZone"));
+    const word cellZoneName(myocardiumDict.lookup("cellZone"));
     const label zoneId = mesh.cellZones().findZoneID(cellZoneName);
 
     if (zoneId < 0)
@@ -150,7 +150,7 @@ label myocardiumDomain::configuredCellCount
 myocardiumDomain::myocardiumDomain
 (
     const fvMesh& supportMesh,
-    const dictionary& electroProperties,
+    const dictionary& myocardiumDict,
     autoPtr<ionicModel> ionic,
     autoPtr<electroVerificationModel> verifier,
     autoPtr<myocardiumSolver> diffusionSolverPtr,
@@ -297,18 +297,18 @@ myocardiumDomain::myocardiumDomain
     postProcessFieldNames_(),
     postProcessFields_(),
     ionicModel_(*ionicModelPtr_),
-    electroProperties_(electroProperties),
-    chi_("chi", dimArea/dimVolume, electroProperties_),
-    Cm_("cm", dimCurrent*dimTime/(dimVoltage*dimArea), electroProperties_),
+    myocardiumDict_(myocardiumDict),
+    chi_("chi", dimArea/dimVolume, myocardiumDict_),
+    Cm_("cm", dimCurrent*dimTime/(dimVoltage*dimArea), myocardiumDict_),
     externalStimulus_(stimulusIO::loadExternalStimulusProtocol
     (
-        electroProperties_
+        myocardiumDict_
     )),
     useExplicitAlgorithm_
     (
         dictionaryKeyCheck::getWord
         (
-            electroProperties_,
+            myocardiumDict_,
             "solutionAlgorithm",
             "implicit",
             wordList({"explicit", "implicit"})
@@ -316,11 +316,11 @@ myocardiumDomain::myocardiumDomain
     ),
     timeCouplingScheme_
     (
-        electroProperties_.lookupOrDefault<word>("timeCouplingScheme", "godunov")
+        myocardiumDict_.lookupOrDefault<word>("timeCouplingScheme", "godunov")
     ),
     activationThreshold_
     (
-        electroProperties_.lookupOrDefault<scalar>("activationThreshold", 0.0)
+        myocardiumDict_.lookupOrDefault<scalar>("activationThreshold", 0.0)
     ),
     setDeltaT_(true)
 {

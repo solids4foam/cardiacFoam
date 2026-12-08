@@ -1,0 +1,34 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2412                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      torsoProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Passive torso: blood, lungs, chest wall and the remaining torso, with the
+// cell conductivity field bodyAndOrgansConductivity of 0/. No ground and no
+// surface current: torsoSurface is insulated and phiERefPoint pins the
+// potential (the global phiE with bath, the lead-field conductor with
+// leadField).
+cellZones          ( blood lungs chestWall torso );
+conductivityField  bodyAndOrgansConductivity;
+// Heart-torso faces: the jump-aware interface gradient in the cross term,
+// in both couplings (the operator the bath shell verifies)
+interfaceConductivityInterpolation conormalHarmonic;
+groundPatches          {}
+surfaceCurrentPatches  {}
+// A point inside the torso
+phiERefPoint       (0.0174906176 0.174255908 0.197011104);
+phiEReferenceValue 0;
+
+// ************************************************************************* //

@@ -76,7 +76,7 @@ basis), `sheetNormal` (the third orthonormal direction), `tm`
 LV/RV), `apicobasal` (longitudinal apex-to-base position), and
 `Conductivity` (the per-cell anisotropic conductivity tensor,
 `volSymmTensorField`, the same field `electroMechHeart` uses).
-`*SolverCoeffs` sets `conductivitySource field;` to read it.
+`myocardiumProperties.*` sets `conductivitySource field;` to read it.
 
 `0/activationTime` (`uniform -1`, `zeroGradient`) is tracked source data,
 not derived — only the `eikonal` variant reads it (`MUST_READ`); the
@@ -85,7 +85,9 @@ and never read it.
 
 ## Tissue heterogeneity
 
-`*SolverCoeffs.ionicHeterogeneity` classifies cells into
+`ionicHeterogeneity` (in `ionicProperties.monodomain`; in
+`myocardiumProperties.eikonal` for `eikonal`, which has no cell model)
+classifies cells into
 `endocardialCells`/`mCells`/`epicardialCells` regions (`mode namedRegions;`)
 from a scalar field that must be 0 at the endocardium and 1 at the
 epicardium — the opposite of this mesh's `tm` convention.
@@ -131,7 +133,7 @@ the model defaults.
 `constant/purkinjeGraph` (copied in by `Allrun` from `../mesh/constant/`)
 is a biventricular Purkinje tree grown on this mesh. Its seeds are the LV
 and RV endocardial points nearest the basal-septal AHA segments (2 and 3
-for the LV, 21 for the RV). `electroProperties.*`'s `conductionNetworkDomains.purkinjeNetwork`
+for the LV, 21 for the RV). `conductionSystemProperties.*`'s `purkinjeNetwork` entry
 reads it via `graphFile purkinjeGraph;`, root node 0.
 
 All three variants conduct along the tree at ~3.3 m/s: `hybrid`'s
@@ -169,7 +171,7 @@ the pig tree activates slightly more slowly than the human tree, and faster belo
 
 ## ECG electrodes
 
-`ecgDomains.ECG.electrodePositions` are placed by angle around the LV long
+`ECG.electrodePositions` (`ecgProperties.*`) are placed by angle around the LV long
 axis in the LV frame (`L` apex-to-base, `S` LV
 centre to RV centre, anterior `A = L x S`, here `-z`): V1..V6 at 35, 65, 100,
 135, 170, 205 deg from `S` toward `A`, each at its original apex-base height
@@ -216,8 +218,24 @@ as the junction delay. Keep it fixed when comparing meshes.
 `python3 setup/plot_pseudo_ecg.py --case-dir . --monodomain` (`--eikonal` for the
 `eikonal` variant) plots the pseudo-ECG of a finished run.
 
-`constant/electroProperties` is a symlink to
-`.monodomain`/`.eikonal`/`.hybrid`, swapped by `Allrun` per variant.
+The electro dictionaries in `constant/` are tracked per variant as
+`<file>.<suffix>`; `Allrun` removes the links of a previous run and links the
+selected variant's set under the plain names:
+
+| linked name | `monodomain` (default) | `hybrid` | `eikonal` |
+|---|---|---|---|
+| `electroProperties` | `.monodomain` | `.monodomain` | `.eikonal` |
+| `myocardiumProperties` | `.monodomain` | `.monodomain` | `.eikonal` |
+| `ionicProperties` | `.monodomain` | `.monodomain` | none (no cell model) |
+| `conductionSystemProperties` | `.monodomain` | `.hybrid` | `.eikonal` |
+| `ecgProperties` | `.pseudoECG` | `.pseudoECG` | `.eikonalECG` |
+
+Default: `monodomain`, i.e. `electroProperties.monodomain`,
+`myocardiumProperties.monodomain`, `ionicProperties.monodomain`,
+`conductionSystemProperties.monodomain` and `ecgProperties.pseudoECG`.
+`prePacingProperties` is a plain file shared by the variants. The linked
+names are listed in the case's `.gitignore`, and `Allclean` removes them.
+
 `system/controlDict` is shared by the variants (`endTime 0.04`): the
 injection probe activates at 28.6 ms (`monodomain`) and 28.9 ms (`hybrid`)
 on the human tree, 32.5 and 34.5 ms on the pig tree; `eikonal` overrides its
@@ -226,10 +244,13 @@ own time control internally regardless of `controlDict`, per
 
 ## Notes on dictionary entries
 
-**Variants.** `electroProperties.eikonal` makes both the 3D myocardium and the
+**Variants.** The `eikonal` files (`electroProperties.eikonal`,
+`myocardiumProperties.eikonal`, `conductionSystemProperties.eikonal`,
+`ecgProperties.eikonalECG`) make both the 3D myocardium and the
 1D Purkinje network eikonal (activation-time-only) solves, the cheapest of the
-three solver combinations. `electroProperties.hybrid` couples the full 3D
-reaction-diffusion myocardium of `electroProperties.monodomain` to an eikonal
+three solver combinations. `conductionSystemProperties.hybrid` couples the
+full 3D reaction-diffusion myocardium of the `monodomain` variant
+(`myocardiumProperties.monodomain`, `ionicProperties.monodomain`) to an eikonal
 1D Purkinje network, between the monodomain and eikonal variants. Field and
 graph file names and electrode positions follow this tutorial's own
 convention. The eikonal variant has no intramural box stimulus: activation is

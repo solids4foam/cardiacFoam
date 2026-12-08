@@ -112,8 +112,13 @@ cellZone, `myocardium`.
 ./Allclean
 ```
 
-Every option writes a file in `local/`, which the dictionaries include;
-`Allclean` removes `local/`, `0/Conductivity` and the mesh. `Allrun` stops
+The electro dictionaries are `constant/myocardiumProperties` and the variant
+files `constant/electroProperties.noECG|eikonalECG` and
+`constant/ecgProperties.eikonalECG`, which `Allrun` links under their plain
+names. Default: `electroProperties.noECG` and no `ecgProperties`; `-ecg`
+links `electroProperties.eikonalECG` and `ecgProperties.eikonalECG`. Every
+other option writes a file in `local/`, which the dictionaries include;
+`Allclean` removes the links, `local/`, `0/Conductivity` and the mesh. `Allrun` stops
 with `run ./Allclean first` if a mesh log exists, and, for `-mesh tet`, when
 `gmsh` or `gmshToFoam` is missing or gmsh reports an error.
 
@@ -133,8 +138,8 @@ with `run ./Allclean first` if a mesh log exists, and, for `-mesh tet`, when
 | `-eigenvalues "a b c"` | conductivity eigenvalues in place of the default tensor | default tensor |
 | `-fibreAngles "a b"` | fibre angle at the inner wall and its rotation across the wall, in degrees, with `-eigenvalues` | -20, 90 |
 | `-pinnedRadius x` | radius of the ball of pinned cells | 0.15, the header's `rPin` |
-| `-ecg` | the eikonal ECG at E1-E5 and its shell reference (writes `local/ecg`) | off |
-| `-template singleEvent\|sine` | with `-ecg`: the manufactured ECG template and its sampling (writes `local/ecgTemplate` for `sine`) | singleEvent |
+| `-ecg` | the eikonal ECG at E1-E5 and its shell reference (links `electroProperties.eikonalECG` and `ecgProperties.eikonalECG`) | off |
+| `-template singleEvent\|sine` | with `-ecg`: the manufactured ECG template and its sampling (writes `local/ecgSampling` and `local/ecgTemplate` for `sine`) | singleEvent |
 
 `postProcessing/3D_<hex|tet>_<N>_cells.dat` holds the error summary
 (`field L1 L2 Linf`), with the header lines `# h`, `# cellsPerDirection`,
@@ -146,9 +151,9 @@ The outer residual history is the `Initial residual` of the
 
 ## ECG (`-ecg`)
 
-The ECG domain is the case variable `_ecgDomains` of
-`constant/electroProperties`; `local/ecg` makes it the `ecgDomains` block
-(`ecgDomains { $:_ecgDomains; }`), so without `-ecg` the case runs no ECG. `eikonalECG` reconstructs
+The ECG domain is `constant/ecgProperties.eikonalECG`; `-ecg` links it as
+`constant/ecgProperties` beside the root `electroProperties.eikonalECG`
+(`ecg yes`), so without `-ecg` the case runs no ECG. `eikonalECG` reconstructs
 `Vm = U(t - psi)` from the computed activation time and sums
 `G grad Vm . (x - e)/|x - e|^3 V` over the cells, with
 `grad Vm = -U'(t - psi) grad psi` and `grad psi` the cell gradient of
@@ -156,7 +161,7 @@ The ECG domain is the case variable `_ecgDomains` of
 electrode `e` and sample time `t` is the same functional of the exact field
 (the ECG section of [eikonal_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/eikonal/eikonal_mms.pdf)),
 with `psi`, `grad psi`, `G`, `r1` and `r2` from
-`manufacturedShellEikonalReference.H` and `c0` from `eikonalSolverCoeffs`
+`manufacturedShellEikonalReference.H` and `c0` from `myocardiumProperties`
 (unscaled, as in the cube case). The integrand does not
 separate in space and time, so the verifier evaluates `psi` and the kernel
 once at the nodes of each order and forms every sample as the sum of the
@@ -244,7 +249,7 @@ the activation time stops changing, but it shortens every outer step.
 - Changing the relaxation: use `-relaxation x|none`, which writes
   `local/relaxation`. Do not use
   `foamDictionary -set` or `-remove` on `system/fvSolution` or
-  `constant/electroProperties`: it rewrites the file without its
+  `constant/myocardiumProperties`: it rewrites the file without its
   `#includeIfPresent` lines, so `-iterations` and `-formulation` no longer
   reach the case. Then watch the residual in `log.cardiacFoam`: a residual
   that stops decreasing well above `1e-8` and keeps fluctuating, or rises, is
@@ -254,7 +259,7 @@ the activation time stops changing, but it shortens every outer step.
   `c0 h/sqrt(m)`, with `m` an eigenvalue of `M`, is at most about 4 on the
   coarsest study meshes and falls below 1 in every direction from tet
   `N = 20` and hex `N = 40`, so diffusion carries much of the equation.
-  `c0` is read from `eikonalSolverCoeffs` in `constant/electroProperties`
+  `c0` is read from `constant/myocardiumProperties`
   (`-c0 x`), and the exact solution and its source follow
   it (`psi` scales as `1/c0`), so the same case runs with advection
   dominating. With larger `c0` the outer

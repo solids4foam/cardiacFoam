@@ -1,0 +1,40 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v1912                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version         2;
+    format          ascii;
+    class           dictionary;
+    location        "constant";
+    object          torsoProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Variant grounded: Allrun -outer grounded
+//
+// The bath: the pool and the outer bath, the conductivity written by
+// setManufacturedFields; outer sphere grounded at the c0 of the parameter set
+// (bath_shell_bidomain_mms.py: default 0.1, alternate -0.05).
+// conormalHarmonic: the cross and non-orthogonal terms of the interface faces
+// use the jump-aware gradient (distanceWeightedHarmonic leaves a first-order
+// error at the concave interface)
+
+cellZones       ( bloodPool bath );
+conductivityField bodyAndOrgansConductivity;
+interfaceConductivityInterpolation conormalHarmonic;
+// Allrun -interface
+#includeIfPresent "<case>/local/interface"
+groundPatches
+{
+    outer           0.1;
+    // Allrun -parameterSet alternate
+    #includeIfPresent "<case>/local/ground"
+}
+
+
+// ************************************************************************* //

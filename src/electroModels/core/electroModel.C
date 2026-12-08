@@ -21,7 +21,6 @@ License
 #include "addToRunTimeSelectionTable.H"
 #include "dimVoltage.H"
 #include "electrophysicsSystemBuilder.H"
-#include "electroPropertiesKeys.H"
 
 
 // * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
@@ -70,30 +69,8 @@ Foam::electroModel::electroModel
 )
 :
     physicsModel(type, runTime),
-    IOdictionary
-    (
-        // If region == "region0" then read from the main case
-        // Otherwise, read from the region/sub-mesh directory e.g.
-        // constant/electro
-        bool(region == dynamicFvMesh::defaultRegion)
-      ? IOobject
-        (
-            "electroProperties",
-            runTime.caseConstant(),
-            runTime,
-            IOobject::MUST_READ,
-            IOobject::NO_WRITE
-        )
-      : IOobject
-        (
-            "electroProperties",
-            runTime.caseConstant(),
-            region, // using 'local' property of IOobject
-            runTime,
-            IOobject::MUST_READ,
-            IOobject::NO_WRITE
-        )
-    ),
+    // electroProperties and the files it declares, in constant/[region/]
+    dictionaries_(runTime, region),
     meshPtr_
     (
         dynamicFvMesh::New
@@ -107,20 +84,11 @@ Foam::electroModel::electroModel
             )
         )
     ),
-    // The Coeffs copy keeps electroProperties as its parent, so that its
-    // readers reach the top-level blocks (torso, torsoCoupling) by topDict()
     solverType_(type),
-    electroProperties_
-    (
-        static_cast<const dictionary&>(*this),
-        subDict(solverType_ + "Coeffs")
-    ),
     pimplePtr_(),
     advanceTimings_(),
     domainSystem_()
-{
-    electroPropertiesKeys::check(*this, type);
-}
+{}
 
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
@@ -138,20 +106,10 @@ Foam::autoPtr<Foam::electroModel> Foam::electroModel::New
     const word& region
 )
 {
-    // Pre-read electroProperties without registering to the database.
-    IOdictionary props
+    // Pre-read the myocardiumSolver of electroProperties alone
+    const word modelType
     (
-        IOobject
-        (
-            "electroProperties",
-            bool(region == dynamicFvMesh::defaultRegion)
-          ? fileName(runTime.caseConstant())
-          : fileName(runTime.caseConstant()/region),
-            runTime,
-            IOobject::MUST_READ,
-            IOobject::NO_WRITE,
-            false  // do not register
-        )
+        electroDictionaries::readMyocardiumSolver(runTime, region)
     );
 
     // Single entry point: 'myocardiumSolver' is the canonical selector key.
@@ -159,9 +117,6 @@ Foam::autoPtr<Foam::electroModel> Foam::electroModel::New
     // in this table.  Myocardium spatial solvers (monodomainSolver,
     // bidomainSolver, eikonalSolver) are all handled by electrophysiologyModel,
     // which registers itself under those three names.
-    const word modelType(props.lookup("myocardiumSolver"));
-
-
     auto* ctorPtr = dictionaryConstructorTable(modelType);
 
     if (ctorPtr)
@@ -172,7 +127,7 @@ Foam::autoPtr<Foam::electroModel> Foam::electroModel::New
     }
 
     // Type not found in either table -- give a clear error listing all valid
-    // type names so the user knows exactly what to fix in their electroProperties.
+    // type names so the user knows exactly what to fix in electroProperties.
     if (!dictionaryConstructorTablePtr_)
     {
         FatalErrorInFunction
@@ -229,7 +184,7 @@ void Foam::electroModel::configureECGDomains()
         domainSystem_,
         domainSystem_.myocardium(),
         potentialStateProviderPtr,
-        *this
+        dictionaries_
     );
 }
 
@@ -240,12 +195,6 @@ void Foam::electroModel::setDeltaT(Time& runTime)
         domainSystem_.myocardium().applyModelTimeControls(runTime);
 
     physicsModel::setDeltaT(runTime);
-}
-
-
-const Foam::dictionary& Foam::electroModel::ionicProperties() const
-{
-    return electroProperties_;
 }
 
 
@@ -357,7 +306,6 @@ void Foam::electroModel::end()
     domainSystem_.endConductionCouplings();
     domainSystem_.endConductionDomains();
 
-    this->regIOobject::rename(this->IOobject::name()+".withDefaultValues");
-    this->regIOobject::write();
+    dictionaries_.write();
 }
 // ************************************************************************* //

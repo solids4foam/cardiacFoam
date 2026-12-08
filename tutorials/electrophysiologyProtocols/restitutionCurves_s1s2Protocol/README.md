@@ -40,6 +40,8 @@ captured S2 beat (18.6 s, 18.7 s). Run it alone with:
 tutorials/electrophysiologyProtocols/restitutionCurves_s1s2Protocol/
 ├── constant/
 │   ├── electroProperties
+│   ├── myocardiumProperties
+│   ├── ionicProperties
 │   ├── physicsProperties
 │   └── sweepCurrents
 ├── system/
@@ -67,21 +69,27 @@ tutorials/electrophysiologyProtocols/restitutionCurves_s1s2Protocol/
 `constant/electroProperties`:
 
 ```cpp
-myocardiumSolver singleCellSolver;
+myocardiumSolver    singleCellSolver;
+activeTension       no;
+```
 
-singleCellSolverCoeffs
+`constant/myocardiumProperties` (the pacing protocol):
+
+```cpp
+singleCellStimulus
 {
-    ionicModel ...;
-    tissue ...;
-
-    singleCellStimulus
-    {
-        stim_period_S1 ...;
-        nstim1 ...;
-        stim_period_S2 ...;
-        nstim2 ...;
-    }
+    stim_period_S1 ...;
+    nstim1 ...;
+    stim_period_S2 ...;
+    nstim2 ...;
 }
+```
+
+`constant/ionicProperties` (the cell model):
+
+```cpp
+ionicModel ...;
+tissue ...;
 ```
 
 ## Run modes
@@ -105,12 +113,13 @@ omnidriver --plugin cardiacfoam sweep-run  --spec setup/studies/tworldS1S2Restit
 `setup/studies/tworldS1S2Restitution/sweep.json` is this tutorial's own
 study, in omnidriver's tutorial-record vocabulary: a
 study name is either a literal `document:dotted.path` dictionary key
-(`constant/electroProperties:singleCellSolverCoeffs.tissue`, set directly)
+(`constant/ionicProperties:tissue`, set directly)
 or one of this record's two allowed axes -- `ionicModel` (a bare model
-name; derives `singleCellSolverCoeffs.ionicModel` and this model's catalogued
+name; derives `constant/ionicProperties:ionicModel` and this model's catalogued
 single-cell `stim_amplitude`) and `s1s2Protocol` (a mapping of
 `s1_interval_ms`/`n_s1`/`s2_interval_ms`/`n_s2`; derives the
-`singleCellStimulus` S1/S2 keys plus the case's `endTime`/`writeAfterTime`).
+`singleCellStimulus` S1/S2 keys of `constant/myocardiumProperties` plus the
+case's `endTime`/`writeAfterTime`).
 This study sweeps TWorld at S1=1000ms/10 beats with S2 from 1500ms down to 250ms.
 
 ## Mesh

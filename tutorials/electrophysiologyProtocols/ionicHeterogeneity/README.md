@@ -6,7 +6,8 @@ Runs the meshless `ionicHeterogeneityProbe` utility on the Bueno-Orovio
 transmural heterogeneity map: it samples the transmural coordinate from `t=0`
 to `t=1`, applies the endocardial, M-cell and epicardial bands, and writes one
 action potential per sample with its metrics. `./Allrun overrides` runs the
-same probe with the constant overrides of `constant/ionicConstantOverrides`.
+same probe with the `ionicConstantOverrides` of
+`constant/ionicProperties.overrides`.
 
 - **Exercises:** `ionicHeterogeneity` in `namedRegions` mode with blended
   transitions, and `ionicConstantOverrides` (a `global` scale, a `set` and a
@@ -77,13 +78,17 @@ wmake applications/utilities/ionicHeterogeneityProbe
 Then run this tutorial:
 
 ```bash
-./Allrun              # the map of constant/electroProperties
-./Allrun overrides    # the same, with constant/ionicConstantOverrides
+./Allrun              # the map of constant/ionicProperties.default
+./Allrun overrides    # the same, with the ionicConstantOverrides of
+                      # constant/ionicProperties.overrides
 ```
 
-`./Allrun overrides` copies `constant/ionicConstantOverrides` to
-`local/overrides`, which `constant/electroProperties` includes in
-`singleCellSolverCoeffs`; a plain `./Allrun` leaves it empty.
+`Allrun` links `constant/ionicProperties` to the variant's file. Default:
+`default`, i.e. `ionicProperties.default`; `./Allrun overrides` links
+`ionicProperties.overrides`, which holds the same model and map plus the
+`ionicConstantOverrides` block. `constant/electroProperties`
+(`myocardiumSolver singleCellSolver; activeTension no;`) and the empty
+`constant/myocardiumProperties` are the same for both.
 
 The utility returns non-zero if any configured smoothness or AP-shape check
 fails; the CSV files are still written and `Allrun` exits with that status.
@@ -94,7 +99,8 @@ The figures are produced by the plotting script described below.
 The ionic model and transmural heterogeneity map are configured in:
 
 ```text
-constant/electroProperties
+constant/ionicProperties.default
+constant/ionicProperties.overrides
 ```
 
 The synthetic sampling, time integration, stimulus, and smoothness tolerances are

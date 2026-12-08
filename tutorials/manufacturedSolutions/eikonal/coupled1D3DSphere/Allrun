@@ -93,7 +93,7 @@ angle=0.7
 isotropic=$(awk -v a="$ax" -v b="$ay" -v c="$az" 'BEGIN { print (a == 1 && b == 1 && c == 1) ? "true" : "false" }')
 
 # Wall thickness of the idealised human heart, and m = sigma/(chi Cm) with chi and Cm of
-# constant/electroProperties
+# constant/myocardiumProperties
 L=0.0131
 sigma=0.4978
 m=$(awk -v s="$sigma" 'BEGIN { printf "%.17g", s/1400 }')
@@ -102,6 +102,7 @@ $(awk -v Pe="$PeL" -v L="$L" -v m="$m" -v a="$ballRatio" -v N="$N" 'BEGIN {
     s = sqrt(m); c0 = Pe*s/L; V = c0*s
     printf "%.17g %.17g %.17g %.17g %.17g %.17g", c0, V, L*(1+a), L/N, a*L, 2*L/V }')
 EOF
+# The purkinjeCV of constant/conductionSystemProperties.graph
 purkinjeCV=3.33
 
 rm -rf local
@@ -159,40 +160,26 @@ then
     [ "$seedProfileGiven" = true ] || seedProfile=flat
     case "$seedProfile" in flat|exact) ;; *) usage ;; esac
 fi
+
+# Electro dictionaries: remove the links of a previous run, then link the root
+# with or without the graph and coupler of conductionSystemProperties.graph
+for f in electroProperties myocardiumProperties ionicProperties \
+         conductionSystemProperties torsoProperties ecgProperties \
+         activeTensionProperties
+do
+    [ -L "constant/$f" ] && rm "constant/$f"
+done
 verifierSeed=""
 if [ "$seedProfile" = exact ] || [ "$isotropic" = false ]
 then
     verifierSeed="seedProfile     $seedProfile;"
+    ln -s electroProperties.noGraph constant/electroProperties
 else
-    cat > local/junction <<EOF
-conductionNetworkDomains
-{
-    purkinjeNetwork
-    {
-        conductionSystemDomain purkinjeGraphModel;
-        purkinjeGraphModelCoeffs
-        {
-            conductionSystemSolver eikonalSolver1D;
-            graphFile              purkinjeGraph;
-            purkinjeCV  [ 0 1 -1 0 0 0 0 ] $purkinjeCV;
-            chi         14000;
-            cm          0.01;
-            rootStimulus { node 0; startTime 0.0; }
-            outputVariables { export (activationTime); debug (); }
-        }
-    }
-}
-domainCouplings
-{
-    purkinjeToMyocardium
-    {
-        electroDomainCoupler    eikonalPvjCoupler;
-        conductionNetworkDomain purkinjeNetwork;
-        pvjRadius               $R;
-        seedProfile             $seedProfile;
-        couplingMode            unidirectional;
-    }
-}
+    ln -s electroProperties.graph constant/electroProperties
+    ln -s conductionSystemProperties.graph constant/conductionSystemProperties
+    cat > local/coupling <<EOF
+pvjRadius               $R;
+seedProfile             $seedProfile;
 EOF
     edge=$(awk -v T="$Tk" -v CV="$purkinjeCV" 'BEGIN { printf "%.17g", T*CV }')
     cat > constant/purkinjeGraph <<EOF

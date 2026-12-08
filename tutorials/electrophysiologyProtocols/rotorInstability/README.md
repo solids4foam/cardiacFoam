@@ -41,6 +41,8 @@ re-entry. Run it on its own from the case root:
 tutorials/electrophysiologyProtocols/rotorInstability/
 ├── constant/
 │   ├── electroProperties
+│   ├── myocardiumProperties
+│   ├── ionicProperties
 │   ├── physicsProperties
 │   └── polyMesh/ (generated)
 ├── system/
@@ -64,24 +66,33 @@ tutorials/electrophysiologyProtocols/rotorInstability/
 `constant/electroProperties`:
 
 ```cpp
-myocardiumSolver monodomainSolver;
+myocardiumSolver    monodomainSolver;
+torsoCoupling       none;
+conductionSystem    no;
+ecg                 no;
+```
 
-monodomainSolverCoeffs
+`constant/myocardiumProperties`:
+
+```cpp
+solutionAlgorithm explicit;
+
+externalStimulus
 {
-    ionicModel BuenoOrovio;
-    tissue epicardialCells;
-    solutionAlgorithm explicit;
-
-    externalStimulus
-    {
-        // Three distinct stimuli to induce reentry:
-        stimulusLocationMinList ((0 0 0) (0 0 0) (40e-3 0 0));
-        stimulusLocationMaxList ((2e-3 50e-3 0.1e-3) (50e-3 25e-3 0.1e-3) (50e-3 50e-3 0.1e-3));
-        stimulusDurationList (2e-3 5e-3 2e-3);
-        stimulusIntensityList (50000 50000 50000);
-        stimulusStartTimeList (0.0 0.45 2.0);
-    }
+    // Three distinct stimuli to induce reentry:
+    stimulusLocationMinList ((0 0 0) (0 0 0) (40e-3 0 0));
+    stimulusLocationMaxList ((2e-3 50e-3 0.1e-3) (50e-3 25e-3 0.1e-3) (50e-3 50e-3 0.1e-3));
+    stimulusDurationList (2e-3 5e-3 2e-3);
+    stimulusIntensityList (50000 50000 50000);
+    stimulusStartTimeList (0.0 0.45 2.0);
 }
+```
+
+`constant/ionicProperties`:
+
+```cpp
+ionicModel BuenoOrovio;
+tissue epicardialCells;
 ```
 
 ## Execution flow

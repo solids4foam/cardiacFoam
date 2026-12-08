@@ -1,0 +1,51 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2412                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      ionicProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+ionicModel  BuenoOrovio;
+tissue      epicardialCells;
+
+ionicHeterogeneity
+{
+    mode              namedRegions;
+    field             t;
+    transitionMode    blend;
+    transitionWidth   0.1;
+    smoothing         smoothstep;
+    // Endocardial and epicardial only, 60/40 across the wall (t = 0 at
+    // the endocardium)
+    regions
+    {
+        endocardialCells { range (0 0.6); }
+        epicardialCells  { range (0.6 1); }
+    }
+    gradientAxes
+    {
+        apicobasal
+        {
+            field       apicobasal;
+            beta        1.2;
+            scalingMin  0.97;
+            scalingMax  1.04;
+            variables   (tauSi);
+        }
+    }
+}
+
+solver             RKF45;
+maxSteps           1000000000;
+
+// ************************************************************************* //

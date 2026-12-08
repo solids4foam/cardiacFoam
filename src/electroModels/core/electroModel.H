@@ -37,6 +37,7 @@ SourceFiles
 #include "electromechanicalSignalProvider.H"
 #include "electroStateProvider.H"
 #include "electrophysicsSystem.H"
+#include "electroDictionaries.H"
 #include "pimpleControl.H"
 #include "volFields.H"
 
@@ -51,11 +52,13 @@ namespace Foam {
 class electroModel
 :
   public physicsModel,
-  public IOdictionary,
   public electroStateProvider
 {
 private:
   // Private data
+
+  //- The electro dictionaries of the region, read and checked first
+  electroDictionaries dictionaries_;
 
   //- Mesh
   autoPtr<dynamicFvMesh> meshPtr_;
@@ -63,9 +66,6 @@ private:
   //- The myocardiumSolver of electroProperties: read once by New, the
   //  single source of the solver type
   const word solverType_;
-
-  //- Electro properties dictionary (the <solverType>Coeffs block)
-  dictionary electroProperties_;
 
   //- Pimple control for monitoring the convergence of the outer loop
   mutable autoPtr<pimpleControl> pimplePtr_;
@@ -90,7 +90,7 @@ protected:
   //- Multi-domain electrophysiology system
   electrophysicsSystem domainSystem_;
 
-  //- Configure ECG domains from electroProperties
+  //- Configure the ECG domains of ecgProperties
   void configureECGDomains();
 
   //- Return non-const acess to the pimple control
@@ -103,15 +103,8 @@ public:
   //- The myocardiumSolver selected in electroProperties
   const word &myocardiumSolverType() const { return solverType_; }
 
-  //- Return electro properties dictionary
-  dictionary &electroProperties() { return electroProperties_; }
-
-  //- Return electro properties dictionary
-  const dictionary &electroProperties() const { return electroProperties_; }
-
-  //- Return the electro-model coeff dictionary used to construct the ionic
-  //  model. Ionic keys are expected at this scope.
-  const dictionary &ionicProperties() const;
+  //- The electro dictionaries of the region
+  const electroDictionaries &dictionaries() const { return dictionaries_; }
 
   // Declare run-time constructor selection table
 

@@ -71,6 +71,16 @@ the problem are `Pe_L = c0 L/sqrt(m)`, with `L = Ro - R`, and `R/L`; the mesh ad
 
 The case needs gmsh and gmshToFoam. Run `./Allclean` before running it again.
 
+The electro dictionaries are `constant/myocardiumProperties` and the variant
+files `constant/electroProperties.graph|noGraph` and
+`constant/conductionSystemProperties.graph`, which `Allrun` links under their
+plain names. Default: `electroProperties.graph` and
+`conductionSystemProperties.graph`, the graph and coupler of the `flat`,
+`front` and `curvedFront` seed profiles; `-seedProfile exact` and `-axes` with
+unequal ratios link `electroProperties.noGraph` and no
+`conductionSystemProperties`. The other values are written to `local/` and
+included by the dictionaries; `Allclean` removes the links and `local/`.
+
 ```bash
 ./Allrun -N 20 -PeL 46
 ```

@@ -23,7 +23,20 @@ for arg in "$@"; do
     esac
 done
 
-ln -sf "electroProperties.$variant" constant/electroProperties
+# Remove the electro dictionary links of a previous run, then link the variant
+for f in electroProperties myocardiumProperties ionicProperties \
+         conductionSystemProperties torsoProperties ecgProperties \
+         activeTensionProperties
+do
+    [ -L "constant/$f" ] && rm "constant/$f"
+done
+case "$variant" in
+    antegrade)  myo=antegrade;  net=antegrade ;;
+    retrograde) myo=retrograde; net=retrograde ;;
+    monodomain) myo=antegrade;  net=monodomain ;;
+esac
+ln -s "myocardiumProperties.$myo"        constant/myocardiumProperties
+ln -s "conductionSystemProperties.$net"  constant/conductionSystemProperties
 ln -sf "controlDict.$variant" system/controlDict
 echo "Active variant: $variant"
 

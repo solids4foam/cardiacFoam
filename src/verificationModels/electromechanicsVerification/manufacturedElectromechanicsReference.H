@@ -39,8 +39,8 @@ namespace Foam
 {
 
 //- Manufactured displacement amplitude, read from the verificationModel
-//  sub-dictionary of the electromechanical model's coefficients in
-//  electroMechanicalProperties: the same entry that selects the verifier.
+//  sub-dictionary of electroMechanicalProperties: the same entry that
+//  selects the verifier.
 inline vector manufacturedElectromechanicsAmplitude(const objectRegistry& db)
 {
     IOdictionary emProps
@@ -56,11 +56,7 @@ inline vector manufacturedElectromechanicsAmplitude(const objectRegistry& db)
         )
     );
 
-    const word emModel(emProps.get<word>("electroMechanicalModel"));
-    const dictionary& emCoeffs = emProps.subDict(emModel + "Coeffs");
-
-    return emCoeffs.subDict("verificationModel")
-       .get<vector>("amplitude");
+    return emProps.subDict("verificationModel").get<vector>("amplitude");
 }
 
 

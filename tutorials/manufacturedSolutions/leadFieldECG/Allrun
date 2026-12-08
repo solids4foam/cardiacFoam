@@ -18,7 +18,9 @@ usage()
     cat <<USAGE
 Usage: ${0##*/} [parallel] [OPTION]...
 
-Options (parameters are written to local/ and included by the dictionaries):
+Options (-myocardium, -conductivity, -problem and -alpha 0 link the
+dictionaries constant/<file>.<variant> as constant/<file>; the other
+parameters are written to local/ and included by the dictionaries):
   parallel                  decomposePar (2 subdomains), then buildLeadFields
                             and cardiacFoam in parallel
   -problem slab|layered|wallCurrent
@@ -258,8 +260,15 @@ fi
 rm -rf local
 mkdir local
 
+# Remove every electro dictionary link of a previous run, never a regular file
+for f in electroProperties myocardiumProperties ionicProperties \
+         conductionSystemProperties torsoProperties ecgProperties \
+         activeTensionProperties
+do
+    [ -L "constant/$f" ] && rm "constant/$f"
+done
+
 echo "N $N;" > local/mesh
-echo "myocardiumSolver ${myocardium}Solver;" > local/myocardium
 
 # The exact solution of the verifier, and its geometry and torso
 case "$problem" in
@@ -267,6 +276,7 @@ case "$problem" in
         echo "reference $problem;" > local/reference
         geometry=three_domain_box
         dictSuffix=
+        torso=slab
         ;;
     layered)
         cat > local/reference <<EOF
@@ -288,47 +298,33 @@ nInnerRight     $(layerCells 1 "$layerRight");
 nOuterRight     $(layerCells "$layerRight" 2);
 EOF
         fi
-        echo "cellZones ( torsoInner torsoOuter );" > local/torso
-        alpha=${alpha:-0.01}
-        if awk -v a="$alpha" 'BEGIN { exit !(a != 0) }'
+        # The surface currents: torsoProperties.layered holds those of the
+        # default alpha, a given alpha replaces them (local/surfaceCurrents),
+        # and a zero alpha takes the torso without surface currents
+        torso=layered
+        if [ -n "$alpha" ]
         then
-            cat >> local/torso <<EOF
-surfaceCurrentPatches
-{
-    xMin            $(awk -v a="$alpha" 'BEGIN { printf "%.17g", -a }');
-    xMax            $(awk -v a="$alpha" 'BEGIN { printf "%.17g", a }');
-}
+            if awk -v a="$alpha" 'BEGIN { exit !(a != 0) }'
+            then
+                cat > local/surfaceCurrents <<EOF
+xMin            $(awk -v a="$alpha" 'BEGIN { printf "%.17g", -a }');
+xMax            $(awk -v a="$alpha" 'BEGIN { printf "%.17g", a }');
 EOF
+            else
+                torso=layeredInsulated
+            fi
         fi
         ;;
 esac
 
-# The heart conductivity set: anisotropic is the one written in
-# constant/electroProperties, the others are those of its _conductivities.
-# The bidomain heart gives the ECG domain its own Gi and Ge
-heartSet="\$:_conductivities.$conductivity"
-if [ "$conductivity" != anisotropic ]
-then
-    cat > local/monodomainConductivity <<EOF
-conductivity    [ -1 -3 3 0 0 2 0 ] $heartSet._monodomainG;
-EOF
-    cat > local/bidomainConductivity <<EOF
-conductivityIntracellular [ -1 -3 3 0 0 2 0 ] $heartSet._bidomainGi;
-conductivityExtracellular [ -1 -3 3 0 0 2 0 ] $heartSet._bidomainGe;
-EOF
-fi
-if [ "$myocardium" = bidomain ]
-then
-    cat > local/ecgConductivity <<EOF
-#remove ( conductivitySource conductivityIntracellular conductivityExtracellular )
-EOF
-elif [ "$conductivity" != anisotropic ]
-then
-    cat > local/ecgConductivity <<EOF
-conductivityIntracellular [ -1 -3 3 0 0 2 0 ] $heartSet._monodomainGi;
-conductivityExtracellular [ -1 -3 3 0 0 2 0 ] $heartSet._monodomainGe;
-EOF
-fi
+# The electro dictionaries: the root, the myocardium and its cell model of
+# -myocardium, with the heart conductivity set of -conductivity (Gi and Ge,
+# and for the monodomain heart its conductivity); the torso of -problem.
+# constant/ecgProperties is the same for every option
+ln -s "electroProperties.$myocardium" constant/electroProperties
+ln -s "myocardiumProperties.$myocardium.$conductivity" constant/myocardiumProperties
+ln -s "ionicProperties.$myocardium" constant/ionicProperties
+ln -s "torsoProperties.$torso" constant/torsoProperties
 
 echo "default         Gauss linear $snGrad;" > local/laplacian
 echo "default         $snGrad;" > local/snGrad
