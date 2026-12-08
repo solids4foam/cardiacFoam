@@ -114,10 +114,11 @@ eikonalMonodomainPvjCoupler::eikonalMonodomainPvjCoupler
         return;
     }
 
-    // Resting potential from ranks that hold tissue cells.
-    const bool hasCells =
-        !tissueStates->empty() && !(*tissueStates)[0].empty();
-    scalar vmRestSum = hasCells ? tissueModel->vmRest() : 0.0;
+    // Resting potential: the first tissue cell's state, on ranks holding cells
+    scalarField tissueVm(tissueStates->size());
+    tissueModel->VmFromState(tissueVm);
+    const bool hasCells = !tissueVm.empty();
+    scalar vmRestSum = hasCells ? tissueVm[0] : 0.0;
     label nRanksWithCells = hasCells ? 1 : 0;
     reduce(vmRestSum, sumOp<scalar>());
     reduce(nRanksWithCells, sumOp<label>());

@@ -226,16 +226,6 @@ bool Foam::compositeIonicModel::hasActiveStimulus() const
 }
 
 
-Foam::scalar Foam::compositeIonicModel::vmRest() const
-{
-    FatalErrorInFunction
-        << "The resting potential of an ionicModels domain is per block: "
-        << blockNames_ << exit(FatalError);
-
-    return 0;
-}
-
-
 bool Foam::compositeIonicModel::hasSignal(CouplingSignal s) const
 {
     forAll(models_, k)

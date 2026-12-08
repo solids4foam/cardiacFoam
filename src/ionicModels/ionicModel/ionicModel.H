@@ -549,20 +549,6 @@ public:
                               "neutral";
         }
 
-        //- Return the resting membrane potential in SI units (V), derived
-        virtual scalar vmRest() const
-        {
-            const auto* statesPtr = ioStatesPtr();
-            if (!statesPtr || statesPtr->empty() || (*statesPtr)[0].empty())
-            {
-                return -0.084;
-            }
-            const scalarField& s0 = (*statesPtr)[0];
-            const ionicModelIO::VmTransform transform = ioVmTransform();
-            const scalar vmMv = transform ? transform(s0) : s0[0];
-            return vmMv * 1e-3;   // mV → V
-        }
-
         //- Getter for 1 cell inside the CellML ODE
         const Switch& solveVmWithinODESolver() const
         {

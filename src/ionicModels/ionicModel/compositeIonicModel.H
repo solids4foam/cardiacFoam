@@ -193,9 +193,6 @@ public:
 
             virtual bool hasActiveStimulus() const override;
 
-            //- Resting potential is per block
-            virtual scalar vmRest() const override;
-
 
         // Coupling signals
 

@@ -215,8 +215,8 @@ members can be combined.
   `VmFromState` and `refreshRestartState` go through each member's points.
 - Export: each member exports into a buffer of its own points, which is
   copied to the cells of its block.
-- `vmRest`, `exportFields` and `configureIonicHeterogeneity` stop with an
-  error: the resting potential and the heterogeneity belong to each member.
+- `exportFields` and `configureIonicHeterogeneity` stop with an error: the
+  heterogeneity belongs to each member.
 
 The composite is not in the run-time selection table, since it needs the
 point-to-block map. `myocardiumDomainInterface` builds it from the
