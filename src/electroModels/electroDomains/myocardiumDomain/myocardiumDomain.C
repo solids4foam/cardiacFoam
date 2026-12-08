@@ -173,7 +173,7 @@ myocardiumDomain::myocardiumDomain
             IOobject::AUTO_WRITE
         ),
         resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_),
-        dimensionedScalar("Vm", dimVoltage, -0.084),
+        dimensionedScalar(dimVoltage, Zero),
         "zeroGradient"
     ),
     sourceField_
@@ -385,6 +385,27 @@ myocardiumDomain::myocardiumDomain
             << "same first-order start-up as a run from t = 0." << endl;
     }
 
+    // Without a Vm file each cell starts from its ionic model's initial state
+    if
+    (
+        !verificationModelPtr_
+     && ionicModel_.verificationFamily().empty()
+     && !hasStartTimeVm()
+    )
+    {
+        if (!ionicModel_.VmFromState(Vm_.primitiveFieldRef()))
+        {
+            FatalErrorInFunction
+                << "No Vm at the start time and " << ionicModel_.type()
+                << " does not expose its initial state. Provide "
+                << Vm_.mesh().time().timeName() << "/Vm."
+                << exit(FatalError);
+        }
+
+        Vm_.correctBoundaryConditions();
+        VmPrev_ = Vm_;
+    }
+
     validateNoIonicStimulus();
 
     if (diffusionSolverPtr_->hasExtracellularPotential())
@@ -473,11 +494,7 @@ void myocardiumDomain::updateActivationTime()
 
 void myocardiumDomain::validateNoIonicStimulus() const
 {
-    const StimulusProtocol& ionicStim = ionicModel_.stimulusProtocol();
-    if
-    (
-        stimulusIO::hasActiveStimulus(ionicStim)
-    )
+    if (ionicModel_.hasActiveStimulus())
     {
         FatalErrorInFunction
             << "Detected active ionic-model stimulus protocol while using "
@@ -942,32 +959,48 @@ bool myocardiumDomain::readRestartState()
     if (loaded)
     {
         setVmFromRestartState();
-        ionicModel_.refreshRestartState(Vm_.mesh());
+        ionicModel_.refreshRestartState
+        (
+            Vm_.mesh().time().value(),
+            Vm_.primitiveField()
+        );
     }
 
     return loaded;
 }
 
 
-void myocardiumDomain::setVmFromRestartState()
+bool myocardiumDomain::hasStartTimeVm() const
 {
-    // A Vm file at the start time holds the more recent potential
+    // A sub-mesh myocardium reads its fields from the support mesh
+    const fvMesh& fileMesh =
+    (
+        meshSubsetPtr_.valid() && meshSubsetPtr_->hasSubMesh()
+      ? supportMesh_
+      : Vm_.mesh()
+    );
+
     IOobject VmHeader
     (
         Vm_.name(),
-        Vm_.mesh().time().timeName(),
-        Vm_.mesh(),
+        fileMesh.time().timeName(),
+        fileMesh,
         IOobject::MUST_READ
     );
 
-    if (VmHeader.typeHeaderOk<volScalarField>(true))
+    return VmHeader.typeHeaderOk<volScalarField>(true);
+}
+
+
+void myocardiumDomain::setVmFromRestartState()
+{
+    // A Vm file at the start time holds the more recent potential
+    if (hasStartTimeVm())
     {
         return;
     }
 
-    const PtrList<scalarField>* statesPtr = ionicModel_.ioStatesPtr();
-
-    if (!statesPtr)
+    if (!ionicModel_.VmFromState(Vm_.primitiveFieldRef()))
     {
         WarningInFunction
             << "Vm not set from the restart state: " << ionicModel_.type()
@@ -975,22 +1008,6 @@ void myocardiumDomain::setVmFromRestartState()
         return;
     }
 
-    if (statesPtr->size() != Vm_.size())
-    {
-        FatalErrorInFunction
-            << "Restart state holds " << statesPtr->size() << " cells, but Vm"
-            << " has " << Vm_.size() << "."
-            << exit(FatalError);
-    }
-
-    const ionicModelIO::VmTransform transform = ionicModel_.ioVmTransform();
-
-    // Model voltage in mV, field in V
-    forAll(Vm_, cellI)
-    {
-        const scalarField& state = (*statesPtr)[cellI];
-        Vm_[cellI] = 1e-3*(transform ? transform(state) : state[0]);
-    }
     Vm_.correctBoundaryConditions();
 
     Info<< "Vm set from the " << ionicModel_.type() << " restart state: "

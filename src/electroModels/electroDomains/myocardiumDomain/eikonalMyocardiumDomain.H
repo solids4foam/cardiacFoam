@@ -46,7 +46,6 @@ class eikonalMyocardiumDomain
     autoPtr<fvMeshSubset> meshSubsetPtr_;
     const fvMesh& supportMesh_;
     volScalarField activationTime_;
-    volScalarField Vm_;
     volScalarField sourceField_;
     volVectorField gradActivationTime_;
     labelList stimulusCellIDs_;
@@ -139,10 +138,8 @@ public:
         return mesh().time();
     }
 
-    virtual const volScalarField& Vm() const override
-    {
-        return Vm_;
-    }
+    //- Fatal: the eikonal myocardium has no membrane potential
+    virtual const volScalarField& Vm() const override;
 
     virtual const volScalarField& activationTime() const override
     {
@@ -169,9 +166,10 @@ public:
         return sourceField_;
     }
 
+    //- No membrane potential
     virtual const volScalarField* VmPtr() const override
     {
-        return &Vm_;
+        return nullptr;
     }
 
     virtual const volScalarField* activationTimePtr() const override
@@ -197,16 +195,6 @@ public:
     virtual const dimensionedScalar* c0Ptr() const override
     {
         return &c0_;
-    }
-
-    virtual const volTensorField* intracellularConductivityPtr() const override
-    {
-        return &conductivity_;
-    }
-
-    virtual const volTensorField* extracellularConductivityPtr() const override
-    {
-        return &conductivity_;
     }
 
     virtual void advance(scalar t0, scalar dt) override;

@@ -29,9 +29,7 @@ Description
     (manufacturedFDABathBidomainVerifier::preProcess) and then preserved
     by the ODE which sets RATES[u3] = 0.
 
-    No `bath` runtime switch exists on this model -- the user selects it
-    by name. This replaces the legacy `manufacturedBidomain { bath yes; }`
-    fork inside bidomainFDAManufactured.
+    The model has no `bath` runtime switch: the user selects it by name.
 
 Author
     Simao Nieto de Castro, UCD.

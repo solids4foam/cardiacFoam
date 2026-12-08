@@ -1,6 +1,6 @@
 # src: the cardiacFoam libraries
 
-cardiacFOAM combines two parts: the cardiac electrophysiology libraries in `src/`, which do not have a separate name yet, and [solids4foam](https://github.com/solids4foam/solids4foam), the solid-mechanics toolbox, included as the `modules/solids4foam` submodule. Electrophysiology runs on the `src/` libraries alone. Electromechanics is electrophysiology plus solids4foam, and the same route is meant to support fluid–structure interaction in future.
+cardiacFoam combines two parts: the cardiac electrophysiology libraries in `src/`, which do not have a separate name yet, and [solids4foam](https://github.com/solids4foam/solids4foam), the solid-mechanics toolbox, included as the `modules/solids4foam` submodule. Electrophysiology runs on the `src/` libraries alone. Electromechanics is electrophysiology plus solids4foam, and the same route is meant to support fluid–structure interaction in future.
 
 The libraries in `src/` each stand on their own: each builds and makes sense without the others, and depends only on libraries built before it. They meet in one place, the core, and exchange a few named variables.
 
@@ -16,7 +16,7 @@ The solver, `applications/solvers/cardiacFoam`, only asks the core to advance on
 ```mermaid
 %%{init: {"flowchart": {"curve": "linear"}}}%%
 flowchart TB
-    subgraph CF["cardiacFOAM: electrophysiology libraries (src/) + solids4foam"]
+    subgraph CF["cardiacFoam: electrophysiology libraries (src/) + solids4foam"]
         direction TB
         CORE["core<br/><i>electrophysiology and electromechanics</i>"]
         DOM["domains<br/><i>myocardium, Purkinje, ECG, bath</i>"]

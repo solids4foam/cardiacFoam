@@ -3,7 +3,8 @@
 ## What it does
 
 A four-branch Purkinje tree coupled to a 50 mm × 50 mm monodomain slab
-(Bueno-Orovio epicardial cells, 0.33 mm cells), run over several beats in
+(Bueno-Orovio epicardial cells, 0.33 mm cells; in `monodomain`, the left
+half x < 25 mm is Courtemanche atrial cells), run over several beats in
 three variants: `antegrade` and `retrograde` drive the network with
 `restitutionEikonalSolver1D`, `monodomain` with `monodomain1DSolver`. The
 network root is at the left edge; the three terminals are the junctions.
@@ -16,7 +17,9 @@ Each run writes the network's node values to
   `eikonalMonodomainPvjCoupler` in bidirectional mode, with activation
   entering the network from the root (`antegrade`) and from the tissue
   (`retrograde`); `reactionDiffusionPvjCoupler` with the implicit coupling
-  scheme and the linear kernel (`monodomain`); and the graph-only
+  scheme and the linear kernel (`monodomain`); two ionic models in one
+  myocardium through `ionicModels`, with the wave crossing from the
+  BuenoOrovio half into the Courtemanche half (`monodomain`); and the graph-only
   `runPurkinjeGraph` utility. Only this case checks these against reference
   values.
 - **Use it for:** a starting point for Purkinje-myocardium coupling on a
@@ -33,7 +36,8 @@ subdomains, `scotch`) for `retrograde`, `monodomain` and `antegrade`, and
 compares `postProcessing/purkinjeNetwork.dat` with frozen values from earlier
 runs in `regression/<variant>.reference`: node activation times for
 `retrograde` (8 rows) and `antegrade` (12 rows), node `Vm` and junction
-coupling current for `monodomain` (8 rows). `retrograde` stops at 0.6 s
+coupling current for `monodomain` (8 rows), plus tissue `Vm` at the centre of
+each half from `postProcessing/tissueProbes/0/Vm` (6 rows). `retrograde` stops at 0.6 s
 instead of 0.9 s, once the second beat has crossed the network; `antegrade`
 runs on a 75 x 75 slab instead of 150 x 150, since its checks are network
 activation times, which the slab resolution does not change. After the
@@ -54,7 +58,7 @@ run. Run it on its own from the case root:
 | --- | --- | --- | --- |
 | `antegrade` (default) | `restitutionEikonalSolver1D` | `eikonalMonodomainPvjCoupler`, bidirectional | no stimulus until the network's escape beat at 1.20247 s; root beats at 1.7, 2.1 and 2.4 s |
 | `retrograde` | `restitutionEikonalSolver1D` | `eikonalMonodomainPvjCoupler`, bidirectional | tissue stimulus on junction 4 at 0.05 and 0.55 s; no root stimulus |
-| `monodomain` | `monodomain1DSolver` | `reactionDiffusionPvjCoupler`, unidirectional (network to tissue), implicit, linear kernel | root current at 0.01 and 0.3 s |
+| `monodomain` | `monodomain1DSolver` | `reactionDiffusionPvjCoupler`, unidirectional (network to tissue), implicit, linear kernel | root current at 0.01 and 0.3 s; tissue split into `atria` (Courtemanche) and `ventricles` (BuenoOrovio) cell zones by `system/topoSetDict` |
 
 `antegrade` exercises the restitution solver's compiled defaults. After the
 escape beat, the 1.7 s beat arrives at an interval of 0.4975 s and the 2.1 s
@@ -90,7 +94,9 @@ chosen variant.
 `postProcessing/purkinjeNetwork.dat` holds one row per write time. The
 restitution variants write each node's latest activation time. The
 `monodomain` variant writes each junction's coupling current, then each
-node's `Vm`. `postProcessing/purkinjeNetworkVTK/` holds the network as VTK.
+node's `Vm`, and `postProcessing/tissueProbes/0/Vm` holds the tissue `Vm` at
+the centre of the atria half (12.5, 25) mm and of the ventricles half
+(37.5, 25) mm. `postProcessing/purkinjeNetworkVTK/` holds the network as VTK.
 
 ## Notes on dictionary entries
 
@@ -123,4 +129,8 @@ them in mm.
 - `electroProperties.retrograde`: two tissue beats 0.5 s apart, each on the
   junction at node 4.
 - `electroProperties.monodomain`: current is injected at the root node over
-  each stimulus window.
+  each stimulus window. `ionicModels` runs Courtemanche (`myocyte`) on the
+  `atria` cell zone, x < 25 mm, and BuenoOrovio (`epicardialCells`) on the
+  `ventricles` cell zone, which holds the three junctions; the ODE solver
+  settings outside `ionicModels` apply to both. `Allrun` creates the zones
+  with `topoSet` for this variant only.

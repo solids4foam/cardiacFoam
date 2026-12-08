@@ -34,6 +34,11 @@ differ  bidomain                             bidomainPurkinjeReactionDiffusion  
 same    monodomainExplicit                   monodomainFieldConductivity                      0.005/Vm
 same    monodomainExplicit                   monodomainVerificationNone                       0.005/Vm
 same    monodomainExplicit                   monodomainCaseVariable                           0.005/Vm
+# The same ionic model in two ionicModels blocks: each cell integrates as
+# before, so the run and its restart are bit-identical
+same    monodomainExplicit                   monodomainIonicModels                            0.005/Vm
+same    monodomainExplicit                   monodomainIonicModels                            0.005/ionicCurrent
+same    monodomainExplicitRestart            monodomainIonicModelsRestart                     0.01/Vm
 same    monodomainPurkinjeReactionDiffusion  monodomainPurkinjeIonicExport                    0.005/Vm
 same    monodomainExplicit                   monodomainPseudoECG                              0.005/Vm
 same    bidomain                             bidomainPseudoECG                                0.005/Vm
@@ -55,6 +60,11 @@ close:1e-6:1e-12  bidomain                             bidomainParallel         
 close:1e-6:1e-12  eikonal                              eikonalParallel                              .
 close:1e-6:1e-12  monodomainPurkinjeReactionDiffusion  monodomainPurkinjeReactionDiffusionParallel  .
 close:1e-6:1e-12  bidomainPurkinjeReactionDiffusion     bidomainPurkinjeReactionDiffusionParallel     .
+# ionicModels blocks: the gathered <Model>State.<block> and
+# ionicModelCells.<block> match the serial run's; restartLatestTime gathers
+# the restart's states at its latest time only
+close:1e-6:1e-12  monodomainIonicModels                monodomainIonicModelsParallel                .
+close:1e-6:1e-12  monodomainIonicModelsRestart         monodomainIonicModelsRestartParallel         0.01
 # A cellZone myocardium: redistributeRestartState does not yet gather its
 # per-cell ionic state (BuenoOrovioState), so the solution files are compared
 # here instead of the whole run.

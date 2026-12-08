@@ -420,6 +420,13 @@ void Foam::restitutionEikonalSolver1D::advance
 }
 
 
+bool Foam::restitutionEikonalSolver1D::initialVm(scalarField& Vm) const
+{
+    Vm = restitutionTemplates::purkinjeVmValues[0]*1e-3;
+    return true;
+}
+
+
 void Foam::restitutionEikonalSolver1D::write()
 {
     purkinjeModelIO::writeGlobalField(nextTact_);

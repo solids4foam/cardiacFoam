@@ -17,9 +17,7 @@ License
 
 Description
     Shared utility helpers used by all electroVerificationModel concrete
-    classes.  Placing these in a single header eliminates the copy-paste that
-    previously existed across monodomainVerifier, bidomainVerifier, and
-    bathBidomainVerifier.
+    classes.
 
 Author
     Simao Nieto de Castro. All rights reserved.

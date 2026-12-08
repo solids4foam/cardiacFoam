@@ -11,11 +11,12 @@ checks.
 
 - **Exercises:** run-time selection and keyword reading of
   `electroProperties` for the monodomain, bidomain, eikonal and single-cell
-  myocardium models, Purkinje networks, the bath and the ECG and lead-field
-  options; the set of files each configuration writes; the fatal-error
-  messages for unknown selector values, invalid combinations and misspelt
-  keywords; parallel against serial runs; restarts from the latest time; and
-  the post-processing utilities run on a result. Only this case checks the
+  myocardium models, several ionic models in one myocardium (`ionicModels`),
+  Purkinje networks, the bath and the ECG and lead-field options; the set of
+  files each configuration writes; the fatal-error messages for unknown
+  selector values, invalid combinations and misspelt keywords; parallel
+  against serial runs; restarts from the latest time; and the
+  post-processing utilities run on a result. Only this case checks the
   rejection messages and the written-file sets.
 - **Use it for:** checking a dictionary change, a new keyword or a new model
   selection before running a real case; after an intended change to what a
@@ -27,31 +28,33 @@ Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` (which `Allrun` calls) has its own driver and
 message format; it uses only helpers from the shared library, not its
-reference grammar. It runs the 137 checks in `checks`, serial except the 18
-`np=2` checks, then the 50 comparisons in `comparisons`:
+reference grammar. It runs the 151 checks in `checks`, serial except the 18
+`np=2` and 2 `np=3` checks, then the 55 comparisons in `comparisons`:
 
-- 65 `pass` checks: every log must end cleanly with no FOAM FATAL error, and
-  the written files must match `regression/manifests/<name>` (65 manifests).
-  9 of them also run a script from `post/` (`restartLatestTime` 6 times,
+- 69 `pass` checks: every log must end cleanly with no FOAM FATAL error, and
+  the written files must match `regression/manifests/<name>` (69 manifests).
+  11 of them also run a script from `post/` (`restartLatestTime` 8 times,
   `recomputePseudoECG`, `eikonalECGGradientCheck`,
   `bathBidomainInterfaceMetrics`).
-- 72 `fail:<text>` checks: the run or its preparation must stop with a FOAM
+- 82 `fail:<text>` checks: the run or its preparation must stop with a FOAM
   FATAL error that mentions `<text>`.
-- 50 comparisons: 14 `same` (identical file), 15 `differ` (the option has an
-  effect) and 21 `close:<rtol>:<atol>` (parallel against serial, and the
+- 55 comparisons: 17 `same` (identical file), 15 `differ` (the option has an
+  effect) and 23 `close:<rtol>:<atol>` (parallel against serial, and the
   recomputed against the solver's pseudo-ECG, with
-  `applications/scripts/cardiacCompareCases`; 20 at rtol 1e-6, atol 1e-12,
+  `applications/scripts/cardiacCompareCases`; 22 at rtol 1e-6, atol 1e-12,
   one at rtol 1e-7, atol 1e-15). A comparison is skipped unless both of its
   checks ran.
 
 25 checks carry `needs=solids4foam` and are skipped in the `lightweight`
 build mode; 28 carry `skip=v2312` and are skipped on OpenFOAM v2312. The case
-has no marker files. Each check prints `PASS:`, `FAIL:` or `SKIP:`, and the
-run ends with `Configuration checks PASSED (<n> checks, <k> skipped)` or
-`Configuration checks FAILED (<f>/<n>): <names>`, where `<n>` counts the
-checks and comparisons that ran. The script accepts check names and
-`--update-manifests`; it does not accept the shared `--check-only` and
-`--report` options. Run it on its own from the case root:
+has no marker files. Each check and comparison prints `PASS`, `FAIL` or
+`SKIP` with its name, and the run ends with
+`Regression test PASSED (<p>/<n> checks, <k> skipped)` or
+`Regression test FAILED (<p>/<n> checks, <k> skipped)`, where `<n>` counts
+the checks and comparisons that ran and `<p>` those that passed. The script
+accepts check names, `--update-manifests` and the shared `--report` option;
+it does not accept the shared `--check-only` option. Run it on its own from
+the case root:
 
 ```bash
 ./regression/regressionTest.sh
@@ -70,8 +73,8 @@ base case:
   cover unknown selector values, invalid combinations such as `torsoECG`
   without a torso, and misspelt or unknown keywords and values, whose error
   must name the closest valid one (`did you mean ...`).
-- `np=2` checks run a variant on two processors (simple decomposition) and
-  reconstruct it.
+- `np=N` checks run a variant on N processors (simple decomposition in x)
+  and reconstruct it.
 - `post=<script>` checks also run a post-processing utility on the result,
   from `post/<script>`, e.g. `recomputePseudoECG`, or restart the run from
   its latest time to twice its end time (`restartLatestTime`).
@@ -136,6 +139,17 @@ level, so they are compared within a tolerance.
   (0.5 mm); `monodomainPeriodicFieldConductivity` is periodic in x.
   `system/topoSetDict` defines the left half of the slab as a cellZone for the
   cellZone-subset check.
+- `monodomainIonicModels` runs the ionic model of `monodomainExplicit` in two
+  `ionicModels` blocks, on the cellZones `left` and `right` of its own
+  `system/topoSetDict`, and writes the restart states
+  `BuenoOrovioState.left` and `BuenoOrovioState.right` with their cell lists
+  `ionicModelCells.left` and `ionicModelCells.right`; its results are
+  identical to those of `monodomainExplicit`. `monodomainIonicModelsPrePacing`
+  adds a `constant/prePacingProperties`, which `ionicModels` refuses.
+  `monodomainIonicModelsParallel` and `monodomainIonicModelsRestartParallel`
+  run it on 3 processors, the middle one holding cells of both blocks; the
+  block states and cell lists that `redistributeRestartState` gathers match
+  the serial run's.
 - `base/slab/constant/purkinjeGraph`: root 0 at (1, 5) mm branches at node 1
   (3, 5) mm to the junctions 2 (5, 3) mm and 3 (5, 7) mm, subdivided into
   ~0.5 mm segments so `monodomain1DSolver` has a cable to integrate. The

@@ -28,14 +28,19 @@ Description
     domain-level concerns.
 
     Responsibilities:
-      - own the IonicModel and optional verification model when required
-      - own the output / post-process field lists
-      - delegate spatial assembly to electrophysicsSystemBuilder
-      - forward evolve() / setDeltaT() to the domain system
+      - delegate spatial assembly to electrophysicsSystemBuilder: the
+        myocardium domain, advance scheme, bath potential domain,
+        conduction domains and ECG domains
+      - forward the restart state and setDeltaT() to the myocardium domain
 
-    The concrete myocardium domain is selected from the active Coeffs
-    sub-dictionary. Reaction-diffusion runs construct MyocardiumDomain,
-    while activation-time runs construct EikonalMyocardiumDomain.
+    The reaction-diffusion myocardium domain owns the ionic model and the
+    optional verification model, and reads/writes the ionic restart state;
+    this class owns none of them. The eikonal domain has no ionic model.
+
+    The concrete myocardium domain is selected by the myocardiumSolver
+    name. Reaction-diffusion runs (monodomainSolver, bidomainSolver)
+    construct myocardiumDomain, while activation-time runs (eikonalSolver)
+    construct eikonalMyocardiumDomain.
 
 Author
     Simao Nieto de Castro, UCD.

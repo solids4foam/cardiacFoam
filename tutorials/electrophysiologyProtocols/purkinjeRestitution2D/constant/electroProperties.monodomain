@@ -23,8 +23,22 @@ monodomainSolverCoeffs
     chi   [ 0 -1 0 0 0 0 0 ] 140000;
     cm    [ -1 -4 4 0 0 2 0 ] 0.01;
 
-    ionicModel    BuenoOrovio;
-    tissue    epicardialCells;
+    ionicModels
+    {
+        atria
+        {
+            cellZone      atria;
+            ionicModel    Courtemanche;
+            tissue        myocyte;
+        }
+
+        ventricles
+        {
+            cellZone      ventricles;
+            ionicModel    BuenoOrovio;
+            tissue        epicardialCells;
+        }
+    }
 
     outputVariables
     {
@@ -55,7 +69,6 @@ monodomainSolverCoeffs
 
                 chi      140000;
                 cm       0.01;
-                vm1DRest -0.084;
 
                 rootStimulus
                 {

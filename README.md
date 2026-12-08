@@ -3,9 +3,9 @@
 [![Build and test](https://github.com/solids4foam/cardiacFoam/actions/workflows/buildAndTest.yml/badge.svg)](https://github.com/solids4foam/cardiacFoam/actions/workflows/buildAndTest.yml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
-cardiacFoam is an OpenFOAM toolbox for cardiac electrophysiology and electromechanics. It covers the range from a single cell to the ventricles: action potentials from 12 published cell models, activation across tissue (monodomain, bidomain or eikonal), Purkinje networks, ECGs, and, with solids4foam, active tension and contraction. Every model is chosen by name in the case's dictionaries.
+cardiacFoam is an OpenFOAM toolbox for cardiac electrophysiology, with electromechanics through solids4foam under development. It covers the range from a single cell to the ventricles: action potentials from 12 published cell models, activation across tissue (monodomain, bidomain or eikonal), Purkinje networks, ECGs, and, with solids4foam, active tension and contraction. Every model is chosen by name in the case's dictionaries.
 
-It combines two parts: the electrophysiology libraries in this repository and [solids4foam](https://github.com/solids4foam/solids4foam) for the solid mechanics. Electrophysiology runs on its own; electromechanics is electrophysiology plus solids4foam.
+It combines two parts: the electrophysiology libraries in this repository and [solids4foam](https://github.com/solids4foam/solids4foam) for the solid mechanics. Electrophysiology runs on its own; electromechanics is electrophysiology plus solids4foam, and that coupling is still under development.
 
 ## Get it
 
@@ -67,6 +67,8 @@ git submodule update --init --recursive
 (cd modules/solids4foam && ./Allwmake)
 ```
 
+The coupling to solids4foam is still under development. The electromechanics cases use two solids4foam features that are not yet in a [solids4foam](https://github.com/solids4foam/solids4foam) release, a body force in the total-Lagrangian solid and an optional active tension in the electromechanical law, so they run only against the revision pinned in `modules/solids4foam`. Against a released solids4foam the full build compiles, and the electromechanics cases are not expected to run.
+
 ## Testing
 
 ```bash
@@ -81,6 +83,10 @@ case's `regression/regressionTest.sh` is a short declaration on top of
 `tutorials/regression/lib.sh`, which runs the case, fails when a solver log
 is incomplete or reports a fatal error, and compares the outputs against the
 case's `regression/*.reference`.
+
+## Contributing
+
+Bug reports, questions and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence and citation
 

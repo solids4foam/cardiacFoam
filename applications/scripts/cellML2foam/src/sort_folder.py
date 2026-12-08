@@ -27,7 +27,6 @@
 
 import shutil
 from pathlib import Path
-from string import Template
 
 
 def instantiate_model_template(
@@ -38,8 +37,6 @@ def instantiate_model_template(
 ):
     text = template_file.read_text(encoding="utf-8")
 
-    # Support explicit placeholders and legacy tokens
-    text = Template(text).safe_substitute(MODEL=model, YEAR=str(year))
     text = text.replace("genericModel", model)
     text = text.replace("YYYY", str(year))
 

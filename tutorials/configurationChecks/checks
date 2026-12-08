@@ -32,6 +32,9 @@ monodomainFieldConductivity            slab  monodomainFieldConductivity        
 # A field conductivity that jumps across periodic faces, read on a cyclic mesh
 monodomainPeriodicFieldConductivity    slab  monodomainPeriodicFieldConductivity    pass
 monodomainCellZone                     slab  monodomainCellZone                     pass
+# monodomainExplicit's ionic model in two ionicModels blocks, one per half of
+# the slab (cellZones left and right of the variant's topoSetDict)
+monodomainIonicModels                  slab  monodomainIonicModels                  pass
 monodomainVerificationNone             slab  monodomainVerificationNone             pass
 # A keyword starting with '_' is a case variable and is accepted
 monodomainCaseVariable                 slab  monodomainExplicit                     pass  monodomainSolverCoeffs/_caseVariable=1
@@ -118,6 +121,7 @@ bidomainPurkinjeReactionDiffusionParallel slab bidomainPurkinjeReactionDiffusion
 bathBidomainPurkinjeReactionDiffusionParallel bath bathBidomainPurkinjeReactionDiffusion pass np=2
 # The decomposition splits the periodic faces into processorCyclic faces
 monodomainPeriodicFieldConductivityParallel slab monodomainPeriodicFieldConductivity pass np=2
+monodomainIonicModelsParallel          slab  monodomainIonicModels                  pass  np=3
 
 # ---- Post-processing utilities that link the electro libraries -----------
 monodomainPseudoECGRecomputed          slab  monodomainPseudoECG                    pass  post=recomputePseudoECG
@@ -136,6 +140,9 @@ purkinjeRestartParallel                slab  monodomainPurkinjeReactionDiffusion
 # sbdf2 does not write its Iion and Vm histories; a restart rebuilds them
 # with the same first-order start-up as a run from t = 0
 monodomainSbdf2Restart                 slab  monodomainSbdf2                        pass  post=restartLatestTime
+# Each ionicModels block reads back its own <Model>State.<block>
+monodomainIonicModelsRestart           slab  monodomainIonicModels                  pass  post=restartLatestTime
+monodomainIonicModelsRestartParallel   slab  monodomainIonicModels                  pass  np=3  post=restartLatestTime
 
 # ---- Invalid configurations: must stop with a clear fatal error ------------
 unknownMyocardiumSolver                slab  monodomainExplicit          fail:bogusSolver              myocardiumSolver=bogusSolver
@@ -206,6 +213,20 @@ leadFieldGradientCache                 leadFieldBox  leadFieldBoxGradientCache  
 leadFieldSchemesStale                  leadFieldBox  leadFieldBoxStaleSchemes   fail:Gauss~linear~uncorrected  skip=v2312  needs=solids4foam
 leadFieldMeshRenumbered                leadFieldBox  leadFieldBoxRenumbered     fail:does~not~belong~to~the~cells  skip=v2312  needs=solids4foam
 unknownActiveTensionModel              singleCell singleCellTWorldActiveTension fail:bogusTension     singleCellSolverCoeffs/activeTensionModel=bogusTension
+# ionicModels: on an eikonal myocardium; an ionic key beside the blocks; two
+# blocks claiming the same cells; cells in no block; an unknown cellZone; a
+# block with neither cellZone nor field; a range with min > max; no blocks;
+# pre-pacing (constant/prePacingProperties); a verification model
+ionicModelsOnEikonal                   slab  eikonal                     fail:eikonalSolver~integrates~no~cell~model  eikonalSolverCoeffs/ionicModels={all~{cellZone~myocardium;ionicModel~BuenoOrovio;tissue~epicardialCells;}}
+ionicModelsWithTopLevelIonicModel      slab  monodomainIonicModels       fail:'ionicModel'~belongs~inside~an~ionicModels~block  monodomainSolverCoeffs/ionicModel=BuenoOrovio
+ionicModelsOverlappingBlocks           slab  monodomainIonicModels       fail:belongs~to~blocks~'left'~and~'right'  monodomainSolverCoeffs/ionicModels/right/cellZone=left
+ionicModelsCellsInNoBlock              slab  monodomainIonicModels       fail:myocardium~cells~belong~to~no~block  monodomainSolverCoeffs/ionicModels/right!
+ionicModelsUnknownCellZone             slab  monodomainIonicModels       fail:cellZone~'bogusZone'~but~it~does~not~exist  monodomainSolverCoeffs/ionicModels/right/cellZone=bogusZone
+ionicModelsBlockWithoutCells           slab  monodomainIonicModels       fail:needs~either~'cellZone'~or~'field'  monodomainSolverCoeffs/ionicModels/right/cellZone!
+ionicModelsReversedRange               slab  monodomainIonicModels       fail:with~min~<=~max  monodomainSolverCoeffs/ionicModels/right={field~t;range~(1~0);ionicModel~BuenoOrovio;tissue~epicardialCells;}
+ionicModelsWithoutBlocks               slab  monodomainIonicModels       fail:ionicModels~has~no~blocks  monodomainSolverCoeffs/ionicModels={}
+ionicModelsPrePacing                   slab  monodomainIonicModelsPrePacing fail:prePacing~is~not~available~with~ionicModels
+ionicModelsVerificationModel           slab  monodomainIonicModels       fail:verification~model~is~not~available~with~ionicModels  monodomainSolverCoeffs/verificationModel={type~manufacturedFDAMonodomainVerifier;}
 
 # ---- Misspelt or unknown entries: must stop and name the valid ones ---------
 unknownTopLevelKeyword                 slab  monodomainExplicit          fail:zzzUnknownKey            zzzUnknownKey=1

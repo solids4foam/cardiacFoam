@@ -111,7 +111,7 @@ It reads the last activation time at each probe, so with the committed
 stimuli it measures the S2 wave. The driver workflow runs its own CV
 post-processing.
 
-## omniD convergence entry
+## omnidriver convergence entry
 
 This case is also exposed as the `cable1DCVConvergence` tutorial record
 (`omnidriver-cardiacfoam`'s `records/cable_1d_cv_convergence.py`), a thin
@@ -128,7 +128,7 @@ writes the CV summary each case's own `setup/extract_cv.py`/manual sweep
 still drives (see "Outputs" below). Its own committed sweep grid is
 `setup/studies/cvConvergence/sweep_cv_convergence.json`.
 
-## omniD restitution entry
+## omnidriver restitution entry
 
 This case is also exposed as the `cable1DRestitution` tutorial record
 (`records/cable_1d_restitution.py`):
