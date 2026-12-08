@@ -25,6 +25,11 @@ row per graph node and is written once in the case root, where every
 processor reads its own block on restart. It needs no redistribution, and a
 network restarts on any number of processors.
 
+The restart states of the myocardium's `ionicModels` blocks,
+`<time>/<Model>State.<block>`, are not redistributed: the utility stops when
+it finds one, and such a run restarts with the decomposition it was written
+with.
+
 ## Usage
 
 ```bash

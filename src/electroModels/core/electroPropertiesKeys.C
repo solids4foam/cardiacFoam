@@ -63,6 +63,9 @@ const wordList tissueKeys
     "eikonalConormalStabilisation", "ionicModels"
 });
 
+// Solvers that integrate a cell model in the myocardium
+const wordList cellModelSolvers({"monodomainSolver", "bidomainSolver"});
+
 // The top-level torso block: the region outside the heart
 const wordList torsoKeys
 ({
@@ -481,6 +484,14 @@ void Foam::electroPropertiesKeys::check
             join({&tissueKeys, &ionicKeys, &odeKeys})
         );
         checkTissueCoeffs(coeffs);
+
+        if (coeffs.found("ionicModels") && !cellModelSolvers.found(solverType))
+        {
+            FatalIOErrorInFunction(coeffs)
+                << "ionicModels applies to " << cellModelSolvers
+                << "; " << solverType << " integrates no cell model."
+                << exit(FatalIOError);
+        }
     }
 
     checkIonicBlock(coeffs);

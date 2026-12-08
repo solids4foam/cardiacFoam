@@ -25,7 +25,6 @@ Description
 
 SourceFiles
     compositeIonicModel.C
-
 \*---------------------------------------------------------------------------*/
 
 #ifndef compositeIonicModel_H
