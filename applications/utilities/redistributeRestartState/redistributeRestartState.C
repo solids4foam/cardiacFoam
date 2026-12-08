@@ -52,6 +52,7 @@ Usage
 #include "OSspecific.H"
 #include "fileOperation.H"
 #include "restartStateIO.H"
+#include "IOdictionary.H"
 
 #include <fstream>
 
@@ -77,6 +78,64 @@ wordList stateFiles(const fileName& dir)
     }
     Foam::sort(found);
     return found;
+}
+
+
+//- Names of the myocardium's ionicModels blocks, empty without the block
+wordList ionicModelBlocks(const Time& runTime, const word& regionDir)
+{
+    IOobject io
+    (
+        "electroProperties",
+        runTime.constant(),
+        regionDir,
+        runTime,
+        IOobject::MUST_READ,
+        IOobject::NO_WRITE,
+        IOobject::NO_REGISTER
+    );
+    if (!io.typeHeaderOk<IOdictionary>(false))
+    {
+        return wordList();
+    }
+    const IOdictionary electroProperties(io);
+    const word solver(electroProperties.getOrDefault<word>("myocardiumSolver", word::null));
+    const dictionary* coeffsPtr = electroProperties.findDict(solver + "Coeffs");
+    const dictionary* blocksPtr =
+        coeffsPtr ? coeffsPtr->findDict("ionicModels") : nullptr;
+    return blocksPtr ? blocksPtr->toc() : wordList();
+}
+
+
+//- Fatal for a restart state of an ionicModels block in dir
+void checkNoBlockStates
+(
+    const fileName& dir,
+    const wordList& blocks
+)
+{
+    if (blocks.empty() || !isDir(dir))
+    {
+        return;
+    }
+    for (const fileName& f : readDir(dir, fileName::FILE))
+    {
+        const auto dot = f.rfind('.');
+        if
+        (
+            dot != std::string::npos
+         && Foam::string(f.substr(0, dot)).ends_with("State")
+         && blocks.found(word(f.substr(dot + 1)))
+        )
+        {
+            FatalErrorInFunction
+                << dir/f << " is the restart state of the ionicModels block "
+                << f.substr(dot + 1) << ". Restart states of ionicModels "
+                << "blocks are not redistributed: restart with the "
+                << "decomposition they were written with."
+                << exit(FatalError);
+        }
+    }
 }
 
 
@@ -277,10 +336,22 @@ int main(int argc, char *argv[])
 
     label nFiles = 0;
 
+    const wordList blocks(ionicModelBlocks(runTime, regionDir));
+
     for (const instant& t : timeDirs)
     {
         const word& timeName = t.name();
         const fileName serialDir = regionTimeDir(args.path(), timeName, regionDir);
+
+        checkNoBlockStates(serialDir, blocks);
+        forAll(procTimes, proci)
+        {
+            checkNoBlockStates
+            (
+                regionTimeDir(procTimes[proci].path(), timeName, regionDir),
+                blocks
+            );
+        }
 
         if (decompose)
         {

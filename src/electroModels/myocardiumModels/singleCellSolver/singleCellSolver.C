@@ -99,42 +99,14 @@ singleCellSolver::singleCellSolver
             IOobject::AUTO_WRITE
         ),
         mesh(),
-        dimensionedScalar("Vm", dimVoltage, -80.0),
+        dimensionedScalar(dimVoltage, Zero),
         "zeroGradient"
     ),
     outFields_(),
     dummyIonicCurrentField_(1, 0.0)
 {
-    if (ionicModelPtr_->readRestartState(mesh()))
-    {
-        IOobject vmHeader
-        (
-            "Vm",
-            runTime.timeName(),
-            mesh(),
-            IOobject::MUST_READ
-        );
-
-        if (!vmHeader.typeHeaderOk<volScalarField>(true))
-        {
-            const PtrList<scalarField>* states = ionicModelPtr_->ioStatesPtr();
-            if (!states || states->size() != Vm_.size())
-            {
-                FatalErrorInFunction
-                    << "Single-cell restart state does not match Vm field size"
-                    << exit(FatalError);
-            }
-
-            const ionicModelIO::VmTransform transform =
-                ionicModelPtr_->ioVmTransform();
-            forAll(Vm_, cellI)
-            {
-                const scalarField& state = (*states)[cellI];
-                Vm_[cellI] = transform ? transform(state) : state[0];
-            }
-            Vm_.correctBoundaryConditions();
-        }
-    }
+    ionicModelPtr_->readRestartState(mesh());
+    updateVmFromState();
 
     const fileName outputDir(runTime.path() / "postProcessing");
     mkDir(outputDir);
@@ -254,6 +226,19 @@ singleCellSolver::singleCellSolver
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
+void singleCellSolver::updateVmFromState()
+{
+    if
+    (
+        ionicModelPtr_->verificationFamily().empty()
+     && ionicModelPtr_->VmFromState(Vm_.primitiveFieldRef())
+    )
+    {
+        Vm_.correctBoundaryConditions();
+    }
+}
+
+
 bool singleCellSolver::evolve()
 {
     const scalar t0 = runTime().value() - runTime().deltaTValue();
@@ -268,6 +253,8 @@ bool singleCellSolver::evolve()
         Vm_.internalField(),
         dummyIonicCurrentField_
     );
+
+    updateVmFromState();
 
     if (activeTensionModelPtr_)
     {

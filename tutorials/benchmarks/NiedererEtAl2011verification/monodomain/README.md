@@ -23,8 +23,8 @@ Tier: `full`.
 `scotch`) with the case's own settings: 100 x 15 x 35 hexahedra (0.2 mm),
 `deltaT 1e-5`, `endTime 0.015`. It compares six `activationTime` probes of
 `Niedererpoints` at 15 ms against `regression/NiedererEtAl2011.reference`
-(6 rows, tolerance 1e-4 s): the stimulated corner (1.19 ms) and the
-`(0, 3, 7) mm` corner (11.2 ms) have activated, and the far end
+(6 rows, tolerance 1e-4 s): the stimulated corner (1.26 ms) and the
+`(0, 3, 7) mm` corner (11.5 ms) have activated, and the far end
 `x = 20 mm` (three corners) and the slab centre still read -1. The values
 are frozen from an earlier run of the code, not the published benchmark
 values.

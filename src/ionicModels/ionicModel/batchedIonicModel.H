@@ -1200,11 +1200,14 @@ public:
             );
         }
 
-        virtual void refreshRestartState(const fvMesh& mesh) override
+        virtual void refreshRestartState
+        (
+            const scalar t,
+            const scalarField& Vm
+        ) override
         {
-            const volScalarField& Vm = mesh.lookupObject<volScalarField>("Vm");
             scalarField Im(Vm.size(), 0.0);
-            const scalar modelTime = mesh.time().value()*timeScaleFactor();
+            const scalar modelTime = t*timeScaleFactor();
             const label vmStateI = voltageStateIndex();
             const bool useExplicitEuler = integratorName_ == "euler";
             const label supportSize = activeHotPathSupportSize(useExplicitEuler);

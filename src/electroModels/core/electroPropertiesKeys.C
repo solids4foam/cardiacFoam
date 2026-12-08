@@ -60,8 +60,11 @@ const wordList tissueKeys
     "eikonalAdvectionDiffusionApproach", "stimulusLocationMin",
     "stimulusLocationMax", "stimulusLocationMinList",
     "stimulusLocationMaxList", "useGraphPrePopulation",
-    "eikonalConormalStabilisation"
+    "eikonalConormalStabilisation", "ionicModels"
 });
+
+// Solvers that integrate a cell model in the myocardium
+const wordList cellModelSolvers({"monodomainSolver", "bidomainSolver"});
 
 // The top-level torso block: the region outside the heart
 const wordList torsoKeys
@@ -209,7 +212,7 @@ void checkConductionNetworks(const dictionary& networks)
     ({
         "conductionSystemSolver", "graphFile", "chi", "cm",
         "purkinjeConductivity", "purkinjeFibreRadius", "purkinjeCV",
-        "vm1DRest", "rootStimulus", "verificationModel",
+        "rootStimulus", "verificationModel",
         "activationVmThreshold", "apdNominal", "minimumDI90",
         "escapeInterval", "referenceConductance", "useEdgeConductance",
         "stimulus"
@@ -365,8 +368,35 @@ void checkECGDomains
 }
 
 
+//- Each ionicModels block: its cells, its ionic model and the blocks under it
+void checkIonicModelBlocks(const dictionary& blocks)
+{
+    const wordList blockKeys({"cellZone", "field", "range"});
+
+    dictionaryKeyCheck::checkNamedBlocks
+    (
+        blocks,
+        join({&blockKeys, &ionicKeys, &odeKeys})
+    );
+
+    for (const entry& e : blocks)
+    {
+        if (e.isDict())
+        {
+            checkIonicBlock(e.dict());
+            checkOutputVariables(e.dict());
+        }
+    }
+}
+
+
 void checkTissueCoeffs(const dictionary& coeffs)
 {
+    if (const dictionary* blocksPtr = coeffs.findDict("ionicModels"))
+    {
+        checkIonicModelBlocks(*blocksPtr);
+    }
+
     checkSubDict
     (
         coeffs,
@@ -454,6 +484,14 @@ void Foam::electroPropertiesKeys::check
             join({&tissueKeys, &ionicKeys, &odeKeys})
         );
         checkTissueCoeffs(coeffs);
+
+        if (coeffs.found("ionicModels") && !cellModelSolvers.found(solverType))
+        {
+            FatalIOErrorInFunction(coeffs)
+                << "ionicModels applies to " << cellModelSolvers
+                << "; " << solverType << " integrates no cell model."
+                << exit(FatalIOError);
+        }
     }
 
     checkIonicBlock(coeffs);
