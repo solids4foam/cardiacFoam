@@ -28,6 +28,7 @@ License
 #include "addToRunTimeSelectionTable.H"
 #include "IOdictionary.H"
 #include "ionicHeterogeneity.H"
+#include "electroPropertiesKeys.H"
 #include "tissueTemplates.H"
 #include "manufacturedTemplate.H"
 
@@ -339,14 +340,15 @@ void eikonalECG::calculateTransmuralWeights(const ecgDomain& domain)
     );
 
     const dictionary* hetDictPtr =
-        ionicTemplates::findHeterogeneityDict(electroProperties);
+        electroPropertiesKeys::myocardiumCoeffs(electroProperties)
+       .findDict("ionicHeterogeneity");
 
     if (!hetDictPtr)
     {
         FatalErrorInFunction
             << "Heterogeneous templates used, but no ionicHeterogeneity "
-            << "block found in electroProperties or the active myocardium "
-            << "solver Coeffs dictionary."
+            << "block found in the <myocardiumSolver>Coeffs dictionary of "
+            << "electroProperties."
             << exit(FatalError);
     }
 
@@ -439,15 +441,15 @@ void eikonalECG::generatePersonalizedTemplates(const ecgDomain& domain)
     );
 
     const dictionary* hetDictPtr =
-        ionicTemplates::findHeterogeneityDict(electroProperties);
+        electroPropertiesKeys::myocardiumCoeffs(electroProperties)
+       .findDict("ionicHeterogeneity");
 
     if (!hetDictPtr)
     {
         FatalErrorInFunction
             << "eikonalECG personalizedTemplates requires an "
-            << "ionicHeterogeneity block in electroProperties or the "
-            << "active myocardium solver Coeffs dictionary, but none was "
-            << "found."
+            << "ionicHeterogeneity block in the <myocardiumSolver>Coeffs "
+            << "dictionary of electroProperties, but none was found."
             << exit(FatalError);
     }
 

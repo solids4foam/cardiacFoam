@@ -126,10 +126,15 @@ electroStateDomain
 ## Top-level selection
 
 `electroModel::New(...)` reads `myocardiumSolver <type>` from
-`constant/electroProperties`, the only read of the key in a running model, and
+`constant/electroProperties` and
 dispatches to a registered `electroModel` subtype, passing the type on. The
 model keeps it (`myocardiumSolverType()`) and hands it explicitly to the
 myocardium factories; nothing re-derives it from the `Coeffs` name.
+Readers that hold only the dictionary (the utilities, `eikonalECG`,
+`leadFieldConductor`, `extracellularPotentialDomain`) read the selection
+through `electroPropertiesKeys::myocardiumSolverType()` and
+`myocardiumCoeffs()`, the one place outside `electroModel::New` that knows
+the key.
 
 `electrophysiologyModel` is registered under `monodomainSolver`, `bidomainSolver`,
 and `eikonalSolver` — the same top-level wrapper is used for all

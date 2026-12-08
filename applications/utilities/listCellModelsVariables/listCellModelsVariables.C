@@ -35,6 +35,7 @@ Author
 #include "activeTensionModel.H"
 #include "OFstream.H"
 #include "OSspecific.H"
+#include "electroPropertiesKeys.H"
 
 using namespace Foam;
 
@@ -43,45 +44,7 @@ namespace
 
 dictionary electroModelDict(const IOdictionary& electroDict)
 {
-    if (electroDict.found("myocardiumSolver"))
-    {
-        word myocardiumSolverName;
-        electroDict.lookup("myocardiumSolver") >> myocardiumSolverName;
-
-        const word coeffsName(myocardiumSolverName + "Coeffs");
-
-        if (!electroDict.found(coeffsName))
-        {
-            FatalErrorInFunction
-                << "Expected sub-dictionary '" << coeffsName
-                << "' in electroProperties for myocardiumSolver '"
-                << myocardiumSolverName << "'." << nl
-                << "For example:" << nl
-                << "  myocardiumSolver " << myocardiumSolverName << ";" << nl
-                << "  " << coeffsName << nl
-                << "  {" << nl
-                << "      ionicModel TNNP;" << nl
-                << "      tissue endocardialCells;" << nl
-                << "      ..." << nl
-                << "  }" << nl
-                << exit(FatalError);
-        }
-
-        return electroDict.subDict(coeffsName);
-    }
-
-    FatalErrorInFunction
-        << "Expected 'myocardiumSolver' in electroProperties." << nl
-        << "For example:" << nl
-        << "  myocardiumSolver monodomainSolver;" << nl
-        << "  monodomainSolverCoeffs" << nl
-        << "  {" << nl
-        << "      ionicModel TNNP;" << nl
-        << "      ..." << nl
-        << "  }" << nl
-        << exit(FatalError);
-
-    return dictionary(electroDict);
+    return electroPropertiesKeys::myocardiumCoeffs(electroDict);
 }
 
 
@@ -117,16 +80,8 @@ void writeHeader
     os  << "\n========== listCellModelsVariables ==========\n\n"
         << "Selected physicsModel: " << physicsType << nl;
 
-    if (electroDict.found("myocardiumSolver"))
-    {
-        os << "Selected myocardiumSolver: "
-           << word(electroDict.lookup("myocardiumSolver")) << nl;
-    }
-    else if (electroDict.found("electroModel"))
-    {
-        os << "Selected legacy electroModel: "
-           << word(electroDict.lookup("electroModel")) << nl;
-    }
+    os << "Selected myocardiumSolver: "
+       << electroPropertiesKeys::myocardiumSolverType(electroDict) << nl;
 
     os << "Selected ionicModel: "
        << word(modelDict.lookup("ionicModel")) << nl;

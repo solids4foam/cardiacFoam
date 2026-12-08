@@ -32,6 +32,7 @@ Description
 #include "eikonalVerificationModel.H"
 #include "ecgVerificationModel.H"
 #include "dimVoltage.H"
+#include "electroPropertiesKeys.H"
 
 using namespace Foam;
 
@@ -82,9 +83,8 @@ int main(int argc, char *argv[])
         )
     );
 
-    const word solverName(electroProperties.get<word>("myocardiumSolver"));
     const dictionary& coeffs =
-        electroProperties.subDict(solverName + "Coeffs");
+        electroPropertiesKeys::myocardiumCoeffs(electroProperties);
 
     const word modelType(electroVerificationModel::selectedType(coeffs));
 
@@ -183,7 +183,7 @@ int main(int argc, char *argv[])
         {
             FatalIOErrorInFunction(electroProperties)
                 << "No verification model is selected: "
-                << solverName << "Coeffs needs a verificationModel dictionary "
+                << coeffs.dictName() << " needs a verificationModel dictionary "
                 << "whose type names a manufactured-solution verifier."
                 << exit(FatalIOError);
         }

@@ -18,7 +18,6 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "templateSignalProvider.H"
-#include "IOdictionary.H"
 
 namespace Foam
 {
@@ -43,38 +42,17 @@ const volScalarField& lookupActivationTime(const fvMesh& mesh)
 templateSignalProvider::templateSignalProvider
 (
     const fvMesh& mesh,
-    const dictionary& templatesDict
+    const dictionary& templatesDict,
+    const dictionary& heterogeneityDict
 )
 :
     activationTime_(lookupActivationTime(mesh)),
     templates_(),
     weights_()
 {
-    const IOdictionary electroProperties
-    (
-        IOobject
-        (
-            "electroProperties",
-            mesh.time().constant(),
-            mesh,
-            IOobject::MUST_READ,
-            IOobject::NO_WRITE
-        )
-    );
-
-    const dictionary* hetDictPtr =
-        ionicTemplates::findHeterogeneityDict(electroProperties);
-
-    if (!hetDictPtr)
-    {
-        FatalIOErrorInFunction(templatesDict)
-            << "Template signals need an ionicHeterogeneity block in "
-            << "electroProperties or its myocardium solver Coeffs."
-            << exit(FatalIOError);
-    }
-
-    templates_ = ionicTemplates::generate(templatesDict, *hetDictPtr, mesh.time());
-    weights_ = ionicTemplates::regionWeights(mesh, *hetDictPtr);
+    templates_ =
+        ionicTemplates::generate(templatesDict, heterogeneityDict, mesh.time());
+    weights_ = ionicTemplates::regionWeights(mesh, heterogeneityDict);
 
     if (weights_.size() != templates_.size())
     {

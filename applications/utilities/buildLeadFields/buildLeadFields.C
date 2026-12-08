@@ -157,7 +157,8 @@ int main(int argc, char *argv[])
     );
     electroPropertiesKeys::check
     (
-        electroProperties, electroProperties.get<word>("myocardiumSolver")
+        electroProperties,
+        electroPropertiesKeys::myocardiumSolverType(electroProperties)
     );
     const word ecgDomainName = selectEcgDomain
     (

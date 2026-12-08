@@ -577,30 +577,6 @@ List<DynamicTemplate> generate
 }
 
 
-const dictionary* findHeterogeneityDict(const dictionary& electroProperties)
-{
-    const dictionary* hetDictPtr =
-        electroProperties.findDict("ionicHeterogeneity");
-
-    if (!hetDictPtr && electroProperties.found("myocardiumSolver"))
-    {
-        const word myocardiumSolver
-        (
-            electroProperties.get<word>("myocardiumSolver")
-        );
-        const dictionary* solverDictPtr =
-            electroProperties.findDict(myocardiumSolver + "Coeffs");
-
-        if (solverDictPtr)
-        {
-            hetDictPtr = solverDictPtr->findDict("ionicHeterogeneity");
-        }
-    }
-
-    return hetDictPtr;
-}
-
-
 List<scalarField> regionWeights
 (
     const fvMesh& mesh,

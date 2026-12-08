@@ -55,6 +55,7 @@ Author
 #include "infiniteMediumLeadField.H"
 #include "conductivityFieldIO.H"
 #include "sealedWallPolicy.H"
+#include "electroPropertiesKeys.H"
 
 using namespace Foam;
 
@@ -132,30 +133,6 @@ const dictionary& findECGDict
 }
 
 
-const dictionary& activeMyocardiumCoeffs
-(
-    const IOdictionary& electroProperties,
-    word& solverType
-)
-{
-    solverType =
-        electroProperties.lookupOrDefault<word>
-        (
-            "myocardiumSolver",
-            "monodomainSolver"
-        );
-
-    const word coeffsName(solverType + "Coeffs");
-
-    if (electroProperties.found(coeffsName))
-    {
-        return electroProperties.subDict(coeffsName);
-    }
-
-    return electroProperties;
-}
-
-
 int main(int argc, char *argv[])
 {
     argList::addNote
@@ -216,9 +193,12 @@ int main(int argc, char *argv[])
         )
     );
 
-    word myocardiumSolverType;
+    const word myocardiumSolverType
+    (
+        electroPropertiesKeys::myocardiumSolverType(electroProperties)
+    );
     const dictionary& myocardiumCoeffs =
-        activeMyocardiumCoeffs(electroProperties, myocardiumSolverType);
+        electroPropertiesKeys::myocardiumCoeffs(electroProperties);
 
     const word canonicalSigmaFieldName
     (
