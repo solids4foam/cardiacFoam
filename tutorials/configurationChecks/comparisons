@@ -60,6 +60,11 @@ close:1e-6:1e-12  bidomain                             bidomainParallel         
 close:1e-6:1e-12  eikonal                              eikonalParallel                              .
 close:1e-6:1e-12  monodomainPurkinjeReactionDiffusion  monodomainPurkinjeReactionDiffusionParallel  .
 close:1e-6:1e-12  bidomainPurkinjeReactionDiffusion     bidomainPurkinjeReactionDiffusionParallel     .
+# ionicModels blocks: the gathered <Model>State.<block> and
+# ionicModelCells.<block> match the serial run's; restartLatestTime gathers
+# the restart's states at its latest time only
+close:1e-6:1e-12  monodomainIonicModels                monodomainIonicModelsParallel                .
+close:1e-6:1e-12  monodomainIonicModelsRestart         monodomainIonicModelsRestartParallel         0.01
 # A cellZone myocardium: redistributeRestartState does not yet gather its
 # per-cell ionic state (BuenoOrovioState), so the solution files are compared
 # here instead of the whole run.

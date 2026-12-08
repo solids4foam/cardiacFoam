@@ -38,7 +38,10 @@ Description
     processor directories instead.
 
     A state file holds one row per cell. Files whose row count differs from
-    the processor's cell count are reported and skipped.
+    the processor's cell count are reported and skipped. The state of an
+    ionicModels block, <Model>State.<block>, holds one row per cell of the
+    block, and ionicModelCells.<block> beside it the cell of each row; both
+    are moved together.
 
 Usage
     redistributeRestartState [-decompose] [-region <name>] [time options]
@@ -81,8 +84,8 @@ wordList stateFiles(const fileName& dir)
 }
 
 
-//- Names of the myocardium's ionicModels blocks, empty without the block
-wordList ionicModelBlocks(const Time& runTime, const word& regionDir)
+//- Whether the myocardium is a cellZone of the mesh
+bool myocardiumIsSubset(const Time& runTime, const word& regionDir)
 {
     IOobject io
     (
@@ -96,27 +99,43 @@ wordList ionicModelBlocks(const Time& runTime, const word& regionDir)
     );
     if (!io.typeHeaderOk<IOdictionary>(false))
     {
-        return wordList();
+        return false;
     }
     const IOdictionary electroProperties(io);
     const word solver(electroProperties.getOrDefault<word>("myocardiumSolver", word::null));
     const dictionary* coeffsPtr = electroProperties.findDict(solver + "Coeffs");
-    const dictionary* blocksPtr =
-        coeffsPtr ? coeffsPtr->findDict("ionicModels") : nullptr;
-    return blocksPtr ? blocksPtr->toc() : wordList();
+    return coeffsPtr && coeffsPtr->found("cellZone");
 }
 
 
-//- Fatal for a restart state of an ionicModels block in dir
-void checkNoBlockStates
-(
-    const fileName& dir,
-    const wordList& blocks
-)
+//- The ionicModels blocks with a cell list in a directory, sorted
+wordList blocksIn(const fileName& dir)
 {
-    if (blocks.empty() || !isDir(dir))
+    const word prefix(word(restartStateIO::blockCells) + ".");
+    wordList found;
+    if (!isDir(dir))
     {
-        return;
+        return found;
+    }
+    for (const fileName& f : readDir(dir, fileName::FILE))
+    {
+        if (f.starts_with(prefix))
+        {
+            found.append(word(f.substr(prefix.size())));
+        }
+    }
+    Foam::sort(found);
+    return found;
+}
+
+
+//- The <Model>State.<block> file in a directory, null when absent
+word blockStateFile(const fileName& dir, const word& block)
+{
+    word found;
+    if (!isDir(dir))
+    {
+        return found;
     }
     for (const fileName& f : readDir(dir, fileName::FILE))
     {
@@ -124,18 +143,20 @@ void checkNoBlockStates
         if
         (
             dot != std::string::npos
+         && f.substr(dot + 1) == block
          && Foam::string(f.substr(0, dot)).ends_with("State")
-         && blocks.found(word(f.substr(dot + 1)))
         )
         {
-            FatalErrorInFunction
-                << dir/f << " is the restart state of the ionicModels block "
-                << f.substr(dot + 1) << ". Restart states of ionicModels "
-                << "blocks are not redistributed: restart with the "
-                << "decomposition they were written with."
-                << exit(FatalError);
+            if (!found.empty())
+            {
+                FatalErrorInFunction
+                    << dir << " holds two restart states of block " << block
+                    << ": " << found << " and " << f << exit(FatalError);
+            }
+            found = word(f);
         }
     }
+    return found;
 }
 
 
@@ -225,6 +246,219 @@ restartStateIO::Header openState
             << exit(FatalError);
     }
     return restartStateIO::readHeader(is, statePath);
+}
+
+//- Gather block's state and cell list from the processors; files written
+label gatherBlock
+(
+    const fileName& serialDir,
+    const List<fileName>& procDirs,
+    const List<labelList>& addressing,
+    const word& block,
+    const word& timeName
+)
+{
+    const word cellsName(restartStateIO::blockCellsName(block));
+    word stateName;
+    word model;
+    label stride = -1;
+    DynamicList<label> globalCells;
+    DynamicList<scalar> rows;
+
+    forAll(procDirs, proci)
+    {
+        const fileName cellsPath = procDirs[proci]/cellsName;
+        if (!isFile(cellsPath))
+        {
+            FatalErrorInFunction
+                << cellsPath << " is missing: every processor writes the cell"
+                << " list of block " << block << exit(FatalError);
+        }
+        const labelList cells(restartStateIO::readBlockCells(cellsPath));
+        const word name(blockStateFile(procDirs[proci], block));
+        if (name.empty())
+        {
+            if (cells.size())
+            {
+                FatalErrorInFunction
+                    << procDirs[proci] << " has no restart state for the "
+                    << cells.size() << " cells of block " << block
+                    << exit(FatalError);
+            }
+            continue;
+        }
+
+        const fileName statePath = procDirs[proci]/name;
+        std::ifstream is;
+        const restartStateIO::Header header = openState(statePath, is);
+        if (stateName.empty())
+        {
+            stateName = name;
+            model = header.model;
+            stride = header.stride;
+        }
+        else if
+        (
+            name != stateName || header.model != model || header.stride != stride
+        )
+        {
+            FatalErrorInFunction
+                << statePath << " holds " << header.model << " x "
+                << header.stride << ", another processor holds " << stateName
+                << " with " << model << " x " << stride << exit(FatalError);
+        }
+        if (header.rows != cells.size())
+        {
+            FatalErrorInFunction
+                << statePath << " has " << header.rows << " rows, "
+                << cellsPath << " lists " << cells.size() << " cells"
+                << exit(FatalError);
+        }
+
+        scalarField procData(header.rows*stride);
+        readBody(is, procData, statePath);
+
+        const labelList& addr = addressing[proci];
+        forAll(cells, rowi)
+        {
+            if (cells[rowi] >= addr.size())
+            {
+                FatalErrorInFunction
+                    << cellsPath << " lists cell " << cells[rowi] << " of "
+                    << addr.size() << exit(FatalError);
+            }
+            globalCells.append(addr[cells[rowi]]);
+            for (label s = 0; s < stride; ++s)
+            {
+                rows.append(procData[rowi*stride + s]);
+            }
+        }
+    }
+
+    if (stateName.empty())
+    {
+        return 0;
+    }
+
+    // Rows in ascending cell order, as the undecomposed block reads them
+    const labelList order(sortedOrder(globalCells));
+    labelList cells(order.size());
+    scalarField data(order.size()*stride);
+    forAll(order, rowi)
+    {
+        cells[rowi] = globalCells[order[rowi]];
+        if (rowi && cells[rowi] == cells[rowi - 1])
+        {
+            FatalErrorInFunction
+                << "Cell " << cells[rowi] << " is in block " << block
+                << " on two processors" << exit(FatalError);
+        }
+        for (label s = 0; s < stride; ++s)
+        {
+            data[rowi*stride + s] = rows[order[rowi]*stride + s];
+        }
+    }
+
+    writeState(serialDir/stateName, model, stride, cells.size(), data);
+    restartStateIO::writeBlockCells(serialDir/cellsName, cells);
+    Info<< "    " << stateName << " at time " << timeName << ": "
+        << cells.size() << " cells x " << stride << " states from "
+        << procDirs.size() << " processors" << nl;
+    return 1;
+}
+
+
+//- Scatter block's state and cell list to the processors; files written
+label scatterBlock
+(
+    const fileName& serialDir,
+    const List<fileName>& procDirs,
+    const List<labelList>& addressing,
+    const label nGlobalCells,
+    const word& block,
+    const word& timeName
+)
+{
+    const word cellsName(restartStateIO::blockCellsName(block));
+    const fileName cellsPath = serialDir/cellsName;
+    const labelList cells(restartStateIO::readBlockCells(cellsPath));
+    const word stateName(blockStateFile(serialDir, block));
+    if (stateName.empty())
+    {
+        if (cells.size())
+        {
+            FatalErrorInFunction
+                << serialDir << " has no restart state for the "
+                << cells.size() << " cells of block " << block
+                << exit(FatalError);
+        }
+        return 0;
+    }
+
+    const fileName statePath = serialDir/stateName;
+    std::ifstream is;
+    const restartStateIO::Header header = openState(statePath, is);
+    if (header.rows != cells.size())
+    {
+        FatalErrorInFunction
+            << statePath << " has " << header.rows << " rows, "
+            << cellsPath << " lists " << cells.size() << " cells"
+            << exit(FatalError);
+    }
+    const label stride = header.stride;
+    scalarField data(header.rows*stride);
+    readBody(is, data, statePath);
+
+    labelList rowOfCell(nGlobalCells, -1);
+    forAll(cells, rowi)
+    {
+        if (cells[rowi] >= nGlobalCells || rowOfCell[cells[rowi]] >= 0)
+        {
+            FatalErrorInFunction
+                << cellsPath << " lists cell " << cells[rowi]
+                << " twice or outside the " << nGlobalCells << " cells"
+                << exit(FatalError);
+        }
+        rowOfCell[cells[rowi]] = rowi;
+    }
+
+    forAll(procDirs, proci)
+    {
+        const labelList& addr = addressing[proci];
+        DynamicList<label> procCells;
+        forAll(addr, celli)
+        {
+            if (rowOfCell[addr[celli]] >= 0)
+            {
+                procCells.append(celli);
+            }
+        }
+
+        scalarField procData(procCells.size()*stride);
+        forAll(procCells, rowi)
+        {
+            const label row = rowOfCell[addr[procCells[rowi]]];
+            for (label s = 0; s < stride; ++s)
+            {
+                procData[rowi*stride + s] = data[row*stride + s];
+            }
+        }
+
+        writeState
+        (
+            procDirs[proci]/stateName,
+            header.model,
+            stride,
+            procCells.size(),
+            procData
+        );
+        restartStateIO::writeBlockCells(procDirs[proci]/cellsName, procCells);
+    }
+
+    Info<< "    " << stateName << " at time " << timeName << ": "
+        << cells.size() << " cells x " << stride << " states to "
+        << procDirs.size() << " processors" << nl;
+    return 1;
 }
 
 } // End anonymous namespace
@@ -336,21 +570,40 @@ int main(int argc, char *argv[])
 
     label nFiles = 0;
 
-    const wordList blocks(ionicModelBlocks(runTime, regionDir));
+    const bool subset = myocardiumIsSubset(runTime, regionDir);
 
     for (const instant& t : timeDirs)
     {
         const word& timeName = t.name();
         const fileName serialDir = regionTimeDir(args.path(), timeName, regionDir);
 
-        checkNoBlockStates(serialDir, blocks);
-        forAll(procTimes, proci)
+        List<fileName> procDirs(nProcs);
+        forAll(procDirs, proci)
         {
-            checkNoBlockStates
-            (
-                regionTimeDir(procTimes[proci].path(), timeName, regionDir),
-                blocks
-            );
+            procDirs[proci] =
+                regionTimeDir(procTimes[proci].path(), timeName, regionDir);
+        }
+
+        const wordList blocks
+        (
+            decompose ? blocksIn(serialDir) : blocksIn(procDirs[0])
+        );
+        for (const word& block : blocks)
+        {
+            if (subset)
+            {
+                Info<< "    block " << block << " at time " << timeName
+                    << ": the myocardium is a cellZone, not a per-cell state,"
+                    << " skipped" << nl;
+            }
+            else if (decompose)
+            {
+                nFiles += scatterBlock(serialDir, procDirs, addressing, nGlobalCells, block, timeName);
+            }
+            else
+            {
+                nFiles += gatherBlock(serialDir, procDirs, addressing, block, timeName);
+            }
         }
 
         if (decompose)

@@ -279,6 +279,7 @@ bool Foam::compositeIonicModel::readRestartState(const fvMesh& mesh)
         if (models_[k].readRestartState(mesh))
         {
             ++nLoaded;
+            checkBlockCells(mesh, k);
         }
     }
 
@@ -298,11 +299,40 @@ bool Foam::compositeIonicModel::readRestartState(const fvMesh& mesh)
 }
 
 
+void Foam::compositeIonicModel::checkBlockCells
+(
+    const fvMesh& mesh,
+    const label k
+) const
+{
+    const fileName cellsPath
+    (
+        restartStateIO::path(mesh, restartStateIO::blockCellsName(blockNames_[k]))
+    );
+    if (!isFile(cellsPath))
+    {
+        return;
+    }
+    if (restartStateIO::readBlockCells(cellsPath) != points_[k])
+    {
+        FatalErrorInFunction
+            << cellsPath << " lists other cells than block "
+            << blockNames_[k] << " holds: its restart state was written for "
+            << "other blocks or another decomposition." << exit(FatalError);
+    }
+}
+
+
 void Foam::compositeIonicModel::writeRestartState(const fvMesh& mesh) const
 {
     forAll(models_, k)
     {
         models_[k].writeRestartState(mesh);
+        restartStateIO::writeBlockCells
+        (
+            restartStateIO::path(mesh, restartStateIO::blockCellsName(blockNames_[k])),
+            points_[k]
+        );
     }
 }
 

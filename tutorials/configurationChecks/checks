@@ -121,6 +121,7 @@ bidomainPurkinjeReactionDiffusionParallel slab bidomainPurkinjeReactionDiffusion
 bathBidomainPurkinjeReactionDiffusionParallel bath bathBidomainPurkinjeReactionDiffusion pass np=2
 # The decomposition splits the periodic faces into processorCyclic faces
 monodomainPeriodicFieldConductivityParallel slab monodomainPeriodicFieldConductivity pass np=2
+monodomainIonicModelsParallel          slab  monodomainIonicModels                  pass  np=3
 
 # ---- Post-processing utilities that link the electro libraries -----------
 monodomainPseudoECGRecomputed          slab  monodomainPseudoECG                    pass  post=recomputePseudoECG
@@ -141,6 +142,7 @@ purkinjeRestartParallel                slab  monodomainPurkinjeReactionDiffusion
 monodomainSbdf2Restart                 slab  monodomainSbdf2                        pass  post=restartLatestTime
 # Each ionicModels block reads back its own <Model>State.<block>
 monodomainIonicModelsRestart           slab  monodomainIonicModels                  pass  post=restartLatestTime
+monodomainIonicModelsRestartParallel   slab  monodomainIonicModels                  pass  np=3  post=restartLatestTime
 
 # ---- Invalid configurations: must stop with a clear fatal error ------------
 unknownMyocardiumSolver                slab  monodomainExplicit          fail:bogusSolver              myocardiumSolver=bogusSolver
