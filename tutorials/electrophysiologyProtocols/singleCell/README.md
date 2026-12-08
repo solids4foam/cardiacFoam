@@ -103,7 +103,7 @@ Manual:
 ./regression/regressionTest.sh
 ```
 
-omniD-managed sweeps (this case IS the default -- omniD's `singleCell`
+omnidriver-managed sweeps (this case IS the default -- omnidriver's `singleCell`
 tutorial record points at this directory and stages a clone of it for every
 case; nothing here is ever written in place):
 
@@ -113,7 +113,7 @@ omnidriver --plugin cardiacfoam sweep-plan --spec setup/sweep_ionic_model_tissue
 omnidriver --plugin cardiacfoam sweep-run  --spec setup/sweep_ionic_model_tissue.json --output-dir <scratch output dir>
 ```
 
-`setup/sweep_ionic_model_tissue.json` is this tutorial's own study, in omniD's
+`setup/sweep_ionic_model_tissue.json` is this tutorial's own study, in omnidriver's
 tutorial-record vocabulary: a study name is either a
 literal `document:dotted.path` dictionary key
 (`constant/electroProperties:singleCellSolverCoeffs.tissue`, set directly)

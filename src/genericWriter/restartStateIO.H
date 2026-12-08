@@ -15,6 +15,13 @@ License
     You should have received a copy of the GNU General Public License
     along with cardiacFoam.  If not, see <http://www.gnu.org/licenses/>.
 
+Namespace
+    Foam::restartStateIO
+
+Description
+    Binary restart files of the cell-model states (<Model>State): the file
+    header, per-processor and global (master-written) row blocks, and the
+    read and write helpers the ionic and active-tension models share.
 \*---------------------------------------------------------------------------*/
 
 #ifndef restartStateIO_H

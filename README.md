@@ -5,7 +5,7 @@
 
 cardiacFoam is an OpenFOAM toolbox for cardiac electrophysiology and electromechanics. It covers the range from a single cell to the ventricles: action potentials from 12 published cell models, activation across tissue (monodomain, bidomain or eikonal), Purkinje networks, ECGs, and, with solids4foam, active tension and contraction. Every model is chosen by name in the case's dictionaries.
 
-It combines two parts: the electrophysiology libraries in this repository and [solids4foam](https://github.com/solids4foam/solids4foam) for the solid mechanics. Electrophysiology runs on its own; electromechanics is electrophysiology plus solids4foam.
+It combines two parts: the electrophysiology libraries in this repository and [solids4foam](https://github.com/solids4foam/solids4foam) for the solid mechanics. Electrophysiology runs on its own; electromechanics is electrophysiology plus solids4foam, and that coupling is still under development.
 
 ## Get it
 
@@ -67,6 +67,8 @@ git submodule update --init --recursive
 (cd modules/solids4foam && ./Allwmake)
 ```
 
+The coupling to solids4foam is still under development. The electromechanics cases use two solids4foam features that are not yet in a [solids4foam](https://github.com/solids4foam/solids4foam) release, a body force in the total-Lagrangian solid and an optional active tension in the electromechanical law, so they run only against the revision pinned in `modules/solids4foam`. Against a released solids4foam the full build compiles, and the electromechanics cases are not expected to run.
+
 ## Testing
 
 ```bash
@@ -75,12 +77,17 @@ CARDIAC_REGRESSION_BUILD_MODE=lightweight ./tutorials/Alltest-regression
 
 For a full build, use `CARDIAC_REGRESSION_BUILD_MODE=with-solids4foam`. The mode must match how you built.
 
-## Licence and citation
-
-cardiacFoam is active research software, released under the [GNU GPL v3](LICENSE). If you use it in published work, please cite: **cardiacFOAM**.
 `./tutorials/Alltest-regression --list` prints the discovered cases and
 `--only PATTERN` runs a subset, e.g. `--only bidomain --only purkinje`. Every
 case's `regression/regressionTest.sh` is a short declaration on top of
 `tutorials/regression/lib.sh`, which runs the case, fails when a solver log
 is incomplete or reports a fatal error, and compares the outputs against the
 case's `regression/*.reference`.
+
+## Contributing
+
+Bug reports, questions and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Licence and citation
+
+cardiacFoam is active research software, released under the [GNU GPL v3](LICENSE). If you use it in published work, please cite: **cardiacFOAM**.

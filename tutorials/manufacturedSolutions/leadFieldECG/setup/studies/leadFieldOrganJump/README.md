@@ -94,7 +94,7 @@ python3 ../summarize.py results
 
 The omnidriver specs for this study are `sweep_hex_layered.json`,
 `sweep_hex_slab.json`, `sweep_tet_layered.json` and `sweep_tet_slab.json`, for
-the record `manufacturedLeadFieldECG`, which omnidriver does not have. They
+the record `manufacturedLeadFieldECG`. They
 name the `Allrun` options as axes (`problem`, `alpha`, `mesh`, `parallel`,
 with `myocardium bidomain` in the base;
 `-N` is `numberCells` on hexahedra and `tetNumberCells` on tetrahedra) and `-endTime` as the keys

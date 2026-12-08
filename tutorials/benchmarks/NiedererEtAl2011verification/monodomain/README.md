@@ -104,7 +104,7 @@ Manual:
 ./regression/regressionTest.sh
 ```
 
-Omnidriver-managed (from the repository root; a record stages into a scratch
+omnidriver-managed (from the repository root; a record stages into a scratch
 directory you supply, never into this tree):
 
 ```bash
@@ -115,7 +115,7 @@ omnidriver --plugin cardiacfoam --repo . plan --strict \
 omnidriver reads this case as it is: `niederer2011` is a pointer at this
 directory, and each study under `setup/studies/` states only what it
 varies (`dx`/`tetDx`, `deltaT`, `endTime`). Each study's `base` names
-`cases_root` (`tutorials`, relative to the repository root), because a
+`cases_root` (`tutorials`, relative to the repository root), because an
 omnidriver sweep over a tutorial record has no cases root it could discover.
 
 `cartesianConvergence` and `tetConvergence` run Niederer et al. (2011)'s
