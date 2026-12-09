@@ -19,11 +19,14 @@
     "cardiac electrophysiology",
     "OpenFOAM",
     "finite volume method",
+    "ionic models",
     "monodomain",
     "bidomain",
+    "bath bidomain",
     "eikonal",
     "Purkinje network",
-    "ECG"
+    "ECG",
+    "lead field"
   ],
   "related_identifiers": [
     {

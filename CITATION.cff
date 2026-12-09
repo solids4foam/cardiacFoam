@@ -20,8 +20,11 @@ keywords:
   - cardiac electrophysiology
   - OpenFOAM
   - finite volume method
+  - ionic models
   - monodomain
   - bidomain
+  - bath bidomain
   - eikonal
   - Purkinje network
   - ECG
+  - lead field
