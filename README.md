@@ -3,7 +3,7 @@
 [![Build and test](https://github.com/solids4foam/cardiacFoam/actions/workflows/buildAndTest.yml/badge.svg)](https://github.com/solids4foam/cardiacFoam/actions/workflows/buildAndTest.yml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
-cardiacFoam is an OpenFOAM toolbox for cardiac electrophysiology and electromechanics. It covers the range from a single cell to the ventricles: action potentials from 12 published cell models, activation across tissue (monodomain, bidomain or eikonal), Purkinje networks, ECGs, and, with solids4foam, active tension and contraction. Every model is chosen by name in the case's dictionaries.
+cardiacFoam is an OpenFOAM toolbox for cardiac electrophysiology, with electromechanics through solids4foam under development. It covers the range from a single cell to the ventricles: action potentials from 12 published cell models, activation across tissue (monodomain, bidomain or eikonal), Purkinje networks, ECGs, and, with solids4foam, active tension and contraction. Every model is chosen by name in the case's dictionaries.
 
 It combines two parts: the electrophysiology libraries in this repository and [solids4foam](https://github.com/solids4foam/solids4foam) for the solid mechanics. Electrophysiology runs on its own; electromechanics is electrophysiology plus solids4foam, and that coupling is still under development.
 
@@ -90,4 +90,12 @@ Bug reports, questions and pull requests are welcome; see [CONTRIBUTING.md](CONT
 
 ## Licence and citation
 
-cardiacFoam is active research software, released under the [GNU GPL v3](LICENSE). If you use it in published work, please cite: **cardiacFOAM**.
+cardiacFoam is active research software, released under the [GNU GPL v3](LICENSE). If you use it in published work, please cite the archived release you used: each GitHub release is archived on [Zenodo](https://zenodo.org/communities/xenosim) with its own DOI, and the citation metadata is in [CITATION.cff](CITATION.cff) (GitHub's "Cite this repository" button).
+
+## Funding
+
+![Funded by the European Union and the European Research Council](fundingLogoERC-EU.png)
+
+Funded by the European Union. Views and opinions expressed are however those of the author(s) only and do not necessarily reflect those of the European Union or the European Research Council Executive Agency. Neither the European Union nor the granting authority can be held responsible for them.
+
+This work is supported by ERC grant XenoSim, 101088740 ([CORDIS](https://cordis.europa.eu/project/id/101088740)).

@@ -1,0 +1,49 @@
+{
+  "title": "cardiacFoam: an open-source finite-volume framework for cardiac simulation in OpenFOAM",
+  "description": "cardiacFoam is an open-source finite-volume framework for cardiac simulation in OpenFOAM. This release provides the electrophysiology solver, from single cells to the ventricles: ionic cell models, monodomain, bidomain and eikonal tissue models, Purkinje networks and ECGs. Electromechanics and fluid-structure interaction are built on solids4foam and are under development.",
+  "upload_type": "software",
+  "license": "gpl-3.0-or-later",
+  "creators": [
+    {
+      "name": "Nieto de Castro, Simão",
+      "affiliation": "University College Dublin",
+      "orcid": "0009-0005-0967-951X"
+    },
+    {
+      "name": "Cardiff, Philip",
+      "affiliation": "University College Dublin",
+      "orcid": "0000-0002-4824-427X"
+    }
+  ],
+  "keywords": [
+    "cardiac electrophysiology",
+    "OpenFOAM",
+    "finite volume method",
+    "ionic models",
+    "monodomain",
+    "bidomain",
+    "bath bidomain",
+    "eikonal",
+    "Purkinje network",
+    "ECG",
+    "lead field"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/solids4foam/solids4foam",
+      "relation": "references",
+      "resource_type": "software",
+      "scheme": "url"
+    }
+  ],
+  "grants": [
+    {
+      "id": "10.13039/501100000780::101088740"
+    }
+  ],
+  "communities": [
+    {
+      "identifier": "xenosim"
+    }
+  ]
+}
