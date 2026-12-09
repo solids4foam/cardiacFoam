@@ -14,6 +14,7 @@ title: "cardiacFoam: an open-source finite-volume framework for cardiac simulati
 abstract: >-
   cardiacFoam is an open-source finite-volume framework for cardiac simulation in OpenFOAM. This release provides the electrophysiology solver, from single cells to the ventricles: ionic cell models, monodomain, bidomain and eikonal tissue models, Purkinje networks and ECGs. Electromechanics and fluid-structure interaction are built on solids4foam and are under development.
 version: "0.1"
+date-released: "2026-12-09"
 license: "GPL-3.0-or-later"
 repository-code: "https://github.com/solids4foam/cardiacFoam"
 keywords:
