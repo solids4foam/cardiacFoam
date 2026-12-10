@@ -2,6 +2,7 @@ sealedWall/sealedWallPolicy.C
 sealedWall/insulatedFaceConductivity.C
 sealedWall/sealedWallLeastSquaresVectors.C
 sealedWall/sealedWallLeastSquaresGrad.C
+boundaryCorrection/nonOrthogonalFixedValueFvPatchScalarField.C
 interface/exposedPhiETrace.C
 interface/interfaceGradient.C
 pureNeumann/compatibilityImbalance.C

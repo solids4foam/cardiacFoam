@@ -104,6 +104,8 @@ templates.
 - ECG: `eikonalECG` with `manufacturedEikonalECGVerifier` (`domain cube`,
   the default, where `sphericalShell/` uses `domain shell`)
 - gradient: `leastSquares` or `Gauss linear` (`-gradient`)
+- prescribed walls: `fixedValue`, or `nonOrthogonalFixedValue` with
+  `sealedWallLeastSquares` for `grad(activationTime)` (`-wallTreatment`)
 
 ## Mesh
 
@@ -133,6 +135,7 @@ Every option writes a file in `local/`, which the dictionaries include;
 | `-conductivity rotated\|axis` | conductivity tensor | rotated |
 | `-formulation advectionDiffusion\|explicit` | metric term as a bounded convection term or explicit | advectionDiffusion |
 | `-gradient leastSquares\|GaussLinear` | cell-gradient reconstruction | leastSquares |
+| `-wallTreatment stock\|corrected` | prescribed walls: `fixedValue`, or `nonOrthogonalFixedValue` with the wall-cell gradient `sealedWallLeastSquares` (see [Corrected walls](#notes-on-dictionary-entries)); `corrected` needs `-gradient leastSquares` | stock |
 | `-tolerance x` | outer fixed-point residual tolerance | `1e-8` |
 | `-electrodes five\|all` | ECG at E1-E5, or at E1-E5 and the 156 random electrodes R1-R156 | five |
 | `-template singleEvent\|sine` | manufactured ECG template and its sampling | singleEvent |
@@ -179,6 +182,32 @@ Dirichlet type keeps those values, whereas `zeroGradient` would extrapolate
 them away from the interior and silently invalidate the verification. On the
 spherical shell both spheres are sealed walls: the verifier pins the cells
 near the stimulus point and imposes no value on a patch.
+
+**Corrected walls (`-wallTreatment corrected`).** `fixedValue` takes the
+normal gradient of a wall face as `(psi_b - psi_P)/(n.d)` with
+`d = C_f - C_P`, which is the derivative along `d`, not along the normal,
+wherever the owner centre is off the face normal: on tetrahedra and on any
+mesh whose first cell layer is not orthogonal to the wall. The flux error is
+then O(1) relative in the wall cells, so the activation-time error is O(h) in
+the first layer: about `h^1.5` in L2 and `h` in Linf. `leastSquares` adds a
+second O(1) error in the wall cells: it takes the wall value at the face
+centre but uses the normal vector `delta()` to it. The corrected walls fix
+both: `nonOrthogonalFixedValue` moves the cell value to the foot of the face
+normal with the cell gradient, and `sealedWallLeastSquares` (with the wall
+states published by `sealedHeartBoundary true`, which seals no patch here,
+since every wall is prescribed) takes the wall values at the face centres.
+Either fix alone leaves the order near 1.5. Pairwise L2 orders of the
+activation time on `-mesh tet -conductivity axis -formulation explicit`,
+`N = 10, 20, 30, 40`, seed 1:
+
+| walls | L2 orders | L2 error, `N = 40` | Linf orders |
+|---|---|---|---|
+| stock | 1.61, 1.49, 1.46 | 2.94e-3 | 0.84, 0.50, 1.29 |
+| corrected | 2.24, 1.97, 2.17 | 3.18e-4 | 1.66, 1.50, 2.38 |
+
+Seeds 2 and 3, the rotated conductivity and the advection-diffusion
+formulation give 1.9 to 2.2 with the corrected walls. The default stays
+`stock`, the setting of the regression reference.
 
 **Electrodes.** The cube uses the 161 electrodes of `monodomain/cube`:
 `E1-E5`, then `R1-R156` with a direction uniform on the sphere and a standoff
