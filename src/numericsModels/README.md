@@ -10,7 +10,8 @@ The discretisation pieces the tissue solvers share: how a sealed heart wall and 
 | `sealedWall/insulatedFaceConductivity` | face conductivity with zero values on sealed walls, so no current crosses them |
 | `sealedWall/sealedWallLeastSquaresGrad` | gradient scheme `sealedWallLeastSquares`: least squares on the point-neighbour stencil without sealed-face values in wall cells, `leastSquares` elsewhere |
 | `sealedWall/sealedWallLeastSquaresVectors` | the wall-cell least-squares vectors of one field, cached on its mesh |
-| `boundaryCorrection/nonOrthogonalFixedValueFvPatchScalarField` | boundary condition `nonOrthogonalFixedValue`: a fixed value whose face normal gradient carries the boundary non-orthogonal correction, the cell value moved to the foot of the face normal with the registered cell gradient `grad(<field>)`; pair it with a wall-cell gradient that takes the wall values at the face centres, such as `sealedWallLeastSquares` |
+| `boundaryCorrection/nonOrthogonalFixedValueFvPatchScalarField` | boundary condition `nonOrthogonalFixedValue`: a fixed value whose face normal gradient carries the boundary non-orthogonal correction, the cell value moved to the foot of the face normal with the registered cell gradient `grad(<field>)`; pair it with a wall-cell gradient that takes the wall values at the face centres, such as `sealedWallLeastSquares` or `correctedGauss` |
+| `gradient/correctedGaussGrad` | gradient scheme `correctedGauss`: Gauss with skewness-corrected face values (Syrakos et al. 2017), normalised by the tensor sum over faces of the area vector times the centre offset, with wall values at the face centres; by default it starts from the stored gradient, so one correction per outer iteration converges with the outer iteration to a gradient exact for linear fields |
 | `interface/extracellularFaceConductivity.H` | face conductivity across the heart-bath interface: linear, harmonic, distance-weighted harmonic and conormal harmonic (header-only) |
 | `interface/exposedPhiETrace` | value of the extracellular potential on a heart-bath face from two-sided flux continuity, and its use as the heart's boundary trace |
 | `interface/interfaceGradient` | cell gradient of a potential whose normal derivative jumps across the heart-bath interface |
@@ -26,6 +27,7 @@ The discretisation pieces the tissue solvers share: how a sealed heart wall and 
 src/numericsModels/
 ├── sealedWall/
 ├── boundaryCorrection/
+├── gradient/
 ├── interface/
 ├── pureNeumann/
 ├── diffusion/

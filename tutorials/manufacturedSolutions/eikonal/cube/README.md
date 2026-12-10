@@ -103,9 +103,11 @@ templates.
 - field verifier: `manufacturedEikonalVerifier`
 - ECG: `eikonalECG` with `manufacturedEikonalECGVerifier` (`domain cube`,
   the default, where `sphericalShell/` uses `domain shell`)
-- gradient: `leastSquares` or `Gauss linear` (`-gradient`)
-- prescribed walls: `fixedValue`, or `nonOrthogonalFixedValue` with
-  `sealedWallLeastSquares` for `grad(activationTime)` (`-wallTreatment`)
+- gradient: `leastSquares`, `Gauss linear` or `correctedGauss 1 0.5`
+  (`-gradient`)
+- prescribed walls: `fixedValue`, or `nonOrthogonalFixedValue`, with
+  `sealedWallLeastSquares` for `grad(activationTime)` under `leastSquares`
+  (`-wallTreatment`)
 
 ## Mesh
 
@@ -134,8 +136,8 @@ Every option writes a file in `local/`, which the dictionaries include;
 | `-seed n` | gmsh random seed (`-mesh tet`) | 1 |
 | `-conductivity rotated\|axis` | conductivity tensor | rotated |
 | `-formulation advectionDiffusion\|explicit` | metric term as a bounded convection term or explicit | advectionDiffusion |
-| `-gradient leastSquares\|GaussLinear` | cell-gradient reconstruction | leastSquares |
-| `-wallTreatment stock\|corrected` | prescribed walls: `fixedValue`, or `nonOrthogonalFixedValue` with the wall-cell gradient `sealedWallLeastSquares` (see [Corrected walls](#notes-on-dictionary-entries)); `corrected` needs `-gradient leastSquares` | stock |
+| `-gradient leastSquares\|GaussLinear\|correctedGauss` | cell-gradient reconstruction; `correctedGauss` is Gauss with skewness-corrected face values, one lagged correction per outer iteration | leastSquares |
+| `-wallTreatment stock\|corrected` | prescribed walls: `fixedValue`, or `nonOrthogonalFixedValue` with a wall-cell gradient that takes the wall values at the face centres, `sealedWallLeastSquares` under `-gradient leastSquares` (see [Corrected walls](#notes-on-dictionary-entries)); `corrected` does not take `-gradient GaussLinear` | stock |
 | `-tolerance x` | outer fixed-point residual tolerance | `1e-8` |
 | `-electrodes five\|all` | ECG at E1-E5, or at E1-E5 and the 156 random electrodes R1-R156 | five |
 | `-template singleEvent\|sine` | manufactured ECG template and its sampling | singleEvent |
@@ -193,17 +195,20 @@ the first layer: about `h^1.5` in L2 and `h` in Linf. `leastSquares` adds a
 second O(1) error in the wall cells: it takes the wall value at the face
 centre but uses the normal vector `delta()` to it. The corrected walls fix
 both: `nonOrthogonalFixedValue` moves the cell value to the foot of the face
-normal with the cell gradient, and `sealedWallLeastSquares` (with the wall
-states published by `sealedHeartBoundary true`, which seals no patch here,
-since every wall is prescribed) takes the wall values at the face centres.
-Either fix alone leaves the order near 1.5. Pairwise L2 orders of the
-activation time on `-mesh tet -conductivity axis -formulation explicit`,
-`N = 10, 20, 30, 40`, seed 1:
+normal with the cell gradient, and the wall-cell gradient takes the wall
+values at the face centres: `sealedWallLeastSquares` (with the wall states
+published by `sealedHeartBoundary true`, which seals no patch here, since
+every wall is prescribed) or `correctedGauss`. Either fix alone leaves the
+order near 1.5. Pairwise L2 orders of the activation time on
+`-mesh tet -conductivity axis -formulation explicit`, `N = 10, 20, 30, 40`,
+seed 1:
 
-| walls | L2 orders | L2 error, `N = 40` | Linf orders |
-|---|---|---|---|
-| stock | 1.61, 1.49, 1.46 | 2.94e-3 | 0.84, 0.50, 1.29 |
-| corrected | 2.24, 1.97, 2.17 | 3.18e-4 | 1.66, 1.50, 2.38 |
+| gradient | walls | L2 orders | L2 error, `N = 40` | Linf orders |
+|---|---|---|---|---|
+| leastSquares | stock | 1.61, 1.49, 1.46 | 2.94e-3 | 0.84, 0.50, 1.29 |
+| leastSquares | corrected | 2.24, 1.97, 2.17 | 3.18e-4 | 1.66, 1.50, 2.38 |
+| correctedGauss | stock | 1.63, 1.47, 1.41 | 2.60e-3 | 0.76, 0.50, 1.25 |
+| correctedGauss | corrected | 2.08, 1.97, 2.14 | 3.18e-4 | 1.68, 1.51, 1.49 |
 
 Seeds 2 and 3, the rotated conductivity and the advection-diffusion
 formulation give 1.9 to 2.2 with the corrected walls. The default stays
