@@ -51,6 +51,10 @@ same    bathBidomain                         bathBidomainCurrentTable           
 same    bidomainWithoutTorsoECG              bidomainLeadFieldECG                             0.00336323/Vm
 same    bidomainWithoutTorsoECG              bidomainLeadFieldECG                             0.00336323/phiE
 
+# A batched ionic model must reproduce the scalar one: Vm within 1 mV
+close:0:1e-3      monodomainExplicit                   monodomainExplicitBatched                        0.005/Vm
+close:0:1e-3      monodomainStewart                    monodomainStewartBatched                         0.005/Vm
+
 # Parallel runs must reproduce the serial ones up to round-off: rtol covers
 # the 8 significant digits written, atol the round-off in values near zero
 # (for example phiE and ionicCurrent away from the wave)
