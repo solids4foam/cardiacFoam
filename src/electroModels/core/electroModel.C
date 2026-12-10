@@ -207,13 +207,19 @@ Foam::pimpleControl& Foam::electroModel::pimple()
 void Foam::electroModel::writeFields(const Time& runTime)
 {
     physicsModel::writeFields(runTime);
+    writeElectroOutput();
+}
 
+
+void Foam::electroModel::writeElectroOutput()
+{
     if (domainSystem_.hasMyocardium())
     {
         domainSystem_.myocardium().write();
     }
 
     domainSystem_.writePotentialDomain();
+    writeRestartState();
 }
 
 

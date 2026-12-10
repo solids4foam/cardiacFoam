@@ -303,9 +303,8 @@ bool singleCellSolver::evolve()
 }
 
 
-void singleCellSolver::writeFields(const Time& runTime)
+void singleCellSolver::writeRestartState() const
 {
-    electroModel::writeFields(runTime);
     ionicModelPtr_->writeRestartState(mesh());
 }
 
