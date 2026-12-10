@@ -540,7 +540,7 @@ Foam::scalar Foam::BuenoOrovioBatched::ionicCurrentFromHotPathSupport
     const scalarUList& supportValues
 ) const
 {
-    return supportValues[BO_BATCH_SUPPORT_Iion];
+    return supportValues[BO_BATCH_SUPPORT_Iion] * 85.7;
 }
 
 void Foam::BuenoOrovioBatched::evaluateHotPathState
