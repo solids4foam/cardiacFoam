@@ -118,7 +118,7 @@ the source.
 | [`manufacturedSolutions/leadFieldECG`](manufacturedSolutions/leadFieldECG/README.md) | Verify the lead-field ECG against a direct forward solve of the same heart-torso conductor and against the exact potential of an insulated slab and of a layered torso with a current across it | full only, with PETSc | `regression` (expected skip in lightweight mode) |
 | [`manufacturedSolutions/leadFieldECG/sphericalShell`](manufacturedSolutions/leadFieldECG/sphericalShell/README.md) | Verify the lead-field ECG on a curved heart shell between a conducting ball and an outer torso bounded by a sphere, with body-surface electrodes | full only, with PETSc | `regression` (expected skip in lightweight mode) |
 
-### Whole heart, solver chosen at run time
+### Ventricles, solver chosen at run time
 
 | Case | Purpose | Build mode | Regression |
 | --- | --- | --- | --- |

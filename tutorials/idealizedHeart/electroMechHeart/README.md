@@ -5,7 +5,7 @@
 This case uses cardiacFoam's sequential electromechanical model on the idealized biventricular heart: monodomain (or eikonal) electrophysiology with the TNNP ionic model in an `electro` region, the Land--Niederer (`LandNiedererTWorld`) active-tension model, and a total-Lagrangian neo-Hookean solid in a `solid` region. It paces the apex and runs to 20 ms. Mechanics uses the rule-based fibre field `f0`, copied from `../mesh/0/fiber`.
 
 - **Exercises:** the electromechanics coupling on an anatomical mesh, with the fibre field interpolated onto the solid's faces (`interpolateFibreField -region solid` makes `f0f`). It is the only regression that runs electromechanics on an anatomical mesh and the only one that runs `interpolateFibreField`.
-- **Use it for:** a starting point for whole-heart electromechanics (add cavity pressures and a pericardial or basal spring, see Mechanical boundary conditions), and for checking a solids4foam build against an anatomical case.
+- **Use it for:** a starting point for ventricular electromechanics (add cavity pressures and a pericardial or basal spring, see Mechanical boundary conditions), and for checking a solids4foam build against an anatomical case.
 
 ## Regression
 
