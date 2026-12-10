@@ -14,9 +14,9 @@ ECG for `eikonal`). It stimulates the Purkinje root once and runs to 40 ms.
   combination (`eikonalSolver`, `eikonalSolver1D`, `eikonalPvjCoupler`) and of
   the `hybrid` combination on a 3D anatomy; `hybrid` on a 2D sheet is also
   checked by `../../electrophysiologyProtocols/purkinjeRestitution2D`.
-- **Use it for:** the healthy baseline of the whole-heart cases
+- **Use it for:** the healthy baseline of the ventricular cases
   (`../pathos/`), comparing the cost and activation of the three solver
-  combinations, and as a starting point for whole-heart activation and
+  combinations, and as a starting point for ventricular activation and
   pseudo-ECG studies with a Purkinje network.
 
 ## Regression
