@@ -16,8 +16,9 @@ checks.
   files each configuration writes; the fatal-error messages for unknown
   selector values, invalid combinations and misspelt keywords; parallel
   against serial runs; restarts from the latest time; and the
-  post-processing utilities run on a result. Only this case checks the
-  rejection messages and the written-file sets.
+  post-processing utilities run on a result; batched ionic models against
+  scalar ones. Only this case checks the rejection messages and the
+  written-file sets.
 - **Use it for:** checking a dictionary change, a new keyword or a new model
   selection before running a real case; after an intended change to what a
   configuration writes, rewriting the manifests with `--update-manifests`.
@@ -28,22 +29,22 @@ Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` (which `Allrun` calls) has its own driver and
 message format; it uses only helpers from the shared library, not its
-reference grammar. It runs the 151 checks in `checks`, serial except the 18
-`np=2` and 2 `np=3` checks, then the 55 comparisons in `comparisons`:
+reference grammar. It runs the 154 checks in `checks`, serial except the 18
+`np=2` and 2 `np=3` checks, then the 57 comparisons in `comparisons`:
 
-- 69 `pass` checks: every log must end cleanly with no FOAM FATAL error, and
-  the written files must match `regression/manifests/<name>` (69 manifests).
+- 72 `pass` checks: every log must end cleanly with no FOAM FATAL error, and
+  the written files must match `regression/manifests/<name>` (72 manifests).
   11 of them also run a script from `post/` (`restartLatestTime` 8 times,
   `recomputePseudoECG`, `eikonalECGGradientCheck`,
   `bathBidomainInterfaceMetrics`).
 - 82 `fail:<text>` checks: the run or its preparation must stop with a FOAM
   FATAL error that mentions `<text>`.
-- 55 comparisons: 17 `same` (identical file), 15 `differ` (the option has an
-  effect) and 23 `close:<rtol>:<atol>` (parallel against serial, and the
-  recomputed against the solver's pseudo-ECG, with
-  `applications/scripts/cardiacCompareCases`; 22 at rtol 1e-6, atol 1e-12,
-  one at rtol 1e-7, atol 1e-15). A comparison is skipped unless both of its
-  checks ran.
+- 57 comparisons: 17 `same` (identical file), 15 `differ` (the option has an
+  effect) and 25 `close:<rtol>:<atol>` (parallel against serial, the
+  recomputed against the solver's pseudo-ECG, and batched ionic models against
+  scalar ones, with `applications/scripts/cardiacCompareCases`; 22 at rtol
+  1e-6, atol 1e-12, one at rtol 1e-7, atol 1e-15, two at atol 1e-3 V). A
+  comparison is skipped unless both of its checks ran.
 
 25 checks carry `needs=solids4foam` and are skipped in the `lightweight`
 build mode; 28 carry `skip=v2312` and are skipped on OpenFOAM v2312. The case
@@ -82,7 +83,8 @@ base case:
 [`comparisons`](comparisons) then checks that an option changes the results
 when it should (for example explicit versus implicit monodomain), or leaves
 them unchanged when it should (for example adding an ECG, or a field
-conductivity equal to the uniform one). It also checks that every parallel
+conductivity equal to the uniform one). It also checks that a batched
+ionic model reproduces the scalar one within 1 mV, that every parallel
 run matches its serial run up to round-off, and that `recomputePseudoECG`
 reproduces the pseudo-ECG written by the solver; these use
 `applications/scripts/cardiacCompareCases`.
