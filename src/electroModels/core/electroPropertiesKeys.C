@@ -346,7 +346,11 @@ void checkECGDomains
         dictionaryKeyCheck::checkKeys
         (
             *templatesPtr,
-            keys({"dt", "duration", "nBeats", "ionicModelConfig", "regionStates"})
+            keys
+            ({
+                "dt", "duration", "nBeats", "ionicModelConfig", "regionStates",
+                "ionicModels"
+            })
         );
 
         const wordList stimulusKey({"singleCellStimulus"});
