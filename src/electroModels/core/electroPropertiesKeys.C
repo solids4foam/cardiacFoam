@@ -60,11 +60,19 @@ const wordList tissueKeys
     "eikonalAdvectionDiffusionApproach", "stimulusLocationMin",
     "stimulusLocationMax", "stimulusLocationMinList",
     "stimulusLocationMaxList", "useGraphPrePopulation",
-    "eikonalConormalStabilisation", "ionicModels"
+    "eikonalConormalStabilisation", "ionicModels",
+    "electroporation"
 });
 
 // Solvers that integrate a cell model in the myocardium
 const wordList cellModelSolvers({"monodomainSolver", "bidomainSolver"});
+
+// The electroporation sub-dictionary of a cell-model myocardium
+const wordList electroporationKeys
+({
+    "alpha", "Vep", "N0", "q", "poreRadius", "poreConductivity",
+    "membraneThickness", "w0", "n", "temperature", "currentFreeVm"
+});
 
 // The top-level torso block: the region outside the heart
 const wordList torsoKeys
@@ -485,13 +493,18 @@ void Foam::electroPropertiesKeys::check
         );
         checkTissueCoeffs(coeffs);
 
-        if (coeffs.found("ionicModels") && !cellModelSolvers.found(solverType))
+        for (const word key : {"ionicModels", "electroporation"})
         {
-            FatalIOErrorInFunction(coeffs)
-                << "ionicModels applies to " << cellModelSolvers
-                << "; " << solverType << " integrates no cell model."
-                << exit(FatalIOError);
+            if (coeffs.found(key) && !cellModelSolvers.found(solverType))
+            {
+                FatalIOErrorInFunction(coeffs)
+                    << key << " applies to " << cellModelSolvers
+                    << "; " << solverType << " integrates no cell model."
+                    << exit(FatalIOError);
+            }
         }
+
+        checkSubDict(coeffs, "electroporation", keys(electroporationKeys));
     }
 
     checkIonicBlock(coeffs);
