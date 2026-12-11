@@ -832,9 +832,9 @@ protected:
             scalarUList& supportValues
         ) const
         {
-            evaluateState
+            (void)cellI;
+            evaluateHotPathState
             (
-                cellI,
                 modelTime,
                 stateValues,
                 rateValues,

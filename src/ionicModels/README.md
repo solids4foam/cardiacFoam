@@ -46,6 +46,10 @@ Every model also comes as a GPU-ready batched version: `AlievPanfilovcompactBatc
 
 `TNNP`, `BuenoOrovio`, `ToRORd_dynCl` and `TWorld` carry their own endocardial, mid-myocardial and epicardial constants. The other eight hold one cell type and support only `myocyte`, scalar and batched alike: heterogeneity there means regions with `baseline myocyte;` plus per-region `ionicConstantOverrides`, since without overrides every region gets identical cells. Cell types can vary across the tissue by named regions (`namedRegions`, from a scalar field) or mesh cell zones (`cellZoneRegions`), with an optional gradient on top.
 
+### Extreme potentials
+
+Under a shock `Vm` can reach volts and `Cai` far exceeds its physiological range, where a gate expression such as `1/(1 + exp(x))` would overflow and `FOAM_SIGFPE` would stop the run. The models evaluate these forms through `ionicModel/safeSigmoid.H`: the original expression wherever it does not overflow, the same value written with `exp(-x)` beyond. Other exponentials still bound the range; in `TNNP`, `alpha_h` overflows below about -4.9 V and the L-type calcium term above about +9.5 V.
+
 ### Verification models
 
 Three manufactured-solution models, used by [verificationModels](../verificationModels/README.md): `monodomainFDAManufactured`, `bidomainFDAManufactured` and `bathBidomainFDAManufactured`.

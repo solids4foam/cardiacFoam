@@ -25,6 +25,7 @@ Author
 
 #include "Grandi_2011Names.H"
 #include "StimulusProtocolPOD.H"
+#include "safeSigmoid.H"
 #include <cmath>
 
 namespace Foam
@@ -295,46 +296,46 @@ CARDIAC_HOST_DEVICE inline void GrandiComputeVariablesBatch
     rate_buffNa_NaB_sl = CONSTANTS[AC_kon_na] * state_Na_sl * (CONSTANTS[AC_Bmax_Na_sl] - state_buffNa_NaB_sl) - CONSTANTS[AC_koff_na] * state_buffNa_NaB_sl;
 
     /* ikr_xr */
-    alg_AV_ikr_xr_inf = 1.0 / (1.0 + exp(-(state_membrane_V + 10.0) / 5.0));
-    alg_AV_ikr_xr_tau = +550.0 / (1.0 + exp((-22.0 - state_membrane_V) / 9.0)) * 6.0 / (1.0 + exp((state_membrane_V + 11.0) / 9.0)) + 230.0 / (1.0 + exp((state_membrane_V + 40.0) / 20.0));
+    alg_AV_ikr_xr_inf = divOnePlusExp(1.0, -(state_membrane_V + 10.0) / 5.0);
+    alg_AV_ikr_xr_tau = +divOnePlusExp(divOnePlusExp(550.0, (-22.0 - state_membrane_V) / 9.0) * 6.0, (state_membrane_V + 11.0) / 9.0) + 230.0 / (1.0 + exp((state_membrane_V + 40.0) / 20.0));
 
     /* ikur_ikur_r */
-    alg_AV_ikur_r_inf = 1.0 / (1.0 + exp((state_membrane_V + 6.0) / -8.6));
-    alg_AV_ikur_r_tau = 9.0 / (1.0 + exp((state_membrane_V + 5.0) / 12.0)) + 0.5;
+    alg_AV_ikur_r_inf = divOnePlusExp(1.0, (state_membrane_V + 6.0) / -8.6);
+    alg_AV_ikur_r_tau = divOnePlusExp(9.0, (state_membrane_V + 5.0) / 12.0) + 0.5;
 
     /* ikur_s */
-    alg_AV_ikur_s_inf = 1.0 / (1.0 + exp((state_membrane_V + 7.5) / 10.0));
-    alg_AV_ikur_s_tau = 590.0 / (1.0 + exp((state_membrane_V + 60.0) / 10.0)) + 3050.0;
+    alg_AV_ikur_s_inf = divOnePlusExp(1.0, (state_membrane_V + 7.5) / 10.0);
+    alg_AV_ikur_s_tau = divOnePlusExp(590.0, (state_membrane_V + 60.0) / 10.0) + 3050.0;
 
     /* ina_h */
     alg_AV_ina_h_a = ((state_membrane_V >= -40.0) ? 0.0 : 0.057 * exp(-(state_membrane_V + 80.0) / 6.8)) * 1.0;
     alg_AV_ina_h_b = ((state_membrane_V >= -40.0) ? 0.77 / (0.13 * (1.0 + exp(-(state_membrane_V + 10.66) / 11.1))) : 2.7 * exp(0.079 * state_membrane_V) + 3.1 * pow(10.0, 5.0) * exp(0.3485 * state_membrane_V)) * 1.0;
-    alg_AV_ina_h_inf = 1.0 / pow(1.0 + exp((state_membrane_V + 71.55) / 7.43), 2.0);
+    alg_AV_ina_h_inf = invSqOnePlusExp((state_membrane_V + 71.55) / 7.43);
     alg_AV_ina_h_tau = 1.0 / (alg_AV_ina_h_a + alg_AV_ina_h_b);
 
     /* ina_j */
     alg_AV_ina_j_a = ((state_membrane_V >= -40.0) ? 0.0 : (-2.5428 * pow(10.0, 4.0) * exp(0.2444 * state_membrane_V) - 6.948 * pow(10.0, -6.0) * exp(-0.04391 * state_membrane_V)) * (state_membrane_V + 37.78) / (1.0 + exp(0.311 * (state_membrane_V + 79.23))) * 1.0) * 1.0;
-    alg_AV_ina_j_b = ((state_membrane_V >= -40.0) ? 0.6 * exp(0.057 * state_membrane_V) / (1.0 + exp(-0.1 * (state_membrane_V + 32.0))) : 0.02424 * exp(-0.01052 * state_membrane_V) / (1.0 + exp(-0.1378 * (state_membrane_V + 40.14)))) * 1.0;
-    alg_AV_ina_j_inf = 1.0 / pow(1.0 + exp((state_membrane_V + 71.55) / 7.43), 2.0);
+    alg_AV_ina_j_b = ((state_membrane_V >= -40.0) ? 0.6 * exp(0.057 * state_membrane_V) / (1.0 + exp(-0.1 * (state_membrane_V + 32.0))) : divOnePlusExp(0.02424 * exp(-0.01052 * state_membrane_V), -0.1378 * (state_membrane_V + 40.14))) * 1.0;
+    alg_AV_ina_j_inf = invSqOnePlusExp((state_membrane_V + 71.55) / 7.43);
     alg_AV_ina_j_tau = 1.0 / (alg_AV_ina_j_a + alg_AV_ina_j_b);
 
     /* ina_m */
-    alg_AV_ina_m_inf = 1.0 / pow(1.0 + exp(-(56.86 + state_membrane_V) / 9.03), 2.0);
+    alg_AV_ina_m_inf = invSqOnePlusExp(-(56.86 + state_membrane_V) / 9.03);
     alg_AV_ina_m_tau = 0.1292 * exp(-pow((state_membrane_V + 45.79) / 15.54, 2.0)) + 0.06487 * exp(-pow((state_membrane_V - 4.823) / 51.12, 2.0));
 
     /* inal_hl */
-    alg_AV_inal_hl_inf = 1.0 / (1.0 + exp((state_membrane_V + 91.0) / 6.1));
+    alg_AV_inal_hl_inf = divOnePlusExp(1.0, (state_membrane_V + 91.0) / 6.1);
 
     /* inal_ml */
     alg_AV_inal_ml_a = 0.32 * (state_membrane_V + 47.13) / (1.0 - exp(-0.1 * (state_membrane_V + 47.13)));
     alg_AV_inal_ml_b = 0.08 * exp(-state_membrane_V / 11.0);
 
     /* ito_x */
-    alg_AV_ito_x_inf = 1.0 / (1.0 + exp(-(state_membrane_V + 1.0) / 11.0));
+    alg_AV_ito_x_inf = divOnePlusExp(1.0, -(state_membrane_V + 1.0) / 11.0);
     alg_AV_ito_x_tau = 3.5 * exp(-pow(state_membrane_V / 30.0, 2.0)) + 1.5;
 
     /* ito_y */
-    alg_AV_ito_y_inf = 1.0 / (1.0 + exp((state_membrane_V + 40.5) / 11.5));
+    alg_AV_ito_y_inf = divOnePlusExp(1.0, (state_membrane_V + 40.5) / 11.5);
     alg_AV_ito_y_tau = 25.635 * exp(-pow((state_membrane_V + 52.45) / 15.8827, 2.0)) + 24.14;
 
     /* buffca */
@@ -354,11 +355,11 @@ CARDIAC_HOST_DEVICE inline void GrandiComputeVariablesBatch
     alg_AV_J_CaB_sl = rate_buffCa_SLL_sl + rate_buffCa_SLH_sl;
 
     /* ical_d */
-    alg_AV_ical_d_inf = 1.0 / (1.0 + exp(-(state_membrane_V + 3.0 * CONSTANTS[AC_ISO] + 9.0) / 6.0));
+    alg_AV_ical_d_inf = divOnePlusExp(1.0, -(state_membrane_V + 3.0 * CONSTANTS[AC_ISO] + 9.0) / 6.0);
     alg_AV_ical_d_tau = alg_AV_ical_d_inf * (1.0 - exp(-(state_membrane_V + 3.0 * CONSTANTS[AC_ISO] + 9.0) / 6.0)) / (0.035 * (state_membrane_V + 3.0 * CONSTANTS[AC_ISO] + 9.0));
 
     /* ical_f */
-    alg_AV_ical_f_inf = 1.0 / (1.0 + exp((state_membrane_V + 3.0 * CONSTANTS[AC_ISO] + 30.0) / 7.0)) + 0.2 / (1.0 + exp((50.0 - state_membrane_V - 3.0 * CONSTANTS[AC_ISO]) / 20.0));
+    alg_AV_ical_f_inf = divOnePlusExp(1.0, (state_membrane_V + 3.0 * CONSTANTS[AC_ISO] + 30.0) / 7.0) + 0.2 / (1.0 + exp((50.0 - state_membrane_V - 3.0 * CONSTANTS[AC_ISO]) / 20.0));
     alg_AV_ical_f_tau = 1.0 / (0.0197 * exp(-pow(0.0337 * (state_membrane_V + 3.0 * CONSTANTS[AC_ISO] + 25.0), 2.0)) + 0.02);
 
     /* iks_xs */
@@ -425,11 +426,11 @@ CARDIAC_HOST_DEVICE inline void GrandiComputeVariablesBatch
     alg_AV_IClCa = alg_AV_IClCa_jn + alg_AV_IClCa_sl;
 
     /* ik1_ik1_inf */
-    alg_AV_ik1_inf_a = 1.0 * (1.02 / (1.0 + exp(0.2385 * (state_membrane_V - alg_AV_EK - 59.215))));
-    alg_AV_ik1_inf_b = 1.0 * ((0.49124 * exp(0.08032 * (state_membrane_V + 5.476 - alg_AV_EK)) + exp(0.06175 * (state_membrane_V - alg_AV_EK - 594.31))) / (1.0 + exp(-0.5143 * (state_membrane_V - alg_AV_EK + 4.753))));
+    alg_AV_ik1_inf_a = 1.0 * (divOnePlusExp(1.02, 0.2385 * (state_membrane_V - alg_AV_EK - 59.215)));
+    alg_AV_ik1_inf_b = 1.0 * (divOnePlusExp((0.49124 * exp(0.08032 * (state_membrane_V + 5.476 - alg_AV_EK)) + exp(0.06175 * (state_membrane_V - alg_AV_EK - 594.31))), -0.5143 * (state_membrane_V - alg_AV_EK + 4.753)));
 
     /* ikp */
-    alg_AV_kp = 1.0 / (1.0 + exp(7.488 - state_membrane_V / 5.98));
+    alg_AV_kp = divOnePlusExp(1.0, 7.488 - state_membrane_V / 5.98);
     alg_AV_IKp_jn = CONSTANTS[AC_Fjn] * CONSTANTS[AC_gKp] * alg_AV_kp * (state_membrane_V - alg_AV_EK);
     alg_AV_IKp_sl = CONSTANTS[AC_Fsl] * CONSTANTS[AC_gKp] * alg_AV_kp * (state_membrane_V - alg_AV_EK);
     alg_AV_IKp = alg_AV_IKp_jn + alg_AV_IKp_sl;
