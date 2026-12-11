@@ -8,7 +8,11 @@ assignees: ""
 
 ## Pre-release
 
-- [ ] All target PRs merged into `main`; CI green (`buildAndTest`)
+- [ ] All target PRs merged into `development`; CI green (`buildAndTest`)
+- [ ] The draft release PR `development` → `main` describes the release from
+      the `[Unreleased]` entries of `CHANGELOG.md`
+- [ ] Rename `[Unreleased]` in `CHANGELOG.md` to the version and date, and add
+      an empty `[Unreleased]` above it
 - [ ] `./tutorials/Alltest-regression` passes locally in both build modes
       (`lightweight` and `with-solids4foam`) on each supported OpenFOAM version
 - [ ] Update `CITATION.cff` (`version`, `date-released`, authors)
@@ -18,6 +22,7 @@ assignees: ""
 
 ## Tag and publish
 
+- [ ] Merge the release PR into `main` with a merge commit
 - [ ] Tag release on `main` (`vX.Y`) and push tag
 - [ ] Create GitHub Release from tag with release notes (**not a draft**:
       publish directly, as Zenodo does not archive draft releases reliably)
