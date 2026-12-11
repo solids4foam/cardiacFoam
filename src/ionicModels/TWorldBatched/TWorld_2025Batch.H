@@ -25,6 +25,7 @@ Author
 
 #include "TWorld_2025Names.H"
 #include "StimulusProtocolPOD.H"
+#include "safeSigmoid.H"
 #include <cmath>
 
 namespace Foam
@@ -372,8 +373,8 @@ CARDIAC_HOST_DEVICE inline void TWorldComputeVariablesBatch
         const double a_IClCa      = a_IClCa_junc + a_IClCa_sl;
 
         /* IK1 */
-        const double a_aK1   = 4.094 / (1.0 + exp(0.1217 * (s_v - a_EK - 49.934)));
-        const double a_bK1   = (15.72 * exp(0.0674 * (s_v - a_EK - 3.257)) + exp(0.0618 * (s_v - a_EK - 594.31))) / (1.0 + exp(-0.1629 * (s_v - a_EK + 14.207)));
+        const double a_aK1   = divOnePlusExp(4.094, 0.1217 * (s_v - a_EK - 49.934));
+        const double a_bK1   = divOnePlusExp((15.72 * exp(0.0674 * (s_v - a_EK - 3.257)) + exp(0.0618 * (s_v - a_EK - 594.31))), -0.1629 * (s_v - a_EK + 14.207));
         const double a_K1ss  = a_aK1 / (a_aK1 + a_bK1);
         const double a_IK1_IK1 = CONSTANTS[AC_GK1] * sqrt(CONSTANTS[AC_ko] / 5.0) * a_K1ss * (s_v - a_EK);
 
@@ -382,16 +383,16 @@ CARDIAC_HOST_DEVICE inline void TWorldComputeVariablesBatch
         const double a_IKb_IKb = CONSTANTS[AC_GKb] * a_xkb * (s_v - a_EK);
 
         /* Ito */
-        const double a_dti_develop  = 1.354 + 0.0001 / (exp((s_v - 167.4) / 15.89) + exp(-(s_v - 12.23) / 0.2154));
+        const double a_dti_develop  = 1.354 + divExpSum(0.0001, 1.0, (s_v - 167.4) / 15.89, 1.0, -(s_v - 12.23) / 0.2154);
         const double a_dti_recover  = 1.0 - 0.5 / (1.0 + exp((s_v + 70.0) / 20.0));
         const double a_fItop        = s_camk_f_RyR;
         const double a_tauxtof      = 8.5 * exp(-pow((s_v + 45.0) / 50.0, 2.0)) + 0.5;
         const double a_tauxtos      = 9.0 / (1.0 + exp((s_v + 3.0) / 15.0)) + 0.5;
         const double a_tauytof      = 85.0 * exp(-pow(s_v + 40.0, 2.0) / 220.0) + 7.0;
-        const double a_tauytos      = 800.0 / (1.0 + exp((s_v + 60.0) / 10.0)) + 30.0;
-        const double a_xtoss        = 1.0 / (1.0 + exp(-(s_v - 19.0) / 13.0));
-        const double a_xtoss_p      = 1.0 / (1.0 + exp(-(s_v - 29.0) / 13.0));
-        const double a_ytoss        = 1.0 / (1.0 + exp((s_v + 19.5) / 5.0));
+        const double a_tauytos      = divOnePlusExp(800.0, (s_v + 60.0) / 10.0) + 30.0;
+        const double a_xtoss        = divOnePlusExp(1.0, -(s_v - 19.0) / 13.0);
+        const double a_xtoss_p      = divOnePlusExp(1.0, -(s_v - 29.0) / 13.0);
+        const double a_ytoss        = divOnePlusExp(1.0, (s_v + 19.5) / 5.0);
         const double a_tauytof_p    = a_tauytof  * a_dti_develop * a_dti_recover;
         const double a_tauytos_p    = a_tauytos * a_dti_develop * a_dti_recover;
         const double a_Itof  = CONSTANTS[AC_Gto_fast] * (s_v - a_EK) * ((1.0 - a_fItop) * s_xtof * s_ytof + a_fItop * s_xtof_p * s_ytof_p);
@@ -413,17 +414,17 @@ CARDIAC_HOST_DEVICE inline void TWorldComputeVariablesBatch
         const double a_dPss      = ((1.0323 * exp(-1.0553 * exp(-0.081 * (s_v + 12.62483))) <= 1.0) ? 1.0323 * exp(-1.0553 * exp(-0.081 * (s_v + 12.62483))) : 1.0);
         const double a_dss       = ((1.0763 * exp(-1.007  * exp(-0.0829 * (s_v + 3.62483)))  <= 1.0) ? 1.0763 * exp(-1.007  * exp(-0.0829 * (s_v + 3.62483)))  : 1.0);
         const double a_fICaLp    = s_camk_f_ICaL;
-        const double a_fss       = 1.0 / (1.0 + exp((s_v + 19.58) / 3.696));
-        const double a_fss_P     = 1.0 / (1.0 + exp((s_v + 25.58) / 3.696));
-        const double a_jcass     = 1.0 / (1.0 + exp((s_v + 17.66945) / 3.21501));
+        const double a_fss       = divOnePlusExp(1.0, (s_v + 19.58) / 3.696);
+        const double a_fss_P     = divOnePlusExp(1.0, (s_v + 25.58) / 3.696);
+        const double a_jcass     = divOnePlusExp(1.0, (s_v + 17.66945) / 3.21501);
         const double a_km2n      = s_jca * 0.84191;
         const double a_sigmoidTransition  = 1.0 - 1.0 / (1.0 + 1.86532 * s_caj  / 0.032);
         const double a_sigmoidTransition2 = 1.0 - 1.0 / (1.0 + 1.86532 * s_casl / 0.032);
-        const double a_td        = 1.5 + 1.0 / (exp(-0.05 * (s_v + 6.0)) + exp(0.09 * (s_v + 14.0)));
-        const double a_tfcaf     = 13.50673 + 1.0 / (0.1542 * exp(-(s_v - 1.31611) / 11.3396) + 0.1542 * exp((s_v - 1.31611) / 11.3396));
-        const double a_tfcas     = 177.95813 + 1.0 / (4.73955000000000025e-04 * exp(-(s_v - 0.79049) / 0.81777) + 4.73955000000000025e-04 * exp((s_v + 2.40474) / 1.90812));
-        const double a_tff       = 6.17111 + 1.0 / (0.00126 * exp(-(s_v + 26.63596) / 9.69961) + 0.00126 * exp((s_v + 26.63596) / 9.69961));
-        const double a_tfs       = 2.71922488999999996e+03 + 1.0 / (7.19411000000000014e-05 * exp(-(s_v + 5.74631) / 10.8769) + 7.19411000000000014e-05 * exp((s_v + 5.74631) / 16.31535));
+        const double a_td        = 1.5 + divExpSum(1.0, 1.0, -0.05 * (s_v + 6.0), 1.0, 0.09 * (s_v + 14.0));
+        const double a_tfcaf     = 13.50673 + divExpSum(1.0, 0.1542, -(s_v - 1.31611) / 11.3396, 0.1542, (s_v - 1.31611) / 11.3396);
+        const double a_tfcas     = 177.95813 + divExpSum(1.0, 4.73955000000000025e-04, -(s_v - 0.79049) / 0.81777, 4.73955000000000025e-04, (s_v + 2.40474) / 1.90812);
+        const double a_tff       = 6.17111 + divExpSum(1.0, 0.00126, -(s_v + 26.63596) / 9.69961, 0.00126, (s_v + 26.63596) / 9.69961);
+        const double a_tfs       = 2.71922488999999996e+03 + divExpSum(1.0, 7.19411000000000014e-05, -(s_v + 5.74631) / 10.8769, 7.19411000000000014e-05, (s_v + 5.74631) / 16.31535);
         const double a_Afcas     = 1.0 - a_Afcaf;
         const double a_anca      = 1.0 / (CONSTANTS[AC_k2n] / a_km2n + pow(1.0 + CONSTANTS[AC_Kmn] / s_caj,  3.80763));
         const double a_anca_i    = 1.0 / (CONSTANTS[AC_k2n] / a_km2n + pow(1.0 + CONSTANTS[AC_Kmn] / s_casl, 3.80763));
@@ -482,8 +483,8 @@ CARDIAC_HOST_DEVICE inline void TWorldComputeVariablesBatch
         const double a_VsXs_Ca_sl    = CONSTANTS[AC_P_vh_0]  + (CONSTANTS[AC_P_vh_max]  - CONSTANTS[AC_P_vh_0])  / (1.0 + pow(0.00035 / s_casl, 4.0));
         const double a_gks_junc      = CONSTANTS[AC_P_g_0]   + (CONSTANTS[AC_P_g_max]   - CONSTANTS[AC_P_g_0])   / (1.0 + pow(0.00015 / s_caj,  1.3));
         const double a_gks_sl        = CONSTANTS[AC_P_g_0]   + (CONSTANTS[AC_P_g_max]   - CONSTANTS[AC_P_g_0])   / (1.0 + pow(0.00015 / s_casl, 1.3));
-        const double a_tauxs_junc    = 2.0 * (50.0 + (50.0 + 350.0 * exp(-pow(s_v + 30.0, 2.0) / 4000.0)) / (1.0 + exp(-(s_v + a_VsTs_Ca_junc) / 10.0)));
-        const double a_tauxs_sl      = 2.0 * (50.0 + (50.0 + 350.0 * exp(-pow(s_v + 30.0, 2.0) / 4000.0)) / (1.0 + exp(-(s_v + a_VsTs_Ca_sl)  / 10.0)));
+        const double a_tauxs_junc    = 2.0 * (50.0 + divOnePlusExp((50.0 + 350.0 * exp(-pow(s_v + 30.0, 2.0) / 4000.0)), -(s_v + a_VsTs_Ca_junc) / 10.0));
+        const double a_tauxs_sl      = 2.0 * (50.0 + divOnePlusExp((50.0 + 350.0 * exp(-pow(s_v + 30.0, 2.0) / 4000.0)), -(s_v + a_VsTs_Ca_sl)  / 10.0));
         const double a_xsss_junc     = 1.0 / (1.0 + exp(-(s_v - a_VsXs_Ca_junc) / 25.0));
         const double a_xsss_sl       = 1.0 / (1.0 + exp(-(s_v - a_VsXs_Ca_sl)   / 25.0));
         const double r_xs_junc       = (a_xsss_junc - s_xs_junc) / a_tauxs_junc;
@@ -496,14 +497,14 @@ CARDIAC_HOST_DEVICE inline void TWorldComputeVariablesBatch
         const double a_ah    = ((s_v >= -40.0) ? 0.0 : 0.057 * exp(-(s_v + 80.0) / 6.8));
         const double a_aj    = ((s_v >= -40.0) ? 0.0 : (-25428.0 * exp(0.2444 * s_v) - 6.948e-06 * exp(-0.04391 * s_v)) * (s_v + 37.78) / (1.0 + exp(0.311 * (s_v + 79.23))));
         const double a_bh    = ((s_v >= -40.0) ? 0.77 / (0.13 * (1.0 + exp(-(s_v + 10.66) / 11.1))) : 2.7 * exp(0.079 * s_v) + 310000.0 * exp(0.3485 * s_v));
-        const double a_bj    = ((s_v >= -40.0) ? 0.6 * exp(0.057 * s_v) / (1.0 + exp(-0.1 * (s_v + 32.0))) : 0.02424 * exp(-0.01052 * s_v) / (1.0 + exp(-0.1378 * (s_v + 40.14))));
+        const double a_bj    = ((s_v >= -40.0) ? 0.6 * exp(0.057 * s_v) / (1.0 + exp(-0.1 * (s_v + 32.0))) : divOnePlusExp(0.02424 * exp(-0.01052 * s_v), -0.1378 * (s_v + 40.14)));
         const double a_fINap = s_camk_f_RyR;
-        const double a_hss   = 1.0 / pow(1.0 + exp((s_v + 71.55) / 7.43), 2.0);
-        const double a_hss_P = 1.0 / pow(1.0 + exp((s_v + 76.55) / 7.43), 2.0);
-        const double a_hssp  = 1.0 / pow(1.0 + exp((s_v + 77.55) / 7.43), 2.0);
-        const double a_hssp_P = 1.0 / pow(1.0 + exp((s_v + 82.55) / 7.43), 2.0);
-        const double a_mss   = 1.0 / pow(1.0 + exp(-(s_v + 56.86) / 9.03), 2.0);
-        const double a_mss_P = 1.0 / pow(1.0 + exp(-(s_v + 61.86) / 9.03), 2.0);
+        const double a_hss   = invSqOnePlusExp((s_v + 71.55) / 7.43);
+        const double a_hss_P = invSqOnePlusExp((s_v + 76.55) / 7.43);
+        const double a_hssp  = invSqOnePlusExp((s_v + 77.55) / 7.43);
+        const double a_hssp_P = invSqOnePlusExp((s_v + 82.55) / 7.43);
+        const double a_mss   = invSqOnePlusExp(-(s_v + 56.86) / 9.03);
+        const double a_mss_P = invSqOnePlusExp(-(s_v + 61.86) / 9.03);
         const double a_tm    = 0.1292 * exp(-pow((s_v + 45.79) / 15.54, 2.0)) + 0.06487 * exp(-pow((s_v - 4.823) / 51.12, 2.0));
         const double a_fINa_BP  = a_fINap * CONSTANTS[AC_fINa_P];
         const double a_jss      = a_hss;
@@ -535,9 +536,9 @@ CARDIAC_HOST_DEVICE inline void TWorldComputeVariablesBatch
 
         /* INaL */
         const double a_fINaLp  = s_camk_f_RyR;
-        const double a_hLss    = 1.0 / (1.0 + exp((s_v + 87.61) / 7.488));
-        const double a_hLssp   = 1.0 / (1.0 + exp((s_v + 93.81) / 7.488));
-        const double a_mLss    = 1.0 / (1.0 + exp(-(s_v + 42.85) / 5.264));
+        const double a_hLss    = divOnePlusExp(1.0, (s_v + 87.61) / 7.488);
+        const double a_hLssp   = divOnePlusExp(1.0, (s_v + 93.81) / 7.488);
+        const double a_mLss    = divOnePlusExp(1.0, -(s_v + 42.85) / 5.264);
         const double a_tmL     = 0.1292 * exp(-pow((s_v + 45.79) / 15.54, 2.0)) + 0.06487 * exp(-pow((s_v - 4.823) / 51.12, 2.0));
         const double a_GNaL    = CONSTANTS[AC_GNaL_b] * CONSTANTS[AC_INaL_multiplier] * (1.0 + a_fINaLp) * CONSTANTS[gnalTissueScale];
         const double r_hL      = (a_hLss  - s_hL)  / CONSTANTS[AC_thL];
