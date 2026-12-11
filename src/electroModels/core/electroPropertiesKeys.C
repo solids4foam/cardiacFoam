@@ -60,7 +60,8 @@ const wordList tissueKeys
     "eikonalAdvectionDiffusionApproach", "stimulusLocationMin",
     "stimulusLocationMax", "stimulusLocationMinList",
     "stimulusLocationMaxList", "useGraphPrePopulation",
-    "eikonalConormalStabilisation", "ionicModels"
+    "eikonalConormalStabilisation", "ionicModels",
+    "electroporation"
 });
 
 // Solvers that integrate a cell model in the myocardium
