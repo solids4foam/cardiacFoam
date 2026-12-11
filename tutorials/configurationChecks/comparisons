@@ -20,6 +20,9 @@ differ  eikonalPurkinje                      eikonalPurkinjePvjDelay            
 differ  eikonalPurkinje                      eikonalPurkinjeSeedFlat                          1/activationTime
 differ  eikonalPurkinje                      eikonalPurkinjeNoSeedBox                         1/activationTime
 differ  eikonal                              eikonalSeedBoxList                               1/activationTime
+# Electroporation: shock-strength pores hold Vm down
+differ  monodomainShock                      monodomainShockElectroporation                   0.0025/Vm
+
 # A zero-conductance edge must block the eikonal network
 differ  eikonalPurkinje                      eikonalPurkinjeCutBranch                         1/activationTime.purkinjeNetwork
 differ  eikonalECG                           eikonalECGRegionStates                           postProcessing/eikonalECG.dat
@@ -50,6 +53,9 @@ same    bathBidomain                         bathTorsoECG                       
 same    bathBidomain                         bathBidomainCurrentTable                         0.00336323/phiE
 same    bidomainWithoutTorsoECG              bidomainLeadFieldECG                             0.00336323/Vm
 same    bidomainWithoutTorsoECG              bidomainLeadFieldECG                             0.00336323/phiE
+
+# Electroporation with currentFreeVm 0.1 leaves healthy tissue unchanged
+same    monodomainImplicit                   monodomainElectroporation                        0.005/Vm
 
 # A batched ionic model must reproduce the scalar one: Vm within 1 mV
 close:0:1e-3      monodomainExplicit                   monodomainExplicitBatched                        0.005/Vm

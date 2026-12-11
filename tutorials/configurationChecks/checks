@@ -46,6 +46,13 @@ monodomainCaseVariable                 slab  monodomainExplicit                 
 bidomain                               slab  bidomain                               pass
 eikonal                                slab  eikonal                                pass
 
+# Electroporation (DeBruin-Krassowska pore current): with currentFreeVm 0.1
+# the healthy run is unchanged; under a shock-strength stimulus the pores
+# hold Vm down (and the density update must not overflow at volts)
+monodomainElectroporation              slab  monodomainImplicit                     pass  monodomainSolverCoeffs/electroporation={currentFreeVm~0.1;}
+monodomainShock                        slab  monodomainImplicit                     pass  monodomainSolverCoeffs/externalStimulus/stimulusIntensity=[0~-3~0~0~0~1~0]~5e8
+monodomainShockElectroporation         slab  monodomainImplicit                     pass  monodomainSolverCoeffs/externalStimulus/stimulusIntensity=[0~-3~0~0~0~1~0]~5e8  monodomainSolverCoeffs/electroporation={currentFreeVm~0.1;}
+
 # ---- Conduction system (Purkinje) and junction couplers -----------------
 monodomainPurkinjeReactionDiffusion    slab  monodomainPurkinjeReactionDiffusion    pass
 monodomainPurkinjeReactionDiffusionBidirectional slab monodomainPurkinjeReactionDiffusionBidirectional pass
@@ -253,3 +260,4 @@ unknownActiveTensionExport             singleCell singleCellTWorldActiveTension 
 conductionNetworkUncoupled             slab  monodomainPurkinjeReactionDiffusion fail:links~it~to~the~myocardium monodomainSolverCoeffs/domainCouplings!
 conductionNetworkWithoutGraph          slab  monodomainPurkinjeReactionDiffusion fail:graphFile monodomainSolverCoeffs/conductionNetworkDomains/purkinjeNetwork/purkinjeGraphModelCoeffs/graphFile!
 ecgWithoutElectrodes                   slab  monodomainPseudoECG         fail:has~no~electrodes        ecgDomains/ECG/electrodePositions!
+misspeltElectroporationKey             slab  monodomainImplicit          fail:did~you~mean~'currentFreeVm'  monodomainSolverCoeffs/electroporation={currentFreeV~0.1;}
