@@ -25,6 +25,7 @@ Author
 
 #include "Trovato_2020Names.H"
 #include "stimulusIO.H"
+#include "safeSigmoid.H"
 
 static const char* TrovatoSTATES_NAMES[NUM_STATES] = {
     "membrane_v",
@@ -895,8 +896,8 @@ TrovatocomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* ST
     ALGEBRAIC[AV_EKs] = CONSTANTS[AC_R] * CONSTANTS[AC_T] / CONSTANTS[AC_F] * log((CONSTANTS[AC_ko] + CONSTANTS[AC_PKNa] * CONSTANTS[AC_nao]) / (STATES[Ksl] + CONSTANTS[AC_PKNa] * STATES[Nasl]));
 
     /* ICaT */
-    ALGEBRAIC[AV_bss] = 1.0 / (1.0 + exp(-(STATES[membrane_v] + 30.0) / 7.0));
-    ALGEBRAIC[AV_gss] = 1.0 / (1.0 + exp((STATES[membrane_v] + 61.0) / 5.0));
+    ALGEBRAIC[AV_bss] = divOnePlusExp(1.0, -(STATES[membrane_v] + 30.0) / 7.0);
+    ALGEBRAIC[AV_gss] = divOnePlusExp(1.0, (STATES[membrane_v] + 61.0) / 5.0);
     ALGEBRAIC[AV_taub] = 1.0 / (1.068 * exp((STATES[membrane_v] + 16.3) / 30.0) + 1.068 * exp(-(STATES[membrane_v] + 16.3) / 30.0));
     ALGEBRAIC[AV_taug] = 1.0 / (0.015 * exp((STATES[membrane_v] + 71.7) / 15.4) + 0.015 * exp(-(STATES[membrane_v] + 71.7) / 83.3));
     ALGEBRAIC[AV_ICaT_ICaT] = CONSTANTS[AC_GCaT] * STATES[ICaT_b] * STATES[ICaT_g] * (STATES[membrane_v] - ALGEBRAIC[AV_ECa]);
@@ -904,18 +905,18 @@ TrovatocomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* ST
     RATES[ICaT_g] = (ALGEBRAIC[AV_gss] - STATES[ICaT_g]) / ALGEBRAIC[AV_taug];
 
     /* IK1 */
-    ALGEBRAIC[AV_rk1] = 1.0 / (1.0 + exp((STATES[membrane_v] + 116.0 - 5.5 * CONSTANTS[AC_ko]) / 11.0));
+    ALGEBRAIC[AV_rk1] = divOnePlusExp(1.0, (STATES[membrane_v] + 116.0 - 5.5 * CONSTANTS[AC_ko]) / 11.0);
     ALGEBRAIC[AV_txk1] = 122.2 / (exp(-(STATES[membrane_v] + 127.2) / 20.36) + exp((STATES[membrane_v] + 236.8) / 69.33));
-    ALGEBRAIC[AV_xk1ss] = 1.0 / (1.0 + exp(-(STATES[membrane_v] + 2.5538 * CONSTANTS[AC_ko] + 144.59) / (1.5692 * CONSTANTS[AC_ko] + 3.8115)));
+    ALGEBRAIC[AV_xk1ss] = divOnePlusExp(1.0, -(STATES[membrane_v] + 2.5538 * CONSTANTS[AC_ko] + 144.59) / (1.5692 * CONSTANTS[AC_ko] + 3.8115));
     ALGEBRAIC[AV_IK1_IK1] = CONSTANTS[AC_GK1] * 2.3238 * sqrt(CONSTANTS[AC_ko] / 5.4) * ALGEBRAIC[AV_rk1] * STATES[IK1_xk1] * (STATES[membrane_v] - ALGEBRAIC[AV_EK]);
     RATES[IK1_xk1] = (ALGEBRAIC[AV_xk1ss] - STATES[IK1_xk1]) / ALGEBRAIC[AV_txk1];
 
     /* IKr */
     ALGEBRAIC[AV_Axrf] = 1.0 / (1.0 + exp((STATES[membrane_v] + 54.81) / 38.21));
-    ALGEBRAIC[AV_rkr] = 1.0 / (1.0 + exp((STATES[membrane_v] + 55.0) / (0.32 * 75.0))) * 1.0 / (1.0 + exp((STATES[membrane_v] - 10.0) / (0.32 * 30.0)));
-    ALGEBRAIC[AV_txrf] = 12.98 + 1.0 / (0.3652 * exp((STATES[membrane_v] + 17.6 - 31.66) / 3.869) + 4.123e-05 * exp(-(STATES[membrane_v] + 17.6 - 47.78) / 20.38));
-    ALGEBRAIC[AV_txrs] = 1.865 + 1.0 / (0.06629 * exp((STATES[membrane_v] + 17.2 - 34.7) / 7.355) + 1.128e-05 * exp(-(STATES[membrane_v] + 17.2 - 29.74) / 25.94));
-    ALGEBRAIC[AV_xrss] = 1.0 / (1.0 + exp(-(STATES[membrane_v] + 8.337) / 6.789));
+    ALGEBRAIC[AV_rkr] = divOnePlusExp(1.0 / (1.0 + exp((STATES[membrane_v] + 55.0) / (0.32 * 75.0))) * 1.0, (STATES[membrane_v] - 10.0) / (0.32 * 30.0));
+    ALGEBRAIC[AV_txrf] = 12.98 + divExpSum(1.0, 0.3652, (STATES[membrane_v] + 17.6 - 31.66) / 3.869, 4.123e-05, -(STATES[membrane_v] + 17.6 - 47.78) / 20.38);
+    ALGEBRAIC[AV_txrs] = 1.865 + divExpSum(1.0, 0.06629, (STATES[membrane_v] + 17.2 - 34.7) / 7.355, 1.128e-05, -(STATES[membrane_v] + 17.2 - 29.74) / 25.94);
+    ALGEBRAIC[AV_xrss] = divOnePlusExp(1.0, -(STATES[membrane_v] + 8.337) / 6.789);
     ALGEBRAIC[AV_Axrs] = 1.0 - ALGEBRAIC[AV_Axrf];
     RATES[IKr_xrf] = (ALGEBRAIC[AV_xrss] - STATES[IKr_xrf]) / ALGEBRAIC[AV_txrf];
     RATES[IKr_xrs] = (ALGEBRAIC[AV_xrss] - STATES[IKr_xrs]) / ALGEBRAIC[AV_txrs];
@@ -926,7 +927,7 @@ TrovatocomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* ST
     ALGEBRAIC[AV_KsCa] = 1.0 + 0.6 / (1.0 + pow(3.8e-05 / STATES[Casl], 1.4));
     ALGEBRAIC[AV_txs1] = 817.3 + 1.0 / (0.0002326 * exp((STATES[membrane_v] + 48.28) / 17.8) + 0.001292 * exp(-(STATES[membrane_v] + 210.0) / 230.0));
     ALGEBRAIC[AV_txs2] = 1.0 / (0.01 * exp((STATES[membrane_v] - 50.0) / 20.0) + 0.0193 * exp(-(STATES[membrane_v] + 66.54) / 31.0));
-    ALGEBRAIC[AV_xs1ss] = 1.0 / (1.0 + exp(-(STATES[membrane_v] + 11.6) / 8.932));
+    ALGEBRAIC[AV_xs1ss] = divOnePlusExp(1.0, -(STATES[membrane_v] + 11.6) / 8.932);
     ALGEBRAIC[AV_IKs_IKs] = CONSTANTS[AC_GKs] * ALGEBRAIC[AV_KsCa] * STATES[IKs_xs1] * STATES[IKs_xs2] * (STATES[membrane_v] - ALGEBRAIC[AV_EKs]);
     ALGEBRAIC[AV_xs2ss] = ALGEBRAIC[AV_xs1ss];
     RATES[IKs_xs1] = (ALGEBRAIC[AV_xs1ss] - STATES[IKs_xs1]) / ALGEBRAIC[AV_txs1];
@@ -934,12 +935,12 @@ TrovatocomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* ST
 
     /* INa */
     ALGEBRAIC[AV_fINap] = 1.0 / (1.0 + CONSTANTS[AC_KmCaMK] / ALGEBRAIC[AV_CaMKa]);
-    ALGEBRAIC[AV_hssp] = 1.0 / (1.0 + exp((STATES[membrane_v] + 84.7) / 6.22));
+    ALGEBRAIC[AV_hssp] = divOnePlusExp(1.0, (STATES[membrane_v] + 84.7) / 6.22);
     ALGEBRAIC[AV_thf] = 1.0 / (3.686e-06 * exp(-(STATES[membrane_v] + 3.8875) / 7.8579) + 16.0 * exp((STATES[membrane_v] - 0.4963) / 9.1843));
     ALGEBRAIC[AV_ths] = 1.0 / (0.009794 * exp(-(STATES[membrane_v] + 17.95) / 28.05) + 0.3343 * exp((STATES[membrane_v] + 5.73) / 56.66));
     ALGEBRAIC[AV_tj] = 4.859 + 1.0 / (0.8628 * exp(-(STATES[membrane_v] + 116.7258) / 7.6005) + 1.1096 * exp((STATES[membrane_v] + 6.2719) / 9.0358));
-    ALGEBRAIC[AV_hss] = 1.0 / (1.0 + exp((STATES[membrane_v] + CONSTANTS[AC_hssV1]) / CONSTANTS[AC_hssV2]));
-    ALGEBRAIC[AV_mss] = 1.0 / (1.0 + exp(-(STATES[membrane_v] + CONSTANTS[AC_mssV1]) / CONSTANTS[AC_mssV2]));
+    ALGEBRAIC[AV_hss] = divOnePlusExp(1.0, (STATES[membrane_v] + CONSTANTS[AC_hssV1]) / CONSTANTS[AC_hssV2]);
+    ALGEBRAIC[AV_mss] = divOnePlusExp(1.0, -(STATES[membrane_v] + CONSTANTS[AC_mssV1]) / CONSTANTS[AC_mssV2]);
     ALGEBRAIC[AV_thsp] = 3.0 * ALGEBRAIC[AV_ths];
     ALGEBRAIC[AV_tjp] = 1.46 * ALGEBRAIC[AV_tj];
     ALGEBRAIC[AV_tm] = 1.0 / (CONSTANTS[AC_mtD1] * exp((STATES[membrane_v] + CONSTANTS[AC_mtV1]) / CONSTANTS[AC_mtV2]) + CONSTANTS[AC_mtD2] * exp(-(STATES[membrane_v] + CONSTANTS[AC_mtV3]) / CONSTANTS[AC_mtV4]));
@@ -955,8 +956,8 @@ TrovatocomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* ST
     RATES[INa_jp] = (ALGEBRAIC[AV_jss] - STATES[INa_jp]) / ALGEBRAIC[AV_tjp];
 
     /* If */
-    ALGEBRAIC[AV_tauy] = 2000.0 / (exp((STATES[membrane_v] + 57.0) / 60.0) + exp(-(STATES[membrane_v] + 132.0) / 10.0));
-    ALGEBRAIC[AV_yss] = 1.0 / (1.0 + exp((STATES[membrane_v] + 87.0) / 9.5));
+    ALGEBRAIC[AV_tauy] = divExpSum(2000.0, 1.0, (STATES[membrane_v] + 57.0) / 60.0, 1.0, -(STATES[membrane_v] + 132.0) / 10.0);
+    ALGEBRAIC[AV_yss] = divOnePlusExp(1.0, (STATES[membrane_v] + 87.0) / 9.5);
     ALGEBRAIC[AV_IfK] = CONSTANTS[AC_GfK] * STATES[If_y] * STATES[If_y] * (STATES[membrane_v] - ALGEBRAIC[AV_EK]);
     ALGEBRAIC[AV_IfNa] = CONSTANTS[AC_GfNa] * STATES[If_y] * STATES[If_y] * (STATES[membrane_v] - ALGEBRAIC[AV_ENa]);
     RATES[If_y] = (ALGEBRAIC[AV_yss] - STATES[If_y]) / ALGEBRAIC[AV_tauy];
@@ -967,11 +968,11 @@ TrovatocomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* ST
     ALGEBRAIC[AV_Isus_Isus] = CONSTANTS[AC_Gsus] * ALGEBRAIC[AV_asus] * (STATES[membrane_v] - ALGEBRAIC[AV_EK]);
 
     /* Ito */
-    ALGEBRAIC[AV_ass] = 1.0 / (1.0 + exp((20.0 - STATES[membrane_v]) / 13.0));
-    ALGEBRAIC[AV_iss] = 1.0 / (1.0 + exp((27.0 + STATES[membrane_v]) / 13.0));
+    ALGEBRAIC[AV_ass] = divOnePlusExp(1.0, (20.0 - STATES[membrane_v]) / 13.0);
+    ALGEBRAIC[AV_iss] = divOnePlusExp(1.0, (27.0 + STATES[membrane_v]) / 13.0);
     ALGEBRAIC[AV_taua] = 1.0515 / (1.0 / (1.2089 * (1.0 + exp(-(STATES[membrane_v] - 18.4099) / 29.3814))) + 3.5 / (1.0 + exp((STATES[membrane_v] + 100.0) / 29.3814)));
-    ALGEBRAIC[AV_tauif] = 6.162 + 1.0 / (0.3933 * exp(-(STATES[membrane_v] + 100.0) / 100.0) + 0.08004 * exp((STATES[membrane_v] - 8.0) / 8.59));
-    ALGEBRAIC[AV_tauis] = 43.0 + 1.0 / (0.001416 * exp(-(STATES[membrane_v] + 96.52) / 59.05) + 1.78e-08 * exp((STATES[membrane_v] + 114.1) / 8.079));
+    ALGEBRAIC[AV_tauif] = 6.162 + divExpSum(1.0, 0.3933, -(STATES[membrane_v] + 100.0) / 100.0, 0.08004, (STATES[membrane_v] - 8.0) / 8.59);
+    ALGEBRAIC[AV_tauis] = 43.0 + divExpSum(1.0, 0.001416, -(STATES[membrane_v] + 96.52) / 59.05, 1.78e-08, (STATES[membrane_v] + 114.1) / 8.079);
     ALGEBRAIC[AV_Ito_Ito] = CONSTANTS[AC_Gto] * STATES[Ito_a] * STATES[Ito_i1] * STATES[Ito_i2] * (STATES[membrane_v] - ALGEBRAIC[AV_EK]);
     RATES[Ito_a] = (ALGEBRAIC[AV_ass] - STATES[Ito_a]) / ALGEBRAIC[AV_taua];
     RATES[Ito_i1] = (ALGEBRAIC[AV_iss] - STATES[Ito_i1]) / ALGEBRAIC[AV_tauis];
@@ -979,9 +980,9 @@ TrovatocomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* ST
 
     /* INaL */
     ALGEBRAIC[AV_fINaLp] = 1.0 / (1.0 + CONSTANTS[AC_KmCaMK] / ALGEBRAIC[AV_CaMKa]);
-    ALGEBRAIC[AV_hLss] = 1.0 / (1.0 + exp((STATES[membrane_v] + 87.61) / 7.488));
-    ALGEBRAIC[AV_hLssp] = 1.0 / (1.0 + exp((STATES[membrane_v] + 93.81) / 7.488));
-    ALGEBRAIC[AV_mLss] = 1.0 / (1.0 + exp(-(STATES[membrane_v] + 42.85) / 5.264));
+    ALGEBRAIC[AV_hLss] = divOnePlusExp(1.0, (STATES[membrane_v] + 87.61) / 7.488);
+    ALGEBRAIC[AV_hLssp] = divOnePlusExp(1.0, (STATES[membrane_v] + 93.81) / 7.488);
+    ALGEBRAIC[AV_mLss] = divOnePlusExp(1.0, -(STATES[membrane_v] + 42.85) / 5.264);
     ALGEBRAIC[AV_tmL] = ALGEBRAIC[AV_tm];
     ALGEBRAIC[AV_INaL_INaL] = CONSTANTS[AC_GNaL] * (STATES[membrane_v] - ALGEBRAIC[AV_ENa]) * STATES[INaL_mL] * ((1.0 - ALGEBRAIC[AV_fINaLp]) * STATES[INaL_hL] + ALGEBRAIC[AV_fINaLp] * STATES[INaL_hLp]);
     RATES[INaL_hL] = (ALGEBRAIC[AV_hLss] - STATES[INaL_hL]) / CONSTANTS[AC_thL];
@@ -989,16 +990,16 @@ TrovatocomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* ST
     RATES[INaL_hLp] = (ALGEBRAIC[AV_hLssp] - STATES[INaL_hLp]) / CONSTANTS[AC_thLp];
 
     /* ICaL */
-    ALGEBRAIC[AV_Afcaf] = 0.3 + 0.6 / (1.0 + exp((STATES[membrane_v] - 10.0) / 10.0));
-    ALGEBRAIC[AV_dss] = 1.0 / (1.0 + exp(-(STATES[membrane_v] + 3.94 + 3.3) / 4.23));
+    ALGEBRAIC[AV_Afcaf] = 0.3 + divOnePlusExp(0.6, (STATES[membrane_v] - 10.0) / 10.0);
+    ALGEBRAIC[AV_dss] = divOnePlusExp(1.0, -(STATES[membrane_v] + 3.94 + 3.3) / 4.23);
     ALGEBRAIC[AV_fICaLp] = 1.0 / (1.0 + CONSTANTS[AC_KmCaMK] / ALGEBRAIC[AV_CaMKa]);
-    ALGEBRAIC[AV_fss] = 1.0 / (1.0 + exp((STATES[membrane_v] + 19.58 + 3.3) / 3.696));
+    ALGEBRAIC[AV_fss] = divOnePlusExp(1.0, (STATES[membrane_v] + 19.58 + 3.3) / 3.696);
     ALGEBRAIC[AV_km2n] = STATES[ICaL_jca] * 1.0;
-    ALGEBRAIC[AV_td] = 0.6 + 1.0 / (exp(-0.05 * (STATES[membrane_v] + 6.0)) + exp(0.09 * (STATES[membrane_v] + 14.0)));
-    ALGEBRAIC[AV_tfcaf] = 0.72 * (7.0 + 1.0 / (0.04 * exp(-(STATES[membrane_v] + 15.19 - 4.0) / 7.0) + 0.04 * exp((STATES[membrane_v] + 15.19 - 4.0) / 7.0)));
-    ALGEBRAIC[AV_tfcas] = 0.49 * (100.0 + 1.0 / (0.00012 * exp(-(STATES[membrane_v] + 15.19) / 3.0) + 0.00012 * exp((STATES[membrane_v] + 15.19) / 7.0)));
-    ALGEBRAIC[AV_tff] = 7.0 + 1.0 / (0.0045 * exp(-(STATES[membrane_v] + 20.0 + 15.19) / 10.0) + 0.0045 * exp((STATES[membrane_v] + 20.0 + 15.19) / 10.0));
-    ALGEBRAIC[AV_tfs] = 1000.0 + 1.0 / (3.5e-05 * exp(-(STATES[membrane_v] + 5.0 + 15.19) / 4.0) + 3.5e-05 * exp((STATES[membrane_v] + 5.0 + 15.19) / 6.0));
+    ALGEBRAIC[AV_td] = 0.6 + divExpSum(1.0, 1.0, -0.05 * (STATES[membrane_v] + 6.0), 1.0, 0.09 * (STATES[membrane_v] + 14.0));
+    ALGEBRAIC[AV_tfcaf] = 0.72 * (7.0 + divExpSum(1.0, 0.04, -(STATES[membrane_v] + 15.19 - 4.0) / 7.0, 0.04, (STATES[membrane_v] + 15.19 - 4.0) / 7.0));
+    ALGEBRAIC[AV_tfcas] = 0.49 * (100.0 + divExpSum(1.0, 0.00012, -(STATES[membrane_v] + 15.19) / 3.0, 0.00012, (STATES[membrane_v] + 15.19) / 7.0));
+    ALGEBRAIC[AV_tff] = 7.0 + divExpSum(1.0, 0.0045, -(STATES[membrane_v] + 20.0 + 15.19) / 10.0, 0.0045, (STATES[membrane_v] + 20.0 + 15.19) / 10.0);
+    ALGEBRAIC[AV_tfs] = 1000.0 + divExpSum(1.0, 3.5e-05, -(STATES[membrane_v] + 5.0 + 15.19) / 4.0, 3.5e-05, (STATES[membrane_v] + 5.0 + 15.19) / 6.0);
     ALGEBRAIC[AV_Afcas] = 1.0 - ALGEBRAIC[AV_Afcaf];
     ALGEBRAIC[AV_anca] = 1.0 / (CONSTANTS[AC_k2n] / ALGEBRAIC[AV_km2n] + pow(1.0 + CONSTANTS[AC_Kmn] / STATES[Cass], 4.0));
     ALGEBRAIC[AV_fcass] = ALGEBRAIC[AV_fss];

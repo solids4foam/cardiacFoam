@@ -25,6 +25,7 @@ Author
 
 #include "Courtemanche_1998Names.H"
 #include "StimulusProtocolPOD.H"
+#include "safeSigmoid.H"
 #include <cmath>
 
 namespace Foam
@@ -185,14 +186,14 @@ CARDIAC_HOST_DEVICE inline void CourtemancheComputeVariablesBatch
         const double IupLeak  = c_I_up_max * CaUp / c_Ca_up_max;
         const double Itr      = (CaUp - CaRel) / c_tau_tr;
 
-        const double d_inf = 1.0 / (1.0 + std::exp((V + 10.0) / -8.0));
+        const double d_inf = divOnePlusExp(1.0, (V + 10.0) / -8.0);
         const double d_tau =
             (std::fabs(V + 10.0) < 1e-6)
           ? 1.0 / (6.24 * 2.0 * 0.035)
           : (1.0 - std::exp((V + 10.0) / -6.24))
             / (0.035 * (V + 10.0) * (1.0 + std::exp((V + 10.0) / -6.24)));
 
-        const double f_inf = 1.0 / (1.0 + std::exp((V + 28.0) / 6.9));
+        const double f_inf = divOnePlusExp(1.0, (V + 28.0) / 6.9);
         const double f_tau =
             9.0 / (0.0197 * std::exp(-std::pow(0.0337, 2.0) * std::pow(V + 10.0, 2.0)) + 0.02);
         const double fCa_inf = 1.0 / (1.0 + Cai / 0.00035);
@@ -230,16 +231,16 @@ CARDIAC_HOST_DEVICE inline void CourtemancheComputeVariablesBatch
             1e-12 * c_V_rel * Irel
           - 5e-13 / c_F * (0.5 * ICaL - 0.2 * INaCa) * c_Cm;
 
-        const double u_inf = 1.0 / (1.0 + std::exp(-(Fn - c_c1) / c_c2));
-        const double v_inf = 1.0 - 1.0 / (1.0 + std::exp(-(Fn - 0.2 * c_c1) / c_c2));
-        const double v_tau = 1.91 + 2.09 / (1.0 + std::exp(-(Fn - c_c1) / c_c2));
+        const double u_inf = divOnePlusExp(1.0, -(Fn - c_c1) / c_c2);
+        const double v_inf = 1.0 - divOnePlusExp(1.0, -(Fn - 0.2 * c_c1) / c_c2);
+        const double v_tau = 1.91 + divOnePlusExp(2.09, -(Fn - c_c1) / c_c2);
 
         const double IbCa = c_gbCa * (V - ECa);
         const double IbNa = c_gbNa * (V - ENa);
         const double IK1 = c_gK1 * (V - EK) / (1.0 + std::exp(0.07 * (V + 80.0)));
 
         const double IKr = c_gKr * s_xr * (V - EK) / (1.0 + std::exp((V + 15.0) / 22.4));
-        const double xr_inf = 1.0 / (1.0 + std::exp((V + 14.1) / -6.5));
+        const double xr_inf = divOnePlusExp(1.0, (V + 14.1) / -6.5);
         const double xr_alpha =
             0.0003 * ((std::fabs(V + 14.1) < 1e-6)
           ? 5.0 : (V + 14.1) / (1.0 - std::exp((V + 14.1) / -5.0)));
@@ -249,7 +250,7 @@ CARDIAC_HOST_DEVICE inline void CourtemancheComputeVariablesBatch
         const double xr_tau = 1.0 / (xr_alpha + xr_beta);
 
         const double IKs = c_gKs * s_xs * s_xs * (V - EK);
-        const double xs_inf = 1.0 / std::sqrt(1.0 + std::exp((V - 19.9) / -12.7));
+        const double xs_inf = divSqrtOnePlusExp(1.0, (V - 19.9) / -12.7);
         const double xs_alpha =
             4e-05 * ((std::fabs(V - 19.9) < 1e-6)
           ? 17.0 : (V - 19.9) / (1.0 - std::exp((V - 19.9) / -17.0)));
@@ -258,9 +259,9 @@ CARDIAC_HOST_DEVICE inline void CourtemancheComputeVariablesBatch
           ? 9.0 : (V - 19.9) / (std::exp((V - 19.9) / 9.0) - 1.0));
         const double xs_tau = 0.5 / (xs_alpha + xs_beta);
 
-        const double gKur = c_gKur_base * (1.0 + 10.0 / (1.0 + std::exp((V - 15.0) / -13.0)));
-        const double ua_inf = 1.0 / (1.0 + std::exp((V + 30.3) / -9.6));
-        const double ua_alpha = 0.65 / (std::exp((V + 10.0) / -8.5) + std::exp((V - 30.0) / -59.0));
+        const double gKur = c_gKur_base * (1.0 + divOnePlusExp(10.0, (V - 15.0) / -13.0));
+        const double ua_inf = divOnePlusExp(1.0, (V + 30.3) / -9.6);
+        const double ua_alpha = divExpSum(0.65, 1.0, (V + 10.0) / -8.5, 1.0, (V - 30.0) / -59.0);
         const double ua_beta = 0.65 / (2.5 + std::exp((V + 82.0) / 17.0));
         const double ua_tau = 1.0 / (ua_alpha + ua_beta) / c_KQ10;
         const double ui_inf = 1.0 / (1.0 + std::exp((V - 99.45) / 27.48));
@@ -281,7 +282,7 @@ CARDIAC_HOST_DEVICE inline void CourtemancheComputeVariablesBatch
             * (V + 37.78) / (1.0 + std::exp(0.311 * (V + 79.23)))
           : 0.0;
         const double j_beta = (V < -40.0)
-          ? 0.1212 * std::exp(-0.01052 * V) / (1.0 + std::exp(-0.1378 * (V + 40.14)))
+          ? divOnePlusExp(0.1212 * std::exp(-0.01052 * V), -0.1378 * (V + 40.14))
           : 0.3 * std::exp(-2.535e-07 * V) / (1.0 + std::exp(-0.1 * (V + 32.0)));
         const double j_inf = j_alpha / (j_alpha + j_beta);
         const double j_tau = 1.0 / (j_alpha + j_beta);
@@ -292,13 +293,13 @@ CARDIAC_HOST_DEVICE inline void CourtemancheComputeVariablesBatch
         const double m_tau = 1.0 / (m_alpha + m_beta);
 
         const double Ito = c_gto * s_oa * s_oa * s_oa * s_oi * (V - EK);
-        const double oa_alpha = 0.65 / (std::exp((V + 10.0) / -8.5) + std::exp((V - 30.0) / -59.0));
+        const double oa_alpha = divExpSum(0.65, 1.0, (V + 10.0) / -8.5, 1.0, (V - 30.0) / -59.0);
         const double oa_beta = 0.65 / (2.5 + std::exp((V + 82.0) / 17.0));
         const double oa_inf = 1.0 / (1.0 + std::exp((V + 20.47) / -17.54));
         const double oa_tau = 1.0 / (oa_alpha + oa_beta) / c_KQ10;
         const double oi_alpha = 1.0 / (18.53 + std::exp((V + 113.7) / 10.95));
         const double oi_beta = 1.0 / (35.56 + std::exp((V + 1.26) / -7.44));
-        const double oi_inf = 1.0 / (1.0 + std::exp((V + 43.1) / 5.3));
+        const double oi_inf = divOnePlusExp(1.0, (V + 43.1) / 5.3);
         const double oi_tau = 1.0 / (oi_alpha + oi_beta) / c_KQ10;
 
         const double CaRelKm = CaRel + c_Km_CSQN;
