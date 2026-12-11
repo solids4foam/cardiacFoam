@@ -60,6 +60,32 @@ enum TNNP_BATCH_SUPPORT_INDEX
 static_assert(NUM_TNNP_BATCH_SUPPORT == 21, "TNNP compact support layout drift");
 
 
+// 1/(1 + exp(x))^2 and num/(1 + exp(x)) without overflowing exp. Where the original
+// expression does not overflow (x up to 350 for the square, 700 for the quotient) it is
+// evaluated unchanged; beyond that it is written with exp(-x). Under a defibrillation
+// shock beta_K1 overflows below about -1.5 V, m_inf below -3.3 V, h_inf and j_inf above
+// +2.6 V, and beta_fCa and beta_d above Ca_i of 0.07 and 0.57 mM.
+CARDIAC_HOST_DEVICE inline double TNNPinvSqBOnePlusExp(const double x)
+{
+    if (x > 350.0)
+    {
+        const double e = std::exp(-x);
+        const double s = e/(1.0 + e);
+        return s*s;
+    }
+    return 1.00000/std::pow(1.00000 + std::exp(x), 2.00000);
+}
+
+CARDIAC_HOST_DEVICE inline double TNNPdivOneBPlusExp(const double num, const double x)
+{
+    if (x > 700.0)
+    {
+        const double e = std::exp(-x);
+        return num*(e/(1.0 + e));
+    }
+    return num/(1.00000 + std::exp(x));
+}
+
 CARDIAC_HOST_DEVICE inline void TNNPComputeVariablesBatch
 (
     const double t,
@@ -171,13 +197,13 @@ CARDIAC_HOST_DEVICE inline void TNNPComputeVariablesBatch
         const double s_Ca_SR = STATES_SoA[Ca_SR_BASE  + cellI];
         const double s_g     = STATES_SoA[g_BASE      + cellI];
 
-        const double a_m_inf    = 1.00000 / std::pow(1.00000 + std::exp((-56.8600 - s_V) / 9.03000), 2.00000);
+        const double a_m_inf    = TNNPinvSqBOnePlusExp((-56.8600 - s_V) / 9.03000);
         const double a_alpha_m  = 1.00000 / (1.00000 + std::exp((-60.0000 - s_V) / 5.00000));
         const double a_beta_m   = 0.100000 / (1.00000 + std::exp((s_V + 35.0000) / 5.00000))
                                 + 0.100000 / (1.00000 + std::exp((s_V - 50.0000) / 200.000));
         const double a_tau_m    = 1.00000 * a_alpha_m * a_beta_m;
 
-        const double a_h_inf    = 1.00000 / std::pow(1.00000 + std::exp((s_V + 71.5500) / 7.43000), 2.00000);
+        const double a_h_inf    = TNNPinvSqBOnePlusExp((s_V + 71.5500) / 7.43000);
         const double a_alpha_h  = (s_V < -40.0000
             ? 0.0570000 * std::exp(-(s_V + 80.0000) / 6.80000)
             : 0.00000);
@@ -186,7 +212,7 @@ CARDIAC_HOST_DEVICE inline void TNNPComputeVariablesBatch
             : 0.770000 / (0.130000 * (1.00000 + std::exp((s_V + 10.6600) / -11.1000))));
         const double a_tau_h    = 1.00000 / (a_alpha_h + a_beta_h);
 
-        const double a_j_inf    = 1.00000 / std::pow(1.00000 + std::exp((s_V + 71.5500) / 7.43000), 2.00000);
+        const double a_j_inf    = TNNPinvSqBOnePlusExp((s_V + 71.5500) / 7.43000);
         const double a_alpha_j  = (s_V < -40.0000
             ? (((-25428.0 * std::exp(0.244400 * s_V)
                  - 6.94800e-06 * std::exp(-0.0439100 * s_V))
@@ -212,8 +238,8 @@ CARDIAC_HOST_DEVICE inline void TNNPComputeVariablesBatch
                                 + 165.000 / (1.00000 + std::exp((25.0000 - s_V) / 10.0000));
 
         const double a_alpha_fCa = 1.00000 / (1.00000 + std::pow(s_Ca_i / 0.000325000, 8.00000));
-        const double a_beta_fCa  = 0.100000 / (1.00000 + std::exp((s_Ca_i - 0.000500000) / 0.000100000));
-        const double a_beta_d2   = 0.200000 / (1.00000 + std::exp((s_Ca_i - 0.000750000) / 0.000800000));
+        const double a_beta_fCa  = TNNPdivOneBPlusExp(0.100000, (s_Ca_i - 0.000500000) / 0.000100000);
+        const double a_beta_d2   = TNNPdivOneBPlusExp(0.200000, (s_Ca_i - 0.000750000) / 0.000800000);
         const double a_fCa_inf   = (a_alpha_fCa + a_beta_fCa + a_beta_d2 + 0.230000) / 1.46000;
         const double a_d_fCa     = (a_fCa_inf - s_fCa) / c_tau_fCa;
         const double rate_fCa    = (a_fCa_inf > s_fCa && s_V > -60.0000 ? 0.00000 : a_d_fCa);
@@ -276,9 +302,9 @@ CARDIAC_HOST_DEVICE inline void TNNPComputeVariablesBatch
 
         const double a_alpha_K1 = 0.100000
             / (1.00000 + std::exp(0.0600000 * ((s_V - a_E_K) - 200.000)));
-        const double a_beta_K1  = (3.00000 * std::exp(0.000200000 * ((s_V - a_E_K) + 100.000))
-                                  + 1.00000 * std::exp(0.100000 * ((s_V - a_E_K) - 10.0000)))
-                                / (1.00000 + std::exp(-0.500000 * (s_V - a_E_K)));
+        const double a_beta_K1  = TNNPdivOneBPlusExp((3.00000 * std::exp(0.000200000 * ((s_V - a_E_K) + 100.000))
+                                  + 1.00000 * std::exp(0.100000 * ((s_V - a_E_K) - 10.0000))),
+                                  -0.500000 * (s_V - a_E_K));
         const double a_xK1_inf  = a_alpha_K1 / (a_alpha_K1 + a_beta_K1);
         const double a_i_K1     = c_g_K1 * a_xK1_inf
                                 * std::pow(c_K_o / 5.40000, 0.5)

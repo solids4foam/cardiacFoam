@@ -179,6 +179,32 @@ static const char* TNNP_CONSTANTS_NAMES[NUM_CONSTANTS] = {
 };
 
 
+// 1/(1 + exp(x))^2 and num/(1 + exp(x)) without overflowing exp. Where the original
+// expression does not overflow (x up to 350 for the square, 700 for the quotient) it is
+// evaluated unchanged; beyond that it is written with exp(-x). Under a defibrillation
+// shock beta_K1 overflows below about -1.5 V, m_inf below -3.3 V, h_inf and j_inf above
+// +2.6 V, and beta_fCa and beta_d above Ca_i of 0.07 and 0.57 mM.
+inline double TNNPinvSqOnePlusExp(const double x)
+{
+    if (x > 350.0)
+    {
+        const double e = exp(-x);
+        const double s = e/(1.0 + e);
+        return s*s;
+    }
+    return 1.00000/pow(1.00000 + exp(x), 2.00000);
+}
+
+inline double TNNPdivOnePlusExp(const double num, const double x)
+{
+    if (x > 700.0)
+    {
+        const double e = exp(-x);
+        return num*(e/(1.0 + e));
+    }
+    return num/(1.00000 + exp(x));
+}
+
 inline Foam::scalar computeIstim
 (
     Foam::scalar t,
@@ -415,17 +441,17 @@ TNNPcomputeRates(double VOI, double* CONSTANTS, double* RATES, double* STATES, d
 {
 
 //INa
-ALGEBRAIC[m_inf] = 1.00000/pow(1.00000+exp((- 56.8600 - STATES[V])/9.03000), 2.00000);
+ALGEBRAIC[m_inf] = TNNPinvSqOnePlusExp((- 56.8600 - STATES[V])/9.03000);
 ALGEBRAIC[alpha_m] = 1.00000/(1.00000+exp((- 60.0000 - STATES[V])/5.00000));
 ALGEBRAIC[beta_m] = 0.100000/(1.00000+exp((STATES[V]+35.0000)/5.00000))+0.100000/(1.00000+exp((STATES[V] - 50.0000)/200.000));
 ALGEBRAIC[tau_m] =  1.00000*ALGEBRAIC[alpha_m]*ALGEBRAIC[beta_m];
 RATES[m] = (ALGEBRAIC[m_inf] - STATES[m])/ALGEBRAIC[tau_m];
-ALGEBRAIC[h_inf] = 1.00000/pow(1.00000+exp((STATES[V]+71.5500)/7.43000), 2.00000);
+ALGEBRAIC[h_inf] = TNNPinvSqOnePlusExp((STATES[V]+71.5500)/7.43000);
 ALGEBRAIC[alpha_h] = (STATES[V]<- 40.0000 ?  0.0570000*exp(- (STATES[V]+80.0000)/6.80000) : 0.00000);
 ALGEBRAIC[beta_h] = (STATES[V]<- 40.0000 ?  2.70000*exp( 0.0790000*STATES[V])+ 310000.*exp( 0.348500*STATES[V]) : 0.770000/( 0.130000*(1.00000+exp((STATES[V]+10.6600)/- 11.1000))));
 ALGEBRAIC[tau_h] = 1.00000/(ALGEBRAIC[alpha_h]+ALGEBRAIC[beta_h]);
 RATES[h] = (ALGEBRAIC[h_inf] - STATES[h])/ALGEBRAIC[tau_h];
-ALGEBRAIC[j_inf] = 1.00000/pow(1.00000+exp((STATES[V]+71.5500)/7.43000), 2.00000);
+ALGEBRAIC[j_inf] = TNNPinvSqOnePlusExp((STATES[V]+71.5500)/7.43000);
 ALGEBRAIC[alpha_j] = (STATES[V]<- 40.0000 ? (( ( - 25428.0*exp( 0.244400*STATES[V]) -  6.94800e-06*exp( - 0.0439100*STATES[V]))*(STATES[V]+37.7800))/1.00000)/(1.00000+exp( 0.311000*(STATES[V]+79.2300))) : 0.00000);
 ALGEBRAIC[beta_j] = (STATES[V]<- 40.0000 ? ( 0.0242400*exp( - 0.0105200*STATES[V]))/(1.00000+exp( - 0.137800*(STATES[V]+40.1400))) : ( 0.600000*exp( 0.0570000*STATES[V]))/(1.00000+exp( - 0.100000*(STATES[V]+32.0000))));
 ALGEBRAIC[tau_j] = 1.00000/(ALGEBRAIC[alpha_j]+ALGEBRAIC[beta_j]);
@@ -443,8 +469,8 @@ ALGEBRAIC[tau_f] =  1125.00*exp(- pow(STATES[V]+27.0000, 2.00000)/240.000)+80.00
 RATES[f] = (ALGEBRAIC[f_inf] - STATES[f])/ALGEBRAIC[tau_f];
 
 ALGEBRAIC[alpha_fCa] = 1.00000/(1.00000+pow(STATES[Ca_i]/0.000325000, 8.00000));
-ALGEBRAIC[beta_fCa] = 0.100000/(1.00000+exp((STATES[Ca_i] - 0.000500000)/0.000100000));
-ALGEBRAIC[beta_d] = 0.200000/(1.00000+exp((STATES[Ca_i] - 0.000750000)/0.000800000));
+ALGEBRAIC[beta_fCa] = TNNPdivOnePlusExp(0.100000, (STATES[Ca_i] - 0.000500000)/0.000100000);
+ALGEBRAIC[beta_d] = TNNPdivOnePlusExp(0.200000, (STATES[Ca_i] - 0.000750000)/0.000800000);
 ALGEBRAIC[fCa_inf] = (ALGEBRAIC[alpha_fCa]+ALGEBRAIC[beta_fCa]+ALGEBRAIC[beta_d]+0.230000)/1.46000;
 ALGEBRAIC[d_fCa] = (ALGEBRAIC[fCa_inf] - STATES[fCa])/CONSTANTS[tau_fCa];
 RATES[fCa] = (ALGEBRAIC[fCa_inf]>STATES[fCa]&&STATES[V]>- 60.0000 ? 0.00000 : ALGEBRAIC[d_fCa]);
@@ -501,7 +527,7 @@ RATES[Na_i] = ( - (ALGEBRAIC[i_Na]+ALGEBRAIC[i_b_Na]+ 3.00000*ALGEBRAIC[i_NaK]+ 
 
 ALGEBRAIC[E_K] =  (( CONSTANTS[R]*CONSTANTS[T])/CONSTANTS[F])*log(CONSTANTS[K_o]/STATES[K_i]);
 ALGEBRAIC[alpha_K1] = 0.100000/(1.00000+exp( 0.0600000*((STATES[V] - ALGEBRAIC[E_K]) - 200.000)));
-ALGEBRAIC[beta_K1] = ( 3.00000*exp( 0.000200000*((STATES[V] - ALGEBRAIC[E_K])+100.000))+ 1.00000*exp( 0.100000*((STATES[V] - ALGEBRAIC[E_K]) - 10.0000)))/(1.00000+exp( - 0.500000*(STATES[V] - ALGEBRAIC[E_K])));
+ALGEBRAIC[beta_K1] = TNNPdivOnePlusExp(( 3.00000*exp( 0.000200000*((STATES[V] - ALGEBRAIC[E_K])+100.000))+ 1.00000*exp( 0.100000*((STATES[V] - ALGEBRAIC[E_K]) - 10.0000))), - 0.500000*(STATES[V] - ALGEBRAIC[E_K]));
 ALGEBRAIC[xK1_inf] = ALGEBRAIC[alpha_K1]/(ALGEBRAIC[alpha_K1]+ALGEBRAIC[beta_K1]);
 ALGEBRAIC[i_K1] =  CONSTANTS[g_K1]*ALGEBRAIC[xK1_inf]* pow((CONSTANTS[K_o]/5.40000), 1.0 / 2)*(STATES[V] - ALGEBRAIC[E_K]);
 
@@ -581,15 +607,15 @@ ALGEBRAIC[xs_inf] = 1.00000/(1.00000+exp((- 5.00000 - STATES[V])/14.0000));
 ALGEBRAIC[alpha_xs] = 1100.00/ pow((1.00000+exp((- 10.0000 - STATES[V])/6.00000)), 1.0 / 2);
 ALGEBRAIC[beta_xs] = 1.00000/(1.00000+exp((STATES[V] - 60.0000)/20.0000));
 ALGEBRAIC[tau_xs] =  1.00000*ALGEBRAIC[alpha_xs]*ALGEBRAIC[beta_xs];
-ALGEBRAIC[m_inf] = 1.00000/pow(1.00000+exp((- 56.8600 - STATES[V])/9.03000), 2.00000);
+ALGEBRAIC[m_inf] = TNNPinvSqOnePlusExp((- 56.8600 - STATES[V])/9.03000);
 ALGEBRAIC[alpha_m] = 1.00000/(1.00000+exp((- 60.0000 - STATES[V])/5.00000));
 ALGEBRAIC[beta_m] = 0.100000/(1.00000+exp((STATES[V]+35.0000)/5.00000))+0.100000/(1.00000+exp((STATES[V] - 50.0000)/200.000));
 ALGEBRAIC[tau_m] =  1.00000*ALGEBRAIC[alpha_m]*ALGEBRAIC[beta_m];
-ALGEBRAIC[h_inf] = 1.00000/pow(1.00000+exp((STATES[V]+71.5500)/7.43000), 2.00000);
+ALGEBRAIC[h_inf] = TNNPinvSqOnePlusExp((STATES[V]+71.5500)/7.43000);
 ALGEBRAIC[alpha_h] = (STATES[V]<- 40.0000 ?  0.0570000*exp(- (STATES[V]+80.0000)/6.80000) : 0.00000);
 ALGEBRAIC[beta_h] = (STATES[V]<- 40.0000 ?  2.70000*exp( 0.0790000*STATES[V])+ 310000.*exp( 0.348500*STATES[V]) : 0.770000/( 0.130000*(1.00000+exp((STATES[V]+10.6600)/- 11.1000))));
 ALGEBRAIC[tau_h] = 1.00000/(ALGEBRAIC[alpha_h]+ALGEBRAIC[beta_h]);
-ALGEBRAIC[j_inf] = 1.00000/pow(1.00000+exp((STATES[V]+71.5500)/7.43000), 2.00000);
+ALGEBRAIC[j_inf] = TNNPinvSqOnePlusExp((STATES[V]+71.5500)/7.43000);
 ALGEBRAIC[alpha_j] = (STATES[V]<- 40.0000 ? (( ( - 25428.0*exp( 0.244400*STATES[V]) -  6.94800e-06*exp( - 0.0439100*STATES[V]))*(STATES[V]+37.7800))/1.00000)/(1.00000+exp( 0.311000*(STATES[V]+79.2300))) : 0.00000);
 ALGEBRAIC[beta_j] = (STATES[V]<- 40.0000 ? ( 0.0242400*exp( - 0.0105200*STATES[V]))/(1.00000+exp( - 0.137800*(STATES[V]+40.1400))) : ( 0.600000*exp( 0.0570000*STATES[V]))/(1.00000+exp( - 0.100000*(STATES[V]+32.0000))));
 ALGEBRAIC[tau_j] = 1.00000/(ALGEBRAIC[alpha_j]+ALGEBRAIC[beta_j]);
@@ -599,8 +625,8 @@ ALGEBRAIC[gama_fCa] = 1.40000/(1.00000+exp((STATES[V]+5.00000)/5.00000));
 ALGEBRAIC[gamma_d] = 1.00000/(1.00000+exp((50.0000 - STATES[V])/20.0000));
 ALGEBRAIC[tau_d] =  1.00000*ALGEBRAIC[alpha_d]*ALGEBRAIC[gama_fCa]+ALGEBRAIC[gamma_d];
 ALGEBRAIC[alpha_fCa] = 1.00000/(1.00000+pow(STATES[Ca_i]/0.000325000, 8.00000));
-ALGEBRAIC[beta_fCa] = 0.100000/(1.00000+exp((STATES[Ca_i] - 0.000500000)/0.000100000));
-ALGEBRAIC[beta_d] = 0.200000/(1.00000+exp((STATES[Ca_i] - 0.000750000)/0.000800000));
+ALGEBRAIC[beta_fCa] = TNNPdivOnePlusExp(0.100000, (STATES[Ca_i] - 0.000500000)/0.000100000);
+ALGEBRAIC[beta_d] = TNNPdivOnePlusExp(0.200000, (STATES[Ca_i] - 0.000750000)/0.000800000);
 ALGEBRAIC[fCa_inf] = (ALGEBRAIC[alpha_fCa]+ALGEBRAIC[beta_fCa]+ALGEBRAIC[beta_d]+0.230000)/1.46000;
 ALGEBRAIC[d_fCa] = (ALGEBRAIC[fCa_inf] - STATES[fCa])/CONSTANTS[tau_fCa];
 ALGEBRAIC[i_NaK] = (( (( CONSTANTS[P_NaK]*CONSTANTS[K_o])/(CONSTANTS[K_o]+CONSTANTS[K_mk]))*STATES[Na_i])/(STATES[Na_i]+CONSTANTS[K_mNa]))/(1.00000+ 0.124500*exp(( - 0.100000*STATES[V]*CONSTANTS[F])/( CONSTANTS[R]*CONSTANTS[T]))+ 0.0353000*exp(( - STATES[V]*CONSTANTS[F])/( CONSTANTS[R]*CONSTANTS[T])));
@@ -610,7 +636,7 @@ ALGEBRAIC[i_b_Na] =  CONSTANTS[g_bNa]*(STATES[V] - ALGEBRAIC[E_Na]);
 ALGEBRAIC[i_NaCa] = ( CONSTANTS[K_NaCa]*( exp(( CONSTANTS[gamma_NCX]*STATES[V]*CONSTANTS[F])/( CONSTANTS[R]*CONSTANTS[T]))*pow(STATES[Na_i], 3.00000)*CONSTANTS[Ca_o] -  exp(( (CONSTANTS[gamma_NCX] - 1.00000)*STATES[V]*CONSTANTS[F])/( CONSTANTS[R]*CONSTANTS[T]))*pow(CONSTANTS[Na_o], 3.00000)*STATES[Ca_i]*CONSTANTS[alpha_NCX]))/( (pow(CONSTANTS[Km_Nai], 3.00000)+pow(CONSTANTS[Na_o], 3.00000))*(CONSTANTS[Km_Ca]+CONSTANTS[Ca_o])*(1.00000+ CONSTANTS[K_sat]*exp(( (CONSTANTS[gamma_NCX] - 1.00000)*STATES[V]*CONSTANTS[F])/( CONSTANTS[R]*CONSTANTS[T]))));
 ALGEBRAIC[E_K] =  (( CONSTANTS[R]*CONSTANTS[T])/CONSTANTS[F])*log(CONSTANTS[K_o]/STATES[K_i]);
 ALGEBRAIC[alpha_K1] = 0.100000/(1.00000+exp( 0.0600000*((STATES[V] - ALGEBRAIC[E_K]) - 200.000)));
-ALGEBRAIC[beta_K1] = ( 3.00000*exp( 0.000200000*((STATES[V] - ALGEBRAIC[E_K])+100.000))+ 1.00000*exp( 0.100000*((STATES[V] - ALGEBRAIC[E_K]) - 10.0000)))/(1.00000+exp( - 0.500000*(STATES[V] - ALGEBRAIC[E_K])));
+ALGEBRAIC[beta_K1] = TNNPdivOnePlusExp(( 3.00000*exp( 0.000200000*((STATES[V] - ALGEBRAIC[E_K])+100.000))+ 1.00000*exp( 0.100000*((STATES[V] - ALGEBRAIC[E_K]) - 10.0000))), - 0.500000*(STATES[V] - ALGEBRAIC[E_K]));
 ALGEBRAIC[xK1_inf] = ALGEBRAIC[alpha_K1]/(ALGEBRAIC[alpha_K1]+ALGEBRAIC[beta_K1]);
 ALGEBRAIC[i_K1] =  CONSTANTS[g_K1]*ALGEBRAIC[xK1_inf]* pow((CONSTANTS[K_o]/5.40000), 1.0 / 2)*(STATES[V] - ALGEBRAIC[E_K]);
 ALGEBRAIC[i_to] =  CONSTANTS[g_to]*STATES[r]*STATES[s]*(STATES[V] - ALGEBRAIC[E_K]);

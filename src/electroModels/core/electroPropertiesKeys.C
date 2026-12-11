@@ -60,7 +60,7 @@ const wordList tissueKeys
     "eikonalAdvectionDiffusionApproach", "stimulusLocationMin",
     "stimulusLocationMax", "stimulusLocationMinList",
     "stimulusLocationMaxList", "useGraphPrePopulation",
-    "eikonalConormalStabilisation"
+    "eikonalConormalStabilisation", "electroporation"
 });
 
 // The top-level torso block: the region outside the heart
