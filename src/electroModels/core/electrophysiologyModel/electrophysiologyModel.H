@@ -23,9 +23,8 @@ Description
 
     This class bridges the electroModel selection machinery with the domain
     system builder.  It is registered in the electroModel run-time selection
-    table under \e "monodomainSolver", \e "bidomainSolver", and
-    \e "eikonalSolver", keeping the base electroModel fully agnostic to
-    domain-level concerns.
+    table as \e "electrophysiology", keeping the base electroModel fully
+    agnostic to domain-level concerns.
 
     Responsibilities:
       - delegate spatial assembly to electrophysicsSystemBuilder: the
@@ -37,10 +36,10 @@ Description
     optional verification model, and reads/writes the ionic restart state;
     this class owns none of them. The eikonal domain has no ionic model.
 
-    The concrete myocardium domain is selected by the myocardiumSolver of
-    electroProperties. Reaction-diffusion runs (monodomainSolver,
-    bidomainSolver) construct myocardiumDomain, while activation-time runs
-    (eikonalSolver) construct eikonalMyocardiumDomain.
+    The concrete myocardium domain is selected by the myocardiumModel of
+    myocardiumProperties. Reaction-diffusion runs (monodomain, bidomain)
+    construct myocardiumDomain, while activation-time runs (eikonal)
+    construct eikonalMyocardiumDomain.
 
 Author
     Simao Nieto de Castro, UCD.
@@ -78,18 +77,15 @@ class electrophysiologyModel
 public:
 
     //- Runtime type information
-    //  The class registers under myocardiumSolver dict keys via
-    //  addNamedToRunTimeSelectionTable, so the typeName here is for debug
-    //  messages only.
     OverrideTypeName("electrophysiologyModel");
 
     // Constructors
 
-        //- Construct for the myocardiumSolver solverType (selected by
-        //  electroModel::New), then build the full domain system
+        //- Construct as selected by electroModel::New, then build the full
+        //  domain system
         electrophysiologyModel
         (
-            const word& solverType,
+            const word& modelType,
             Time& runTime,
             const word& region = dynamicFvMesh::defaultRegion
         );

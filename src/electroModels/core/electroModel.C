@@ -84,7 +84,6 @@ Foam::electroModel::electroModel
             )
         )
     ),
-    solverType_(type),
     pimplePtr_(),
     advanceTimings_(),
     domainSystem_()
@@ -106,40 +105,31 @@ Foam::autoPtr<Foam::electroModel> Foam::electroModel::New
     const word& region
 )
 {
-    // Pre-read the myocardiumSolver of electroProperties alone
+    // Pre-read the electroModel of electroProperties alone
     const word modelType
     (
-        electroDictionaries::readMyocardiumSolver(runTime, region)
+        electroDictionaries::readElectroModel(runTime, region)
     );
 
-    // Single entry point: 'myocardiumSolver' is the canonical selector key.
-    // Direct electroModel subclasses (e.g. singleCellSolver) register directly
-    // in this table.  Myocardium spatial solvers (monodomainSolver,
-    // bidomainSolver, eikonalSolver) are all handled by electrophysiologyModel,
-    // which registers itself under those three names.
     auto* ctorPtr = dictionaryConstructorTable(modelType);
 
     if (ctorPtr)
     {
-        // Direct electroModel subclass or orchestration wrapper
-        // (e.g. singleCellSolver, electrophysiologyModel).
         return autoPtr<electroModel>(ctorPtr(modelType, runTime, region));
     }
 
-    // Type not found in either table -- give a clear error listing all valid
-    // type names so the user knows exactly what to fix in electroProperties.
     if (!dictionaryConstructorTablePtr_)
     {
         FatalErrorInFunction
             << "No electroModel implementations are registered in the "
-            << "runtime table while selecting myocardiumSolver '"
+            << "runtime table while selecting electroModel '"
             << modelType << "'."
             << exit(FatalError);
     }
 
     FatalErrorInLookup
     (
-        "myocardiumSolver",
+        "electroModel",
         modelType,
         *dictionaryConstructorTablePtr_
     ) << exit(FatalError);

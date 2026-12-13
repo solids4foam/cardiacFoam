@@ -22,21 +22,23 @@ Description
     The electro dictionaries of a case, read from the constant directory of
     the electro mesh: constant/ or constant/<region>/.
 
-        electroProperties            always: myocardiumSolver and the
+        electroProperties            always: electroModel and the
                                      declaration of the optional files
-        myocardiumProperties         always
-        ionicProperties              singleCellSolver, monodomainSolver,
-                                     bidomainSolver
+        myocardiumProperties         electroModel electrophysiology; its
+                                     first entry is myocardiumModel
+        ionicProperties              electroModel singleCell, and
+                                     myocardiumModel monodomain | bidomain
         conductionSystemProperties   conductionSystem yes
         torsoProperties              torsoCoupling bath | leadField
         ecgProperties                ecg yes
-        activeTensionProperties      activeTension yes (singleCellSolver),
-                                     in the constant directory of the case
+        activeTensionProperties      activeTension yes (singleCell), in the
+                                     constant directory of the case
 
-    electroProperties of a tissue solver holds myocardiumSolver,
-    torsoCoupling, conductionSystem and ecg; that of singleCellSolver holds
-    myocardiumSolver and activeTension. A declared file that does not exist
-    is fatal; a file that is not declared is not read.
+    electroProperties of electroModel electrophysiology holds electroModel,
+    torsoCoupling, conductionSystem and ecg; that of electroModel singleCell
+    holds electroModel, activeTension and the pacing protocol. A declared
+    file that does not exist is fatal; a file that is not declared is not
+    read.
 
     Domains and models are handed these dictionaries and open no file.
 
@@ -77,7 +79,11 @@ class electroDictionaries
         //- electroProperties
         IOdictionary root_;
 
-        word myocardiumSolver_;
+        //- electroModel of electroProperties
+        word electroModel_;
+
+        //- myocardiumModel of myocardiumProperties; empty for singleCell
+        word myocardiumModel_;
 
         torsoCoupling::type torsoCoupling_;
 
@@ -88,7 +94,8 @@ class electroDictionaries
         autoPtr<IOdictionary> ecgPtr_;
         autoPtr<IOdictionary> activeTensionPtr_;
 
-        //- ionicProperties with the entries of myocardiumProperties
+        //- ionicProperties with the entries of myocardiumProperties, or of
+        //  electroProperties for singleCell
         autoPtr<dictionary> cellModelPtr_;
 
 
@@ -146,8 +153,8 @@ public:
 
     // Selectors
 
-        //- The myocardiumSolver of electroProperties, read alone
-        static word readMyocardiumSolver
+        //- The electroModel of electroProperties, read alone
+        static word readElectroModel
         (
             const Time& runTime,
             const word& region = polyMesh::defaultRegion
@@ -168,18 +175,25 @@ public:
             return directory_/file;
         }
 
-        const word& myocardiumSolver() const
+        //- electroModel of electroProperties
+        const word& electroModelName() const
         {
-            return myocardiumSolver_;
+            return electroModel_;
         }
 
-        //- True for monodomainSolver, bidomainSolver and eikonalSolver
+        //- myocardiumModel of myocardiumProperties; empty for singleCell
+        const word& myocardiumModel() const
+        {
+            return myocardiumModel_;
+        }
+
+        //- True for electroModel electrophysiology
         bool tissue() const;
 
-        //- True for every myocardiumSolver but eikonalSolver
+        //- True unless myocardiumModel is eikonal
         bool integratesCellModel() const;
 
-        //- none for singleCellSolver
+        //- none for singleCell
         torsoCoupling::type torsoCoupling() const
         {
             return torsoCoupling_;
@@ -191,19 +205,16 @@ public:
             return root_;
         }
 
-        //- myocardiumProperties
-        const dictionary& myocardium() const
-        {
-            return myocardiumPtr_();
-        }
+        //- myocardiumProperties; fatal for singleCell
+        const dictionary& myocardium() const;
 
-        //- ionicProperties, or nullptr for eikonalSolver
+        //- ionicProperties, or nullptr for myocardiumModel eikonal
         const dictionary* ionicPtr() const
         {
             return ionicPtr_.get();
         }
 
-        //- ionicProperties; fatal for eikonalSolver
+        //- ionicProperties; fatal for myocardiumModel eikonal
         const dictionary& ionic() const;
 
         //- conductionSystemProperties, or nullptr with conductionSystem no
@@ -236,15 +247,15 @@ public:
         //- The entry of an ECG domain in ecgProperties
         const dictionary& ecgEntry(const word& ecgDomainName) const;
 
-        //- activeTensionProperties of singleCellSolver, or nullptr with
-        //  activeTension no and for a tissue solver
+        //- activeTensionProperties of singleCell, or nullptr with
+        //  activeTension no and for electrophysiology
         const dictionary* activeTensionPtr() const
         {
             return activeTensionPtr_.get();
         }
 
         //- The ionicHeterogeneity that weights templates: that of
-        //  ionicProperties, or of myocardiumProperties for eikonalSolver;
+        //  ionicProperties, or of myocardiumProperties for eikonal;
         //  nullptr when there is none
         const dictionary* heterogeneityDict() const;
 
@@ -253,7 +264,8 @@ public:
 
         //- The dictionary the cell model of the myocardium, its verifier and
         //  pre-pacing are built from: ionicProperties with the entries of
-        //  myocardiumProperties; fatal for eikonalSolver
+        //  myocardiumProperties, or of electroProperties for singleCell;
+        //  fatal for myocardiumModel eikonal
         const dictionary& cellModel() const;
 
         //- Write each file read as <file>.withDefaultValues

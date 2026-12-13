@@ -193,8 +193,8 @@ leadFieldConductor::leadFieldConductor
 )
 :
     baseMesh_(baseMesh),
-    solverType_(dictionaries.myocardiumSolver()),
-    bidomain_(solverType_ == "bidomainSolver"),
+    myocardiumModel_(dictionaries.myocardiumModel()),
+    bidomain_(myocardiumModel_ == "bidomain"),
     bathHeartPhiETrace_(heartPhiETrace::type::zeroGradient),
     sealedHeartBoundary_
     (
@@ -360,13 +360,13 @@ void leadFieldConductor::checkMyocardium
 
     const dictionary& myocardium = dictionaries.myocardium();
 
-    if (!bidomain_ && solverType_ != "monodomainSolver")
+    if (!bidomain_ && myocardiumModel_ != "monodomain")
     {
         FatalIOErrorInFunction(myocardium)
             << "ECG domain '" << ecgDomainName << "' needs a lead-field "
-            << "conductor, which is defined for bidomainSolver and "
-            << "monodomainSolver; myocardiumSolver is '" << solverType_
-            << "'. eikonalSolver is not supported."
+            << "conductor, which is defined for myocardiumModel bidomain "
+            << "and monodomain; myocardiumModel is '" << myocardiumModel_
+            << "'."
             << exit(FatalIOError);
     }
 
@@ -463,7 +463,7 @@ void leadFieldConductor::setHeartConductivities
     {
         FatalIOErrorInFunction(myocardiumDict)
             << "ECG domain '" << ecgDomainName << "' builds the lead fields "
-            << "of a monodomainSolver heart from Gi and Ge, with conductivity "
+            << "of a monodomain heart from Gi and Ge, with conductivity "
             << "= Gi (Gi+Ge)^-1 Ge: set "
             << intracellularSpec.dictionaryEntry << " and "
             << extracellularSpec.dictionaryEntry << " in "
@@ -519,7 +519,7 @@ void leadFieldConductor::setHeartConductivities
             FatalIOErrorInFunction(myocardiumDict)
                 << "In heart cell " << cellI << " (base cell "
                 << subsetPtr_->cellMap()[cellI] << ", centre "
-                << heartM.C()[cellI] << ") the monodomainSolver conductivity "
+                << heartM.C()[cellI] << ") the monodomain conductivity "
                 << Gm[cellI] << " differs from Gi (Gi+Ge)^-1 Ge = " << GiGe
                 << " for ECG domain '" << ecgDomainName << "' (Gi "
                 << Gi[cellI] << ", Ge " << Ge[cellI] << "): |difference| "
@@ -629,7 +629,7 @@ dictionary leadFieldConductor::signature() const
     reduce(sumTorso, sumOp<scalar>());
     sig.add("sumTorsoConductivity", sumTorso);
 
-    sig.add("myocardiumSolver", solverType_);
+    sig.add("myocardiumModel", myocardiumModel_);
     if (bidomain_)
     {
         sig.add

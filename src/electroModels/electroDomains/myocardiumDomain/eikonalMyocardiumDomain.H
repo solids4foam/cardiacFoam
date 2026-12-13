@@ -80,8 +80,8 @@ class eikonalMyocardiumDomain
 
 public:
 
-    //- The myocardiumSolver name that selects this domain
-    static const word solverName;
+    //- The myocardiumModel that selects this domain
+    static const word modelName;
 
     using myocardiumDomainInterface::advance;
 

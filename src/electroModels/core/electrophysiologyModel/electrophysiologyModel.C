@@ -30,29 +30,12 @@ namespace Foam
 defineTypeNameWithName(electrophysiologyModel, "electrophysiologyModel");
 defineDebugSwitch(electrophysiologyModel, 0);
 
-//  Registered under each myocardiumSolver value of electroProperties
 addNamedToRunTimeSelectionTable
 (
     electroModel,
     electrophysiologyModel,
     dictionary,
-    monodomainSolver
-);
-
-addNamedToRunTimeSelectionTable
-(
-    electroModel,
-    electrophysiologyModel,
-    dictionary,
-    bidomainSolver
-);
-
-addNamedToRunTimeSelectionTable
-(
-    electroModel,
-    electrophysiologyModel,
-    dictionary,
-    eikonalSolver
+    electrophysiology
 );
 
 } // End namespace Foam
@@ -64,15 +47,15 @@ addNamedToRunTimeSelectionTable
 
 Foam::electrophysiologyModel::electrophysiologyModel
 (
-    const word& solverType,
+    const word& modelType,
     Time& runTime,
     const word& region
 )
 :
-    electroModel(solverType, runTime, region)
+    electroModel(modelType, runTime, region)
 {
     // Assemble myocardiumDomain (FVM kernel + ionic model + optional
-    // verification) or eikonalMyocardiumDomain for the solver type
+    // verification) or eikonalMyocardiumDomain, by myocardiumModel
     electrophysicsSystemBuilder::configureMyocardiumDomain
     (
         domainSystem_,

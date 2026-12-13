@@ -25,10 +25,10 @@ Description
 
     - Coupling: torsoCoupling must be leadField.
     - Heart: the myocardium cellZone sub-mesh (createMyocardiumMeshSubset).
-    - Myocardium: bidomainSolver or monodomainSolver; eikonalSolver is not
+    - Myocardium: bidomain or monodomain; eikonal is not
       supported.
-    - Gi, Ge: bidomainSolver: those of the running myocardium, or read from
-      myocardiumProperties when built from the case alone; monodomainSolver
+    - Gi, Ge: bidomain: those of the running myocardium, or read from
+      myocardiumProperties when built from the case alone; monodomain
       reads them from myocardiumProperties, beside conductivity, which must
       equal Gi (Gi+Ge)^-1 Ge in every cell.
     - Torso: torsoProperties (passiveConductor::torsoSettings).
@@ -38,7 +38,7 @@ Description
     - Electrodes: those of the ECG domain (readEcgElectrodes); each lies in
       a torso cell of the mesh (ecgElectrodeCells); an electrode outside the
       mesh or in a myocardium cell is fatal.
-    - bidomainSolver: bathHeartPhiETrace must be zeroGradient, the heart
+    - bidomain: bathHeartPhiETrace must be zeroGradient, the heart
       phiE companion the conductor assembles.
 
     Built from the case alone, the heart sub-mesh and the sealing Vm are
@@ -73,13 +73,13 @@ class leadFieldConductor
 {
     const fvMesh& baseMesh_;
 
-    // The myocardiumSolver of electroProperties.
-    const word solverType_;
+    // The myocardiumModel of myocardiumProperties.
+    const word myocardiumModel_;
 
-    // The myocardium is a bidomainSolver (else a monodomainSolver).
+    // The myocardium is bidomain (else monodomain).
     const bool bidomain_;
 
-    // bidomainSolver heart phiE trace at the heart-torso wall.
+    // Bidomain heart phiE trace at the heart-torso wall.
     heartPhiETrace::type bathHeartPhiETrace_;
 
     Switch sealedHeartBoundary_;

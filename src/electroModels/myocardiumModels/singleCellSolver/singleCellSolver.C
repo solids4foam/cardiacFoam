@@ -33,24 +33,27 @@ namespace electroModels
 
 // * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
 
-// OverrideTypeName("singleCellSolver") in the header sets typeName_() = "singleCellSolver".
-// defineTypeNameWithName registers the static member with that string; the plain
-// defineTypeNameAndDebug(singleCellSolver, 0) would use #singleCellSolver and overwrite it.
 defineTypeNameWithName(singleCellSolver, "singleCellSolver");
 defineDebugSwitch(singleCellSolver, 0);
-addToRunTimeSelectionTable(electroModel, singleCellSolver, dictionary);
+addNamedToRunTimeSelectionTable
+(
+    electroModel,
+    singleCellSolver,
+    dictionary,
+    singleCell
+);
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
 singleCellSolver::singleCellSolver
 (
-    const word& solverType,
+    const word& modelType,
     Time& runTime,
     const word& region
 )
 :
-    electroModel(solverType, runTime, region),
+    electroModel(modelType, runTime, region),
     ionicModelPtr_
     (
         ionicModel::New
@@ -119,7 +122,7 @@ singleCellSolver::singleCellSolver
       + "_"
       + ionicModelPtr_->tissueName()
       + "_"
-      + stimulusIO::protocolSuffix(dictionaries().myocardium());
+      + stimulusIO::protocolSuffix(dictionaries().root());
 
     if (!outputSuffix.empty())
     {
@@ -294,7 +297,7 @@ bool singleCellSolver::evolve()
     (
         ionicModelIO::shouldWriteStep
         (
-            t0, t1, dictionaries().myocardium(), false
+            t0, t1, dictionaries().root(), false
         )
     )
     {

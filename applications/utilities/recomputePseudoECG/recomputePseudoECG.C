@@ -171,12 +171,12 @@ int main(int argc, char *argv[])
 
     // electroProperties and the files it declares
     const electroDictionaries dictionaries(runTime);
-    const word myocardiumSolverType(dictionaries.myocardiumSolver());
+    const bool bidomain = dictionaries.myocardiumModel() == "bidomain";
     const dictionary& myocardium = dictionaries.myocardium();
 
     const word canonicalSigmaFieldName
     (
-        myocardiumSolverType == "bidomainSolver"
+        bidomain
       ? word("ConductivityIntracellular")
       : word("Conductivity")
     );
@@ -223,7 +223,6 @@ int main(int argc, char *argv[])
     runTime.setTime(timeDirs[0], 0);
     mesh.readUpdate();
 
-    const bool bidomain = myocardiumSolverType == "bidomainSolver";
     tmp<volTensorField> conductivityTmp = readConductivityField
     (
         mesh,

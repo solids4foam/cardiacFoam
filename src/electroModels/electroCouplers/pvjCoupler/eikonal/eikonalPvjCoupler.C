@@ -68,7 +68,7 @@ eikonalPvjCoupler::eikonalPvjCoupler
     {
         FatalIOErrorInFunction(dict)
             << "eikonalPvjCoupler seeds activation times and needs "
-            << "myocardiumSolver eikonalSolver. For a monodomain or bidomain "
+            << "myocardiumModel eikonal. For a monodomain or bidomain "
             << "myocardium use eikonalMonodomainPvjCoupler or "
             << "reactionDiffusionPvjCoupler."
             << exit(FatalIOError);

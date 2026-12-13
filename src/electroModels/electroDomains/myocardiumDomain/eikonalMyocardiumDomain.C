@@ -38,7 +38,7 @@ License
 namespace Foam
 {
 
-const word eikonalMyocardiumDomain::solverName("eikonalSolver");
+const word eikonalMyocardiumDomain::modelName("eikonal");
 
 namespace
 {

@@ -342,7 +342,7 @@ void eikonalECG::calculateTransmuralWeights(const ecgDomain& domain)
         FatalErrorInFunction
             << "Heterogeneous templates used, but there is no "
             << "ionicHeterogeneity block: it is read from ionicProperties, "
-            << "or from myocardiumProperties for eikonalSolver."
+            << "or from myocardiumProperties for myocardiumModel eikonal."
             << exit(FatalError);
     }
 
@@ -429,7 +429,8 @@ void eikonalECG::generatePersonalizedTemplates(const ecgDomain& domain)
         FatalErrorInFunction
             << "eikonalECG personalizedTemplates requires an "
             << "ionicHeterogeneity block in ionicProperties, or in "
-            << "myocardiumProperties for eikonalSolver, but none was found."
+            << "myocardiumProperties for myocardiumModel eikonal, but none "
+            << "was found."
             << exit(FatalError);
     }
 
@@ -480,7 +481,7 @@ void eikonalECG::checkMyocardium
             << "ECG domain '" << domainName
             << "' selects ecgSolver eikonalECG, but the myocardium is not "
             << "an activation-time tissue. eikonalECG requires "
-            << "myocardiumSolver eikonalSolver because it reconstructs Vm "
+            << "myocardiumModel eikonal because it reconstructs Vm "
             << "from the activation-time field."
             << exit(FatalError);
     }

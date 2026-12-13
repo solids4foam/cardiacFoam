@@ -110,10 +110,10 @@ public:
 
     // Constructors
 
-        //- Construct for the myocardiumSolver solverType (singleCellSolver)
+        //- Construct as selected by electroModel::New
         singleCellSolver
         (
-            const word& solverType,
+            const word& modelType,
             Time& runTime,
             const word& region = dynamicFvMesh::defaultRegion
         );

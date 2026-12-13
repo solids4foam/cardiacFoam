@@ -24,7 +24,7 @@ Author
 \*---------------------------------------------------------------------------*/
 
 {
-    const word& myoSolver = this->myocardiumSolverType();
+    const word& myoSolver = this->dictionaries().myocardiumModel();
     {
         const electroDictionaries& dicts = this->dictionaries();
         const dictionary& myocardium = dicts.myocardium();

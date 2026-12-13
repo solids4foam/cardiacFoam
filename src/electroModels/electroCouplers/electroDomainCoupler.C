@@ -34,19 +34,7 @@ autoPtr<electroDomainCoupler> electroDomainCoupler::New
     const dictionary&         dict
 )
 {
-    const word modelType
-    (
-        dict.lookupOrDefault<word>("electroDomainCoupler", word::null)
-    );
-
-    if (modelType.empty())
-    {
-        FatalErrorInFunction
-            << "No electro-domain coupling model specified in the coupling "
-            << "sub-dictionary of '" << dict.parent().dictName() << "'." << nl
-            << "Expected key electroDomainCoupler."
-            << exit(FatalError);
-    }
+    const word modelType(dict.get<word>("type"));
 
     Info<< "Selecting electroDomainCoupler " << modelType << nl;
 
@@ -55,7 +43,7 @@ autoPtr<electroDomainCoupler> electroDomainCoupler::New
     if (!ctorPtr)
     {
         FatalErrorInFunction
-            << "Unknown electroDomainCoupler type " << modelType << nl
+            << "Unknown coupling type " << modelType << nl
             << "Valid types:" << nl
             << dictionaryConstructorTablePtr_->sortedToc()
             << exit(FatalError);

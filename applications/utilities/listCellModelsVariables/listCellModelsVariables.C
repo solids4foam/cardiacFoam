@@ -52,7 +52,7 @@ void writeHeader
 {
     os  << "\n========== listCellModelsVariables ==========\n\n"
         << "Selected physicsModel: " << physicsType << nl
-        << "Selected myocardiumSolver: " << dictionaries.myocardiumSolver()
+        << "Selected electroModel: " << dictionaries.electroModelName()
         << nl
         << "Selected ionicModel: "
         << word(modelDict.lookup("ionicModel")) << nl;

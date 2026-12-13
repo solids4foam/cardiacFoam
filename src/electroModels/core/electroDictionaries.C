@@ -19,6 +19,7 @@ License
 
 #include "electroDictionaries.H"
 #include "Switch.H"
+#include "dictionaryKeyCheck.H"
 
 // * * * * * * * * * * * * * * Static Data Members  * * * * * * * * * * * * * //
 
@@ -105,8 +106,8 @@ const Foam::dictionary& Foam::electroDictionaries::required
     {
         FatalIOErrorInFunction(root_)
             << path(file).c_str() << " is not read: electroProperties "
-            << "does not declare it, or myocardiumSolver "
-            << myocardiumSolver_ << " has none." << exit(FatalIOError);
+            << "does not declare it, or the selected model has none."
+            << exit(FatalIOError);
     }
 
     return ptr();
@@ -130,7 +131,8 @@ Foam::electroDictionaries::electroDictionaries
       : fileName("constant")/region
     ),
     root_(io(rootFile)),
-    myocardiumSolver_(root_.get<word>("myocardiumSolver")),
+    electroModel_(root_.get<word>("electroModel")),
+    myocardiumModel_(),
     torsoCoupling_(torsoCoupling::type::none),
     myocardiumPtr_(),
     ionicPtr_(),
@@ -140,6 +142,14 @@ Foam::electroDictionaries::electroDictionaries
     activeTensionPtr_(),
     cellModelPtr_()
 {
+    dictionaryKeyCheck::checkValue
+    (
+        root_,
+        "electroModel",
+        electroModel_,
+        wordList({"electrophysiology", "singleCell"})
+    );
+
     bool conductionSystem = false;
     bool ecg = false;
     bool activeTension = false;
@@ -149,13 +159,23 @@ Foam::electroDictionaries::electroDictionaries
         torsoCoupling_ = torsoCoupling::read(root_);
         conductionSystem = root_.get<Switch>("conductionSystem");
         ecg = root_.get<Switch>("ecg");
+
+        myocardiumPtr_ = read(myocardiumFile, true);
+        myocardiumModel_ = myocardiumPtr_().get<word>("myocardiumModel");
+
+        dictionaryKeyCheck::checkValue
+        (
+            myocardiumPtr_(),
+            "myocardiumModel",
+            myocardiumModel_,
+            wordList({"monodomain", "bidomain", "eikonal"})
+        );
     }
     else
     {
         activeTension = root_.get<Switch>("activeTension");
     }
 
-    myocardiumPtr_ = read(myocardiumFile, true);
     ionicPtr_ = read(ionicFile, integratesCellModel());
     conductionSystemPtr_ = read(conductionSystemFile, conductionSystem);
     torsoPtr_ = read(torsoFile, torsoCoupling_ != torsoCoupling::type::none);
@@ -166,7 +186,10 @@ Foam::electroDictionaries::electroDictionaries
     {
         // An entry of both files keeps its ionicProperties value
         cellModelPtr_.reset(new dictionary(ionicPtr_()));
-        for (const entry& e : myocardiumPtr_())
+
+        const dictionary& owner = tissue() ? myocardiumPtr_() : root_;
+
+        for (const entry& e : owner)
         {
             cellModelPtr_->add(e);
         }
@@ -176,7 +199,7 @@ Foam::electroDictionaries::electroDictionaries
 
 // * * * * * * * * * * * * * * * * Selectors * * * * * * * * * * * * * * * * //
 
-Foam::word Foam::electroDictionaries::readMyocardiumSolver
+Foam::word Foam::electroDictionaries::readElectroModel
 (
     const Time& runTime,
     const word& region
@@ -196,7 +219,7 @@ Foam::word Foam::electroDictionaries::readMyocardiumSolver
         )
     );
 
-    return root.get<word>("myocardiumSolver");
+    return root.get<word>("electroModel");
 }
 
 
@@ -204,13 +227,19 @@ Foam::word Foam::electroDictionaries::readMyocardiumSolver
 
 bool Foam::electroDictionaries::tissue() const
 {
-    return myocardiumSolver_ != "singleCellSolver";
+    return electroModel_ == "electrophysiology";
 }
 
 
 bool Foam::electroDictionaries::integratesCellModel() const
 {
-    return myocardiumSolver_ != "eikonalSolver";
+    return myocardiumModel_ != "eikonal";
+}
+
+
+const Foam::dictionary& Foam::electroDictionaries::myocardium() const
+{
+    return required(myocardiumPtr_, myocardiumFile);
 }
 
 

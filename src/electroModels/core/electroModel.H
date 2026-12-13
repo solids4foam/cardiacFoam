@@ -63,10 +63,6 @@ private:
   //- Mesh
   autoPtr<dynamicFvMesh> meshPtr_;
 
-  //- The myocardiumSolver of electroProperties: read once by New, the
-  //  single source of the solver type
-  const word solverType_;
-
   //- Pimple control for monitoring the convergence of the outer loop
   mutable autoPtr<pimpleControl> pimplePtr_;
 
@@ -100,18 +96,15 @@ public:
   //- Runtime type information
   TypeName("electroModel");
 
-  //- The myocardiumSolver selected in electroProperties
-  const word &myocardiumSolverType() const { return solverType_; }
-
   //- The electro dictionaries of the region
   const electroDictionaries &dictionaries() const { return dictionaries_; }
 
   // Declare run-time constructor selection table
 
   declareRunTimeSelectionTable(autoPtr, electroModel, dictionary,
-                               (const word &solverType, Time &runTime,
+                               (const word &modelType, Time &runTime,
                                 const word &region),
-                               (solverType, runTime, region));
+                               (modelType, runTime, region));
 
   // Constructors
 

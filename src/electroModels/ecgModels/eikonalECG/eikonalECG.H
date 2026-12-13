@@ -154,7 +154,7 @@ public:
         return true;
     }
 
-    //- Requires an activation-time myocardium (eikonalSolver), whose Vm it
+    //- Requires an activation-time myocardium (myocardiumModel eikonal), whose Vm it
     //  reconstructs from the activation time
     virtual void checkMyocardium
     (

@@ -55,7 +55,7 @@ tensor rotationAboutDiagonal(const scalar angle)
 }
 
 
-//- The coupling of the conduction network whose electroDomainCoupler is
+//- The coupling of the conduction network whose type is
 //  eikonalPvjCoupler, or nullptr when there is none
 const dictionary* seedingCoupler(const dictionary& conductionSystem)
 {
@@ -68,7 +68,7 @@ const dictionary* seedingCoupler(const dictionary& conductionSystem)
         if
         (
             couplingPtr
-         && couplingPtr->lookupOrDefault<word>("electroDomainCoupler", word::null)
+         && couplingPtr->lookupOrDefault<word>("type", word::null)
          == eikonalPvjCoupler::typeName
         )
         {

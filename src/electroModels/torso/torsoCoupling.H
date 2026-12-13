@@ -27,10 +27,10 @@ Description
 
     - none: no torso; the heart wall is the outer boundary.
     - bath: the extracellularPotentialDomain solves phiE on the heart and the
-      torso every step, coupled both ways; bidomainSolver only.
+      torso every step, coupled both ways; myocardiumModel bidomain only.
     - leadField: torsoECG uses the lead fields that buildLeadFields
-      precomputes for the torso; one-way; monodomainSolver or
-      bidomainSolver.
+      precomputes for the torso; one-way; myocardiumModel monodomain
+      or bidomain.
 
 SourceFiles
     torsoCoupling.C

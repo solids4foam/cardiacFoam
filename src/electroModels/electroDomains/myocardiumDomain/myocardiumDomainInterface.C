@@ -466,7 +466,7 @@ autoPtr<ionicModel> newCompositeIonicModel
 autoPtr<myocardiumDomainInterface> myocardiumDomainInterface::New
 (
     const fvMesh& mesh,
-    const word& solverType,
+    const word& model,
     const dictionary& myocardium,
     const dictionary* cellModelPtr,
     const dictionary& conductionSystem,
@@ -474,7 +474,7 @@ autoPtr<myocardiumDomainInterface> myocardiumDomainInterface::New
     const bool externalPhiE
 )
 {
-    if (solverType == eikonalMyocardiumDomain::solverName)
+    if (model == eikonalMyocardiumDomain::modelName)
     {
         return autoPtr<myocardiumDomainInterface>
         (
@@ -531,7 +531,7 @@ autoPtr<myocardiumDomainInterface> myocardiumDomainInterface::New
         myocardiumDomain::New
         (
             mesh,
-            solverType,
+            model + "Solver",
             myocardium,
             std::move(ionicModelPtr),
             std::move(verificationModelPtr),

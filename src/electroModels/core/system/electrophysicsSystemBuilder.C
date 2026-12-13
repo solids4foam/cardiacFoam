@@ -50,7 +50,7 @@ void configureMyocardiumDomain
         myocardiumDomainInterface::New
         (
             mesh,
-            dictionaries.myocardiumSolver(),
+            dictionaries.myocardiumModel(),
             dictionaries.myocardium(),
             dictionaries.ionicPtr() ? &dictionaries.cellModel() : nullptr,
             conductionSystemPtr ? *conductionSystemPtr : dictionary::null,
@@ -107,9 +107,9 @@ void configureBathPotentialDomain
     {
         FatalIOErrorInFunction(dictionaries.root())
             << "torsoCoupling bath solves phiE of the heart and the torso "
-            << "together, which needs myocardiumSolver bidomainSolver; this "
+            << "together, which needs myocardiumModel bidomain; this "
             << "myocardium has no extracellular potential. Use torsoCoupling "
-            << "leadField for a one-way torso ECG of a monodomainSolver heart."
+            << "leadField for a one-way torso ECG of a monodomain heart."
             << exit(FatalIOError);
     }
 

@@ -54,12 +54,14 @@ public:
 
     using electroDomainInterface::advance;
 
-    //- The domain of solverType; cellModelPtr is required unless eikonal
+    //- The domain of myocardiumModel model: eikonalMyocardiumDomain, or a
+    //  myocardiumDomain with the kernel <model>Solver; cellModelPtr is
+    //  required unless eikonal
     //  and externalPhiE means the bath solves phiE (torsoCoupling bath)
     static autoPtr<myocardiumDomainInterface> New
     (
         const fvMesh& mesh,
-        const word& solverType,
+        const word& model,
         const dictionary& myocardium,
         const dictionary* cellModelPtr,
         const dictionary& conductionSystem,
