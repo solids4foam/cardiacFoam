@@ -8,12 +8,7 @@ for d in [0-9]*; do
     [ -d "$d" ] && [ "$d" != "0" ] && rm -rf "$d"
 done
 
-# Remove the electro dictionary links of a previous run
-for f in electroProperties myocardiumProperties ionicProperties \
-         conductionSystemProperties torsoProperties ecgProperties \
-         activeTensionProperties
-do
-    [ -L "constant/$f" ] && rm "constant/$f"
-done
+# Point the electro dictionary links back to the defaults
+ln -nsf ionicProperties.default constant/ionicProperties
 
 rm -rf postProcessing

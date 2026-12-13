@@ -260,14 +260,6 @@ fi
 rm -rf local
 mkdir local
 
-# Remove every electro dictionary link of a previous run, never a regular file
-for f in electroProperties myocardiumProperties ionicProperties \
-         conductionSystemProperties torsoProperties ecgProperties \
-         activeTensionProperties
-do
-    [ -L "constant/$f" ] && rm "constant/$f"
-done
-
 echo "N $N;" > local/mesh
 
 # The exact solution of the verifier, and its geometry and torso
@@ -321,10 +313,9 @@ esac
 # -myocardium, with the heart conductivity set of -conductivity (Gi and Ge,
 # and for the monodomain heart its conductivity); the torso of -problem.
 # constant/ecgProperties is the same for every option
-ln -s "electroProperties.$myocardium" constant/electroProperties
-ln -s "myocardiumProperties.$myocardium.$conductivity" constant/myocardiumProperties
-ln -s "ionicProperties.$myocardium" constant/ionicProperties
-ln -s "torsoProperties.$torso" constant/torsoProperties
+ln -nsf "myocardiumProperties.$myocardium.$conductivity" constant/myocardiumProperties
+ln -nsf "ionicProperties.$myocardium" constant/ionicProperties
+ln -nsf "torsoProperties.$torso" constant/torsoProperties
 
 echo "default         Gauss linear $snGrad;" > local/laplacian
 echo "default         $snGrad;" > local/snGrad

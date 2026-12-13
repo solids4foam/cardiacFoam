@@ -17,6 +17,8 @@ FoamFile
 
 // Variant -myocardium monodomain -conductivity anisotropic (default)
 
+myocardiumModel     monodomain;
+
 sealedHeartBoundary true;
 cellZone            myocardium;
 

@@ -16,6 +16,8 @@ FoamFile
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 // Variant equal (default)
 
+myocardiumModel     bidomain;
+
 sealedHeartBoundary false;
 conductivitySource uniform;
 conductivityIntracellular [-1 -3 3 0 0 2 0] (0.16999999997580645 0 0 0.022433677922419355 0 0.022433677922419355);

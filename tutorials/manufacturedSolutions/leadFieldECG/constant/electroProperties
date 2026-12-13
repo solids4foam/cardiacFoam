@@ -15,12 +15,11 @@ FoamFile
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
-// Variant -myocardium monodomain (default)
+// Myocardium on the cellZone myocardium of the heart+torso mesh; the torso is
+// the conductor of the lead-field ECG. -myocardium selects the model through
+// myocardiumProperties.
 
-// Monodomain myocardium on the cellZone myocardium of the heart+torso mesh;
-// the torso is the conductor of the lead-field ECG.
-
-myocardiumSolver    monodomainSolver;
+electroModel        electrophysiology;
 torsoCoupling       leadField;  // constant/torsoProperties
 conductionSystem    no;
 ecg                 yes;        // constant/ecgProperties

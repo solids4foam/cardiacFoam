@@ -15,7 +15,7 @@ FoamFile
     object          electroProperties;
 }
 
-myocardiumSolver    bidomainSolver;
+electroModel        electrophysiology;
 torsoCoupling       bath;
 conductionSystem    no;
 ecg                 no;

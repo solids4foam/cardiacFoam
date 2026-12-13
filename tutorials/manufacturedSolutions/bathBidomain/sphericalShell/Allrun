@@ -192,15 +192,9 @@ N               $N;
 outerClosure    $outer;
 parameterSet    $parameterSet;
 EOF2
-# Electro dictionaries: remove the links of a previous run, then link the
+# Electro dictionaries: link the
 # torso of the outer closure
-for f in electroProperties myocardiumProperties ionicProperties \
-         conductionSystemProperties torsoProperties ecgProperties \
-         activeTensionProperties
-do
-    [ -L "constant/$f" ] && rm "constant/$f"
-done
-ln -s "torsoProperties.$outer" constant/torsoProperties
+ln -nsf "torsoProperties.$outer" constant/torsoProperties
 echo "interfaceConductivityInterpolation $interface;" > local/interface
 if [ "$outer" = grounded ]
 then

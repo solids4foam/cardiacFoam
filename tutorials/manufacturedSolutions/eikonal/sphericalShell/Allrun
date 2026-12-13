@@ -255,18 +255,11 @@ then
     echo "c0 [ 0 0 -0.5 0 0 0 0 ] $c0;" > local/c0
 fi
 
-# Electro dictionaries: remove the links of a previous run, then link the
+# Electro dictionaries: link the
 # root of this run and, with -ecg, the ECG domain
-for f in electroProperties myocardiumProperties ionicProperties \
-         conductionSystemProperties torsoProperties ecgProperties \
-         activeTensionProperties
-do
-    [ -L "constant/$f" ] && rm "constant/$f"
-done
 if $ecg
 then
-    ln -s electroProperties.eikonalECG constant/electroProperties
-    ln -s ecgProperties.eikonalECG constant/ecgProperties
+    ln -nsf electroProperties.eikonalECG constant/electroProperties
     # The sine template and sampling of the cube case, with the higher
     # quadrature orders its shorter wavelength in space needs
     if [ "$template" = sine ]
@@ -283,7 +276,7 @@ checkQuadratureOrders    (48 96 128);
 EOF
     fi
 else
-    ln -s electroProperties.noECG constant/electroProperties
+    ln -nsf electroProperties.noECG constant/electroProperties
 fi
 
 # The stock control overrides the gradient entries of system/fvSchemes

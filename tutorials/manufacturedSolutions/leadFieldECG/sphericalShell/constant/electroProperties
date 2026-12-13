@@ -22,7 +22,7 @@ FoamFile
 // solution (setManufacturedFields). One time step: the lead-field checks
 // apply the exact Vm and sources of that solution.
 
-myocardiumSolver    bidomainSolver;
+electroModel        electrophysiology;
 torsoCoupling       leadField;  // constant/torsoProperties
 conductionSystem    no;
 ecg                 yes;        // constant/ecgProperties

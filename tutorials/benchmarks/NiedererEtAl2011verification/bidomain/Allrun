@@ -131,15 +131,8 @@ writeInterval   $endTime;
 EOF
 fi
 
-# Remove the electro dictionary links of a previous run, then link the
-# conductivity set
-for f in electroProperties myocardiumProperties ionicProperties \
-         conductionSystemProperties torsoProperties ecgProperties \
-         activeTensionProperties
-do
-    [ -L "constant/$f" ] && rm "constant/$f"
-done
-ln -s "myocardiumProperties.$conductivity" constant/myocardiumProperties
+# Link the conductivity set
+ln -nsf "myocardiumProperties.$conductivity" constant/myocardiumProperties
 
 runApplication blockMesh
 

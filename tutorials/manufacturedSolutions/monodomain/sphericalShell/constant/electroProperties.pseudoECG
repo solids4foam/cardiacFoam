@@ -16,9 +16,9 @@ FoamFile
 }
 
 // Variant pseudoECG: Allrun -ecg, with the pseudo-ECG of
-// ecgProperties.pseudoECG
+// ecgProperties
 
-myocardiumSolver    monodomainSolver;
+electroModel        electrophysiology;
 torsoCoupling       none;
 conductionSystem    no;
 ecg                 yes;

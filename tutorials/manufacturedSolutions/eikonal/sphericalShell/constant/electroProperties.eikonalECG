@@ -16,9 +16,9 @@ FoamFile
 }
 
 // Variant eikonalECG: Allrun -ecg, with the eikonal ECG of
-// ecgProperties.eikonalECG
+// ecgProperties
 
-myocardiumSolver    eikonalSolver;
+electroModel        electrophysiology;
 torsoCoupling       none;
 conductionSystem    no;
 ecg                 yes;

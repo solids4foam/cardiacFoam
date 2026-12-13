@@ -17,9 +17,9 @@ FoamFile
 
 // Variant graph (default): Allrun -seedProfile flat|front|curvedFront on the
 // isotropic sphere, with the graph and coupler of
-// conductionSystemProperties.graph
+// conductionSystemProperties
 
-myocardiumSolver    eikonalSolver;
+electroModel        electrophysiology;
 torsoCoupling       none;
 conductionSystem    yes;
 ecg                 no;

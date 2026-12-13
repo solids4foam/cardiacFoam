@@ -17,6 +17,8 @@ FoamFile
 
 // Variant -myocardium bidomain -conductivity anisotropic
 
+myocardiumModel     bidomain;
+
 sealedHeartBoundary true;
 bathHeartPhiETrace  zeroGradient;
 cellZone            myocardium;

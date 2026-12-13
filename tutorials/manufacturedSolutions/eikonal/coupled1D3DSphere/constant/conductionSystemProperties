@@ -15,8 +15,7 @@ FoamFile
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
-// Variant graph (default): Allrun -seedProfile flat|front|curvedFront on the
-// isotropic sphere, a root and one terminal at the centre whose coupler seeds
+// Read with electroProperties.graph: a root and one terminal at the centre whose coupler seeds
 // the ball; constant/purkinjeGraph is written by Allrun
 
 purkinjeNetwork
@@ -32,7 +31,7 @@ purkinjeNetwork
 
     coupling
     {
-        electroDomainCoupler    eikonalPvjCoupler;
+        type                    eikonalPvjCoupler;
         couplingMode            unidirectional;
         pvjRadius               0.003275;
         seedProfile             front;

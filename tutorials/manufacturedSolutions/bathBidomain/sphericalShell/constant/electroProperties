@@ -21,7 +21,7 @@ FoamFile
 // bath_shell_bidomain_mms.py. Allrun links the torso of -outer and writes its
 // other options into local/.
 
-myocardiumSolver    bidomainSolver;
+electroModel        electrophysiology;
 torsoCoupling       bath;
 conductionSystem    no;
 ecg                 no;

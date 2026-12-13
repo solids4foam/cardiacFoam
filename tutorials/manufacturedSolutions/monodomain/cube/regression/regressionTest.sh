@@ -20,11 +20,10 @@ fi
 
 EXPECTED_ELECTRODES=(E1 E2 E3 E4 E5)
 
-# constant/ecgProperties.pseudoECG, which the case defaults link as
-# constant/ecgProperties, must name every electrode the reference samples.
+# constant/ecgProperties must name every electrode the reference samples.
 checkElectrodeConfiguration()
 {
-    local dict="constant/ecgProperties.pseudoECG" electrode
+    local dict="constant/ecgProperties" electrode
 
     if ! grep -q 'ecgSolver' "${dict}" || ! grep -q 'electrodePositions' "${dict}"; then
         regression_fail "pseudo-ECG electrode configuration not found in ${dict}"

@@ -18,7 +18,7 @@ FoamFile
 // Variant noGraph: Allrun -seedProfile exact, or -axes with unequal ratios;
 // no graph, the verifier holds the ball
 
-myocardiumSolver    eikonalSolver;
+electroModel        electrophysiology;
 torsoCoupling       none;
 conductionSystem    no;
 ecg                 no;

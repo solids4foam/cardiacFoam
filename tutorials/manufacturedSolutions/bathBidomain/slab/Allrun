@@ -174,16 +174,10 @@ mkdir local
 
 echo "N $N;" > local/mesh
 
-# Electro dictionaries: remove the links of a previous run, then link the
+# Electro dictionaries: link the
 # torso of the bath boundary variant; the electrode pair replaces the ground on
 # xMin by the opposite current
-for f in electroProperties myocardiumProperties ionicProperties \
-         conductionSystemProperties torsoProperties ecgProperties \
-         activeTensionProperties
-do
-    [ -L "constant/$f" ] && rm "constant/$f"
-done
-ln -s "torsoProperties.$variant" constant/torsoProperties
+ln -nsf "torsoProperties.$variant" constant/torsoProperties
 
 echo "dimension               \"${dim}D\";" > local/dimension
 echo "bathPredictorCorrector  $predictorCorrector;" > local/predictorCorrector

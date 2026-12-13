@@ -17,7 +17,7 @@ FoamFile
 
 // Variant noECG: Allrun -dim 1|2, which run no ECG
 
-myocardiumSolver    monodomainSolver;
+electroModel        electrophysiology;
 torsoCoupling       none;
 conductionSystem    no;
 ecg                 no;

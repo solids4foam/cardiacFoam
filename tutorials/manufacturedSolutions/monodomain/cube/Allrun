@@ -168,22 +168,15 @@ mkdir local
 
 echo "N $N;" > local/mesh
 
-# Electro dictionaries: remove the links of a previous run, then link the
+# Electro dictionaries: link the
 # variants of this run. The manufactured field selects the myocardium (its
 # conductivity and field verifier); the pseudo-ECG and its verifier are 3D only
-for f in electroProperties myocardiumProperties ionicProperties \
-         conductionSystemProperties torsoProperties ecgProperties \
-         activeTensionProperties
-do
-    [ -L "constant/$f" ] && rm "constant/$f"
-done
-ln -s "myocardiumProperties.$field" constant/myocardiumProperties
+ln -nsf "myocardiumProperties.$field" constant/myocardiumProperties
 if [ "$dim" = 3 ]
 then
-    ln -s electroProperties.pseudoECG constant/electroProperties
-    ln -s ecgProperties.pseudoECG constant/ecgProperties
+    ln -nsf electroProperties.pseudoECG constant/electroProperties
 else
-    ln -s electroProperties.noECG constant/electroProperties
+    ln -nsf electroProperties.noECG constant/electroProperties
 fi
 
 echo "timeCouplingScheme  $coupling;" > local/timeCoupling

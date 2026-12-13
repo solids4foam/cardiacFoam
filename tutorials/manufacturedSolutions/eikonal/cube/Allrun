@@ -173,22 +173,16 @@ mkdir local
 
 echo "N $N;" > local/mesh
 
-# Electro dictionaries: remove the links of a previous run, then link the
+# Electro dictionaries: link the
 # variants of this run. -conductivity selects the myocardium; the ECG and its
 # verifier are 3D only, at the electrodes of -electrodes
-for f in electroProperties myocardiumProperties ionicProperties \
-         conductionSystemProperties torsoProperties ecgProperties \
-         activeTensionProperties
-do
-    [ -L "constant/$f" ] && rm "constant/$f"
-done
-ln -s "myocardiumProperties.$conductivity" constant/myocardiumProperties
+ln -nsf "myocardiumProperties.$conductivity" constant/myocardiumProperties
 if [ "$dim" = 3 ]
 then
-    ln -s electroProperties.eikonalECG constant/electroProperties
-    ln -s "ecgProperties.$electrodes" constant/ecgProperties
+    ln -nsf electroProperties.eikonalECG constant/electroProperties
+    ln -nsf "ecgProperties.$electrodes" constant/ecgProperties
 else
-    ln -s electroProperties.noECG constant/electroProperties
+    ln -nsf electroProperties.noECG constant/electroProperties
 fi
 
 if [ "$formulation" = advectionDiffusion ]

@@ -18,7 +18,7 @@ FoamFile
 // Variant eikonalECG (default): Allrun -dim 3, with the eikonal ECG of
 // ecgProperties.five or ecgProperties.all
 
-myocardiumSolver    eikonalSolver;
+electroModel        electrophysiology;
 torsoCoupling       none;
 conductionSystem    no;
 ecg                 yes;
