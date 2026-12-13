@@ -1,6 +1,5 @@
 /* Core */
 core/electroModel.C
-core/electroDictionaryKeys.C
 core/electroDictionaries.C
 core/electroStateDomain.C
 core/verificationModels/electroVerificationModel.C

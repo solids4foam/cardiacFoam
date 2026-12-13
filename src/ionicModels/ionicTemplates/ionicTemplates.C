@@ -24,7 +24,6 @@ Author
 #include "ionicHeterogeneity.H"
 #include "stimulusIO.H"
 #include "restartStateIO.H"
-#include "dictionaryKeyCheck.H"
 #include "IFstream.H"
 #include "volFields.H"
 
@@ -445,17 +444,6 @@ List<DynamicTemplate> generatePersonalizedTemplates
 
 void checkControls(const dictionary& templatesDict)
 {
-    const wordList keys
-    ({
-        "dt", "duration", "nBeats", "ionicModelConfig", "regionStates"
-    });
-    wordRes allowed(keys.size());
-    forAll(keys, i)
-    {
-        allowed[i] = wordRe(keys[i]);
-    }
-    dictionaryKeyCheck::checkKeys(templatesDict, allowed);
-
     if (!templatesDict.found("ionicModelConfig"))
     {
         FatalIOErrorInFunction(templatesDict)

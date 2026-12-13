@@ -212,17 +212,6 @@ void conductionSystemDomain::initialiseState(const scalar initialDeltaT)
 
     if (solverPtr_->requiresIonicModel())
     {
-        if (!coeffsDict_.isDict("ionic"))
-        {
-            FatalIOErrorInFunction(coeffsDict_)
-                << "Conduction network '" << coeffsDict_.dictName()
-                << "' is solved by conductionSystemSolver "
-                << solverPtr_->type() << ", which integrates a cell model: "
-                << "give the network an ionic sub-dictionary with its "
-                << "ionicModel."
-                << exit(FatalIOError);
-        }
-
         ionicModelPtr_ = ionicModel::New
         (
             coeffsDict_.subDict("ionic"),

@@ -26,9 +26,8 @@ Description
     derived classes for the coupling scheme.
 
     constant/electroMechanicalProperties selects the model and holds its
-    coupling flat: electroRegion, solidRegion and the keys the model reads;
-    any other keyword is fatal. constant/activeTensionProperties holds the
-    active-tension model, checked by activeTensionKeys.
+    coupling flat: electroRegion, solidRegion and the keys the model reads.
+    constant/activeTensionProperties holds the active-tension model.
 
 Author
     Philip Cardiff, UCD. All rights reserved.
@@ -117,12 +116,10 @@ public:
 
     // Constructors
 
-        //- Construct from components; modelKeys are the keys of
-        //  electroMechanicalProperties that the model reads
+        //- Construct from components
         electroMechanicalModel
         (
             const word& type,
-            const wordList& modelKeys,
             Time& runTime,
             const word& region = dynamicFvMesh::defaultRegion
         );

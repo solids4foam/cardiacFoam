@@ -22,7 +22,6 @@ License
 #include "ecgDomain.H"
 #include "electroDomainCoupler.H"
 #include "extracellularPotentialDomain.H"
-#include "electroDictionaryKeys.H"
 #include "heartPhiETrace.H"
 #include "electrophysicsAdvanceScheme.H"
 #include "error.H"
@@ -148,7 +147,7 @@ void configureConductionDomains
     const dictionary& networks = *networksPtr;
     const fileName file
     (
-        dictionaries.relativePath(electroDictionaryKeys::conductionSystemFile)
+        dictionaries.relativePath(electroDictionaries::conductionSystemFile)
     );
 
     DynamicList<word> networkNames;

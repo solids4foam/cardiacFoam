@@ -35,10 +35,8 @@ Description
 
     electroProperties of a tissue solver holds myocardiumSolver,
     torsoCoupling, conductionSystem and ecg; that of singleCellSolver holds
-    myocardiumSolver and activeTension. Every key is required. A declared
-    file that does not exist and a file that exists without being declared
-    are fatal. Each file is checked against its table
-    (electroDictionaryKeys).
+    myocardiumSolver and activeTension. A declared file that does not exist
+    is fatal; a file that is not declared is not read.
 
     Domains and models are handed these dictionaries and open no file.
 
@@ -103,22 +101,6 @@ class electroDictionaries
         //- Path of a file relative to the case, for messages
         fileName path(const word& file, const bool inRegion = true) const;
 
-        //- Fatal unless file exists exactly when declared; setting is the
-        //  electroProperties entry that declares it, e.g. "ecg yes"
-        void checkDeclared
-        (
-            const word& file,
-            const bool declared,
-            const string& setting,
-            const bool inRegion = true
-        ) const;
-
-        //- Fatal if file exists: note says why the solver has none
-        void checkAbsent(const word& file, const string& note) const;
-
-        //- Fatal unless file, which myocardiumSolver reads, exists
-        void checkPresent(const word& file) const;
-
         //- Read file when declared
         autoPtr<IOdictionary> read
         (
@@ -140,9 +122,21 @@ class electroDictionaries
 
 public:
 
+    // Static Data
+
+        //- File names of the electro dictionaries
+        static const word rootFile;
+        static const word myocardiumFile;
+        static const word ionicFile;
+        static const word conductionSystemFile;
+        static const word torsoFile;
+        static const word ecgFile;
+        static const word activeTensionFile;
+
+
     // Constructors
 
-        //- Read and check the dictionaries of the electro mesh region
+        //- Read the dictionaries of the electro mesh region
         explicit electroDictionaries
         (
             const Time& runTime,
@@ -181,6 +175,9 @@ public:
 
         //- True for monodomainSolver, bidomainSolver and eikonalSolver
         bool tissue() const;
+
+        //- True for every myocardiumSolver but eikonalSolver
+        bool integratesCellModel() const;
 
         //- none for singleCellSolver
         torsoCoupling::type torsoCoupling() const
@@ -250,6 +247,9 @@ public:
         //  ionicProperties, or of myocardiumProperties for eikonalSolver;
         //  nullptr when there is none
         const dictionary* heterogeneityDict() const;
+
+        //- The ionicHeterogeneity that weights templates, required
+        const dictionary& heterogeneity() const;
 
         //- The dictionary the cell model of the myocardium, its verifier and
         //  pre-pacing are built from: ionicProperties with the entries of

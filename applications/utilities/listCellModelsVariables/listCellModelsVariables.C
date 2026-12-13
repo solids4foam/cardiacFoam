@@ -34,7 +34,6 @@ Author
 #include "electroDictionaries.H"
 #include "ionicModel.H"
 #include "activeTensionModel.H"
-#include "activeTensionKeys.H"
 #include "OFstream.H"
 #include "OSspecific.H"
 
@@ -238,7 +237,6 @@ int main(int argc, char* argv[])
                 )
             )
         );
-        activeTensionKeys::check(activeTensionPtr());
     }
 
     const electroDictionaries dictionaries(runTime, electroRegion);

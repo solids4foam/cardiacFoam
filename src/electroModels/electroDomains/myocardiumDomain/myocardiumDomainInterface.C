@@ -482,14 +482,6 @@ autoPtr<myocardiumDomainInterface> myocardiumDomainInterface::New
         );
     }
 
-    if (!cellModelPtr)
-    {
-        FatalErrorInFunction
-            << "myocardiumSolver " << solverType << " integrates a cell "
-            << "model, but no ionicProperties was given."
-            << exit(FatalError);
-    }
-
     // ionicProperties with the entries of myocardiumProperties
     const dictionary& cellModel = *cellModelPtr;
 

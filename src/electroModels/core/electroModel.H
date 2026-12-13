@@ -57,7 +57,7 @@ class electroModel
 private:
   // Private data
 
-  //- The electro dictionaries of the region, read and checked first
+  //- The electro dictionaries of the region, read first
   electroDictionaries dictionaries_;
 
   //- Mesh

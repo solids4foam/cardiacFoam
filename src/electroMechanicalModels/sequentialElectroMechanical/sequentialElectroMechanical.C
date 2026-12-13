@@ -50,12 +50,6 @@ sequentialElectroMechanical::sequentialElectroMechanical
     electroMechanicalModel
     (
         typeName,
-        // dimension: read by manufacturedElectromechanicsVerifier
-        wordList
-        ({
-            "TaScale", "activeTensionSignal", "activeTensionTemplates",
-            "verificationModel", "dimension"
-        }),
         runTime,
         region
     ),
@@ -105,26 +99,13 @@ sequentialElectroMechanical::sequentialElectroMechanical
         ) == "templates"
     )
     {
-        // ionicHeterogeneity of ionicProperties, or myocardiumProperties
-        const dictionary* heterogeneityPtr =
-            electro().dictionaries().heterogeneityDict();
-
-        if (!heterogeneityPtr)
-        {
-            FatalIOErrorInFunction(electroMechanicalProperties())
-                << "Template signals need an ionicHeterogeneity block in "
-                << "ionicProperties or, for eikonalSolver, in "
-                << "myocardiumProperties."
-                << exit(FatalIOError);
-        }
-
         templateProviderPtr_.reset
         (
             new templateSignalProvider
             (
                 electro().mesh(),
                 electroMechanicalProperties().subDict("activeTensionTemplates"),
-                *heterogeneityPtr
+                electro().dictionaries().heterogeneity()
             )
         );
         staticActivation_ = !prov;

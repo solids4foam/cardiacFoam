@@ -19,8 +19,6 @@ License
 
 #include "electroMechanicalModel.H"
 #include "addToRunTimeSelectionTable.H"
-#include "activeTensionKeys.H"
-#include "dictionaryKeyCheck.H"
 
 // * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
 
@@ -64,7 +62,6 @@ namespace Foam
 Foam::electroMechanicalModel::electroMechanicalModel
 (
     const word& type,
-    const wordList& modelKeys,
     Time& runTime,
     const word& region
 )
@@ -96,20 +93,6 @@ Foam::electroMechanicalModel::electroMechanicalModel
     electro_(),
     solid_()
 {
-    // The selector, the regions and the keys of the model, flat
-    wordRes allowed
-    ({
-        wordRe("FoamFile"), wordRe("electroMechanicalModel"),
-        wordRe("electroRegion"), wordRe("solidRegion")
-    });
-    for (const word& key : modelKeys)
-    {
-        allowed.append(wordRe(key));
-    }
-    dictionaryKeyCheck::checkKeys(*this, allowed);
-
-    activeTensionKeys::check(activeTensionProperties_);
-
     const word electroRegion
     (
         resolvedRegion(runTime, *this, "electro", "electro")

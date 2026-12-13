@@ -18,9 +18,33 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "electroDictionaries.H"
-#include "electroDictionaryKeys.H"
-#include "dictionaryKeyCheck.H"
 #include "Switch.H"
+
+// * * * * * * * * * * * * * * Static Data Members  * * * * * * * * * * * * * //
+
+const Foam::word Foam::electroDictionaries::rootFile("electroProperties");
+
+const Foam::word Foam::electroDictionaries::myocardiumFile
+(
+    "myocardiumProperties"
+);
+
+const Foam::word Foam::electroDictionaries::ionicFile("ionicProperties");
+
+const Foam::word Foam::electroDictionaries::conductionSystemFile
+(
+    "conductionSystemProperties"
+);
+
+const Foam::word Foam::electroDictionaries::torsoFile("torsoProperties");
+
+const Foam::word Foam::electroDictionaries::ecgFile("ecgProperties");
+
+const Foam::word Foam::electroDictionaries::activeTensionFile
+(
+    "activeTensionProperties"
+);
+
 
 // * * * * * * * * * * * * * Private Member Functions  * * * * * * * * * * * //
 
@@ -52,64 +76,6 @@ Foam::fileName Foam::electroDictionaries::path
 ) const
 {
     return (inRegion ? directory_ : fileName("constant"))/file;
-}
-
-
-void Foam::electroDictionaries::checkDeclared
-(
-    const word& file,
-    const bool declared,
-    const string& setting,
-    const bool inRegion
-) const
-{
-    const bool exists = io(file, inRegion).typeHeaderOk<IOdictionary>(false);
-
-    if (declared && !exists)
-    {
-        FatalIOErrorInFunction(root_)
-            << "electroProperties sets " << setting.c_str() << " but "
-            << path(file, inRegion).c_str() << " does not exist"
-            << exit(FatalIOError);
-    }
-
-    if (!declared && exists)
-    {
-        FatalIOErrorInFunction(root_)
-            << path(file, inRegion).c_str()
-            << " exists but electroProperties sets " << setting.c_str()
-            << exit(FatalIOError);
-    }
-}
-
-
-void Foam::electroDictionaries::checkAbsent
-(
-    const word& file,
-    const string& note
-) const
-{
-    if (io(file).typeHeaderOk<IOdictionary>(false))
-    {
-        FatalIOErrorInFunction(root_)
-            << path(file).c_str()
-            << " exists but electroProperties sets myocardiumSolver "
-            << myocardiumSolver_ << ": " << note.c_str()
-            << exit(FatalIOError);
-    }
-}
-
-
-void Foam::electroDictionaries::checkPresent(const word& file) const
-{
-    if (!io(file).typeHeaderOk<IOdictionary>(false))
-    {
-        FatalIOErrorInFunction(root_)
-            << "electroProperties sets myocardiumSolver " << myocardiumSolver_
-            << ", which reads " << path(file).c_str() << ", but "
-            << path(file).c_str() << " does not exist"
-            << exit(FatalIOError);
-    }
 }
 
 
@@ -163,7 +129,7 @@ Foam::electroDictionaries::electroDictionaries
       ? fileName("constant")
       : fileName("constant")/region
     ),
-    root_(io(electroDictionaryKeys::rootFile)),
+    root_(io(rootFile)),
     myocardiumSolver_(root_.get<word>("myocardiumSolver")),
     torsoCoupling_(torsoCoupling::type::none),
     myocardiumPtr_(),
@@ -174,15 +140,6 @@ Foam::electroDictionaries::electroDictionaries
     activeTensionPtr_(),
     cellModelPtr_()
 {
-    using namespace electroDictionaryKeys;
-
-    dictionaryKeyCheck::checkValue
-    (
-        root_, "myocardiumSolver", myocardiumSolver_, myocardiumSolvers()
-    );
-    checkRoot(root_, myocardiumSolver_, directory_);
-
-    const bool cellModel = integratesCellModel(myocardiumSolver_);
     bool conductionSystem = false;
     bool ecg = false;
     bool activeTension = false;
@@ -192,121 +149,27 @@ Foam::electroDictionaries::electroDictionaries
         torsoCoupling_ = torsoCoupling::read(root_);
         conductionSystem = root_.get<Switch>("conductionSystem");
         ecg = root_.get<Switch>("ecg");
-
-        checkDeclared
-        (
-            conductionSystemFile,
-            conductionSystem,
-            conductionSystem ? "conductionSystem yes" : "conductionSystem no"
-        );
-        checkDeclared
-        (
-            torsoFile,
-            torsoCoupling_ != torsoCoupling::type::none,
-            "torsoCoupling " + torsoCoupling::name(torsoCoupling_)
-        );
-        checkDeclared(ecgFile, ecg, ecg ? "ecg yes" : "ecg no");
-
-        if (!cellModel)
-        {
-            checkAbsent
-            (
-                ionicFile,
-                "eikonalSolver integrates no cell model; its "
-                "ionicHeterogeneity is read from myocardiumProperties"
-            );
-        }
-
-        checkAbsent
-        (
-            activeTensionFile,
-            "activeTensionProperties is read by singleCellSolver, and by "
-            "the electromechanics model from the constant directory of "
-            "the case"
-        );
     }
     else
     {
         activeTension = root_.get<Switch>("activeTension");
-
-        checkDeclared
-        (
-            activeTensionFile,
-            activeTension,
-            activeTension ? "activeTension yes" : "activeTension no",
-            false
-        );
-
-        for (const word& file : {conductionSystemFile, torsoFile, ecgFile})
-        {
-            checkAbsent
-            (
-                file,
-                "singleCellSolver has no conduction system, torso or ECG"
-            );
-        }
-    }
-
-    checkPresent(myocardiumFile);
-
-    if (cellModel)
-    {
-        checkPresent(ionicFile);
     }
 
     myocardiumPtr_ = read(myocardiumFile, true);
-    ionicPtr_ = read(ionicFile, cellModel);
+    ionicPtr_ = read(ionicFile, integratesCellModel());
     conductionSystemPtr_ = read(conductionSystemFile, conductionSystem);
     torsoPtr_ = read(torsoFile, torsoCoupling_ != torsoCoupling::type::none);
     ecgPtr_ = read(ecgFile, ecg);
     activeTensionPtr_ = read(activeTensionFile, activeTension, false);
 
-    checkMyocardium
-    (
-        myocardiumPtr_(), myocardiumSolver_, torsoCoupling_, directory_
-    );
-
     if (ionicPtr_)
     {
-        checkIonic(ionicPtr_(), directory_);
-
+        // An entry of both files keeps its ionicProperties value
         cellModelPtr_.reset(new dictionary(ionicPtr_()));
-
-        const dictionary& myocardiumDict = myocardiumPtr_();
-
-        for (const entry& e : myocardiumDict)
+        for (const entry& e : myocardiumPtr_())
         {
-            if (cellModelPtr_->found(e.keyword(), keyType::LITERAL))
-            {
-                FatalIOErrorInFunction(myocardiumPtr_())
-                    << "'" << e.keyword() << "' is set in both "
-                    << path(myocardiumFile).c_str() << " and "
-                    << path(ionicFile).c_str() << "."
-                    << exit(FatalIOError);
-            }
-
             cellModelPtr_->add(e);
         }
-    }
-
-    if (conductionSystemPtr_)
-    {
-        checkConductionSystem(conductionSystemPtr_(), directory_);
-    }
-
-    if (torsoPtr_)
-    {
-        checkTorso(torsoPtr_(), directory_);
-    }
-
-    if (ecgPtr_)
-    {
-        checkEcg(ecgPtr_(), directory_);
-    }
-
-    if (activeTensionPtr_)
-    {
-        checkActiveTension(activeTensionPtr_(), directory_);
     }
 }
 
@@ -323,7 +186,7 @@ Foam::word Foam::electroDictionaries::readMyocardiumSolver
     (
         IOobject
         (
-            electroDictionaryKeys::rootFile,
+            rootFile,
             runTime.caseConstant(),
             region != polyMesh::defaultRegion ? fileName(region) : fileName(),
             runTime,
@@ -341,13 +204,19 @@ Foam::word Foam::electroDictionaries::readMyocardiumSolver
 
 bool Foam::electroDictionaries::tissue() const
 {
-    return electroDictionaryKeys::tissueSolver(myocardiumSolver_);
+    return myocardiumSolver_ != "singleCellSolver";
+}
+
+
+bool Foam::electroDictionaries::integratesCellModel() const
+{
+    return myocardiumSolver_ != "eikonalSolver";
 }
 
 
 const Foam::dictionary& Foam::electroDictionaries::ionic() const
 {
-    return required(ionicPtr_, electroDictionaryKeys::ionicFile);
+    return required(ionicPtr_, ionicFile);
 }
 
 
@@ -355,20 +224,20 @@ const Foam::dictionary& Foam::electroDictionaries::conductionSystem() const
 {
     return required
     (
-        conductionSystemPtr_, electroDictionaryKeys::conductionSystemFile
+        conductionSystemPtr_, conductionSystemFile
     );
 }
 
 
 const Foam::dictionary& Foam::electroDictionaries::torso() const
 {
-    return required(torsoPtr_, electroDictionaryKeys::torsoFile);
+    return required(torsoPtr_, torsoFile);
 }
 
 
 const Foam::dictionary& Foam::electroDictionaries::ecg() const
 {
-    return required(ecgPtr_, electroDictionaryKeys::ecgFile);
+    return required(ecgPtr_, ecgFile);
 }
 
 
@@ -386,6 +255,14 @@ const Foam::dictionary* Foam::electroDictionaries::heterogeneityDict() const
     const dictionary& owner = ionicPtr_ ? ionicPtr_() : myocardiumPtr_();
 
     return owner.findDict("ionicHeterogeneity");
+}
+
+
+const Foam::dictionary& Foam::electroDictionaries::heterogeneity() const
+{
+    const dictionary& owner = ionicPtr_ ? ionicPtr_() : myocardiumPtr_();
+
+    return owner.subDict("ionicHeterogeneity");
 }
 
 
