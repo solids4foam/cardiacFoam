@@ -36,6 +36,11 @@ monodomainCellZone                     slab  monodomainCellZone                 
 # the slab (cellZones left and right of the variant's topoSetDict)
 monodomainIonicModels                  slab  monodomainIonicModels                  pass
 monodomainVerificationNone             slab  monodomainVerificationNone             pass
+# Batched ionic models: BuenoOrovioBatched overrides the per-cell hot path,
+# StewartBatched uses the batchedIonicModel default
+monodomainExplicitBatched              slab  monodomainExplicit                     pass  monodomainSolverCoeffs/ionicModel=BuenoOroviocompactBatched  monodomainSolverCoeffs/batchedIntegrator=rushLarsen  monodomainSolverCoeffs/batchedSubsteps=10
+monodomainStewart                      slab  monodomainExplicit                     pass  monodomainSolverCoeffs/ionicModel=Stewart  monodomainSolverCoeffs/tissue=myocyte
+monodomainStewartBatched               slab  monodomainExplicit                     pass  monodomainSolverCoeffs/ionicModel=StewartcompactBatched  monodomainSolverCoeffs/tissue=myocyte  monodomainSolverCoeffs/batchedIntegrator=rushLarsen  monodomainSolverCoeffs/batchedSubsteps=10
 # A keyword starting with '_' is a case variable and is accepted
 monodomainCaseVariable                 slab  monodomainExplicit                     pass  monodomainSolverCoeffs/_caseVariable=1
 bidomain                               slab  bidomain                               pass

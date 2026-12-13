@@ -14,7 +14,7 @@ case (`lbbb`, `rbbb`), selected at run time; no default — see Execution below.
   subtree must stay silent. It is the only regression that checks a severed
   branch in the cable Purkinje solver.
 - **Use it for:** bundle branch block activation sequences and pseudo-ECGs on
-  the whole heart, and as a starting point for other structural conduction
+  both ventricles, and as a starting point for other structural conduction
   defects made by editing the Purkinje graph.
 
 ## Regression

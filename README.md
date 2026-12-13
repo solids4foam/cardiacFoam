@@ -14,7 +14,7 @@ git clone https://github.com/solids4foam/cardiacFoam.git
 cd cardiacFoam
 ```
 
-You need OpenFOAM **v2312, v2406, v2412, v2506 or v2512**, sourced in your shell. Electromechanics also needs solids4foam; see [Build modes](#build-modes).
+You need OpenFOAM **v2312, v2412 or v2512**, sourced in your shell. Electromechanics also needs solids4foam; see [Build modes](#build-modes).
 
 ## Build
 
