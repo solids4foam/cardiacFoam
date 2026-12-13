@@ -114,7 +114,7 @@ or one of this record's two allowed axes -- `ionicModel` (a bare model
 name; derives `constant/ionicProperties:ionicModel` and this model's catalogued
 single-cell `stim_amplitude`) and `s1s2Protocol` (a mapping of
 `s1_interval_ms`/`n_s1`/`s2_interval_ms`/`n_s2`; derives the
-`singleCellStimulus` S1/S2 keys of `constant/myocardiumProperties` plus the
+`singleCellStimulus` S1/S2 keys of `constant/electroProperties` plus the
 case's `endTime`/`writeAfterTime`).
 This study sweeps TWorld at S1=1000ms/10 beats with S2 from 1500ms down to 250ms.
 

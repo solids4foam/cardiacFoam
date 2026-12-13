@@ -155,7 +155,7 @@ or this record's one allowed axis, `ionicModel` (a bare model name; derives
 `constant/ionicProperties:ionicModel` and this model's catalogued single-cell
 `stim_amplitude`). The study does not vary S2 pacing, so there is no
 `s1s2Protocol`-style axis here; `stim_period_S1`
-(`constant/myocardiumProperties:singleCellStimulus.stim_period_S1`) and
+(`constant/electroProperties:singleCellStimulus.stim_period_S1`) and
 `constant/ionicProperties:outputVariables.export` are set as direct keys.
 
 ## Notes on dictionary entries
