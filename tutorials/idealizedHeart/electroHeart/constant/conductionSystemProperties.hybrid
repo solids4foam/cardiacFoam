@@ -26,7 +26,6 @@ purkinjeNetwork
 
     chi                    14000;
     cm                     0.01;
-    vm1DRest               -0.084;
 
     rootStimulus
     {
