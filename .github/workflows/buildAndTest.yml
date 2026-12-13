@@ -149,8 +149,9 @@ jobs:
           echo "All $total resolved to real content."
 
           # The tutorials reach the shared geometry by relative path from their
-          # own case directory (electroHeart uses ../mesh, pathos/* use
-          # ../../mesh); prepareHeartMesh writes the heart mesh from
+          # own case directory (electroHeart/*, pathos/conductionBlock and the
+          # other two-level cases use ../../mesh, pathos/ionicPathology/* use
+          # ../../../mesh); prepareHeartMesh writes the heart mesh from
           # mesh/heartTorso at run time. Assert the committed inputs are present
           # where those paths land, not merely somewhere.
           echo
@@ -164,12 +165,14 @@ jobs:
               printf '  %10s bytes  %s\n' "$(wc -c < "$f" | tr -d ' ')" "$f"
           done
 
-          test -f tutorials/idealizedHeart/electroHeart/../mesh/heartTorso/constant/polyMesh/points
+          test -f tutorials/idealizedHeart/electroHeart/monodomain/../../mesh/heartTorso/constant/polyMesh/points
           test -f tutorials/idealizedHeart/pathos/conductionBlock/../../mesh/heartTorso/constant/polyMesh/points
-          test -x tutorials/idealizedHeart/electroHeart/../prepareHeartMesh
+          test -f tutorials/idealizedHeart/pathos/ionicPathology/ischemia/../../../mesh/heartTorso/constant/polyMesh/points
+          test -x tutorials/idealizedHeart/electroHeart/monodomain/../../prepareHeartMesh
           test -x tutorials/idealizedHeart/pathos/conductionBlock/../../prepareHeartMesh
+          test -x tutorials/idealizedHeart/pathos/ionicPathology/ischemia/../../../prepareHeartMesh
           echo
-          echo "Shared geometry resolves correctly from both case directories."
+          echo "Shared geometry resolves correctly from both case depths."
 
       # One environment file per leg, sourced after the OpenFOAM bashrc in
       # every later step (the bashrc resets FOAM_USER_* each time it is

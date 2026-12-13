@@ -1,0 +1,46 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v1912                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      myocardiumProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+sealedHeartBoundary true;
+conductivitySource field;
+chi         [ 0 -1 0 0 0 0 0 ] 140000;
+cm          [ -1 -4 4 0 0 2 0 ] 0.01;
+c0          [ 0 0 -0.5 0 0 0 0 ] 29.7;
+
+eikonalAdvectionDiffusionApproach true;
+useGraphPrePopulation true;
+electrophysicsAdvanceScheme staggeredElectrophysicsAdvanceScheme;
+
+// No seed box: the Purkinje junctions seed the myocardium
+
+// The region map the eikonal ECG weights its templates with
+ionicHeterogeneity
+{
+    mode              namedRegions;
+    field             t;
+    transitionMode    blend;
+    transitionWidth   0.1;
+    smoothing         smoothstep;
+    regions
+    {
+        endocardialCells { range (0 0.3); }
+        mCells           { range (0.3 0.7); }
+        epicardialCells  { range (0.7 1); }
+    }
+}
+
+// ************************************************************************* //

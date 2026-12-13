@@ -88,8 +88,13 @@ its model directly, and a domain or model is named once.
   network entry by its `conductionSystemSolver`, its `coupling` by its
   `electroDomainCoupler`, an ECG entry by its `ecgSolver`. A keyword that the
   selected model does not read stops the run with the models that read it.
+- **Sibling cases.** Runs of the same geometry with different models or
+  couplings are separate case directories under one parent directory
+  (`idealizedHeart/electroHeart/{monodomain,hybrid,eikonal}`), each with
+  plain dictionaries; the parent's README describes what they share.
 - **Variants.** A case whose options change a selector, a switch or a named
-  data set keeps each dictionary they change as whole files
+  data set of one study or protocol keeps each dictionary they change as
+  whole files
   `constant/<file>.<variant>` and no plain `constant/<file>`; a dictionary
   that no option changes stays a plain `constant/<file>`. Its `Allrun`
   removes the links of the previous run and links the files of the chosen
@@ -123,14 +128,17 @@ Single-cell and meshless cases: an ionic model integrated without a spatial PDE.
 | --- | --- | --- | --- |
 | [`electrophysiologyProtocols/cableProtocol/monodomain1DCableCV`](electrophysiologyProtocols/cableProtocol/monodomain1DCableCV/README.md) | Measure and refine 1D conduction velocity | lightweight or full | `none` (monodomain: `monodomain/cube`, Niederer) |
 | [`electrophysiologyProtocols/rotorInstability`](electrophysiologyProtocols/rotorInstability/README.md) | Exercise sustained re-entry and activation-time behavior | lightweight or full | `full` |
-| [`electrophysiologyProtocols/purkinjeRestitution2D`](electrophysiologyProtocols/purkinjeRestitution2D/README.md) | Pace a Purkinje network coupled to a 2D slab over several beats, antegrade and retrograde | lightweight or full | `full` |
+| [`electrophysiologyProtocols/purkinjeRestitution2D/antegrade`](electrophysiologyProtocols/purkinjeRestitution2D/antegrade/README.md) | Pace a restitution Purkinje network coupled to a 2D slab from its root over several beats: escape, capture and block | lightweight or full | `full` |
+| [`electrophysiologyProtocols/purkinjeRestitution2D/retrograde`](electrophysiologyProtocols/purkinjeRestitution2D/retrograde/README.md) | Activate the same network from the tissue through one junction, twice | lightweight or full | `full` |
+| [`electrophysiologyProtocols/purkinjeRestitution2D/monodomain`](electrophysiologyProtocols/purkinjeRestitution2D/monodomain/README.md) | Pace a monodomain cable network on the same slab, with the implicit reaction-diffusion coupling | lightweight or full | `full` |
 | [`benchmarks/NiedererEtAl2011verification/monodomain`](benchmarks/NiedererEtAl2011verification/monodomain/README.md) | Run the Niederer et al. (2011) slab benchmark with the monodomain model | lightweight or full | `full` |
 | [`manufacturedSolutions/monodomain/cube`](manufacturedSolutions/monodomain/cube/README.md) | Verify the monodomain and the pseudo-ECG on the unit cube | lightweight or full | `regression` |
 | [`manufacturedSolutions/monodomain/sphericalShell`](manufacturedSolutions/monodomain/sphericalShell/README.md) | Verify the monodomain on a spherical shell with sealed curved walls | lightweight or full | `regression` |
 | [`manufacturedSolutions/monodomain/coupled1D3DCube`](manufacturedSolutions/monodomain/coupled1D3DCube/README.md) | Verify the 1D-3D Purkinje-myocardial coupling on the unit cube | lightweight or full | `regression` |
 | [`manufacturedSolutions/monodomain/coupled1D3DShell`](manufacturedSolutions/monodomain/coupled1D3DShell/README.md) | Verify the 1D-3D junction against its continuum definition on the shell (needs gmsh) | lightweight or full | `regression` (expected skip without gmsh) |
 | [`idealizedHeart/pathos/conductionBlock`](idealizedHeart/pathos/conductionBlock/README.md) | Model left or right bundle-branch block structurally | lightweight or full | `full` |
-| [`idealizedHeart/pathos/ionicPathology`](idealizedHeart/pathos/ionicPathology/README.md) | Model acute ischemia or Brugada syndrome type-1 | lightweight or full | `none` (solver: `electroHeart`; overrides: `ionicHeterogeneity`) |
+| [`idealizedHeart/pathos/ionicPathology/ischemia`](idealizedHeart/pathos/ionicPathology/ischemia/README.md) | Model acute ischemia by ionic constant overrides | lightweight or full | `none` (solver: `electroHeart/monodomain`; overrides: `ionicHeterogeneity`) |
+| [`idealizedHeart/pathos/ionicPathology/brugada`](idealizedHeart/pathos/ionicPathology/brugada/README.md) | Model Brugada syndrome type-1 by ionic constant overrides | lightweight or full | `none` (solver: `electroHeart/monodomain`; overrides: `ionicHeterogeneity`) |
 
 ### Eikonal
 
@@ -167,12 +175,19 @@ the source.
 | [`manufacturedSolutions/leadFieldECG`](manufacturedSolutions/leadFieldECG/README.md) | Verify the lead-field ECG against a direct forward solve of the same heart-torso conductor and against the exact potential of an insulated slab and of a layered torso with a current across it | full only, with PETSc | `regression` (expected skip in lightweight mode) |
 | [`manufacturedSolutions/leadFieldECG/sphericalShell`](manufacturedSolutions/leadFieldECG/sphericalShell/README.md) | Verify the lead-field ECG on a curved heart shell between a conducting ball and an outer torso bounded by a sphere, with body-surface electrodes | full only, with PETSc | `regression` (expected skip in lightweight mode) |
 
-### Ventricles, solver chosen at run time
+### Ventricles, one case per solver combination
+
+The cases of one heart are siblings under one directory, whose README
+describes what they share (mesh, fields, Purkinje trees, electrodes); each
+differs from its siblings only in the dictionaries of its models.
 
 | Case | Purpose | Build mode | Regression |
 | --- | --- | --- | --- |
-| [`idealizedHeart/electroHeart`](idealizedHeart/electroHeart/README.md) | Run whole-ventricle electrophysiology with a Purkinje network and pseudo-ECG, with `monodomainSolver`, `eikonalSolver` or the hybrid combination | lightweight or full | `full` (the three solver variants on the human tree) |
-| [`idealizedHeart/idealizedTorso`](idealizedHeart/idealizedTorso/README.md) | Run one beat of the bidomain ventricles inside an idealized torso, with the body-surface ECG from lead fields (`leadField`, one-way) or from a heart-and-torso `phiE` (`bath`, two-way) | full; `leadField` also needs PETSc | `full` (expected skip in lightweight mode; `leadField` with the bounded Laplacian; `bath` coupling: `bathBidomain/slab`) |
+| [`idealizedHeart/electroHeart/monodomain`](idealizedHeart/electroHeart/monodomain/README.md) | Run whole-ventricle electrophysiology with a Purkinje network and pseudo-ECG: monodomain tissue, monodomain Purkinje cable | lightweight or full | `full` (human tree) |
+| [`idealizedHeart/electroHeart/hybrid`](idealizedHeart/electroHeart/hybrid/README.md) | The same heart with an eikonal restitution Purkinje network | lightweight or full | `full` (human tree) |
+| [`idealizedHeart/electroHeart/eikonal`](idealizedHeart/electroHeart/eikonal/README.md) | The same heart with eikonal tissue and network and the eikonal ECG | lightweight or full | `full` (human tree) |
+| [`idealizedHeart/idealizedTorso/leadField`](idealizedHeart/idealizedTorso/leadField/README.md) | Run one beat of the bidomain ventricles inside an idealized torso, with the body-surface ECG from lead fields (one-way) | full only, with PETSc | `full` (expected skip in lightweight mode; with the bounded Laplacian) |
+| [`idealizedHeart/idealizedTorso/bath`](idealizedHeart/idealizedTorso/bath/README.md) | The same, with one `phiE` over the heart and the torso (two-way) | lightweight or full | `none` (the heart-bath interface: `bathBidomain/slab`) |
 
 ### Electromechanics
 
@@ -180,7 +195,8 @@ the source.
 | --- | --- | --- | --- |
 | [`electromechanicsProtocols/springSupportedSlab`](electromechanicsProtocols/springSupportedSlab/README.md) | Show spring (Robin) supports: slab shortening from isometric to free as the end-spring stiffness drops | full only | `full` (expected skip in lightweight mode) |
 | [`manufacturedSolutions/electromechanics/totalLagrangianEM`](manufacturedSolutions/electromechanics/totalLagrangianEM/README.md) | Verify coupled monodomain and nonlinear solid mechanics | full only | `regression` (expected skip in lightweight mode) |
-| [`idealizedHeart/electroMechHeart`](idealizedHeart/electroMechHeart/README.md) | Couple whole-ventricle electrophysiology to the solid on the same anatomy | full only | `full` (expected skip in lightweight mode) |
+| [`idealizedHeart/electroMechHeart/monodomain`](idealizedHeart/electroMechHeart/monodomain/README.md) | Couple whole-ventricle electrophysiology to the solid on the same anatomy, with `Cai` from each cell's ionic model | full only | `full` (expected skip in lightweight mode) |
+| [`idealizedHeart/electroMechHeart/eikonal`](idealizedHeart/electroMechHeart/eikonal/README.md) | The same with an eikonal tissue and `Cai` from single-cell templates | full only | `none` (the coupling: `electroMechHeart/monodomain`) |
 
 ### Configuration
 
@@ -273,8 +289,7 @@ the real solver. A case passes when
 and `FOAM Warning` lines are counted on the case line without failing it.
 `Alltest` checks no values.
 
-In lightweight mode the 23 cases that run take about two minutes in all on a
-14-core workstation, the slowest about 15 s.
+In lightweight mode 29 cases run.
 
 ### Markers
 
@@ -294,7 +309,7 @@ the run.
 
 Today the solids4foam cases are `electromechanicsProtocols/springSupportedSlab`,
 `manufacturedSolutions/electromechanics/totalLagrangianEM`,
-`idealizedHeart/electroMechHeart`, `idealizedHeart/idealizedTorso` and the two
+`idealizedHeart/electroMechHeart/*`, `idealizedHeart/idealizedTorso/leadField` and the two
 `manufacturedSolutions/leadFieldECG` cases, whose conductor solve goes through
 solids4foam's PETSc layer. `manufacturedSolutions/bidomain/sphericalShell`
 and `manufacturedSolutions/bathBidomain/sphericalShell` skip on `v2312`,
@@ -332,7 +347,7 @@ every reference checks values that move when the result changes; a probe
 that reads `-1` (not yet activated) is checked only alongside probes that
 have activated.
 
-One `Alltest-full` case does not meet the time bound: `idealizedHeart/electroMechHeart`.
+One `Alltest-full` case does not meet the time bound: `idealizedHeart/electroMechHeart/monodomain`.
 Its ionic model is integrated over the 123k-cell heart and its solid solved
 every step, and its stimulus starts at 2 ms, so even the 10 ms the regression
 runs (the tutorial runs 20 ms) take 9 to 15 minutes on a 14-core workstation.

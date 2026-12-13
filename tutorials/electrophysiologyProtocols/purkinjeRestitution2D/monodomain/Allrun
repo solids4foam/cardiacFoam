@@ -1,0 +1,30 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+set -e
+
+. $WM_PROJECT_DIR/bin/tools/RunFunctions
+
+# monodomain1DSolver network, reactionDiffusionPvjCoupler with implicit
+# coupling and linear kernel, root paced twice; the slab is split into a
+# Courtemanche atria half and a BuenoOrovio ventricles half. The sibling
+# cases ../antegrade and ../retrograde use the same slab and Purkinje graph.
+#   parallel - decompose and run cardiacFoam in parallel.
+parallelRun=false
+for arg in "$@"; do
+    case "$arg" in
+        parallel) parallelRun=true ;;
+        *) echo "Unknown argument '$arg'. Use parallel or nothing." ; exit 1 ;;
+    esac
+done
+
+runApplication blockMesh
+runApplication topoSet
+
+if $parallelRun; then
+    runApplication decomposePar
+    runParallel cardiacFoam
+    runApplication reconstructPar
+    runApplication redistributeRestartState
+else
+    runApplication cardiacFoam
+fi

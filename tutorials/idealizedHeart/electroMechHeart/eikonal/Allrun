@@ -1,0 +1,104 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+set -e
+#-------------------------------------------------------------------------------
+# Allrun script for electro-mechanical coupling tutorial
+#
+# Usage:
+#   ./Allrun [parallel]
+#   parallel uses the N cores set in system/decomposeParDict
+#
+# eikonalSolver tissue, Cai from single-cell templates at t - activationTime;
+# the activation is solved once in the first step. The sibling case
+# ../monodomain runs the same heart with a monodomain tissue.
+#-------------------------------------------------------------------------------
+
+. $WM_PROJECT_DIR/bin/tools/RunFunctions
+
+requireFullElectroMechanicalBuild()
+{
+    local lib
+    local libDir="${FOAM_USER_LIBBIN:-}"
+
+    if [[ -z "$libDir" ]]; then
+        echo "FOAM_USER_LIBBIN is not set. Source the OpenFOAM environment first."
+        exit 1
+    fi
+
+    for lib in "${libDir}"/libelectroMechanicalModels.*; do
+        if [[ -e "$lib" ]]; then
+            return 0
+        fi
+    done
+
+    cat <<'EOF'
+This tutorial requires cardiacFoam built in full solids4foam mode.
+The lightweight electrophysiology-only build does not compile
+libelectroMechanicalModels, so electroMechanicalModel is unavailable.
+
+Rebuild cardiacFoam after compiling solids4foam and sourcing that environment.
+EOF
+
+    exit 1
+}
+
+parallelRun=false
+for arg in "$@"; do
+    case "$arg" in
+        parallel) parallelRun=true ;;
+        *) echo "Unknown argument '$arg'. Use parallel or nothing." ; exit 1 ;;
+    esac
+done
+
+requireFullElectroMechanicalBuild
+
+# -------------------------
+# Mesh preparation
+# -------------------------
+
+# The mesh, shared with the sibling cases in ../../mesh/, is already scaled to
+# adult-heart-scale SI metres (80 x 100 x 80 mm, 226 mL) - just copy it into
+# both regions.
+# The heart mesh and its anatomy fields are written from the heart/torso mesh
+# ../../mesh/heartTorso (Git LFS), the one committed geometry, by
+# ../../prepareHeartMesh; it stops with a readable message if that mesh is a
+# Git-LFS pointer, and does nothing when its output is current.
+../../prepareHeartMesh
+
+cp -a ../../mesh/constant/polyMesh constant/electro/polyMesh
+cp -a ../../mesh/constant/polyMesh constant/solid/polyMesh
+
+# The shared fibre/sheet/tm/conductivity fields are in ../../mesh/0/,
+# alongside the mesh. D is case-specific and stays committed here. f0f (the
+# face-interpolated, unit-length companion of f0 that electroMechanicalLaw
+# requires) is made from f0 by interpolateFibreField on the solid region,
+# with the region's interpolation scheme (skewCorrected linear).
+mkdir -p 0/electro 0/solid
+
+cp ../../mesh/0/fiber 0/solid/f0
+cp ../../mesh/0/sheet 0/solid/sheet
+runApplication -s solid interpolateFibreField -region solid
+cp ../../mesh/0/tm 0/electro/tm
+cp ../../mesh/0/tm 0/solid/tm
+cp ../../mesh/0/Conductivity 0/electro/Conductivity
+
+# tm is 0 at epicardium and 1 at endocardium in this mesh. The ionic
+# heterogeneity band lookup requires the opposite orientation (0 at
+# endocardium, 1 at epicardium), so derive t = 1 - tm for it to read.
+runApplication -s electro setExprFields -region electro
+
+# -------------------------
+# Run solver
+# -------------------------
+
+if $parallelRun; then
+    runApplication -s electro decomposePar -region electro
+    runApplication -s solid decomposePar -region solid
+    runParallel cardiacFoam
+    runApplication -s electro reconstructPar -region electro
+    runApplication -s solid reconstructPar -region solid
+    runApplication -s electro redistributeRestartState -region electro
+    runApplication -s solid redistributeRestartState -region solid
+else
+    runApplication cardiacFoam
+fi

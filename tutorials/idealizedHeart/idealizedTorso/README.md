@@ -2,36 +2,40 @@
 
 The idealized ventricles inside an idealized torso, with the body-surface ECG at
 nine electrodes over one beat (QRS and T wave). The bidomain myocardium is
-paced through the Purkinje network. The torso is coupled in one of two ways,
-chosen at run time:
+paced through the Purkinje network. Two cases couple the torso in two ways:
 
-| Coupling | What is solved | ECG |
+| Case | What is solved | ECG |
 |---|---|---|
-| `leadField` (default) | heart-only bidomain; the torso does not feed back | lead fields of the heart-torso conductor (`buildLeadFields`), applied to the heart source of `Vm` every step |
-| `bath` | one `phiE` over the heart and the torso, solved with `Vm` every step (two-way) | `phiE` of the electrode cells |
+| [`leadField/`](leadField/README.md) | heart-only bidomain; the torso does not feed back | lead fields of the heart-torso conductor (`buildLeadFields`), applied to the heart source of `Vm` every step |
+| [`bath/`](bath/README.md) | one `phiE` over the heart and the torso, solved with `Vm` every step (two-way) | `phiE` of the electrode cells |
 
-Both couplings use the same heart, mesh, ionic regions, Purkinje network, time
+Both cases use the same heart, mesh, ionic regions, Purkinje network, time
 step, wall treatment, electrodes and reference point. Their difference is the
-effect of the torso on the heart, together with the wall rule below.
+effect of the torso on the heart, together with the wall rule below. Their
+dictionaries differ in `constant/electroProperties` alone (`torsoCoupling
+leadField` or `bath`):
+
+```bash
+diff -r leadField/constant bath/constant
+```
 
 ## Regression
 
-Tier: `full` (expected skip in lightweight mode; needs solids4foam and PETSc).
-
-`regression/regressionTest.sh` runs
-`./Allrun leadField sealed parallel -endTime 0.03 -laplacian bounded` (6
+`leadField/regression/regressionTest.sh`, tier `full` (expected skip in
+lightweight mode; needs solids4foam and PETSc). It runs
+`./Allrun sealed parallel -endTime 0.03 -laplacian bounded` (6
 subdomains, `scotch`; about 16 min on 6 cores): by 30 ms the Purkinje network
 has excited the endocardium and the front is in the wall. It compares
-`regression/idealizedTorso.reference` (4 rows, values frozen from an earlier
+`leadField/regression/idealizedTorso.reference` (4 rows, values frozen from an earlier
 run of the code): the lowest `Vm` of the myocardium at 25 and 30 ms
 (`postProcessing/myocardiumVmMin.dat`, tolerance 1e-4 V), which with
 `-laplacian corrected` are about 12 and 14 mV lower, and the electrode
 potentials E5 and LL at 30 ms (`postProcessing/torsoECG.dat`, tolerance
-2e-5 V). The `bath` coupling has no run here; its heart-bath interface is
+2e-5 V). `bath` has no regression; its heart-bath interface is
 checked by `manufacturedSolutions/bathBidomain/slab`.
 
 ```bash
-./regression/regressionTest.sh
+./leadField/regression/regressionTest.sh
 ```
 
 ## Geometry
@@ -56,7 +60,7 @@ The torso conductivities are the cell field `bodyAndOrgansConductivity`.
 
 The heart conductivities are those of Clerc (1976), as used by Niederer et al.
 (2011), transversely isotropic about the fibre. `constant/heartConductivity`
-holds them as `(fibre crossFibre)` pairs. `Allrun` runs
+holds them as `(fibre crossFibre)` pairs. Each case's `Allrun` runs its
 `setup/heartConductivity.py`, which writes `0/ConductivityIntracellular` and
 `0/ConductivityExtracellular` as `sigmaCross I + (sigmaFibre - sigmaCross) f f`
 from the fibre field `0/fiber` (the frame fiber, sheet, sheetNormal is
@@ -69,7 +73,7 @@ orthonormal). Membrane: `chi` 1400 cm^-1, `cm` 1 µF/cm^2.
   - Bueno-Orovio with two transmural regions of `t` (`t` = 0 at the
     endocardium): endocardial on `[0, 0.6]`, epicardial on `[0.6, 1]`, blended
     over a width of 0.1.
-  - The apicobasal scaling of `tauSi` (0.97 to 1.04), as in `../electroHeart`.
+  - The apicobasal scaling of `tauSi` (0.97 to 1.04), as in `../electroHeart/monodomain`.
   - `constant/prePacingProperties` starts each region from its single-cell
     state paced to steady state at 1000 ms.
 - Purkinje network: `monodomain1DSolver`, `purkinjeGraph`, paced at its root
@@ -180,48 +184,44 @@ every time step (`postProcessing/torsoECG.dat`).
 ## Usage
 
 ```bash
-./Allrun leadField parallel         # default coupling, sealed, 6 ranks
+cd leadField                      # or bath
+./Allrun parallel                 # sealed, 6 ranks
 ./Allclean
-./Allrun bath parallel
-./Allrun bath stock parallel -endTime 0.02
+./Allrun stock parallel -endTime 0.02
 ```
 
 | Option | Meaning | Default |
 |---|---|---|
-| `leadField`, `bath` | torso coupling | `leadField` |
 | `sealed`, `stock` | wall treatment | `sealed` |
 | `parallel` | `decomposePar`, `buildLeadFields` (`leadField`), `cardiacFoam`, `reconstructPar`, `redistributeRestartState` on the ranks of `system/decomposeParDict` (6, scotch) | serial |
 | `-endTime t` | end time (s) | 0.6 |
 | `-laplacian corrected\|bounded` | Laplacian of `Vm` in the heart (see "Laplacian of Vm") | `corrected` |
 
-The electro dictionaries in `constant/`:
+The electro dictionaries in each case's `constant/`:
 
 | File | Holds |
 |---|---|
-| `electroProperties.leadField`, `electroProperties.bath` | the root: `myocardiumSolver bidomainSolver`, `torsoCoupling`, `conductionSystem yes`, `ecg yes` |
+| `electroProperties` | the root: `myocardiumSolver bidomainSolver`, `torsoCoupling leadField` or `bath`, `conductionSystem yes`, `ecg yes` |
 | `myocardiumProperties` | the bidomain myocardium: wall, cell zone, conductivity source, `chi`, `cm`, algorithm, the reference point of the heart-only `phiE` |
 | `ionicProperties` | the myocardium's cell model and its regions |
 | `conductionSystemProperties` | the Purkinje network, its cell model (`ionic`) and its coupling to the myocardium (`coupling`) |
-| `torsoProperties` | the torso conductor, the same for both couplings |
+| `torsoProperties` | the torso conductor, the same in both cases |
 | `ecgProperties` | the `torsoECG` electrodes |
 
-The two couplings differ in the root alone. `Allrun` removes the electro
-dictionary links of a previous run and links `constant/electroProperties` to
-`electroProperties.<coupling>`. Default: `leadField`, i.e.
-`electroProperties.leadField`. The link is listed in the case's `.gitignore`,
-and `Allclean` removes it.
+The two cases differ in the root alone; every file is a plain file of the
+case.
 
 - `stock`: `Allrun` writes `sealedHeartBoundary false` to `local/wall`, which
   `myocardiumProperties` includes when present, directly after its default
   `sealedHeartBoundary true`;
-- `bath`: `torsoCoupling bath` in `electroProperties.bath`. The heart-only
+- `bath`: `torsoCoupling bath` in its `electroProperties`. The heart-only
   reference point of `myocardiumProperties` is not read, and
   `bathPredictorCorrector` keeps its default `yes`, so
   each step solves `Vm` and then the two PIMPLE passes (`nOuterCorrectors 2`)
   of the global `phiE` and `Vm`.
 
 `leadField` needs cardiacFoam built with solids4foam and PETSc
-(`buildLeadFields`). `bath` does not.
+(`buildLeadFields`). `bath` runs in either build mode.
 
 ## Cost
 
@@ -251,31 +251,34 @@ residual by about 8 times (median 3.3e-3 to 3.4e-4).
 
 ```text
 idealizedTorso/
-├── Allrun
-├── Allclean
 ├── README.md
-├── regression/
-│   ├── regressionTest.sh
-│   ├── idealizedTorso.reference
-│   ├── tier
-│   └── needs-solids4foam
-├── constant/
-│   ├── electroProperties.leadField
-│   ├── electroProperties.bath
-│   ├── myocardiumProperties
-│   ├── ionicProperties
-│   ├── conductionSystemProperties
-│   ├── torsoProperties
-│   ├── ecgProperties
-│   ├── heartConductivity
-│   ├── physicsProperties
-│   └── prePacingProperties
-├── setup/
-│   └── heartConductivity.py
-└── system/
-    ├── controlDict
-    ├── decomposeParDict
-    ├── fvSchemes
-    ├── fvSolution
-    └── myocardiumVmMin
+├── leadField/
+│   ├── Allrun
+│   ├── Allclean
+│   ├── README.md
+│   ├── setup/
+│   │   └── heartConductivity.py
+│   ├── regression/
+│   │   ├── regressionTest.sh
+│   │   ├── idealizedTorso.reference
+│   │   ├── tier
+│   │   └── needs-solids4foam
+│   ├── constant/
+│   │   ├── electroProperties       torsoCoupling leadField
+│   │   ├── myocardiumProperties
+│   │   ├── ionicProperties
+│   │   ├── conductionSystemProperties
+│   │   ├── torsoProperties
+│   │   ├── ecgProperties
+│   │   ├── heartConductivity
+│   │   ├── physicsProperties
+│   │   └── prePacingProperties
+│   └── system/
+│       ├── controlDict
+│       ├── decomposeParDict
+│       ├── fvSchemes
+│       ├── fvSolution
+│       └── myocardiumVmMin
+└── bath/                           the same, with torsoCoupling bath, no
+                                    lead fields and no regression/
 ```

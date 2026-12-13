@@ -1,0 +1,26 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2412                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+
+type            probes;
+libs            ("libsampling.so");
+enabled         true;
+
+writeControl    writeTime;
+
+fields
+(
+    Vm
+    activationTime
+);
+
+probeLocations
+(
+    (0.02395 0.01743 -0.00191)
+);
+
+// ************************************************************************* //

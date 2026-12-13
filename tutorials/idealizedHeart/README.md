@@ -7,13 +7,33 @@ into version control.
 
 ```text
 idealizedHeart/
-├── mesh/            the one committed geometry (heartTorso) and the Purkinje graphs
-├── prepareHeartMesh  writes the heart mesh and its fields from mesh/heartTorso
-├── electroHeart/     healthy EP baseline, 3 solver-combination variants
-├── electroMechHeart/ sequential electromechanical coupling
-├── idealizedTorso/   the bidomain heart in an idealized torso, body-surface ECG
-└── pathos/          pathology-injection techniques (structural + ionic)
+├── mesh/              the one committed geometry (heartTorso) and the Purkinje graphs
+├── prepareHeartMesh   writes the heart mesh and its fields from mesh/heartTorso
+├── electroHeart/      healthy EP baseline, one case per solver combination
+│   ├── monodomain/    monodomain tissue, monodomain Purkinje cable
+│   ├── hybrid/        monodomain tissue, eikonal Purkinje network
+│   ├── eikonal/       eikonal tissue, eikonal Purkinje network
+│   └── setup/         ECG plotting scripts for a finished run (../setup/ from a case)
+├── electroMechHeart/  sequential electromechanical coupling
+│   ├── monodomain/
+│   └── eikonal/
+├── idealizedTorso/    the bidomain heart in an idealized torso, body-surface ECG
+│   ├── leadField/     heart-only bidomain, ECG from lead fields
+│   └── bath/          heart and torso phiE solved together
+└── pathos/            pathology-injection techniques (structural + ionic)
+    ├── conductionBlock/
+    └── ionicPathology/
+        ├── ischemia/
+        ├── brugada/
+        └── setup/
 ```
+
+Every case directory (one holding `Allrun`) is self-contained: its electro
+dictionaries are plain files in its `constant/`, with no variant files or
+links, and everything its `Allrun` runs is inside it or in `mesh/` and
+`prepareHeartMesh` (the regression runner copies only those). The `setup/`
+plotting scripts of a parent directory are for finished runs only. Cases that run the same heart with another model are siblings under
+one directory, whose `README.md` describes what they share.
 
 ## `mesh/`
 
@@ -54,25 +74,25 @@ bounding box x:[0.0, 4.0] y:[-2.0, 3.0] z:[-2.0, 2.0], scaled uniformly by
 
 ## `electroHeart/`
 
-Electrophysiology only, three solver combinations (`monodomain` default,
-`eikonal`, `hybrid`) selected at run time — see its own README for the
-full stack table and the numerical-stability notes the `eikonal` variant
-needed. `monodomain` is the regression-covered variant.
+Electrophysiology only, one case per solver combination: `monodomain`,
+`hybrid` and `eikonal`. See its README for the case table and the
+numerical-stability notes of the eikonal solve. All three are
+regression-covered.
 
 ## `electroMechHeart/`
 
-Sequential electromechanical coupling (TNNP ionic model, Land-Niederer
-active tension) on the same mesh — see its own README for mechanical
-boundary conditions and calibration caveats.
+Sequential electromechanical coupling (Land-Niederer active tension) on the
+same mesh: `monodomain` (TNNP ionic model in each cell) and `eikonal` (TNNP
+single-cell templates). See its README for mechanical boundary conditions
+and calibration caveats.
 
 ## `idealizedTorso/`
 
 The bidomain ventricles inside an idealized torso (blood, lungs, chest wall,
 torso) on their own heart/torso mesh, `mesh/heartTorso` (Git LFS), over one
-beat. The body-surface ECG comes from lead fields (`leadField`, one-way) or
-from a `phiE` over the heart and the torso (`bath`, two-way), chosen at run
-time. See its own README for the wall condition of each coupling and the
-cost.
+beat. The body-surface ECG comes from lead fields (`leadField/`, one-way) or
+from a `phiE` over the heart and the torso (`bath/`, two-way). See its README
+for the wall condition of each coupling and the cost.
 
 ## `pathos/`
 
@@ -84,11 +104,13 @@ Two techniques for injecting a pathology into the model —
 
 | Case | Tier |
 | --- | --- |
-| `electroHeart` | `full`: the three solver variants on the human tree |
-| `electroMechHeart` | `full`, an expected skip in `lightweight` build mode |
+| `electroHeart/monodomain`, `electroHeart/hybrid`, `electroHeart/eikonal` | `full`, each on the human tree |
+| `electroMechHeart/monodomain` | `full`, an expected skip in `lightweight` build mode |
+| `electroMechHeart/eikonal` | `none` |
 | `pathos/conductionBlock` | `full`: `lbbb` and `rbbb` |
-| `pathos/ionicPathology` | `none`: the solver is checked by `electroHeart`, the overrides by `../electrophysiologyProtocols/ionicHeterogeneity` |
-| `idealizedTorso` | `none`: the couplings are checked by `manufacturedSolutions/bathBidomain/slab` and `manufacturedSolutions/leadFieldECG` |
+| `pathos/ionicPathology/ischemia`, `pathos/ionicPathology/brugada` | `none`: the solver is checked by `electroHeart/monodomain`, the overrides by `../electrophysiologyProtocols/ionicHeterogeneity` |
+| `idealizedTorso/leadField` | `full`, an expected skip in `lightweight` build mode |
+| `idealizedTorso/bath` | `none`: the heart-bath interface is checked by `manufacturedSolutions/bathBidomain/slab` |
 
 `Alltest-regression` copies `mesh/heartTorso`, the Purkinje graphs and
 `prepareHeartMesh` into the sweep once, for every `idealizedHeart` case.
