@@ -129,6 +129,7 @@ with `run ./Allclean first` if a mesh log exists, and, for `-mesh tet`, when
 | `-exactStart` | start the iteration from the exact field outside the pinned cells (`initialiseExact`); with `-iterations 1` the field after one linearised solve from the exact one | off |
 | `-c0 x` | eikonal `c0` | 1 |
 | `-conormalStabilisation` | conormal magnitude as the implicit diffusion coefficient (`eikonalConormalStabilisation true`) | off |
+| `-nonlinearSolver picard\|newton` | outer fixed point or PETSc Newton (`eikonalNonlinearSolver`); see [Newton solver](#newton-solver) | picard |
 | `-relaxation x\|none` | equation relaxation of `activationTime`; `none` removes the `relaxationFactors` block | 0.9 |
 | `-eigenvalues "a b c"` | conductivity eigenvalues in place of the default tensor | default tensor |
 | `-fibreAngles "a b"` | fibre angle at the inner wall and its rotation across the wall, in degrees, with `-eigenvalues` | -20, 90 |
@@ -265,6 +266,42 @@ The iterations each level needs, the levels where the unrelaxed iteration
 fails, and the larger-`c0` runs are in the study READMEs
 ([hexConvergence](setup/studies/hexConvergence/README.md#outer-iterations-and-relaxation),
 [tetConvergence](setup/studies/tetConvergence/README.md#outer-iterations-and-relaxation)).
+
+### Newton solver
+
+`eikonalNonlinearSolver newton` (in `eikonalSolverCoeffs`; `-nonlinearSolver
+newton` here) replaces the outer fixed point with a Newton solve of the same
+discrete equation, through PETSc SNES. It needs `cardiacFoam` built with
+PETSc (`PETSC_DIR` set) and `eikonalAdvectionDiffusionApproach true`. After
+`eikonalNewtonPicardIterations` outer iterations (default 1), the residual
+`R = (A(psi) psi - b(psi))/V` of the assembled advection-diffusion equation,
+with every coefficient, flux and explicit correction rebuilt from the current
+`psi`, is driven to zero; relaxation does not enter it. The converged solution is
+the one the outer iteration converges to, so the errors are the same.
+
+- `eikonalNewtonJacobian mf` (default): Jacobian-free Newton-Krylov. The
+  Jacobian is applied by differencing the residual; the assembled outer
+  iteration matrix is only the preconditioner.
+- `eikonalNewtonJacobian fdcolor`: the Jacobian is assembled by coloured
+  finite differences on the cell-point-cell stencils of each cell and its face
+  neighbours. It is exact for the gradient schemes with stencils inside that
+  pattern (Gauss, least squares, `sealedWallLeastSquares`), and takes fewer
+  Krylov iterations and more residual evaluations than `mf`.
+- PETSc defaults: line-searched Newton, GMRES(200) with hypre BoomerAMG
+  (ILU or block Jacobi without hypre), stopped when `|R|_2` falls below
+  `1e-11 sqrt(nCells)` or by a factor `1e-12`. Options in
+  `system/petscOptions.eikonal`, if present, override them.
+- The seeds stay held throughout (no first-arrival release).
+
+`log.cardiacFoam` ends the solve with `eikonalSnes: reason <r>, Newton
+iterations ...`; a negative reason is a failed solve and is also reported as
+a warning. On the hex shell with `c0 = 3`, eigenvalues `0.17 0.019 0.01`
+and fibre angles `-60 120`, Newton converged in 11 to 14 iterations at every
+level from `N = 48` to `N = 384` (95.6M cells), for both `LUST` and
+`linearUpwind`, where the outer iteration relaxed by `0.9` needs about 4800
+iterations at `N = 48` and 10500 at `N = 96` with `LUST`. It gives the same
+errors. At `N = 24` with `LUST` neither Newton nor the outer iteration
+converged.
 
 ## Studies
 

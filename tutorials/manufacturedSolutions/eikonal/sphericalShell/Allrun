@@ -29,6 +29,10 @@ Options (parameters are written to local/ and included by the dictionaries):
   -c0 x                     eikonal c0 (default 1)
   -conormalStabilisation    conormal magnitude as the implicit diffusion coefficient
                             (eikonalConormalStabilisation)
+  -nonlinearSolver picard|newton
+                            outer fixed point (default) or PETSc Newton
+                            (eikonalNonlinearSolver; newton needs cardiacFoam built
+                            with PETSc and the advectionDiffusion formulation)
   -relaxation x|none        equation relaxation of activationTime (default 0.9); none
                             removes the relaxationFactors block
   -eigenvalues "a b c"      conductivity eigenvalues in place of the default tensor
@@ -58,6 +62,7 @@ N=12
 seed=1
 wallGradient=sealed
 formulation=advectionDiffusion
+nonlinearSolver=picard
 iterations=
 exactStart=false
 pinnedRadius=
@@ -137,6 +142,10 @@ do
             ;;
         -conormalStabilisation)
             conormalStabilisation=true
+            ;;
+        -nonlinearSolver)
+            needValue "$@"; nonlinearSolver="$2"; shift
+            oneOf -nonlinearSolver "$nonlinearSolver" picard newton
             ;;
         -relaxation)
             needValue "$@"; relaxation="$2"; shift
@@ -292,6 +301,15 @@ then
     echo "eikonalAdvectionDiffusionApproach true;" > local/formulation
 else
     echo "eikonalAdvectionDiffusionApproach false;" > local/formulation
+fi
+if [ "$nonlinearSolver" = newton ]
+then
+    if [ "$formulation" != advectionDiffusion ]
+    then
+        echo "${0##*/}: -nonlinearSolver newton needs -formulation advectionDiffusion" 1>&2
+        exit 1
+    fi
+    echo "eikonalNonlinearSolver newton;" >> local/formulation
 fi
 
 if [ -n "$iterations" ]
