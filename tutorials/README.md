@@ -92,7 +92,7 @@ its model directly, and a domain or model is named once.
   (`electroModel`, `myocardiumModel`, `ionicModel`, the coupler `type`,
   `conductionSystemSolver`, `ecgSolver`, `solutionAlgorithm`, `pvjKernel`)
   stops the run with the list of valid ones. A missing required entry stops
-  the run with OpenFOAM's "Entry '<key>' not found" message. A keyword that
+  the run with OpenFOAM's `Entry '<key>' not found` message. A keyword that
   the selected model does not read is ignored.
 - **Sibling cases.** Runs of the same geometry with different models or
   couplings are separate case directories under one parent directory
