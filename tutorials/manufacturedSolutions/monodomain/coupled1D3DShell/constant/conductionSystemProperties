@@ -56,7 +56,7 @@ purkinjeNetwork
 
     coupling
     {
-        electroDomainCoupler reactionDiffusionPvjCoupler;
+        type                 reactionDiffusionPvjCoupler;
 
         verificationModel
         {

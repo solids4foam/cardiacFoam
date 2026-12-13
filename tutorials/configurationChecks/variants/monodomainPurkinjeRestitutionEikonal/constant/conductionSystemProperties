@@ -31,7 +31,7 @@ purkinjeNetwork
 
     coupling
     {
-        electroDomainCoupler eikonalMonodomainPvjCoupler;
+        type                 eikonalMonodomainPvjCoupler;
         rPvj                 5000;
         pvjRadius            1e-3;
         couplingMode         bidirectional;

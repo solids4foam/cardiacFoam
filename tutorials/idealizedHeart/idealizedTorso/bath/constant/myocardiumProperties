@@ -17,6 +17,8 @@ FoamFile
 
 // Bidomain myocardium in the idealized torso, for both torso couplings
 
+myocardiumModel     bidomain;
+
 // Wall treatment: sealed; stock (local/wall, written by Allrun) sets it false
 sealedHeartBoundary true;
 #includeIfPresent "<case>/local/wall"

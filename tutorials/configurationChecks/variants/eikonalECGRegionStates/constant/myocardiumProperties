@@ -13,6 +13,8 @@ FoamFile
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
+myocardiumModel     eikonal;
+
 sealedHeartBoundary false;
 conductivitySource uniform;
 conductivity [ -1 -3 3 0 0 2 0 ] (0.04 0 0 0.04 0 0.02);

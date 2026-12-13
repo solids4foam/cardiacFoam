@@ -16,7 +16,7 @@ FoamFile
 // The leadFieldBox conductor whose fvSchemes change after the lead fields
 // are built (Allprepare): the ECG must refuse the stale lead fields.
 
-myocardiumSolver    monodomainSolver;
+electroModel        electrophysiology;
 torsoCoupling       leadField;
 conductionSystem    no;
 ecg                 yes;

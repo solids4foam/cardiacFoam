@@ -15,7 +15,7 @@ FoamFile
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
-myocardiumSolver    eikonalSolver;
+electroModel        electrophysiology;
 torsoCoupling       none;
 conductionSystem    yes;    // constant/conductionSystemProperties
 ecg                 yes;    // constant/ecgProperties

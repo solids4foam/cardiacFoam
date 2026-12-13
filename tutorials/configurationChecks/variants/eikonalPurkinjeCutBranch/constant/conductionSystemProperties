@@ -33,7 +33,7 @@ purkinjeNetwork
 
     coupling
     {
-        electroDomainCoupler eikonalPvjCoupler;
+        type                 eikonalPvjCoupler;
         seedProfile          front;
         pvjRadius            1e-3;
         couplingMode         unidirectional;

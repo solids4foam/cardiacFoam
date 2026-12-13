@@ -4,9 +4,8 @@
 #
 #   base     case under base/ providing mesh, system/ and Allprepare
 #   variant  files under variants/ copied over the base (at least
-#            constant/electroProperties and constant/myocardiumProperties,
-#            or for electromechanics constant/electroMechanicalProperties
-#            and constant/activeTensionProperties);
+#            constant/electroProperties and, for a tissue variant,
+#            constant/myocardiumProperties);
 #            a variant's Allprepare replaces the base's, and its
 #            Allprepare.parallel, if present, runs after decomposePar in
 #            np=N checks
@@ -27,8 +26,7 @@
 #            run directory (a post-processing utility);
 #            skip=<version>[,...] skips the check on those OpenFOAM versions;
 #            needs=solids4foam skips it in lightweight mode (the lead-field
-#            checks: buildLeadFields solves through solids4foam's PETSc layer;
-#            the electromechanics checks: the model is built with solids4foam)
+#            checks: buildLeadFields solves through solids4foam's PETSc layer)
 
 # ---- Myocardium models and options --------------------------------------
 monodomainExplicit                     slab  monodomainExplicit                     pass
@@ -47,7 +45,7 @@ monodomainVerificationNone             slab  monodomainVerificationNone         
 monodomainExplicitBatched              slab  monodomainExplicit                     pass  ionicProperties:ionicModel=BuenoOroviocompactBatched  ionicProperties:batchedIntegrator=rushLarsen  ionicProperties:batchedSubsteps=10
 monodomainStewart                      slab  monodomainExplicit                     pass  ionicProperties:ionicModel=Stewart  ionicProperties:tissue=myocyte
 monodomainStewartBatched               slab  monodomainExplicit                     pass  ionicProperties:ionicModel=StewartcompactBatched  ionicProperties:tissue=myocyte  ionicProperties:batchedIntegrator=rushLarsen  ionicProperties:batchedSubsteps=10
-# A keyword starting with '_' is a case variable and is accepted
+# A keyword starting with '_' is a case variable; it changes nothing
 monodomainCaseVariable                 slab  monodomainExplicit                     pass  myocardiumProperties:_caseVariable=1
 bidomain                               slab  bidomain                               pass
 eikonal                                slab  eikonal                                pass
@@ -158,25 +156,19 @@ monodomainIonicModelsRestartParallel   slab  monodomainIonicModels              
 
 # ---- Declared dictionaries ---------------------------------------------------
 # electroProperties declares the optional files with its switches: a declared
-# file that does not exist, and a file that exists without being declared;
-# the files every tissue configuration reads; ionicProperties beside the
-# eikonal solver, which integrates no cell model; a switch of the other
-# solver kind; a root without torsoCoupling (the torso cases are under
-# "Invalid configurations")
-conductionSystemFileMissing            slab  monodomainPurkinjeReactionDiffusion fail:sets~conductionSystem~yes~but  conductionSystemProperties!
-ecgFileMissing                         slab  monodomainPseudoECG         fail:sets~ecg~yes~but         ecgProperties!
-activeTensionFileMissing               singleCell singleCellTWorldActiveTension fail:sets~activeTension~yes~but  activeTensionProperties!
-conductionSystemFileUndeclared         slab  monodomainPurkinjeReactionDiffusion fail:exists~but~electroProperties~sets~conductionSystem~no  electroProperties:conductionSystem=no
-ecgFileUndeclared                      slab  monodomainPseudoECG         fail:exists~but~electroProperties~sets~ecg~no  electroProperties:ecg=no
-activeTensionFileUndeclared            singleCell singleCellTWorldActiveTension fail:exists~but~electroProperties~sets~activeTension~no  electroProperties:activeTension=no
+# file that does not exist; the files every tissue configuration reads; a
+# root without torsoCoupling (the torso cases are under "Invalid
+# configurations")
+conductionSystemFileMissing            slab  monodomainPurkinjeReactionDiffusion fail:constant/conductionSystemProperties  conductionSystemProperties!
+ecgFileMissing                         slab  monodomainPseudoECG         fail:constant/ecgProperties         ecgProperties!
+activeTensionFileMissing               singleCell singleCellTWorldActiveTension fail:constant/activeTensionProperties  activeTensionProperties!
 missingMyocardiumProperties            slab  monodomainExplicit          fail:constant/myocardiumProperties  myocardiumProperties!
 missingIonicProperties                 slab  monodomainExplicit          fail:constant/ionicProperties  ionicProperties!
-eikonalWithIonicProperties             slab  monodomainExplicit          fail:integrates~no~cell~model  electroProperties:myocardiumSolver=eikonalSolver
-singleCellWithTissueSwitch             singleCell singleCellBuenoOrovio  fail:applies~to~tissue~myocardium~solvers  electroProperties:ecg=no
 rootWithoutTorsoCoupling               slab  monodomainExplicit          fail:torsoCoupling            electroProperties:torsoCoupling!
 
 # ---- Invalid configurations: must stop with a clear fatal error ------------
-unknownMyocardiumSolver                slab  monodomainExplicit          fail:bogusSolver              electroProperties:myocardiumSolver=bogusSolver
+unknownElectroModel                    slab  monodomainExplicit          fail:bogusModel              electroProperties:electroModel=bogusModel
+unknownMyocardiumModel                 slab  monodomainExplicit          fail:bogusModel              myocardiumProperties:myocardiumModel=bogusModel
 bidomainReferencePointOutside          slab  bidomain                    fail:must~lie~in~exactly~one~cell   myocardiumProperties:phiERefPoint=(1~1~1)
 bidomainReferenceValueWithoutPoint     slab  bidomain                    fail:phiEReferenceValue~is~set~but~phiERefPoint~is~not   myocardiumProperties:phiERefPoint!
 unknownIonicModel                      slab  monodomainExplicit          fail:bogusIonicModel          ionicProperties:ionicModel=bogusIonicModel
@@ -191,7 +183,7 @@ unknownAdvanceScheme                   slab  monodomainPurkinjeReactionDiffusion
 unknownConductionSystemDomain          slab  monodomainPurkinjeReactionDiffusion fail:bogusDomain  conductionSystemProperties:purkinjeNetwork/conductionSystemDomain=bogusDomain
 unknownConductionSystemSolver          slab  monodomainPurkinjeReactionDiffusion fail:bogusSolver1D conductionSystemProperties:purkinjeNetwork/conductionSystemSolver=bogusSolver1D
 missingGraphFile                       slab  monodomainPurkinjeReactionDiffusion fail:missingGraph conductionSystemProperties:purkinjeNetwork/graphFile=missingGraph
-unknownElectroDomainCoupler            slab  monodomainPurkinjeReactionDiffusion fail:bogusCoupler conductionSystemProperties:purkinjeNetwork/coupling/electroDomainCoupler=bogusCoupler
+unknownElectroDomainCoupler            slab  monodomainPurkinjeReactionDiffusion fail:bogusCoupler conductionSystemProperties:purkinjeNetwork/coupling/type=bogusCoupler
 # conductionSystem yes with no network entry in conductionSystemProperties
 conductionSystemWithoutNetwork         slab  monodomainPurkinjeReactionDiffusion fail:conductionSystemProperties conductionSystemProperties:purkinjeNetwork!
 missingCouplingMode                    slab  monodomainPurkinjeReactionDiffusion fail:couplingMode conductionSystemProperties:purkinjeNetwork/coupling/couplingMode!
@@ -199,33 +191,22 @@ twoConductionNetworkDomains            slab  monodomainPurkinjeReactionDiffusion
 pvjDelayWithReactionDiffusion          slab  monodomainPurkinjeReactionDiffusion fail:pvjDelay~is~not~used conductionSystemProperties:purkinjeNetwork/coupling/pvjDelay=0.005
 seedProfileWithReactionDiffusion       slab  monodomainPurkinjeReactionDiffusion fail:seedProfile~is~used~only conductionSystemProperties:purkinjeNetwork/coupling/seedProfile=front
 unknownSeedProfile                     slab  eikonalPurkinje                        fail:Unknown~seedProfile conductionSystemProperties:purkinjeNetwork/coupling/seedProfile=bogus
-eikonalPvjCouplerOnMonodomain          slab  monodomainPurkinjeRestitutionEikonal fail:needs~myocardiumSolver~eikonalSolver conductionSystemProperties:purkinjeNetwork/coupling/electroDomainCoupler=eikonalPvjCoupler conductionSystemProperties:purkinjeNetwork/coupling/rPvj! conductionSystemProperties:purkinjeNetwork/coupling/seedProfile=flat conductionSystemProperties:purkinjeNetwork/coupling/couplingMode=unidirectional
+eikonalPvjCouplerOnMonodomain          slab  monodomainPurkinjeRestitutionEikonal fail:needs~myocardiumModel~eikonal conductionSystemProperties:purkinjeNetwork/coupling/type=eikonalPvjCoupler conductionSystemProperties:purkinjeNetwork/coupling/rPvj! conductionSystemProperties:purkinjeNetwork/coupling/seedProfile=flat conductionSystemProperties:purkinjeNetwork/coupling/couplingMode=unidirectional
 unknownEcgSolver                       slab  monodomainPseudoECG         fail:bogusECG                 ecgProperties:ECG/ecgSolver=bogusECG
 # A complete eikonalECG entry (sampling is required) on a monodomain heart
-eikonalECGWithMonodomain               slab  monodomainPseudoECG         fail:requires~myocardiumSolver~eikonalSolver  ecgProperties:ECG/ecgSolver=eikonalECG  ecgProperties:ECG/sampling={start~0;end~0.01;deltaT~1e-3;}
+eikonalECGWithMonodomain               slab  monodomainPseudoECG         fail:requires~myocardiumModel~eikonal  ecgProperties:ECG/ecgSolver=eikonalECG  ecgProperties:ECG/sampling={start~0;end~0.01;deltaT~1e-3;}
 eikonalSeedBoxListSizeMismatch         slab  eikonal                                fail:same~size  myocardiumProperties:stimulusLocationMinList=((0~0~0)~(9e-3~0~0))  myocardiumProperties:stimulusLocationMaxList=((1e-3~10e-3~0.1e-3))
 twoPseudoECGDomains                    slab  monodomainPseudoECG         fail:both~select~ecgSolver~pseudoECG ecgProperties:ECG2={ecgSolver~pseudoECG;sigmaExtracellular~0.2;electrodePositions~{E3~(0.005~0.005~0.00005);}}
 eikonalECGWithoutHeterogeneity         slab  eikonalECG                  fail:ionicHeterogeneity       myocardiumProperties:ionicHeterogeneity!
-# The torso: torsoECG with torsoCoupling none; torsoProperties with
-# torsoCoupling none, and torsoCoupling leadField without torsoProperties;
-# the bath with a monodomain heart; a key of pseudoECG in a torsoECG domain;
-# Gi in an ECG domain entry; the keyword leadFieldECG and a
-# bathPotentialDomain block, which no electro dictionary accepts; the
-# phiERefPoint of a grounded torso, and bathPredictorCorrector and a
-# monodomain Gi without the torso coupling that reads them
+# The torso: torsoECG with torsoCoupling none; torsoCoupling leadField
+# without torsoProperties; the bath with a monodomain heart; the keyword
+# leadFieldECG
 torsoECGWithoutTorso                   slab  bidomainPseudoECG           fail:selects~ecgSolver~torsoECG  ecgProperties:ECG/ecgSolver=torsoECG  ecgProperties:ECG/sigmaExtracellular!
-torsoFileUndeclared                    bath  monodomainLeadFieldECG      fail:exists~but~electroProperties~sets~torsoCoupling~none  electroProperties:torsoCoupling=none  skip=v2312  needs=solids4foam
-torsoFileMissing                       bath  monodomainLeadFieldECG      fail:sets~torsoCoupling~leadField~but  torsoProperties!  skip=v2312  needs=solids4foam
-bathCouplingWithMonodomain             bath  monodomainLeadFieldECG      fail:needs~myocardiumSolver~bidomainSolver  electroProperties:torsoCoupling=bath  electroProperties:ecg=no  ecgProperties!  myocardiumProperties:conductivityIntracellular!  myocardiumProperties:conductivityExtracellular!  skip=v2312  needs=solids4foam
-torsoECGWithPseudoECGKey               bath  bathTorsoECG                fail:sigmaExtracellular       ecgProperties:ECG/sigmaExtracellular=0.2  skip=v2312
-torsoECGEntryWithGi                    bath  bathTorsoECG                fail:conductivityIntracellular~belongs~in~constant/myocardiumProperties  ecgProperties:ECG/conductivityIntracellular=[~-1~-3~3~0~0~2~0~]~(0.1~0~0~0.1~0~0.1)  skip=v2312
+torsoFileMissing                       bath  monodomainLeadFieldECG      fail:constant/torsoProperties  torsoProperties!  skip=v2312  needs=solids4foam
+bathCouplingWithMonodomain             bath  monodomainLeadFieldECG      fail:needs~myocardiumModel~bidomain  electroProperties:torsoCoupling=bath  electroProperties:ecg=no  ecgProperties!  myocardiumProperties:conductivityIntracellular!  myocardiumProperties:conductivityExtracellular!  skip=v2312  needs=solids4foam
 leadFieldECGKeyword                    bath  monodomainLeadFieldECG      fail:Unknown~ecgSolver~'leadFieldECG'  ecgProperties:ECG/ecgSolver=leadFieldECG  skip=v2312  needs=solids4foam
-bathPotentialDomainBlock               bath  bathBidomain                fail:bathPotentialDomain      myocardiumProperties:bathPotentialDomain={bathCellZones~(bath);}  skip=v2312
 bathWithoutCellZone                    bath  bathBidomain                fail:subset~cell~map          myocardiumProperties:cellZone!
 unknownBathInterfaceInterpolation      bath  bathBidomain                fail:bogusInterpolation       torsoProperties:interfaceConductivityInterpolation=bogusInterpolation
-torsoReferenceWithGround               bath  bathBidomain                fail:read~only~without~groundPatches  torsoProperties:groundPatches={xMin~0;}
-bathPredictorCorrectorWithoutBath      slab  bidomain                    fail:only~with~torsoCoupling~bath  myocardiumProperties:bathPredictorCorrector=false
-monodomainGiWithoutLeadField           slab  monodomainExplicit          fail:only~with~torsoCoupling~leadField  myocardiumProperties:conductivityIntracellular=[~-1~-3~3~0~0~2~0~]~(0.12~0~0~0.12~0~0.06)
 # conormalHarmonic without nInterfaceGradientCorrectors in the phiE solver
 # entry of fvSolution
 conormalWithoutGradientCorrectors      bath  bathBidomain                fail:nInterfaceGradientCorrectors  torsoProperties:interfaceConductivityInterpolation=conormalHarmonic
@@ -234,15 +215,14 @@ bathPhiEFileOverride                   bath  bathPhiEFileOverride         fail:g
 leadFieldCurrentVaryingInTime          bath  bidomainLeadFieldECG        fail:vary~in~time   torsoProperties:surfaceCurrentPatches={xMax~table~((0~0)~(1~0.01));}  skip=v2312  needs=solids4foam
 # Torso ECG from lead fields: an electrode without a lead field; the
 # conductivity changed after building; Gi (Gi+Ge)^-1 Ge not the monodomain
-# conductivity; a monodomain heart without Gi; Gi given to a bidomain ECG
-# domain; an electrode in the heart and one outside the mesh (also with the
+# conductivity; a monodomain heart without Gi; an electrode in the heart and
+# one outside the mesh (also with the
 # bath); the bidomain global heart trace; a nonlinear scheme and a cached
 # gradient (refused by buildLeadFields); schemes changed after building
 leadFieldMissing                       bath  bidomainLeadFieldECG        fail:has~no~lead-field~file   ecgProperties:ECG/electrodePositions/added=(-0.7~0.05~0.05)  skip=v2312  needs=solids4foam
 leadFieldSignatureStale                bath  bidomainLeadFieldECG        fail:case:~~sumGe   myocardiumProperties:conductivityExtracellular=[~-1~-3~3~0~0~2~0~]~(0.05~0~0~0.05~0~0.0125)  skip=v2312  needs=solids4foam
 monodomainLeadFieldInconsistentGi      bath  monodomainLeadFieldECG      fail:differs~from~Gi~(Gi+Ge)^-1~Ge  myocardiumProperties:conductivityIntracellular=[~-1~-3~3~0~0~2~0~]~(0.24~0~0~0.12~0~0.06)  skip=v2312  needs=solids4foam
-monodomainLeadFieldWithoutGi           bath  monodomainLeadFieldECG      fail:builds~the~lead~fields~of~a~monodomainSolver~heart  myocardiumProperties:conductivityIntracellular!  skip=v2312  needs=solids4foam
-bidomainLeadFieldWithGi                bath  bidomainLeadFieldECG        fail:conductivityIntracellular~belongs~in~constant/myocardiumProperties  ecgProperties:ECG/conductivityIntracellular=[~-1~-3~3~0~0~2~0~]~(0.1~0~0~0.1~0~0.1)  skip=v2312  needs=solids4foam
+monodomainLeadFieldWithoutGi           bath  monodomainLeadFieldECG      fail:builds~the~lead~fields~of~a~monodomain~heart  myocardiumProperties:conductivityIntracellular!  skip=v2312  needs=solids4foam
 leadFieldElectrodeInHeart              bath  monodomainLeadFieldECG      fail:must~lie~in~the~torso  ecgProperties:ECG/electrodePositions/right=(0.5~0.05~0.05)  skip=v2312  needs=solids4foam
 torsoECGElectrodeOutside               bath  bathTorsoECG                fail:lies~outside~mesh  ecgProperties:ECG/electrodePositions/outside=(3~0.05~0.05)  skip=v2312
 leadFieldElectrodeOutside              bath  monodomainLeadFieldECG      fail:lies~outside~mesh  ecgProperties:ECG/electrodePositions/outside=(3~0.05~0.05)  skip=v2312  needs=solids4foam
@@ -252,8 +232,6 @@ leadFieldGradientCache                 leadFieldBox  leadFieldBoxGradientCache  
 leadFieldSchemesStale                  leadFieldBox  leadFieldBoxStaleSchemes   fail:Gauss~linear~uncorrected  skip=v2312  needs=solids4foam
 leadFieldMeshRenumbered                leadFieldBox  leadFieldBoxRenumbered     fail:does~not~belong~to~the~cells  skip=v2312  needs=solids4foam
 unknownActiveTensionModel              singleCell singleCellTWorldActiveTension fail:bogusTension     activeTensionProperties:activeTensionModel=bogusTension
-# electroMechanicalProperties holds the model's keys flat; any other is fatal
-electroMechanicalUnknownKeyword        electroMechanics electroMechanics    fail:zzzUnknownKey            electroMechanicalProperties:zzzUnknownKey=1  needs=solids4foam
 # ionicModels: an ionic key beside the blocks; two
 # blocks claiming the same cells; cells in no block; an unknown cellZone; a
 # block with neither cellZone nor field; a range with min > max; no blocks;
@@ -268,32 +246,9 @@ ionicModelsWithoutBlocks               slab  monodomainIonicModels       fail:io
 ionicModelsPrePacing                   slab  monodomainIonicModelsPrePacing fail:prePacing~is~not~available~with~ionicModels
 ionicModelsVerificationModel           slab  monodomainIonicModels       fail:verification~model~is~not~available~with~ionicModels  myocardiumProperties:verificationModel={type~manufacturedFDAMonodomainVerifier;}
 
-# ---- Misspelt or unknown entries: must stop and name the valid ones ---------
-unknownTopLevelKeyword                 slab  monodomainExplicit          fail:zzzUnknownKey            electroProperties:zzzUnknownKey=1
-unknownMyocardiumKeyword               slab  monodomainExplicit          fail:zzzUnknownKey            myocardiumProperties:zzzUnknownKey=1
-# A keyword that the selected model does not read, though another model does:
-# the error names the models that read it
-monodomainEikonalKeyword               slab  monodomainExplicit          fail:not~read~by~myocardiumSolver~monodomainSolver  myocardiumProperties:c0=1
-bidomainMonodomainKeyword              slab  bidomain                    fail:not~read~by~myocardiumSolver~bidomainSolver  myocardiumProperties:conductivity=1
-eikonalReactionDiffusionKeyword        slab  eikonal                     fail:not~read~by~myocardiumSolver~eikonalSolver  myocardiumProperties:solutionAlgorithm=implicit
-eikonalIonicKeyword                    slab  eikonal                     fail:'ionicModel':~eikonalSolver~integrates~no~cell~model  myocardiumProperties:ionicModel=BuenoOrovio
-monodomain1DNetworkRestingVm           slab  monodomainPurkinjeReactionDiffusion fail:not~read~by~conductionSystemSolver~monodomain1DSolver  conductionSystemProperties:purkinjeNetwork/vm1DRest=-0.084
-eikonalMonodomainCouplerDebug          slab  monodomainPurkinjeRestitutionEikonal fail:not~read~by~electroDomainCoupler~eikonalMonodomainPvjCoupler  conductionSystemProperties:purkinjeNetwork/coupling/debugCoupling=true
-# A network cell model: ionic for a solver that integrates none, and none
-# for monodomain1DSolver, which integrates one
-restitutionNetworkWithIonic            slab  monodomainPurkinjeRestitutionEikonal fail:conductionSystemSolver~restitutionEikonalSolver1D~integrates~no~cell~model  conductionSystemProperties:purkinjeNetwork/ionic={solver~RKF45;}
-networkWithoutIonic                    slab  monodomainPurkinjeReactionDiffusion fail:which~integrates~a~cell~model  conductionSystemProperties:purkinjeNetwork/ionic!
-# A keyword written in another electro dictionary than its own: the error
-# names the file it belongs in
-ionicKeyInElectroProperties            slab  monodomainExplicit          fail:belongs~in~constant/ionicProperties  electroProperties:ionicModel=BuenoOrovio
-myocardiumKeyInIonicProperties         slab  monodomainExplicit          fail:belongs~in~constant/myocardiumProperties  ionicProperties:solutionAlgorithm=explicit
-misspeltActiveTensionModel             singleCell singleCellTWorldActiveTension fail:did~you~mean~'activeTensionModel' activeTensionProperties:activeTensionModel! activeTensionProperties:activeTensionModl=LandNiedererTWorld
-misspeltStimulusKeyword                slab  monodomainExplicit          fail:did~you~mean~'stimulusIntensity' myocardiumProperties:externalStimulus/stimulusIntensty=1
-misspeltCouplingKeyword                slab  monodomainPurkinjeReactionDiffusion fail:did~you~mean~'pvjRadius' conductionSystemProperties:purkinjeNetwork/coupling/pvjRadiu=1e-3
-misspeltPurkinjeKeyword                slab  monodomainPurkinjeReactionDiffusion fail:did~you~mean~'purkinjeConductivity' conductionSystemProperties:purkinjeNetwork/purkinjeConductivty=0.4
-misspeltNetworkIonicKeyword            slab  monodomainPurkinjeReactionDiffusion fail:did~you~mean~'ionicModel' conductionSystemProperties:purkinjeNetwork/ionic/ionicModl=BuenoOrovio
-unknownEcgDomainKeyword                slab  monodomainPseudoECG         fail:zzzUnknownKey            ecgProperties:ECG/zzzUnknownKey=1
-ecgDomainCoupling                      slab  monodomainPseudoECG         fail:'coupling' ecgProperties:ECG/coupling={electroDomainCoupler~reactionDiffusionPvjCoupler;}
+# ---- Misspelt or unknown values: must stop and name the valid ones ----------
+# A network of monodomain1DSolver without its ionic sub-dictionary
+networkWithoutIonic                    slab  monodomainPurkinjeReactionDiffusion fail:ionic  conductionSystemProperties:purkinjeNetwork/ionic!
 misspeltSolutionAlgorithm              slab  monodomainExplicit          fail:did~you~mean~'explicit'  myocardiumProperties:solutionAlgorithm=expicit
 misspeltPvjKernel                      slab  monodomainPurkinjeReactionDiffusionBidirectional fail:did~you~mean~'gaussian' conductionSystemProperties:purkinjeNetwork/coupling/pvjKernel=gausian
 unknownEikonalPvjCouplingScheme        slab  monodomainPurkinjeRestitutionEikonal fail:bogusScheme conductionSystemProperties:purkinjeNetwork/coupling/pvjCouplingScheme=bogusScheme

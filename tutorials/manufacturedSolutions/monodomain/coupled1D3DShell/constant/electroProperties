@@ -21,7 +21,7 @@ FoamFile
 // its terminals on the endocardium at (-0.5 0 0) and (0.5 0 0). Each support
 // is cut by the curved sealed wall.
 
-myocardiumSolver    monodomainSolver;
+electroModel        electrophysiology;
 torsoCoupling       none;
 conductionSystem    yes;
 ecg                 no;

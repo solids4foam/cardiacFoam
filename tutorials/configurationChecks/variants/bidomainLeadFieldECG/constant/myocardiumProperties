@@ -13,6 +13,8 @@ FoamFile
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
+myocardiumModel     bidomain;
+
 sealedHeartBoundary false;
 bathHeartPhiETrace zeroGradient;
 conductivitySource uniform;

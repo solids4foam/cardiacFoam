@@ -14,5 +14,19 @@ FoamFile
     object      electroProperties;
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
-myocardiumSolver    singleCellSolver;
+electroModel        singleCell;
 activeTension       yes;
+
+singleCellStimulus
+{
+    stim_start      20;
+    stim_duration   1;
+    stim_amplitude  60;
+    stim_period_S1  1000;
+    nstim1          2;
+    stim_period_S2  0;
+    nstim2          0;
+}
+
+writeAfterTime  0;
+writeFrequency  0.001;

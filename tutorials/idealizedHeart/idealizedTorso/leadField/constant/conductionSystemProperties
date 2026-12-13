@@ -50,7 +50,7 @@ purkinjeNetwork
     // The coupling of this network to the myocardium
     coupling
     {
-        electroDomainCoupler    reactionDiffusionPvjCoupler;
+        type                    reactionDiffusionPvjCoupler;
         rPvj                    1000;
         pvjRadius               1.65e-3;
         couplingMode            unidirectional;

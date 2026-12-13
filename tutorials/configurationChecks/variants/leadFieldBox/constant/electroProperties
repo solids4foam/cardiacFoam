@@ -18,7 +18,7 @@ FoamFile
 // Gi/3), oblique to every face. The torso conductor is pinned with a
 // non-zero reference value.
 
-myocardiumSolver    monodomainSolver;
+electroModel        electrophysiology;
 torsoCoupling       leadField;
 conductionSystem    no;
 ecg                 yes;

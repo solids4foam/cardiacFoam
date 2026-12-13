@@ -16,7 +16,7 @@ FoamFile
 // The leadFieldBox conductor with grad(phiE) cached (system/fvSolution):
 // the lead-field build must refuse it.
 
-myocardiumSolver    monodomainSolver;
+electroModel        electrophysiology;
 torsoCoupling       leadField;
 conductionSystem    no;
 ecg                 yes;

@@ -40,7 +40,7 @@ purkinjeNetwork
     // The coupling of this network to the myocardium
     coupling
     {
-        electroDomainCoupler    eikonalMonodomainPvjCoupler;
+        type                    eikonalMonodomainPvjCoupler;
         rPvj                    5000;
         pvjRadius               0.0006;
         couplingMode            bidirectional;

@@ -40,7 +40,7 @@ purkinjeNetwork
 
     coupling
     {
-        electroDomainCoupler reactionDiffusionPvjCoupler;
+        type                 reactionDiffusionPvjCoupler;
         rPvj                 1000;
         pvjRadius            1e-3;
         couplingMode         unidirectional;

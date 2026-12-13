@@ -18,7 +18,7 @@ FoamFile
 // Heart-only bidomain, recorded through lead fields; the torso does not feed
 // back
 
-myocardiumSolver    bidomainSolver;
+electroModel        electrophysiology;
 torsoCoupling       leadField;  // constant/torsoProperties
 conductionSystem    yes;        // constant/conductionSystemProperties
 ecg                 yes;        // constant/ecgProperties

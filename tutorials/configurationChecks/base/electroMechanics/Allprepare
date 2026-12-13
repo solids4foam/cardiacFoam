@@ -1,4 +1,0 @@
-#!/bin/bash
-# Nothing to prepare: the electromechanics checks stop while the
-# electromechanical model reads its dictionaries, before any mesh is read
-cd "${0%/*}" || exit 1

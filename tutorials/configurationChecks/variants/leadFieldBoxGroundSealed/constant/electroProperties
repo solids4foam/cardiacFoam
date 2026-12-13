@@ -16,7 +16,7 @@ FoamFile
 // The leadFieldBox conductor with a sealed heart boundary and the torso
 // grounded on xMin (fixed-value rows of the lead-field operator).
 
-myocardiumSolver    monodomainSolver;
+electroModel        electrophysiology;
 torsoCoupling       leadField;
 conductionSystem    no;
 ecg                 yes;

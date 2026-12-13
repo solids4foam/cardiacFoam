@@ -16,7 +16,7 @@ FoamFile
 // The bath composition of the heart--torso cases with a Purkinje network.
 // The 1-D column of the bath base, scaled to centimetres (system/), so that
 // the network excites the myocardium through its junction.
-myocardiumSolver    bidomainSolver;
+electroModel        electrophysiology;
 torsoCoupling       bath;
 conductionSystem    yes;
 ecg                 yes;

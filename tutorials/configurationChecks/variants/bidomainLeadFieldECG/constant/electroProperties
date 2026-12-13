@@ -17,7 +17,7 @@ FoamFile
 // the torso ECG from lead fields: Gi and Ge are those of
 // myocardiumProperties, the torso conductor is torsoProperties.
 
-myocardiumSolver    bidomainSolver;
+electroModel        electrophysiology;
 torsoCoupling       leadField;
 conductionSystem    no;
 ecg                 yes;

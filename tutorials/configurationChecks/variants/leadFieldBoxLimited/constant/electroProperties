@@ -16,7 +16,7 @@ FoamFile
 // The leadFieldBox conductor with a limited snGrad (system/fvSchemes): the
 // lead-field build must refuse the nonlinear operator.
 
-myocardiumSolver    monodomainSolver;
+electroModel        electrophysiology;
 torsoCoupling       leadField;
 conductionSystem    no;
 ecg                 yes;

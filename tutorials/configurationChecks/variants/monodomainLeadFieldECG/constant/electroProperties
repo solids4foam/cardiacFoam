@@ -17,7 +17,7 @@ FoamFile
 // gives Gi and Ge with Gi (Gi+Ge)^-1 Ge equal to the monodomain
 // conductivity; the torso conductor is torsoProperties.
 
-myocardiumSolver    monodomainSolver;
+electroModel        electrophysiology;
 torsoCoupling       leadField;
 conductionSystem    no;
 ecg                 yes;

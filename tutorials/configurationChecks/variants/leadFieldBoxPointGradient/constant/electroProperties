@@ -16,7 +16,7 @@ FoamFile
 // The leadFieldBox conductor with point-stencil gradients of phiE
 // (system/fvSchemes), probed with the point pattern.
 
-myocardiumSolver    monodomainSolver;
+electroModel        electrophysiology;
 torsoCoupling       leadField;
 conductionSystem    no;
 ecg                 yes;

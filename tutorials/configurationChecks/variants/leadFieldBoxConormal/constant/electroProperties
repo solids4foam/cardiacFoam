@@ -16,7 +16,7 @@ FoamFile
 // The leadFieldBox conductor with the conormalHarmonic heart-torso faces
 // (interfaceGradient passes in the explicit part).
 
-myocardiumSolver    monodomainSolver;
+electroModel        electrophysiology;
 torsoCoupling       leadField;
 conductionSystem    no;
 ecg                 yes;
