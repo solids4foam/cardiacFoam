@@ -33,9 +33,10 @@ Description
         mf       (default) Jacobian-free Newton-Krylov: the Jacobian is applied
                  matrix-free (-snes_mf_operator) by differencing R, and P is
                  only the preconditioner
-        fdcolor  the Jacobian is assembled by coloured finite differences of R
-                 on the pattern of the cell-point-cell stencils of each cell
-                 and of its face neighbours. Exact for gradient schemes whose
+        fdcolor  (serial only; mf in parallel) the Jacobian is assembled by
+                 coloured finite differences of R on the pattern of the
+                 cell-point-cell stencils of each cell and of its face
+                 neighbours. Exact for gradient schemes whose
                  stencil is within cell-point-cell (Gauss, least squares,
                  sealedWallLeastSquares); fewer Krylov iterations, more
                  residual evaluations
@@ -305,12 +306,21 @@ public:
         {
             check(PetscInitializeNoArguments(), "PetscInitialize");
         }
-        const bool mf = (jacobianType_ == "mf");
-        if (!mf && jacobianType_ != "fdcolor")
+        if (jacobianType_ != "mf" && jacobianType_ != "fdcolor")
         {
-            FatalErrorInFunction << "eikonalSnesJacobian " << jacobianType_
+            FatalErrorInFunction << "eikonalNewtonJacobian " << jacobianType_
                 << " is not mf or fdcolor" << exit(FatalError);
         }
+        // The coloured pattern omits the stencils of face neighbours on other
+        // processors, so it is exact in serial only
+        if (jacobianType_ == "fdcolor" && Pstream::parRun())
+        {
+            WarningInFunction
+                << "eikonalNewtonJacobian fdcolor is serial only; using mf"
+                << endl;
+            jacobianType_ = "mf";
+        }
+        const bool mf = (jacobianType_ == "mf");
 
         // Defaults, then the case file on top
         PetscOptionsClear(nullptr);

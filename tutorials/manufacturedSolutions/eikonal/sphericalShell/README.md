@@ -282,8 +282,8 @@ the one the outer iteration converges to, so the errors are the same.
 - `eikonalNewtonJacobian mf` (default): Jacobian-free Newton-Krylov. The
   Jacobian is applied by differencing the residual; the assembled outer
   iteration matrix is only the preconditioner.
-- `eikonalNewtonJacobian fdcolor`: the Jacobian is assembled by coloured
-  finite differences on the cell-point-cell stencils of each cell and its face
+- `eikonalNewtonJacobian fdcolor` (serial only; parallel runs fall back to
+  `mf`): the Jacobian is assembled by coloured finite differences on the cell-point-cell stencils of each cell and its face
   neighbours. It is exact for the gradient schemes with stencils inside that
   pattern (Gauss, least squares, `sealedWallLeastSquares`), and takes fewer
   Krylov iterations and more residual evaluations than `mf`.
