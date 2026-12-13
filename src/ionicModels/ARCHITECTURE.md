@@ -82,6 +82,7 @@ addToRunTimeSelectionTable(ionicModel, MyModel, dictionary);
 - `ionicModelGPU` — GPU-oriented ionic-model layer
 - `ionicHeterogeneity` — region-parsing and weight-math utilities (no model dependencies)
 - `ionicHeterogeneityOrchestrator` — free-function orchestration layer for heterogeneity dispatch
+- `compositeIonicModel` — one member ionic model per `ionicModels` block, each on its own integration points
 - `configuredIonicModel` — heterogeneity support layer for scalar models (provides `HETEROGENEOUS_CONSTANTS_` and forwarding overrides)
 - `batchedIonicCore` — compact SoA storage helpers for batched execution
 - `batchedIonicModel` — reusable batched execution base
@@ -199,6 +200,28 @@ reports `myocyte` only — but a region can still be given endo/M/epi-like
 behaviour by hand: declare it with `baseline myocyte` and layer an
 `ionicConstantOverrides.<name>` block on top to override the constants that
 differ for that region.
+
+## Composite ionic model
+
+`compositeIonicModel` is an `ionicModel` that owns one member model per block
+and the block of every integration point. Each member is an ordinary model
+built by `ionicModel::New` on its own points, so scalar, batched and GPU
+members can be combined.
+
+- `solveODE` and `evaluateIonicCurrent` gather `Vm` (and the Vm rate under
+  sbdf2) into each member and scatter `Iion` back.
+- `signal(i, s)` asks the member that owns point `i`.
+- Restart: each member reads and writes `<Model>State.<block>`;
+  `VmFromState` and `refreshRestartState` go through each member's points.
+- Export: each member exports into a buffer of its own points, which is
+  copied to the cells of its block.
+- `exportFields` and `configureIonicHeterogeneity` stop with an error: the
+  heterogeneity belongs to each member.
+
+The composite is not in the run-time selection table, since it needs the
+point-to-block map. `myocardiumDomainInterface` builds it from the
+`ionicModels` block, assigns cells to blocks from each block's `cellZone` or
+`field` range, and configures each block's `ionicHeterogeneity` on its member.
 
 ## Manufactured ionic models
 

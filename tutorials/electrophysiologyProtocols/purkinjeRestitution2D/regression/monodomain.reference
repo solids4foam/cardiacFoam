@@ -9,7 +9,16 @@ probe  postProcessing/purkinjeNetwork.dat  0.305  5  -0.0626353566  1e-6
 probe  postProcessing/purkinjeNetwork.dat  0.305  7  -0.0758957031  1e-6
 probe  postProcessing/purkinjeNetwork.dat  0.305  9  -0.0709806861  1e-6
 # Junction current into the tissue.
-probe  postProcessing/purkinjeNetwork.dat  0.305  2  -6041.88396    5
+probe  postProcessing/purkinjeNetwork.dat  0.305  2  -6041.87096    5
 probe  postProcessing/purkinjeNetwork.dat  0.305  4  -6191.65009    5
-probe  postProcessing/purkinjeNetwork.dat  0.320  2  -1028.87739    5
+probe  postProcessing/purkinjeNetwork.dat  0.320  2  -1028.86243    5
 probe  postProcessing/purkinjeNetwork.dat  0.320  4  -1507.08188    5
+# tissueProbes/0/Vm columns: $1 time, $2 atria (12.5, 25) mm [V], $3 ventricles
+# (37.5, 25) mm [V]. Atria at rest before the wave crosses from the
+# ventricles, then on the plateau and repolarising.
+probe  postProcessing/tissueProbes/0/Vm  0.105  2  -0.0820376  1e-6
+probe  postProcessing/tissueProbes/0/Vm  0.205  2  -0.0195658  1e-6
+probe  postProcessing/tissueProbes/0/Vm  0.305  2  -0.0375234  1e-6
+probe  postProcessing/tissueProbes/0/Vm  0.105  3   0.022087   1e-6
+probe  postProcessing/tissueProbes/0/Vm  0.205  3   0.0090492  1e-6
+probe  postProcessing/tissueProbes/0/Vm  0.305  3  -0.0286457  1e-6

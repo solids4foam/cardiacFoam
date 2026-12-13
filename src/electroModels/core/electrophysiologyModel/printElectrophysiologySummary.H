@@ -53,9 +53,25 @@ Author
             << "  " << solverUnderline << nl;
 
         // 1. Myocardium
-        const word myoIonic = coeffs.lookupOrDefault<word>("ionicModel", "none");
-        Info<< "  myocardium          : " << myoSolver << nl
-            << "    Ionic Model       : " << myoIonic << nl;
+        Info<< "  myocardium          : " << myoSolver << nl;
+
+        if (const dictionary* blocksPtr = coeffs.findDict("ionicModels"))
+        {
+            for (const entry& e : *blocksPtr)
+            {
+                if (e.isDict())
+                {
+                    Info<< "    Ionic Model       : "
+                        << e.dict().lookupOrDefault<word>("ionicModel", "none")
+                        << " (" << e.keyword() << ")" << nl;
+                }
+            }
+        }
+        else
+        {
+            Info<< "    Ionic Model       : "
+                << coeffs.lookupOrDefault<word>("ionicModel", "none") << nl;
+        }
 
         if (coeffs.found("ionicHeterogeneity"))
         {

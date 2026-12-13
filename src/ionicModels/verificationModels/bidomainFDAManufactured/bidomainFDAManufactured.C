@@ -139,9 +139,12 @@ Foam::bidomainFDAManufactured::bidomainFDAManufactured
 {
     setTissue(ionicSelector::selectDimension(dict, supportedDimensions()));
 
+    // A utility lists the model without the bidomain coefficients
     const bidomainFDAConstants benchmark
     (
-        bidomainFDABenchmarkConstants(dict, tissue())
+        utilitiesMode()
+      ? bidomainFDAConstants{0, 0, 0, 0}
+      : bidomainFDABenchmarkConstants(dict, tissue())
     );
 
     forAll(STATES_, integrationPtI)

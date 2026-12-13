@@ -95,6 +95,16 @@ eikonalMonodomainPvjCoupler::eikonalMonodomainPvjCoupler
             << "ionic model" << exit(FatalError);
     }
 
+    const PtrList<scalarField>* tissueStates = tissueModel->ioStatesPtr();
+
+    if (!tissueStates)
+    {
+        FatalErrorInFunction
+            << "eikonalMonodomainPvjCoupler requires a tissue ionic model "
+            << "that exposes its states; " << tissueModel->type()
+            << " does not." << exit(FatalError);
+    }
+
     if
     (
         purkinjeModelIO::readGlobalField(vmTemplateOffset_)
@@ -104,11 +114,11 @@ eikonalMonodomainPvjCoupler::eikonalMonodomainPvjCoupler
         return;
     }
 
-    // Resting potential from ranks that hold tissue cells.
-    const PtrList<scalarField>* tissueStates = tissueModel->ioStatesPtr();
-    const bool hasCells =
-        tissueStates && !tissueStates->empty() && !(*tissueStates)[0].empty();
-    scalar vmRestSum = hasCells ? tissueModel->vmRest() : 0.0;
+    // Resting potential: the first tissue cell's state, on ranks holding cells
+    scalarField tissueVm(tissueStates->size());
+    tissueModel->VmFromState(tissueVm);
+    const bool hasCells = !tissueVm.empty();
+    scalar vmRestSum = hasCells ? tissueVm[0] : 0.0;
     label nRanksWithCells = hasCells ? 1 : 0;
     reduce(vmRestSum, sumOp<scalar>());
     reduce(nRanksWithCells, sumOp<label>());

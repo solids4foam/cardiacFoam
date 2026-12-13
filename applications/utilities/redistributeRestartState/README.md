@@ -25,6 +25,14 @@ row per graph node and is written once in the case root, where every
 processor reads its own block on restart. It needs no redistribution, and a
 network restarts on any number of processors.
 
+The restart state of each of the myocardium's `ionicModels` blocks,
+`<time>/<Model>State.<block>`, holds one row per cell of the block, and
+`<time>/ionicModelCells.<block>` beside it lists the cell of each row. The
+utility moves the two together: gathered rows are in ascending cell order,
+scattered rows in each processor's cell order, as the block reads them. With a
+myocardium `cellZone` the block files are reported and skipped, like the
+other states.
+
 ## Usage
 
 ```bash

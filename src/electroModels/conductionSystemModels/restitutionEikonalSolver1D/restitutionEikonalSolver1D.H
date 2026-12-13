@@ -125,6 +125,9 @@ public:
         return true;
     }
 
+    //- Every node at the template's resting potential
+    virtual bool initialVm(scalarField& Vm) const override;
+
     virtual void diagnosticFields
     (
         wordList& names,

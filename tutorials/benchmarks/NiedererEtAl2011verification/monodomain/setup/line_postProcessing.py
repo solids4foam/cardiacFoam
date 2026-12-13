@@ -143,7 +143,7 @@ def add_excel_traces(fig, df_excel, num_cols):
 # ----------------------------------------------------------
 
 def add_case_traces(fig, sorted_items, dt_target=None):
-    """Add CardiacFoam case traces, return indices of traces matching dt_target."""
+    """Add cardiacFoam case traces, return indices of traces matching dt_target."""
     matching_indices = []
 
     dx_dt_map: dict[float, set[float]] = {}

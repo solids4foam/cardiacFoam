@@ -83,7 +83,6 @@ monodomainSolverCoeffs
 
                 chi 3;
                 cm 2;
-                vm1DRest -0.084;
 
                 rootStimulus
                 {

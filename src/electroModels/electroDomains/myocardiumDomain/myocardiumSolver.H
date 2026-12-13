@@ -93,14 +93,15 @@ public:
     //- True when no current crosses the heart boundary
     virtual bool sealedHeartBoundary() const = 0;
 
+    //- Intracellular and extracellular conductivities of a solver that distinguishes them (bidomain), or null
     virtual const volTensorField* intracellularConductivityPtr() const
     {
-        return conductivityPtr();
+        return nullptr;
     }
 
     virtual const volTensorField* extracellularConductivityPtr() const
     {
-        return conductivityPtr();
+        return nullptr;
     }
 
     virtual const volTensorField& explicitConductivityField() const = 0;

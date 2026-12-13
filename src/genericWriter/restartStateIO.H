@@ -15,6 +15,13 @@ License
     You should have received a copy of the GNU General Public License
     along with cardiacFoam.  If not, see <http://www.gnu.org/licenses/>.
 
+Namespace
+    Foam::restartStateIO
+
+Description
+    Binary restart files of the cell-model states (<Model>State): the file
+    header, per-processor and global (master-written) row blocks, and the
+    read and write helpers the ionic and active-tension models share.
 \*---------------------------------------------------------------------------*/
 
 #ifndef restartStateIO_H
@@ -230,6 +237,68 @@ inline void checkValue(const scalar value, const fileName& statePath)
             << "Non-finite value in restart state file " << statePath
             << exit(FatalError);
     }
+}
+
+
+//- Stem of the file holding the cell of each row of a block's state file
+static const char* const blockCells = "ionicModelCells";
+
+//- File holding the cell of each row of a block's state file
+inline word blockCellsName(const word& block)
+{
+    return IOobject::groupName(blockCells, block);
+}
+
+
+//- Write the cell of each row of a block's state file
+inline void writeBlockCells(const fileName& cellsPath, const labelUList& cells)
+{
+    mkDir(cellsPath.path());
+    std::ofstream os(cellsPath.c_str(), std::ios::binary | std::ios::trunc);
+    if (!os)
+    {
+        FatalErrorInFunction
+            << "Cannot write restart state file " << cellsPath
+            << exit(FatalError);
+    }
+    writeHeader(blockCells, 1, cells.size(), os);
+    for (const label celli : cells)
+    {
+        writeScalar(os, scalar(celli), cellsPath);
+    }
+}
+
+
+//- Read the cell of each row of a block's state file
+inline labelList readBlockCells(const fileName& cellsPath)
+{
+    std::ifstream is(cellsPath.c_str(), std::ios::binary);
+    if (!is)
+    {
+        FatalErrorInFunction
+            << "Cannot read restart state file " << cellsPath
+            << exit(FatalError);
+    }
+    const Header header = readHeader(is, cellsPath);
+    if (header.model != blockCells || header.stride != 1)
+    {
+        FatalErrorInFunction
+            << cellsPath << " is not a block cell list"
+            << exit(FatalError);
+    }
+    labelList cells(header.rows);
+    forAll(cells, rowi)
+    {
+        const scalar value = readScalar(is, cellsPath);
+        cells[rowi] = label(value);
+        if (value < 0 || scalar(cells[rowi]) != value)
+        {
+            FatalErrorInFunction
+                << "Invalid cell " << value << " in " << cellsPath
+                << exit(FatalError);
+        }
+    }
+    return cells;
 }
 
 

@@ -111,6 +111,9 @@ protected:
     //- Vm from the loaded ionic state, unless the start time has a Vm file
     void setVmFromRestartState();
 
+    //- Does the start time hold a Vm file for this myocardium?
+    bool hasStartTimeVm() const;
+
     void bindBidomainField(volScalarField& phiE);
 
     void initialiseProcessing();

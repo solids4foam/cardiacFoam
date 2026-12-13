@@ -92,7 +92,7 @@ Manual:
 ./Allrun
 ```
 
-omniD-managed sweeps (this case IS the default -- omniD's `restitutionCurves`
+omnidriver-managed sweeps (this case IS the default -- omnidriver's `restitutionCurves`
 tutorial record points at this directory and stages a clone of it for every
 case; nothing here is ever written in place):
 
@@ -103,7 +103,7 @@ omnidriver --plugin cardiacfoam sweep-run  --spec setup/studies/tworldS1S2Restit
 ```
 
 `setup/studies/tworldS1S2Restitution/sweep.json` is this tutorial's own
-study, in omniD's tutorial-record vocabulary: a
+study, in omnidriver's tutorial-record vocabulary: a
 study name is either a literal `document:dotted.path` dictionary key
 (`constant/electroProperties:singleCellSolverCoeffs.tissue`, set directly)
 or one of this record's two allowed axes -- `ionicModel` (a bare model

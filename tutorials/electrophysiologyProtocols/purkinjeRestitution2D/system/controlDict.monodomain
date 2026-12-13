@@ -29,4 +29,22 @@ timeFormat      general;
 timePrecision   6;
 runTimeModifiable false;
 
+functions
+{
+    // Tissue Vm at the centre of each half: atria, then ventricles
+    tissueProbes
+    {
+        type            probes;
+        libs            (sampling);
+        fields          (Vm);
+        writeControl    timeStep;
+        writeInterval   100;
+        probeLocations
+        (
+            (0.0125 0.025 0.00005)
+            (0.0375 0.025 0.00005)
+        );
+    }
+}
+
 // ************************************************************************* //

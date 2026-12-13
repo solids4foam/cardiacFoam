@@ -1,8 +1,0 @@
-# applications/utilities/heartBoundaryLeakage/utility.manifest.toml
-
-name = "heartBoundaryLeakage"
-description = "Net current through the sealed heart boundary."
-
-outputs = []
-
-example = "heartBoundaryLeakage -time '0.01,0.02' -refPoint '(0 0 0)'"

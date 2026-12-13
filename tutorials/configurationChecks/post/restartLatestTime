@@ -8,7 +8,9 @@ cd "${0%/*}" || exit 1
 if [ -d processor0 ]
 then
     restartTime="$(foamListTimes -processor -latestTime | tail -1)"
-    solver="mpirun -n $(getNumberOfProcessors) cardiacFoam -parallel"
+    mpiopts=""
+    case "$FOAM_MPI" in (*openmpi*) mpiopts="--oversubscribe" ;; esac
+    solver="mpirun $mpiopts -n $(getNumberOfProcessors) cardiacFoam -parallel"
 else
     restartTime="$(foamListTimes -latestTime | tail -1)"
     solver="cardiacFoam"

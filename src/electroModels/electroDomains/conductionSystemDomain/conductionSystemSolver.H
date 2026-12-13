@@ -100,6 +100,12 @@ public:
         return false;
     }
 
+    //- Node Vm (V) before the first advance; false without a potential
+    virtual bool initialVm(scalarField&) const
+    {
+        return false;
+    }
+
     virtual bool writesGraphIion() const
     {
         return false;

@@ -240,18 +240,30 @@ void conductionSystemDomain::initialiseState(const scalar initialDeltaT)
         ionicModelPtr_->readRestartState(supportMesh_);
     }
 
-    const scalar vmRest =
-    (
-        ionicModelPtr_.valid()
-      ? ionicModelPtr_->vmRest()
-      : coeffsDict_.lookupOrDefault<scalar>("vm1DRest", -0.084)
-    );
+    // Node Vm from the ionic model's initial state or the network solver
+    scalarField initialVm(graph_.nNodes, Zero);
 
-    initialiseGraphStateField
-    (
-        Vm1D_,
-        scalarField(graph_.nNodes, vmRest)
-    );
+    if (ionicModelPtr_.valid())
+    {
+        scalarField localVm(nLocalNodes_, Zero);
+
+        if (!ionicModelPtr_->VmFromState(localVm))
+        {
+            FatalErrorInFunction
+                << "Network ionic model " << ionicModelPtr_->type()
+                << " does not expose its initial state." << exit(FatalError);
+        }
+
+        SubList<scalar>(initialVm, nLocalNodes_, localStartNode_) = localVm;
+        Pstream::listCombineReduce(initialVm, plusEqOp<scalar>());
+        hasVm_ = true;
+    }
+    else
+    {
+        hasVm_ = solverPtr_->initialVm(initialVm);
+    }
+
+    initialiseGraphStateField(Vm1D_, initialVm);
 
     Iion1D_.setSize(graph_.nNodes, 0.0);
 
@@ -294,10 +306,13 @@ void conductionSystemDomain::initialiseOutputControls()
 {
     const dictionary& ovDict = coeffsDict_.subOrEmptyDict("outputVariables");
 
+    // An activation-only network has no Vm to export by default
     wordList userExport = ovDict.getOrDefault<wordList>
     (
         "export",
-        wordList{"Vm", "IcouplingSource"}
+        hasVm_
+      ? wordList{"Vm", "IcouplingSource"}
+      : wordList{"IcouplingSource"}
     );
 
     if (ionicModelPtr_.valid())
@@ -415,6 +430,15 @@ void conductionSystemDomain::initialiseOutputControls()
         (
             "Purkinje network debug", unknownDebug, debugNames
         );
+    }
+
+    if (!hasVm_ && (exportVars_.found("Vm") || debugVars_.found("Vm")))
+    {
+        FatalIOErrorInFunction(coeffsDict_)
+            << "Network '" << Vm1D_.group() << "' solves activation times "
+            << "only and "
+            << "has no Vm to export. Remove Vm from outputVariables."
+            << exit(FatalIOError);
     }
 }
 
@@ -573,6 +597,7 @@ conductionSystemDomain::conductionSystemDomain
     verificationModelPtr_(nullptr),
     localStartNode_(-1),
     nLocalNodes_(0),
+    hasVm_(false),
     terminalCurrent_(),
     terminalSource_(),
     terminalJunctionCoeffs_(),
@@ -679,6 +704,14 @@ void conductionSystemDomain::reportAdvanceDiagnostics
 
 void conductionSystemDomain::terminalVm(scalarField& values) const
 {
+    if (!hasVm_)
+    {
+        FatalErrorInFunction
+            << "Network '" << Vm1D_.group() << "' solves activation times "
+            << "only and "
+            << "has no membrane potential to couple." << exit(FatalError);
+    }
+
     values.setSize(terminalNodes_.size());
     values = 0.0;
 

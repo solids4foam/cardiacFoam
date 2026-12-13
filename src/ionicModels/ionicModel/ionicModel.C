@@ -389,6 +389,36 @@ void Foam::ionicModel::configureRegionHeterogeneity
 }
 
 
+bool Foam::ionicModel::VmFromState(scalarField& Vm) const
+{
+    const PtrList<scalarField>* statesPtr = ioStatesPtr();
+
+    if (!statesPtr)
+    {
+        return false;
+    }
+
+    if (statesPtr->size() != Vm.size())
+    {
+        FatalErrorInFunction
+            << type() << " holds " << statesPtr->size() << " states, but Vm"
+            << " has " << Vm.size() << " values."
+            << exit(FatalError);
+    }
+
+    const ionicModelIO::VmTransform transform = ioVmTransform();
+
+    // Model voltage in mV, Vm in V
+    forAll(Vm, i)
+    {
+        const scalarField& state = (*statesPtr)[i];
+        Vm[i] = 1e-3*(transform ? transform(state) : state[0]);
+    }
+
+    return true;
+}
+
+
 bool Foam::ionicModel::setStates(const UList<scalarField>& states)
 {
     PtrList<scalarField>* statesPtr =

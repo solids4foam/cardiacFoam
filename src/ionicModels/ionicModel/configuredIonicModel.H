@@ -109,12 +109,14 @@ public:
         );
     }
 
-    virtual void refreshRestartState(const fvMesh& mesh) override
+    virtual void refreshRestartState
+    (
+        const scalar t,
+        const scalarField& Vm
+    ) override
     {
-        const volScalarField& Vm =
-            mesh.lookupObject<volScalarField>("Vm");
         scalarField Im(Vm.size(), 0.0);
-        evaluateIonicCurrent(mesh.time().value(), Vm, Im);
+        evaluateIonicCurrent(t, Vm, Im);
     }
 
     virtual void configureIonicHeterogeneity

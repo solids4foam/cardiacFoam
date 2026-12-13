@@ -430,20 +430,6 @@ eikonalMyocardiumDomain::eikonalMyocardiumDomain
         ),
         resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_)
     ),
-    Vm_
-    (
-        IOobject
-        (
-            "Vm",
-            resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_).time().timeName(),
-            resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_),
-            IOobject::NO_READ,
-            IOobject::NO_WRITE
-        ),
-        resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_),
-        dimensionedScalar("Vm", dimVoltage, -80.0),
-        "zeroGradient"
-    ),
     sourceField_
     (
         IOobject
@@ -871,6 +857,16 @@ void eikonalMyocardiumDomain::advance
     {
         reportFacePeclet(facePeclet(phiU_, tMf())(), activationTime_.name());
     }
+}
+
+
+const volScalarField& eikonalMyocardiumDomain::Vm() const
+{
+    FatalErrorInFunction
+        << "The eikonal myocardium solves activation times only and has no "
+        << "membrane potential." << exit(FatalError);
+
+    return activationTime_;
 }
 
 
