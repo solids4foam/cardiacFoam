@@ -262,7 +262,7 @@ because the wall slope is reproduced exactly.
 ### Stack
 
 - myocardium:
-  - `monodomainSolver` or `bidomainSolver` on the cellZone `myocardium`;
+  - `myocardiumModel monodomain` or `bidomain` on the cellZone `myocardium`;
   - `solutionAlgorithm implicit`, `timeCouplingScheme godunov`;
   - `ddt(Vm)` `backward`;
   - the bidomain heart `phiE` is pinned at `(0.1137 0.0437 0.0437)`.
@@ -275,7 +275,7 @@ because the wall slope is reproduced exactly.
   - `torsoECG`, whose lead fields take Gi and Ge from `myocardiumProperties`;
   - the verifier `manufacturedLeadFieldECGVerifier` with `reference slab`,
     `layered` or `wallCurrent`.
-- sealing: `sealedHeartBoundary true` for both myocardium solvers;
+- sealing: `sealedHeartBoundary true` for both myocardium models;
 - schemes:
   - gradient `leastSquares`, and `sealedWallLeastSquares` for `Vm` and
     `phiE`;
@@ -342,7 +342,8 @@ differs.
 ([Dictionaries](#dictionaries)); the other parameters are written to files in
 `local/`, which the dictionaries include if present, and without `local/` the
 dictionaries give the defaults of the table. `Allclean` removes `local/`,
-`0/`, the mesh, the lead fields and the dictionary links.
+`0/`, the mesh and the lead fields and points the dictionary links back at
+the defaults.
 
 | option | effect | default |
 |---|---|---|
@@ -352,7 +353,7 @@ dictionaries give the defaults of the table. `Allclean` removes `local/`,
 | `-mesh hex\|tet` | blockMesh boxes or gmsh tetrahedra | hex |
 | `-N n` | cells per unit length; tet: element size `1/n` | 10 |
 | `-seed n` | gmsh random seed (`-mesh tet`) | 1 |
-| `-myocardium monodomain\|bidomain` | myocardium solver | monodomain |
+| `-myocardium monodomain\|bidomain` | myocardium model | monodomain |
 | `-conductivity anisotropic\|isotropic\|unequal` | heart conductivities | anisotropic |
 | `-snGrad corrected\|orthogonal` | laplacian and snGrad correction | corrected |
 | `-dt x` | time step | 0.01 |
@@ -378,23 +379,26 @@ Outputs in `postProcessing/`:
 
 ### Dictionaries
 
-`constant/` holds one file per variant, `constant/<file>.<variant>`, and
-`Allrun` links the files of its options as `constant/<file>`, after removing
-the links of the previous run. The first comment of each file names its
-variant. `constant/ecgProperties` is the same for every option and is not
-linked.
+`constant/` holds one file per variant, `constant/<file>.<variant>`. The
+plain names `constant/myocardiumProperties`, `constant/ionicProperties` and
+`constant/torsoProperties` are symbolic links tracked in git, which `Allrun`
+points at the files of its options. An edit through a plain name changes the
+variant file it points to. The first comment of each variant file names its
+variant. `constant/electroProperties` and `constant/ecgProperties` are plain
+files, the same for every option: `-myocardium` selects the model through
+the `myocardiumModel` of `myocardiumProperties.<myocardium>.<set>` and the
+cell model of `ionicProperties.<myocardium>`.
 
 | dictionary | variants | selected by |
 |---|---|---|
-| `electroProperties` | `monodomain`, `bidomain` | `-myocardium` |
 | `myocardiumProperties` | `<myocardium>.<set>`: `monodomain.anisotropic`, `monodomain.isotropic`, `monodomain.unequal`, `bidomain.anisotropic`, `bidomain.isotropic`, `bidomain.unequal` | `-myocardium`, `-conductivity` |
 | `ionicProperties` | `monodomain`, `bidomain` | `-myocardium` |
 | `torsoProperties` | `slab`, `layered`, `layeredInsulated` | `-problem` (`slab` and `wallCurrent`: `slab`; `layered`: `layered`, or `layeredInsulated` with `-alpha 0`) |
 
 Default: `-myocardium monodomain -conductivity anisotropic -problem slab`,
-that is `electroProperties.monodomain`,
-`myocardiumProperties.monodomain.anisotropic`, `ionicProperties.monodomain`
-and `torsoProperties.slab`, with `ecgProperties`.
+that is `myocardiumProperties.monodomain.anisotropic`,
+`ionicProperties.monodomain` and `torsoProperties.slab`, with
+`electroProperties` and `ecgProperties`.
 
 Two options reach these dictionaries through `local/`: `-problem` writes the
 verifier's `reference` (and the `layerInterfaces` of `layered`) to

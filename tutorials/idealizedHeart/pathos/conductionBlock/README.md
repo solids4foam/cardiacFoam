@@ -37,7 +37,7 @@ its own run.
 
 ## Stack
 
-- electro model: `monodomainSolver`
+- myocardium model: `myocardiumModel monodomain`
 - ionic model: `BuenoOrovio`
 - conduction system: `purkinjeGraphModel` with `monodomain1DSolver`, graph
   `purkinjeGraph` (a symlink to `purkinjeGraph.lbbb` or `purkinjeGraph.rbbb`,

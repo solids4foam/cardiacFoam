@@ -14,7 +14,7 @@ starts close to steady state.
 ## Inputs
 
 1. The case's own electro dictionaries (`constant/` or
-   `constant/<region>/`), read and checked as the solver reads them: the
+   `constant/<region>/`), read as the solver reads them: the
    `ionicModel` and the `ionicHeterogeneity` block of `ionicProperties`,
    which must use `mode namedRegions`, and no `cellZone` in
    `myocardiumProperties`. Cells are assigned to regions exactly as the

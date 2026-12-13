@@ -5,7 +5,7 @@ The couplers that pass data between electrical domains, and the interfaces the d
 ## What's available
 
 - Coupling endpoints (`electroDomainCouplingEndpoints.H`): `tissueCouplingEndpoint`, implemented by the myocardium; and `networkCouplingEndpoint`, implemented by the Purkinje network.
-- `electroDomainCoupler`: the base class for couplers. A coupler is selected by `electroDomainCoupler` in the `coupling` sub-dictionary of a network entry of `conductionSystemProperties`, independently of the network's `conductionSystemSolver`; the fields it writes are named after that entry (`lastObservedTissueActivation.<network>`, `vmTemplateOffset.<network>`).
+- `electroDomainCoupler`: the base class for couplers. A coupler is selected by `type` in the `coupling` sub-dictionary of a network entry of `conductionSystemProperties`, independently of the network's `conductionSystemSolver`; the fields it writes are named after that entry (`lastObservedTissueActivation.<network>`, `vmTemplateOffset.<network>`).
 - The Purkinje–muscle junction (PVJ) family, which links the Purkinje network to the myocardium:
   - `pvjCoupler`, the family's base class, and `pvjMapper`, which finds the tissue cells at each junction and moves sources between the network and the tissue mesh;
   - `eikonalPvjCoupler`, `eikonalMonodomainPvjCoupler` and `reactionDiffusionPvjCoupler`. The last passes a resistive current,
@@ -17,7 +17,7 @@ The couplers that pass data between electrical domains, and the interfaces the d
     before seeding the tissue; `eikonalMonodomainPvjCoupler` starts the Purkinje action-potential
     template that much later. `reactionDiffusionPvjCoupler` refuses a non-zero value: its delay comes from `rPvj` and
     the junction load. Measured delays are about 3–13 ms (rabbit, dog).
-  - `eikonalPvjCoupler` seeds the activation times of an eikonal myocardium and needs `myocardiumSolver eikonalSolver`.
+  - `eikonalPvjCoupler` seeds the activation times of an eikonal myocardium and needs `myocardiumModel eikonal`.
     It drives no current, so a monodomain or bidomain myocardium uses `eikonalMonodomainPvjCoupler` or
     `reactionDiffusionPvjCoupler`.
   - `seedProfile` (`eikonalPvjCoupler`, default `front`): the seed time of the support

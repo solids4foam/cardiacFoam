@@ -72,7 +72,7 @@ shell is zero. The generator is
 
 ### Stack
 
-- myocardium solver: `bidomainSolver`, `solutionAlgorithm implicit`,
+- myocardium model: `myocardiumModel bidomain`, `solutionAlgorithm implicit`,
   `timeCouplingScheme sbdf2`
 - ionic model: `monodomainFDAManufactured` (`dimension "3D"`)
 - verifier: `manufacturedShellBidomainVerifier`: adds `s_e` to the `phiE`

@@ -68,7 +68,7 @@ orthonormal). Membrane: `chi` 1400 cm^-1, `cm` 1 µF/cm^2.
 
 ## Model
 
-- Myocardium: `bidomainSolver` on the `myocardium` zone, `implicit`, Godunov
+- Myocardium: `myocardiumModel bidomain` on the `myocardium` zone, `implicit`, Godunov
   coupling, `backward` in time, `deltaT` 2e-5 s.
   - Bueno-Orovio with two transmural regions of `t` (`t` = 0 at the
     endocardium): endocardial on `[0, 0.6]`, epicardial on `[0.6, 1]`, blended
@@ -201,8 +201,8 @@ The electro dictionaries in each case's `constant/`:
 
 | File | Holds |
 |---|---|
-| `electroProperties` | the root: `myocardiumSolver bidomainSolver`, `torsoCoupling leadField` or `bath`, `conductionSystem yes`, `ecg yes` |
-| `myocardiumProperties` | the bidomain myocardium: wall, cell zone, conductivity source, `chi`, `cm`, algorithm, the reference point of the heart-only `phiE` |
+| `electroProperties` | the root: `electroModel electrophysiology`, `torsoCoupling leadField` or `bath`, `conductionSystem yes`, `ecg yes` |
+| `myocardiumProperties` | the bidomain myocardium: `myocardiumModel bidomain`, wall, cell zone, conductivity source, `chi`, `cm`, algorithm, the reference point of the heart-only `phiE` |
 | `ionicProperties` | the myocardium's cell model and its regions |
 | `conductionSystemProperties` | the Purkinje network, its cell model (`ionic`) and its coupling to the myocardium (`coupling`) |
 | `torsoProperties` | the torso conductor, the same in both cases |

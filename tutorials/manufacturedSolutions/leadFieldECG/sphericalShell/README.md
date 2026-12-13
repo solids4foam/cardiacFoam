@@ -93,7 +93,7 @@ electrode lies in the myocardium.
 
 ## Stack
 
-- myocardium: `bidomainSolver` on the cellZone `myocardium`,
+- myocardium: `myocardiumModel bidomain` on the cellZone `myocardium`,
   `sealedHeartBoundary true`, `conductivitySource field`, one time step of
   `BuenoOrovio` (the static rows do not use the computed `Vm`);
 - conductivities: `0/ConductivityIntracellular`,
@@ -135,9 +135,10 @@ electrode lies in the myocardium.
 | `-solution transmission\|bathShell` | exact solution of the verifier: the transmission solution of `shell_mms.py`, or the bath shell of `bath_shell_bidomain_mms.py` with the outer sphere insulated, whose `Vm` has a non-zero intracellular wall current (it tests the wall-current term of the lead-field source; the two-way solve of the same fields is [`bathBidomain/sphericalShell`](../../bathBidomain/sphericalShell/README.md)) | transmission |
 | `-interface distanceWeightedHarmonic\|conormalHarmonic` | `interfaceConductivityInterpolation` of the conductor; `conormalHarmonic` uses the jump-aware interface gradient in the cross term of the heart-torso faces, as [`bathBidomain/sphericalShell`](../../bathBidomain/sphericalShell/README.md) does by default | distanceWeightedHarmonic |
 
-Dictionaries: `constant/electroProperties` selects `bidomainSolver`,
-`torsoCoupling leadField` and `ecg yes`; `constant/myocardiumProperties` holds
-the myocardium, `constant/ionicProperties` its cell model,
+Dictionaries: `constant/electroProperties` selects `electroModel
+electrophysiology`, `torsoCoupling leadField` and `ecg yes`;
+`constant/myocardiumProperties` holds the myocardium (`myocardiumModel
+bidomain`), `constant/ionicProperties` its cell model,
 `constant/torsoProperties` the conductor and `constant/ecgProperties` the ECG
 domain with its electrodes and verifier. `-solution` is written to
 `local/verification`, included by the verifier in `ecgProperties`, and

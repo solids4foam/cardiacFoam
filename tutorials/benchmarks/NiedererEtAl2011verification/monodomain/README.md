@@ -71,7 +71,7 @@ tutorials/benchmarks/NiedererEtAl2011verification/monodomain/
 `constant/electroProperties`:
 
 ```cpp
-myocardiumSolver    monodomainSolver;
+electroModel        electrophysiology;
 torsoCoupling       none;
 conductionSystem    no;
 ecg                 no;
@@ -80,6 +80,7 @@ ecg                 no;
 `constant/myocardiumProperties`:
 
 ```cpp
+myocardiumModel   monodomain;
 solutionAlgorithm implicit;   // or explicit via sweeps
 
 externalStimulus

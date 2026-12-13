@@ -2,10 +2,10 @@
 
 The Niederer et al. (2011) slab benchmark solved with the bidomain model: the
 geometry, stimulus, ionic model, probe points and probe lines of the
-[monodomain tutorial](../monodomain/README.md), with `bidomainSolver` in place of
-`monodomainSolver`.
+[monodomain tutorial](../monodomain/README.md), with `myocardiumModel bidomain` in place
+of `myocardiumModel monodomain`.
 
-- Electro model: `bidomainSolver`, `solutionAlgorithm implicit`
+- Myocardium model: `myocardiumModel bidomain`, `solutionAlgorithm implicit`
 - Ionic model: `TNNPcompactBatched` with `batchedIntegrator rushLarsen`,
   `tissue epicardialCells`
 - Outputs: `activationTime` at the nine `system/Niedererpoints` probes and along
@@ -83,6 +83,7 @@ measured differences.
 tutorials/benchmarks/NiedererEtAl2011verification/bidomain/
 ├── constant/
 │   ├── electroProperties
+│   ├── myocardiumProperties -> myocardiumProperties.equal
 │   ├── myocardiumProperties.equal
 │   ├── myocardiumProperties.published
 │   ├── ionicProperties
@@ -116,10 +117,12 @@ tutorials/benchmarks/NiedererEtAl2011verification/bidomain/
 
 `-dx`, `-dt` and `-endTime` each write a file in `local/`, which the
 dictionaries include; without them the case runs the dictionary defaults.
-`-conductivity` links `constant/myocardiumProperties` to
-`myocardiumProperties.equal` or `myocardiumProperties.published`. Default:
-`equal`, i.e. `myocardiumProperties.equal`. `Allclean` removes `local/`, the
-link and the mesh. `Allrun` stops with `run ./Allclean first` if a mesh log
+`constant/myocardiumProperties` is a symbolic link tracked in git.
+`-conductivity` points it at `myocardiumProperties.equal` or
+`myocardiumProperties.published`. Default: `equal`, i.e.
+`myocardiumProperties.equal`. An edit through `constant/myocardiumProperties`
+changes the variant file it points to. `Allclean` removes `local/` and the
+mesh and points the link back at `myocardiumProperties.equal`. `Allrun` stops with `run ./Allclean first` if a mesh log
 exists.
 
 | option | effect | default |
@@ -164,8 +167,9 @@ and the references hold to 1e-6 s. The regression takes about two minutes.
 
 `constant/myocardiumProperties.equal` holds the equal set and
 `constant/myocardiumProperties.published` the published one; the two files
-differ only in `conductivityIntracellular` and `conductivityExtracellular`.
-`constant/electroProperties` (`myocardiumSolver bidomainSolver;`,
+differ only in `conductivityIntracellular` and `conductivityExtracellular`;
+both start with `myocardiumModel bidomain;`.
+`constant/electroProperties` (`electroModel electrophysiology;`,
 `torsoCoupling none;`, `conductionSystem no;`, `ecg no;`) and
 `constant/ionicProperties` are the same for both sets.
 `phiERefPoint (0.01995 0.00295 0.00005)` lies in the corner cell farthest from

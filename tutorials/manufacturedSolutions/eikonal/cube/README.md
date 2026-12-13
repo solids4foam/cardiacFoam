@@ -9,7 +9,7 @@ centre has the smallest x, y or z (on hexahedra the first cell layer). The
 case writes the activation-time errors against the exact solution and, in 3D,
 the eikonal-driven ECG errors against its reference integral.
 
-- **Exercises:** the interior discretisation of `eikonalSolver` (the metric
+- **Exercises:** the interior discretisation of the eikonal myocardium (the metric
   term, the corrected Laplacian, the cell-gradient reconstruction, the outer
   fixed point) and `eikonalECG` with its template. It does not check a wall
   treatment, the zero-gradient outer boundary of ordinary runs or the
@@ -95,7 +95,7 @@ templates.
 
 ### Stack
 
-- myocardium solver: `eikonalSolver`, the metric term `c0 |grad psi|_M` as
+- myocardium model: `myocardiumModel eikonal`, the metric term `c0 |grad psi|_M` as
   the bounded convection term `u . grad psi` (`div(phiU,activationTime) Gauss
   linearUpwind limitedGrad`) or evaluated explicitly (`-formulation`)
 - outer fixed point: `nOuterCorrectors 8000`, relaxation 0.9, residual
@@ -122,12 +122,16 @@ templates.
 The electro dictionaries are the variant files
 `constant/electroProperties.eikonalECG|noECG`,
 `constant/myocardiumProperties.rotated|axis` and
-`constant/ecgProperties.five|all`, which `Allrun` links under their plain
-names: `-conductivity` selects the myocardium, `-dim 3` the root with the ECG
-and `-electrodes` the `ecgProperties`, `-dim 1|2` the root without ECG.
-Default: `electroProperties.eikonalECG`, `myocardiumProperties.rotated`,
-`ecgProperties.five`. Every other option writes a file in `local/`, which the
-dictionaries include; `Allclean` removes the links, `local/` and the mesh.
+`constant/ecgProperties.five|all`. The plain names
+`constant/electroProperties`, `constant/myocardiumProperties` and
+`constant/ecgProperties` are symbolic links tracked in git, which `Allrun`
+points at the variants of the run: `-conductivity` selects the myocardium,
+`-dim 3` the root with the ECG and `-electrodes` the `ecgProperties`,
+`-dim 1|2` the root without ECG. Default: `electroProperties.eikonalECG`,
+`myocardiumProperties.rotated`, `ecgProperties.five`. An edit through a
+plain name changes the variant file it points to. Every other option writes
+a file in `local/`, which the dictionaries include; `Allclean` removes
+`local/` and the mesh and points the links back at the defaults.
 `Allrun` stops with `run ./Allclean first` if a mesh log exists.
 
 | option | effect | default |
@@ -194,8 +198,8 @@ uniform in `[0.05, 1.0]`. The spherical shell uses five directions with
 
 **Spherical shell.** The mesh is the cubed-sphere shell described in
 [sphericalShell](../sphericalShell/README.md#mesh). The eikonal-driven ECG of the shell field is off
-unless `Allrun -ecg` links `electroProperties.eikonalECG` (`ecg yes`) and
-`ecgProperties.eikonalECG`; the template, its parameters and its sampling are
+unless `Allrun -ecg` selects `electroProperties.eikonalECG` (`ecg yes`), which
+reads that case's `ecgProperties`; the template, its parameters and its sampling are
 those of the cube case, and `-template sine` writes `local/ecgSampling` and
 `local/ecgTemplate`. The reference integrates the same kernel over the
 shell with a spherical Gauss rule; electrodes lie outside the outer sphere

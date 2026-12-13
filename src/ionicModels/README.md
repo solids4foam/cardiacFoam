@@ -52,7 +52,7 @@ Each myocardium cell and Purkinje node starts from its ionic model's initial sta
 
 ### Several models in one myocardium
 
-An `ionicModels` block in the myocardium coefficients gives each region its own model, for example atrial and ventricular cells on one mesh. Each block selects its cells by a `cellZone`, or by a `field` and a `range (min max)`; every myocardium cell belongs to exactly one block. A block holds the same keys as a single-model myocardium (`ionicModel`, `tissue`, `ionicHeterogeneity`, `ionicConstantOverrides`, `outputVariables`), checked against that block's model. Keys set outside `ionicModels`, such as the ODE solver settings, apply to every block.
+An `ionicModels` block in `ionicProperties`, in place of a top-level `ionicModel`, gives each region its own model, for example atrial and ventricular cells on one mesh. Each block selects its cells by a `cellZone`, or by a `field` and a `range (min max)`; every myocardium cell belongs to exactly one block. A block holds the same keys as a single-model `ionicProperties` (`ionicModel`, `tissue`, `ionicHeterogeneity`, `ionicConstantOverrides`, `outputVariables`), read by that block's model. Keys set outside `ionicModels`, such as the ODE solver settings, apply to every block.
 
 ```text
 ionicModels

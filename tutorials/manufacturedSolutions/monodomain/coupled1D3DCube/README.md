@@ -116,7 +116,7 @@ in `pvjContinuumReference` from these definitions and not shared with
 
 ### Stack
 
-- myocardium solver: `monodomainSolver`, `solutionAlgorithm implicit`,
+- myocardium model: `myocardiumModel monodomain`, `solutionAlgorithm implicit`,
   `timeCouplingScheme godunov`, `ddt(Vm) backward`, `Gauss linear` gradient,
   `staggeredElectrophysicsAdvanceScheme`
 - graph: `purkinjeGraphModel` with `monodomain1DSolver` (reaction step, then

@@ -3,7 +3,7 @@
 ## What it does
 
 Sequential electromechanics on the idealized biventricular heart: a
-`monodomainSolver` tissue with TNNP cells in the `electro` region, paced in an
+`myocardiumModel monodomain` tissue with TNNP cells in the `electro` region, paced in an
 apical box at 2 ms; the `LandNiedererTWorld` active tension reads `Cai` from
 each cell's ionic model and drives a total-Lagrangian neo-Hookean solid in
 the `solid` region. 20 ms.

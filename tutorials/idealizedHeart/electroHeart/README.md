@@ -9,9 +9,9 @@ stimulates the Purkinje root once and runs to 40 ms.
 
 | Case | myocardium (3D) | conduction system (1D) | coupling | ECG |
 |---|---|---|---|---|
-| [`monodomain/`](monodomain/README.md) | `monodomainSolver` | `monodomain1DSolver` (full cable) | `reactionDiffusionPvjCoupler` | `pseudoECG` |
-| [`hybrid/`](hybrid/README.md) | `monodomainSolver` | `restitutionEikonalSolver1D` | `eikonalMonodomainPvjCoupler` | `pseudoECG` |
-| [`eikonal/`](eikonal/README.md) | `eikonalSolver` | `eikonalSolver1D` | `eikonalPvjCoupler` | `eikonalECG` |
+| [`monodomain/`](monodomain/README.md) | `myocardiumModel monodomain` | `monodomain1DSolver` (full cable) | `reactionDiffusionPvjCoupler` | `pseudoECG` |
+| [`hybrid/`](hybrid/README.md) | `myocardiumModel monodomain` | `restitutionEikonalSolver1D` | `eikonalMonodomainPvjCoupler` | `pseudoECG` |
+| [`eikonal/`](eikonal/README.md) | `myocardiumModel eikonal` | `eikonalSolver1D` | `eikonalPvjCoupler` | `eikonalECG` |
 
 `eikonal` is the cheapest combination; `hybrid` is the middle ground (full
 3D myocardium, cheaper 1D Purkinje). The three cases differ only in the
@@ -26,7 +26,8 @@ diff -r monodomain/constant eikonal/constant
   on a 3D anatomy with a grown tree, pre-pacing of the myocardium
   (`prePacingProperties`), and Purkinje-to-myocardium injection at a junction.
   `eikonal` is the only regression that checks values of the all-eikonal
-  combination (`eikonalSolver`, `eikonalSolver1D`, `eikonalPvjCoupler`).
+  combination (`myocardiumModel eikonal`, `eikonalSolver1D`,
+  `eikonalPvjCoupler`).
   `hybrid` is the only regression of the monodomain tissue with the
   restitution eikonal network on a 3D anatomy; that combination on a 2D
   sheet is also checked by

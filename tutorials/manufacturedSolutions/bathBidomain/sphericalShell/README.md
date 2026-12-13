@@ -91,7 +91,7 @@ when the outer sphere is insulated.
 
 ## Stack
 
-- myocardium: `bidomainSolver` on the cellZone `myocardium`,
+- myocardium: `myocardiumModel bidomain` on the cellZone `myocardium`,
   `sealedHeartBoundary true`, `conductivitySource field` (Gi and Ge written
   by `setManufacturedFields`), `timeCouplingScheme godunov`, `ddt(Vm)`
   `backward`, `bathPredictorCorrector yes`, `bathHeartPhiETrace zeroGradient`;
@@ -116,10 +116,13 @@ when the outer sphere is insulated.
 
 The electro dictionaries are `constant/electroProperties`,
 `constant/myocardiumProperties`, `constant/ionicProperties` and the variant
-files `constant/torsoProperties.insulated|grounded`, which `Allrun` links as
-`constant/torsoProperties` by `-outer`. Default: `torsoProperties.insulated`.
+files `constant/torsoProperties.insulated|grounded`.
+`constant/torsoProperties` is a symbolic link tracked in git, which `Allrun`
+points at the file of `-outer`. Default: `torsoProperties.insulated`. An edit
+through `constant/torsoProperties` changes the variant file it points to.
 Every other option writes a file in `local/`, which the dictionaries include;
-`Allclean` removes the link, `local/`, `0/` and the mesh.
+`Allclean` removes `local/`, `0/` and the mesh and points the link back at
+the default.
 
 | option | effect | default |
 |---|---|---|

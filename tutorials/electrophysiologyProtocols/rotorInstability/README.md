@@ -2,14 +2,14 @@
 
 ## What it does
 
-Solves the monodomain equation (`monodomainSolver`, explicit) with
+Solves the monodomain equation (`myocardiumModel monodomain`, explicit) with
 Bueno-Orovio epicardial cells on a 50 x 50 x 0.1 mm slab and uses three
 stimuli to start and sustain a spiral wave (rotor): an S1 strip on the left
 edge at 0 s, an S2 on the lower half at 0.45 s, and a strip on the right edge
 at 2 s. It runs to 4 s and samples `activationTime` at five probes
 (`system/rotorpoints`).
 
-- **Exercises:** `monodomainSolver` with the explicit algorithm and a
+- **Exercises:** `myocardiumModel monodomain` with the explicit algorithm and a
   three-entry `externalStimulus` list, `activationTime` updated by repeated
   re-activation, and the probe function object. Only this case checks
   sustained re-entry: activations after the last stimulus that come from the
@@ -66,7 +66,7 @@ tutorials/electrophysiologyProtocols/rotorInstability/
 `constant/electroProperties`:
 
 ```cpp
-myocardiumSolver    monodomainSolver;
+electroModel        electrophysiology;
 torsoCoupling       none;
 conductionSystem    no;
 ecg                 no;
@@ -75,6 +75,7 @@ ecg                 no;
 `constant/myocardiumProperties`:
 
 ```cpp
+myocardiumModel   monodomain;
 solutionAlgorithm explicit;
 
 externalStimulus

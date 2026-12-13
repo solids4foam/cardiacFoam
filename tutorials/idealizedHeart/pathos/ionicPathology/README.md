@@ -42,7 +42,7 @@ pathology parametrisations, not a code path.
 
 ## Stack
 
-- electro model: `monodomainSolver`
+- myocardium model: `myocardiumModel monodomain`
 - ionic model: `TNNP` (tissue); `BuenoOrovio` (Purkinje network, the same in
   both cases)
 - conduction system: `purkinjeGraphModel` with `monodomain1DSolver`,

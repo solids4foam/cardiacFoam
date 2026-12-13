@@ -94,7 +94,7 @@ The `sides` patches carry no current.
 
 ### Stack
 
-- myocardium solver: `bidomainSolver`, `solutionAlgorithm implicit`,
+- myocardium model: `myocardiumModel bidomain`, `solutionAlgorithm implicit`,
   `timeCouplingScheme godunov`, `ddt(Vm)` `backward`
 - bath: `torsoCoupling bath` with `constant/torsoProperties` (cellZone
   `bath`, `conductivityField bodyAndOrgansConductivity`), the heart on
@@ -135,11 +135,13 @@ conductivity `0/bodyAndOrgansConductivity`.
 
 The electro dictionaries are `constant/electroProperties`,
 `constant/myocardiumProperties`, `constant/ionicProperties` and the variant
-files `constant/torsoProperties.groundElectrode|electrodePair`, which `Allrun`
-links as `constant/torsoProperties` by `-variant`. Default:
-`torsoProperties.groundElectrode`. Every other option writes a file in
-`local/`, which the dictionaries include; `Allclean` removes the link,
-`local/`, `0/` and the mesh. `Allrun` stops with `run ./Allclean first` if a
+files `constant/torsoProperties.groundElectrode|electrodePair`.
+`constant/torsoProperties` is a symbolic link tracked in git, which `Allrun`
+points at the file of `-variant`. Default:
+`torsoProperties.groundElectrode`. An edit through `constant/torsoProperties`
+changes the variant file it points to. Every other option writes a file in
+`local/`, which the dictionaries include; `Allclean` removes `local/`, `0/`
+and the mesh and points the link back at the default. `Allrun` stops with `run ./Allclean first` if a
 mesh log exists.
 
 | option | effect | default |

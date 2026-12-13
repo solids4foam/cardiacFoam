@@ -128,22 +128,21 @@ electroStateDomain
 
 ## Top-level selection
 
-`electroModel::New(...)` reads `myocardiumSolver <type>` from
-`constant/[region/]electroProperties` (`electroDictionaries::readMyocardiumSolver`)
-and dispatches to a registered `electroModel` subtype, passing the type on.
-The model keeps it (`myocardiumSolverType()`) and hands it explicitly to the
-myocardium factories.
+`electroModel::New(...)` reads `electroModel <name>` from
+`constant/[region/]electroProperties` (`electroDictionaries::readElectroModel`)
+and dispatches to a registered `electroModel` subtype.
 
-`electrophysiologyModel` is registered under `monodomainSolver`, `bidomainSolver`,
-and `eikonalSolver` — the same top-level wrapper is used for all
-myocardium-centred spatial workflows.
+`electrophysiologyModel` is registered once, under `electrophysiology` — the
+same top-level wrapper is used for all myocardium-centred spatial workflows.
+`singleCellSolver` is registered under `singleCell` in the same table and
+does not enter the myocardium-domain dispatch.
 
 Inside `electrophysiologyModel`, `myocardiumDomainInterface::New(...)` performs
-the secondary myocardium-domain dispatch. `monodomainSolver` and
-`bidomainSolver` resolve through the `myocardiumSolver` table; the name
-`eikonalMyocardiumDomain::solverName` (`eikonalSolver`) builds
-`eikonalMyocardiumDomain`. `singleCellSolver` is registered directly in
-the parent `electroModel` table and does not enter this secondary dispatch.
+the secondary myocardium-domain dispatch on the `myocardiumModel` of
+`myocardiumProperties`. `eikonal` builds `eikonalMyocardiumDomain`; any other
+value builds a reaction-diffusion `myocardiumDomain` whose kernel,
+`<myocardiumModel>Solver` (`monodomainSolver`, `bidomainSolver`), resolves
+through the `myocardiumSolver` table.
 
 ---
 
@@ -157,8 +156,7 @@ electrophysiology system.
 - Inherits: `physicsModel`, `electroStateProvider`
 
 - Owns the `electroDictionaries` of its region (`dictionaries()`): the root
-  `electroProperties` and the files it declares, read and key-checked before
-  the mesh; each file read is written as `<file>.withDefaultValues` at
+  `electroProperties` and the files it declares, read before the mesh; each file read is written as `<file>.withDefaultValues` at
   `end()`
 
 - Owns the assembled `electrophysicsSystem`
@@ -245,13 +243,13 @@ Conduction (PVJ) couplings are built inside `configureConductionDomains(...)`
 from the `coupling` sub-dictionary of each network entry of
 `conductionSystemProperties`. The entry's `conductionSystemDomain` selects
 the domain, its `conductionSystemSolver` how the network is solved, and its
-`coupling`'s `electroDomainCoupler` how it meets the heart; none of them is
-tied to `myocardiumSolver`. ECG domains take no coupling: an ECG reads the
+`coupling`'s `type` (an `electroDomainCoupler`) how it meets the heart; none
+of them is tied to `myocardiumModel`. ECG domains take no coupling: an ECG reads the
 myocardium (or bath) state directly, and `torsoCoupling` couples the torso.
 
 Current rules:
 
-- `conductionSystemProperties` exists exactly when `electroProperties` sets
+- `conductionSystemProperties` is read exactly when `electroProperties` sets
   `conductionSystem yes`; it holds at least one network
 - At most one conduction network domain: the root stimulus starts a single
   network, and its outputs (`purkinjeNetwork.dat`, ...) have fixed names
@@ -263,11 +261,13 @@ Current rules:
   waveform measurements independent of `writeInterval`
 - Every network entry holds a `coupling` sub-dictionary that links it to the
   myocardium
-- `torsoProperties` exists exactly when `torsoCoupling` is `bath` or
+- `torsoProperties` is read exactly when `torsoCoupling` is `bath` or
   `leadField`; `torsoCoupling bath` builds the bath domain from it,
   `torsoCoupling leadField` leaves it to the lead fields of `torsoECG`
-- `ecgProperties` exists exactly when `ecg yes`; a `coupling` entry in an
-  ECG domain entry is a fatal error
+- `ecgProperties` is read exactly when `ecg yes`; an ECG domain entry takes
+  no `coupling`
+- A file that is read must exist; a file that is not read is ignored when
+  present
 
 ---
 
@@ -362,7 +362,7 @@ myocardium.finalizeDiffusionStep(t0, dt);
 This is how the bath/extracellular-potential coupling (unified phiE) is
 implemented: `staggeredElectrophysicsAdvanceScheme` owns a
 `bathPredictorCorrector_` switch (dictionary key
-`bathPredictorCorrector` of `myocardiumProperties`, default `true`, accepted
+`bathPredictorCorrector` of `myocardiumProperties`, default `true`, read
 only with `torsoCoupling bath`) that picks between the two sub-variants
 above. The number of phiE/Vm passes is `PIMPLE
 nOuterCorrectors` in `fvSolution`, and `PIMPLE residualControl` stops them
@@ -419,7 +419,7 @@ purkinjeNetwork
     // ... the network
     coupling
     {
-        electroDomainCoupler    reactionDiffusionPvjCoupler;
+        type                    reactionDiffusionPvjCoupler;
         couplingMode            unidirectional;
         pvjCouplingScheme       implicit; // optional: explicit | implicit
         pvjRadius               6e-4;
@@ -437,7 +437,7 @@ purkinjeNetwork
     // ... the network
     coupling
     {
-        electroDomainCoupler    eikonalPvjCoupler;
+        type                    eikonalPvjCoupler;
         couplingMode            unidirectional;
         pvjRadius               6e-4;
     }

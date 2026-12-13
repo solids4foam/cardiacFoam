@@ -3,7 +3,7 @@
 ## What it does
 
 Whole-ventricle electrophysiology on the idealized biventricular heart: the
-`monodomainSolver` myocardium of `../monodomain` (same
+`myocardiumModel monodomain` myocardium of `../monodomain` (same
 `myocardiumProperties`, `ionicProperties` and pre-pacing), activated through
 the grown Purkinje tree solved by `restitutionEikonalSolver1D` and coupled by
 `eikonalMonodomainPvjCoupler`, with a six-lead pseudo-ECG. One stimulus at

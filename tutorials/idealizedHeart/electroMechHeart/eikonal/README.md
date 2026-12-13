@@ -2,8 +2,8 @@
 
 ## What it does
 
-Sequential electromechanics on the idealized biventricular heart with an
-`eikonalSolver` tissue in the `electro` region: the activation time is 0 in
+Sequential electromechanics on the idealized biventricular heart with a
+`myocardiumModel eikonal` tissue in the `electro` region: the activation time is 0 in
 the apical box of `../monodomain` and is solved once in the first step. The
 `LandNiedererTWorld` active tension reads `Cai` from TNNP single-cell
 templates, one per endo/M/epi region, at `t - activationTime`, and drives the

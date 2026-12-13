@@ -56,14 +56,14 @@ The electrophysiology input of a case is a thin root, `electroProperties`,
 and one dictionary per domain or model. Each dictionary holds the keywords of
 its model directly, and a domain or model is named once.
 
-| File | Holds | Present |
+| File | Holds | Read |
 | --- | --- | --- |
-| `electroProperties` | `myocardiumSolver`; for the tissue solvers `torsoCoupling none \| bath \| leadField` and the switches `conductionSystem` and `ecg`; for `singleCellSolver` the switch `activeTension` | always |
-| `myocardiumProperties` | the keywords that the selected myocardium solver reads. Every tissue solver: `conductivitySource`, `chi`, `cm`, cell zone, wall treatment, verifier, advance scheme. Monodomain: `conductivity` (with `torsoCoupling leadField` also its Gi and Ge), solution algorithm, stimulus. Bidomain: Gi and Ge, solution algorithm, stimulus, heart `phiE` trace and pin. Eikonal: `conductivity`, the eikonal keywords and its `ionicHeterogeneity` region map. `singleCellSolver`: the pacing protocol and the write controls | always |
-| `ionicProperties` | the cell model of the myocardium: `ionicModel`, `tissue`, heterogeneity, constant overrides, ODE and batched settings, `outputVariables` | with `singleCellSolver`, `monodomainSolver` and `bidomainSolver` |
-| `conductionSystemProperties` | one named entry per network: graph, solver and the keywords that solver reads, root stimulus, outputs, its cell model in `ionic { }` (only and always for `monodomain1DSolver`) and its coupling to the myocardium in `coupling { }`, with the keywords of its `electroDomainCoupler` | with `conductionSystem yes` |
+| `electroProperties` | `electroModel electrophysiology` (tissue) or `electroModel singleCell`. Tissue: `torsoCoupling none \| bath \| leadField` and the switches `conductionSystem` and `ecg`. Single cell: the switch `activeTension`, the pacing protocol `singleCellStimulus { }` and the write controls `writeAfterTime` and `writeFrequency` | always |
+| `myocardiumProperties` | `myocardiumModel monodomain \| bidomain \| eikonal` as its first entry, then the keywords that model reads. Every model: `conductivitySource`, `chi`, `cm`, cell zone, wall treatment, verifier, advance scheme. Monodomain: `conductivity` (with `torsoCoupling leadField` also its Gi and Ge), solution algorithm, stimulus. Bidomain: Gi and Ge, solution algorithm, stimulus, heart `phiE` trace and pin. Eikonal: `conductivity`, the eikonal keywords and its `ionicHeterogeneity` region map | with `electroModel electrophysiology` |
+| `ionicProperties` | the cell model of the myocardium: either one `ionicModel` or an `ionicModels { }` block with one sub-block per cell set (`cellZone`, `ionicModel`, `tissue`), never both; heterogeneity, constant overrides, ODE and batched settings, `outputVariables` | with `electroModel singleCell`, and with `myocardiumModel monodomain` and `bidomain` |
+| `conductionSystemProperties` | one named entry per network: graph, `conductionSystemSolver` and the keywords that solver reads, root stimulus, outputs, its cell model in `ionic { }` (for `monodomain1DSolver`) and its coupling to the myocardium in `coupling { }`, which selects its coupler with `type` and holds that coupler's keywords | with `conductionSystem yes` |
 | `torsoProperties` | the torso conductor: cell zones, conductivity field, interface interpolation, ground and surface-current patches, and the potential pin when no patch is grounded | with `torsoCoupling bath` or `leadField` |
-| `ecgProperties` | one named entry per ECG domain, and the shared `electrodePositions` | with `ecg yes` |
+| `ecgProperties` | one named entry per ECG domain, each with its `ecgSolver`, and the shared `electrodePositions` | with `ecg yes` |
 | `activeTensionProperties` | the cell-level active-tension model: `activeTensionModel`, `constants`, `initialStates`, `couplingSignal`, `preconditioningTime`, its ODE and batched settings, `outputVariables` | single cell: with `activeTension yes`; electromechanics: always |
 
 - **Location.** An electrophysiology case keeps these files in `constant/`.
@@ -72,35 +72,43 @@ its model directly, and a domain or model is named once.
   `electroMechanicalProperties` in the case's `constant/`; the latter names
   `electroMechanicalModel` followed by the coupling keywords of that model.
   `prePacingProperties` is optional and read when present.
-- **Declaration.** Every keyword of the root is required. A dictionary that
-  the root declares and that is missing stops the run, and so does one that
-  is present without being declared (`ecg no` beside an `ecgProperties`).
-- **Where a keyword lives.** The solver and the couplings are chosen in the
-  root; the heart conductivity is in `myocardiumProperties`, also when a
-  torso is present; `torsoProperties` describes the conductor only, for both
-  couplings. For a monodomain heart recorded through lead fields, the Gi and
-  Ge that the lead-field conductor uses in the heart are in
-  `myocardiumProperties` beside `conductivity`, with its
-  `conductivitySource`. A keyword in the wrong dictionary stops the run with
-  the name of the right one.
-- **Only keywords that are read.** Each dictionary accepts the keywords of
-  its selected model: `myocardiumProperties` by `myocardiumSolver`, a
-  network entry by its `conductionSystemSolver`, its `coupling` by its
-  `electroDomainCoupler`, an ECG entry by its `ecgSolver`. A keyword that the
-  selected model does not read stops the run with the models that read it.
+- **Single cell.** A single-cell case has `electroProperties`,
+  `ionicProperties` and, with `activeTension yes`, `activeTensionProperties`.
+  It has no `myocardiumProperties`.
+- **Declaration.** A dictionary that the root declares (`conductionSystem
+  yes`, `ecg yes`, `torsoCoupling bath` or `leadField`, single-cell
+  `activeTension yes`) must exist: a missing one stops the run with
+  OpenFOAM's "cannot find file" error. A dictionary whose switch is off, or
+  that the selected model has no use for (`ionicProperties` beside
+  `myocardiumModel eikonal`), is not read and is ignored when present.
+- **Where a keyword lives.** The electro model and the couplings are chosen
+  in the root, the myocardium model in `myocardiumProperties`; the heart
+  conductivity is in `myocardiumProperties`, also when a torso is present;
+  `torsoProperties` describes the conductor only, for both couplings. For a
+  monodomain heart recorded through lead fields, the Gi and Ge that the
+  lead-field conductor uses in the heart are in `myocardiumProperties`
+  beside `conductivity`, with its `conductivitySource`.
+- **Selector values and entries.** An unknown value of a selector
+  (`electroModel`, `myocardiumModel`, `ionicModel`, the coupler `type`,
+  `conductionSystemSolver`, `ecgSolver`, `solutionAlgorithm`, `pvjKernel`)
+  stops the run with the list of valid ones. A missing required entry stops
+  the run with OpenFOAM's "Entry '<key>' not found" message. A keyword that
+  the selected model does not read is ignored.
 - **Sibling cases.** Runs of the same geometry with different models or
   couplings are separate case directories under one parent directory
   (`idealizedHeart/electroHeart/{monodomain,hybrid,eikonal}`), each with
   plain dictionaries; the parent's README describes what they share.
 - **Variants.** A case whose options change a selector, a switch or a named
   data set of one study or protocol keeps each dictionary they change as
-  whole files
-  `constant/<file>.<variant>` and no plain `constant/<file>`; a dictionary
-  that no option changes stays a plain `constant/<file>`. Its `Allrun`
-  removes the links of the previous run and links the files of the chosen
-  variant as `constant/<file>`, a `.gitignore` in the case lists the linked
-  names, and the case README names the default set. A value typed on the
-  `Allrun` command line reaches a dictionary through
+  tracked whole files `constant/<file>.<variant>`; a dictionary that no
+  option changes stays a plain `constant/<file>`. The plain name
+  `constant/<file>` of a dictionary with variants is a relative symbolic
+  link, tracked in git, to the default variant, so a fresh clone reads the
+  default as `constant/<file>`. `Allrun` points the link at the chosen
+  variant with `ln -nsf <file>.<variant> constant/<file>`, `Allclean` points
+  it back at the default, and the case README names the default set. An edit
+  made through the plain name changes the variant file it points to. A value
+  typed on the `Allrun` command line reaches a dictionary through
   `#includeIfPresent "<case>/local/<name>"`, placed after the same keyword
   written with its default.
 

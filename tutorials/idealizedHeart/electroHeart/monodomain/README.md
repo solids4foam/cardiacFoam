@@ -3,7 +3,7 @@
 ## What it does
 
 Whole-ventricle electrophysiology on the idealized biventricular heart: a
-`monodomainSolver` myocardium with BuenoOrovio cells, pre-paced per tissue
+`myocardiumModel monodomain` myocardium with BuenoOrovio cells, pre-paced per tissue
 region, activated through a grown Purkinje tree solved as a full
 `monodomain1DSolver` cable and coupled by `reactionDiffusionPvjCoupler`, with
 a six-lead pseudo-ECG. One stimulus at the Purkinje root, 40 ms.

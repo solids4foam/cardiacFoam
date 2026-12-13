@@ -9,7 +9,7 @@ a full rotated conductivity. The case writes the field errors against the
 exact solution and, in 3D, the pseudo-ECG errors against its reference
 integral.
 
-- **Exercises:** the interior operators of `monodomainSolver` (diffusion,
+- **Exercises:** the interior operators of the monodomain myocardium (diffusion,
   cell-gradient reconstruction, non-orthogonal correction on tetrahedra, ionic
   coupling, time integration) and `pseudoECG`. Both fields have a zero normal
   gradient on every face, so no wall treatment is tested; sealed walls are
@@ -25,7 +25,7 @@ integral.
 Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` first checks that
-`constant/ecgProperties.pseudoECG` names the electrodes E1-E5, then runs
+`constant/ecgProperties` names the electrodes E1-E5, then runs
 `./Allrun parallel` with the case defaults only (3D hexahedra, anisotropic
 field, `N = 20`, `T = 0.2`, `godunov` and `backward`, six ranks with scotch);
 none of the other `Allrun` options is run. It compares 34 rows: `regression/cube.reference` (19 rows)
@@ -64,7 +64,7 @@ the unscaled sum the reference integrates.
 
 ### Stack
 
-- myocardium solver: `monodomainSolver`, `solutionAlgorithm implicit`,
+- myocardium model: `myocardiumModel monodomain`, `solutionAlgorithm implicit`,
   `timeCouplingScheme godunov` or `sbdf2` (`-coupling`), `ddt(Vm)` `backward`
   or `Euler` (`-ddt`)
 - ionic model: `monodomainFDAManufactured`
@@ -89,16 +89,19 @@ the unscaled sum the reference integrates.
 ./Allclean
 ```
 
-The electro dictionaries are `constant/ionicProperties` and the variant files
-`constant/electroProperties.pseudoECG|noECG`,
-`constant/myocardiumProperties.anisotropic|fda` and
-`constant/ecgProperties.pseudoECG`, which `Allrun` links under their plain
-names: `-field` selects the myocardium, `-dim 3` the root with the pseudo-ECG
-and `ecgProperties`, `-dim 1|2` the root without ECG. Default:
-`electroProperties.pseudoECG`, `myocardiumProperties.anisotropic`,
-`ecgProperties.pseudoECG`. Every other option writes a file in `local/`,
-which the dictionaries include; `Allclean` removes the links, `local/` and the
-mesh. `Allrun` stops with `run ./Allclean first` if a mesh log exists.
+The electro dictionaries are `constant/ionicProperties`,
+`constant/ecgProperties` and the variant files
+`constant/electroProperties.pseudoECG|noECG` and
+`constant/myocardiumProperties.anisotropic|fda`. The plain names
+`constant/electroProperties` and `constant/myocardiumProperties` are symbolic
+links tracked in git, which `Allrun` points at the variants of the run:
+`-field` selects the myocardium, `-dim 3` the root with the pseudo-ECG
+(`ecg yes`), which reads `ecgProperties`, `-dim 1|2` the root without ECG,
+with which `ecgProperties` is not read. Default:
+`electroProperties.pseudoECG`, `myocardiumProperties.anisotropic`. An edit
+through a plain name changes the variant file it points to. Every other
+option writes a file in `local/`, which the dictionaries include; `Allclean`
+removes `local/` and the mesh and points the links back at the defaults. `Allrun` stops with `run ./Allclean first` if a mesh log exists.
 
 | option | effect | default |
 |---|---|---|
@@ -161,8 +164,8 @@ point is placed by exiting the cube along the ray from the centre
 
 **Electrodes (spherical shell).** Five directions with `|e| = 1.2, 1.4, 1.6,
 1.8, 2.0`. The pseudo-ECG of the shell field is off unless `Allrun -ecg`
-links `electroProperties.pseudoECG` (`ecg yes`) and
-`ecgProperties.pseudoECG`. The reference integrates
+selects `electroProperties.pseudoECG` (`ecg yes`), which reads that case's
+`ecgProperties`. The reference integrates
 `(G grad F).(x - e)/|x - e|^3` over the shell with a spherical Gauss rule;
 electrodes lie outside the outer sphere `|x| = 1`. `Allrun -electrodes <file>`
 copies the file in (`name (x y z);` lines, `|x| > 1`).

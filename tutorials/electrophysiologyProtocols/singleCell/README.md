@@ -3,13 +3,13 @@
 ## What it does
 
 Integrates one ionic model at a single integration point (0-D,
-`singleCellSolver`), with the membrane voltage solved inside the ionic ODE
+`electroModel singleCell`), with the membrane voltage solved inside the ionic ODE
 system (`solveVmWithinODESolver` true). The committed case paces a TWorld
 endocardial cell twice at a 1000 ms cycle length, integrates the
 `LandNiedererTWorld` active tension, and writes Vm, `cai` and `AV_Ta` traces to
 `postProcessing/` over 2 s.
 
-- **Exercises:** `singleCellSolver`, the TWorld ionic model with the RKF45
+- **Exercises:** `electroModel singleCell`, the TWorld ionic model with the RKF45
   integrator, the `LandNiedererTWorld` active-tension model and the
   single-cell trace writers. Only this case checks a calcium-handling ionic
   model and an active-tension model against reference values in
@@ -40,7 +40,6 @@ from the case root:
 tutorials/electrophysiologyProtocols/singleCell/
 ├── constant/
 │   ├── electroProperties
-│   ├── myocardiumProperties
 │   ├── ionicProperties
 │   ├── activeTensionProperties
 │   ├── physicsProperties
@@ -66,18 +65,14 @@ tutorials/electrophysiologyProtocols/singleCell/
 
 ## Key dictionary scope
 
-`constant/electroProperties` selects the solver and declares the
-active-tension dictionary:
-
-```cpp
-myocardiumSolver    singleCellSolver;
-activeTension       yes;    // constant/activeTensionProperties
-```
-
-`constant/myocardiumProperties` holds the pacing protocol and the writing
+`constant/electroProperties` selects the model, declares the
+active-tension dictionary and holds the pacing protocol and the writing
 controls:
 
 ```cpp
+electroModel        singleCell;
+activeTension       yes;    // constant/activeTensionProperties
+
 singleCellStimulus
 {
     stim_start ...;
@@ -127,7 +122,7 @@ outputVariables
 
 ## Outputs
 
-`singleCellSolver` writes traces to:
+The single-cell model writes traces to:
 
 - `postProcessing/<ionicModel>_<tissue>_<stimulusSuffix>.txt`
 

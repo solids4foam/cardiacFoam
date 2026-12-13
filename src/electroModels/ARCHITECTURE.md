@@ -8,26 +8,29 @@ Compiled as `libelectroModels`. Provides co-simulation infrastructure for three 
 
 ```text
 physicsModel::New()             physicsProperties: type electroModel
-  -> electroModel::New()        electroProperties: myocardiumSolver <name>
-     -> electrophysiologyModel  monodomainSolver | bidomainSolver | eikonalSolver
-        -> myocardium domain
+  -> electroModel::New()        electroProperties: electroModel electrophysiology | singleCell
+     -> electrophysiologyModel  electrophysiology
+        -> myocardium domain    myocardiumProperties: myocardiumModel monodomain | bidomain | eikonal
            -> myocardiumSolver  monodomainSolver | bidomainSolver
 ```
 
-The eikonal spatial entry uses `eikonalMyocardiumDomain` rather than the
-`myocardiumSolver` kernel table. `singleCellSolver` registers directly in the
-parent `electroModel` table and bypasses this spatial assembly.
+`myocardiumModel eikonal` builds `eikonalMyocardiumDomain`, which uses no
+kernel of the `myocardiumSolver` table. `singleCellSolver` registers in the
+parent `electroModel` table as `singleCell` and bypasses this spatial
+assembly.
 
 `electroDictionaries` reads the case input, one file per domain or model in
 the `constant` directory of the electro mesh: the root `electroProperties`
-(`myocardiumSolver`, `torsoCoupling none | bath | leadField`, the switches
-`conductionSystem` and `ecg`, or `activeTension` for `singleCellSolver`),
-`myocardiumProperties`, `ionicProperties` (not for `eikonalSolver`), and,
-as the root declares them, `conductionSystemProperties`, `torsoProperties`,
-`ecgProperties` and the single-cell `activeTensionProperties`. The builder
-hands each domain its dictionary. Domain-specific selectors include
-`conductionSystemDomain`, `conductionSystemSolver`, `electroDomainCoupler`
-and `ecgSolver`.
+(`electroModel`; for `electrophysiology` `torsoCoupling none | bath |
+leadField` and the switches `conductionSystem` and `ecg`; for `singleCell`
+`activeTension` and the pacing protocol), for a tissue model
+`myocardiumProperties` (`myocardiumModel`), `ionicProperties` (not for
+`myocardiumModel eikonal`), and, as the root declares them,
+`conductionSystemProperties`, `torsoProperties`, `ecgProperties` and the
+single-cell `activeTensionProperties`. The builder hands each domain its
+dictionary. Domain-specific selectors include `conductionSystemDomain`,
+`conductionSystemSolver`, the `type` of a network's `coupling` (an
+`electroDomainCoupler`) and `ecgSolver`.
 
 This complete electrophysiology path is built in both full solids4foam and
 lightweight modes. The build-mode boundary is outside this library:
@@ -42,10 +45,10 @@ coming from there.
 
 | Term | Meaning here | Examples | Nearest solids4foam term |
 |---|---|---|---|
-| **model** | The run-time-selected `physicsModel` that a solver evolves; selected in `constant/physicsProperties` (`type electroModel;` or `type electroMechanicalModel;`) and then by a key in its own properties dictionary | `electrophysiologyModel` (selected as `monodomainSolver`, `bidomainSolver` or `eikonalSolver`), `singleCellSolver`; `sequentialElectroMechanical` (in `electroMechanicalModels`) | `solidModel`, `fluidModel`, `fluidSolidInterface` |
-| **`<name>Coeffs`** | The sub-dictionary of the selected name, holding its settings | `monodomainSolverCoeffs` | `<solidModel>Coeffs`, e.g. `kirchhoffPlateCoeffs` |
+| **model** | The run-time-selected `physicsModel` that a solver evolves; selected in `constant/physicsProperties` (`type electroModel;` or `type electroMechanicalModel;`) and then by a key in its own properties dictionary | `electrophysiologyModel` (selected as `electroModel electrophysiology`), `singleCellSolver` (`electroModel singleCell`); `sequentialElectroMechanical` (in `electroMechanicalModels`) | `solidModel`, `fluidModel`, `fluidSolidInterface` |
+| **properties file** | The dictionary of a domain or model, holding its settings directly; there are no `<name>Coeffs` sub-dictionaries | `myocardiumProperties`, `ionicProperties` | `<solidModel>Coeffs`, e.g. `kirchhoffPlateCoeffs` |
 | **domain** | A region of the problem with its own mesh (or graph) and fields, advanced in time by the model; implements `electroDomainInterface` | `myocardiumDomain`, `conductionSystemDomain`, `extracellularPotentialDomain`, `ecgDomain` | the solid or fluid region of a `fluidSolidInterface` |
-| **solver** (kernel) | The numerical method a domain uses, run-time selected inside that domain | `myocardiumSolver` (`monodomainSolver`, `bidomainSolver`), `conductionSystemSolver`, `ecgSolver` | the discretisation inside a `solidModel` (no separate selector) |
+| **solver** (kernel) | The numerical method a domain uses, run-time selected inside that domain | `myocardiumSolver` (`monodomainSolver`, `bidomainSolver`, selected by `myocardiumModel monodomain \| bidomain`), `conductionSystemSolver`, `ecgSolver` | the discretisation inside a `solidModel` (no separate selector) |
 | **ionic model** | The cell-level membrane model, evaluated in every cell or node | `BuenoOrovio`, `TNNP` | mechanical law (the `type` of an entry in the `mechanical` list of `mechanicalProperties`) |
 | **coupler** | The exchange law between two domains, applied between their advances | `reactionDiffusionPvjCoupler`, `eikonalPvjCoupler` | the interface coupling of `fluidSolidInterface` (with `interfaceToInterfaceMapping`) |
 | **advance scheme** | The order in which the domains and couplers are advanced in one time step | `staggeredElectrophysicsAdvanceScheme` | the coupling algorithm of a `fluidSolidInterface`: closest is the single-pass `weakCoupling`; `fixedRelaxation`, `Aitken`, `IQNILS` iterate to strong coupling. In solids4foam this choice is the `fluidSolidInterface` type itself, not a separate selector |
@@ -53,10 +56,11 @@ coming from there.
 Two differences to keep in mind:
 
 - In solids4foam the key that selects the model is named after the model
-  family (`solidModel kirchhoffPlate;`). Here the spatial electro model is
-  selected by `myocardiumSolver <name>`, whose values are the names of the
-  myocardium kernels (`monodomainSolver`, `bidomainSolver`) plus
-  `eikonalSolver`, which has no kernel.
+  family (`solidModel kirchhoffPlate;`). Here `electroModel electrophysiology`
+  selects one spatial model for every tissue case, and `myocardiumModel
+  <name>` in `myocardiumProperties` selects its myocardium: `monodomain` and
+  `bidomain` name a kernel (`monodomainSolver`, `bidomainSolver`), and
+  `eikonal` has no kernel.
 - A solids4foam `solidModel` is one class per method. Here one model
   assembles several domains, each of which selects its own solver.
 
@@ -97,7 +101,7 @@ The framework backbone. Owns orchestration only; domain-family selection is dele
 | `electroModel.H/C` | OpenFOAM `physicsModel` subclass. Solver-level entry point. Owns the `electrophysicsSystem`, drives the time loop via `evolve()`, and delegates all stepping to the system. |
 | `system/electrophysicsSystem.H/C` | Holds the assembled domain hierarchy: typed `myocardium_`, `conductionDomains_`, `ecgDomains_`, and coupling model lists. Implements the ordered advance → couple → write sequence. |
 | `system/electrophysicsSystemBuilder.H/C` | Builds the full system from the electro dictionaries (`electroDictionaries`). Instantiates the myocardium domain through `myocardiumDomainInterface::New(...)`, then assembles conduction and ECG-stage domains. |
-| `electrophysiologyModel/` | Top-level myocardium-centered orchestration wrapper registered under `monodomainSolver`, `bidomainSolver`, and `eikonalSolver`. Assembles the domains through the builder; the reaction-diffusion myocardium domain, not this class, owns the ionic model and verification model and reads/writes the ionic restart state (the eikonal domain has no ionic model). |
+| `electrophysiologyModel/` | Top-level myocardium-centered orchestration wrapper registered once, under `electrophysiology`. Assembles the domains through the builder; the reaction-diffusion myocardium domain, not this class, owns the ionic model and verification model and reads/writes the ionic restart state (the eikonal domain has no ionic model). |
 | `advanceSchemes/electrophysicsAdvanceScheme.H/C` | Abstract time-advance strategy. Defines when the ionic solve and the diffusion solve are called relative to each other. |
 | `advanceSchemes/staggered/` | Staggered (operator-split) time advance: single-pass weak coupling. |
 | `electroDomainInterface.H` | Minimal lifecycle contract that all electro domains implement. Pure virtual: `time()`, `advance(t0, dt)`. Optional no-ops: `prepareTimeStep()`, `write()`, `end()`. |
@@ -243,10 +247,10 @@ Concrete reaction-diffusion implementations of `myocardiumSolver`.
 
 | Class | Type name | PDE / method | Notes |
 |---|---|---|---|
-| `monodomainSolver` | `monodomainSolver` | `∂Vm/∂t − ∇·(σᵢ∇Vm) = Iion` | Standard single-domain FVM |
-| `bidomainSolver` | `bidomainSolver` | Coupled `Vm` and `phiE` | Owns and solves its `phiE` without a bath; with a bath it owns none and reads the heart `phiE` that the bath domain owns and writes |
+| `monodomainSolver` | `monodomainSolver` (`myocardiumModel monodomain`) | `∂Vm/∂t − ∇·(σᵢ∇Vm) = Iion` | Standard single-domain FVM |
+| `bidomainSolver` | `bidomainSolver` (`myocardiumModel bidomain`) | Coupled `Vm` and `phiE` | Owns and solves its `phiE` without a bath; with a bath it owns none and reads the heart `phiE` that the bath domain owns and writes |
 
-`singleCellSolver` is registered in the parent `electroModel` table and bypasses the myocardium-domain factory. The canonical eikonal workflow selects `myocardiumSolver eikonalSolver` and builds `eikonalMyocardiumDomain`.
+`singleCellSolver` is registered in the parent `electroModel` table as `singleCell` and bypasses the myocardium-domain factory. The factory, `myocardiumDomainInterface::New`, builds `eikonalMyocardiumDomain` for `myocardiumModel eikonal` and otherwise a reaction-diffusion `myocardiumDomain` whose kernel is `<myocardiumModel>Solver`.
 
 **Monodomain PDE:**
 
@@ -366,10 +370,14 @@ myocardium Vm matrix diagonal.
 
 ```cpp
 // constant/electroProperties
-myocardiumSolver    monodomainSolver;
+electroModel        electrophysiology;
 torsoCoupling       none;
 conductionSystem    yes;
 ecg                 no;
+
+// constant/myocardiumProperties
+myocardiumModel     monodomain;
+// ...
 
 // constant/ionicProperties
 ionicModel  BuenoOrovio;
@@ -388,7 +396,7 @@ purkinjeNetwork
     }
     coupling
     {
-        electroDomainCoupler  reactionDiffusionPvjCoupler;
+        type  reactionDiffusionPvjCoupler;
         // ...
     }
 }

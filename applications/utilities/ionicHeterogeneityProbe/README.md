@@ -9,7 +9,8 @@ across the transmural gradient.
 
 1. Reads the electro dictionaries of the case (`constant/electroProperties`
    and the files it declares) and builds the ionic-model dictionary from
-   `ionicProperties`, with the entries of `myocardiumProperties`.
+   `ionicProperties`, with the entries of `myocardiumProperties` (tissue) or
+   of `electroProperties` (single cell).
 2. Reads optional overrides from `constant/ionicHeterogeneityProbe`.
 3. Constructs `nSamples` integration points uniformly distributed over the
    transmural coordinate `t ∈ [0, 1]` and applies the `ionicHeterogeneity`

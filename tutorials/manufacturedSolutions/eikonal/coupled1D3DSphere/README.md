@@ -71,15 +71,18 @@ the problem are `Pe_L = c0 L/sqrt(m)`, with `L = Ro - R`, and `R/L`; the mesh ad
 
 The case needs gmsh and gmshToFoam. Run `./Allclean` before running it again.
 
-The electro dictionaries are `constant/myocardiumProperties` and the variant
-files `constant/electroProperties.graph|noGraph` and
-`constant/conductionSystemProperties.graph`, which `Allrun` links under their
-plain names. Default: `electroProperties.graph` and
-`conductionSystemProperties.graph`, the graph and coupler of the `flat`,
-`front` and `curvedFront` seed profiles; `-seedProfile exact` and `-axes` with
-unequal ratios link `electroProperties.noGraph` and no
-`conductionSystemProperties`. The other values are written to `local/` and
-included by the dictionaries; `Allclean` removes the links and `local/`.
+The electro dictionaries are `constant/myocardiumProperties`,
+`constant/conductionSystemProperties` and the variant files
+`constant/electroProperties.graph|noGraph`. `constant/electroProperties` is a
+symbolic link tracked in git, which `Allrun` points at one of the two.
+Default: `electroProperties.graph` (`conductionSystem yes`), which reads
+`conductionSystemProperties`, the graph and coupler of the `flat`, `front`
+and `curvedFront` seed profiles; `-seedProfile exact` and `-axes` with
+unequal ratios select `electroProperties.noGraph` (`conductionSystem no`),
+with which `conductionSystemProperties` is not read. An edit through
+`constant/electroProperties` changes the variant file it points to. The
+other values are written to `local/` and included by the dictionaries;
+`Allclean` removes `local/` and points the link back at the default.
 
 ```bash
 ./Allrun -N 20 -PeL 46

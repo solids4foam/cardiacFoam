@@ -77,7 +77,7 @@ the test points of `verification/verify_B_expr_harness.cpp` (which compiles
 
 - coupling: `electroMechanicalModel sequentialElectroMechanical`, regions
   `electro` and `solid` on the same mesh
-- electro: `monodomainSolver`, `solutionAlgorithm implicit`, `ddt(Vm)
+- electro: `myocardiumModel monodomain`, `solutionAlgorithm implicit`, `ddt(Vm)
   backward`, `Gauss linear` gradient, ionic model `monodomainFDAManufactured`,
   verifier `manufacturedFDAMonodomainVerifier`
 - active tension: `ManufacturedElectromechanics`

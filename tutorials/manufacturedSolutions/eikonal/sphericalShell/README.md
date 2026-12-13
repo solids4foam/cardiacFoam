@@ -67,7 +67,7 @@ critical points of `psi` on the walls.
 
 ### Stack
 
-- myocardium solver: `eikonalSolver` with `useGraphPrePopulation true` and
+- myocardium model: `myocardiumModel eikonal` with `useGraphPrePopulation true` and
   `eikonalAdvectionDiffusionApproach true`: the metric term is the convection
   term `u . grad psi`, `u = c0 M grad psi/|grad psi|_M`, discretised by
   `div(phiU,activationTime) Gauss linearUpwind limitedGrad` with
@@ -112,13 +112,17 @@ cellZone, `myocardium`.
 ./Allclean
 ```
 
-The electro dictionaries are `constant/myocardiumProperties` and the variant
-files `constant/electroProperties.noECG|eikonalECG` and
-`constant/ecgProperties.eikonalECG`, which `Allrun` links under their plain
-names. Default: `electroProperties.noECG` and no `ecgProperties`; `-ecg`
-links `electroProperties.eikonalECG` and `ecgProperties.eikonalECG`. Every
+The electro dictionaries are `constant/myocardiumProperties`,
+`constant/ecgProperties` and the variant files
+`constant/electroProperties.noECG|eikonalECG`. `constant/electroProperties`
+is a symbolic link tracked in git, which `Allrun` points at one of the two.
+Default: `electroProperties.noECG` (`ecg no`), with which `ecgProperties` is
+not read; `-ecg` selects `electroProperties.eikonalECG` (`ecg yes`), which
+reads it. An edit through `constant/electroProperties` changes the variant
+file it points to. Every
 other option writes a file in `local/`, which the dictionaries include;
-`Allclean` removes the links, `local/`, `0/Conductivity` and the mesh. `Allrun` stops
+`Allclean` removes `local/`, `0/Conductivity` and the mesh and points the
+link back at the default. `Allrun` stops
 with `run ./Allclean first` if a mesh log exists, and, for `-mesh tet`, when
 `gmsh` or `gmshToFoam` is missing or gmsh reports an error.
 
@@ -138,7 +142,7 @@ with `run ./Allclean first` if a mesh log exists, and, for `-mesh tet`, when
 | `-eigenvalues "a b c"` | conductivity eigenvalues in place of the default tensor | default tensor |
 | `-fibreAngles "a b"` | fibre angle at the inner wall and its rotation across the wall, in degrees, with `-eigenvalues` | -20, 90 |
 | `-pinnedRadius x` | radius of the ball of pinned cells | 0.15, the header's `rPin` |
-| `-ecg` | the eikonal ECG at E1-E5 and its shell reference (links `electroProperties.eikonalECG` and `ecgProperties.eikonalECG`) | off |
+| `-ecg` | the eikonal ECG at E1-E5 and its shell reference (root `electroProperties.eikonalECG`, which reads `ecgProperties`) | off |
 | `-template singleEvent\|sine` | with `-ecg`: the manufactured ECG template and its sampling (writes `local/ecgSampling` and `local/ecgTemplate` for `sine`) | singleEvent |
 
 `postProcessing/3D_<hex|tet>_<N>_cells.dat` holds the error summary
@@ -151,9 +155,9 @@ The outer residual history is the `Initial residual` of the
 
 ## ECG (`-ecg`)
 
-The ECG domain is `constant/ecgProperties.eikonalECG`; `-ecg` links it as
-`constant/ecgProperties` beside the root `electroProperties.eikonalECG`
-(`ecg yes`), so without `-ecg` the case runs no ECG. `eikonalECG` reconstructs
+The ECG domain is `constant/ecgProperties`; it is read only with the root
+`electroProperties.eikonalECG` (`ecg yes`), which `-ecg` selects, so without
+`-ecg` the case runs no ECG. `eikonalECG` reconstructs
 `Vm = U(t - psi)` from the computed activation time and sums
 `G grad Vm . (x - e)/|x - e|^3 V` over the cells, with
 `grad Vm = -U'(t - psi) grad psi` and `grad psi` the cell gradient of

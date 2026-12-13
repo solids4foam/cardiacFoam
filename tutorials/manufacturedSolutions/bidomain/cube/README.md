@@ -63,7 +63,7 @@ error; the gauge rows are the convergence quantities.
 
 ### Stack
 
-- myocardium solver: `bidomainSolver`, `solutionAlgorithm implicit`,
+- myocardium model: `myocardiumModel bidomain`, `solutionAlgorithm implicit`,
   `timeCouplingScheme godunov` or `sbdf2` (`-coupling`), `ddt(Vm)` `backward`
   or `Euler` (`-ddt`), `nOuterCorrectors 2`
 - ionic model: `bidomainFDAManufactured`

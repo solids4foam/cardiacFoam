@@ -2,14 +2,14 @@
 
 ## What it does
 
-Solves the monodomain equation (`monodomainSolver`, implicit) with the
+Solves the monodomain equation (`myocardiumModel monodomain`, implicit) with the
 Stewart myocyte model on a 20 mm cable of 0.1 mm x 0.1 mm cross-section
 (100 x 1 x 1 cells, 0.2 mm), measures activation times at five probes, and
 computes conduction velocity (CV) for conductivity calibration. The committed
 case paces five S1 beats at 1 s and one S2 at 4.5 s from the first 2 mm,
 runs to 5.6 s, and writes `Vm` and `activationTime` at the probes.
 
-- **Exercises:** `monodomainSolver` with the implicit algorithm, the Stewart
+- **Exercises:** `myocardiumModel monodomain` with the implicit algorithm, the Stewart
   ionic model with the Euler ODE integrator, a stimulus list in
   `externalStimulus`, and `probes` sampling of `activationTime`.
 - **Use it for:** tuning `conductivity` to a target CV in isolation before a

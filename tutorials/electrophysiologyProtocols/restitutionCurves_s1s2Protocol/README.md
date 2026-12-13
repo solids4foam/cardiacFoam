@@ -2,14 +2,15 @@
 
 ## What it does
 
-Runs single-cell S1-S2 pacing (`singleCellSolver`, one integration point) to
+Runs single-cell S1-S2 pacing (`electroModel singleCell`, one integration
+point) to
 generate action-potential restitution curves. The committed case paces a
 Bueno-Orovio epicardial cell ten times at a 2000 ms cycle length, follows
 with two S2 stimuli at 250 ms, integrates with the Euler ODE solver, and writes
 the Vm trace after 16 s to `postProcessing/`; the
 `tworldS1S2Restitution` study sweeps the S2 interval for TWorld.
 
-- **Exercises:** `singleCellSolver` with the S2 pulses of
+- **Exercises:** `electroModel singleCell` with the S2 pulses of
   `singleCellStimulus` (`stim_period_S2`, `nstim2`), which no other case
   sets, and the Euler ODE integrator, which no other regression uses.
 - **Use it for:** APD and restitution curves of an ionic model across S2
@@ -40,7 +41,6 @@ captured S2 beat (18.6 s, 18.7 s). Run it alone with:
 tutorials/electrophysiologyProtocols/restitutionCurves_s1s2Protocol/
 ├── constant/
 │   ├── electroProperties
-│   ├── myocardiumProperties
 │   ├── ionicProperties
 │   ├── physicsProperties
 │   └── sweepCurrents
@@ -66,16 +66,12 @@ tutorials/electrophysiologyProtocols/restitutionCurves_s1s2Protocol/
 
 ## Key dictionary scope
 
-`constant/electroProperties`:
+`constant/electroProperties` (the model and the pacing protocol):
 
 ```cpp
-myocardiumSolver    singleCellSolver;
+electroModel        singleCell;
 activeTension       no;
-```
 
-`constant/myocardiumProperties` (the pacing protocol):
-
-```cpp
 singleCellStimulus
 {
     stim_period_S1 ...;
@@ -125,4 +121,4 @@ This study sweeps TWorld at S1=1000ms/10 beats with S2 from 1500ms down to 250ms
 ## Mesh
 
 `system/blockMeshDict` is one hexahedron, as in `../singleCell`:
-`singleCellSolver` integrates one ionic cell whatever the mesh.
+the single-cell model integrates one ionic cell whatever the mesh.

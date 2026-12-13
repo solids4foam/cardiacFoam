@@ -83,12 +83,14 @@ Then run this tutorial:
                       # constant/ionicProperties.overrides
 ```
 
-`Allrun` links `constant/ionicProperties` to the variant's file. Default:
-`default`, i.e. `ionicProperties.default`; `./Allrun overrides` links
+`constant/ionicProperties` is a symbolic link tracked in git, and `Allrun`
+points it at the variant's file. Default: `default`, i.e.
+`ionicProperties.default`; `./Allrun overrides` points it at
 `ionicProperties.overrides`, which holds the same model and map plus the
-`ionicConstantOverrides` block. `constant/electroProperties`
-(`myocardiumSolver singleCellSolver; activeTension no;`) and the empty
-`constant/myocardiumProperties` are the same for both.
+`ionicConstantOverrides` block. An edit through `constant/ionicProperties`
+changes the variant file it points to, and `Allclean` points the link back
+at `ionicProperties.default`. `constant/electroProperties`
+(`electroModel singleCell; activeTension no;`) is the same for both.
 
 The utility returns non-zero if any configured smoothness or AP-shape check
 fails; the CSV files are still written and `Allrun` exits with that status.

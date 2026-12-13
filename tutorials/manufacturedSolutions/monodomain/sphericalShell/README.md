@@ -57,7 +57,7 @@ inner sphere is the patch `endocardium` and the outer sphere the patch
 
 ### Stack
 
-- myocardium solver: `monodomainSolver`, `solutionAlgorithm implicit`,
+- myocardium model: `myocardiumModel monodomain`, `solutionAlgorithm implicit`,
   `timeCouplingScheme godunov`
 - ionic model: `monodomainFDAManufactured` (`dimension "3D"`)
 - verifier: `manufacturedShellMonodomainVerifier`
@@ -91,13 +91,16 @@ cellZone, `myocardium`.
 ```
 
 The electro dictionaries are `constant/myocardiumProperties`,
-`constant/ionicProperties` and the variant files
-`constant/electroProperties.noECG|pseudoECG` and
-`constant/ecgProperties.pseudoECG`, which `Allrun` links under their plain
-names. Default: `electroProperties.noECG` and no `ecgProperties`; `-ecg`
-links `electroProperties.pseudoECG` and `ecgProperties.pseudoECG`. Every
+`constant/ionicProperties`, `constant/ecgProperties` and the variant files
+`constant/electroProperties.noECG|pseudoECG`. `constant/electroProperties` is
+a symbolic link tracked in git, which `Allrun` points at one of the two.
+Default: `electroProperties.noECG` (`ecg no`), with which `ecgProperties` is
+not read; `-ecg` selects `electroProperties.pseudoECG` (`ecg yes`), which
+reads it. An edit through `constant/electroProperties` changes the variant
+file it points to. Every
 other option writes a file in `local/`, which the dictionaries include;
-`Allclean` removes the links, `local/`, `0/` and the mesh. `Allrun` stops with
+`Allclean` removes `local/`, `0/` and the mesh and points the link back at
+the default. `Allrun` stops with
 `run ./Allclean first` if a mesh log exists, and, for `-mesh tet`, when `gmsh`
 or `gmshToFoam` is missing or gmsh reports an error.
 
@@ -110,7 +113,7 @@ or `gmshToFoam` is missing or gmsh reports an error.
 | `-wallGradient sealed\|stock` | `sealedWallLeastSquares` or the stock `leastSquares` for `grad(Vm)` | sealed |
 | `-dt x` | time step | `endTime/ceil(endTime/(0.00892857 (10/N)^2))` |
 | `-endTime x` | end time | 0.2 |
-| `-ecg` | the pseudo-ECG at E1-E5 and its shell reference (links `electroProperties.pseudoECG` and `ecgProperties.pseudoECG`) | off |
+| `-ecg` | the pseudo-ECG at E1-E5 and its shell reference (root `electroProperties.pseudoECG`, which reads `ecgProperties`) | off |
 | `-electrodes file` | with `-ecg`: extra `name (x y z);` electrodes, `\|x\| > 1` (copied to `local/electrodes`) | none |
 
 `postProcessing/3D_<hex|tet>_<N>_cells.dat` holds the error summary
@@ -121,9 +124,9 @@ rows of
 
 ## Pseudo-ECG (`-ecg`)
 
-The ECG domain is `constant/ecgProperties.pseudoECG`; `-ecg` links it as
-`constant/ecgProperties` beside the root `electroProperties.pseudoECG`
-(`ecg yes`), so without `-ecg` the case runs no ECG. The verifier's reference at electrode `e` is the
+The ECG domain is `constant/ecgProperties`; it is read only with the root
+`electroProperties.pseudoECG` (`ecg yes`), which `-ecg` selects, so without
+`-ecg` the case runs no ECG. The verifier's reference at electrode `e` is the
 shell integral of the pseudo-ECG section of
 [monodomain_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/monodomain/monodomain_mms.pdf), with
 `F`, `grad F`, `G`, `r1` and `r2` from `manufacturedShellMonodomainReference.H`

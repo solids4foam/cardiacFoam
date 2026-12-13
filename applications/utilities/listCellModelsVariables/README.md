@@ -31,7 +31,8 @@ Supported `physicsProperties.type` values:
 - `electroModel`
 - `electroMechanicalModel`
 
-An `eikonalSolver` heart has no `ionicProperties` and no cell model to list.
+A `myocardiumModel eikonal` heart reads no `ionicProperties` and has no cell
+model to list.
 
 ## Usage
 

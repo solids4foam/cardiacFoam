@@ -17,9 +17,10 @@ the junctions. Each run writes the network's node values to
 | [`monodomain/`](monodomain/README.md) | `monodomain1DSolver` | `reactionDiffusionPvjCoupler`, unidirectional (network to tissue), implicit, linear kernel | root current at 0.01 and 0.3 s |
 
 The cases differ in `constant/myocardiumProperties` (`retrograde` has its
-tissue stimulus), `constant/conductionSystemProperties` and
-`system/controlDict`; `constant/electroProperties`, `constant/ionicProperties`
-and `constant/purkinjeGraph` are the same in all three.
+tissue stimulus), `constant/conductionSystemProperties`,
+`constant/ionicProperties` (`monodomain` has an `ionicModels` block) and
+`system/controlDict`; `constant/electroProperties` and
+`constant/purkinjeGraph` are the same in all three.
 
 - **Exercises:** the compiled restitution defaults of
   `restitutionEikonalSolver1D` over several beats (escape beat, slower
@@ -89,9 +90,10 @@ cd antegrade          # or retrograde, monodomain
 ```
 
 Every dictionary of a case is a plain file in its `constant/` and `system/`.
-`constant/electroProperties` (`myocardiumSolver monodomainSolver;`,
-`torsoCoupling none;`, `conductionSystem yes;`, `ecg no;`) and
-`constant/ionicProperties` (the slab's cell model) are the same in every case.
+`constant/electroProperties` (`electroModel electrophysiology;`,
+`torsoCoupling none;`, `conductionSystem yes;`, `ecg no;`) is the same in
+every case, and every `constant/myocardiumProperties` starts with
+`myocardiumModel monodomain;`.
 
 ## Outputs
 

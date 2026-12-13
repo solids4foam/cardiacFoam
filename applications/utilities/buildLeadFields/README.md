@@ -47,11 +47,11 @@ cached `grad(phiE)` or `grad(phiE.component(0))` is fatal.
 
 ## Inputs
 
-- The electro dictionaries in `constant/[region/]`, read and checked as
+- The electro dictionaries in `constant/[region/]`, read as
   `cardiacFoam` reads them: `electroProperties` (`torsoCoupling leadField`),
   `torsoProperties` (the torso conductor), the `torsoECG` entry of
   `ecgProperties` (its electrodes) and `myocardiumProperties` (the heart and
-  its Gi and Ge; for a `monodomainSolver` heart they are beside its
+  its Gi and Ge; for a `myocardiumModel monodomain` heart they are beside its
   `conductivity`, which must equal Gi (Gi+Ge)^-1 Ge).
 - The mesh, the myocardium `cellZone`, the torso cellZones and the torso
   conductivity field (and the Gi/Ge fields with `conductivitySource field`).

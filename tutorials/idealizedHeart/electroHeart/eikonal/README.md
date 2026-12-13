@@ -3,7 +3,7 @@
 ## What it does
 
 Whole-ventricle activation on the idealized biventricular heart with both
-domains eikonal (activation time only): an `eikonalSolver` myocardium
+domains eikonal (activation time only): a `myocardiumModel eikonal` myocardium
 activated through the grown Purkinje tree solved by `eikonalSolver1D` and
 coupled by `eikonalPvjCoupler`, with an eikonal ECG from single-cell
 templates weighted by the endo/M/epi region map. The cheapest of the three
