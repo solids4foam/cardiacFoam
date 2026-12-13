@@ -204,7 +204,7 @@ eikonalECGWithoutHeterogeneity         slab  eikonalECG                  fail:io
 torsoECGWithoutTorso                   slab  bidomainPseudoECG           fail:selects~ecgSolver~torsoECG  ecgProperties:ECG/ecgSolver=torsoECG  ecgProperties:ECG/sigmaExtracellular!
 torsoFileMissing                       bath  monodomainLeadFieldECG      fail:constant/torsoProperties  torsoProperties!  skip=v2312  needs=solids4foam
 bathCouplingWithMonodomain             bath  monodomainLeadFieldECG      fail:needs~myocardiumModel~bidomain  electroProperties:torsoCoupling=bath  electroProperties:ecg=no  ecgProperties!  myocardiumProperties:conductivityIntracellular!  myocardiumProperties:conductivityExtracellular!  skip=v2312  needs=solids4foam
-leadFieldECGKeyword                    bath  monodomainLeadFieldECG      fail:Unknown~ecgSolver~'leadFieldECG'  ecgProperties:ECG/ecgSolver=leadFieldECG  skip=v2312  needs=solids4foam
+leadFieldECGKeyword                    bath  monodomainLeadFieldECG      fail:Unknown~ecgSolver~type~leadFieldECG  ecgProperties:ECG/ecgSolver=leadFieldECG  skip=v2312  needs=solids4foam
 bathWithoutCellZone                    bath  bathBidomain                fail:subset~cell~map          myocardiumProperties:cellZone!
 unknownBathInterfaceInterpolation      bath  bathBidomain                fail:bogusInterpolation       torsoProperties:interfaceConductivityInterpolation=bogusInterpolation
 # conormalHarmonic without nInterfaceGradientCorrectors in the phiE solver
