@@ -37,11 +37,15 @@ Description
     case. With -decompose it scatters the undecomposed files into the
     processor directories instead.
 
-    A state file holds one row per cell. Files whose row count differs from
-    the processor's cell count are reported and skipped. The state of an
-    ionicModels block, <Model>State.<block>, holds one row per cell of the
-    block, and ionicModelCells.<block> beside it the cell of each row; both
-    are moved together.
+    A state file holds one row per cell, in ascending cell order. When the
+    myocardium is solved on a cellZone (a cellZone entry in the coefficients
+    of the myocardiumSolver in constant/electroProperties), its states hold
+    one row per cell of the zone, in ascending cell order, as fvMeshSubset
+    numbers the cells of the myocardium mesh. A file whose rows are neither
+    is reported and skipped. The state of an ionicModels block,
+    <Model>State.<block>, holds one row per cell of the block, and
+    ionicModelCells.<block> beside it the cell of each row; both are moved
+    together, and skipped when the myocardium is a cellZone.
 
 Usage
     redistributeRestartState [-decompose] [-region <name>] [time options]
@@ -53,9 +57,11 @@ Usage
 #include "polyMesh.H"
 #include "labelIOList.H"
 #include "OSspecific.H"
+#include "OStringStream.H"
 #include "fileOperation.H"
 #include "restartStateIO.H"
 #include "IOdictionary.H"
+#include "bitSet.H"
 
 #include <fstream>
 
@@ -84,8 +90,8 @@ wordList stateFiles(const fileName& dir)
 }
 
 
-//- Whether the myocardium is a cellZone of the mesh
-bool myocardiumIsSubset(const Time& runTime, const word& regionDir)
+//- The cellZone the myocardium is solved on, null when it is the whole mesh
+word myocardiumZone(const Time& runTime, const word& regionDir)
 {
     IOobject io
     (
@@ -99,12 +105,178 @@ bool myocardiumIsSubset(const Time& runTime, const word& regionDir)
     );
     if (!io.typeHeaderOk<IOdictionary>(false))
     {
-        return false;
+        return word::null;
     }
     const IOdictionary electroProperties(io);
     const word solver(electroProperties.getOrDefault<word>("myocardiumSolver", word::null));
     const dictionary* coeffsPtr = electroProperties.findDict(solver + "Coeffs");
-    return coeffsPtr && coeffsPtr->found("cellZone");
+    return
+        coeffsPtr
+      ? coeffsPtr->getOrDefault<word>("cellZone", word::null)
+      : word::null;
+}
+
+
+//- The cells the rows of a state file belong to, in the undecomposed case
+//  and on each processor, in ascending cell order
+struct rowLayout
+{
+    //- What the rows are, for the log
+    Foam::string description;
+
+    //- Undecomposed cell of each row
+    labelList cells;
+
+    //- Processor cell of each row, per processor
+    List<labelList> procCells;
+};
+
+
+//- One row per cell of the mesh
+rowLayout meshLayout(const List<labelList>& addressing, const label nGlobalCells)
+{
+    rowLayout layout;
+    layout.description = "cells";
+    layout.cells = identity(nGlobalCells);
+    layout.procCells.setSize(addressing.size());
+    forAll(addressing, proci)
+    {
+        layout.procCells[proci] = identity(addressing[proci].size());
+    }
+    return layout;
+}
+
+
+//- One row per cell of a cellZone of the undecomposed mesh. On a processor
+//  the rows are its cells of the zone, in ascending order, the cells of the
+//  myocardium mesh that fvMeshSubset builds there.
+rowLayout zoneLayout
+(
+    const Time& runTime,
+    const word& regionName,
+    const word& regionDir,
+    const word& zoneName,
+    const List<labelList>& addressing,
+    const label nGlobalCells
+)
+{
+    const polyMesh mesh
+    (
+        IOobject
+        (
+            regionName,
+            runTime.findInstance(regionDir/polyMesh::meshSubDir, "points"),
+            runTime,
+            IOobject::MUST_READ
+        )
+    );
+    if (mesh.nCells() != nGlobalCells)
+    {
+        FatalErrorInFunction
+            << "The undecomposed mesh has " << mesh.nCells()
+            << " cells, the processors address " << nGlobalCells
+            << exit(FatalError);
+    }
+    const label zoneId = mesh.cellZones().findZoneID(zoneName);
+    if (zoneId < 0)
+    {
+        FatalErrorInFunction
+            << "The myocardium cellZone " << zoneName
+            << " is not a cellZone of the undecomposed mesh"
+            << exit(FatalError);
+    }
+    const bitSet inZone(nGlobalCells, mesh.cellZones()[zoneId]);
+
+    rowLayout layout;
+    layout.description = "cells of cellZone " + zoneName;
+    layout.cells = inZone.sortedToc();
+    layout.procCells.setSize(addressing.size());
+    forAll(addressing, proci)
+    {
+        const labelList& addr = addressing[proci];
+        DynamicList<label> cells;
+        forAll(addr, celli)
+        {
+            if (inZone.test(addr[celli]))
+            {
+                cells.append(celli);
+            }
+        }
+        layout.procCells[proci].transfer(cells);
+    }
+    return layout;
+}
+
+
+//- The layout whose undecomposed row count is rows, null when none is
+const rowLayout* layoutOfRows
+(
+    const label rows,
+    const rowLayout& cells,
+    const rowLayout* zoneCellsPtr
+)
+{
+    if (rows == cells.cells.size())
+    {
+        return &cells;
+    }
+    if (zoneCellsPtr && rows == zoneCellsPtr->cells.size())
+    {
+        return zoneCellsPtr;
+    }
+    return nullptr;
+}
+
+
+//- The layout whose row count on processor0 is rows, null when none is
+const rowLayout* layoutOfProc0Rows
+(
+    const label rows,
+    const rowLayout& cells,
+    const rowLayout* zoneCellsPtr
+)
+{
+    if (rows == cells.procCells[0].size())
+    {
+        return &cells;
+    }
+    if (zoneCellsPtr && rows == zoneCellsPtr->procCells[0].size())
+    {
+        return zoneCellsPtr;
+    }
+    return nullptr;
+}
+
+
+//- The row counts a state file may have, for the skip message
+Foam::string describeRows
+(
+    const label nCells,
+    const rowLayout* zoneCellsPtr,
+    const bool processor0
+)
+{
+    OStringStream os;
+    os << nCells << " cells";
+    if (zoneCellsPtr)
+    {
+        os << " or "
+           << (processor0 ? zoneCellsPtr->procCells[0].size() : zoneCellsPtr->cells.size())
+           << ' ' << zoneCellsPtr->description.c_str();
+    }
+    return os.str();
+}
+
+
+//- The row of each undecomposed cell of a layout, -1 for other cells
+labelList rowOfCell(const rowLayout& layout, const label nGlobalCells)
+{
+    labelList rows(nGlobalCells, -1);
+    forAll(layout.cells, rowi)
+    {
+        rows[layout.cells[rowi]] = rowi;
+    }
+    return rows;
 }
 
 
@@ -570,7 +742,27 @@ int main(int argc, char *argv[])
 
     label nFiles = 0;
 
-    const bool subset = myocardiumIsSubset(runTime, regionDir);
+    // The rows of a state file: the cells of the mesh, or with a myocardium
+    // cellZone the cells of the zone
+    const rowLayout cellRows(meshLayout(addressing, nGlobalCells));
+    const word zoneName(myocardiumZone(runTime, regionDir));
+    autoPtr<rowLayout> zoneRowsPtr;
+    if (!zoneName.empty())
+    {
+        zoneRowsPtr.reset
+        (
+            new rowLayout
+            (
+                zoneLayout
+                (
+                    runTime, regionName, regionDir, zoneName,
+                    addressing, nGlobalCells
+                )
+            )
+        );
+        Info<< "Myocardium: cellZone " << zoneName << ", "
+            << zoneRowsPtr->cells.size() << " cells" << nl << endl;
+    }
 
     for (const instant& t : timeDirs)
     {
@@ -590,11 +782,11 @@ int main(int argc, char *argv[])
         );
         for (const word& block : blocks)
         {
-            if (subset)
+            if (zoneRowsPtr)
             {
                 Info<< "    block " << block << " at time " << timeName
-                    << ": the myocardium is a cellZone, not a per-cell state,"
-                    << " skipped" << nl;
+                    << ": block states are not moved when the myocardium is"
+                    << " a cellZone, skipped" << nl;
             }
             else if (decompose)
             {
@@ -613,40 +805,49 @@ int main(int argc, char *argv[])
                 const fileName statePath = serialDir/name;
                 std::ifstream is;
                 const restartStateIO::Header header = openState(statePath, is);
-                if (header.rows != nGlobalCells)
+                const rowLayout* layoutPtr =
+                    layoutOfRows(header.rows, cellRows, zoneRowsPtr.get());
+                if (!layoutPtr)
                 {
                     Info<< "    " << name << " at time " << timeName
-                        << ": " << header.rows << " rows for " << nGlobalCells
-                        << " cells, not a per-cell state, skipped" << nl;
+                        << ": " << header.rows << " rows for "
+                        << describeRows(cellRows.cells.size(), zoneRowsPtr.get(), false).c_str()
+                        << ", skipped" << nl;
                     continue;
                 }
-                scalarField data(header.rows*header.stride);
+                const rowLayout& layout = *layoutPtr;
+                const label stride = header.stride;
+                scalarField data(header.rows*stride);
                 readBody(is, data, statePath);
+                const labelList row(rowOfCell(layout, nGlobalCells));
 
                 forAll(addressing, proci)
                 {
                     const labelList& addr = addressing[proci];
-                    scalarField procData(addr.size()*header.stride);
-                    forAll(addr, celli)
+                    const labelList& cells = layout.procCells[proci];
+                    scalarField procData(cells.size()*stride);
+                    forAll(cells, rowi)
                     {
-                        for (label s = 0; s < header.stride; ++s)
+                        const label serialRow = row[addr[cells[rowi]]];
+                        for (label s = 0; s < stride; ++s)
                         {
-                            procData[celli*header.stride + s] =
-                                data[addr[celli]*header.stride + s];
+                            procData[rowi*stride + s] =
+                                data[serialRow*stride + s];
                         }
                     }
                     writeState
                     (
                         regionTimeDir(procTimes[proci].path(), timeName, regionDir)/name,
                         header.model,
-                        header.stride,
-                        addr.size(),
+                        stride,
+                        cells.size(),
                         procData
                     );
                 }
                 Info<< "    " << name << " at time " << timeName << ": "
-                    << header.rows << " cells x " << header.stride
-                    << " states to " << nProcs << " processors" << nl;
+                    << header.rows << ' ' << layout.description.c_str()
+                    << " x " << stride << " states to " << nProcs
+                    << " processors" << nl;
                 ++nFiles;
             }
         }
@@ -657,6 +858,28 @@ int main(int argc, char *argv[])
 
             for (const word& name : stateFiles(proc0Dir))
             {
+                const rowLayout* layoutPtr = nullptr;
+                {
+                    std::ifstream is;
+                    const restartStateIO::Header header =
+                        openState(proc0Dir/name, is);
+                    layoutPtr =
+                        layoutOfProc0Rows
+                        (
+                            header.rows, cellRows, zoneRowsPtr.get()
+                        );
+                    if (!layoutPtr)
+                    {
+                        Info<< "    " << name << " at time " << timeName
+                            << ": processor0 has " << header.rows << " rows for "
+                            << describeRows(cellRows.procCells[0].size(), zoneRowsPtr.get(), true).c_str()
+                            << ", skipped" << nl;
+                        continue;
+                    }
+                }
+                const rowLayout& layout = *layoutPtr;
+                const labelList row(rowOfCell(layout, nGlobalCells));
+
                 word model;
                 label stride = -1;
                 scalarField data;
@@ -665,17 +888,18 @@ int main(int argc, char *argv[])
                 forAll(addressing, proci)
                 {
                     const labelList& addr = addressing[proci];
+                    const labelList& cells = layout.procCells[proci];
                     const fileName statePath =
                         regionTimeDir(procTimes[proci].path(), timeName, regionDir)/name;
                     std::ifstream is;
                     const restartStateIO::Header header = openState(statePath, is);
 
-                    if (header.rows != addr.size())
+                    if (header.rows != cells.size())
                     {
                         Info<< "    " << name << " at time " << timeName
                             << ": processor" << proci << " has " << header.rows
-                            << " rows for " << addr.size()
-                            << " cells, not a per-cell state, skipped" << nl;
+                            << " rows for " << cells.size() << ' '
+                            << layout.description.c_str() << ", skipped" << nl;
                         skip = true;
                         break;
                     }
@@ -683,7 +907,7 @@ int main(int argc, char *argv[])
                     {
                         model = header.model;
                         stride = header.stride;
-                        data.resize(nGlobalCells*stride);
+                        data.resize(layout.cells.size()*stride);
                     }
                     else if (header.model != model || header.stride != stride)
                     {
@@ -694,14 +918,15 @@ int main(int argc, char *argv[])
                             << exit(FatalError);
                     }
 
-                    scalarField procData(addr.size()*stride);
+                    scalarField procData(cells.size()*stride);
                     readBody(is, procData, statePath);
-                    forAll(addr, celli)
+                    forAll(cells, rowi)
                     {
+                        const label serialRow = row[addr[cells[rowi]]];
                         for (label s = 0; s < stride; ++s)
                         {
-                            data[addr[celli]*stride + s] =
-                                procData[celli*stride + s];
+                            data[serialRow*stride + s] =
+                                procData[rowi*stride + s];
                         }
                     }
                 }
@@ -710,10 +935,14 @@ int main(int argc, char *argv[])
                     continue;
                 }
 
-                writeState(serialDir/name, model, stride, nGlobalCells, data);
+                writeState
+                (
+                    serialDir/name, model, stride, layout.cells.size(), data
+                );
                 Info<< "    " << name << " at time " << timeName << ": "
-                    << nGlobalCells << " cells x " << stride << " states from "
-                    << nProcs << " processors" << nl;
+                    << layout.cells.size() << ' '
+                    << layout.description.c_str() << " x " << stride
+                    << " states from " << nProcs << " processors" << nl;
                 ++nFiles;
             }
         }

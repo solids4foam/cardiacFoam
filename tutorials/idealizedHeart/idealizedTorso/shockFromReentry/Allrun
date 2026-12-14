@@ -15,9 +15,8 @@ idealized torso, applied to the ventricles during re-entry. The run restarts
 from the re-entry state at 1.4 s (../../mesh/heartTorsoReentry) and solves
 the bath bidomain: one phiE over the heart and the torso, with Vm.
 
-  parallel      decomposePar, scatter the ionic restart state
-                (setup/scatterRestartState.py) and run cardiacFoam on the
-                ranks of system/decomposeParDict
+  parallel      decomposePar, redistributeRestartState -decompose and
+                cardiacFoam on the ranks of system/decomposeParDict
   -current I    pulse amplitude in A (default 10): +I from 1.41 to 1.415 s,
                 then -I/2 to 1.42 s, through padAnterior
   -endTime t    end time in seconds (default 1.43, 10 ms after the pulse;
@@ -133,8 +132,7 @@ cp -r "$state"/. 1.4/
 if $parallelRun
 then
     runApplication decomposePar -latestTime
-    python3 setup/scatterRestartState.py 1.4 > log.scatterRestartState 2>&1 \
-        || { cat log.scatterRestartState 1>&2; exit 1; }
+    runApplication redistributeRestartState -decompose -latestTime
     runParallel cardiacFoam
 else
     runApplication cardiacFoam

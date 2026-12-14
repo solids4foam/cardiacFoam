@@ -23,10 +23,10 @@ through a grounded posterior pad.
 
 `Allrun` builds the start time from the static fields of the mesh (fibres,
 conductivities, torso regions) and lays the re-entry state over them. In
-parallel it decomposes that time and moves the ionic state of the myocardium
-to the processors with `setup/scatterRestartState.py`, because
-`redistributeRestartState` leaves the state of a myocardium `cellZone` alone.
-The network's state is read from the case root on any number of ranks.
+parallel it decomposes that time and moves the ionic state of the myocardium,
+one row per cell of the `myocardium` zone, to the processors with
+`redistributeRestartState -decompose`. The network's state is read from the
+case root on any number of ranks.
 
 The functions of `system/controlDict` write, every step, the highest and lowest
 `Vm` of the myocardium and the mean `phiE` of `padAnterior`. The body-surface
