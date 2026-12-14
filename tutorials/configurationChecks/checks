@@ -50,6 +50,13 @@ monodomainCaseVariable                 slab  monodomainExplicit                 
 bidomain                               slab  bidomain                               pass
 eikonal                                slab  eikonal                                pass
 
+# Electroporation (DeBruin-Krassowska pore current): with currentFreeVm 0.1
+# the healthy run is unchanged; under a shock-strength stimulus the pores
+# hold Vm down (and the density update must not overflow at volts)
+monodomainElectroporation              slab  monodomainImplicit                     pass  myocardiumProperties:electroporation={currentFreeVm~0.1;}
+monodomainShock                        slab  monodomainImplicit                     pass  myocardiumProperties:externalStimulus/stimulusIntensity=[0~-3~0~0~0~1~0]~5e8
+monodomainShockElectroporation         slab  monodomainImplicit                     pass  myocardiumProperties:externalStimulus/stimulusIntensity=[0~-3~0~0~0~1~0]~5e8  myocardiumProperties:electroporation={currentFreeVm~0.1;}
+
 # ---- Conduction system (Purkinje) and junction couplers -----------------
 monodomainPurkinjeReactionDiffusion    slab  monodomainPurkinjeReactionDiffusion    pass
 monodomainPurkinjeReactionDiffusionBidirectional slab monodomainPurkinjeReactionDiffusionBidirectional pass
@@ -76,6 +83,8 @@ bidomainPseudoECG                      slab  bidomainPseudoECG                  
 eikonalECG                             slab  eikonalECG                             pass
 eikonalECGGradientCheck                slab  eikonalECG                             pass  post=eikonalECGGradientCheck
 eikonalECGRegionStates                 slab  eikonalECGRegionStates                 pass
+# personalizedTemplates with a different ionic model on each half of the slab
+eikonalECGIonicModels                  slab  eikonalECGIonicModels                  pass
 
 # ---- Bath (extracellular potential domain) and torso ECG ------------------
 bathBidomain                           bath  bathBidomain                           pass

@@ -43,22 +43,17 @@ templateSignalProvider::templateSignalProvider
 (
     const fvMesh& mesh,
     const dictionary& templatesDict,
-    const dictionary& heterogeneityDict
+    const dictionary* heterogeneityDictPtr
 )
 :
     activationTime_(lookupActivationTime(mesh)),
-    templates_
-    (
-        ionicTemplates::generate(templatesDict, heterogeneityDict, mesh.time())
-    ),
-    weights_(ionicTemplates::regionWeights(mesh, heterogeneityDict))
+    templates_(),
+    weights_()
 {
-    if (weights_.size() != templates_.size())
-    {
-        FatalErrorInFunction
-            << weights_.size() << " region weights for " << templates_.size()
-            << " templates." << exit(FatalError);
-    }
+    ionicTemplates::generateWithWeights
+    (
+        mesh, templatesDict, heterogeneityDictPtr, templates_, weights_
+    );
 }
 
 

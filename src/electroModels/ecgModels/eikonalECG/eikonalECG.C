@@ -354,25 +354,18 @@ void eikonalECG::calculateTransmuralWeights(const ecgDomain& domain)
     {
         FatalErrorInFunction
             << "eikonalECG ionicHeterogeneity has no 'mode' entry. 'mode' "
-            << "is required: 'namedRegions' (always supported here) or "
-            << "'cellZoneRegions' (only when personalizedTemplates is also "
-            << "enabled)."
+            << "is required: 'namedRegions'."
             << exit(FatalError);
     }
 
     const word mode(hetDict.get<word>("mode"));
 
-    const bool cellZoneRegionsSupported =
-        mode == "cellZoneRegions" && personalizedTemplatesEnabled_;
-
-    if (mode != "namedRegions" && !cellZoneRegionsSupported)
+    if (mode != "namedRegions")
     {
         FatalErrorInFunction
-            << "eikonalECG supports ionicHeterogeneity mode 'namedRegions' "
-            << "always, or 'cellZoneRegions' only when personalizedTemplates "
-            << "is also enabled (the fixed 3-curve compiled fallback cannot "
-            << "represent an arbitrary number of regions); mode '" << mode
-            << "' cannot be represented by per-region template weights here."
+            << "eikonalECG compiled templates support ionicHeterogeneity "
+            << "mode 'namedRegions'; mode '" << mode
+            << "' needs personalizedTemplates."
             << exit(FatalError);
     }
 
@@ -382,39 +375,36 @@ void eikonalECG::calculateTransmuralWeights(const ecgDomain& domain)
     // curves [endo, mid, epi] by name, in the order regionWeights uses
     // (ionicHeterogeneity::parseNamedFieldRegions), so a subset such as
     // endocardial and epicardial only selects the right curves.
-    if (!personalizedTemplatesEnabled_)
-    {
-        const List<ionicHeterogeneity::NamedFieldRegion> regions =
-            ionicHeterogeneity::parseNamedFieldRegions
-            (
-                hetDict.subDict("regions")
-            );
+    const List<ionicHeterogeneity::NamedFieldRegion> regions =
+        ionicHeterogeneity::parseNamedFieldRegions
+        (
+            hetDict.subDict("regions")
+        );
 
-        compiledCurveIndex_.setSize(regions.size());
-        forAll(regions, i)
+    compiledCurveIndex_.setSize(regions.size());
+    forAll(regions, i)
+    {
+        const word& name = regions[i].name;
+        if (name == "endocardialCells")
         {
-            const word& name = regions[i].name;
-            if (name == "endocardialCells")
-            {
-                compiledCurveIndex_[i] = 0;
-            }
-            else if (name == "mCells")
-            {
-                compiledCurveIndex_[i] = 1;
-            }
-            else if (name == "epicardialCells")
-            {
-                compiledCurveIndex_[i] = 2;
-            }
-            else
-            {
-                FatalErrorInFunction
-                    << "eikonalECG compiled templates exist for regions "
-                    << "endocardialCells, mCells and epicardialCells; region '"
-                    << name << "' has no compiled template. Use "
-                    << "personalizedTemplates for other regions."
-                    << exit(FatalError);
-            }
+            compiledCurveIndex_[i] = 0;
+        }
+        else if (name == "mCells")
+        {
+            compiledCurveIndex_[i] = 1;
+        }
+        else if (name == "epicardialCells")
+        {
+            compiledCurveIndex_[i] = 2;
+        }
+        else
+        {
+            FatalErrorInFunction
+                << "eikonalECG compiled templates exist for regions "
+                << "endocardialCells, mCells and epicardialCells; region '"
+                << name << "' has no compiled template. Use "
+                << "personalizedTemplates for other regions."
+                << exit(FatalError);
         }
     }
 }
@@ -424,48 +414,17 @@ void eikonalECG::generatePersonalizedTemplates(const ecgDomain& domain)
 {
     const fvMesh& mesh = domain.mesh();
 
-    if (!hasHeterogeneity_)
-    {
-        FatalErrorInFunction
-            << "eikonalECG personalizedTemplates requires an "
-            << "ionicHeterogeneity block in ionicProperties, or in "
-            << "myocardiumProperties for myocardiumModel eikonal, but none "
-            << "was found."
-            << exit(FatalError);
-    }
-
-    const dictionary* hetDictPtr = &heterogeneityDict_;
-
-    const dictionary& hetDict = *hetDictPtr;
-
-    if (!hetDict.found("mode"))
-    {
-        FatalErrorInFunction
-            << "eikonalECG personalizedTemplates requires ionicHeterogeneity "
-            << "'mode' to be set: 'namedRegions' or 'cellZoneRegions'."
-            << exit(FatalError);
-    }
-
-    const word mode(hetDict.get<word>("mode"));
-
-    if (mode != "namedRegions" && mode != "cellZoneRegions")
-    {
-        FatalErrorInFunction
-            << "eikonalECG personalizedTemplates supports ionicHeterogeneity "
-            << "mode 'namedRegions' or 'cellZoneRegions' only; mode '"
-            << mode << "' cannot be used to generate anchor templates."
-            << exit(FatalError);
-    }
-
-    personalizedTemplates_ =
-        ionicTemplates::generate
-        (
-            personalizedTemplatesDict_,
-            hetDict,
-            mesh.time()
-        );
+    ionicTemplates::generateWithWeights
+    (
+        mesh,
+        personalizedTemplatesDict_,
+        hasHeterogeneity_ ? &heterogeneityDict_ : nullptr,
+        personalizedTemplates_,
+        regionWeights_
+    );
 
     personalizedTemplatesGenerated_ = true;
+    weightsCalculated_ = true;
 }
 
 

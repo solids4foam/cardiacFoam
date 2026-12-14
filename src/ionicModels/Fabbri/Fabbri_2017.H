@@ -25,6 +25,7 @@ Author
 
 #include "Fabbri_2017Names.H"
 #include "stimulusIO.H"
+#include "safeSigmoid.H"
 
 static const char* FabbriSTATES_NAMES[NUM_STATES] = {
     "membrane_V",
@@ -648,13 +649,13 @@ FabbricomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STA
     ALGEBRAIC[AV_bdVm] = ((ALGEBRAIC[AV_V] == -1.8) ? -1.80001 : ALGEBRAIC[AV_V]);
     ALGEBRAIC[AV_alpha_dL] = -0.02839 * (ALGEBRAIC[AV_adVm] + 41.8) / (exp(-(ALGEBRAIC[AV_adVm] + 41.8) / 2.5) - 1.0) - 0.0849 * (ALGEBRAIC[AV_adVm] + 6.8) / (exp(-(ALGEBRAIC[AV_adVm] + 6.8) / 4.8) - 1.0);
     ALGEBRAIC[AV_beta_dL] = 0.01143 * (ALGEBRAIC[AV_bdVm] + 1.8) / (exp((ALGEBRAIC[AV_bdVm] + 1.8) / 2.5) - 1.0);
-    ALGEBRAIC[AV_dL_infinity] = 1.0 / (1.0 + exp(-(ALGEBRAIC[AV_V] - CONSTANTS[AC_V_dL] - CONSTANTS[AC_Iso_shift_dL]) / (CONSTANTS[AC_k_dL] * (1.0 + CONSTANTS[AC_Iso_slope_dL] / 100.0))));
+    ALGEBRAIC[AV_dL_infinity] = divOnePlusExp(1.0, -(ALGEBRAIC[AV_V] - CONSTANTS[AC_V_dL] - CONSTANTS[AC_Iso_shift_dL]) / (CONSTANTS[AC_k_dL] * (1.0 + CONSTANTS[AC_Iso_slope_dL] / 100.0)));
     ALGEBRAIC[AV_tau_dL] = 1.0 / (ALGEBRAIC[AV_alpha_dL] + ALGEBRAIC[AV_beta_dL]);  // alpha/beta in ms^-1
     RATES[ICaL_dL_gate_dL] = (ALGEBRAIC[AV_dL_infinity] - STATES[ICaL_dL_gate_dL]) / ALGEBRAIC[AV_tau_dL];
 
     /* i_CaL_fL_gate */
     ALGEBRAIC[AV_tau_fL] = (44.3 + 230.0 * exp(-pow((ALGEBRAIC[AV_V] + 36.0) / 10.0, 2.0)));  // raw in ms
-    ALGEBRAIC[AV_fL_infinity] = 1.0 / (1.0 + exp((ALGEBRAIC[AV_V] + 37.4 + CONSTANTS[AC_shift_fL]) / (5.3 + CONSTANTS[AC_k_fL])));
+    ALGEBRAIC[AV_fL_infinity] = divOnePlusExp(1.0, (ALGEBRAIC[AV_V] + 37.4 + CONSTANTS[AC_shift_fL]) / (5.3 + CONSTANTS[AC_k_fL]));
     RATES[ICaL_fL_gate_fL] = (ALGEBRAIC[AV_fL_infinity] - STATES[ICaL_fL_gate_fL]) / ALGEBRAIC[AV_tau_fL];
     /* i_CaT */
     {
@@ -665,12 +666,12 @@ FabbricomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STA
     }
 
     /* i_CaT_dT_gate */
-    ALGEBRAIC[AV_dT_infinity] = 1.0 / (1.0 + exp(-(ALGEBRAIC[AV_V] + 38.3) / 5.5));
+    ALGEBRAIC[AV_dT_infinity] = divOnePlusExp(1.0, -(ALGEBRAIC[AV_V] + 38.3) / 5.5);
     ALGEBRAIC[AV_tau_dT] = 1.0 / (1.068 * exp((ALGEBRAIC[AV_V] + 38.3) / 30.0) + 1.068 * exp(-(ALGEBRAIC[AV_V] + 38.3) / 30.0));  // alpha/beta in ms^-1
     RATES[ICaT_dT_gate_dT] = (ALGEBRAIC[AV_dT_infinity] - STATES[ICaT_dT_gate_dT]) / ALGEBRAIC[AV_tau_dT];
 
     /* i_CaT_fT_gate */
-    ALGEBRAIC[AV_fT_infinity] = 1.0 / (1.0 + exp((ALGEBRAIC[AV_V] + 58.7) / 3.8));
+    ALGEBRAIC[AV_fT_infinity] = divOnePlusExp(1.0, (ALGEBRAIC[AV_V] + 58.7) / 3.8);
     ALGEBRAIC[AV_tau_fT] = 1000.0 / (16.67 * exp(-(ALGEBRAIC[AV_V] + 75.0) / 83.3) + 16.67 * exp((ALGEBRAIC[AV_V] + 75.0) / 15.38)) + CONSTANTS[AC_offset_fT];  // rates in s^-1 → ×1000 → ms
     RATES[ICaT_fT_gate_fT] = (ALGEBRAIC[AV_fT_infinity] - STATES[ICaT_fT_gate_fT]) / ALGEBRAIC[AV_tau_fT];
     /* i_KACh_a_gate */
@@ -680,9 +681,9 @@ FabbricomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STA
     RATES[IKACh_a_gate_a] = (ALGEBRAIC[AV_a_infinity] - STATES[IKACh_a_gate_a]) / ALGEBRAIC[AV_tau_a];
 
     /* i_Kr_pa_gate */
-    ALGEBRAIC[AV_alfapaF] = 1.0 / (1.0 + exp(-(ALGEBRAIC[AV_V] + 23.2) / 6.6)) / (8.46553540000000049e-01 / (37.2 * exp(ALGEBRAIC[AV_V] / 11.9) + 0.96 * exp(-ALGEBRAIC[AV_V] / 18.5)));
-    ALGEBRAIC[AV_betapaF] = 4.0 * ((37.2 * exp(ALGEBRAIC[AV_V] / 15.9) + 0.96 * exp(-ALGEBRAIC[AV_V] / 22.5)) / 8.46553540000000049e-01 - 1.0 / (1.0 + exp(-(ALGEBRAIC[AV_V] + 23.2) / 10.6)) / (8.46553540000000049e-01 / (37.2 * exp(ALGEBRAIC[AV_V] / 15.9) + 0.96 * exp(-ALGEBRAIC[AV_V] / 22.5))));
-    ALGEBRAIC[AV_pa_infinity] = 1.0 / (1.0 + exp(-(ALGEBRAIC[AV_V] + 10.0144) / 7.6607));
+    ALGEBRAIC[AV_alfapaF] = divOnePlusExp(1.0, -(ALGEBRAIC[AV_V] + 23.2) / 6.6) / (8.46553540000000049e-01 / (37.2 * exp(ALGEBRAIC[AV_V] / 11.9) + 0.96 * exp(-ALGEBRAIC[AV_V] / 18.5)));
+    ALGEBRAIC[AV_betapaF] = 4.0 * ((37.2 * exp(ALGEBRAIC[AV_V] / 15.9) + 0.96 * exp(-ALGEBRAIC[AV_V] / 22.5)) / 8.46553540000000049e-01 - divOnePlusExp(1.0, -(ALGEBRAIC[AV_V] + 23.2) / 10.6) / (8.46553540000000049e-01 / (37.2 * exp(ALGEBRAIC[AV_V] / 15.9) + 0.96 * exp(-ALGEBRAIC[AV_V] / 22.5))));
+    ALGEBRAIC[AV_pa_infinity] = divOnePlusExp(1.0, -(ALGEBRAIC[AV_V] + 10.0144) / 7.6607);
     ALGEBRAIC[AV_tau_paF] = 1000.0 / (30.0 * exp(ALGEBRAIC[AV_V] / 10.0) + exp(-ALGEBRAIC[AV_V] / 12.0));             // s^-1 → ×1000 → ms
     ALGEBRAIC[AV_tau_paS] = 8.46553540000000049e+02 / (4.2 * exp(ALGEBRAIC[AV_V] / 17.0) + 0.15 * exp(-ALGEBRAIC[AV_V] / 21.6));  // 0.847 s → 847 ms
     RATES[IKr_pa_gate_paF] = (ALGEBRAIC[AV_pa_infinity] - STATES[IKr_pa_gate_paF]) / ALGEBRAIC[AV_tau_paF];
@@ -697,20 +698,20 @@ FabbricomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STA
     ALGEBRAIC[AV_i_Ks_i_Ks] = CONSTANTS[AC_g_Ks] * (ALGEBRAIC[AV_V] - ALGEBRAIC[AV_E_Ks]) * pow(STATES[IKs_n_gate_n], 2.0);
 
     /* i_Ks_n_gate */
-    ALGEBRAIC[AV_alpha_n] = 28.0 / (1.0 + exp(-(ALGEBRAIC[AV_V] - 40.0 - CONSTANTS[AC_i_Ks_n_gate_Iso_shift]) / 3.0));
+    ALGEBRAIC[AV_alpha_n] = divOnePlusExp(28.0, -(ALGEBRAIC[AV_V] - 40.0 - CONSTANTS[AC_i_Ks_n_gate_Iso_shift]) / 3.0);
     ALGEBRAIC[AV_beta_n] = 1.0 * exp(-(ALGEBRAIC[AV_V] - CONSTANTS[AC_i_Ks_n_gate_Iso_shift] - 5.0) / 25.0);
-    ALGEBRAIC[AV_n_infinity] = sqrt(1.0 / (1.0 + exp(-(ALGEBRAIC[AV_V] + 0.6383 - CONSTANTS[AC_i_Ks_n_gate_Iso_shift]) / 10.7071)));
+    ALGEBRAIC[AV_n_infinity] = sqrt(divOnePlusExp(1.0, -(ALGEBRAIC[AV_V] + 0.6383 - CONSTANTS[AC_i_Ks_n_gate_Iso_shift]) / 10.7071));
     ALGEBRAIC[AV_tau_n] = 1000.0 / (ALGEBRAIC[AV_alpha_n] + ALGEBRAIC[AV_beta_n]);  // s^-1
     RATES[IKs_n_gate_n] = (ALGEBRAIC[AV_n_infinity] - STATES[IKs_n_gate_n]) / ALGEBRAIC[AV_tau_n];
 
     /* i_Kur_rKur_gate */
-    ALGEBRAIC[AV_r_Kur_infinity] = 1.0 / (1.0 + exp((ALGEBRAIC[AV_V] + 6.0) / -8.6));
-    ALGEBRAIC[AV_tau_r_Kur] = 9.0 / (1.0 + exp((ALGEBRAIC[AV_V] + 5.0) / 12.0)) + 0.5;  // 0.009 s → 9 ms, 0.0005 s → 0.5 ms
+    ALGEBRAIC[AV_r_Kur_infinity] = divOnePlusExp(1.0, (ALGEBRAIC[AV_V] + 6.0) / -8.6);
+    ALGEBRAIC[AV_tau_r_Kur] = divOnePlusExp(9.0, (ALGEBRAIC[AV_V] + 5.0) / 12.0) + 0.5;  // 0.009 s → 9 ms, 0.0005 s → 0.5 ms
     RATES[IKur_rKur_gate_r_Kur] = (ALGEBRAIC[AV_r_Kur_infinity] - STATES[IKur_rKur_gate_r_Kur]) / ALGEBRAIC[AV_tau_r_Kur];
 
     /* i_Kur_sKur_gate */
-    ALGEBRAIC[AV_s_Kur_infinity] = 1.0 / (1.0 + exp((ALGEBRAIC[AV_V] + 7.5) / 10.0));
-    ALGEBRAIC[AV_tau_s_Kur] = 590.0 / (1.0 + exp((ALGEBRAIC[AV_V] + 60.0) / 10.0)) + 3050.0;  // 0.59 s → 590 ms, 3.05 s → 3050 ms
+    ALGEBRAIC[AV_s_Kur_infinity] = divOnePlusExp(1.0, (ALGEBRAIC[AV_V] + 7.5) / 10.0);
+    ALGEBRAIC[AV_tau_s_Kur] = divOnePlusExp(590.0, (ALGEBRAIC[AV_V] + 60.0) / 10.0) + 3050.0;  // 0.59 s → 590 ms, 3.05 s → 3050 ms
     RATES[IKur_sKur_gate_s_Kur] = (ALGEBRAIC[AV_s_Kur_infinity] - STATES[IKur_sKur_gate_s_Kur]) / ALGEBRAIC[AV_tau_s_Kur];
     /* i_Na */
     ALGEBRAIC[AV_E_mh] = CONSTANTS[AC_RTONF] * log((CONSTANTS[AC_Nao] + 0.12 * CONSTANTS[AC_Ko]) / (ALGEBRAIC[AV_Nai] + 0.12 * CONSTANTS[AC_Ki]));
@@ -735,14 +736,14 @@ FabbricomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STA
     /* i_Na_h_gate */
     ALGEBRAIC[AV_alpha_h] = 20.0 * exp(-0.125 * (ALGEBRAIC[AV_V] + 75.0));
     ALGEBRAIC[AV_beta_h] = 2000.0 / (320.0 * exp(-0.1 * (ALGEBRAIC[AV_V] + 75.0)) + 1.0);
-    ALGEBRAIC[AV_h_infinity] = 1.0 / (1.0 + exp((ALGEBRAIC[AV_V] + 69.804) / 4.4565));
+    ALGEBRAIC[AV_h_infinity] = divOnePlusExp(1.0, (ALGEBRAIC[AV_V] + 69.804) / 4.4565);
     ALGEBRAIC[AV_tau_h] = 1000.0 / (ALGEBRAIC[AV_alpha_h] + ALGEBRAIC[AV_beta_h]);  // s^-1
     RATES[INa_h_gate_h] = (ALGEBRAIC[AV_h_infinity] - STATES[INa_h_gate_h]) / ALGEBRAIC[AV_tau_h];
 
     /* i_Na_m_gate */
     ALGEBRAIC[AV_E0_m] = ALGEBRAIC[AV_V] + 41.0;
     ALGEBRAIC[AV_beta_m] = 8000.0 * exp(-0.056 * (ALGEBRAIC[AV_V] + 66.0));
-    ALGEBRAIC[AV_m_infinity] = 1.0 / (1.0 + exp(-(ALGEBRAIC[AV_V] + 42.0504) / 8.3106));
+    ALGEBRAIC[AV_m_infinity] = divOnePlusExp(1.0, -(ALGEBRAIC[AV_V] + 42.0504) / 8.3106);
     ALGEBRAIC[AV_alpha_m] = ((fabs(ALGEBRAIC[AV_E0_m]) < CONSTANTS[AC_delta_m]) ? 2000.0 : 200.0 * ALGEBRAIC[AV_E0_m] / (1.0 - exp(-0.1 * ALGEBRAIC[AV_E0_m])));
     ALGEBRAIC[AV_tau_m] = 1000.0 / (ALGEBRAIC[AV_alpha_m] + ALGEBRAIC[AV_beta_m]);  // s^-1
     RATES[INa_m_gate_m] = (ALGEBRAIC[AV_m_infinity] - STATES[INa_m_gate_m]) / ALGEBRAIC[AV_tau_m];
@@ -766,8 +767,8 @@ FabbricomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STA
     ALGEBRAIC[AV_y_infinity] = ((ALGEBRAIC[AV_V] < -(80.0 - CONSTANTS[AC_ACh_shift] - CONSTANTS[AC_i_f_y_gate_Iso_shift] - CONSTANTS[AC_y_shift])) ? 0.01329 + 0.99921 / (1.0 + exp((ALGEBRAIC[AV_V] + 97.134 - CONSTANTS[AC_ACh_shift] - CONSTANTS[AC_i_f_y_gate_Iso_shift] - CONSTANTS[AC_y_shift]) / 8.1752)) : 0.0002501 * exp(-(ALGEBRAIC[AV_V] - CONSTANTS[AC_ACh_shift] - CONSTANTS[AC_i_f_y_gate_Iso_shift] - CONSTANTS[AC_y_shift]) / 12.861));
     RATES[If_y_gate_y] = (ALGEBRAIC[AV_y_infinity] - STATES[If_y_gate_y]) / ALGEBRAIC[AV_tau_y];
     /* i_to_q_gate */
-    ALGEBRAIC[AV_q_infinity] = 1.0 / (1.0 + exp((ALGEBRAIC[AV_V] + 49.0) / 13.0));
-    ALGEBRAIC[AV_tau_q] = 0.6 * (65.17 / (0.57 * exp(-0.08 * (ALGEBRAIC[AV_V] + 44.0)) + 0.065 * exp(0.1 * (ALGEBRAIC[AV_V] + 45.93))) + 10.1);  // raw in ms
+    ALGEBRAIC[AV_q_infinity] = divOnePlusExp(1.0, (ALGEBRAIC[AV_V] + 49.0) / 13.0);
+    ALGEBRAIC[AV_tau_q] = 0.6 * (divExpSum(65.17, 0.57, -0.08 * (ALGEBRAIC[AV_V] + 44.0), 0.065, 0.1 * (ALGEBRAIC[AV_V] + 45.93)) + 10.1);  // raw in ms
     RATES[Ito_q_gate_q] = (ALGEBRAIC[AV_q_infinity] - STATES[Ito_q_gate_q]) / ALGEBRAIC[AV_tau_q];
 
     /* i_to_r_gate */

@@ -27,6 +27,7 @@ Author
 
 #include "Gaur_2021Names.H"
 #include "stimulusIO.H"
+#include "safeSigmoid.H"
 
 static const char* GaurSTATES_NAMES[NUM_STATES] = {
     "cell_v",
@@ -672,12 +673,12 @@ GaurcomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STATE
     /* I_Na */
     ALGEBRAIC[AV_aa_h] = ((STATES[cell_v] >= -40.0) ? 0.0 : 0.057 * exp(-(STATES[cell_v] + 80.0) / 6.8));
     ALGEBRAIC[AV_aa_j] = ((STATES[cell_v] >= -40.0) ? 0.0 : (-25428.0 * exp(0.2444 * STATES[cell_v]) - 6.948e-06 * exp(-0.04391 * STATES[cell_v])) * (STATES[cell_v] + 37.78) / (1.0 + exp(0.311 * (STATES[cell_v] + 79.23))));
-    ALGEBRAIC[AV_aa_m] = 1.0 / (1.0 + exp((-60.0 - STATES[cell_v]) / 5.0));
+    ALGEBRAIC[AV_aa_m] = divOnePlusExp(1.0, (-60.0 - STATES[cell_v]) / 5.0);
     ALGEBRAIC[AV_bb_h] = ((STATES[cell_v] >= -40.0) ? 0.77 / (0.13 * (1.0 + exp(-(STATES[cell_v] + 10.66) / 11.1))) : 2.7 * exp(0.079 * STATES[cell_v]) + 310000.0 * exp(0.3485 * STATES[cell_v]));
-    ALGEBRAIC[AV_bb_j] = ((STATES[cell_v] >= -40.0) ? 0.6 * exp(0.057 * STATES[cell_v]) / (1.0 + exp(-0.1 * (STATES[cell_v] + 32.0))) : 0.02424 * exp(-0.01052 * STATES[cell_v]) / (1.0 + exp(-0.1378 * (STATES[cell_v] + 40.14))));
-    ALGEBRAIC[AV_bb_m] = 0.1 / (1.0 + exp((STATES[cell_v] + 35.0) / 5.0)) + 0.1 / (1.0 + exp((STATES[cell_v] - 50.0) / 200.0));
-    ALGEBRAIC[AV_h_inf] = 1.0 / ((1.0 + exp((STATES[cell_v] + 71.55) / 7.43)) * (1.0 + exp((STATES[cell_v] + 71.55) / 7.43)));
-    ALGEBRAIC[AV_m_inf] = 1.0 / ((1.0 + exp((-56.86 - STATES[cell_v]) / 9.03)) * (1.0 + exp((-56.86 - STATES[cell_v]) / 9.03)));
+    ALGEBRAIC[AV_bb_j] = ((STATES[cell_v] >= -40.0) ? 0.6 * exp(0.057 * STATES[cell_v]) / (1.0 + exp(-0.1 * (STATES[cell_v] + 32.0))) : divOnePlusExp(0.02424 * exp(-0.01052 * STATES[cell_v]), -0.1378 * (STATES[cell_v] + 40.14)));
+    ALGEBRAIC[AV_bb_m] = divOnePlusExp(0.1, (STATES[cell_v] + 35.0) / 5.0) + 0.1 / (1.0 + exp((STATES[cell_v] - 50.0) / 200.0));
+    ALGEBRAIC[AV_h_inf] = invSqOnePlusExp((STATES[cell_v] + 71.55) / 7.43);
+    ALGEBRAIC[AV_m_inf] = invSqOnePlusExp((-56.86 - STATES[cell_v]) / 9.03);
     ALGEBRAIC[AV_INa] = CONSTANTS[AC_GNa] * STATES[I_Na_m] * STATES[I_Na_m] * STATES[I_Na_m] * STATES[I_Na_h] * STATES[I_Na_j] * (STATES[cell_v] - ALGEBRAIC[AV_ENa]);
     ALGEBRAIC[AV_j_inf] = ALGEBRAIC[AV_h_inf];
     ALGEBRAIC[AV_tau_h] = 1.0 / (ALGEBRAIC[AV_aa_h] + ALGEBRAIC[AV_bb_h]);
@@ -690,7 +691,7 @@ GaurcomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STATE
     /* INaL */
     ALGEBRAIC[AV_aml] = 0.32 * ((STATES[cell_v] == -47.13) ? 10.0 : -(STATES[cell_v] + 47.13) / (exp(-0.1 * (STATES[cell_v] + 47.13)) - 1.0));
     ALGEBRAIC[AV_bml] = 0.08 * exp(-STATES[cell_v] / 11.0);
-    ALGEBRAIC[AV_hl_inf] = 1.0 / (1.0 + exp((STATES[cell_v] + 91.0) / 6.1));
+    ALGEBRAIC[AV_hl_inf] = divOnePlusExp(1.0, (STATES[cell_v] + 91.0) / 6.1);
     ALGEBRAIC[AV_INaL_INaL] = CONSTANTS[AC_GNaL] * STATES[INaL_ml] * STATES[INaL_ml] * STATES[INaL_ml] * STATES[INaL_hl] * (STATES[cell_v] - ALGEBRAIC[AV_ENa]);
     ALGEBRAIC[AV_ml_inf] = ALGEBRAIC[AV_aml] / (ALGEBRAIC[AV_aml] + ALGEBRAIC[AV_bml]);
     ALGEBRAIC[AV_tau_ml] = 1.0 / (ALGEBRAIC[AV_aml] + ALGEBRAIC[AV_bml]);
@@ -702,13 +703,13 @@ GaurcomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STATE
     ALGEBRAIC[AV_PhiCaL] = 2.0 * CONSTANTS[AC_F] * (STATES[cass] * exp(2.0 * (STATES[cell_v] * CONSTANTS[AC_F] / (CONSTANTS[AC_R] * CONSTANTS[AC_T]))) - 0.341 * CONSTANTS[AC_cao]) * ((STATES[cell_v] == 0.0) ? 1.0 : 2.0 * ALGEBRAIC[AV_vfrt] / (exp(2.0 * ALGEBRAIC[AV_vfrt]) - 1.0));
     ALGEBRAIC[AV_PhiCaNa] = CONSTANTS[AC_F] * (0.75 * STATES[nass] * exp(ALGEBRAIC[AV_vfrt]) - 0.75 * CONSTANTS[AC_nao]) * ((STATES[cell_v] == 0.0) ? 1.0 : ALGEBRAIC[AV_vfrt] / (exp(ALGEBRAIC[AV_vfrt]) - 1.0));
     ALGEBRAIC[AV_f] = STATES[ICaL_ff] * STATES[ICaL_fs];
-    ALGEBRAIC[AV_tau_d] = 0.6 + 1.0 / (exp(-0.05 * (STATES[cell_v] + 6.0)) + exp(0.09 * (STATES[cell_v] + 14.0)));
+    ALGEBRAIC[AV_tau_d] = 0.6 + divExpSum(1.0, 1.0, -0.05 * (STATES[cell_v] + 6.0), 1.0, 0.09 * (STATES[cell_v] + 14.0));
     ALGEBRAIC[AV_tau_fca] = 10.0 * ALGEBRAIC[AV_CaMK_f] + 0.5 + 1.0 / (1.0 + STATES[cass] / 0.003);
-    ALGEBRAIC[AV_tau_ff] = 7.0 + 1.0 / (0.0045 * exp(-(STATES[cell_v] + 20.0) / 10.0) + 0.0045 * exp((STATES[cell_v] + 20.0) / 10.0));
-    ALGEBRAIC[AV_tau_fs] = 70.0 + 1.0 / (3.5e-05 * exp(-(STATES[cell_v] + 5.0) / 4.0) + 3.5e-05 * exp((STATES[cell_v] + 5.0) / 6.0));
+    ALGEBRAIC[AV_tau_ff] = 7.0 + divExpSum(1.0, 0.0045, -(STATES[cell_v] + 20.0) / 10.0, 0.0045, (STATES[cell_v] + 20.0) / 10.0);
+    ALGEBRAIC[AV_tau_fs] = 70.0 + divExpSum(1.0, 3.5e-05, -(STATES[cell_v] + 5.0) / 4.0, 3.5e-05, (STATES[cell_v] + 5.0) / 6.0);
     ALGEBRAIC[AV_ICaL_ICaL] = CONSTANTS[AC_PCa] * ALGEBRAIC[AV_PhiCaL] * STATES[ICaL_d] * ALGEBRAIC[AV_f] * STATES[ICaL_fca];
-    ALGEBRAIC[AV_d_inf] = 1.0 / (1.0 + exp(-(STATES[cell_v] - CONSTANTS[AC_vhalf_d]) / 6.2));
-    ALGEBRAIC[AV_f_inf] = 1.0 / (1.0 + exp((STATES[cell_v] - CONSTANTS[AC_vhalff]) / 4.9)) + 0.35 / (1.0 + exp((45.0 - STATES[cell_v]) / 20.0));
+    ALGEBRAIC[AV_d_inf] = divOnePlusExp(1.0, -(STATES[cell_v] - CONSTANTS[AC_vhalf_d]) / 6.2);
+    ALGEBRAIC[AV_f_inf] = divOnePlusExp(1.0, (STATES[cell_v] - CONSTANTS[AC_vhalff]) / 4.9) + 0.35 / (1.0 + exp((45.0 - STATES[cell_v]) / 20.0));
     ALGEBRAIC[AV_ICaK] = CONSTANTS[AC_PCaK] * ALGEBRAIC[AV_PhiCaK] * STATES[ICaL_d] * ALGEBRAIC[AV_f] * STATES[ICaL_fca];
     ALGEBRAIC[AV_ICaNa] = CONSTANTS[AC_PCaNa] * ALGEBRAIC[AV_PhiCaNa] * STATES[ICaL_d] * ALGEBRAIC[AV_f] * STATES[ICaL_fca];
     ALGEBRAIC[AV_fca_inf] = 0.3 / (1.0 - ((ALGEBRAIC[AV_ICaL_ICaL] > 0.0) ? 0.0 : ALGEBRAIC[AV_ICaL_ICaL] / 0.05)) + 0.55 / (1.0 + STATES[cass] / 0.003) + 0.15;
@@ -721,7 +722,7 @@ GaurcomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STATE
 
     /* IKr */
     ALGEBRAIC[AV_rkr] = 1.0 / (1.0 + exp((STATES[cell_v] + 22.0) / 15.0));
-    ALGEBRAIC[AV_tau_xr] = 12.98 + 1.0 / (0.3652 * exp((STATES[cell_v] - 31.66) / 3.869) + 4.123e-05 * exp(-(STATES[cell_v] - 47.78) / 20.38));
+    ALGEBRAIC[AV_tau_xr] = 12.98 + divExpSum(1.0, 0.3652, (STATES[cell_v] - 31.66) / 3.869, 4.123e-05, -(STATES[cell_v] - 47.78) / 20.38);
     ALGEBRAIC[AV_xr_inf] = 1.0 / (1.0 + exp(-(STATES[cell_v] + 56.8) / 17.8));
     ALGEBRAIC[AV_IKr_IKr] = CONSTANTS[AC_GKr] * sqrt(CONSTANTS[AC_ko] / 5.4) * STATES[IKr_xr] * ALGEBRAIC[AV_rkr] * (STATES[cell_v] - ALGEBRAIC[AV_EK]);
     RATES[IKr_xr] = (ALGEBRAIC[AV_xr_inf] - STATES[IKr_xr]) / ALGEBRAIC[AV_tau_xr];
@@ -741,9 +742,9 @@ GaurcomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STATE
     ALGEBRAIC[AV_IK1_IK1] = CONSTANTS[AC_GK1] * sqrt(CONSTANTS[AC_ko] / 5.4) * ALGEBRAIC[AV_rk1] * (STATES[cell_v] - ALGEBRAIC[AV_EK]);
 
     /* ITo */
-    ALGEBRAIC[AV_alpha_aa] = 0.025 / (1.0 + exp((STATES[cell_v] + 58.0) / 5.0));
+    ALGEBRAIC[AV_alpha_aa] = divOnePlusExp(0.025, (STATES[cell_v] + 58.0) / 5.0);
     ALGEBRAIC[AV_beta_aa] = 1.0 / (5.0 * (1.0 + exp((STATES[cell_v] + 19.0) / -9.0)));
-    ALGEBRAIC[AV_rito2] = 1.0 / (1.0 + exp(-(STATES[cell_v] + 10.0) / 5.0));
+    ALGEBRAIC[AV_rito2] = divOnePlusExp(1.0, -(STATES[cell_v] + 10.0) / 5.0);
     RATES[ITo_aa] = ALGEBRAIC[AV_alpha_aa] * (1.0 - STATES[ITo_aa]) - ALGEBRAIC[AV_beta_aa] * STATES[ITo_aa];
 
     /* CICR */

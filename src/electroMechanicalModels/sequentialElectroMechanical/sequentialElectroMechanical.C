@@ -105,7 +105,7 @@ sequentialElectroMechanical::sequentialElectroMechanical
             (
                 electro().mesh(),
                 electroMechanicalProperties().subDict("activeTensionTemplates"),
-                electro().dictionaries().heterogeneity()
+                electro().dictionaries().heterogeneityDict()
             )
         );
         staticActivation_ = !prov;

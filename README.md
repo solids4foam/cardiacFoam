@@ -2,6 +2,7 @@
 
 [![Build and test](https://github.com/solids4foam/cardiacFoam/actions/workflows/buildAndTest.yml/badge.svg)](https://github.com/solids4foam/cardiacFoam/actions/workflows/buildAndTest.yml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25056458.svg)](https://doi.org/10.5281/zenodo.25056458)
 
 cardiacFoam is an OpenFOAM toolbox for cardiac electrophysiology, with electromechanics through solids4foam under development. It covers the range from a single cell to the ventricles: action potentials from 12 published cell models, activation across tissue (monodomain, bidomain or eikonal), Purkinje networks, ECGs, and, with solids4foam, active tension and contraction. Every model is chosen by name in the case's dictionaries.
 
@@ -90,7 +91,7 @@ Bug reports, questions and pull requests are welcome; see [CONTRIBUTING.md](CONT
 
 ## Licence and citation
 
-cardiacFoam is active research software, released under the [GNU GPL v3](LICENSE). If you use it in published work, please cite the archived release you used: each GitHub release is archived on [Zenodo](https://zenodo.org/communities/xenosim) with its own DOI, and the citation metadata is in [CITATION.cff](CITATION.cff) (GitHub's "Cite this repository" button).
+cardiacFoam is active research software, released under the [GNU GPL v3](LICENSE). If you use it in published work, please cite the archived release you used: each GitHub release is archived on [Zenodo](https://zenodo.org/communities/xenosim) with its own DOI, and the citation metadata is in [CITATION.cff](CITATION.cff) (GitHub's "Cite this repository" button). The DOI [10.5281/zenodo.25056458](https://doi.org/10.5281/zenodo.25056458) covers all releases and resolves to the latest one.
 
 ## Funding
 

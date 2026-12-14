@@ -22,6 +22,7 @@ Author
 #include "ionicTemplates.H"
 #include "ionicModel.H"
 #include "ionicHeterogeneity.H"
+#include "compositeIonicModel.H"
 #include "stimulusIO.H"
 #include "restartStateIO.H"
 #include "IFstream.H"
@@ -244,6 +245,46 @@ void cellZoneRegionAnchors
     }
 }
 
+
+//- Shared entries of templatesDict merged with block blockName, without its cell selection and heterogeneity
+dictionary blockTemplatesDict
+(
+    const dictionary& templatesDict,
+    const word& blockName
+)
+{
+    dictionary blockDict(templatesDict);
+    blockDict.remove("ionicModels");
+    blockDict.merge(templatesDict.subDict("ionicModels").subDict(blockName));
+    blockDict.remove("cellZone");
+    blockDict.remove("field");
+    blockDict.remove("range");
+    blockDict.remove("ionicHeterogeneity");
+
+    return blockDict;
+}
+
+
+//- Zero the weights on the cells that are not selected
+void zeroUnselected(List<scalarField>& weights, const boolList& selected)
+{
+    if (selected.empty())
+    {
+        return;
+    }
+
+    forAll(weights, i)
+    {
+        forAll(selected, celli)
+        {
+            if (!selected[celli])
+            {
+                weights[i][celli] = 0.0;
+            }
+        }
+    }
+}
+
 } // End unnamed namespace
 
 
@@ -255,7 +296,8 @@ List<DynamicTemplate> generatePersonalizedTemplates
     const scalar captureDuration,
     const scalar dt,
     const dictionary* regionStates,
-    const fileName& stateRoot
+    const fileName& stateRoot,
+    const word& uniformName
 )
 {
     if (nBeats < 1 || captureDuration <= 0.0 || dt <= 0.0)
@@ -267,7 +309,9 @@ List<DynamicTemplate> generatePersonalizedTemplates
             << exit(FatalError);
     }
 
-    if (!heterogeneityDict.found("mode"))
+    const bool uniform = heterogeneityDict.empty() && !uniformName.empty();
+
+    if (!uniform && !heterogeneityDict.found("mode"))
     {
         FatalErrorInFunction
             << "ionicTemplates requires ionicHeterogeneity 'mode' "
@@ -275,12 +319,20 @@ List<DynamicTemplate> generatePersonalizedTemplates
             << exit(FatalError);
     }
 
-    const word mode(heterogeneityDict.get<word>("mode"));
+    const word mode
+    (
+        uniform ? word::null : heterogeneityDict.get<word>("mode")
+    );
 
     scalarField tPoints;
     wordList anchorNames;
 
-    if (mode == "namedRegions")
+    if (uniform)
+    {
+        tPoints = scalarField(1, 0.0);
+        anchorNames = wordList(1, uniformName);
+    }
+    else if (mode == "namedRegions")
     {
         namedRegionAnchors(heterogeneityDict, tPoints, anchorNames);
     }
@@ -310,7 +362,10 @@ List<DynamicTemplate> generatePersonalizedTemplates
     }
 
     dictionary modelDict(ionicModelConfig);
-    modelDict.set("ionicHeterogeneity", heterogeneityDict);
+    if (!uniform)
+    {
+        modelDict.set("ionicHeterogeneity", heterogeneityDict);
+    }
 
     dictionary stimDict(modelDict.subDict("singleCellStimulus"));
     stimDict.set("nstim1", nBeats);
@@ -324,11 +379,14 @@ List<DynamicTemplate> generatePersonalizedTemplates
         ionicModel::New(modelDict, nPoints, dt, true);
     ionicModel& model = modelPtr();
 
-    model.configureIonicHeterogeneity
-    (
-        tPoints,
-        modelDict.subDict("ionicHeterogeneity")
-    );
+    if (!uniform)
+    {
+        model.configureIonicHeterogeneity
+        (
+            tPoints,
+            modelDict.subDict("ionicHeterogeneity")
+        );
+    }
 
     if (regionStates)
     {
@@ -444,6 +502,24 @@ List<DynamicTemplate> generatePersonalizedTemplates
 
 void checkControls(const dictionary& templatesDict)
 {
+    if (templatesDict.found("ionicModels"))
+    {
+        const wordList names
+        (
+            compositeIonicModel::blockNames
+            (
+                templatesDict.subDict("ionicModels")
+            )
+        );
+
+        for (const word& name : names)
+        {
+            checkControls(blockTemplatesDict(templatesDict, name));
+        }
+
+        return;
+    }
+
     if (!templatesDict.found("ionicModelConfig"))
     {
         FatalIOErrorInFunction(templatesDict)
@@ -526,7 +602,8 @@ List<DynamicTemplate> generate
 (
     const dictionary& templatesDict,
     const dictionary& heterogeneityDict,
-    const Time& runTime
+    const Time& runTime,
+    const word& uniformName
 )
 {
     checkControls(templatesDict);
@@ -560,7 +637,8 @@ List<DynamicTemplate> generate
         templatesDict.get<scalar>("duration"),
         templatesDict.get<scalar>("dt"),
         regionStatesPtr.get(),
-        runTime.globalPath()
+        runTime.globalPath(),
+        uniformName
     );
 }
 
@@ -568,7 +646,8 @@ List<DynamicTemplate> generate
 List<scalarField> regionWeights
 (
     const fvMesh& mesh,
-    const dictionary& heterogeneityDict
+    const dictionary& heterogeneityDict,
+    const boolList& selected
 )
 {
     const dictionary& hetDict = heterogeneityDict;
@@ -626,7 +705,7 @@ List<scalarField> regionWeights
 
         forAll(claimed, cellI)
         {
-            if (!claimed[cellI])
+            if (!claimed[cellI] && (selected.empty() || selected[cellI]))
             {
                 FatalErrorInFunction
                     << "Cell " << cellI << " is not claimed by any "
@@ -635,6 +714,8 @@ List<scalarField> regionWeights
                     << exit(FatalError);
             }
         }
+
+        zeroUnselected(weights, selected);
 
         return weights;
     }
@@ -763,7 +844,127 @@ List<scalarField> regionWeights
         }
     }
 
+    zeroUnselected(weights, selected);
+
     return weights;
+}
+
+
+void generateWithWeights
+(
+    const fvMesh& mesh,
+    const dictionary& templatesDict,
+    const dictionary* hetDictPtr,
+    List<DynamicTemplate>& templates,
+    List<scalarField>& weights
+)
+{
+    if (!templatesDict.found("ionicModels"))
+    {
+        if (!hetDictPtr)
+        {
+            FatalErrorInFunction
+                << "Templates need an ionicHeterogeneity block in "
+                << "ionicProperties, or in myocardiumProperties for "
+                << "myocardiumModel eikonal, or ionicModels blocks."
+                << exit(FatalError);
+        }
+
+        templates = generate(templatesDict, *hetDictPtr, mesh.time());
+        weights = regionWeights(mesh, *hetDictPtr);
+    }
+    else
+    {
+        if (hetDictPtr)
+        {
+            FatalErrorInFunction
+                << "ionicHeterogeneity belongs inside each ionicModels block "
+                << "of the templates when ionicModels is set."
+                << exit(FatalError);
+        }
+
+        const dictionary& blocksDict = templatesDict.subDict("ionicModels");
+        const wordList names(compositeIonicModel::blockNames(blocksDict));
+        const labelList blockOf
+        (
+            compositeIonicModel::cellBlocks(mesh, blocksDict, names)
+        );
+
+        label nUnassigned = 0;
+        for (const label k : blockOf)
+        {
+            if (k < 0)
+            {
+                ++nUnassigned;
+            }
+        }
+        reduce(nUnassigned, sumOp<label>());
+
+        if (nUnassigned)
+        {
+            FatalErrorInFunction
+                << "ionicModels: " << nUnassigned << " cells belong to no "
+                << "block." << exit(FatalError);
+        }
+
+        templates.clear();
+        weights.clear();
+
+        forAll(names, k)
+        {
+            boolList selected(mesh.nCells(), false);
+            forAll(blockOf, celli)
+            {
+                selected[celli] = (blockOf[celli] == k);
+            }
+
+            const dictionary* blockHetPtr =
+                blocksDict.subDict(names[k]).findDict("ionicHeterogeneity");
+            const dictionary blockDict
+            (
+                blockTemplatesDict(templatesDict, names[k])
+            );
+
+            if (blockHetPtr)
+            {
+                templates.push_back
+                (
+                    generate(blockDict, *blockHetPtr, mesh.time())
+                );
+                weights.push_back
+                (
+                    regionWeights(mesh, *blockHetPtr, selected)
+                );
+            }
+            else
+            {
+                templates.push_back
+                (
+                    generate
+                    (
+                        blockDict, dictionary::null, mesh.time(), names[k]
+                    )
+                );
+
+                scalarField uniformWeight(mesh.nCells(), 0.0);
+                forAll(selected, celli)
+                {
+                    if (selected[celli])
+                    {
+                        uniformWeight[celli] = 1.0;
+                    }
+                }
+                weights.push_back(uniformWeight);
+            }
+        }
+    }
+
+    if (weights.size() != templates.size())
+    {
+        FatalErrorInFunction
+            << weights.size() << " region weights for " << templates.size()
+            << " templates." << exit(FatalError);
+    }
 }
 
 } // End namespace ionicTemplates

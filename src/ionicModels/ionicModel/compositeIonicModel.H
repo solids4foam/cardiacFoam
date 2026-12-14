@@ -125,6 +125,20 @@ public:
 
     // Member Functions
 
+        // Block selection
+
+            //- Names of the sub-dictionaries of an ionicModels dictionary
+            static wordList blockNames(const dictionary& blocksDict);
+
+            //- Block of every mesh cell from each block's cellZone or field range, -1 for none
+            static labelList cellBlocks
+            (
+                const fvMesh& mesh,
+                const dictionary& blocksDict,
+                const wordList& blockNames
+            );
+
+
         // Blocks
 
             label nBlocks() const

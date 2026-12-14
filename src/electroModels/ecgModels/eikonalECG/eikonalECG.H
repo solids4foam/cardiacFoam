@@ -63,7 +63,8 @@ class eikonalECG
     //  personalizedTemplates_[i] (personalized path) or for the i'th of
     //  the 3 fixed compiled tissueTemplates.H curves, in
     //  [endo, mid, epi] order (compiled/no-personalization path). Sized
-    //  and populated by calculateTransmuralWeights().
+    //  and populated by generatePersonalizedTemplates() or
+    //  calculateTransmuralWeights().
     bool weightsCalculated_;
     List<scalarField> regionWeights_;
 

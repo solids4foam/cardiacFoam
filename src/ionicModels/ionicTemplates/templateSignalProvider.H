@@ -51,12 +51,13 @@ public:
 
     //- Construct from the mesh holding activationTime, a
     //  personalizedTemplates dictionary and the ionicHeterogeneity
-    //  dictionary whose regions the templates are weighted with
+    //  dictionary whose regions the templates are weighted with, nullptr
+    //  when the templates select their cells with ionicModels blocks
     templateSignalProvider
     (
         const fvMesh& mesh,
         const dictionary& templatesDict,
-        const dictionary& heterogeneityDict
+        const dictionary* heterogeneityDictPtr
     );
 
     virtual ~templateSignalProvider() = default;

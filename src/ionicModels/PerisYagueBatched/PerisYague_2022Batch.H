@@ -25,6 +25,7 @@ Author
 
 #include "PerisYague_2022Names.H"
 #include "StimulusProtocolPOD.H"
+#include "safeSigmoid.H"
 #include <cmath>
 
 namespace Foam
@@ -197,7 +198,7 @@ CARDIAC_HOST_DEVICE inline void PerisYagueComputeVariablesBatch
                           ? 3.2
                           : 0.32 * (V + 47.13) / (1.0 - std::exp(-0.1 * (V + 47.13)));
         const double bm = 0.08 * std::exp(-V / 11.0);
-        const double m_inf = 1.0 / (1.0 + std::exp(-(V + 43.0) / 7.7)); // S24
+        const double m_inf = divOnePlusExp(1.0, -(V + 43.0) / 7.7); // S24
         const double m_tau = 1.7 / (am + bm);
 
         const double ah = (V < -40.0)
@@ -206,7 +207,7 @@ CARDIAC_HOST_DEVICE inline void PerisYagueComputeVariablesBatch
         const double bh = (V < -40.0)
                           ? 3.56 * std::exp(0.079 * V) + 3.1e5 * std::exp(0.35 * V)
                           : 1.0 / (0.13 * (1.0 + std::exp(-(V + 10.66) / 11.1))); // S19
-        const double h_inf = 1.0 / (1.0 + std::exp((V + 66.5) / 4.4)); // S25
+        const double h_inf = divOnePlusExp(1.0, (V + 66.5) / 4.4); // S25
         const double h_tau = 2.0 / (ah + bh);
 
         const double aj = (V < -40.0)
@@ -214,9 +215,9 @@ CARDIAC_HOST_DEVICE inline void PerisYagueComputeVariablesBatch
                             * (V + 37.78) / (1.0 + std::exp(0.311 * (V + 79.23)))
                           : 0.0;
         const double bj = (V < -40.0)
-                          ? 0.1212 * std::exp(-0.01052 * V) / (1.0 + std::exp(-0.1378 * (V + 40.14)))
+                          ? divOnePlusExp(0.1212 * std::exp(-0.01052 * V), -0.1378 * (V + 40.14))
                           : 0.3 * std::exp(-2.535e-7 * V) / (1.0 + std::exp(-0.1 * (V + 32.0)));
-        const double j_inf = 1.0 / (1.0 + std::exp((V + 66.5) / 4.1)); // S26
+        const double j_inf = divOnePlusExp(1.0, (V + 66.5) / 4.1); // S26
         const double j_tau = 2.0 / (aj + bj);
 
         const double INa = c_gNa * s_m * s_m * s_m * s_h * s_j * (V - ENa);
@@ -225,23 +226,23 @@ CARDIAC_HOST_DEVICE inline void PerisYagueComputeVariablesBatch
 
         const double axr = 0.0003 * (V + 14.1) / (1.0 - std::exp(-(V + 14.1) / 5.0));
         const double bxr = 7.3898e-5 * (V - 3.3328) / (std::exp((V - 3.3328) / 5.1237) - 1.0);
-        const double xr_inf = 1.0 / (1.0 + std::exp(-(V - 4.445095) / 9.33047)); // S44
+        const double xr_inf = divOnePlusExp(1.0, -(V - 4.445095) / 9.33047); // S44
         const double xr_tau = 1.0 / (axr + bxr);
-        const double IKr = c_gKr * s_xr * (V - EK) / (1.0 + std::exp((V - 79.4825) / 8.2217)); // S40
+        const double IKr = divOnePlusExp(c_gKr * s_xr * (V - EK), (V - 79.4825) / 8.2217); // S40
 
         const double axs = 4e-5 * (V - 18.80816) / (1.0 - std::exp(-(V - 18.80816) / 17.0));
         const double bxs = 3.5e-5 * (V - 18.80816) / (std::exp((V - 18.80816) / 9.0) - 1.0);
-        const double xs_inf = 1.0 / std::sqrt(1.0 + std::exp(-(V - 18.80816) / 12.6475)); // S49
+        const double xs_inf = divSqrtOnePlusExp(1.0, -(V - 18.80816) / 12.6475); // S49
         const double xs_tau = 0.5 / (axs + bxs);
         const double IKs = c_gKs * s_xs * s_xs * (V - EK);
 
-        const double gKur = c_gKur_amp * (0.005 + 0.05 / (1.0 + std::exp(-(V - 15.0) / 13.0)));
-        const double ua_inf = 1.0 / (1.0 + std::exp(-(V + 30.3) / 9.6));
-        const double aua = 0.65 / (std::exp(-(V + 10.0) / 8.5) + std::exp(-(V - 30.0) / 59.0));
+        const double gKur = c_gKur_amp * (0.005 + divOnePlusExp(0.05, -(V - 15.0) / 13.0));
+        const double ua_inf = divOnePlusExp(1.0, -(V + 30.3) / 9.6);
+        const double aua = divExpSum(0.65, 1.0, -(V + 10.0) / 8.5, 1.0, -(V - 30.0) / 59.0);
         const double bua = 0.65 / (2.5 + std::exp((V + 82.0) / 17.0));
         const double ua_tau = 1.0 / (c_KQ10 * (aua + bua));
 
-        const double uif_inf = 1.0 / (1.0 + std::exp((V + 17.358) / 5.849)); // S39
+        const double uif_inf = divOnePlusExp(1.0, (V + 17.358) / 5.849); // S39
         const double V_over_50 = V / 50.0;
         const double uif_tau = 400.0 + 1068.0 * std::exp(-V_over_50 * V_over_50);
 
@@ -253,14 +254,14 @@ CARDIAC_HOST_DEVICE inline void PerisYagueComputeVariablesBatch
         const double IKur =
             gKur * s_ua * s_ua * s_ua * (0.25 * s_uif + 0.75 * s_uis) * (V - EK);
 
-        const double d_inf = 1.0 / (1.0 + std::exp(-(V + 5.0) / 8.0));
+        const double d_inf = divOnePlusExp(1.0, -(V + 5.0) / 8.0);
         const double V_plus_5 = V + 5.0;
         const double d_tau = (std::fabs(V_plus_5) < 1e-6)
                              ? 1.0
                              : (1.0 - std::exp(-V_plus_5 / 6.24))
                                / (0.035 * V_plus_5 * (1.0 + std::exp(-V_plus_5 / 6.24)));
 
-        const double f_inf = 1.0 / (1.0 + std::exp((V + 28.0) / 6.9));
+        const double f_inf = divOnePlusExp(1.0, (V + 28.0) / 6.9);
         const double f_tau = 9.0
                              / (0.0197 * std::exp(-0.0337 * 0.0337 * V_plus_5 * V_plus_5) + 0.02); // S53
 
@@ -306,7 +307,7 @@ CARDIAC_HOST_DEVICE inline void PerisYagueComputeVariablesBatch
         const double qCa_tau = 2.0;
         const double IClCa   = c_gClCa * s_qCa * (V - ECl);
 
-        const double w_inf = 1.0 / (1.0 + std::exp((V - 70.0) / 8.0)); // S69
+        const double w_inf = divOnePlusExp(1.0, (V - 70.0) / 8.0); // S69
         const double V_minus_7_9 = V - 7.9;
         const double w_tau = 6.0
                              * ((std::fabs(V_minus_7_9) < 1e-6)
@@ -314,9 +315,9 @@ CARDIAC_HOST_DEVICE inline void PerisYagueComputeVariablesBatch
                                 : (1.0 - std::exp(-V_minus_7_9 / 5.0))
                                   / ((1.0 + 0.3 * std::exp(-V_minus_7_9 / 5.0)) * V_minus_7_9));
 
-        const double u_inf_ryr = 1.0 / (1.0 + std::exp(-(Fn - c_c1) / c_c2));
-        const double v_inf_ryr = 1.0 - 1.0 / (1.0 + std::exp(-(Fn - 6.835e-14) / c_c2)); // S67
-        const double v_tau_ryr = 1.91 + 2.09 / (1.0 + std::exp(-(Fn - c_c1) / c_c2));
+        const double u_inf_ryr = divOnePlusExp(1.0, -(Fn - c_c1) / c_c2);
+        const double v_inf_ryr = 1.0 - divOnePlusExp(1.0, -(Fn - 6.835e-14) / c_c2); // S67
+        const double v_tau_ryr = 1.91 + divOnePlusExp(2.09, -(Fn - c_c1) / c_c2);
 
         const double Cai_plus_KmTRPN = Cai + c_Km_TRPN;
         const double Cai_plus_KmCMDN = Cai + c_Km_CMDN;
