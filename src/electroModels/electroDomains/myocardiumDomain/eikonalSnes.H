@@ -47,7 +47,6 @@ Description
 
 SourceFiles
     eikonalSnes.H (header only, compiled with USE_PETSC)
-
 \*---------------------------------------------------------------------------*/
 
 #ifndef eikonalSnes_H
