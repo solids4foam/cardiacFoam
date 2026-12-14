@@ -62,26 +62,10 @@ templateSignalProvider::templateSignalProvider
         )
     );
 
-    const dictionary* hetDictPtr =
-        ionicTemplates::findHeterogeneityDict(electroProperties);
-
-    if (!hetDictPtr)
-    {
-        FatalIOErrorInFunction(templatesDict)
-            << "Template signals need an ionicHeterogeneity block in "
-            << "electroProperties or its myocardium solver Coeffs."
-            << exit(FatalIOError);
-    }
-
-    templates_ = ionicTemplates::generate(templatesDict, *hetDictPtr, mesh.time());
-    weights_ = ionicTemplates::regionWeights(mesh, *hetDictPtr);
-
-    if (weights_.size() != templates_.size())
-    {
-        FatalErrorInFunction
-            << weights_.size() << " region weights for " << templates_.size()
-            << " templates." << exit(FatalError);
-    }
+    ionicTemplates::generateWithWeights
+    (
+        mesh, templatesDict, electroProperties, templates_, weights_
+    );
 }
 
 

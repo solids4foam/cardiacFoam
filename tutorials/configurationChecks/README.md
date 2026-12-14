@@ -29,17 +29,17 @@ Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` (which `Allrun` calls) has its own driver and
 message format; it uses only helpers from the shared library, not its
-reference grammar. It runs the 154 checks in `checks`, serial except the 18
-`np=2` and 2 `np=3` checks, then the 57 comparisons in `comparisons`:
+reference grammar. It runs the 155 checks in `checks`, serial except the 18
+`np=2` and 2 `np=3` checks, then the 58 comparisons in `comparisons`:
 
-- 72 `pass` checks: every log must end cleanly with no FOAM FATAL error, and
-  the written files must match `regression/manifests/<name>` (72 manifests).
+- 73 `pass` checks: every log must end cleanly with no FOAM FATAL error, and
+  the written files must match `regression/manifests/<name>` (73 manifests).
   11 of them also run a script from `post/` (`restartLatestTime` 8 times,
   `recomputePseudoECG`, `eikonalECGGradientCheck`,
   `bathBidomainInterfaceMetrics`).
 - 82 `fail:<text>` checks: the run or its preparation must stop with a FOAM
   FATAL error that mentions `<text>`.
-- 57 comparisons: 17 `same` (identical file), 15 `differ` (the option has an
+- 58 comparisons: 17 `same` (identical file), 16 `differ` (the option has an
   effect) and 25 `close:<rtol>:<atol>` (parallel against serial, the
   recomputed against the solver's pseudo-ECG, and batched ionic models against
   scalar ones, with `applications/scripts/cardiacCompareCases`; 22 at rtol

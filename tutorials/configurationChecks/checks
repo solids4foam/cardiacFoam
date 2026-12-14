@@ -72,6 +72,8 @@ bidomainPseudoECG                      slab  bidomainPseudoECG                  
 eikonalECG                             slab  eikonalECG                             pass
 eikonalECGGradientCheck                slab  eikonalECG                             pass  post=eikonalECGGradientCheck
 eikonalECGRegionStates                 slab  eikonalECGRegionStates                 pass
+# personalizedTemplates with a different ionic model on each half of the slab
+eikonalECGIonicModels                  slab  eikonalECGIonicModels                  pass
 
 # ---- Bath (extracellular potential domain) and torso ECG ------------------
 bathBidomain                           bath  bathBidomain                           pass

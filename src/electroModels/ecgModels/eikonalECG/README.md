@@ -30,6 +30,34 @@ personalizedTemplates
 }
 ```
 
+## Several ionic models
+
+`ionicModels` inside `personalizedTemplates` builds templates from a different ionic model on each part of the mesh, for example atria and ventricles. Blocks select their cells by `cellZone`, or by `field` and `range`, as the myocardium's `ionicModels` do, and every cell belongs to exactly one block. Entries outside `ionicModels` apply to every block. A block without `ionicHeterogeneity` has one template named after the block, which is also its `regionStates` key. `ionicHeterogeneity` then goes in each block, not in the myocardium coefficients.
+
+```cpp
+personalizedTemplates
+{
+    duration 0.5;
+    dt       1e-4;
+    nBeats   5;
+    ionicModels
+    {
+        atria
+        {
+            cellZone atria;
+            ionicModelConfig { ionicModel Courtemanche; tissue myocyte; solver RKF45; singleCellStimulus { ... } }
+        }
+        ventricles
+        {
+            field apicobasal; range (0 0.8);
+            ionicModelConfig { ionicModel TNNP; tissue epicardialCells; solver RKF45; singleCellStimulus { ... } }
+            ionicHeterogeneity { mode namedRegions; field t; transitionMode hard; regions { ... } }
+            regionStates "system/ventricleStates";
+        }
+    }
+}
+```
+
 ## Several templates
 
 With region weights `w_k` (from `ionicHeterogeneity`), the reconstructed voltage is `Vm = sum_k w_k U_k(t - tau)`. Its gradient has two parts, and both are used:
