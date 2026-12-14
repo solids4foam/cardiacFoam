@@ -44,7 +44,7 @@ done
 python3 ../summarize.py results
 ```
 
-The closest omnidriver spec for this study is `sweep_hex_convergence.json`: the record removes `ecgDomains` for the 1D and 2D runs, which have no ECG.
+The closest omnidriver spec for this study is `sweep_hex_convergence.json`: the 1D and 2D runs have no ECG (`ecg no` in `constant/electroProperties` and no `constant/ecgProperties`).
 
 ## Measured behaviour
 

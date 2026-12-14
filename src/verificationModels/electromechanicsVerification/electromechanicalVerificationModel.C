@@ -42,7 +42,11 @@ bool electromechanicalVerificationModel::configured(const dictionary& dict)
 
 
 autoPtr<electromechanicalVerificationModel>
-electromechanicalVerificationModel::New(const dictionary& dict)
+electromechanicalVerificationModel::New
+(
+    const dictionary& dict,
+    const dictionary& activeTension
+)
 {
     const dictionary& verifyDict =
         dict.subDict("verificationModel");
@@ -65,7 +69,7 @@ electromechanicalVerificationModel::New(const dictionary& dict)
         ) << exit(FatalIOError);
     }
 
-    return autoPtr<electromechanicalVerificationModel>(ctorPtr(verifyDict));
+    return autoPtr<electromechanicalVerificationModel>(ctorPtr(verifyDict, activeTension));
 }
 
 } // End namespace Foam

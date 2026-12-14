@@ -49,7 +49,7 @@ class eikonalMyocardiumDomain
     volScalarField sourceField_;
     volVectorField gradActivationTime_;
     labelList stimulusCellIDs_;
-    const dictionary& electroProperties_;
+    const dictionary& myocardiumDict_;
     const dimensionedScalar chi_;
     const dimensionedScalar Cm_;
     volTensorField conductivity_;
@@ -80,15 +80,17 @@ class eikonalMyocardiumDomain
 
 public:
 
-    //- The myocardiumSolver name that selects this domain
-    static const word solverName;
+    //- The myocardiumModel that selects this domain
+    static const word modelName;
 
     using myocardiumDomainInterface::advance;
 
+    //- Construct from myocardiumProperties and conductionSystemProperties
     eikonalMyocardiumDomain
     (
         const fvMesh& supportMesh,
-        const dictionary& electroProperties
+        const dictionary& myocardiumDict,
+        const dictionary& conductionSystem
     );
 
     virtual ~eikonalMyocardiumDomain();

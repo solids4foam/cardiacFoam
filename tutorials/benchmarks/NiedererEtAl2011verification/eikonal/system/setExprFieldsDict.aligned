@@ -16,7 +16,7 @@ FoamFile
 
 // Tissue tensor of the eikonal variant with the fibres along x, the tensor of
 // the monodomain case: diag(SL, ST, ST) with the longitudinal and transverse
-// conductivities of constant/electroProperties.monodomain.
+// conductivities of ../monodomain/constant/myocardiumProperties.
 
 readFields      ();
 

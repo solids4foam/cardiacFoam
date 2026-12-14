@@ -7,5 +7,9 @@
 0.00336323/ionicCurrent
 0.00336323/uniform/functionObjects/functionObjectProperties
 0.00336323/uniform/time
+constant/ecgProperties.withDefaultValues
 constant/electroProperties.withDefaultValues
+constant/ionicProperties.withDefaultValues
+constant/myocardiumProperties.withDefaultValues
+constant/torsoProperties.withDefaultValues
 postProcessing/torsoECG.dat

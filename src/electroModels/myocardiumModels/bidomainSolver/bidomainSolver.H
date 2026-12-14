@@ -93,7 +93,7 @@ public:
         const fvMesh& mesh,
         const fvMesh& supportMesh,
         const fvMeshSubset* meshSubsetPtr,
-        const dictionary& electroProperties,
+        const dictionary& myocardiumDict,
         const bool externalPhiE
     );
 

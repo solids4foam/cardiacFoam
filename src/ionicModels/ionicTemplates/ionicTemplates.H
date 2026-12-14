@@ -85,9 +85,6 @@ List<DynamicTemplate> generate
     const word& uniformName = word::null
 );
 
-//- ionicHeterogeneity of electroProperties or of its myocardium solver Coeffs
-const dictionary* findHeterogeneityDict(const dictionary& electroProperties);
-
 //- Per-cell weight of each region, index-aligned with the templates; with selected, zero outside the selected cells
 List<scalarField> regionWeights
 (
@@ -96,12 +93,12 @@ List<scalarField> regionWeights
     const boolList& selected = boolList()
 );
 
-//- Templates of a templates dictionary and the per-cell weight of each, index-aligned; with ionicModels, each block's templates are weighted on its own cells
+//- Templates of a templates dictionary and the per-cell weight of each, index-aligned; with ionicModels, each block's templates are weighted on its own cells; heterogeneityPtr is the ionicHeterogeneity of the case, nullptr when there is none
 void generateWithWeights
 (
     const fvMesh& mesh,
     const dictionary& templatesDict,
-    const dictionary& electroProperties,
+    const dictionary* heterogeneityPtr,
     List<DynamicTemplate>& templates,
     List<scalarField>& weights
 );

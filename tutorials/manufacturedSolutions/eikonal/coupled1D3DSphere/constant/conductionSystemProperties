@@ -1,0 +1,43 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     |
+    \\  /    A nd           |
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      conductionSystemProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Read with electroProperties.graph: a root and one terminal at the centre whose coupler seeds
+// the ball; constant/purkinjeGraph is written by Allrun
+
+purkinjeNetwork
+{
+    conductionSystemDomain purkinjeGraphModel;
+    conductionSystemSolver eikonalSolver1D;
+    graphFile              purkinjeGraph;
+    purkinjeCV  [ 0 1 -1 0 0 0 0 ] 3.33;
+    chi         14000;
+    cm          0.01;
+    rootStimulus { node 0; startTime 0.0; }
+    outputVariables { export (activationTime); debug (); }
+
+    coupling
+    {
+        type                    eikonalPvjCoupler;
+        couplingMode            unidirectional;
+        pvjRadius               0.003275;
+        seedProfile             front;
+        // Allrun -ballRatio and -seedProfile
+        #includeIfPresent "<case>/local/coupling"
+    }
+}
+
+// ************************************************************************* //

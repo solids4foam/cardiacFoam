@@ -24,7 +24,6 @@ License
 #include "compatibilityImbalance.H"
 #include "exposedPhiETrace.H"
 #include "heartPhiETrace.H"
-#include "electroPropertiesKeys.H"
 #include "OStringStream.H"
 #include "Switch.H"
 #include "dimVoltage.H"
@@ -82,7 +81,8 @@ extracellularPotentialDomain::extracellularPotentialDomain
 (
     const fvMesh& baseMesh,
     myocardiumDomainInterface& heartDomain,
-    const dictionary& electroProperties
+    const dictionary& myocardium,
+    const dictionary& torsoDict
 )
 :
     baseMesh_(baseMesh),
@@ -130,11 +130,9 @@ extracellularPotentialDomain::extracellularPotentialDomain
             << exit(FatalError);
     }
 
-    const dictionary& myocardiumCoeffs =
-        electroPropertiesKeys::myocardiumCoeffs(electroProperties);
     const Switch sealedHeartBoundary
     (
-        myocardiumCoeffs.get<Switch>("sealedHeartBoundary")
+        myocardium.get<Switch>("sealedHeartBoundary")
     );
 
     conductorPtr_.reset
@@ -147,10 +145,7 @@ extracellularPotentialDomain::extracellularPotentialDomain
             *heartFaceMapPtr,
             *GiPtr,
             *GePtr,
-            passiveConductor::torsoSettings::read
-            (
-                baseMesh_, electroProperties.subDict("torso")
-            ),
+            passiveConductor::torsoSettings::read(baseMesh_, torsoDict),
             sealedHeartBoundary,
             heartVm_,
             torsoCoupling::type::bath
@@ -297,7 +292,7 @@ extracellularPotentialDomain::extracellularPotentialDomain
 
     if
     (
-        heartPhiETrace::readWithTorso(myocardiumCoeffs)
+        heartPhiETrace::readWithTorso(myocardium)
      == heartPhiETrace::type::global
     )
     {

@@ -176,8 +176,8 @@ class TestCompareCases(unittest.TestCase):
 
     def test_exclude_option(self):
         rc, out = CaseDirs(
-            {"constant/electroProperties": b"a 1;", "a.dat": b"1"},
-            {"constant/electroProperties": b"a 2;", "a.dat": b"1"},
+            {"constant/myocardiumProperties": b"a 1;", "a.dat": b"1"},
+            {"constant/myocardiumProperties": b"a 2;", "a.dat": b"1"},
         ).run("--exclude", "constant/*")
         self.assertEqual(rc, 0, out)
 

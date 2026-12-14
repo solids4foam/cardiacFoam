@@ -4,42 +4,53 @@
 
 Monodomain tissue simulation modelling acute ischemia or Brugada syndrome
 type-1 via `ionicConstantOverrides` on the `TNNP` ionic model, with
-pseudo-ECG output and a coupled (unmodified) Purkinje network. Two variants
-of the same case, selected at run time; no default — see Execution below.
+pseudo-ECG output and a coupled (unmodified) Purkinje network. Two cases on
+the same heart:
+
+| Case | Pathology |
+|---|---|
+| [`ischemia/`](ischemia/README.md) | acute ischemia, overrides applied globally |
+| [`brugada/`](brugada/README.md) | Brugada syndrome type-1, `g_Na` globally and `g_to`/`g_CaL` in `epicardialCells` |
+
+The two cases are identical except for the `ionicConstantOverrides` block of
+`constant/ionicProperties`:
+
+```bash
+diff -r ischemia/constant brugada/constant
+```
 
 - **Exercises:** no code path of its own: the monodomain tissue, cable
-  Purkinje network and pseudo-ECG of `../../electroHeart`, with TNNP in the
-  tissue and `ionicConstantOverrides` (global and `epicardialCells` scopes).
+  Purkinje network and pseudo-ECG of `../../electroHeart/monodomain`, with
+  TNNP in the tissue and `ionicConstantOverrides` (global and
+  `epicardialCells` scopes).
 - **Use it for:** acute ischemia and Brugada parametrisations on the whole
   heart, and as a starting point for other ionic pathologies expressed as
   constant overrides.
 
 ## Regression
 
-Tier: `none`.
+Tier: `none` for both cases.
 
-None. The solver path (monodomain tissue, `monodomain1DSolver` Purkinje
+The solver path (monodomain tissue, `monodomain1DSolver` Purkinje
 network, `reactionDiffusionPvjCoupler`, pseudo-ECG on this mesh) is checked by
-[`electroHeart`](../../electroHeart/README.md) (full), and
-`ionicConstantOverrides` (a global scale, a named-region set and a
+[`electroHeart/monodomain`](../../electroHeart/monodomain/README.md) (full),
+and `ionicConstantOverrides` (a global scale, a named-region set and a
 named-region scale) by
 [`ionicHeterogeneity`](../../../electrophysiologyProtocols/ionicHeterogeneity/README.md)
-(standard, its `./Allrun overrides` run). What this case adds is the two
+(standard, its `./Allrun overrides` run). What these cases add is the two
 pathology parametrisations, not a code path.
 
 ## Stack
 
-- electro model: `monodomainSolver`
-- ionic model: `TNNP` (tissue); `BuenoOrovio` (Purkinje network — unchanged
-  between variants)
+- myocardium model: `myocardiumModel monodomain`
+- ionic model: `TNNP` (tissue); `BuenoOrovio` (Purkinje network, the same in
+  both cases)
 - conduction system: `purkinjeGraphModel` with `monodomain1DSolver`,
   unmodified `graphFile purkinjeGraph` — unlike `../conductionBlock`,
-  neither variant here touches the graph
-- ECG: `ecgDomains.ECG.ecgSolver pseudoECG`
+  neither case touches the graph
+- ECG: `ecgSolver pseudoECG` in the `ECG` entry of `constant/ecgProperties`
 
-`constant/electroProperties` is a symlink, set by `Allrun`, to either
-`electroProperties.ischemia` or `electroProperties.brugada` — the two
-files are identical except for the `ionicConstantOverrides` block:
+The overrides of each case:
 
 - **ischemia**: early ischemic zone (10-15 min) — `K_o` 5.4→8.0 mM
   (hyperkalemia), `g_Na`/`g_CaL` ×0.6, `g_K1` ×2.0, `P_NaK` ×0.5, applied
@@ -58,25 +69,26 @@ radius valid on this mesh.
 
 ## Tissue heterogeneity
 
-`monodomainSolverCoeffs.ionicHeterogeneity` (`mode namedRegions;`) classifies
-cells into `endocardialCells`/`mCells`/`epicardialCells` regions
+`ionicHeterogeneity` in each case's `constant/ionicProperties` (`mode
+namedRegions;`) classifies cells into
+`endocardialCells`/`mCells`/`epicardialCells` regions
 (`range (0 0.3)`/`range (0.3 0.7)`/`range (0.7 1)`) from `field t;`,
 `system/setExprFieldsDict`'s
 `t = 1 - tm` (`tm`: 0 at epicardium, 1 at endocardium — the opposite
 orientation `ionicHeterogeneity` requires). `epicardialCells` is also
-where the `brugada` variant's `g_to`/`g_CaL` override applies.
+where the `brugada` case's `g_to`/`g_CaL` override applies.
 
 ## Mesh and anatomy fields
 
-`Allrun` runs `../../prepareHeartMesh` (which writes the heart mesh and
-fields from `../../mesh/heartTorso`, see `../../README.md`) and copies from
-`../../mesh/` only what this case reads: `constant/polyMesh`, `0/tm`,
-`0/Conductivity` and `constant/purkinjeGraph`, as-is (no graph modification
-for either variant here).
+Each case's `Allrun` runs `../../../prepareHeartMesh` (which writes the heart
+mesh and fields from `../../../mesh/heartTorso`, see `../../README.md`) and
+copies from `../../../mesh/` only what the case reads: `constant/polyMesh`,
+`0/tm`, `0/Conductivity` and `constant/purkinjeGraph`, as-is (no graph
+modification here).
 
 ## ECG electrodes
 
-`ecgDomains.ECG.electrodePositions` are placed by angle around the LV long
+`ECG.electrodePositions` (`constant/ecgProperties`) are placed by angle around the LV long
 axis in the LV frame (`L` apex-to-base, `S` LV centre to RV centre, anterior
 `A = L x S`, here `-z`): V1..V6 at 35, 65, 100, 135, 170, 205 deg from `S`
 toward `A`, each at its original apex-base height and 25 mm from the nearest
@@ -85,12 +97,11 @@ tissue.
 ## Execution
 
 ```bash
-./Allrun ischemia
-./Allrun brugada
-./Allrun ischemia parallel
+cd ischemia           # or brugada
+./Allrun
+./Allrun parallel
+python3 ../setup/plot_pseudo_ecg.py --case-dir .
 ```
-
-`python3 setup/plot_pseudo_ecg.py --case-dir .` plots the pseudo-ECG of a finished run.
 
 ## References for the parametrisations
 
@@ -104,5 +115,5 @@ tissue.
   halves `P_NaK`. Ferrero et al. 1996; Trenor et al. 2010; Rodriguez et al.
   2006.
 
-The Purkinje conduction velocity and `pvjRadius` follow `../../electroHeart`
-(see its README).
+The Purkinje conduction velocity and `pvjRadius` follow
+`../../electroHeart` (see its README).

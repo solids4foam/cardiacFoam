@@ -38,6 +38,7 @@ namespace Foam
 
 class dictionary;
 class ecgDomain;
+class electroDictionaries;
 class myocardiumDomainInterface;
 
 class ecgSolver
@@ -62,9 +63,10 @@ public:
         ecgSolver,
         dictionary,
         (
-            const dictionary& dict
+            const dictionary& dict,
+            const electroDictionaries& dictionaries
         ),
-        (dict)
+        (dict, dictionaries)
     );
 
     ecgSolver() = default;
@@ -73,7 +75,12 @@ public:
     //  of the key
     static word selectedType(const dictionary& dict);
 
-    static autoPtr<ecgSolver> New(const dictionary& dict);
+    //- Select from an entry of ecgProperties and the electro dictionaries
+    static autoPtr<ecgSolver> New
+    (
+        const dictionary& dict,
+        const electroDictionaries& dictionaries
+    );
 
     virtual ~ecgSolver() = default;
 

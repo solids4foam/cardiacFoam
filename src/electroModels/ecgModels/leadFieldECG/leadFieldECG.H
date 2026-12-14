@@ -53,8 +53,8 @@ namespace Foam
 
 class leadFieldECG
 {
-    //- Top-level electroProperties
-    const dictionary electroProperties_;
+    //- The electro dictionaries of the case
+    const electroDictionaries& dictionaries_;
 
     const word ecgDomainName_;
 
@@ -74,11 +74,10 @@ class leadFieldECG
 
 public:
 
-    //- Construct from the top-level electroProperties and the name of the
-    //  ECG domain entry in its ecgDomains
+    //- Construct from the electro dictionaries and an ecgProperties entry name
     leadFieldECG
     (
-        const dictionary& electroProperties,
+        const electroDictionaries& dictionaries,
         const word& ecgDomainName
     );
 

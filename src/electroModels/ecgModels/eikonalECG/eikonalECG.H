@@ -94,6 +94,10 @@ class eikonalECG
     dictionary personalizedTemplatesDict_;
     List<ionicTemplates::DynamicTemplate> personalizedTemplates_;
 
+    //- The ionicHeterogeneity the templates are weighted with
+    dictionary heterogeneityDict_;
+    bool hasHeterogeneity_;
+
     void calculateTransmuralWeights(const ecgDomain& domain);
 
     //- Fill regionWeightGradients_ from regionWeights_ (zero-gradient
@@ -140,14 +144,18 @@ public:
 
     OverrideTypeName("eikonalECG");
 
-    explicit eikonalECG(const dictionary& dict);
+    eikonalECG
+    (
+        const dictionary& dict,
+        const electroDictionaries& dictionaries
+    );
 
     virtual bool writesOwnTimeSeries() const override
     {
         return true;
     }
 
-    //- Requires an activation-time myocardium (eikonalSolver), whose Vm it
+    //- Requires an activation-time myocardium (myocardiumModel eikonal), whose Vm it
     //  reconstructs from the activation time
     virtual void checkMyocardium
     (

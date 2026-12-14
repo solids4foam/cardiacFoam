@@ -13,11 +13,13 @@ starts close to steady state.
 
 ## Inputs
 
-1. The case's own `electroProperties` (`constant/` or `constant/<region>/`):
-   `ionicModel` and the `ionicHeterogeneity` block, which must use
-   `mode namedRegions`. Cells are assigned to regions exactly as the solver
-   assigns the region constants; cells in a `blend` transition get the same
-   weighted mix of states.
+1. The case's own electro dictionaries (`constant/` or
+   `constant/<region>/`), read as the solver reads them: the
+   `ionicModel` and the `ionicHeterogeneity` block of `ionicProperties`,
+   which must use `mode namedRegions`, and no `cellZone` in
+   `myocardiumProperties`. Cells are assigned to regions exactly as the
+   solver assigns the region constants; cells in a `blend` transition get
+   the same weighted mix of states.
 2. The region field named by `ionicHeterogeneity.field` (for example
    `uvc_transmural`), read from the start time.
 3. A state map, `system/setIonicRestartStateDict` by default:

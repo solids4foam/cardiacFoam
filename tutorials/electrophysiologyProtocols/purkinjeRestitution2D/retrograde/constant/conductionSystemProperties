@@ -1,0 +1,42 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| cardiacFoam: the OpenFOAM heart project                                     |
+| Version:     v0.1                                                           |
+| Web:         https://cardiacFoam.github.io                                  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      conductionSystemProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+purkinjeNetwork
+{
+    conductionSystemDomain purkinjeGraphModel;
+
+    conductionSystemSolver restitutionEikonalSolver1D;
+    graphFile              purkinjeGraph;
+
+    chi      140000;
+    cm       0.01;
+
+    outputVariables
+    {
+        export (activationTime);
+        debug  ();
+    }
+
+    // The coupling of this network to the myocardium
+    coupling
+    {
+        type                    eikonalMonodomainPvjCoupler;
+        rPvj                    5000;
+        pvjRadius               0.0006;
+        couplingMode            bidirectional;
+    }
+}
+
+// ************************************************************************* //

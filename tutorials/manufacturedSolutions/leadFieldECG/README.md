@@ -7,7 +7,7 @@ and the lead fields of `buildLeadFields`) on a heart slab between two torso
 slabs (`-problem slab`, default), with layered torso slabs and a current
 across them (`-problem layered`) or with a wall current (`-problem
 wallCurrent`). The myocardium is a monodomain or a bidomain solver on the
-cellZone `myocardium`; the torso (the top-level `torso` block) exists only as
+cellZone `myocardium`; the torso (`constant/torsoProperties`) exists only as
 the conductor of the ECG, and no bath forward solve is run. The verifier
 `manufacturedLeadFieldECGVerifier` compares each channel with a direct forward
 solve of the same conductor and with the exact torso potential.
@@ -134,20 +134,19 @@ myocardium cell.
 
 Conductivities, as `diag(xx, yy, zz)` in S/m:
 
-| myocardium | conductivity | ECG domain Gi | ECG domain Ge |
+| myocardium | conductivity | Gi | Ge |
 |---|---|---|---|
 | `monodomain` | `G_m = diag(0.111453302, 0.121585420, 0.030396355)` | `(2 + sqrt 2) G_m` | `sqrt 2 G_m` |
 | `bidomain` | `Gi = diag(0.111453302, 0.121585420, 0.030396355)`, `Ge = diag(0.046165469, 0.050362330, 0.012590582)` | the solver's | the solver's |
 
 In both rows `k = 1/sqrt 2`, and the monodomain row has
-`G_m = Gi (Gi+Ge)^-1 Ge`. These are the set `anisotropic`, the values written
-in `monodomainSolverCoeffs`, `bidomainSolverCoeffs` and `ecgDomains.ECG` of
-`constant/electroProperties`. Its `_conductivities` block holds the sets
-`isotropic` and `unequal`, which `-conductivity` writes into those entries
-(`local/monodomainConductivity`, `local/bidomainConductivity`,
-`local/ecgConductivity`). `-myocardium bidomain` removes the Gi and Ge of the
-ECG domain (`local/ecgConductivity`). `-conductivity isotropic` uses the `xx` value in
-every direction. `-conductivity unequal` keeps Gi and every `xx` value and
+`G_m = Gi (Gi+Ge)^-1 Ge`. These are the set `anisotropic`. Each set has its
+own dictionary, which `-conductivity` selects:
+`constant/myocardiumProperties.<myocardium>.<set>` holds the heart
+conductivities, for the monodomain heart `conductivity` with the Gi and Ge
+that the lead fields are built from. `-conductivity isotropic` uses the `xx`
+value in every direction. `-conductivity unequal` keeps Gi and every `xx`
+value and
 sets `Ge_yy = Gi_yy`, `Ge_zz = 0.1 Gi_zz` (`G_m` follows), so the
 anisotropy ratios of Gi and Ge differ.
 
@@ -186,7 +185,7 @@ conductivity `sigma_1 = 0.1`) next to the heart and `torsoOuter`
 (`x < -0.5` and `x > 1.5`, `sigma_2 = 0.02`) beyond it. The torso faces
 between the two zones take the distance-weighted harmonic mean of the two
 conductivities. A current enters through the outer faces as the surface
-currents of the `torso` block:
+currents of `constant/torsoProperties.layered`:
 
 ```text
 surfaceCurrentPatches { xMin -alpha; xMax alpha; }     (-alpha, default 0.01)
@@ -205,8 +204,9 @@ sigma = (Gi + Ge)_xx in the heart, sigma_1 or sigma_2 in the torso layers
 `Vm` is the slab's. `R` is continuous and `sigma R' = 1` in every layer, so
 the potential and the current are continuous at `x = -0.5, 0, 1, 1.5`; the
 sides stay insulated because the potential depends on `x` only and the
-conductivities have no `xy` or `xz` components. `-alpha 0` writes no
-surface currents and leaves the outer boundary insulated: the torso
+conductivities have no `xy` or `xz` components. `-alpha 0` takes
+`constant/torsoProperties.layeredInsulated`, which has no surface currents
+and leaves the outer boundary insulated: the torso
 potential is then constant in each torso slab, and the exact ECG is the
 slab's `2 k S` for any `sigma_1`, `sigma_2`.
 
@@ -262,19 +262,20 @@ because the wall slope is reproduced exactly.
 ### Stack
 
 - myocardium:
-  - `monodomainSolver` or `bidomainSolver` on the cellZone `myocardium`;
+  - `myocardiumModel monodomain` or `bidomain` on the cellZone `myocardium`;
   - `solutionAlgorithm implicit`, `timeCouplingScheme godunov`;
   - `ddt(Vm)` `backward`;
   - the bidomain heart `phiE` is pinned at `(0.1137 0.0437 0.0437)`.
-- torso: the top-level `torso` block with `torsoCoupling leadField`:
+- torso: `torsoProperties`, with `torsoCoupling leadField` in
+  `electroProperties`:
   cellZone `bath` (`layered`: `torsoInner` and `torsoOuter`, and the surface
   currents), `bodyAndOrgansConductivity`, `distanceWeightedHarmonic`, pinned
   at `(-0.9013 0.0437 0.0437)`;
 - ECG domain:
-  - `torsoECG`, with Gi and Ge for the monodomain heart;
+  - `torsoECG`, whose lead fields take Gi and Ge from `myocardiumProperties`;
   - the verifier `manufacturedLeadFieldECGVerifier` with `reference slab`,
     `layered` or `wallCurrent`.
-- sealing: `sealedHeartBoundary true` for both myocardium solvers;
+- sealing: `sealedHeartBoundary true` for both myocardium models;
 - schemes:
   - gradient `leastSquares`, and `sealedWallLeastSquares` for `Vm` and
     `phiE`;
@@ -336,10 +337,13 @@ differs.
 ./Allclean
 ```
 
-`Allrun` meshes the case, then runs `buildLeadFields` and `cardiacFoam`. Every
-option writes a file in `local/`, which the dictionaries include if present;
-without `local/` the dictionaries give the defaults of the table. `Allclean`
-removes `local/`, `0/`, the mesh and the lead fields.
+`Allrun` meshes the case, then runs `buildLeadFields` and `cardiacFoam`.
+`-myocardium`, `-conductivity`, `-problem` and `-alpha 0` select dictionaries
+([Dictionaries](#dictionaries)); the other parameters are written to files in
+`local/`, which the dictionaries include if present, and without `local/` the
+dictionaries give the defaults of the table. `Allclean` removes `local/`,
+`0/`, the mesh and the lead fields and points the dictionary links back at
+the defaults.
 
 | option | effect | default |
 |---|---|---|
@@ -349,7 +353,7 @@ removes `local/`, `0/`, the mesh and the lead fields.
 | `-mesh hex\|tet` | blockMesh boxes or gmsh tetrahedra | hex |
 | `-N n` | cells per unit length; tet: element size `1/n` | 10 |
 | `-seed n` | gmsh random seed (`-mesh tet`) | 1 |
-| `-myocardium monodomain\|bidomain` | myocardium solver | monodomain |
+| `-myocardium monodomain\|bidomain` | myocardium model | monodomain |
 | `-conductivity anisotropic\|isotropic\|unequal` | heart conductivities | anisotropic |
 | `-snGrad corrected\|orthogonal` | laplacian and snGrad correction | corrected |
 | `-dt x` | time step | 0.01 |
@@ -372,6 +376,35 @@ Outputs in `postProcessing/`:
   - `directStatic-exactPoint`, `directStatic-exactCentroid`;
   - `localisation` (`exactPoint - exactCentroid`).
 - `1D_<cells>_cells.dat`: the myocardium verifier's `Vm` errors.
+
+### Dictionaries
+
+`constant/` holds one file per variant, `constant/<file>.<variant>`. The
+plain names `constant/myocardiumProperties`, `constant/ionicProperties` and
+`constant/torsoProperties` are symbolic links tracked in git, which `Allrun`
+points at the files of its options. An edit through a plain name changes the
+variant file it points to. The first comment of each variant file names its
+variant. `constant/electroProperties` and `constant/ecgProperties` are plain
+files, the same for every option: `-myocardium` selects the model through
+the `myocardiumModel` of `myocardiumProperties.<myocardium>.<set>` and the
+cell model of `ionicProperties.<myocardium>`.
+
+| dictionary | variants | selected by |
+|---|---|---|
+| `myocardiumProperties` | `<myocardium>.<set>`: `monodomain.anisotropic`, `monodomain.isotropic`, `monodomain.unequal`, `bidomain.anisotropic`, `bidomain.isotropic`, `bidomain.unequal` | `-myocardium`, `-conductivity` |
+| `ionicProperties` | `monodomain`, `bidomain` | `-myocardium` |
+| `torsoProperties` | `slab`, `layered`, `layeredInsulated` | `-problem` (`slab` and `wallCurrent`: `slab`; `layered`: `layered`, or `layeredInsulated` with `-alpha 0`) |
+
+Default: `-myocardium monodomain -conductivity anisotropic -problem slab`,
+that is `myocardiumProperties.monodomain.anisotropic`,
+`ionicProperties.monodomain` and `torsoProperties.slab`, with
+`electroProperties` and `ecgProperties`.
+
+Two options reach these dictionaries through `local/`: `-problem` writes the
+verifier's `reference` (and the `layerInterfaces` of `layered`) to
+`local/reference`, included by `ecgProperties`, and a non-zero `-alpha`
+writes `xMin` and `xMax` to `local/surfaceCurrents`, included by the
+`surfaceCurrentPatches` of `torsoProperties.layered`.
 
 ## Curved heart
 

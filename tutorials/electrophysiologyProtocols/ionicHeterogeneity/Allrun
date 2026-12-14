@@ -4,17 +4,19 @@ set -e
 
 . $WM_PROJECT_DIR/bin/tools/RunFunctions
 
-# ./Allrun             the endocardial/M/epicardial probe of constant/electroProperties
-# ./Allrun overrides   the same probe with constant/ionicConstantOverrides added
-#                      (written to local/overrides, which electroProperties includes)
-mkdir -p local
+# ./Allrun             the endocardial/M/epicardial probe (constant/ionicProperties.default)
+# ./Allrun overrides   the same probe with ionicConstantOverrides added
+#                      (constant/ionicProperties.overrides)
 case "${1:-}" in
-    "")        : > local/overrides ;;
-    overrides) cp constant/ionicConstantOverrides local/overrides ;;
+    "")        variant=default ;;
+    overrides) variant=overrides ;;
     *)
         echo "Usage: ./Allrun [overrides]" 1>&2
         exit 1
         ;;
 esac
+
+# Link the variant
+ln -nsf "ionicProperties.$variant" constant/ionicProperties
 
 runApplication ionicHeterogeneityProbe

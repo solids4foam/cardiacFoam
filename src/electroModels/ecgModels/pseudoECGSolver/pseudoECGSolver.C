@@ -32,7 +32,11 @@ defineDebugSwitch(pseudoECGSolver, 0);
 addToRunTimeSelectionTable(ecgSolver, pseudoECGSolver, dictionary);
 
 
-pseudoECGSolver::pseudoECGSolver(const dictionary& dict)
+pseudoECGSolver::pseudoECGSolver
+(
+    const dictionary& dict,
+    const electroDictionaries& dictionaries
+)
 :
     leadField_(dict),
     reportedConductivitySource_(false),

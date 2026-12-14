@@ -2,8 +2,8 @@
 
 The Niederer et al. (2011) slab solved with the eikonal model: the geometry,
 stimulus block, probe points and probe lines of the
-[monodomain tutorial](../monodomain/README.md), with `eikonalSolver` in place of
-`monodomainSolver`. One steady solve gives the activation time.
+[monodomain tutorial](../monodomain/README.md), with `myocardiumModel eikonal` in place
+of `myocardiumModel monodomain`. One steady solve gives the activation time.
 
 ## What it does
 
@@ -43,6 +43,7 @@ tutorials/benchmarks/NiedererEtAl2011verification/eikonal/
 │   └── activationTime
 ├── constant/
 │   ├── electroProperties
+│   ├── myocardiumProperties
 │   └── physicsProperties
 ├── system/
 │   ├── blockMeshDict
@@ -132,11 +133,15 @@ One case:
 
 ## Notes on dictionary entries
 
-`constant/electroProperties` selects `eikonalSolver` with
-`eikonalAdvectionDiffusionApproach true`, the bounded advection-diffusion form,
-`conductivitySource field` and the stimulus block of the monodomain tutorial as
-the seed. `c0` and `sealedHeartBoundary` can be overridden by `local/c0` and
-`local/sealed`.
+`constant/electroProperties` selects `electroModel electrophysiology`
+(`torsoCoupling none;`, `conductionSystem no;`, `ecg no;`) and
+`constant/myocardiumProperties` starts with `myocardiumModel eikonal;`; the
+eikonal model integrates no cell model, so there is no
+`constant/ionicProperties`. `constant/myocardiumProperties` sets
+`eikonalAdvectionDiffusionApproach true`, the bounded advection-diffusion
+form, `conductivitySource field` and the stimulus block of the monodomain
+tutorial as the seed. `c0` and `sealedHeartBoundary` can be overridden by
+`local/c0` and `local/sealed`, included directly after their defaults.
 
 `system/controlDict` runs one step (`deltaT 1`, `endTime 1`) with
 `writePrecision 15` and the `nativeGradient` function object that writes

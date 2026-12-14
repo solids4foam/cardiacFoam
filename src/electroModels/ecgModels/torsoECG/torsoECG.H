@@ -20,7 +20,7 @@ Class
 
 Description
     ECG of the electrodes in the torso, the region outside the heart
-    (the torso block of electroProperties), by torsoCoupling:
+    (constant/torsoProperties), by the torsoCoupling of electroProperties:
     - bath: the phiE of the bath domain, solved with the heart, in the
       electrode cells;
     - leadField: the lead fields of buildLeadFields contracted with the
@@ -62,9 +62,12 @@ public:
 
     OverrideTypeName("torsoECG");
 
-    //- Construct from the ECG domain entry of the ecgDomains block of
-    //  electroProperties, whose torsoCoupling selects the evaluation
-    explicit torsoECG(const dictionary& dict);
+    //- Construct from an entry of ecgProperties and the electro dictionaries
+    torsoECG
+    (
+        const dictionary& dict,
+        const electroDictionaries& dictionaries
+    );
 
     //- The lead fields it evaluates (torsoCoupling leadField; loaded at the
     //  first solve), else null

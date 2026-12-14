@@ -33,7 +33,7 @@ In the implicit solve, PIMPLE `nOuterCorrectors` and `nNonOrthogonalCorrectors` 
 
 ## Ground and surface currents of the bath
 
-The `torso` block of `electroProperties` sets the boundary data of the global `phiE` of `extracellularPotentialDomain`; a patch in neither list is insulated.
+`constant/torsoProperties` sets the boundary data of the global `phiE` of `extracellularPotentialDomain`; a patch in neither list is insulated.
 
 ```cpp
 torso

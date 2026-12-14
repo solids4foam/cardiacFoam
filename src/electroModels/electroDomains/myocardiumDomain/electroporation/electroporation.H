@@ -89,10 +89,10 @@ public:
         const IOobject::readOption readOption
     );
 
-    //- Null unless electroProperties holds an 'electroporation' sub-dictionary
+    //- Null unless myocardiumDict holds an 'electroporation' sub-dictionary
     static autoPtr<electroporation> New
     (
-        const dictionary& electroProperties,
+        const dictionary& myocardiumDict,
         const fvMesh& mesh,
         const IOobject::readOption readOption
     );

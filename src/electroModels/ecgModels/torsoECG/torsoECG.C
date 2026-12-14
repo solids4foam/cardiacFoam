@@ -21,7 +21,7 @@ License
 
 #include "ecgDomain.H"
 #include "ecgElectrodeCells.H"
-#include "torsoCoupling.H"
+#include "electroDictionaries.H"
 #include "addToRunTimeSelectionTable.H"
 #include "PstreamReduceOps.H"
 
@@ -32,29 +32,31 @@ defineTypeNameAndDebug(torsoECG, 0);
 addToRunTimeSelectionTable(ecgSolver, torsoECG, dictionary);
 
 
-torsoECG::torsoECG(const dictionary& dict)
+torsoECG::torsoECG
+(
+    const dictionary& dict,
+    const electroDictionaries& dictionaries
+)
 :
     leadFieldPtr_(),
     electrodeCells_(),
     cellsBuilt_(false)
 {
-    const dictionary& electroProperties = dict.topDict();
-    const torsoCoupling::type coupling = torsoCoupling::read(electroProperties);
+    const torsoCoupling::type coupling = dictionaries.torsoCoupling();
 
     if (coupling == torsoCoupling::type::none)
     {
         FatalIOErrorInFunction(dict)
             << "ECG domain '" << dict.dictName()
             << "' selects ecgSolver torsoECG, but electroProperties "
-            << "has no torso. Add the region outside the heart and "
-            << "how its potential is obtained:" << nl
-            << "torso" << nl
-            << "{" << nl
-            << "    cellZones         (...);" << nl
-            << "    conductivityField <name>;" << nl
-            << "    ..." << nl
-            << "}" << nl
-            << "torsoCoupling bath | leadField;"
+            << "has no torso (torsoCoupling none). Set how the potential of "
+            << "the region outside the heart is obtained," << nl
+            << "torsoCoupling bath | leadField;" << nl
+            << "in electroProperties, and describe that region in "
+            << dictionaries.relativePath("torsoProperties") << ":" << nl
+            << "cellZones         (...);" << nl
+            << "conductivityField <name>;" << nl
+            << "..."
             << exit(FatalIOError);
     }
 
@@ -62,7 +64,7 @@ torsoECG::torsoECG(const dictionary& dict)
     {
         leadFieldPtr_.reset
         (
-            new leadFieldECG(electroProperties, dict.dictName())
+            new leadFieldECG(dictionaries, dict.dictName())
         );
     }
 }

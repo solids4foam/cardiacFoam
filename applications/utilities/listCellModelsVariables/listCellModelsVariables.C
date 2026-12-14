@@ -31,6 +31,7 @@ Author
 #include "argList.H"
 #include "Time.H"
 #include "IOdictionary.H"
+#include "electroDictionaries.H"
 #include "ionicModel.H"
 #include "activeTensionModel.H"
 #include "OFstream.H"
@@ -41,83 +42,18 @@ using namespace Foam;
 namespace
 {
 
-dictionary electroModelDict(const IOdictionary& electroDict)
-{
-    if (electroDict.found("myocardiumSolver"))
-    {
-        word myocardiumSolverName;
-        electroDict.lookup("myocardiumSolver") >> myocardiumSolverName;
-
-        const word coeffsName(myocardiumSolverName + "Coeffs");
-
-        if (!electroDict.found(coeffsName))
-        {
-            FatalErrorInFunction
-                << "Expected sub-dictionary '" << coeffsName
-                << "' in electroProperties for myocardiumSolver '"
-                << myocardiumSolverName << "'." << nl
-                << "For example:" << nl
-                << "  myocardiumSolver " << myocardiumSolverName << ";" << nl
-                << "  " << coeffsName << nl
-                << "  {" << nl
-                << "      ionicModel TNNP;" << nl
-                << "      tissue endocardialCells;" << nl
-                << "      ..." << nl
-                << "  }" << nl
-                << exit(FatalError);
-        }
-
-        return electroDict.subDict(coeffsName);
-    }
-
-    FatalErrorInFunction
-        << "Expected 'myocardiumSolver' in electroProperties." << nl
-        << "For example:" << nl
-        << "  myocardiumSolver monodomainSolver;" << nl
-        << "  monodomainSolverCoeffs" << nl
-        << "  {" << nl
-        << "      ionicModel TNNP;" << nl
-        << "      ..." << nl
-        << "  }" << nl
-        << exit(FatalError);
-
-    return dictionary(electroDict);
-}
-
-
-dictionary activeTensionDict(const dictionary& modelDict)
-{
-    const dictionary* atSubDictPtr =
-        modelDict.findDict("activeTensionModel", keyType::LITERAL);
-
-    if (!atSubDictPtr)
-    {
-        return dictionary(modelDict);
-    }
-
-    const dictionary& atSubDict = *atSubDictPtr;
-    const word atModelType(atSubDict.lookup("activeTensionModel"));
-
-    dictionary atDict(atSubDict);
-    atDict.merge(modelDict);
-    atDict.add("activeTensionModel", atModelType, true);
-
-    return atDict;
-}
-
-
 void writeHeader
 (
     Ostream& os,
     const word& physicsType,
-    const IOdictionary& electroDict,
+    const electroDictionaries& dictionaries,
     const dictionary& modelDict
 )
 {
     os  << "\n========== listCellModelsVariables ==========\n\n"
         << "Selected physicsModel: " << physicsType << nl
-        << "Selected myocardiumSolver: "
-        << word(electroDict.lookup("myocardiumSolver")) << nl
+        << "Selected electroModel: " << dictionaries.electroModelName()
+        << nl
         << "Selected ionicModel: "
         << word(modelDict.lookup("ionicModel")) << nl;
 }
@@ -264,26 +200,59 @@ int main(int argc, char* argv[])
             << exit(FatalError);
     }
 
-    IOdictionary electroDict
-    (
-        IOobject
-        (
-            "electroProperties",
-            runTime.constant(),
-            runTime,
-            IOobject::MUST_READ,
-            IOobject::NO_WRITE
-        )
-    );
+    // The electro region: constant/, or electroRegion of electroMechanicalModel
+    word electroRegion(polyMesh::defaultRegion);
+    autoPtr<IOdictionary> activeTensionPtr;
 
-    dictionary modelDict(electroModelDict(electroDict));
+    if (physicsType == "electroMechanicalModel")
+    {
+        const IOdictionary emDict
+        (
+            IOobject
+            (
+                "electroMechanicalProperties",
+                runTime.constant(),
+                runTime,
+                IOobject::MUST_READ,
+                IOobject::NO_WRITE,
+                false
+            )
+        );
+
+        electroRegion =
+            emDict.lookupOrDefault<word>("electroRegion", "electro");
+
+        activeTensionPtr.reset
+        (
+            new IOdictionary
+            (
+                IOobject
+                (
+                    "activeTensionProperties",
+                    runTime.constant(),
+                    runTime,
+                    IOobject::MUST_READ,
+                    IOobject::NO_WRITE,
+                    false
+                )
+            )
+        );
+    }
+
+    const electroDictionaries dictionaries(runTime, electroRegion);
+
+    dictionary modelDict(dictionaries.cellModel());
     modelDict.add("utilities", true);
 
     autoPtr<ionicModel> modelPtr =
         ionicModel::New(modelDict, 1, 0.01, false);
 
     const ionicModel& model = modelPtr();
-    const bool hasActiveTension = modelDict.found("activeTensionModel");
+
+    const dictionary* atDictPtr =
+        activeTensionPtr
+      ? activeTensionPtr.get()
+      : dictionaries.activeTensionPtr();
 
     const fileName outputDir(runTime.path() / "postProcessing");
     mkDir(outputDir);
@@ -291,32 +260,32 @@ int main(int argc, char* argv[])
     const fileName reportFile(outputDir / "listCellModelsVariables.txt");
     OFstream report(reportFile);
 
-    writeHeader(Info, physicsType, electroDict, modelDict);
-    writeHeader(report, physicsType, electroDict, modelDict);
+    writeHeader(Info, physicsType, dictionaries, modelDict);
+    writeHeader(report, physicsType, dictionaries, modelDict);
     writeIonicReport(Info, model);
     writeIonicReport(report, model);
 
-    if (hasActiveTension)
+    if (atDictPtr)
     {
-        dictionary atDict(activeTensionDict(modelDict));
+        const dictionary& atDict = *atDictPtr;
 
         Info<< "Selected activeTensionModel: "
             << word(atDict.lookup("activeTensionModel")) << nl;
         report << "Selected activeTensionModel: "
                << word(atDict.lookup("activeTensionModel")) << nl;
 
-        autoPtr<activeTensionModel> activeTensionPtr =
+        autoPtr<activeTensionModel> activeTensionModelPtr =
             activeTensionModel::New(atDict, 1);
 
-        writeActiveTensionReport(Info, activeTensionPtr());
-        writeActiveTensionReport(report, activeTensionPtr());
+        writeActiveTensionReport(Info, activeTensionModelPtr());
+        writeActiveTensionReport(report, activeTensionModelPtr());
     }
     else
     {
-        Info<< nl << "No activeTensionModel configured in electroProperties."
+        Info<< nl << "No activeTensionProperties: no active-tension model."
             << nl;
         report << nl
-               << "No activeTensionModel configured in electroProperties."
+               << "No activeTensionProperties: no active-tension model."
                << nl;
     }
 

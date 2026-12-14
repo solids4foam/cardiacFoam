@@ -3,7 +3,7 @@
     "entry": "cable1DRestitution",
     "cases_root": "tutorials",
     "system/controlDict:deltaT": 1e-06,
-    "constant/electroProperties:monodomainSolverCoeffs.conductivity": {
+    "constant/myocardiumProperties:conductivity": {
       "value": [
         2.3,
         0.0,
@@ -22,9 +22,9 @@
         0
       ]
     },
-    "constant/electroProperties:monodomainSolverCoeffs.tissue": "myocyte",
-    "constant/electroProperties:monodomainSolverCoeffs.ionicModel": "Stewart",
-    "constant/electroProperties:monodomainSolverCoeffs.outputVariables.ionic.debug": [],
+    "constant/ionicProperties:tissue": "myocyte",
+    "constant/ionicProperties:ionicModel": "Stewart",
+    "constant/ionicProperties:outputVariables.debug": [],
     "s1s2SpatialProtocol": {
       "n_s1": 5,
       "n_s2": 0,

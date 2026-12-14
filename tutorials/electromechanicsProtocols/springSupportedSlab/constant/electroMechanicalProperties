@@ -15,19 +15,7 @@ FoamFile
 
 electroMechanicalModel  sequentialElectroMechanical;
 
-sequentialElectroMechanicalCoeffs
-{
-    electroRegion   electro;
-    solidRegion     solid;
-
-    activeTensionModel  LandNiedererTWorld;
-
-    ODESolver
-    {
-        solver      RKF45;
-        absTol      1e-8;
-        relTol      1e-6;
-    }
-}
+electroRegion   electro;
+solidRegion     solid;
 
 // ************************************************************************* //

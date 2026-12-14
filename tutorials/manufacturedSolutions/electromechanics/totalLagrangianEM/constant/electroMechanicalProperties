@@ -15,26 +15,15 @@ FoamFile
 
 electroMechanicalModel  sequentialElectroMechanical;
 
-sequentialElectroMechanicalCoeffs
+electroRegion       electro;
+solidRegion         solid;
+TaScale             1.0;
+
+verificationModel
 {
-    electroRegion       electro;
-    solidRegion         solid;
-    activeTensionModel  ManufacturedElectromechanics;
-    TaScale             1.0;
-
-    constants
-    {
-        Tmax    1000;
-        V0      1.0;
-        gamma   1.0;
-    }
-
-    verificationModel
-    {
-        type    manufacturedElectromechanicsVerifier;
-        amplitude           (0.02 0.02 0.02);
-        initializeFields    true;
-    }
+    type    manufacturedElectromechanicsVerifier;
+    amplitude           (0.02 0.02 0.02);
+    initializeFields    true;
 }
 
 // ************************************************************************* //

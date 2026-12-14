@@ -42,7 +42,8 @@ addToRunTimeSelectionTable
 
 manufacturedEikonalVerifier::manufacturedEikonalVerifier
 (
-    const dictionary& electroProperties,
+    const dictionary& myocardiumDict,
+    const dictionary& conductionSystem,
     const fvMesh& mesh,
     const volTensorField& conductivity,
     const dimensionedScalar& chi,
@@ -51,7 +52,7 @@ manufacturedEikonalVerifier::manufacturedEikonalVerifier
     const Switch& eikonalAdvectionDiffusionApproach
 )
 :
-    eikonalVerificationModel(electroProperties),
+    eikonalVerificationModel(myocardiumDict),
     mesh_(mesh),
     conductivity_(conductivity),
     chi_(chi.value()),
@@ -63,7 +64,7 @@ manufacturedEikonalVerifier::manufacturedEikonalVerifier
     productionPatches_(),
     errorsReported_(false)
 {
-    const dictionary& cfg = electroProperties.subDict("verificationModel");
+    const dictionary& cfg = myocardiumDict.subDict("verificationModel");
     writeErrorField_ =
         cfg.lookupOrDefault<Switch>("writeErrorField", false);
     k_ = cfg.lookupOrDefault<vector>("k", k_);

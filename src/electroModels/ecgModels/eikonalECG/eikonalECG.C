@@ -26,7 +26,7 @@ License
 #include "fvc.H"
 #include "zeroGradientFvPatchFields.H"
 #include "addToRunTimeSelectionTable.H"
-#include "IOdictionary.H"
+#include "electroDictionaries.H"
 #include "ionicHeterogeneity.H"
 #include "tissueTemplates.H"
 #include "manufacturedTemplate.H"
@@ -39,7 +39,11 @@ defineDebugSwitch(eikonalECG, 0);
 addToRunTimeSelectionTable(ecgSolver, eikonalECG, dictionary);
 
 
-eikonalECG::eikonalECG(const dictionary& dict)
+eikonalECG::eikonalECG
+(
+    const dictionary& dict,
+    const electroDictionaries& dictionaries
+)
 :
     useManufacturedTemplate_(false),
     manufacturedSineTemplate_(false),
@@ -57,8 +61,15 @@ eikonalECG::eikonalECG(const dictionary& dict)
     compiledCurveIndex_(),
     checkGradVm_(dict.lookupOrDefault<Switch>("checkGradVm", false)),
     personalizedTemplatesEnabled_(false),
-    personalizedTemplatesGenerated_(false)
+    personalizedTemplatesGenerated_(false),
+    heterogeneityDict_(),
+    hasHeterogeneity_(dictionaries.heterogeneityDict() != nullptr)
 {
+    if (hasHeterogeneity_)
+    {
+        heterogeneityDict_ = *dictionaries.heterogeneityDict();
+    }
+
     const word verifierType =
         dict.lookupOrDefault<word>("ecgVerificationModel", word::null);
 
@@ -326,29 +337,16 @@ void eikonalECG::calculateTransmuralWeights(const ecgDomain& domain)
         return;
     }
 
-    IOdictionary electroProperties
-    (
-        IOobject
-        (
-            "electroProperties",
-            mesh.time().constant(),
-            mesh,
-            IOobject::MUST_READ,
-            IOobject::NO_WRITE
-        )
-    );
-
-    const dictionary* hetDictPtr =
-        ionicTemplates::findHeterogeneityDict(electroProperties);
-
-    if (!hetDictPtr)
+    if (!hasHeterogeneity_)
     {
         FatalErrorInFunction
-            << "Heterogeneous templates used, but no ionicHeterogeneity "
-            << "block found in electroProperties or the active myocardium "
-            << "solver Coeffs dictionary."
+            << "Heterogeneous templates used, but there is no "
+            << "ionicHeterogeneity block: it is read from ionicProperties, "
+            << "or from myocardiumProperties for myocardiumModel eikonal."
             << exit(FatalError);
     }
+
+    const dictionary* hetDictPtr = &heterogeneityDict_;
 
     const dictionary& hetDict = *hetDictPtr;
 
@@ -416,23 +414,11 @@ void eikonalECG::generatePersonalizedTemplates(const ecgDomain& domain)
 {
     const fvMesh& mesh = domain.mesh();
 
-    IOdictionary electroProperties
-    (
-        IOobject
-        (
-            "electroProperties",
-            mesh.time().constant(),
-            mesh,
-            IOobject::MUST_READ,
-            IOobject::NO_WRITE
-        )
-    );
-
     ionicTemplates::generateWithWeights
     (
         mesh,
         personalizedTemplatesDict_,
-        electroProperties,
+        hasHeterogeneity_ ? &heterogeneityDict_ : nullptr,
         personalizedTemplates_,
         regionWeights_
     );
@@ -454,7 +440,7 @@ void eikonalECG::checkMyocardium
             << "ECG domain '" << domainName
             << "' selects ecgSolver eikonalECG, but the myocardium is not "
             << "an activation-time tissue. eikonalECG requires "
-            << "myocardiumSolver eikonalSolver because it reconstructs Vm "
+            << "myocardiumModel eikonal because it reconstructs Vm "
             << "from the activation-time field."
             << exit(FatalError);
     }

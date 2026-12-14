@@ -2,7 +2,7 @@
   "base": {
     "entry": "cable1DCVConvergence",
     "cases_root": "tutorials",
-    "constant/electroProperties:monodomainSolverCoeffs.conductivity": {
+    "constant/myocardiumProperties:conductivity": {
       "value": [
         0.1334,
         0.0,
@@ -21,29 +21,29 @@
         0
       ]
     },
-    "constant/electroProperties:monodomainSolverCoeffs.tissue": "myocyte",
-    "constant/electroProperties:monodomainSolverCoeffs.ionicModel": "Stewart",
-    "constant/electroProperties:monodomainSolverCoeffs.externalStimulus.stimulusStartTimeList": [
+    "constant/ionicProperties:tissue": "myocyte",
+    "constant/ionicProperties:ionicModel": "Stewart",
+    "constant/myocardiumProperties:externalStimulus.stimulusStartTimeList": [
       0.0
     ],
-    "constant/electroProperties:monodomainSolverCoeffs.externalStimulus.stimulusLocationMinList": [
+    "constant/myocardiumProperties:externalStimulus.stimulusLocationMinList": [
       [
         0.0,
         0.0,
         0.0
       ]
     ],
-    "constant/electroProperties:monodomainSolverCoeffs.externalStimulus.stimulusLocationMaxList": [
+    "constant/myocardiumProperties:externalStimulus.stimulusLocationMaxList": [
       [
         0.002,
         0.0002,
         0.0002
       ]
     ],
-    "constant/electroProperties:monodomainSolverCoeffs.externalStimulus.stimulusDurationList": [
+    "constant/myocardiumProperties:externalStimulus.stimulusDurationList": [
       0.004
     ],
-    "constant/electroProperties:monodomainSolverCoeffs.externalStimulus.stimulusIntensityList": [
+    "constant/myocardiumProperties:externalStimulus.stimulusIntensityList": [
       50000.0
     ],
     "system/controlDict:endTime": 0.04

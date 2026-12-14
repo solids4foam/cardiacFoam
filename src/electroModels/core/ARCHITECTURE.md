@@ -128,22 +128,21 @@ electroStateDomain
 
 ## Top-level selection
 
-`electroModel::New(...)` reads `myocardiumSolver <type>` from
-`constant/electroProperties`, the only read of the key in a running model, and
-dispatches to a registered `electroModel` subtype, passing the type on. The
-model keeps it (`myocardiumSolverType()`) and hands it explicitly to the
-myocardium factories; nothing re-derives it from the `Coeffs` name.
+`electroModel::New(...)` reads `electroModel <name>` from
+`constant/[region/]electroProperties` (`electroDictionaries::readElectroModel`)
+and dispatches to a registered `electroModel` subtype.
 
-`electrophysiologyModel` is registered under `monodomainSolver`, `bidomainSolver`,
-and `eikonalSolver` — the same top-level wrapper is used for all
-myocardium-centred spatial workflows.
+`electrophysiologyModel` is registered once, under `electrophysiology` — the
+same top-level wrapper is used for all myocardium-centred spatial workflows.
+`singleCellSolver` is registered under `singleCell` in the same table and
+does not enter the myocardium-domain dispatch.
 
 Inside `electrophysiologyModel`, `myocardiumDomainInterface::New(...)` performs
-the secondary myocardium-domain dispatch. `monodomainSolver` and
-`bidomainSolver` resolve through the `myocardiumSolver` table; the name
-`eikonalMyocardiumDomain::solverName` (`eikonalSolver`) builds
-`eikonalMyocardiumDomain`. `singleCellSolver` is registered directly in
-the parent `electroModel` table and does not enter this secondary dispatch.
+the secondary myocardium-domain dispatch on the `myocardiumModel` of
+`myocardiumProperties`. `eikonal` builds `eikonalMyocardiumDomain`; any other
+value builds a reaction-diffusion `myocardiumDomain` whose kernel,
+`<myocardiumModel>Solver` (`monodomainSolver`, `bidomainSolver`), resolves
+through the `myocardiumSolver` table.
 
 ---
 
@@ -154,9 +153,11 @@ the parent `electroModel` table and does not enter this secondary dispatch.
 OpenFOAM `physicsModel` subclass. The public entry point to the entire
 electrophysiology system.
 
-- Inherits: `physicsModel`, `IOdictionary`, `electroStateProvider`
+- Inherits: `physicsModel`, `electroStateProvider`
 
-- Reads `constant/electroProperties`
+- Owns the `electroDictionaries` of its region (`dictionaries()`): the root
+  `electroProperties` and the files it declares, read before the mesh; each file read is written as `<file>.withDefaultValues` at
+  `end()`
 
 - Owns the assembled `electrophysicsSystem`
 
@@ -201,15 +202,19 @@ just holds the assembled pieces.
 Dictionary-driven factory.
 
 ```cpp
-auto myocardium = myocardiumDomainInterface::New
+electrophysicsSystemBuilder::configureMyocardiumDomain
 (
-    mesh, solverType, electroProperties, initialDeltaT, externalPhiE
+    system, mesh, dictionaries, deltaT
 );
-system.setMyocardium(myocardium);
 ```
 
-Here `electroProperties` is the model's `<myocardiumSolver>Coeffs`
-dictionary, not the top level of `constant/electroProperties`.
+Each function takes the `electroDictionaries` (or the one dictionary it
+needs) and hands each domain its own file: the myocardium
+`myocardiumProperties`, its cell model, verifier and pre-pacing
+`ionicProperties` with the entries of `myocardiumProperties`
+(`cellModel()`), the bath `myocardiumProperties` and `torsoProperties`, each
+conduction network its entry of `conductionSystemProperties`, each ECG
+domain its entry of `ecgProperties`.
 
 Builder functions, called in this order by the caller (`electrophysiologyModel`'s
 constructor) — the order matters, since later calls depend on state set up by
@@ -219,15 +224,15 @@ earlier ones:
 |---|---|
 | `configureMyocardiumDomain(...)` | Instantiate myocardium domain via factory |
 | `configureAdvanceScheme(...)` | Select the runtime advance scheme |
-| `configureBathPotentialDomain(...)` | With `torsoCoupling bath`, instantiate the standalone bath/extracellular potential domain (an `electroStateDomain`, concretely `extracellularPotentialDomain`) from the top-level `torso` block; requires the myocardium domain to already be configured |
+| `configureBathPotentialDomain(...)` | With `torsoCoupling bath`, instantiate the standalone bath/extracellular potential domain (an `electroStateDomain`, concretely `extracellularPotentialDomain`) from `torsoProperties`; requires the myocardium domain to already be configured |
 | `configureConductionDomains(...)` | Load the Purkinje graph, instantiate its domain, and build its PVJ couplings in the same pass |
 | `configureECGDomains(...)` | Select each domain's `ecgSolver`, which says what it reads (`source()`: myocardium, or the bath's `phiE`) and which myocardium it needs (`checkMyocardium`), then build the `ecgDomain` around it |
 
 No `configure*Couplings(...)` functions exist.
 
 `configureBathPotentialDomain(...)` instantiates an optional standalone
-domain, gated on `torsoCoupling bath` in the top level of
-`electroProperties`, from its `torso` block; a myocardium without an
+domain, gated on `torsoCoupling bath` in `electroProperties`, from
+`torsoProperties`; a myocardium without an
 extracellular potential (`hasExtracellularPotential()`, i.e. not
 `bidomainSolver`) is then fatal. It builds no couplings. It requires the myocardium
 domain to already be configured (`system.hasMyocardium()`). It runs before
@@ -235,16 +240,17 @@ domain to already be configured (`system.hasMyocardium()`). It runs before
 state providers `configureECGDomains(...)` routes a `torsoECG` domain to.
 
 Conduction (PVJ) couplings are built inside `configureConductionDomains(...)`
-from the `domainCouplings` block of `<myocardiumSolver>Coeffs` (beside
-`conductionNetworkDomains`, not at the top level of `electroProperties`);
-each entry resolves against the
-conduction domain via `conductionNetworkDomain <name>`. ECG domains take no
-coupling: an ECG reads the myocardium (or bath) state directly, and
-`torsoCoupling` couples the torso.
+from the `coupling` sub-dictionary of each network entry of
+`conductionSystemProperties`. The entry's `conductionSystemDomain` selects
+the domain, its `conductionSystemSolver` how the network is solved, and its
+`coupling`'s `type` (an `electroDomainCoupler`) how it meets the heart; none
+of them is tied to `myocardiumModel`. ECG domains take no coupling: an ECG reads the
+myocardium (or bath) state directly, and `torsoCoupling` couples the torso.
 
 Current rules:
 
-- `conductionNetworkDomains` and `domainCouplings` are optional
+- `conductionSystemProperties` is read exactly when `electroProperties` sets
+  `conductionSystem yes`; it holds at least one network
 - At most one conduction network domain: the root stimulus starts a single
   network, and its outputs (`purkinjeNetwork.dat`, ...) have fixed names
 - One ECG domain per `ecgSolver`, holding all its electrodes; domains with
@@ -253,12 +259,15 @@ Current rules:
 - An ECG domain writes its time series at the output times; with
   `writeEveryTimeStep yes` it writes a row every time step, for QRS and
   waveform measurements independent of `writeInterval`
-- Every conduction coupling must explicitly declare `conductionNetworkDomain <name>`
-- `torso` and `torsoCoupling` (top level) are optional and given together;
-  `torsoCoupling bath` builds the bath domain from `torso`,
-  `torsoCoupling leadField` leaves `torso` to the lead fields of `torsoECG`
-- `ecgDomains` is a top-level block; a `coupling` entry in an
-  `ecgDomains.<name>` entry is a fatal error
+- Every network entry holds a `coupling` sub-dictionary that links it to the
+  myocardium
+- `torsoProperties` is read exactly when `torsoCoupling` is `bath` or
+  `leadField`; `torsoCoupling bath` builds the bath domain from it,
+  `torsoCoupling leadField` leaves it to the lead fields of `torsoECG`
+- `ecgProperties` is read exactly when `ecg yes`; an ECG domain entry takes
+  no `coupling`
+- A file that is read must exist; a file that is not read is ignored when
+  present
 
 ---
 
@@ -271,20 +280,17 @@ conduction and ECG passes; only depends on the myocardium domain already
 being built. Built before conduction, since a `torsoECG`-class ECG domain
 built afterwards may need it.
 
-### Conduction (two-pass)
+### Conduction (single pass)
 
-1. Build the entry in `conductionNetworkDomains` (only one is accepted)
-2. Build every coupling in `domainCouplings`, resolving `conductionNetworkDomain <name>`
-   against the already-built domain map
-
-The two-pass exists because couplings and conduction domains are stored in
-separate dictionary containers.
+Build the network entry of `conductionSystemProperties` (only one is
+accepted) and then the coupler of its `coupling` sub-dictionary, which links
+that network to the myocardium.
 
 ### ECG (single pass)
 
-Build every entry in `ecgDomains`. Each domain's `ecgSolver` (`pseudoECG`,
+Build every entry in `ecgProperties`. Each domain's `ecgSolver` (`pseudoECG`,
 `eikonalECG`, or `torsoECG`) determines which `electroStateProvider` it reads
-from; `torsoECG` requires the top-level `torso` and reads the bath potential
+from; `torsoECG` requires a torso (`torsoCoupling` not `none`) and reads the bath potential
 domain of the previous step (`torsoCoupling bath`) or the myocardium
 (`torsoCoupling leadField`).
 
@@ -356,8 +362,9 @@ myocardium.finalizeDiffusionStep(t0, dt);
 This is how the bath/extracellular-potential coupling (unified phiE) is
 implemented: `staggeredElectrophysicsAdvanceScheme` owns a
 `bathPredictorCorrector_` switch (dictionary key
-`bathPredictorCorrector`, default `true`) that picks between the two
-sub-variants above. The number of phiE/Vm passes is `PIMPLE
+`bathPredictorCorrector` of `myocardiumProperties`, default `true`, read
+only with `torsoCoupling bath`) that picks between the two sub-variants
+above. The number of phiE/Vm passes is `PIMPLE
 nOuterCorrectors` in `fvSolution`, and `PIMPLE residualControl` stops them
 early; it must name `phiE`, since the Vm residuals live on the heart
 submesh and are not seen by the base-mesh `pimpleControl`.
@@ -401,15 +408,18 @@ extern const dimensionSet dimVoltage;
 
 ## Coupling configuration examples
 
+The `coupling` sub-dictionary of a network entry of
+`conductionSystemProperties`.
+
 ### Reaction-diffusion PVJ
 
 ```cpp
-domainCouplings
+purkinjeNetwork
 {
-    coupling1
+    // ... the network
+    coupling
     {
-        electroDomainCoupler    reactionDiffusionPvjCoupler;
-        conductionNetworkDomain purkinjeNetwork;
+        type                    reactionDiffusionPvjCoupler;
         couplingMode            unidirectional;
         pvjCouplingScheme       implicit; // optional: explicit | implicit
         pvjRadius               6e-4;
@@ -422,12 +432,12 @@ domainCouplings
 ### Eikonal PVJ
 
 ```cpp
-domainCouplings
+purkinjeNetwork
 {
-    coupling1
+    // ... the network
+    coupling
     {
-        electroDomainCoupler    eikonalPvjCoupler;
-        conductionNetworkDomain purkinjeNetwork;
+        type                    eikonalPvjCoupler;
         couplingMode            unidirectional;
         pvjRadius               6e-4;
     }
@@ -459,7 +469,7 @@ New solver-family branching belongs in a domain-layer factory, not in the builde
 
 ┌─────────────────────────────────────────────────────────────┐
 │ electroModel (top-level facade)                             │
-│  • Reads constant/electroProperties                         │
+│  • Reads the electro dictionaries (electroDictionaries)      │
 │  • Owns electrophysicsSystem                                │
 │  • Implements electroStateProvider (exposes Vm, phiE, σ)   │
 │  • Entry point: evolve()                                    │
@@ -471,7 +481,7 @@ New solver-family branching belongs in a domain-layer factory, not in the builde
 │  • potentialDomain (optional, implements electroStateDomain)│
 │  • advanceScheme                                             │
 │  • conductionDomains (Purkinje graphs)                       │
-│  • ecgDomains (ECG solvers)                                  │
+│  • ECG domains of ecgProperties (ECG solvers)                │
 │  • couplers (Purkinje↔myocardium; ECG reads state directly) │
 └─────────────────────────────────────────────────────────────┘
                             ↓

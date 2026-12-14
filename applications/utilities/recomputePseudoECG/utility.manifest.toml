@@ -7,7 +7,7 @@ purpose = """
 Post-processing utility that iterates over stored time directories, reads the
 Vm field and the active myocardium conductivity tensor, and recomputes the
 pseudo-ECG dipole integral for each electrode defined in
-constant/electroProperties. Produces a
+constant/ecgProperties. Produces a
 postProcessing/pseudoECG.dat file identical in format to the one written by
 cardiacFoam during a normal run. Use this to correct electrode positions or
 try new electrode configurations without rerunning the 3-D solver.

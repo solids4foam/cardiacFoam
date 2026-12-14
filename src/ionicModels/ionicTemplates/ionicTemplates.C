@@ -25,7 +25,6 @@ Author
 #include "compositeIonicModel.H"
 #include "stimulusIO.H"
 #include "restartStateIO.H"
-#include "dictionaryKeyCheck.H"
 #include "IFstream.H"
 #include "volFields.H"
 
@@ -503,18 +502,6 @@ List<DynamicTemplate> generatePersonalizedTemplates
 
 void checkControls(const dictionary& templatesDict)
 {
-    const wordList keys
-    ({
-        "dt", "duration", "nBeats", "ionicModelConfig", "regionStates",
-        "ionicModels"
-    });
-    wordRes allowed(keys.size());
-    forAll(keys, i)
-    {
-        allowed[i] = wordRe(keys[i]);
-    }
-    dictionaryKeyCheck::checkKeys(templatesDict, allowed);
-
     if (templatesDict.found("ionicModels"))
     {
         const wordList names
@@ -653,30 +640,6 @@ List<DynamicTemplate> generate
         runTime.globalPath(),
         uniformName
     );
-}
-
-
-const dictionary* findHeterogeneityDict(const dictionary& electroProperties)
-{
-    const dictionary* hetDictPtr =
-        electroProperties.findDict("ionicHeterogeneity");
-
-    if (!hetDictPtr && electroProperties.found("myocardiumSolver"))
-    {
-        const word myocardiumSolver
-        (
-            electroProperties.get<word>("myocardiumSolver")
-        );
-        const dictionary* solverDictPtr =
-            electroProperties.findDict(myocardiumSolver + "Coeffs");
-
-        if (solverDictPtr)
-        {
-            hetDictPtr = solverDictPtr->findDict("ionicHeterogeneity");
-        }
-    }
-
-    return hetDictPtr;
 }
 
 
@@ -891,21 +854,19 @@ void generateWithWeights
 (
     const fvMesh& mesh,
     const dictionary& templatesDict,
-    const dictionary& electroProperties,
+    const dictionary* hetDictPtr,
     List<DynamicTemplate>& templates,
     List<scalarField>& weights
 )
 {
-    const dictionary* hetDictPtr = findHeterogeneityDict(electroProperties);
-
     if (!templatesDict.found("ionicModels"))
     {
         if (!hetDictPtr)
         {
             FatalErrorInFunction
                 << "Templates need an ionicHeterogeneity block in "
-                << "electroProperties or its myocardium solver Coeffs, or "
-                << "ionicModels blocks."
+                << "ionicProperties, or in myocardiumProperties for "
+                << "myocardiumModel eikonal, or ionicModels blocks."
                 << exit(FatalError);
         }
 

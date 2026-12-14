@@ -19,12 +19,9 @@ Namespace
     Foam::dictionaryKeyCheck
 
 Description
-    Rejects dictionary keywords and word values that no reader accepts, so a
-    misspelt or invented entry stops the run instead of being ignored.
-
-    The error names the entry, the closest valid name and every valid name.
-    Keywords that start with '_' are case variables for $-substitution and
-    #ifeq; no reader uses them and they are always accepted.
+    Rejects word values that no reader accepts, so a misspelt selector value
+    stops the run. The error names the entry, the closest valid value and
+    every valid value.
 
 SourceFiles
     dictionaryKeyCheck.C
@@ -34,7 +31,7 @@ SourceFiles
 #define dictionaryKeyCheck_H
 
 #include "dictionary.H"
-#include "wordRes.H"
+#include "wordList.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -42,22 +39,6 @@ namespace Foam
 {
 namespace dictionaryKeyCheck
 {
-
-//- Stop with a FatalIOError if dict holds a keyword that allowed does not
-//  match.
-void checkKeys(const dictionary& dict, const wordRes& allowed);
-
-//- checkKeys on every sub-dictionary of dict, for blocks of user-named
-//  entries such as ecgDomains. A non-dictionary entry is rejected unless
-//  allowedEntries matches it; a sub-dictionary named in skipped is not
-//  checked.
-void checkNamedBlocks
-(
-    const dictionary& dict,
-    const wordRes& allowed,
-    const wordRes& allowedEntries = wordRes(),
-    const wordList& skipped = wordList()
-);
 
 //- Stop with a FatalIOError if value, read from keyword of dict, is not one
 //  of valid.

@@ -27,7 +27,7 @@ Author
 \*---------------------------------------------------------------------------*/
 
 #include "fvCFD.H"
-#include "IOdictionary.H"
+#include "electroDictionaries.H"
 #include "conductionSystemDomain.H"
 
 using namespace Foam;
@@ -35,62 +35,49 @@ using namespace Foam;
 namespace
 {
 
-const dictionary& selectElectroModelCoeffs
+//- The entry name of conductionSystemProperties, or its only entry
+const dictionary& selectNetwork
 (
-    const IOdictionary& electroProperties
-)
-{
-    const word solverType
-    (
-        electroProperties.lookupOrDefault<word>
-        (
-            "myocardiumSolver",
-            "monodomainSolver"
-        )
-    );
-
-    const word coeffsName(solverType + "Coeffs");
-
-    if (electroProperties.found(coeffsName))
-    {
-        return electroProperties.subDict(coeffsName);
-    }
-
-    return electroProperties;
-}
-
-
-const dictionary& selectConductionDomainDict
-(
-    const dictionary& electroCoeffs,
+    const dictionary& networks,
     const word& requestedName,
     word& selectedName
 )
 {
-    const dictionary& domains = electroCoeffs.subDict("conductionNetworkDomains");
-
-    if (requestedName.size())
+    wordList names;
+    for (const entry& e : networks)
     {
-        selectedName = requestedName;
-        return domains.subDict(selectedName);
-    }
-
-    forAllConstIter(dictionary, domains, iter)
-    {
-        const entry& e = iter();
-
-        if (e.isDict())
+        if (e.isDict() && !e.keyword().starts_with('_'))
         {
-            selectedName = e.keyword();
-            return e.dict();
+            names.append(e.keyword());
         }
     }
 
-    FatalErrorInFunction
-        << "No dictionary entries were found in conductionNetworkDomains."
-        << exit(FatalError);
+    if (requestedName.size())
+    {
+        if (!names.found(requestedName))
+        {
+            FatalIOErrorInFunction(networks)
+                << "-network " << requestedName << " is not an entry of "
+                << "conductionSystemProperties. Entries: " << names
+                << exit(FatalIOError);
+        }
 
-    return domains;
+        selectedName = requestedName;
+    }
+    else if (names.size() == 1)
+    {
+        selectedName = names.first();
+    }
+    else
+    {
+        FatalIOErrorInFunction(networks)
+            << "conductionSystemProperties holds " << names.size()
+            << " conduction networks " << names << "; name one with "
+            << "-network <name>."
+            << exit(FatalIOError);
+    }
+
+    return networks.subDict(selectedName);
 }
 
 } // End anonymous namespace
@@ -107,37 +94,23 @@ int main(int argc, char *argv[])
     argList::noParallel();
     argList::addOption
     (
-        "conductionDomain",
-        "word",
-        "Name of the conductionNetworkDomains entry to run"
+        "network",
+        "name",
+        "Entry of conductionSystemProperties to run (default: the only one)"
     );
 
     #include "setRootCase.H"
     #include "createTime.H"
     #include "createMesh.H"
 
-    IOdictionary electroProperties
-    (
-        IOobject
-        (
-            "electroProperties",
-            runTime.caseConstant(),
-            runTime,
-            IOobject::MUST_READ,
-            IOobject::NO_WRITE,
-            false
-        )
-    );
-
-    const dictionary& electroCoeffs =
-        selectElectroModelCoeffs(electroProperties);
+    const electroDictionaries dictionaries(runTime);
 
     word selectedDomainName;
     const dictionary& domainDict =
-        selectConductionDomainDict
+        selectNetwork
         (
-            electroCoeffs,
-            args.getOrDefault<word>("conductionDomain", word::null),
+            dictionaries.conductionSystem(),
+            args.getOrDefault<word>("network", word::null),
             selectedDomainName
         );
 

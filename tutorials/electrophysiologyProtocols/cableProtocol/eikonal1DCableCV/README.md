@@ -2,14 +2,15 @@
 
 ## What it does
 
-Solves the eikonal equation for activation time (`eikonalSolver`,
+Solves the eikonal equation for activation time (`myocardiumModel eikonal`,
 advection-diffusion form, no ionic model) on a 20 mm cable of
 0.1 mm x 0.1 mm cross-section (400 x 1 x 1 cells, 0.05 mm), seeded in the
 first 2 mm. The solver sets `deltaT` and `endTime` to 1 and solves once; five
 probes sample `activationTime`, from which `setup/extract_cv.py` computes the
 conduction velocity (CV).
 
-- **Exercises:** `eikonalSolver` with `eikonalAdvectionDiffusionApproach`
+- **Exercises:** `myocardiumModel eikonal` with
+  `eikonalAdvectionDiffusionApproach`
   and a stimulus-box seed on a one-cell-thick cable, and `probes` sampling of
   `activationTime`.
 - **Use it for:** tuning `conductivity` or `c0` to a target CV; comparing
@@ -34,6 +35,7 @@ tutorials/electrophysiologyProtocols/cableProtocol/eikonal1DCableCV/
 │   └── activationTime
 ├── constant/
 │   ├── electroProperties
+│   ├── myocardiumProperties
 │   └── physicsProperties
 ├── system/
 │   ├── blockMeshDict
@@ -116,16 +118,14 @@ The calibration workflow is:
 
 1. run the cable
 2. measure CV
-3. adjust `conductivity` (or `c0`) in `constant/electroProperties`
+3. adjust `conductivity` (or `c0`) in `constant/myocardiumProperties`
 4. rerun until the central-cable CV matches the target physiology
 
-The primary CV tuning parameter in this case is:
+The primary CV tuning parameter in this case is, in
+`constant/myocardiumProperties`:
 
 ```cpp
-eikonalSolverCoeffs
-{
-    conductivity  ...
-}
+conductivity  ...
 ```
 
 Increasing `conductivity` increases CV; decreasing it lowers CV.

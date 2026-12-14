@@ -1,0 +1,29 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  2412                                  |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version         2;
+    format          ascii;
+    class           dictionary;
+    location        "constant";
+    object          torsoProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Variant -problem slab (default) and -problem wallCurrent
+
+// The torso conductor of the lead field, the cellZone bath: insulated outer
+// boundary, pinned in the left torso slab (inside one cell at every level).
+cellZones       ( bath );
+conductivityField bodyAndOrgansConductivity;
+interfaceConductivityInterpolation distanceWeightedHarmonic;
+phiERefPoint    ( -0.9013 0.0437 0.0437 );
+phiEReferenceValue 0;
+
+
+// ************************************************************************* //

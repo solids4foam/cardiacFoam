@@ -37,7 +37,7 @@ resting conductance (ten Tusscher: about 8 mV).
 
 ## Use
 
-In the myocardium solver coefficients (`monodomainSolverCoeffs` or `bidomainSolverCoeffs`):
+In `constant/myocardiumProperties`, for `myocardiumModel monodomain` or `bidomain`:
 
     electroporation
     {

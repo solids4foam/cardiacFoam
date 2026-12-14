@@ -18,7 +18,6 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "templateSignalProvider.H"
-#include "IOdictionary.H"
 
 namespace Foam
 {
@@ -43,28 +42,17 @@ const volScalarField& lookupActivationTime(const fvMesh& mesh)
 templateSignalProvider::templateSignalProvider
 (
     const fvMesh& mesh,
-    const dictionary& templatesDict
+    const dictionary& templatesDict,
+    const dictionary* heterogeneityDictPtr
 )
 :
     activationTime_(lookupActivationTime(mesh)),
     templates_(),
     weights_()
 {
-    const IOdictionary electroProperties
-    (
-        IOobject
-        (
-            "electroProperties",
-            mesh.time().constant(),
-            mesh,
-            IOobject::MUST_READ,
-            IOobject::NO_WRITE
-        )
-    );
-
     ionicTemplates::generateWithWeights
     (
-        mesh, templatesDict, electroProperties, templates_, weights_
+        mesh, templatesDict, heterogeneityDictPtr, templates_, weights_
     );
 }
 

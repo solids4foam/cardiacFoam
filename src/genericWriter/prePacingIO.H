@@ -60,7 +60,7 @@ struct PrePacingConfig
     scalar beatComparisonInterval = 200.0;
     bool beatComparisonIntervalSet = false;
 
-    //- Pacing protocol (ms), same keys as electroProperties
+    //- Pacing protocol (ms), same keys as myocardiumProperties
     bool hasSingleCellStimulus = false;
     dictionary singleCellStimulus;
     //- Single-cell integration; empty/0 = the tissue's ionic model, its

@@ -32,7 +32,7 @@ personalizedTemplates
 
 ## Several ionic models
 
-`ionicModels` inside `personalizedTemplates` builds templates from a different ionic model on each part of the mesh, for example atria and ventricles. Blocks select their cells by `cellZone`, or by `field` and `range`, as the myocardium's `ionicModels` do, and every cell belongs to exactly one block. Entries outside `ionicModels` apply to every block. A block without `ionicHeterogeneity` has one template named after the block, which is also its `regionStates` key. `ionicHeterogeneity` then goes in each block, not in the myocardium coefficients.
+`ionicModels` inside `personalizedTemplates` builds templates from a different ionic model on each part of the mesh, for example atria and ventricles. Blocks select their cells by `cellZone`, or by `field` and `range`, as the myocardium's `ionicModels` do, and every cell belongs to exactly one block. Entries outside `ionicModels` apply to every block. A block without `ionicHeterogeneity` has one template named after the block, which is also its `regionStates` key. `ionicHeterogeneity` then goes in each block, not in `ionicProperties` or in `myocardiumProperties`.
 
 ```cpp
 personalizedTemplates

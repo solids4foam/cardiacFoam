@@ -137,12 +137,12 @@ electroporation::electroporation
 
 autoPtr<electroporation> electroporation::New
 (
-    const dictionary& electroProperties,
+    const dictionary& myocardiumDict,
     const fvMesh& mesh,
     const IOobject::readOption readOption
 )
 {
-    const dictionary* dictPtr = electroProperties.findDict("electroporation");
+    const dictionary* dictPtr = myocardiumDict.findDict("electroporation");
 
     if (!dictPtr)
     {

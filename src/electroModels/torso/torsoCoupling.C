@@ -27,71 +27,25 @@ Foam::torsoCoupling::type Foam::torsoCoupling::read
     const dictionary& electroProperties
 )
 {
-    const bool hasTorso = electroProperties.isDict("torso");
-    const bool hasCoupling = electroProperties.found("torsoCoupling");
-
-    if (!hasTorso && !hasCoupling)
-    {
-        return type::none;
-    }
-
-    if (!hasCoupling)
-    {
-        FatalIOErrorInFunction(electroProperties)
-            << "electroProperties has a torso block but no torsoCoupling. "
-            << "Set torsoCoupling bath (phiE of the heart and the torso "
-            << "solved every step, bidomainSolver only) or torsoCoupling "
-            << "leadField (lead fields precomputed by buildLeadFields, "
-            << "monodomainSolver or bidomainSolver)."
-            << exit(FatalIOError);
-    }
-
     const word value
     (
-        dictionaryKeyCheck::getWord
-        (
-            electroProperties,
-            "torsoCoupling",
-            word::null,
-            wordList({"bath", "leadField"})
-        )
+        electroProperties.get<word>("torsoCoupling")
     );
 
-    if (!hasTorso)
+    dictionaryKeyCheck::checkValue
+    (
+        electroProperties,
+        "torsoCoupling",
+        value,
+        wordList({"none", "bath", "leadField"})
+    );
+
+    if (value == "bath")
     {
-        FatalIOErrorInFunction(electroProperties)
-            << "electroProperties sets torsoCoupling " << value << " but has "
-            << "no torso block. Add" << nl
-            << "torso" << nl
-            << "{" << nl
-            << "    cellZones         (...);" << nl
-            << "    conductivityField <name>;" << nl
-            << "    interfaceConductivityInterpolation "
-            << "distanceWeightedHarmonic;" << nl
-            << "    ..." << nl
-            << "}" << exit(FatalIOError);
+        return type::bath;
     }
 
-    return value == "bath" ? type::bath : type::leadField;
-}
-
-
-Foam::torsoCoupling::type Foam::torsoCoupling::readFromCoeffs
-(
-    const dictionary& myocardiumCoeffs
-)
-{
-    const dictionary& electroProperties = myocardiumCoeffs.topDict();
-
-    if (&electroProperties == &myocardiumCoeffs)
-    {
-        FatalIOErrorInFunction(myocardiumCoeffs)
-            << "Dictionary " << myocardiumCoeffs.name() << " is not inside "
-            << "electroProperties, which holds torso and torsoCoupling."
-            << exit(FatalIOError);
-    }
-
-    return read(electroProperties);
+    return value == "leadField" ? type::leadField : type::none;
 }
 
 

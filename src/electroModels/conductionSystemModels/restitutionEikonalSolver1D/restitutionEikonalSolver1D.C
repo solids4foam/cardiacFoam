@@ -56,7 +56,7 @@ Foam::restitutionEikonalSolver1D::restitutionEikonalSolver1D
             IOobject::groupName
             (
                 "nextActivationTime",
-                solverCoeffs.parent().dictName()
+                solverCoeffs.dictName()
             ),
             mesh.time().timeName(),
             mesh,
@@ -72,7 +72,7 @@ Foam::restitutionEikonalSolver1D::restitutionEikonalSolver1D
             IOobject::groupName
             (
                 "nextActivationSource",
-                solverCoeffs.parent().dictName()
+                solverCoeffs.dictName()
             ),
             mesh.time().timeName(),
             mesh,

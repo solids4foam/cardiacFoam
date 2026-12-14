@@ -1,4 +1,5 @@
 EXE_INC = \
+    -I../../../src/electroModels/lnInclude \
     -I../../../src/ionicModels/lnInclude \
     -I../../../src/genericWriter/lnInclude \
     -I../../../src/couplingModels/lnInclude \
@@ -8,6 +9,7 @@ EXE_INC = \
 
 EXE_LIBS = \
     -L$(FOAM_USER_LIBBIN) \
+    -lelectroModels \
     -lionicModels \
     -lgenericWriter \
     -lfiniteVolume \

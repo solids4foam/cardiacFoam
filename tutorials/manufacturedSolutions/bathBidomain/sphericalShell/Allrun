@@ -14,7 +14,8 @@ The bath shell: the heart shell 0.5 < |x| < 1 coupled every step to the bath
 ball and the outer bath 1 < |x| < 1.5 (torsoCoupling bath), verified against
 the manufactured solution of bath_shell_bidomain_mms.py.
 
-Options (parameters are written to local/ and included by the dictionaries):
+Options (-outer links a dictionary variant of constant/; the other values are written
+to local/ and included by the dictionaries):
   parallel                  decomposePar (6 subdomains, scotch), cardiacFoam in
                             parallel, reconstructPar
   -mesh hex|tet             blockMesh cubed sphere (default) or gmsh tetrahedra
@@ -191,17 +192,15 @@ N               $N;
 outerClosure    $outer;
 parameterSet    $parameterSet;
 EOF2
-echo "interfaceConductivityInterpolation $interface;" > local/torso
+# Electro dictionaries: link the
+# torso of the outer closure
+ln -nsf "torsoProperties.$outer" constant/torsoProperties
+echo "interfaceConductivityInterpolation $interface;" > local/interface
 if [ "$outer" = grounded ]
 then
     c0=0.1
     [ "$parameterSet" = alternate ] && c0=-0.05
-    cat >> local/torso <<EOF2
-groundPatches
-{
-    outer           $c0;
-}
-EOF2
+    echo "outer           $c0;" > local/ground
 fi
 cat > local/myocardium <<EOF2
 bathHeartPhiETrace $trace;

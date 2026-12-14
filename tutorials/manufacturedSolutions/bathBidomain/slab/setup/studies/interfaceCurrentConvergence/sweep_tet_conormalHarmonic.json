@@ -6,7 +6,7 @@
     "mesh": "tet",
     "system/controlDict:endTime": 0.02,
     "system/controlDict:writeInterval": 0.02,
-    "constant/electroProperties:torso.interfaceConductivityInterpolation": "conormalHarmonic"
+    "constant/torsoProperties:interfaceConductivityInterpolation": "conormalHarmonic"
   },
   "sweep": {
     "mode": "zip",

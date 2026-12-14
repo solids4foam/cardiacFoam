@@ -101,7 +101,8 @@ void manufacturedShellEikonalVerifier::selfTest()
 
 manufacturedShellEikonalVerifier::manufacturedShellEikonalVerifier
 (
-    const dictionary& electroProperties,
+    const dictionary& myocardiumDict,
+    const dictionary& conductionSystem,
     const fvMesh& mesh,
     const volTensorField& conductivity,
     const dimensionedScalar& chi,
@@ -110,17 +111,17 @@ manufacturedShellEikonalVerifier::manufacturedShellEikonalVerifier
     const Switch& eikonalAdvectionDiffusionApproach
 )
 :
-    eikonalVerificationModel(electroProperties),
+    eikonalVerificationModel(myocardiumDict),
     mesh_(mesh),
     conductivity_(conductivity),
     p_(shellEikonalMMS::defaultParams()),
     nPerDirection_
     (
-        electroProperties.subDict("verificationModel").get<label>("N")
+        myocardiumDict.subDict("verificationModel").get<label>("N")
     ),
     initialiseExact_
     (
-        electroProperties.subDict("verificationModel")
+        myocardiumDict.subDict("verificationModel")
        .getOrDefault<Switch>("initialiseExact", false)
     ),
     advectionDiffusion_(eikonalAdvectionDiffusionApproach),
@@ -130,19 +131,19 @@ manufacturedShellEikonalVerifier::manufacturedShellEikonalVerifier
 {
     if (nPerDirection_ <= 0)
     {
-        FatalIOErrorInFunction(electroProperties.subDict("verificationModel"))
+        FatalIOErrorInFunction(myocardiumDict.subDict("verificationModel"))
             << "N must be positive; found " << nPerDirection_ << "."
             << exit(FatalIOError);
     }
 
     p_.rPin =
-        electroProperties.subDict("verificationModel")
+        myocardiumDict.subDict("verificationModel")
        .getOrDefault<scalar>("pinnedRadius", p_.rPin);
 
     selfTest();
 
     // Optional conductivity of the field, in place of the default tensor
-    const dictionary& verifierDict = electroProperties.subDict("verificationModel");
+    const dictionary& verifierDict = myocardiumDict.subDict("verificationModel");
     if (verifierDict.found("conductivityEigenvalues"))
     {
         const vector eigenvalues(verifierDict.get<vector>("conductivityEigenvalues"));

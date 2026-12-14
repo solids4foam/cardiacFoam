@@ -29,7 +29,7 @@ conductionBlock has no default pathology - pick one explicitly:
   ./Allrun lbbb       left bundle branch block
   ./Allrun rbbb       right bundle branch block
 
-(For the healthy baseline, unmodified, run ../../electroHeart instead.)
+(For the healthy baseline, unmodified, run ../../electroHeart/monodomain instead.)
 EOF
     exit 1
 fi

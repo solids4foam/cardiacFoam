@@ -153,16 +153,17 @@ tutorials/**/0/electro/*
 # (idealizedHeart/mesh/0/* is generated from mesh/heartTorso by
 # idealizedHeart/prepareHeartMesh and stays ignored, as does its stamp.)
 tutorials/idealizedHeart/mesh/.heartMesh.*
-# ...and electroMechHeart's own 0/solid/D: ordinary solids4Foam
-# displacement IC/BC (zero everywhere, base clamped), not anatomy data.
-!tutorials/idealizedHeart/electroMechHeart/0/solid/
-tutorials/idealizedHeart/electroMechHeart/0/solid/f0
-tutorials/idealizedHeart/electroMechHeart/0/solid/f0f
-tutorials/idealizedHeart/electroMechHeart/0/solid/sheet
-tutorials/idealizedHeart/electroMechHeart/0/solid/tm
-# ...and electroHeart's own 0/activationTime: hand-authored eikonal-variant
-# initial condition (MUST_READ), not anatomy data.
-!tutorials/idealizedHeart/electroHeart/0/activationTime
+# ...and the electroMechHeart cases' own 0/solid/D and Ta: ordinary
+# solids4Foam displacement IC/BC (zero everywhere, base clamped) and the
+# initial active tension, not anatomy data.
+!tutorials/idealizedHeart/electroMechHeart/*/0/solid/
+tutorials/idealizedHeart/electroMechHeart/*/0/solid/f0
+tutorials/idealizedHeart/electroMechHeart/*/0/solid/f0f
+tutorials/idealizedHeart/electroMechHeart/*/0/solid/sheet
+tutorials/idealizedHeart/electroMechHeart/*/0/solid/tm
+# ...and electroHeart/eikonal's own 0/activationTime: hand-authored initial
+# condition (MUST_READ), not anatomy data.
+!tutorials/idealizedHeart/electroHeart/eikonal/0/activationTime
 # ...and the electromechanics manufactured solution's 0/solid fields: uniform
 # fibres f0/f0f (MUST_READ by electroMechanicalLaw) and D carrying the
 # manufactured displacement condition. Small, hand-authored, not anatomy data.

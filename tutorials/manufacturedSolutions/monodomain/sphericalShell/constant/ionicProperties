@@ -1,0 +1,28 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  2412                                  |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+FoamFile
+{
+    version         2;
+    format          ascii;
+    class           dictionary;
+    location        "constant";
+    object          ionicProperties;
+}
+
+ionicModel      monodomainFDAManufactured;
+dimension    "3D";
+solver          RKF45;
+maxSteps        1000000000;
+outputVariables
+{
+    export          ( u1 u2 u3 );
+    debug           ( V u1 u2 u3 Iion );
+}
+
+// ************************************************************************* //

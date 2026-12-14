@@ -57,8 +57,9 @@ tutorials/electromechanicsProtocols/springSupportedSlab/
 │   ├── f0, f0f                 fibres along x
 ├── constant/
 │   ├── physicsProperties       electroMechanicalModel
-│   ├── electroMechanicalProperties
-│   ├── electro/electroProperties
+│   ├── electroMechanicalProperties   the two regions
+│   ├── activeTensionProperties       the active-tension model
+│   ├── electro/                electroProperties, myocardiumProperties, ionicProperties
 │   └── solid/                  solidProperties, mechanicalProperties, ...
 ├── system/
 │   ├── caseParameters          kEnds, deltaT, endTime: the only swept entries
@@ -248,7 +249,7 @@ shortening against `kEnds`.
 electromechanical model registers and solves `Ta`, but the solid model builds
 its stiffness while it is constructed, before that field exists, so
 `electroMechanicalLaw` reads `Ta` from this file.
-`constant/electroMechanicalProperties` selects the scalar `LandNiedererTWorld`
+`constant/activeTensionProperties` selects the scalar `LandNiedererTWorld`
 model, integrated with the `ODESolver` settings (`RKF45`, `absTol 1e-8`,
 `relTol 1e-6`). The batched versions of the active-tension models are listed
 in [`src/activeTensionModels/README.md`](../../../src/activeTensionModels/README.md).

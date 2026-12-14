@@ -54,15 +54,17 @@ public:
 
     using electroDomainInterface::advance;
 
-    //- Build the domain of the myocardiumSolver solverType:
-    //  eikonalMyocardiumDomain for its solver name, else a reaction-diffusion
-    //  myocardiumDomain with that myocardiumSolver kernel. externalPhiE: the
-    //  bath domain solves the extracellular potential (torsoCoupling bath).
+    //- The domain of myocardiumModel model: eikonalMyocardiumDomain, or a
+    //  myocardiumDomain with the kernel <model>Solver; cellModelPtr is
+    //  required unless eikonal
+    //  and externalPhiE means the bath solves phiE (torsoCoupling bath)
     static autoPtr<myocardiumDomainInterface> New
     (
         const fvMesh& mesh,
-        const word& solverType,
-        const dictionary& electroProperties,
+        const word& model,
+        const dictionary& myocardium,
+        const dictionary* cellModelPtr,
+        const dictionary& conductionSystem,
         scalar initialDeltaT,
         const bool externalPhiE
     );
