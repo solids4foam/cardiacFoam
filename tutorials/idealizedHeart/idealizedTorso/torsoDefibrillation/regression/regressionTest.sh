@@ -22,8 +22,8 @@ fi
 #
 # Alltest-full (regression/tier).
 
-regression_init "Idealized torso shock from re-entry regression test" \
-    regression/shockFromReentry.reference "$@"
+regression_init "Idealized torso defibrillation regression test" \
+    regression/torsoDefibrillation.reference "$@"
 
 regression_run_or_fail parallel
 

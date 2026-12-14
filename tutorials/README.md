@@ -196,7 +196,7 @@ differs from its siblings only in the dictionaries of its models.
 | [`idealizedHeart/electroHeart/eikonal`](idealizedHeart/electroHeart/eikonal/README.md) | The same heart with eikonal tissue and network and the eikonal ECG | lightweight or full | `full` (human tree) |
 | [`idealizedHeart/idealizedTorso/leadField`](idealizedHeart/idealizedTorso/leadField/README.md) | Run one beat of the bidomain ventricles inside an idealized torso, with the body-surface ECG from lead fields (one-way) | full only, with PETSc | `full` (expected skip in lightweight mode; with the bounded Laplacian) |
 | [`idealizedHeart/idealizedTorso/bath`](idealizedHeart/idealizedTorso/bath/README.md) | The same, with one `phiE` over the heart and the torso (two-way) | lightweight or full | `none` (the heart-bath interface: `bathBidomain/slab`) |
-| [`idealizedHeart/idealizedTorso/shockFromReentry`](idealizedHeart/idealizedTorso/shockFromReentry/README.md) | The same bath, restarted from a re-entry state, with a biphasic shock from an anterior to a grounded posterior pad | lightweight or full | `full` (pad potential during the pulse, `Vm` polarisation and its return after the pulse) |
+| [`idealizedHeart/idealizedTorso/torsoDefibrillation`](idealizedHeart/idealizedTorso/torsoDefibrillation/README.md) | The same bath, restarted from a re-entry state, with a biphasic shock from an anterior to a grounded posterior pad | lightweight or full | `full` (pad potential during the pulse, `Vm` polarisation and its return after the pulse) |
 
 ### Electromechanics
 

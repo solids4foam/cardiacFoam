@@ -25,7 +25,7 @@ breaks existing cases with **Breaking**.
   `cellZone` (`cellZone` in `myocardiumProperties`), so a heart inside a torso
   can be decomposed from and reconstructed to a restart state; a state file
   that matches no layout is skipped with a warning (#120).
-- Tutorial `idealizedHeart/idealizedTorso/shockFromReentry`: a biphasic shock
+- Tutorial `idealizedHeart/idealizedTorso/torsoDefibrillation`: a biphasic shock
   from an anterior to a grounded posterior pad during re-entry, restarting
   the bath bidomain from a stored re-entry state in
   `idealizedHeart/mesh/heartTorsoReentry` (#120).
