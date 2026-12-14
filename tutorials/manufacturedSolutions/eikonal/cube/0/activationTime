@@ -25,6 +25,7 @@ boundaryField
     {
         type            fixedValue;
         value           uniform 0;
+        #includeIfPresent "<case>/local/wall"
     }
     #includeEtc "caseDicts/setConstraintTypes"
 }

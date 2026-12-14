@@ -25,8 +25,20 @@ Options (parameters are written to local/ and included by the dictionaries):
   -formulation advectionDiffusion|explicit
                             metric term c0 |grad psi|_M as a bounded convection term
                             (default) or evaluated explicitly
-  -gradient leastSquares|GaussLinear
-                            cell-gradient reconstruction (default leastSquares)
+  -gradient leastSquares|GaussLinear|correctedGauss
+                            cell-gradient reconstruction (default leastSquares);
+                            correctedGauss: Gauss with skewness-corrected face
+                            values, one lagged correction per outer iteration
+  -wallTreatment stock|corrected
+                            prescribed walls (default stock):
+                              stock      fixedValue: two-point normal gradient
+                                         along C_f - C_P, no boundary
+                                         non-orthogonal correction
+                              corrected  nonOrthogonalFixedValue with a
+                                         gradient that takes the wall values at
+                                         the face centres: sealedWallLeastSquares
+                                         for -gradient leastSquares, or
+                                         correctedGauss; not GaussLinear
   -tolerance x              outer fixed-point residual tolerance (default 1e-8)
   -electrodes five|all      ECG at E1-E5 (default) or at E1-E5 and R1-R156
   -template singleEvent|sine
@@ -49,6 +61,7 @@ seed=1
 conductivity=rotated
 formulation=advectionDiffusion
 gradient=leastSquares
+wallTreatment=stock
 tolerance=
 electrodes=five
 template=singleEvent
@@ -119,7 +132,11 @@ do
             ;;
         -gradient)
             needValue "$@"; gradient="$2"; shift
-            oneOf -gradient "$gradient" leastSquares GaussLinear
+            oneOf -gradient "$gradient" leastSquares GaussLinear correctedGauss
+            ;;
+        -wallTreatment)
+            needValue "$@"; wallTreatment="$2"; shift
+            oneOf -wallTreatment "$wallTreatment" stock corrected
             ;;
         -tolerance)
             needValue "$@"; tolerance="$2"; shift
@@ -151,6 +168,12 @@ if [ -e log.gmsh ] || [ -e log.blockMesh ]
 then
     echo "${0##*/}: a mesh log exists; run ./Allclean first" 1>&2
     exit 1
+fi
+
+if [ "$wallTreatment" = corrected ] && [ "$gradient" = GaussLinear ]
+then
+    echo "${0##*/}: -wallTreatment corrected needs -gradient leastSquares or correctedGauss" 1>&2
+    usage
 fi
 
 if [ "$mesh" = tet ] && [ "$dim" != 3 ]
@@ -219,6 +242,24 @@ fi
 if [ "$gradient" = GaussLinear ]
 then
     echo "default         Gauss linear;" > local/gradient
+fi
+if [ "$gradient" = correctedGauss ]
+then
+    echo "grad(activationTime)    correctedGauss 1 0.5;" > local/gradient
+fi
+# Corrected walls: the boundary non-orthogonal correction of the fixed value,
+# with a wall-cell gradient that takes the wall values at the face centres:
+# correctedGauss does; for leastSquares, sealedWallLeastSquares does, and
+# sealedHeartBoundary publishes the wall states of activationTime it needs
+# (with every wall prescribed it seals none of them)
+if [ "$wallTreatment" = corrected ]
+then
+    if [ "$gradient" = leastSquares ]
+    then
+        echo "grad(activationTime)    sealedWallLeastSquares;" > local/gradient
+        echo "sealedHeartBoundary true;" >> local/field
+    fi
+    echo "type            nonOrthogonalFixedValue;" > local/wall
 fi
 if [ -n "$tolerance" ]
 then
