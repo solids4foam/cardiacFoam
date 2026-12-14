@@ -121,11 +121,8 @@ cp ../../mesh/constant/purkinjeGraph constant/purkinjeGraph
 runApplication topoSet
 runApplication createPatch -overwrite
 
-# Heart conductivity tensors from 0/fiber and constant/heartConductivity
-python3 ../setup/heartConductivity.py > log.heartConductivity 2>&1 \
-    || { cat log.heartConductivity 1>&2; exit 1; }
-
-# The start time: the static fields of 0/ and the re-entry state over them
+# The start time: the static fields of 0/ and the re-entry state over them,
+# with the heart conductivity tensors of the run that wrote it
 mv 0 1.4
 cp -r "$state"/. 1.4/
 

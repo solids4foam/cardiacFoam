@@ -11,7 +11,7 @@ through a grounded posterior pad.
 | Geometry | `../../mesh/heartTorso` (as `../`), with `padAnterior` and `padPosterior` cut from `torsoSurface` by `system/topoSetDict` and `system/createPatchDict` (spheres of 50 mm radius on the chest and the back) |
 | Myocardium | bidomain, ten Tusscher (`TNNPcompactBatched`), sealed wall |
 | Conduction system | Purkinje cable network, resistive junctions |
-| Start | `../../mesh/heartTorsoReentry` (Git LFS), the state at 1.4 s: `Vm`, `phiE` and the other solved fields, the ionic state of the myocardium and of the network |
+| Start | `../../mesh/heartTorsoReentry` (Git LFS), the state at 1.4 s: `Vm`, `phiE` and the other solved fields, the heart conductivities, the ionic state of the myocardium and of the network |
 | Shock | `+I` from 1.41 to 1.415 s, then `-I/2` to 1.42 s, through `padAnterior` (default `I` = 10 A) |
 | End | 1.43 s, 10 ms after the pulse |
 
@@ -22,7 +22,9 @@ through a grounded posterior pad.
 ```
 
 `Allrun` builds the start time from the static fields of the mesh (fibres,
-conductivities, torso regions) and lays the re-entry state over them. In
+torso regions) and lays the re-entry state over them, with the heart
+conductivity tensors of the run that wrote it (those of
+[`../constant/heartConductivity`](../constant/heartConductivity)). In
 parallel it decomposes that time and moves the ionic state of the myocardium,
 one row per cell of the `myocardium` zone, to the processors with
 `redistributeRestartState -decompose`. The network's state is read from the

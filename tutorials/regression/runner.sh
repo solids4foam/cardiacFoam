@@ -290,6 +290,9 @@ copyCase()
           && -d "${ROOT_DIR}/idealizedHeart/mesh/heartTorso" ]]; then
         mkdir -p "${TEST_ROOT}/idealizedHeart/mesh/constant"
         cp -a "${ROOT_DIR}/idealizedHeart/mesh/heartTorso" "${TEST_ROOT}/idealizedHeart/mesh/heartTorso"
+        # the re-entry state that idealizedTorso/shockFromReentry restarts from
+        cp -a "${ROOT_DIR}/idealizedHeart/mesh/heartTorsoReentry" \
+              "${TEST_ROOT}/idealizedHeart/mesh/heartTorsoReentry"
         cp -a "${ROOT_DIR}/idealizedHeart/mesh/constant/purkinjeGraph" \
               "${ROOT_DIR}/idealizedHeart/mesh/constant/purkinjeGraphPig" \
               "${TEST_ROOT}/idealizedHeart/mesh/constant/"

@@ -33,7 +33,7 @@ bidomainSolverCoeffs
     // The heart-torso faces become boundary faces of the heart mesh
     exposedFacesPatch  torsoSurface;
     // ConductivityIntracellular and ConductivityExtracellular of the start
-    // time, written by ../setup/heartConductivity.py
+    // time, from the re-entry state (those of idealizedTorso/constant/heartConductivity)
     conductivitySource field;
     chi         [ 0 -1 0 0 0 0 0 ] 140000;
     cm          [ -1 -4 4 0 0 2 0 ] 0.01;
