@@ -1,0 +1,33 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2412                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      torsoProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Passive torso: blood, lungs, chest wall and the remaining torso, with the
+// cell conductivity field bodyAndOrgansConductivity. The pads padAnterior and
+// padPosterior are cut from torsoSurface by system/topoSetDict and
+// system/createPatchDict; local/torsoBoundary, written by Allrun, grounds
+// padPosterior and drives the pulse through padAnterior. The rest of
+// torsoSurface is insulated.
+cellZones          ( blood lungs chestWall torso );
+conductivityField  bodyAndOrgansConductivity;
+// Heart-torso faces: the jump-aware interface gradient in the cross term
+interfaceConductivityInterpolation conormalHarmonic;
+#include "<case>/local/torsoBoundary"
+// A point inside the torso
+phiERefPoint       (0.0174906176 0.174255908 0.197011104);
+phiEReferenceValue 0;
+
+// ************************************************************************* //

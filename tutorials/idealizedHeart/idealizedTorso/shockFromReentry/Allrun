@@ -65,7 +65,7 @@ fi
 # (Git LFS)
 geometry=../../mesh/heartTorso
 state=../../mesh/heartTorsoReentry
-for file in "$geometry"/constant/polyMesh/points "$geometry"/0/fiber \
+for file in "$geometry"/constant/polyMesh/points \
     ../../mesh/constant/purkinjeGraph "$state"/TNNPcompactBatchedState \
     "$state"/Vm.gz
 do
@@ -79,14 +79,12 @@ done
 
 rm -rf local
 mkdir local
-echo "sealedHeartBoundary true;" > local/wall
 cat > local/gradSchemes <<EOF
 grad(Vm)                sealedWallLeastSquares;
 grad(Vm.component(0))   sealedWallLeastSquares;
 grad(phiE)              sealedWallLeastSquares;
 grad(phiE.component(0)) sealedWallLeastSquares;
 EOF
-echo "bathPredictorCorrector yes;" > local/myocardium
 [ -z "$endTime" ] || echo "endTime $endTime;" > local/time
 
 # The pulse as a normal current density (A/m^2) on padAnterior: 10 A over the
@@ -113,17 +111,15 @@ EOF
 echo "Shock: ${current} A biphasic, padAnterior to padPosterior, from 1.41 s"
 
 cp -a "$geometry"/constant/polyMesh constant/polyMesh
-mkdir -p 0
-cp "$geometry"/0/* 0/
 cp ../../mesh/constant/purkinjeGraph constant/purkinjeGraph
 
-# The two pads, cut from torsoSurface (0/ fields gain their patches)
+# The two pads, cut from torsoSurface
 runApplication topoSet
 runApplication createPatch -overwrite
 
-# The start time: the static fields of 0/ and the re-entry state over them,
-# with the heart conductivity tensors of the run that wrote it
-mv 0 1.4
+# The start time: every field of the run that wrote the re-entry state, with
+# the pad patches, and its ionic states
+mkdir -p 1.4
 cp -r "$state"/. 1.4/
 
 if $parallelRun
