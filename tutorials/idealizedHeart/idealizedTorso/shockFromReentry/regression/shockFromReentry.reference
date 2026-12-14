@@ -1,0 +1,21 @@
+# Reference grammar: tutorials/regression/lib.sh.
+# probe <file> <time> <column> <expected> <tolerance>
+#
+# ./Allrun parallel   (10 A, 1.4 to 1.43 s, 4 ranks)
+#
+# PROVISIONAL: the values below are those of the original run of this case
+# (November 2026, an earlier build of the solver). Replace them with the first
+# run of this branch, and narrow the tolerances, before the case is merged.
+#
+# Mean potential of padAnterior (V), postProcessing/padAnteriorPhiE: at the
+# end of the positive phase and of the negative phase, where the current is
+# -1/2 of it.
+probe  postProcessing/padAnteriorPhiE/1.4/surfaceFieldValue.dat  1.415  2   1119.236044710   5
+probe  postProcessing/padAnteriorPhiE/1.4/surfaceFieldValue.dat  1.42   2   -559.619817339   3
+#
+# Highest and lowest Vm of the myocardium (V), postProcessing/VmMax and VmMin:
+# polarised by the shock during the positive phase, then back within the
+# action-potential range 10 ms after the pulse.
+probe  postProcessing/VmMax/1.4/volFieldValue.dat                1.415  2   0.432101829291    5e-3
+probe  postProcessing/VmMin/1.4/volFieldValue.dat                1.412  2   -0.201163445295   5e-3
+probe  postProcessing/VmMax/1.4/volFieldValue.dat                1.43   2   0.040270746070    2e-3

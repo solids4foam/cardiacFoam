@@ -1,0 +1,8 @@
+FoamFile { version 2.0; format ascii; class dictionary; object topoSetDict; }
+actions
+(
+    { name padAnterior;  type faceSet; action new; source patchToFace; patch torsoSurface; }
+    { name padAnterior;  type faceSet; action subset; source sphereToFace; origin (0.067436912552 -0.0283249419299 -0.0546816342478); radius 0.05; }
+    { name padPosterior; type faceSet; action new; source patchToFace; patch torsoSurface; }
+    { name padPosterior; type faceSet; action subset; source sphereToFace; origin (-0.0639391674733 0.0973967920452 0.149265633281); radius 0.05; }
+);

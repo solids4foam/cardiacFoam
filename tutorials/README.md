@@ -124,6 +124,7 @@ the source.
 | --- | --- | --- | --- |
 | [`idealizedHeart/electroHeart`](idealizedHeart/electroHeart/README.md) | Run whole-ventricle electrophysiology with a Purkinje network and pseudo-ECG, with `monodomainSolver`, `eikonalSolver` or the hybrid combination | lightweight or full | `full` (the three solver variants on the human tree) |
 | [`idealizedHeart/idealizedTorso`](idealizedHeart/idealizedTorso/README.md) | Run one beat of the bidomain ventricles inside an idealized torso, with the body-surface ECG from lead fields (`leadField`, one-way) or from a heart-and-torso `phiE` (`bath`, two-way) | full; `leadField` also needs PETSc | `full` (expected skip in lightweight mode; `leadField` with the bounded Laplacian; `bath` coupling: `bathBidomain/slab`) |
+| [`idealizedHeart/idealizedTorso/shockFromReentry`](idealizedHeart/idealizedTorso/shockFromReentry/README.md) | Apply a biphasic shock from an anterior to a grounded posterior pad during re-entry, restarting the bath bidomain from a re-entry state | lightweight or full | `full` (pad potential during the pulse, `Vm` polarisation and its return after the pulse) |
 
 ### Electromechanics
 

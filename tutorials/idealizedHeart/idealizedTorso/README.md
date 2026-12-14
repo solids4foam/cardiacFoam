@@ -251,6 +251,8 @@ idealizedTorso/
 │   └── prePacingProperties
 ├── setup/
 │   └── heartConductivity.py
+├── shockFromReentry/   a shock during re-entry, restarted from
+│                       ../mesh/heartTorsoReentry (its own README)
 └── system/
     ├── controlDict
     ├── decomposeParDict
@@ -258,3 +260,9 @@ idealizedTorso/
     ├── fvSolution
     └── myocardiumVmMin
 ```
+
+## Shock from re-entry
+
+[`shockFromReentry/`](shockFromReentry/README.md) restarts the `bath` coupling
+from a re-entry state at 1.4 s and applies a biphasic shock from an anterior
+pad to a grounded posterior pad.
