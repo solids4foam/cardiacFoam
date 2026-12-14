@@ -26,6 +26,7 @@ differ  monodomainShock                      monodomainShockElectroporation     
 # A zero-conductance edge must block the eikonal network
 differ  eikonalPurkinje                      eikonalPurkinjeCutBranch                         1/activationTime.purkinjeNetwork
 differ  eikonalECG                           eikonalECGRegionStates                           postProcessing/eikonalECG.dat
+differ  eikonalECGRegionStates               eikonalECGIonicModels                            postProcessing/eikonalECG.dat
 
 # Purkinje junction couplers must feed the network activation into the slab
 differ  monodomainExplicit                   monodomainPurkinjeReactionDiffusion              0.005/Vm

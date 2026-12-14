@@ -263,7 +263,6 @@ sequentialElectroMechanical::sequentialElectroMechanical
 void sequentialElectroMechanical::writeFields(const Time& runTime)
 {
     electroMechanicalModel::writeFields(runTime);
-    electro().writeRestartState();
     activeTensionModel_->writeRestartState(solid().mesh());
 }
 

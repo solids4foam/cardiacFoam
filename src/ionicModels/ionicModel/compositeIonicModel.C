@@ -18,6 +18,9 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "compositeIonicModel.H"
+#include "fvMesh.H"
+#include "volFields.H"
+#include "DynamicList.H"
 
 // * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
 
@@ -137,6 +140,126 @@ Foam::compositeIonicModel::compositeIonicModel
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
+
+Foam::wordList Foam::compositeIonicModel::blockNames
+(
+    const dictionary& blocksDict
+)
+{
+    DynamicList<word> names;
+    for (const entry& e : blocksDict)
+    {
+        if (e.isDict())
+        {
+            names.append(e.keyword());
+        }
+    }
+    wordList result(std::move(names));
+
+    if (result.empty())
+    {
+        FatalIOErrorInFunction(blocksDict)
+            << "ionicModels has no blocks." << exit(FatalIOError);
+    }
+
+    return result;
+}
+
+
+Foam::labelList Foam::compositeIonicModel::cellBlocks
+(
+    const fvMesh& mesh,
+    const dictionary& blocksDict,
+    const wordList& blockNames
+)
+{
+    labelList fullBlock(mesh.nCells(), -1);
+
+    auto claim = [&](const label celli, const label k)
+    {
+        if (fullBlock[celli] >= 0)
+        {
+            FatalErrorInFunction
+                << "ionicModels: cell " << celli << " belongs to blocks '"
+                << blockNames[fullBlock[celli]] << "' and '" << blockNames[k]
+                << "'." << exit(FatalError);
+        }
+        fullBlock[celli] = k;
+    };
+
+    forAll(blockNames, k)
+    {
+        const dictionary& blockDict = blocksDict.subDict(blockNames[k]);
+        const bool byZone = blockDict.found("cellZone");
+        const bool byField = blockDict.found("field");
+
+        if (byZone == byField)
+        {
+            FatalIOErrorInFunction(blockDict)
+                << "ionicModels block '" << blockNames[k] << "' needs either "
+                << "'cellZone' or 'field' with 'range'."
+                << exit(FatalIOError);
+        }
+
+        if (byZone)
+        {
+            const word zoneName(blockDict.get<word>("cellZone"));
+            const label zoneId = mesh.cellZones().findZoneID(zoneName);
+
+            if (zoneId < 0)
+            {
+                FatalErrorInFunction
+                    << "ionicModels block '" << blockNames[k]
+                    << "' specifies cellZone '" << zoneName
+                    << "' but it does not exist on mesh '" << mesh.name()
+                    << "'." << exit(FatalError);
+            }
+
+            for (const label celli : mesh.cellZones()[zoneId])
+            {
+                claim(celli, k);
+            }
+        }
+        else
+        {
+            const scalarList range(blockDict.lookup("range"));
+
+            if (range.size() != 2 || range[0] > range[1])
+            {
+                FatalIOErrorInFunction(blockDict)
+                    << "ionicModels block '" << blockNames[k] << "': range "
+                    << "must be two values (min max) with min <= max, got "
+                    << range << exit(FatalIOError);
+            }
+
+            const word fieldName(blockDict.get<word>("field"));
+
+            const volScalarField field
+            (
+                IOobject
+                (
+                    fieldName,
+                    mesh.time().findInstance(mesh.dbDir(), fieldName),
+                    mesh,
+                    IOobject::MUST_READ,
+                    IOobject::NO_WRITE
+                ),
+                mesh
+            );
+
+            forAll(field, celli)
+            {
+                if (field[celli] >= range[0] && field[celli] <= range[1])
+                {
+                    claim(celli, k);
+                }
+            }
+        }
+    }
+
+    return fullBlock;
+}
+
 
 void Foam::compositeIonicModel::solveODE
 (

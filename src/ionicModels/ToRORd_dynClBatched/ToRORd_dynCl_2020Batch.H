@@ -26,6 +26,7 @@ Author
 #include "ToRORd_dynCl_2020.H"
 #include "ToRORd_dynCl_2020Names.H"
 #include "StimulusProtocolPOD.H"
+#include "safeSigmoid.H"
 #include <cmath>
 
 namespace Foam
@@ -376,8 +377,8 @@ CARDIAC_HOST_DEVICE inline void ToRORd_dynClComputeVariablesBatch
         const double a_IClCa = a_IClCa_junc + a_IClCa_sl;
 
         /* IK1 */
-        const double a_aK1 = 4.094 / (1.0 + std::exp(0.1217 * (s_V - a_EK - 49.934)));
-        const double a_bK1 = (15.72 * std::exp(0.0674 * (s_V - a_EK - 3.257)) + std::exp(0.0618 * (s_V - a_EK - 594.31))) / (1.0 + std::exp(-0.1629 * (s_V - a_EK + 14.207)));
+        const double a_aK1 = divOnePlusExp(4.094, 0.1217 * (s_V - a_EK - 49.934));
+        const double a_bK1 = divOnePlusExp((15.72 * std::exp(0.0674 * (s_V - a_EK - 3.257)) + std::exp(0.0618 * (s_V - a_EK - 594.31))), -0.1629 * (s_V - a_EK + 14.207));
         const double a_K1ss = a_aK1 / (a_aK1 + a_bK1);
         const double a_IK1_IK1 = c_GK1 * std::sqrt(c_ko / 5.0) * a_K1ss * (s_V - a_EK);
 
@@ -389,7 +390,7 @@ CARDIAC_HOST_DEVICE inline void ToRORd_dynClComputeVariablesBatch
         const double a_KsCa = 1.0 + 0.6 / (1.0 + std::pow(3.8e-05 / s_Cai, 1.4));
         const double a_txs1 = 817.3 + 1.0 / (0.0002326 * std::exp((s_V + 48.28) / 17.8) + 0.001292 * std::exp(-(s_V + 210.0) / 230.0));
         const double a_txs2 = 1.0 / (0.01 * std::exp((s_V - 50.0) / 20.0) + 0.0193 * std::exp(-(s_V + 66.54) / 31.0));
-        const double a_xs1ss = 1.0 / (1.0 + std::exp(-(s_V + 11.6) / 8.932));
+        const double a_xs1ss = divOnePlusExp(1.0, -(s_V + 11.6) / 8.932);
         const double a_xs2ss = a_xs1ss;
         const double r_IKs_xs1 = (a_xs1ss - s_IKs_xs1) / a_txs1;
         const double a_IKs_IKs = c_GKs * a_KsCa * s_IKs_xs1 * s_IKs_xs2 * (s_V - a_EKs);
@@ -399,11 +400,11 @@ CARDIAC_HOST_DEVICE inline void ToRORd_dynClComputeVariablesBatch
         const double a_ah = ((s_V >= -40.0) ? 0.0 : 0.057 * std::exp(-(s_V + 80.0) / 6.8));
         const double a_aj = ((s_V >= -40.0) ? 0.0 : (-25428.0 * std::exp(0.2444 * s_V) - 6.948e-06 * std::exp(-0.04391 * s_V)) * (s_V + 37.78) / (1.0 + std::exp(0.311 * (s_V + 79.23))));
         const double a_bh = ((s_V >= -40.0) ? 0.77 / (0.13 * (1.0 + std::exp(-(s_V + 10.66) / 11.1))) : 2.7 * std::exp(0.079 * s_V) + 310000.0 * std::exp(0.3485 * s_V));
-        const double a_bj = ((s_V >= -40.0) ? 0.6 * std::exp(0.057 * s_V) / (1.0 + std::exp(-0.1 * (s_V + 32.0))) : 0.02424 * std::exp(-0.01052 * s_V) / (1.0 + std::exp(-0.1378 * (s_V + 40.14))));
+        const double a_bj = ((s_V >= -40.0) ? 0.6 * std::exp(0.057 * s_V) / (1.0 + std::exp(-0.1 * (s_V + 32.0))) : divOnePlusExp(0.02424 * std::exp(-0.01052 * s_V), -0.1378 * (s_V + 40.14)));
         const double a_fINap = 1.0 / (1.0 + c_KmCaMK / a_CaMKa);
-        const double a_hss = 1.0 / std::pow(1.0 + std::exp((s_V + 71.55) / 7.43), 2.0);
-        const double a_hssp = 1.0 / std::pow(1.0 + std::exp((s_V + 77.55) / 7.43), 2.0);
-        const double a_mss = 1.0 / std::pow(1.0 + std::exp(-(s_V + 56.86) / 9.03), 2.0);
+        const double a_hss = invSqOnePlusExp((s_V + 71.55) / 7.43);
+        const double a_hssp = invSqOnePlusExp((s_V + 77.55) / 7.43);
+        const double a_mss = invSqOnePlusExp(-(s_V + 56.86) / 9.03);
         const double a_tm = 0.1292 * std::exp(-std::pow((s_V + 45.79) / 15.54, 2.0)) + 0.06487 * std::exp(-std::pow((s_V - 4.823) / 51.12, 2.0));
         const double a_INa_INa = c_GNa * (s_V - a_ENa) * std::pow(s_INa_m, 3.0) * ((1.0 - a_fINap) * s_INa_h * s_INa_j + a_fINap * s_INa_hp * s_INa_jp);
         const double a_jss = a_hss;
@@ -418,9 +419,9 @@ CARDIAC_HOST_DEVICE inline void ToRORd_dynClComputeVariablesBatch
 
         /* INaL */
         const double a_fINaLp = 1.0 / (1.0 + c_KmCaMK / a_CaMKa);
-        const double a_hLss = 1.0 / (1.0 + std::exp((s_V + 87.61) / 7.488));
-        const double a_hLssp = 1.0 / (1.0 + std::exp((s_V + 93.81) / 7.488));
-        const double a_mLss = 1.0 / (1.0 + std::exp(-(s_V + 42.85) / 5.264));
+        const double a_hLss = divOnePlusExp(1.0, (s_V + 87.61) / 7.488);
+        const double a_hLssp = divOnePlusExp(1.0, (s_V + 93.81) / 7.488);
+        const double a_mLss = divOnePlusExp(1.0, -(s_V + 42.85) / 5.264);
         const double a_tmL = 0.1292 * std::exp(-std::pow((s_V + 45.79) / 15.54, 2.0)) + 0.06487 * std::exp(-std::pow((s_V - 4.823) / 51.12, 2.0));
         const double r_INaL_hL = (a_hLss - s_INaL_hL) / c_thL;
         const double r_INaL_mL = (a_mLss - s_INaL_mL) / a_tmL;
@@ -435,14 +436,13 @@ CARDIAC_HOST_DEVICE inline void ToRORd_dynClComputeVariablesBatch
         const double a_AiF = 1.0 / (1.0 + std::exp((s_V + c_EKshift - 213.6) / 151.2));
         const double a_ass = 1.0 / (1.0 + std::exp(-(s_V + c_EKshift - 14.34) / 14.82));
         const double a_assp = 1.0 / (1.0 + std::exp(-(s_V + c_EKshift - 24.34) / 14.82));
-        const double a_delta_epi = 1.0 - c_deltaEpiAmp
-            / (1.0 + std::exp((s_V + c_EKshift + c_deltaEpiShift) / c_deltaEpiScale));
-        const double a_dti_develop = 1.354 + 0.0001 / (std::exp((s_V + c_EKshift - 167.4) / 15.89) + std::exp(-(s_V + c_EKshift - 12.23) / 0.2154));
+        const double a_delta_epi = 1.0 - divOnePlusExp(c_deltaEpiAmp, (s_V + c_EKshift + c_deltaEpiShift) / c_deltaEpiScale);
+        const double a_dti_develop = 1.354 + divExpSum(0.0001, 1.0, (s_V + c_EKshift - 167.4) / 15.89, 1.0, -(s_V + c_EKshift - 12.23) / 0.2154);
         const double a_dti_recover = 1.0 - 0.5 / (1.0 + std::exp((s_V + c_EKshift + 70.0) / 20.0));
-        const double a_iss = 1.0 / (1.0 + std::exp((s_V + c_EKshift + 43.94) / 5.711));
+        const double a_iss = divOnePlusExp(1.0, (s_V + c_EKshift + 43.94) / 5.711);
         const double a_ta = 1.0515 / (1.0 / (1.2089 * (1.0 + std::exp(-(s_V + c_EKshift - 18.4099) / 29.3814))) + 3.5 / (1.0 + std::exp((s_V + c_EKshift + 100.0) / 29.3814)));
         const double a_tiF_b = 4.562 + 1.0 / (0.3933 * std::exp(-(s_V + c_EKshift + 100.0) / 100.0) + 0.08004 * std::exp((s_V + c_EKshift + 50.0) / 16.59));
-        const double a_tiS_b = 23.62 + 1.0 / (0.001416 * std::exp(-(s_V + c_EKshift + 96.52) / 59.05) + 1.78e-08 * std::exp((s_V + c_EKshift + 114.1) / 8.079));
+        const double a_tiS_b = 23.62 + divExpSum(1.0, 0.001416, -(s_V + c_EKshift + 96.52) / 59.05, 1.78e-08, (s_V + c_EKshift + 114.1) / 8.079);
         const double a_AiS = 1.0 - a_AiF;
         const double a_tiF = a_tiF_b * a_delta_epi;
         const double a_tiS = a_tiS_b * a_delta_epi;
@@ -459,23 +459,23 @@ CARDIAC_HOST_DEVICE inline void ToRORd_dynClComputeVariablesBatch
         const double r_Ito_iSp = (a_iss - s_Ito_iSp) / a_tiSp;
 
         /* ICaL */
-        const double a_Afcaf = 0.3 + 0.6 / (1.0 + std::exp((s_V - 10.0) / 10.0));
+        const double a_Afcaf = 0.3 + divOnePlusExp(0.6, (s_V - 10.0) / 10.0);
         const double a_Ii = 0.5 * (s_Nai + s_Ki + s_Cli + 4.0 * s_Cai) / 1000.0;
         const double a_Iss = 0.5 * (s_Nass + s_Kss + s_Clss + 4.0 * s_Cass) / 1000.0;
         const double a_dss = ((s_V >= 31.4978) ? 1.0 : 1.0763 * std::exp(-1.007 * std::exp(-0.0829 * s_V)));
         const double a_fICaLp = 1.0 / (1.0 + c_KmCaMK / a_CaMKa);
-        const double a_fss = 1.0 / (1.0 + std::exp((s_V + 19.58) / 3.696));
-        const double a_jcass = 1.0 / (1.0 + std::exp((s_V + 18.08) / 2.7916));
+        const double a_fss = divOnePlusExp(1.0, (s_V + 19.58) / 3.696);
+        const double a_jcass = divOnePlusExp(1.0, (s_V + 18.08) / 2.7916);
         const double a_km2n = s_ICaL_jca * 1.0;
-        const double a_tfcaf = 7.0 + 1.0 / (0.04 * std::exp(-(s_V - 4.0) / 7.0) + 0.04 * std::exp((s_V - 4.0) / 7.0));
-        const double a_tfcas = 100.0 + 1.0 / (0.00012 * std::exp(-s_V / 3.0) + 0.00012 * std::exp(s_V / 7.0));
-        const double a_tff = 7.0 + 1.0 / (0.0045 * std::exp(-(s_V + 20.0) / 10.0) + 0.0045 * std::exp((s_V + 20.0) / 10.0));
-        const double a_tfs = 1000.0 + 1.0 / (3.5e-05 * std::exp(-(s_V + 5.0) / 4.0) + 3.5e-05 * std::exp((s_V + 5.0) / 6.0));
+        const double a_tfcaf = 7.0 + divExpSum(1.0, 0.04, -(s_V - 4.0) / 7.0, 0.04, (s_V - 4.0) / 7.0);
+        const double a_tfcas = 100.0 + divExpSum(1.0, 0.00012, -s_V / 3.0, 0.00012, s_V / 7.0);
+        const double a_tff = 7.0 + divExpSum(1.0, 0.0045, -(s_V + 20.0) / 10.0, 0.0045, (s_V + 20.0) / 10.0);
+        const double a_tfs = 1000.0 + divExpSum(1.0, 3.5e-05, -(s_V + 5.0) / 4.0, 3.5e-05, (s_V + 5.0) / 6.0);
         const double a_Afcas = 1.0 - a_Afcaf;
         const double a_anca_i = 1.0 / (c_k2n / a_km2n + std::pow(1.0 + c_Kmn / s_Cai, 4.0));
         const double a_anca_ss = 1.0 / (c_k2n / a_km2n + std::pow(1.0 + c_Kmn / s_Cass, 4.0));
         const double a_fcass = a_fss;
-        const double a_td = c_offset + 0.6 + 1.0 / (std::exp(-0.05 * (s_V + c_vShift + 6.0)) + std::exp(0.09 * (s_V + c_vShift + 14.0)));
+        const double a_td = c_offset + 0.6 + divExpSum(1.0, 1.0, -0.05 * (s_V + c_vShift + 6.0), 1.0, 0.09 * (s_V + c_vShift + 14.0));
         const double a_tfcafp = 2.5 * a_tfcaf;
         const double a_tffp = 2.5 * a_tff;
         const double r_ICaL_ff = (a_fss - s_ICaL_ff) / a_tff;
