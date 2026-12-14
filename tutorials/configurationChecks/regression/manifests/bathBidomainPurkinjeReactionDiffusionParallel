@@ -30,7 +30,12 @@
 0.005/sigmaTotal
 0.005/uniform/functionObjects/functionObjectProperties
 0.005/uniform/time
+constant/conductionSystemProperties.withDefaultValues
+constant/ecgProperties.withDefaultValues
 constant/electroProperties.withDefaultValues
+constant/ionicProperties.withDefaultValues
+constant/myocardiumProperties.withDefaultValues
+constant/torsoProperties.withDefaultValues
 postProcessing/purkinjeNetwork.dat
 postProcessing/purkinjeNetworkVTK/purkinjeNetwork.vtk.series
 postProcessing/purkinjeNetworkVTK/purkinjeNetwork_000050.vtk

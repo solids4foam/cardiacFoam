@@ -22,7 +22,6 @@ License
 #include "ecgDomain.H"
 #include "electroDomainCoupler.H"
 #include "extracellularPotentialDomain.H"
-#include "torsoCoupling.H"
 #include "heartPhiETrace.H"
 #include "electrophysicsAdvanceScheme.H"
 #include "error.H"
@@ -35,95 +34,26 @@ namespace Foam
 namespace electrophysicsSystemBuilder
 {
 
-namespace
-{
-bool appendSubDictionaries
-(
-    const dictionary& parent,
-    const word& entryName,
-    DynamicList<word>& names,
-    DynamicList<const dictionary*>& dicts
-)
-{
-    if (!parent.found(entryName))
-    {
-        return false;
-    }
-
-    const dictionary& container = parent.subDict(entryName);
-    const label initialSize = names.size();
-
-    forAllConstIter(dictionary, container, iter)
-    {
-        const entry& e = iter();
-
-        if (!e.isDict())
-        {
-            continue;
-        }
-
-        names.append(e.keyword());
-        dicts.append(&e.dict());
-    }
-
-    return names.size() > initialSize;
-}
-
-
-void collectConductionDomainDicts
-(
-    const dictionary& electroProperties,
-    DynamicList<word>& names,
-    DynamicList<const dictionary*>& dicts
-)
-{
-    appendSubDictionaries
-    (
-        electroProperties,
-        "conductionNetworkDomains",
-        names,
-        dicts
-    );
-}
-
-
-void collectConductionCouplingDicts
-(
-    const dictionary& electroProperties,
-    DynamicList<const dictionary*>& dicts
-)
-{
-    DynamicList<word> ignoredNames;
-    appendSubDictionaries
-    (
-        electroProperties,
-        "domainCouplings",
-        ignoredNames,
-        dicts
-    );
-}
-
-
-} // End anonymous namespace
-
-
 void configureMyocardiumDomain
 (
-    electrophysicsSystem&    system,
-    const fvMesh&            mesh,
-    const word&              solverType,
-    const dictionary&        electroProperties,
-    scalar                   initialDeltaT,
-    const torsoCoupling::type coupling
+    electrophysicsSystem&       system,
+    const fvMesh&               mesh,
+    const electroDictionaries&  dictionaries,
+    scalar                      initialDeltaT
 )
 {
+    const torsoCoupling::type coupling = dictionaries.torsoCoupling();
+    const dictionary* conductionSystemPtr = dictionaries.conductionSystemPtr();
+
     system.setMyocardium
     (
         myocardiumDomainInterface::New
         (
             mesh,
-            solverType,
-            electroProperties,
+            dictionaries.myocardiumModel(),
+            dictionaries.myocardium(),
+            dictionaries.ionicPtr() ? &dictionaries.cellModel() : nullptr,
+            conductionSystemPtr ? *conductionSystemPtr : dictionary::null,
             initialDeltaT,
             coupling == torsoCoupling::type::bath
         ).ptr()
@@ -133,7 +63,7 @@ void configureMyocardiumDomain
     // bathHeartPhiETrace is required with a torso and rejected without one
     if (system.myocardium().hasExtracellularPotential())
     {
-        (void)heartPhiETrace::read(electroProperties);
+        (void)heartPhiETrace::read(dictionaries.myocardium(), coupling);
     }
 }
 
@@ -141,27 +71,26 @@ void configureMyocardiumDomain
 void configureAdvanceScheme
 (
     electrophysicsSystem& system,
-    const dictionary&     electroProperties
+    const dictionary&     myocardium
 )
 {
     system.setAdvanceScheme
     (
-        electrophysicsAdvanceScheme::New(electroProperties).ptr()
+        electrophysicsAdvanceScheme::New(myocardium).ptr()
     );
 }
 
 
 void configureBathPotentialDomain
 (
-    electrophysicsSystem& system,
-    const fvMesh&         mesh,
-    const dictionary&     electroProperties,
-    const torsoCoupling::type coupling
+    electrophysicsSystem&       system,
+    const fvMesh&               mesh,
+    const electroDictionaries&  dictionaries
 )
 {
     system.clearPotentialDomain();
 
-    if (coupling != torsoCoupling::type::bath)
+    if (dictionaries.torsoCoupling() != torsoCoupling::type::bath)
     {
         return;
     }
@@ -176,11 +105,11 @@ void configureBathPotentialDomain
 
     if (!system.myocardium().hasExtracellularPotential())
     {
-        FatalIOErrorInFunction(electroProperties)
+        FatalIOErrorInFunction(dictionaries.root())
             << "torsoCoupling bath solves phiE of the heart and the torso "
-            << "together, which needs myocardiumSolver bidomainSolver; this "
+            << "together, which needs myocardiumModel bidomain; this "
             << "myocardium has no extracellular potential. Use torsoCoupling "
-            << "leadField for a one-way torso ECG of a monodomainSolver heart."
+            << "leadField for a one-way torso ECG of a monodomain heart."
             << exit(FatalIOError);
     }
 
@@ -190,7 +119,8 @@ void configureBathPotentialDomain
         (
             mesh,
             system.myocardium(),
-            electroProperties
+            dictionaries.myocardium(),
+            dictionaries.torso()
         )
     );
 }
@@ -198,131 +128,100 @@ void configureBathPotentialDomain
 
 void configureConductionDomains
 (
-    electrophysicsSystem& system,
-    const fvMesh&         mesh,
-    const dictionary&     electroProperties,
-    scalar                initialDeltaT
+    electrophysicsSystem&       system,
+    const fvMesh&               mesh,
+    const electroDictionaries&  dictionaries,
+    scalar                      initialDeltaT
 )
 {
     system.clearConductionDomains();
     system.clearConductionCouplings();
 
-    DynamicList<word> conductionDomainNames;
-    DynamicList<const dictionary*> conductionDomainDicts;
-    collectConductionDomainDicts
-    (
-        electroProperties,
-        conductionDomainNames,
-        conductionDomainDicts
-    );
+    const dictionary* networksPtr = dictionaries.conductionSystemPtr();
 
-    if (conductionDomainNames.empty())
+    if (!networksPtr)
     {
         return;
     }
 
+    const dictionary& networks = *networksPtr;
+    const fileName file
+    (
+        dictionaries.relativePath(electroDictionaries::conductionSystemFile)
+    );
+
+    DynamicList<word> networkNames;
+    DynamicList<const dictionary*> networkDicts;
+
+    for (const entry& e : networks)
+    {
+        if (e.isDict() && !e.keyword().starts_with('_'))
+        {
+            networkNames.append(e.keyword());
+            networkDicts.append(&e.dict());
+        }
+    }
+
+    if (networkNames.empty())
+    {
+        FatalIOErrorInFunction(networks)
+            << file << " holds no conduction network, but electroProperties "
+            << "sets conductionSystem yes."
+            << exit(FatalIOError);
+    }
+
     // One network: its root stimulus is the start of activation, and its
     // outputs (purkinjeNetwork.dat, ...) have fixed names
-    if (conductionDomainNames.size() > 1)
+    if (networkNames.size() > 1)
     {
-        FatalIOErrorInFunction
-        (
-            electroProperties.subDict("conductionNetworkDomains")
-        )
-            << "conductionNetworkDomains holds "
-            << conductionDomainNames.size() << " domains "
-            << conductionDomainNames
+        FatalIOErrorInFunction(networks)
+            << file << " holds " << networkNames.size()
+            << " conduction networks " << networkNames
             << ", but only one conduction network domain is supported."
             << exit(FatalIOError);
     }
 
-    HashTable<conductionSystemDomain*> conductionDomainsByName
-    (
-        conductionDomainNames.size()
-    );
-
-    forAll(conductionDomainNames, i)
+    forAll(networkNames, i)
     {
-        const word& domainName = conductionDomainNames[i];
+        const word& networkName = networkNames[i];
+        const dictionary& networkDict = *networkDicts[i];
 
-        if (conductionDomainsByName.found(domainName))
-        {
-            FatalErrorInFunction
-                << "Duplicate conduction domain name '" << domainName
-                << "' while configuring pre-myocardium domains."
-                << exit(FatalError);
-        }
-
-        autoPtr<conductionSystemDomain> conductionDomain
+        // The domain of conductionSystemDomain, solved by conductionSystemSolver
+        autoPtr<conductionSystemDomain> networkPtr
         (
             conductionSystemDomain::New
             (
                 mesh,
-                domainName,
-                *conductionDomainDicts[i],
+                networkName,
+                networkDict,
                 initialDeltaT
             )
         );
 
-        conductionSystemDomain* domainPtr = conductionDomain.ptr();
-        conductionDomainsByName.insert(domainName, domainPtr);
-        system.appendConductionDomain(domainPtr);
-    }
+        conductionSystemDomain& network = networkPtr.ref();
+        system.appendConductionDomain(networkPtr.ptr());
 
-    DynamicList<const dictionary*> couplingDicts;
-    collectConductionCouplingDicts
-    (
-        electroProperties,
-        couplingDicts
-    );
+        // A network that no coupling links to the myocardium would be
+        // advanced without ever activating it
+        const dictionary* couplingPtr = networkDict.findDict("coupling");
 
-    // A network that no coupling links to the myocardium would be advanced
-    // without ever activating it
-    if (couplingDicts.empty())
-    {
-        FatalIOErrorInFunction(electroProperties)
-            << "conductionNetworkDomains holds " << conductionDomainNames
-            << ", but domainCouplings holds no coupling that links it to "
-            << "the myocardium." << exit(FatalIOError);
-    }
-
-    forAll(couplingDicts, i)
-    {
-        const dictionary& couplingDict = *couplingDicts[i];
-
-        if (!couplingDict.found("conductionNetworkDomain"))
+        if (!couplingPtr)
         {
-            FatalErrorInFunction
-                << "Conduction coupling entry #" << (i + 1)
-                << " must specify conductionNetworkDomain explicitly."
-                << exit(FatalError);
+            FatalIOErrorInFunction(networkDict)
+                << "Conduction network '" << networkName << "' of " << file
+                << " has no coupling sub-dictionary that links it to the "
+                << "myocardium."
+                << exit(FatalIOError);
         }
 
-        const word linkedConductionDomain
-        (
-            couplingDict.lookup("conductionNetworkDomain")
-        );
-
-        if (!conductionDomainsByName.found(linkedConductionDomain))
-        {
-            FatalErrorInFunction
-                << "Conduction coupling entry #" << (i + 1)
-                << " references conductionNetworkDomain='"
-                << linkedConductionDomain
-                << "', but no matching pre-myocardium domain is configured."
-                << exit(FatalError);
-        }
-
-        conductionSystemDomain& conductionDomain =
-            *conductionDomainsByName[linkedConductionDomain];
-
+        // The coupler of its electroDomainCoupler
         system.appendConductionCoupling
         (
             electroDomainCoupler::New
             (
                 system.myocardium(),
-                conductionDomain,
-                couplingDict
+                network,
+                *couplingPtr
             ).ptr()
         );
     }
@@ -334,7 +233,7 @@ void configureECGDomains
     electrophysicsSystem&       system,
     const myocardiumDomainInterface& myocardium,
     const electroStateProvider* potentialStateProviderPtr,
-    const dictionary&           electroProperties
+    const electroDictionaries&  dictionaries
 )
 {
     system.endECGDomains();
@@ -344,19 +243,18 @@ void configureECGDomains
     DynamicList<const dictionary*> ecgDomainDicts;
     const dictionary* sharedElectrodePositionsPtr = nullptr;
 
-    if (electroProperties.found("ecgDomains"))
+    if (const dictionary* ecgPtr = dictionaries.ecgPtr())
     {
-        const dictionary& ecgDomainsDict =
-            electroProperties.subDict("ecgDomains");
+        sharedElectrodePositionsPtr = ecgPtr->findDict("electrodePositions");
 
-        sharedElectrodePositionsPtr =
-            ecgDomainsDict.findDict("electrodePositions");
-
-        forAllConstIter(dictionary, ecgDomainsDict, iter)
+        for (const entry& e : *ecgPtr)
         {
-            const entry& e = iter();
-
-            if (!e.isDict() || e.keyword() == "electrodePositions")
+            if
+            (
+                !e.isDict()
+             || e.keyword() == "electrodePositions"
+             || e.keyword().starts_with('_')
+            )
             {
                 continue;
             }
@@ -378,7 +276,7 @@ void configureECGDomains
         const dictionary& domainDict = *ecgDomainDicts[i];
 
         // The solver says what it reads and which myocardium it needs
-        autoPtr<ecgSolver> solverPtr(ecgSolver::New(domainDict));
+        autoPtr<ecgSolver> solverPtr(ecgSolver::New(domainDict, dictionaries));
         const word ecgSolverType(solverPtr->type());
 
         if (ecgDomainsByName.found(domainName))

@@ -159,7 +159,6 @@ rPvj                $rPvj;
 pvjKernel           $kernel;
 pvjRadius           $radius;
 EOF
-echo "reference continuum;" > local/couplingVerification
 
 # Graph on the line (x, graphY, 0): root at x = 0, one branch to each terminal
 # (-0.5 graphY 0) and (0.5 graphY 0), n edges per branch. graphY 0: across the

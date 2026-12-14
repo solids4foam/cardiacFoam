@@ -27,20 +27,20 @@ namespace Foam
 label myocardiumExposedFacesPatch
 (
     const fvMesh& supportMesh,
-    const dictionary& electroProperties
+    const dictionary& myocardiumDict
 )
 {
     const polyBoundaryMesh& patches = supportMesh.boundaryMesh();
     label patchI = -1;
 
-    if (electroProperties.found("exposedFacesPatch"))
+    if (myocardiumDict.found("exposedFacesPatch"))
     {
-        const word patchName(electroProperties.get<word>("exposedFacesPatch"));
+        const word patchName(myocardiumDict.get<word>("exposedFacesPatch"));
         patchI = patches.findPatchID(patchName);
 
         if (patchI < 0)
         {
-            FatalIOErrorInFunction(electroProperties)
+            FatalIOErrorInFunction(myocardiumDict)
                 << "exposedFacesPatch '" << patchName << "' is not a patch of "
                 << "mesh '" << supportMesh.name() << "'."
                 << exit(FatalIOError);
@@ -60,7 +60,7 @@ label myocardiumExposedFacesPatch
 
         if (patchI < 0)
         {
-            FatalIOErrorInFunction(electroProperties)
+            FatalIOErrorInFunction(myocardiumDict)
                 << "Mesh '" << supportMesh.name() << "' has no patch that is "
                 << "neither empty nor coupled to receive the faces exposed by "
                 << "the myocardium cellZone. Name one with exposedFacesPatch."
@@ -71,7 +71,7 @@ label myocardiumExposedFacesPatch
     const polyPatch& pp = patches[patchI];
     if (isA<emptyPolyPatch>(pp) || pp.coupled())
     {
-        FatalIOErrorInFunction(electroProperties)
+        FatalIOErrorInFunction(myocardiumDict)
             << "exposedFacesPatch '" << pp.name() << "' is " << pp.type()
             << "; the exposed myocardium faces need a patch that is neither "
             << "empty nor coupled."
@@ -88,15 +88,15 @@ label myocardiumExposedFacesPatch
 autoPtr<fvMeshSubset> createMyocardiumMeshSubset
 (
     const fvMesh& supportMesh,
-    const dictionary& electroProperties
+    const dictionary& myocardiumDict
 )
 {
-    if (!electroProperties.found("cellZone"))
+    if (!myocardiumDict.found("cellZone"))
     {
         return autoPtr<fvMeshSubset>(nullptr);
     }
 
-    const word cellZoneName(electroProperties.lookup("cellZone"));
+    const word cellZoneName(myocardiumDict.lookup("cellZone"));
     const label zoneId = supportMesh.cellZones().findZoneID(cellZoneName);
 
     if (zoneId < 0)
@@ -111,7 +111,7 @@ autoPtr<fvMeshSubset> createMyocardiumMeshSubset
     subsetPtr->setCellSubset
     (
         supportMesh.cellZones()[zoneId],
-        myocardiumExposedFacesPatch(supportMesh, electroProperties)
+        myocardiumExposedFacesPatch(supportMesh, myocardiumDict)
     );
 #if OPENFOAM < 2406
     // OpenFOAM before 2406 copies the base fvSchemes and fvSolution onto the

@@ -1,0 +1,47 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  2412                                  |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+FoamFile
+{
+    version         2;
+    format          ascii;
+    class           dictionary;
+    location        "constant";
+    object          myocardiumProperties;
+}
+
+myocardiumModel     bidomain;
+
+sealedHeartBoundary false;
+// Allrun -wallGradient sealed
+#includeIfPresent "<case>/local/wall"
+conductivitySource uniform;
+conductivityIntracellular [ -1 -3 3 0 0 2 0 ] ( 0.111453302 0 0 0.121585420 0 0.030396355 );
+conductivityExtracellular [ -1 -3 3 0 0 2 0 ] ( 0.046165469 0 0 0.050362330 0 0.012590582 );
+chi             [ 0 -1 0 0 0 0 0 ] 3;
+cm              [ -1 -4 4 0 0 2 0 ] 2;
+verificationModel
+{
+    type            manufacturedFDABidomainVerifier;
+}
+solutionAlgorithm implicit;
+phiERefPoint    ( 0.125 0.05 0.05 );
+phiEReferenceValue 0;
+externalStimulus
+{
+    stimulusLocationMin ( 0 0 0.0055 );
+    stimulusLocationMax ( 0.0015 0.0015 0.007 );
+    stimulusDuration [ 0 0 1 0 0 0 0 ] 0;
+    stimulusIntensity [ 0 -3 0 0 0 1 0 ] 0;
+    stimulusStartTime 0;
+}
+timeCouplingScheme godunov;
+// Allrun -coupling
+#includeIfPresent "<case>/local/timeCoupling"
+
+// ************************************************************************* //

@@ -28,5 +28,5 @@ defaultSigma 0.2;
 The utility fails if a configured cellZone name is not present in the mesh. It
 also fails if cells remain uncovered and no `defaultSigma` is supplied.
 
-The torso block of `constant/electroProperties` names the field it reads:
-`torso { conductivityField bodyAndOrgansConductivity; ... }`.
+`constant/torsoProperties` names the field the torso reads:
+`conductivityField bodyAndOrgansConductivity;`.

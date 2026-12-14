@@ -21,13 +21,13 @@ Application
 Description
     Write the fields a manufactured solution prescribes (conductivities and
     the cell decomposition) for the verification model selected in
-    constant/electroProperties: the myocardium's, or, when the myocardium
-    has none, the one of the only ECG domain with a verification model.
+    constant/myocardiumProperties, or, when the myocardium has none, the one
+    of the only entry of constant/ecgProperties with a verification model.
     Serial only.
 \*---------------------------------------------------------------------------*/
 
 #include "fvCFD.H"
-#include "IOdictionary.H"
+#include "electroDictionaries.H"
 #include "electroVerificationModel.H"
 #include "eikonalVerificationModel.H"
 #include "ecgVerificationModel.H"
@@ -70,31 +70,19 @@ int main(int argc, char *argv[])
     #include "createTime.H"
     #include "createMesh.H"
 
-    IOdictionary electroProperties
-    (
-        IOobject
-        (
-            "electroProperties",
-            runTime.constant(),
-            mesh,
-            IOobject::MUST_READ,
-            IOobject::NO_WRITE
-        )
-    );
+    const electroDictionaries dictionaries(runTime);
 
-    const word solverName(electroProperties.get<word>("myocardiumSolver"));
-    const dictionary& coeffs =
-        electroProperties.subDict(solverName + "Coeffs");
+    const dictionary& coeffs = dictionaries.myocardium();
 
     const word modelType(electroVerificationModel::selectedType(coeffs));
 
     // The ECG domains with a verification model
     wordList verifiedEcgDomains;
-    if (const dictionary* ecgPtr = electroProperties.findDict("ecgDomains"))
+    if (const dictionary* ecgPtr = dictionaries.ecgPtr())
     {
         for (const entry& domain : *ecgPtr)
         {
-            if (!domain.isDict())
+            if (!domain.isDict() || domain.keyword() == "electrodePositions")
             {
                 continue;
             }
@@ -119,7 +107,7 @@ int main(int argc, char *argv[])
         // verification model writes the fields
         if (verifiedEcgDomains.size() > 1)
         {
-            FatalIOErrorInFunction(electroProperties)
+            FatalIOErrorInFunction(dictionaries.ecg())
                 << "The ECG domains " << verifiedEcgDomains << " each have "
                 << "a verification model and the myocardium has none: the "
                 << "fields of one would overwrite those of the others."
@@ -134,7 +122,7 @@ int main(int argc, char *argv[])
         (
             provider,
             domainName,
-            electroProperties.subDict("ecgDomains").subDict(domainName),
+            dictionaries.ecgEntry(domainName),
             wordList(),
             List<vector>()
         )->writeManufacturedFields(mesh);
@@ -159,6 +147,9 @@ int main(int argc, char *argv[])
         eikonalVerificationModel::New
         (
             coeffs,
+            dictionaries.conductionSystemPtr()
+          ? *dictionaries.conductionSystemPtr()
+          : dictionary::null,
             mesh,
             conductivity,
             dimensionedScalar("chi", dimArea/dimVolume, coeffs),
@@ -174,16 +165,20 @@ int main(int argc, char *argv[])
     }
     else
     {
+        // From the cell model when there is one, as the solver builds it
         autoPtr<electroVerificationModel> verifier
         (
-            electroVerificationModel::New(coeffs)
+            electroVerificationModel::New
+            (
+                dictionaries.ionicPtr() ? dictionaries.cellModel() : coeffs
+            )
         );
 
         if (!verifier)
         {
-            FatalIOErrorInFunction(electroProperties)
+            FatalIOErrorInFunction(coeffs)
                 << "No verification model is selected: "
-                << solverName << "Coeffs needs a verificationModel dictionary "
+                << "myocardiumProperties needs a verificationModel dictionary "
                 << "whose type names a manufactured-solution verifier."
                 << exit(FatalIOError);
         }

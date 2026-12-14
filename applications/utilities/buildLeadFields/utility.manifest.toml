@@ -4,8 +4,8 @@ name = "buildLeadFields"
 description = "Solve the discrete adjoint heart+torso problem of each electrode of a torsoECG domain with torsoCoupling leadField and write its lead field."
 
 purpose = """
-For each electrode of the torsoECG entry of the top-level ecgDomains block
-(torsoCoupling leadField; torso conductor from the top-level torso block),
+For each electrode of the torsoECG entry of constant/ecgProperties
+(torsoCoupling leadField; torso conductor from constant/torsoProperties),
 solves the discrete adjoint A^T z = e of the forward heart+torso operator A
 of passiveConductor, with e the unit vector of the electrode cell, so that
 z^T b equals the electrode value of the converged forward solve A phi = b.

@@ -26,10 +26,10 @@ Description
     the deposited junction seeds, so the case exercises the production path.
 
     Entries of the verificationModel dictionary: wallThickness (L), ballRatio
-    (R/L), terminalTime, sigma, axes and angle. An eikonalPvjCoupler in
-    domainCouplings seeds the ball at terminalTime with its seedProfile (flat,
-    front or curvedFront), and needs a pvjRadius equal to R, no pvjDelay and
-    axes (1 1 1). Without a coupler the verifier holds the ellipsoid with its
+    (R/L), terminalTime, sigma, axes and angle. A conduction network whose
+    coupling is an eikonalPvjCoupler seeds the ball at terminalTime with its
+    seedProfile (flat, front or curvedFront), and needs a pvjRadius equal to
+    R, no pvjDelay and axes (1 1 1). Without a coupler the verifier holds the ellipsoid with its
     own seedProfile: flat (at terminalTime) or exact (at the exact field,
     stopping at half its radius where the field is singular towards the
     centre).
@@ -96,7 +96,8 @@ public:
 
     manufacturedRadialEikonalVerifier
     (
-        const dictionary& electroProperties,
+        const dictionary& myocardiumDict,
+        const dictionary& conductionSystem,
         const fvMesh& mesh,
         const volTensorField& conductivity,
         const dimensionedScalar& chi,

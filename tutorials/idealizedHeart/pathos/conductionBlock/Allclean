@@ -7,7 +7,7 @@ cd "${0%/*}" || exit 1
 cleanCase
 rm -rf case.foam monitorFile postProcessing
 rm -f log.*
-rm -f constant/electroProperties.withDefaultValues
+rm -f constant/*.withDefaultValues
 
 # Explicit fallback for solved time directories: cleanCase/cleanTimeDirectories
 # have been observed to silently no-op in some shell states, leaving solved

@@ -1,0 +1,30 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| cardiacFoam: the OpenFOAM heart project                                     |
+| Version:     v0.1                                                           |
+| Web:         https://cardiacFoam.github.io                                  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      torsoProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+cellZones       ( bath );
+conductivityField bodyAndOrgansConductivity;
+interfaceConductivityInterpolation distanceWeightedHarmonic;
+groundPatches
+{
+}
+surfaceCurrentPatches
+{
+    xMax            0;
+    xMin            0;
+}
+phiERefPoint    ( -0.009 0.0005 0.0005 );
+phiEReferenceValue 0;
+
+// ************************************************************************* //

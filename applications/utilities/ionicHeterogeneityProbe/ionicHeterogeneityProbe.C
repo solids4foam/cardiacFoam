@@ -30,6 +30,7 @@ Author
 #include "argList.H"
 #include "Time.H"
 #include "IOdictionary.H"
+#include "electroDictionaries.H"
 #include "OFstream.H"
 #include "OSspecific.H"
 #include "ionicModel.H"
@@ -42,25 +43,6 @@ using namespace Foam;
 
 namespace
 {
-
-dictionary electroModelDict(const IOdictionary& electroDict)
-{
-    if (electroDict.found("myocardiumSolver"))
-    {
-        word myocardiumSolverName;
-        electroDict.lookup("myocardiumSolver") >> myocardiumSolverName;
-
-        const word coeffsName(myocardiumSolverName + "Coeffs");
-
-        if (electroDict.found(coeffsName))
-        {
-            return electroDict.subDict(coeffsName);
-        }
-    }
-
-    return dictionary(electroDict);
-}
-
 
 struct ProbeMetrics
 {
@@ -276,17 +258,7 @@ int main(int argc, char *argv[])
 
     Info<< "\n========== ionicHeterogeneityProbe ==========\n\n";
 
-    IOdictionary electroDict
-    (
-        IOobject
-        (
-            "electroProperties",
-            runTime.constant(),
-            runTime,
-            IOobject::MUST_READ,
-            IOobject::NO_WRITE
-        )
-    );
+    const electroDictionaries dictionaries(runTime);
 
     IOdictionary probeDict
     (
@@ -300,7 +272,8 @@ int main(int argc, char *argv[])
         )
     );
 
-    dictionary modelDict(electroModelDict(electroDict));
+    // ionicProperties with the entries of myocardiumProperties
+    dictionary modelDict(dictionaries.cellModel());
 
     if (probeDict.found("singleCellStimulus"))
     {
@@ -315,8 +288,7 @@ int main(int argc, char *argv[])
     if (!modelDict.found("ionicHeterogeneity"))
     {
         FatalErrorInFunction
-            << "No ionicHeterogeneity dictionary found in the selected "
-            << "electroProperties model coefficients."
+            << "No ionicHeterogeneity dictionary found in ionicProperties."
             << exit(FatalError);
     }
 

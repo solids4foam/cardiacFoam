@@ -94,13 +94,14 @@ namespace
 {
 
 // chi, Cm of every case: tutorials/manufacturedSolutions/monodomain/cube/
-// constant/electroProperties:25-26 (also eikonal/cube and monodomain/coupled1D3DCube)
+// constant/myocardiumProperties.anisotropic:24-25 (also eikonal/cube and
+// monodomain/coupled1D3DCube)
 const scalar chi = 3.0;
 const scalar Cm = 2.0;
 
 // FDA diagonal conductivity:
-// tutorials/manufacturedSolutions/monodomain/cube/README.md:27 and
-// monodomain/cube/Allrun:178
+// tutorials/manufacturedSolutions/monodomain/cube/constant/
+// myocardiumProperties.fda:23
 tensor fdaConductivity()
 {
     return tensor(0.111453302, 0, 0, 0, 0.121585420, 0, 0, 0, 0.030396355);
@@ -108,7 +109,8 @@ tensor fdaConductivity()
 
 // Rotated conductivity, symmetric tensor (xx xy xz yy yz zz):
 // tutorials/manufacturedSolutions/monodomain/cube/constant/
-// electroProperties:23 and eikonal/cube/constant/electroProperties
+// myocardiumProperties.anisotropic:23 and
+// eikonal/cube/constant/myocardiumProperties.rotated
 tensor rotatedConductivity()
 {
     const scalar xx = 0.106875, xy = -0.0084931, xz = -0.022561;
@@ -140,7 +142,7 @@ const scalar terminalZ = 0.333333333333;
 const scalar terminalX[2] = {0.0, 1.0};
 
 // Junction resistance of the coupled case: monodomain/coupled1D3DCube/constant/
-// electroProperties (rPvj 1.0)
+// conductionSystemProperties (rPvj 1.0)
 const scalar rPvj = 1.0;
 
 
@@ -372,8 +374,8 @@ void coupledRow(const scalar t)
 }
 
 
-// Gauge of the bidomain case: tutorials/manufacturedSolutions/bidomain/
-// constant/electroProperties (phiERefPoint, phiEReferenceValue)
+// Gauge of the bidomain case: tutorials/manufacturedSolutions/bidomain/cube/
+// constant/myocardiumProperties (phiERefPoint, phiEReferenceValue)
 const vector bidomainReferencePoint(0.125, 0.05, 0.05);
 const scalar bidomainReferenceValue = 0.0;
 

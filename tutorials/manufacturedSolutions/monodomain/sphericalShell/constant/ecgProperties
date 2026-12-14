@@ -1,0 +1,47 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  2412                                  |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+FoamFile
+{
+    version         2;
+    format          ascii;
+    class           dictionary;
+    location        "constant";
+    object          ecgProperties;
+}
+
+// Variant pseudoECG: the ECG domain of Allrun -ecg; without it the case runs
+// no ECG
+
+ECG
+{
+    ecgSolver    pseudoECG;
+    sigmaExtracellular    0.07957747154594767;
+    verificationModel
+    {
+        type    manufacturedPseudoECGVerifier;
+        enabled    yes;
+        domain    shell;
+        dimension    "3D";
+        referenceQuadratureOrder    96;
+        checkQuadratureOrders    (6 12 24 48);
+    }
+    electrodePositions
+    {
+        E1    (0.4 -0.8 0.8);
+        E2    (0.6 1.2 0.4);
+        E3    (-0.96 0 -1.28);
+        E4    (-0.6 1.2 -1.2);
+        E5    (1.2 -0.96 -1.28);
+
+        // Allrun -electrodes
+        #includeIfPresent "<case>/local/electrodes"
+    }
+}
+
+// ************************************************************************* //

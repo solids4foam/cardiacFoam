@@ -8,5 +8,7 @@ for d in [0-9]*; do
     [ -d "$d" ] && [ "$d" != "0" ] && rm -rf "$d"
 done
 
+# Point the electro dictionary links back to the defaults
+ln -nsf ionicProperties.default constant/ionicProperties
+
 rm -rf postProcessing
-rm -rf local

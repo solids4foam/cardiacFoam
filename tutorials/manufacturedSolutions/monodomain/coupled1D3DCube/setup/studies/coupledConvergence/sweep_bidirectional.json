@@ -2,7 +2,7 @@
   "base": {
     "entry": "manufacturedMonodomain1D3D",
     "cases_root": "tutorials",
-    "constant/electroProperties:monodomainSolverCoeffs.domainCouplings.couplingA.couplingMode": "bidirectional"
+    "constant/conductionSystemProperties:purkinjeNetwork.coupling.couplingMode": "bidirectional"
   },
   "sweep": {
     "mode": "zip",

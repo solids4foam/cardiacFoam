@@ -80,7 +80,8 @@ void computeNumericalLambda
 
 manufacturedElectromechanicsVerifier::manufacturedElectromechanicsVerifier
 (
-    const dictionary& dict
+    const dictionary& dict,
+    const dictionary& activeTension
 )
 :
     electromechanicalVerificationModel(dict),
@@ -93,9 +94,9 @@ manufacturedElectromechanicsVerifier::manufacturedElectromechanicsVerifier
     errorsReported_(false)
 {
     const dictionary& parentDict = dict.parent();
-    if (parentDict.found("constants"))
+    if (activeTension.found("constants"))
     {
-        const dictionary& constDict = parentDict.subDict("constants");
+        const dictionary& constDict = activeTension.subDict("constants");
         Tmax_ = constDict.lookupOrDefault<scalar>("Tmax", dict.lookupOrDefault<scalar>("Tmax", 1.0));
         V0_ = constDict.lookupOrDefault<scalar>("V0", dict.lookupOrDefault<scalar>("V0", 1.0));
         gamma_ = constDict.lookupOrDefault<scalar>("gamma", dict.lookupOrDefault<scalar>("gamma", 1.0));

@@ -25,6 +25,7 @@ Author
 
 #include "Stewart_2009Names.H"
 #include "stimulusIO.H"
+#include "safeSigmoid.H"
 
 static const char* StewartSTATES_NAMES[NUM_STATES] = {
     "membrane_V",
@@ -386,16 +387,16 @@ void
 StewartcomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STATES, double* ALGEBRAIC, int tissueFlag, bool solveVmWithinODESolver, const Foam::StimulusProtocol& stimulus)
 {
 /* L_type_Ca_current_d_gate */
-    ALGEBRAIC[AV_alpha_d] = 1.4 / (1.0 + exp((-35.0 - STATES[membrane_V]) / 13.0)) + 0.25;
-    ALGEBRAIC[AV_beta_d] = 1.4 / (1.0 + exp((STATES[membrane_V] + 5.0) / 5.0));
-    ALGEBRAIC[AV_d_inf] = 1.0 / (1.0 + exp((-8.0 - STATES[membrane_V]) / 7.5));
+    ALGEBRAIC[AV_alpha_d] = divOnePlusExp(1.4, (-35.0 - STATES[membrane_V]) / 13.0) + 0.25;
+    ALGEBRAIC[AV_beta_d] = divOnePlusExp(1.4, (STATES[membrane_V] + 5.0) / 5.0);
+    ALGEBRAIC[AV_d_inf] = divOnePlusExp(1.0, (-8.0 - STATES[membrane_V]) / 7.5);
     ALGEBRAIC[AV_gamma_d] = 1.0 / (1.0 + exp((50.0 - STATES[membrane_V]) / 20.0));
     ALGEBRAIC[AV_tau_d] = 1.0 * ALGEBRAIC[AV_alpha_d] * ALGEBRAIC[AV_beta_d] + ALGEBRAIC[AV_gamma_d];
     RATES[IL_type_Ca_current_d_gate_d] = (ALGEBRAIC[AV_d_inf] - STATES[IL_type_Ca_current_d_gate_d]) / ALGEBRAIC[AV_tau_d];
 
     /* L_type_Ca_current_f2_gate */
-    ALGEBRAIC[AV_f2_inf] = 0.67 / (1.0 + exp((STATES[membrane_V] + 35.0) / 7.0)) + 0.33;
-    ALGEBRAIC[AV_tau_f2] = 562.0 * exp(-pow(STATES[membrane_V] + 27.0, 2.0) / 240.0) + 31.0 / (1.0 + exp((25.0 - STATES[membrane_V]) / 10.0)) + 80.0 / (1.0 + exp((STATES[membrane_V] + 30.0) / 10.0));
+    ALGEBRAIC[AV_f2_inf] = divOnePlusExp(0.67, (STATES[membrane_V] + 35.0) / 7.0) + 0.33;
+    ALGEBRAIC[AV_tau_f2] = 562.0 * exp(-pow(STATES[membrane_V] + 27.0, 2.0) / 240.0) + divOnePlusExp(31.0, (25.0 - STATES[membrane_V]) / 10.0) + divOnePlusExp(80.0, (STATES[membrane_V] + 30.0) / 10.0);
     RATES[IL_type_Ca_current_f2_gate_f2] = (ALGEBRAIC[AV_f2_inf] - STATES[IL_type_Ca_current_f2_gate_f2]) / ALGEBRAIC[AV_tau_f2];
 
     /* L_type_Ca_current_fCass_gate */
@@ -404,8 +405,8 @@ StewartcomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* ST
     RATES[IL_type_Ca_current_fCass_gate_fCass] = (ALGEBRAIC[AV_fCass_inf] - STATES[IL_type_Ca_current_fCass_gate_fCass]) / ALGEBRAIC[AV_tau_fCass];
 
     /* L_type_Ca_current_f_gate */
-    ALGEBRAIC[AV_f_inf] = 1.0 / (1.0 + exp((STATES[membrane_V] + 20.0) / 7.0));
-    ALGEBRAIC[AV_tau_f] = 1102.5 * exp(-pow(STATES[membrane_V] + 27.0, 2.0) / 225.0) + 200.0 / (1.0 + exp((13.0 - STATES[membrane_V]) / 10.0)) + 180.0 / (1.0 + exp((STATES[membrane_V] + 30.0) / 10.0)) + 20.0;
+    ALGEBRAIC[AV_f_inf] = divOnePlusExp(1.0, (STATES[membrane_V] + 20.0) / 7.0);
+    ALGEBRAIC[AV_tau_f] = 1102.5 * exp(-pow(STATES[membrane_V] + 27.0, 2.0) / 225.0) + divOnePlusExp(200.0, (13.0 - STATES[membrane_V]) / 10.0) + divOnePlusExp(180.0, (STATES[membrane_V] + 30.0) / 10.0) + 20.0;
     RATES[IL_type_Ca_current_f_gate_f] = (ALGEBRAIC[AV_f_inf] - STATES[IL_type_Ca_current_f_gate_f]) / ALGEBRAIC[AV_tau_f];
 
     /* calcium_pump_current */
@@ -415,35 +416,35 @@ StewartcomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* ST
     /* fast_sodium_current_h_gate */
     ALGEBRAIC[AV_alpha_h] = ((STATES[membrane_V] < -40.0) ? 0.057 * exp(-(STATES[membrane_V] + 80.0) / 6.8) : 0.0);
     ALGEBRAIC[AV_beta_h] = ((STATES[membrane_V] < -40.0) ? 2.7 * exp(0.079 * STATES[membrane_V]) + 310000.0 * exp(0.3485 * STATES[membrane_V]) : 0.77 / (0.13 * (1.0 + exp((STATES[membrane_V] + 10.66) / -11.1))));
-    ALGEBRAIC[AV_h_inf] = 1.0 / pow(1.0 + exp((STATES[membrane_V] + 71.55) / 7.43), 2.0);
+    ALGEBRAIC[AV_h_inf] = invSqOnePlusExp((STATES[membrane_V] + 71.55) / 7.43);
     ALGEBRAIC[AV_tau_h] = 1.0 / (ALGEBRAIC[AV_alpha_h] + ALGEBRAIC[AV_beta_h]);
     RATES[Ifast_sodium_current_h_gate_h] = (ALGEBRAIC[AV_h_inf] - STATES[Ifast_sodium_current_h_gate_h]) / ALGEBRAIC[AV_tau_h];
 
     /* fast_sodium_current_j_gate */
     ALGEBRAIC[AV_alpha_j] = ((STATES[membrane_V] < -40.0) ? (-25428.0 * exp(0.2444 * STATES[membrane_V]) - 6.948e-06 * exp(-0.04391 * STATES[membrane_V])) * (STATES[membrane_V] + 37.78) / 1.0 / (1.0 + exp(0.311 * (STATES[membrane_V] + 79.23))) : 0.0);
-    ALGEBRAIC[AV_beta_j] = ((STATES[membrane_V] < -40.0) ? 0.02424 * exp(-0.01052 * STATES[membrane_V]) / (1.0 + exp(-0.1378 * (STATES[membrane_V] + 40.14))) : 0.6 * exp(0.057 * STATES[membrane_V]) / (1.0 + exp(-0.1 * (STATES[membrane_V] + 32.0))));
-    ALGEBRAIC[AV_j_inf] = 1.0 / pow(1.0 + exp((STATES[membrane_V] + 71.55) / 7.43), 2.0);
+    ALGEBRAIC[AV_beta_j] = ((STATES[membrane_V] < -40.0) ? divOnePlusExp(0.02424 * exp(-0.01052 * STATES[membrane_V]), -0.1378 * (STATES[membrane_V] + 40.14)) : 0.6 * exp(0.057 * STATES[membrane_V]) / (1.0 + exp(-0.1 * (STATES[membrane_V] + 32.0))));
+    ALGEBRAIC[AV_j_inf] = invSqOnePlusExp((STATES[membrane_V] + 71.55) / 7.43);
     ALGEBRAIC[AV_tau_j] = 1.0 / (ALGEBRAIC[AV_alpha_j] + ALGEBRAIC[AV_beta_j]);
     RATES[Ifast_sodium_current_j_gate_j] = (ALGEBRAIC[AV_j_inf] - STATES[Ifast_sodium_current_j_gate_j]) / ALGEBRAIC[AV_tau_j];
 
     /* fast_sodium_current_m_gate */
-    ALGEBRAIC[AV_alpha_m] = 1.0 / (1.0 + exp((-60.0 - STATES[membrane_V]) / 5.0));
-    ALGEBRAIC[AV_beta_m] = 0.1 / (1.0 + exp((STATES[membrane_V] + 35.0) / 5.0)) + 0.1 / (1.0 + exp((STATES[membrane_V] - 50.0) / 200.0));
-    ALGEBRAIC[AV_m_inf] = 1.0 / pow(1.0 + exp((-56.86 - STATES[membrane_V]) / 9.03), 2.0);
+    ALGEBRAIC[AV_alpha_m] = divOnePlusExp(1.0, (-60.0 - STATES[membrane_V]) / 5.0);
+    ALGEBRAIC[AV_beta_m] = divOnePlusExp(0.1, (STATES[membrane_V] + 35.0) / 5.0) + 0.1 / (1.0 + exp((STATES[membrane_V] - 50.0) / 200.0));
+    ALGEBRAIC[AV_m_inf] = invSqOnePlusExp((-56.86 - STATES[membrane_V]) / 9.03);
     ALGEBRAIC[AV_tau_m] = 1.0 * ALGEBRAIC[AV_alpha_m] * ALGEBRAIC[AV_beta_m];
     RATES[Ifast_sodium_current_m_gate_m] = (ALGEBRAIC[AV_m_inf] - STATES[Ifast_sodium_current_m_gate_m]) / ALGEBRAIC[AV_tau_m];
 
     /* hyperpolarization_activated_current_y_gate */
     ALGEBRAIC[AV_alpha_y] = 1.0 * exp(-2.9 - 0.04 * STATES[membrane_V]);
     ALGEBRAIC[AV_beta_y] = 1.0 * exp(3.6 + 0.11 * STATES[membrane_V]);
-    ALGEBRAIC[AV_y_inf] = 1.0 / (1.0 + exp((STATES[membrane_V] + 80.6) / 6.8));
+    ALGEBRAIC[AV_y_inf] = divOnePlusExp(1.0, (STATES[membrane_V] + 80.6) / 6.8);
     ALGEBRAIC[AV_tau_y] = 4000.0 / (ALGEBRAIC[AV_alpha_y] + ALGEBRAIC[AV_beta_y]);
     RATES[Ihyperpolarization_activated_current_y_gate_y] = (ALGEBRAIC[AV_y_inf] - STATES[Ihyperpolarization_activated_current_y_gate_y]) / ALGEBRAIC[AV_tau_y];
 
     /* rapid_time_dependent_potassium_current_Xr1_gate */
-    ALGEBRAIC[AV_alpha_xr1] = 450.0 / (1.0 + exp((-45.0 - STATES[membrane_V]) / 10.0));
-    ALGEBRAIC[AV_beta_xr1] = 6.0 / (1.0 + exp((STATES[membrane_V] + 30.0) / 11.5));
-    ALGEBRAIC[AV_xr1_inf] = 1.0 / (1.0 + exp((-26.0 - STATES[membrane_V]) / 7.0));
+    ALGEBRAIC[AV_alpha_xr1] = divOnePlusExp(450.0, (-45.0 - STATES[membrane_V]) / 10.0);
+    ALGEBRAIC[AV_beta_xr1] = divOnePlusExp(6.0, (STATES[membrane_V] + 30.0) / 11.5);
+    ALGEBRAIC[AV_xr1_inf] = divOnePlusExp(1.0, (-26.0 - STATES[membrane_V]) / 7.0);
     ALGEBRAIC[AV_tau_xr1] = 1.0 * ALGEBRAIC[AV_alpha_xr1] * ALGEBRAIC[AV_beta_xr1];
     RATES[Irapid_time_dependent_potassium_current_Xr1_gate_Xr1] = (ALGEBRAIC[AV_xr1_inf] - STATES[Irapid_time_dependent_potassium_current_Xr1_gate_Xr1]) / ALGEBRAIC[AV_tau_xr1];
 
@@ -455,20 +456,20 @@ StewartcomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* ST
     RATES[Irapid_time_dependent_potassium_current_Xr2_gate_Xr2] = (ALGEBRAIC[AV_xr2_inf] - STATES[Irapid_time_dependent_potassium_current_Xr2_gate_Xr2]) / ALGEBRAIC[AV_tau_xr2];
 
     /* slow_time_dependent_potassium_current_Xs_gate */
-    ALGEBRAIC[AV_alpha_xs] = 1400.0 / sqrt(1.0 + exp((5.0 - STATES[membrane_V]) / 6.0));
+    ALGEBRAIC[AV_alpha_xs] = divSqrtOnePlusExp(1400.0, (5.0 - STATES[membrane_V]) / 6.0);
     ALGEBRAIC[AV_beta_xs] = 1.0 / (1.0 + exp((STATES[membrane_V] - 35.0) / 15.0));
-    ALGEBRAIC[AV_xs_inf] = 1.0 / (1.0 + exp((-5.0 - STATES[membrane_V]) / 14.0));
+    ALGEBRAIC[AV_xs_inf] = divOnePlusExp(1.0, (-5.0 - STATES[membrane_V]) / 14.0);
     ALGEBRAIC[AV_tau_xs] = 1.0 * ALGEBRAIC[AV_alpha_xs] * ALGEBRAIC[AV_beta_xs] + 80.0;
     RATES[Islow_time_dependent_potassium_current_Xs_gate_Xs] = (ALGEBRAIC[AV_xs_inf] - STATES[Islow_time_dependent_potassium_current_Xs_gate_Xs]) / ALGEBRAIC[AV_tau_xs];
 
     /* transient_outward_current_r_gate */
-    ALGEBRAIC[AV_r_inf] = 1.0 / (1.0 + exp((20.0 - STATES[membrane_V]) / 13.0));
+    ALGEBRAIC[AV_r_inf] = divOnePlusExp(1.0, (20.0 - STATES[membrane_V]) / 13.0);
     ALGEBRAIC[AV_tau_r] = 10.45 * exp(-pow(STATES[membrane_V] + 40.0, 2.0) / 1800.0) + 7.3;
     RATES[Itransient_outward_current_r_gate_r] = (ALGEBRAIC[AV_r_inf] - STATES[Itransient_outward_current_r_gate_r]) / ALGEBRAIC[AV_tau_r];
 
     /* transient_outward_current_s_gate */
-    ALGEBRAIC[AV_s_inf] = 1.0 / (1.0 + exp((STATES[membrane_V] + 27.0) / 13.0));
-    ALGEBRAIC[AV_tau_s] = 85.0 * exp(-pow(STATES[membrane_V] + 25.0, 2.0) / 320.0) + 5.0 / (1.0 + exp((STATES[membrane_V] - 40.0) / 5.0)) + 42.0;
+    ALGEBRAIC[AV_s_inf] = divOnePlusExp(1.0, (STATES[membrane_V] + 27.0) / 13.0);
+    ALGEBRAIC[AV_tau_s] = 85.0 * exp(-pow(STATES[membrane_V] + 25.0, 2.0) / 320.0) + divOnePlusExp(5.0, (STATES[membrane_V] - 40.0) / 5.0) + 42.0;
     RATES[Itransient_outward_current_s_gate_s] = (ALGEBRAIC[AV_s_inf] - STATES[Itransient_outward_current_s_gate_s]) / ALGEBRAIC[AV_tau_s];
 
     /* calcium_dynamics */
@@ -487,7 +488,7 @@ StewartcomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* ST
     RATES[Ca_SR] = ALGEBRAIC[AV_Ca_sr_bufsr] * (ALGEBRAIC[AV_i_up] - (ALGEBRAIC[AV_i_rel] + ALGEBRAIC[AV_i_leak]));
 
     /* inward_rectifier_potassium_current */
-    ALGEBRAIC[AV_xK1_inf] = 1.0 / (1.0 + exp(0.1 * (STATES[membrane_V] + 75.44)));
+    ALGEBRAIC[AV_xK1_inf] = divOnePlusExp(1.0, 0.1 * (STATES[membrane_V] + 75.44));
 
     /* reversal_potentials */
     ALGEBRAIC[AV_E_Ca] = 0.5 * CONSTANTS[AC_R] * CONSTANTS[AC_T] / CONSTANTS[AC_F] * log(CONSTANTS[AC_Ca_o] / STATES[Ca_i]);
@@ -509,7 +510,7 @@ StewartcomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* ST
     ALGEBRAIC[AV_i_b_Ca] = CONSTANTS[AC_g_bca] * (STATES[membrane_V] - ALGEBRAIC[AV_E_Ca]);
     ALGEBRAIC[AV_i_f_K] = STATES[Ihyperpolarization_activated_current_y_gate_y] * CONSTANTS[AC_g_f_K] * (STATES[membrane_V] - ALGEBRAIC[AV_E_K]);
     ALGEBRAIC[AV_i_K1] = CONSTANTS[AC_g_K1] * ALGEBRAIC[AV_xK1_inf] * (STATES[membrane_V] - 8.0 - ALGEBRAIC[AV_E_K]);
-    ALGEBRAIC[AV_i_p_K] = CONSTANTS[AC_g_pK] * (STATES[membrane_V] - ALGEBRAIC[AV_E_K]) / (1.0 + exp((25.0 - STATES[membrane_V]) / 5.98));
+    ALGEBRAIC[AV_i_p_K] = divOnePlusExp(CONSTANTS[AC_g_pK] * (STATES[membrane_V] - ALGEBRAIC[AV_E_K]), (25.0 - STATES[membrane_V]) / 5.98);
     ALGEBRAIC[AV_i_Kr] = CONSTANTS[AC_g_Kr] * sqrt(CONSTANTS[AC_K_o] / 5.4) * STATES[Irapid_time_dependent_potassium_current_Xr1_gate_Xr1] * STATES[Irapid_time_dependent_potassium_current_Xr2_gate_Xr2] * (STATES[membrane_V] - ALGEBRAIC[AV_E_K]);
     ALGEBRAIC[AV_E_Ks] = CONSTANTS[AC_R] * CONSTANTS[AC_T] / CONSTANTS[AC_F] * log((CONSTANTS[AC_K_o] + CONSTANTS[AC_P_kna] * CONSTANTS[AC_Na_o]) / (STATES[K_i] + CONSTANTS[AC_P_kna] * STATES[Na_i]));
     ALGEBRAIC[AV_E_Na] = CONSTANTS[AC_R] * CONSTANTS[AC_T] / CONSTANTS[AC_F] * log(CONSTANTS[AC_Na_o] / STATES[Na_i]);

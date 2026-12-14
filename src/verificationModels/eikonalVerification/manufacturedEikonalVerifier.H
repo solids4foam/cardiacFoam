@@ -70,7 +70,8 @@ public:
 
     manufacturedEikonalVerifier
     (
-        const dictionary& electroProperties,
+        const dictionary& myocardiumDict,
+        const dictionary& conductionSystem,
         const fvMesh& mesh,
         const volTensorField& conductivity,
         const dimensionedScalar& chi,
@@ -81,7 +82,8 @@ public:
 
     static autoPtr<manufacturedEikonalVerifier> New
     (
-        const dictionary& electroProperties,
+        const dictionary& myocardiumDict,
+        const dictionary& conductionSystem,
         const fvMesh& mesh,
         const volTensorField& conductivity,
         const dimensionedScalar& chi,

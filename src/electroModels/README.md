@@ -6,8 +6,8 @@ The electrophysiology part of the core: the core itself, the domains it builds (
 
 | Piece | Names |
 |---|---|
-| Tissue solvers | `monodomainSolver`, `bidomainSolver`, `eikonalSolver` |
-| Single cell | `singleCellSolver` |
+| Tissue model | `electrophysiologyModel` (`electroModel electrophysiology`), with `myocardiumModel monodomain`, `bidomain` or `eikonal` (kernels `monodomainSolver`, `bidomainSolver`; domain `eikonalMyocardiumDomain`) |
+| Single cell | `singleCellSolver` (`electroModel singleCell`) |
 | Purkinje solvers | `monodomain1DSolver`, `eikonalSolver1D`, `restitutionEikonalSolver1D` |
 | ECG models | `pseudoECG` (class `pseudoECGSolver`), `torsoECG` (sampling the bath, or lead fields: `leadFieldECG`), `eikonalECG` |
 | Bath | `extracellularPotentialDomain`: a global `phiE` over heart and bath |

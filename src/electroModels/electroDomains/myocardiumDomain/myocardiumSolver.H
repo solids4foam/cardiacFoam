@@ -56,13 +56,13 @@ public:
             const fvMesh& mesh,
             const fvMesh& supportMesh,
             const fvMeshSubset* meshSubsetPtr,
-            const dictionary& electroProperties,
+            const dictionary& myocardiumDict,
             const bool externalPhiE
         ),
-        (mesh, supportMesh, meshSubsetPtr, electroProperties, externalPhiE)
+        (mesh, supportMesh, meshSubsetPtr, myocardiumDict, externalPhiE)
     );
 
-    //- Construct the kernel solverType from its Coeffs subdictionary.
+    //- Construct the kernel solverType from myocardiumProperties.
     //  The caller decides solverType and externalPhiE: true when the bath
     //  domain solves the extracellular potential (torsoCoupling bath), so a
     //  kernel with phiE owns none and reads the bath's.

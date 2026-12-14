@@ -20,25 +20,25 @@ Class
 
 Description
     The heart+torso passiveConductor of a torsoECG domain with torsoCoupling
-    leadField, built from electroProperties, with its electrodes and
-    signature.
+    leadField, built from the electro dictionaries of the case, with its
+    electrodes and signature.
 
     - Coupling: torsoCoupling must be leadField.
     - Heart: the myocardium cellZone sub-mesh (createMyocardiumMeshSubset).
-    - Myocardium: bidomainSolver or monodomainSolver; eikonalSolver is not
+    - Myocardium: bidomain or monodomain; eikonal is not
       supported.
-    - Gi, Ge: bidomainSolver: those of the running myocardium, or read from
-      its Coeffs when built from the case alone; monodomainSolver reads them
-      from the ECG domain entry with the same keys. For monodomainSolver
-      the Coeffs conductivity must equal Gi (Gi+Ge)^-1 Ge in every cell.
-    - Torso: the top-level torso block of electroProperties
-      (passiveConductor::torsoSettings).
-    - Sealing: sealedHeartBoundary of the Coeffs, with a heart field Vm
+    - Gi, Ge: bidomain: those of the running myocardium, or read from
+      myocardiumProperties when built from the case alone; monodomain
+      reads them from myocardiumProperties, beside conductivity, which must
+      equal Gi (Gi+Ge)^-1 Ge in every cell.
+    - Torso: torsoProperties (passiveConductor::torsoSettings).
+    - Sealing: sealedHeartBoundary of myocardiumProperties, with a heart
+      field Vm
       that is zeroGradient on every non-coupled patch.
     - Electrodes: those of the ECG domain (readEcgElectrodes); each lies in
       a torso cell of the mesh (ecgElectrodeCells); an electrode outside the
       mesh or in a myocardium cell is fatal.
-    - bidomainSolver: bathHeartPhiETrace must be zeroGradient, the heart
+    - bidomain: bathHeartPhiETrace must be zeroGradient, the heart
       phiE companion the conductor assembles.
 
     Built from the case alone, the heart sub-mesh and the sealing Vm are
@@ -64,6 +64,7 @@ Author
 #include "electroStateProvider.H"
 #include "fvMeshSubset.H"
 #include "dictionary.H"
+#include "electroDictionaries.H"
 
 namespace Foam
 {
@@ -72,13 +73,13 @@ class leadFieldConductor
 {
     const fvMesh& baseMesh_;
 
-    // Myocardium solver type (Coeffs name without "Coeffs").
-    const word solverType_;
+    // The myocardiumModel of myocardiumProperties.
+    const word myocardiumModel_;
 
-    // The myocardium is a bidomainSolver (else a monodomainSolver).
+    // The myocardium is bidomain (else monodomain).
     const bool bidomain_;
 
-    // bidomainSolver heart phiE trace at the heart-torso wall.
+    // Bidomain heart phiE trace at the heart-torso wall.
     heartPhiETrace::type bathHeartPhiETrace_;
 
     Switch sealedHeartBoundary_;
@@ -110,14 +111,11 @@ class leadFieldConductor
 
     autoPtr<passiveConductor> conductorPtr_;
 
-    // Members from electroProperties, the ECG domain entry name and the
-    // electrodes; checks the coupling, the myocardium solver type and its
-    // cellZone. The heart, conductivities and conductor are set by the
-    // public constructors.
+    //- Members read from the electro dictionaries, the ECG domain entry and the electrodes
     leadFieldConductor
     (
         const fvMesh& baseMesh,
-        const dictionary& electroProperties,
+        const electroDictionaries& dictionaries,
         const word& ecgDomainName,
         const ecgElectrodes& electrodes
     );
@@ -125,7 +123,7 @@ class leadFieldConductor
     // Check the coupling, the myocardium solver type and its cellZone.
     void checkMyocardium
     (
-        const dictionary& electroProperties,
+        const electroDictionaries& dictionaries,
         const word& ecgDomainName
     ) const;
 
@@ -133,7 +131,7 @@ class leadFieldConductor
     // and build the conductor and the electrode cells.
     void build
     (
-        const dictionary& electroProperties,
+        const electroDictionaries& dictionaries,
         const word& ecgDomainName,
         const electroStateProvider* heart
     );
@@ -141,8 +139,8 @@ class leadFieldConductor
     // Set Gi and Ge; check the monodomain conductivity against them.
     void setHeartConductivities
     (
-        const dictionary& electroCoeffs,
-        const dictionary& ecgDict,
+        const dictionary& myocardiumDict,
+        const word& ecgDomainName,
         const electroStateProvider* heart
     );
 
@@ -164,24 +162,24 @@ class leadFieldConductor
 
 public:
 
-    //- Construct from the base mesh, the top-level electroProperties and
-    //  the name of the ECG domain entry in its ecgDomains, whose electrodes
-    //  are read (readEcgElectrodes)
+    //- Construct from the base mesh, the electro dictionaries and the name
+    //  of the ECG domain entry in ecgProperties, whose electrodes are read
+    //  (readEcgElectrodes)
     leadFieldConductor
     (
         const fvMesh& baseMesh,
-        const dictionary& electroProperties,
+        const electroDictionaries& dictionaries,
         const word& ecgDomainName
     );
 
     //- Construct on a running myocardium (its sub-mesh, its Vm, which
     //  decides sealing, and the Gi and Ge of a bidomain myocardium) from
-    //  the top-level electroProperties, the ECG domain entry name and the
+    //  the electro dictionaries, the ECG domain entry name and the
     //  electrodes of the ECG domain
     leadFieldConductor
     (
         const electroStateProvider& heart,
-        const dictionary& electroProperties,
+        const electroDictionaries& dictionaries,
         const word& ecgDomainName,
         const wordList& electrodeNames,
         const List<vector>& electrodePositions

@@ -1,0 +1,38 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  2412                                  |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version         2;
+    format          ascii;
+    class           dictionary;
+    location        "constant";
+    object          torsoProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Variant -problem layered
+
+// The torso conductor of the lead field, each torso slab split in the two
+// layer cellZones: pinned in the left torso slab (inside one cell at every
+// level), with the surface currents -alpha on xMin and alpha on xMax.
+// Allrun -alpha 0 links torsoProperties.layeredInsulated.
+cellZones       ( torsoInner torsoOuter );
+conductivityField bodyAndOrgansConductivity;
+interfaceConductivityInterpolation distanceWeightedHarmonic;
+surfaceCurrentPatches
+{
+    xMin            -0.01;
+    xMax            0.01;
+    // -alpha of Allrun
+    #includeIfPresent "<case>/local/surfaceCurrents"
+}
+phiERefPoint    ( -0.9013 0.0437 0.0437 );
+phiEReferenceValue 0;
+
+
+// ************************************************************************* //

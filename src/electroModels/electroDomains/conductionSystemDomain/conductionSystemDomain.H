@@ -298,7 +298,7 @@ public:
         return chi_;
     }
 
-    //- purkinjeGraphModelCoeffs as the case gives them.
+    //- The network entry of conductionSystemProperties as the case gives it
     const dictionary& coeffsDict() const
     {
         return coeffsDict_;

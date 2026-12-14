@@ -4,6 +4,8 @@ import sys
 from collections import OrderedDict
 from pathlib import Path
 
+from transformer import uses_safe_sigmoids
+
 DEBUG = False
 
 # Extra constants that are not part of updateConstants()
@@ -418,7 +420,10 @@ def run_mapping(input_c, output_c, mapping=None, discovered=None, verbose: bool 
     with open(output_c, "w") as f:
         f.write(LICENSE_HEADER)
         f.write(f'#include "{output_h.name}"\n')
-        f.write('#include "stimulusIO.H"\n\n')
+        f.write('#include "stimulusIO.H"\n')
+        if uses_safe_sigmoids(final_c):
+            f.write('#include "safeSigmoid.H"\n')
+        f.write('\n')
         emit_names_array(f, f"{model_name}STATES_NAMES", "STATES", states)
         emit_names_array(f, f"{model_name}ALGEBRAIC_NAMES", "ALGEBRAIC", algebraic)
         emit_dependency_map(f, model_name)

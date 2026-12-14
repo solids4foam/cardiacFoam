@@ -48,7 +48,7 @@
         "TWorldcompactBatched",
         "TWorldcompactBatched"
       ],
-      "constant/electroProperties:singleCellSolverCoeffs.tissue": [
+      "constant/ionicProperties:tissue": [
         "myocyte",
         "epicardialCells",
         "mCells",
@@ -97,7 +97,7 @@
         "derive": "case_id_template",
         "of": [
           "ionicModel",
-          "constant/electroProperties:singleCellSolverCoeffs.tissue"
+          "constant/ionicProperties:tissue"
         ]
       },
       {
@@ -105,7 +105,7 @@
         "derive": "output_dir_name_template",
         "of": [
           "ionicModel",
-          "constant/electroProperties:singleCellSolverCoeffs.tissue"
+          "constant/ionicProperties:tissue"
         ]
       }
     ]

@@ -5,12 +5,25 @@ The brain of the electrophysiology: it builds the system of domains a case needs
 ## What's available
 
 - `electroModel`: the top-level electrophysiology model that the solver advances.
-- `electrophysiologyModel`: the tissue model, available as `monodomainSolver`, `bidomainSolver` and `eikonalSolver`.
+- `electrophysiologyModel`: the tissue model, selected with `electroModel electrophysiology`. Its myocardium is monodomain, bidomain or eikonal, by the `myocardiumModel` of `myocardiumProperties`. `singleCellSolver`, selected with `electroModel singleCell`, is in [myocardiumModels](../myocardiumModels/README.md).
 - `electrophysicsSystem`: holds the domains and couplers; `electrophysicsSystemBuilder` creates them.
 - `staggeredElectrophysicsAdvanceScheme`: the advance scheme. It advances each domain in turn, with the couplers in between.
 - The interfaces the domains implement: `electroDomainInterface`, `electroStateProvider`, `electroStateDomain`, `electroVolumeFieldDomain`.
 - The abstract verifier bases, which the concrete verifiers in [src/verificationModels](../../verificationModels/README.md) inherit from.
-- `electroPropertiesKeys`: the keywords each block of `electroProperties` accepts. A misspelt or unknown keyword stops the run and the error names the closest valid one. Keywords starting with `_` are case variables for `$` substitution and `#ifeq`, and are always accepted.
+- `electroDictionaries`: the single reader of the electro dictionaries of a case, in the `constant` directory of the electro mesh (`constant/`, or `constant/<electroRegion>/` in electromechanics). It reads `electroProperties` first and, from its entries, decides which other files it reads:
+
+  | File | Holds | Read |
+  |---|---|---|
+  | `electroProperties` | `electroModel electrophysiology \| singleCell`; for `electrophysiology` `torsoCoupling none \| bath \| leadField`, `conductionSystem`, `ecg`; for `singleCell` `activeTension`, the pacing protocol `singleCellStimulus { }`, `writeAfterTime` and `writeFrequency` | always |
+  | `myocardiumProperties` | `myocardiumModel monodomain \| bidomain \| eikonal` and the keys of that model (conductivity, `chi`, `cm`, cell zone, wall, algorithm, stimulus, eikonal keys and the eikonal `ionicHeterogeneity`, verifier, advance scheme) | `electroModel electrophysiology` |
+  | `ionicProperties` | the myocardium's cell model: one `ionicModel`, or an `ionicModels { }` block | `electroModel singleCell`; `myocardiumModel monodomain` and `bidomain` |
+  | `conductionSystemProperties` | one entry per conduction network, with its cell model in `ionic { }` and its coupling to the myocardium in `coupling { }` | `conductionSystem yes` |
+  | `torsoProperties` | the torso conductor | `torsoCoupling bath` or `leadField` |
+  | `ecgProperties` | one entry per ECG domain, and the shared `electrodePositions` | `ecg yes` |
+  | `activeTensionProperties` | the single-cell active-tension model, in the case's `constant/` | `electroModel singleCell` with `activeTension yes` |
+
+  A declared file that does not exist stops the run with OpenFOAM's "cannot find file" error. A file whose switch is off, or that the selected model has no use for (`ionicProperties` beside `myocardiumModel eikonal`), is not read and is ignored when present. Domains and models are handed these dictionaries and open no file. At the end of a tissue run each file read is written as `<file>.withDefaultValues`.
+- Reading entries: models read their entries with plain `get<T>` and run-time selection. A missing required entry stops the run with OpenFOAM's `Entry '<key>' not found` message, and an unknown keyword is ignored. An unknown selector value (`electroModel`, `myocardiumModel`, `ionicModel`, the coupler `type`, `ecgSolver`, `solutionAlgorithm`, `pvjKernel`) stops the run and names the valid ones; `dictionaryKeyCheck` ([genericWriter](../../genericWriter)) adds the closest valid value to the message of the enumerated ones.
 
 ## Folders
 

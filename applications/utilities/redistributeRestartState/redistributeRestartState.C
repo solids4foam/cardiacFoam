@@ -38,11 +38,10 @@ Description
     processor directories instead.
 
     A state file holds one row per cell, in ascending cell order. When the
-    myocardium is solved on a cellZone (a cellZone entry in the coefficients
-    of the myocardiumSolver in constant/electroProperties), its states hold
-    one row per cell of the zone, in ascending cell order, as fvMeshSubset
-    numbers the cells of the myocardium mesh. A file whose rows are neither
-    is reported and skipped. The state of an ionicModels block,
+    myocardium is solved on a cellZone (cellZone in myocardiumProperties),
+    its states hold one row per cell of the zone, in ascending cell order, as
+    fvMeshSubset numbers the cells of the myocardium mesh. A file whose rows
+    are neither is reported and skipped. The state of an ionicModels block,
     <Model>State.<block>, holds one row per cell of the block, and
     ionicModelCells.<block> beside it the cell of each row; both are moved
     together, and skipped when the myocardium is a cellZone.
@@ -95,7 +94,7 @@ word myocardiumZone(const Time& runTime, const word& regionDir)
 {
     IOobject io
     (
-        "electroProperties",
+        "myocardiumProperties",
         runTime.constant(),
         regionDir,
         runTime,
@@ -107,13 +106,7 @@ word myocardiumZone(const Time& runTime, const word& regionDir)
     {
         return word::null;
     }
-    const IOdictionary electroProperties(io);
-    const word solver(electroProperties.getOrDefault<word>("myocardiumSolver", word::null));
-    const dictionary* coeffsPtr = electroProperties.findDict(solver + "Coeffs");
-    return
-        coeffsPtr
-      ? coeffsPtr->getOrDefault<word>("cellZone", word::null)
-      : word::null;
+    return IOdictionary(io).getOrDefault<word>("cellZone", word::null);
 }
 
 

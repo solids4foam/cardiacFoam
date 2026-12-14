@@ -38,7 +38,7 @@ License
 namespace Foam
 {
 
-const word eikonalMyocardiumDomain::solverName("eikonalSolver");
+const word eikonalMyocardiumDomain::modelName("eikonal");
 
 namespace
 {
@@ -399,7 +399,7 @@ tmp<volTensorField> eikonalMyocardiumDomain::initialiseConductivity() const
         mesh(),
         supportMesh_,
         meshSubsetPtr_.valid() ? &meshSubsetPtr_() : nullptr,
-        electroProperties_,
+        myocardiumDict_,
         conductivityFieldSpec
         {
             "Conductivity",
@@ -413,10 +413,11 @@ tmp<volTensorField> eikonalMyocardiumDomain::initialiseConductivity() const
 eikonalMyocardiumDomain::eikonalMyocardiumDomain
 (
     const fvMesh& supportMesh,
-    const dictionary& electroProperties
+    const dictionary& myocardiumDict,
+    const dictionary& conductionSystem
 )
 :
-    meshSubsetPtr_(createMyocardiumMeshSubset(supportMesh, electroProperties)),
+    meshSubsetPtr_(createMyocardiumMeshSubset(supportMesh, myocardiumDict)),
     supportMesh_(supportMesh),
     activationTime_
     (
@@ -458,14 +459,14 @@ eikonalMyocardiumDomain::eikonalMyocardiumDomain
         dimensionedVector("0", dimTime/dimLength, vector::zero)
     ),
     stimulusCellIDs_(0),
-    electroProperties_(electroProperties),
-    chi_("chi", dimArea/dimVolume, electroProperties),
-    Cm_("cm", dimCurrent*dimTime/(dimVoltage*dimArea), electroProperties),
+    myocardiumDict_(myocardiumDict),
+    chi_("chi", dimArea/dimVolume, myocardiumDict),
+    Cm_("cm", dimCurrent*dimTime/(dimVoltage*dimArea), myocardiumDict),
     conductivity_(initialiseConductivity()),
     M_("M", conductivity_/(chi_*Cm_)),
     w_("w", M_ & gradActivationTime_),
     G_("G", sqrt(gradActivationTime_ & w_)),
-    c0_("c0", electroProperties),
+    c0_("c0", myocardiumDict),
     a_
     (
         IOobject
@@ -484,19 +485,19 @@ eikonalMyocardiumDomain::eikonalMyocardiumDomain
     divPhiU_("divPhiU", fvc::div(phiU_)),
     eikonalAdvectionDiffusionApproach_
     (
-        electroProperties.lookup("eikonalAdvectionDiffusionApproach")
+        myocardiumDict.lookup("eikonalAdvectionDiffusionApproach")
     ),
     conormalStabilisation_
     (
-        electroProperties.lookupOrDefault<Switch>("eikonalConormalStabilisation", false)
+        myocardiumDict.lookupOrDefault<Switch>("eikonalConormalStabilisation", false)
     ),
     useGraphPrePopulation_
     (
-        electroProperties.lookupOrDefault<Switch>("useGraphPrePopulation", true)
+        myocardiumDict.lookupOrDefault<Switch>("useGraphPrePopulation", true)
     ),
     sealedHeartBoundary_
     (
-        electroProperties.get<Switch>("sealedHeartBoundary")
+        myocardiumDict.get<Switch>("sealedHeartBoundary")
     ),
     verificationModelPtr_()
 {
@@ -510,13 +511,13 @@ eikonalMyocardiumDomain::eikonalMyocardiumDomain
     List<boundBox> stimulusBoxes;
     if
     (
-        electroProperties.found("stimulusLocationMin")
-     || electroProperties.found("stimulusLocationMax")
-     || electroProperties.found("stimulusLocationMinList")
-     || electroProperties.found("stimulusLocationMaxList")
+        myocardiumDict.found("stimulusLocationMin")
+     || myocardiumDict.found("stimulusLocationMax")
+     || myocardiumDict.found("stimulusLocationMinList")
+     || myocardiumDict.found("stimulusLocationMaxList")
     )
     {
-        stimulusIO::readStimulusBoxes(electroProperties, stimulusBoxes);
+        stimulusIO::readStimulusBoxes(myocardiumDict, stimulusBoxes);
     }
 
     labelHashSet stimCellSet;
@@ -546,7 +547,8 @@ eikonalMyocardiumDomain::eikonalMyocardiumDomain
     verificationModelPtr_ =
         eikonalVerificationModel::New
         (
-            electroProperties_,
+            myocardiumDict_,
+            conductionSystem,
             mesh(),
             conductivity_,
             chi_,
@@ -557,7 +559,7 @@ eikonalMyocardiumDomain::eikonalMyocardiumDomain
 
     if (conormalStabilisation_ && !eikonalAdvectionDiffusionApproach_)
     {
-        FatalIOErrorInFunction(electroProperties)
+        FatalIOErrorInFunction(myocardiumDict)
             << "eikonalConormalStabilisation needs "
             << "eikonalAdvectionDiffusionApproach true."
             << exit(FatalIOError);

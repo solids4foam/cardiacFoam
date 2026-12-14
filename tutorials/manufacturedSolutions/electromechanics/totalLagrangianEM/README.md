@@ -77,7 +77,7 @@ the test points of `verification/verify_B_expr_harness.cpp` (which compiles
 
 - coupling: `electroMechanicalModel sequentialElectroMechanical`, regions
   `electro` and `solid` on the same mesh
-- electro: `monodomainSolver`, `solutionAlgorithm implicit`, `ddt(Vm)
+- electro: `myocardiumModel monodomain`, `solutionAlgorithm implicit`, `ddt(Vm)
   backward`, `Gauss linear` gradient, ionic model `monodomainFDAManufactured`,
   verifier `manufacturedFDAMonodomainVerifier`
 - active tension: `ManufacturedElectromechanics`
@@ -86,11 +86,11 @@ the test points of `verification/verify_B_expr_harness.cpp` (which compiles
   `Euler`; on every patch the case-local condition
   `manufacturedElectromechanicsDisplacement` (`0/solid/D`); the body force by
   the case-local `fvOption` `manufacturedSolidForce` (`system/solid/fvOptions`),
-  which reads `amplitude`, `Tmax`, `V0`, `gamma` and `TaScale` from
-  `constant/electroMechanicalProperties` and `E`, `nu` and `rho` from
-  `constant/solid/mechanicalProperties`
+  which reads `Tmax`, `V0` and `gamma` from `constant/activeTensionProperties`,
+  `amplitude` and `TaScale` from `constant/electroMechanicalProperties`, and
+  `E`, `nu` and `rho` from `constant/solid/mechanicalProperties`
 - verifier: `manufacturedElectromechanicsVerifier`, the `verificationModel`
-  entry of `sequentialElectroMechanicalCoeffs` (an entry elsewhere is ignored)
+  entry of `constant/electroMechanicalProperties`
 
 The solid relies on two solids4foam features: `electroMechanicalLaw` reads the
 runtime `Ta` and the fibre fields `f0` and `f0f` (`0/solid/f0`, `0/solid/f0f`),
@@ -134,6 +134,6 @@ from this file.
 
 `system/solid/fvOptions` deduces all physics parameters at run time from the
 authoritative dictionaries, so they cannot drift from the solver:
-`amplitude`, `Tmax`, `V0`, `gamma` and `TaScale` from
-`constant/electroMechanicalProperties`, and `E`, `nu` from
-`constant/solid/mechanicalProperties` (`passiveMechanicalLaw`).
+`Tmax`, `V0` and `gamma` from `constant/activeTensionProperties`,
+`amplitude` and `TaScale` from `constant/electroMechanicalProperties`, and
+`E`, `nu` from `constant/solid/mechanicalProperties` (`passiveMechanicalLaw`).

@@ -19,19 +19,18 @@ Namespace
     Foam::torsoCoupling
 
 Description
-    How the potential of the region outside the heart is obtained, from the
-    top level of electroProperties:
+    How the potential of the region outside the heart is obtained: the
+    required torsoCoupling of electroProperties, with the conductor in
+    constant/torsoProperties for bath and leadField.
 
-        torso { cellZones (...); conductivityField <name>; ... }
-        torsoCoupling bath | leadField;
+        torsoCoupling none | bath | leadField;
 
+    - none: no torso; the heart wall is the outer boundary.
     - bath: the extracellularPotentialDomain solves phiE on the heart and the
-      torso every step, coupled both ways; bidomainSolver only.
+      torso every step, coupled both ways; myocardiumModel bidomain only.
     - leadField: torsoECG uses the lead fields that buildLeadFields
-      precomputes for the torso; one-way; monodomainSolver or
-      bidomainSolver.
-
-    torso and torsoCoupling are given together or not at all.
+      precomputes for the torso; one-way; myocardiumModel monodomain
+      or bidomain.
 
 SourceFiles
     torsoCoupling.C
@@ -59,15 +58,9 @@ enum class type
     leadField
 };
 
-//- The torsoCoupling of the top-level electroProperties: none when it has
-//  neither torso nor torsoCoupling. Fatal when only one of them is given or
-//  the value is not bath or leadField.
+//- The torsoCoupling of electroProperties (required): none, bath or
+//  leadField
 type read(const dictionary& electroProperties);
-
-//- read() of the electroProperties that holds myocardiumCoeffs, the
-//  <myocardiumSolver>Coeffs block; fatal when myocardiumCoeffs has no
-//  enclosing dictionary
-type readFromCoeffs(const dictionary& myocardiumCoeffs);
 
 //- The keyword of a coupling (none, bath, leadField)
 word name(const type coupling);

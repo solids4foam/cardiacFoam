@@ -60,7 +60,7 @@ class myocardiumPrePacing
         const fvMesh& mesh_;
 
         //- Ionic model dictionary of the myocardium
-        const dictionary electroProperties_;
+        const dictionary cellModel_;
 
         //- Case time step, the single-cell default [s]
         const scalar dt_;
@@ -104,7 +104,7 @@ public:
         myocardiumPrePacing
         (
             const fvMesh& mesh,
-            const dictionary& electroProperties,
+            const dictionary& cellModel,
             const scalar dt,
             const scalarField* heterogeneityFieldValues,
             const label nCells

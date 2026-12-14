@@ -4,9 +4,9 @@ name = "listCellModelsVariables"
 description = "List ionic and active-tension model variables for a configured cardiacFoam case."
 
 purpose = """
-Reads constant/physicsProperties and constant/electroProperties to determine
-the active physics setup, then instantiates the configured ionicModel and
-optional activeTensionModel to list their state variables, algebraic variables,
+Reads constant/physicsProperties and the electro dictionaries to determine
+the active physics setup, then instantiates the ionicModel of ionicProperties
+and the optional activeTensionModel of activeTensionProperties to list their state variables, algebraic variables,
 constants (with initial values), and rate variables. The same report is echoed to
 the terminal and written to postProcessing/listCellModelsVariables.txt for later
 reference when configuring outputVariables in the solver.

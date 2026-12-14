@@ -60,7 +60,8 @@ eikonalMonodomainPvjCoupler::eikonalMonodomainPvjCoupler
     (
         IOobject
         (
-            IOobject::groupName("vmTemplateOffset", dict.dictName()),
+            // Named after the network entry that holds this coupling
+            IOobject::groupName("vmTemplateOffset", dict.parent().dictName()),
             primaryDomain.mesh().time().timeName(),
             primaryDomain.mesh(),
             IOobject::NO_READ,
@@ -83,7 +84,7 @@ eikonalMonodomainPvjCoupler::eikonalMonodomainPvjCoupler
     else
     {
         FatalErrorInFunction
-            << "Missing rPvj in domainCouplings dictionary for "
+            << "Missing rPvj in the coupling dictionary for "
             << "eikonalMonodomainPvjCoupler" << exit(FatalError);
     }
 

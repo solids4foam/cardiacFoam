@@ -43,18 +43,15 @@ Foam::ionicModel::ionicModel(const dictionary& dict,
     if (dict_.found("outputVariables"))
     {
         const dictionary& outDict = dict_.subDict("outputVariables");
-        if (outDict.found("ionic"))
-        {
-            const dictionary& ionicOut = outDict.subDict("ionic");
-            if (ionicOut.found("export"))
-            {
-                ionicOut.lookup("export") >> variableExport_;
-            }
 
-            if (ionicOut.found("debug"))
-            {
-                ionicOut.lookup("debug") >> debugVarNames_;
-            }
+        if (outDict.found("export"))
+        {
+            outDict.lookup("export") >> variableExport_;
+        }
+
+        if (outDict.found("debug"))
+        {
+            outDict.lookup("debug") >> debugVarNames_;
         }
     }
 }

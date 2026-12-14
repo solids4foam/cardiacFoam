@@ -30,32 +30,12 @@ namespace Foam
 defineTypeNameWithName(electrophysiologyModel, "electrophysiologyModel");
 defineDebugSwitch(electrophysiologyModel, 0);
 
-//  Register under the dict keys that users write in electroProperties.
-//  "monodomainSolver", "bidomainSolver" and "eikonalSolver" all map to this
-//  single class; electroModel::New passes the selected name, which the
-//  builder uses to build the myocardium domain and its kernel.
 addNamedToRunTimeSelectionTable
 (
     electroModel,
     electrophysiologyModel,
     dictionary,
-    monodomainSolver
-);
-
-addNamedToRunTimeSelectionTable
-(
-    electroModel,
-    electrophysiologyModel,
-    dictionary,
-    bidomainSolver
-);
-
-addNamedToRunTimeSelectionTable
-(
-    electroModel,
-    electrophysiologyModel,
-    dictionary,
-    eikonalSolver
+    electrophysiology
 );
 
 } // End namespace Foam
@@ -67,26 +47,21 @@ addNamedToRunTimeSelectionTable
 
 Foam::electrophysiologyModel::electrophysiologyModel
 (
-    const word& solverType,
+    const word& modelType,
     Time& runTime,
     const word& region
 )
 :
-    electroModel(solverType, runTime, region)
+    electroModel(modelType, runTime, region)
 {
-    // The torso coupling, read once: with a bath the bath domain owns phiE
-    const torsoCoupling::type coupling = torsoCoupling::read(*this);
-
     // Assemble myocardiumDomain (FVM kernel + ionic model + optional
-    // verification) or eikonalMyocardiumDomain for the solver type
+    // verification) or eikonalMyocardiumDomain, by myocardiumModel
     electrophysicsSystemBuilder::configureMyocardiumDomain
     (
         domainSystem_,
         mesh(),
-        myocardiumSolverType(),
-        electroProperties(),
-        runTime.deltaTValue(),
-        coupling
+        dictionaries(),
+        runTime.deltaTValue()
     );
 
     readRestartState();
@@ -94,22 +69,21 @@ Foam::electrophysiologyModel::electrophysiologyModel
     electrophysicsSystemBuilder::configureAdvanceScheme
     (
         domainSystem_,
-        electroProperties()
+        dictionaries().myocardium()
     );
 
     electrophysicsSystemBuilder::configureBathPotentialDomain
     (
         domainSystem_,
         mesh(),
-        *this,
-        coupling
+        dictionaries()
     );
 
     electrophysicsSystemBuilder::configureConductionDomains
     (
         domainSystem_,
         mesh(),
-        electroProperties(),
+        dictionaries(),
         runTime.deltaTValue()
     );
 
@@ -133,13 +107,6 @@ void Foam::electrophysiologyModel::writeRestartState() const
     {
         domainSystem_.myocardium().writeRestartState();
     }
-}
-
-
-void Foam::electrophysiologyModel::writeFields(const Time& runTime)
-{
-    electroModel::writeFields(runTime);
-    writeRestartState();
 }
 
 

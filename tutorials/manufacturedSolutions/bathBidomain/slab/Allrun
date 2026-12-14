@@ -10,7 +10,8 @@ usage()
     cat <<USAGE
 Usage: ${0##*/} [parallel] [OPTION]...
 
-Options (parameters are written to local/ and included by the dictionaries):
+Options (-variant links a dictionary variant of constant/; the other values are written
+to local/ and included by the dictionaries):
   parallel                  decomposePar, run cardiacFoam in parallel, reconstructPar
   -mesh hex|tet             blockMesh box (default) or gmsh tetrahedra
                             (three_domain_box.geo.template, 3D only)
@@ -173,26 +174,15 @@ mkdir local
 
 echo "N $N;" > local/mesh
 
-cat > local/solver <<EOF
-dimension               "${dim}D";
-bathPredictorCorrector  $predictorCorrector;
-EOF
-echo "fdaBathVariant  $variant;" > local/verifier
+# Electro dictionaries: link the
+# torso of the bath boundary variant; the electrode pair replaces the ground on
+# xMin by the opposite current
+ln -nsf "torsoProperties.$variant" constant/torsoProperties
 
-# The electrode pair replaces the ground on xMin by the opposite current
-cat > local/torso <<EOF
-interfaceConductivityInterpolation $interface;
-EOF
-if [ "$variant" = electrodePair ]
-then
-    cat >> local/torso <<EOF
-#remove groundPatches
-surfaceCurrentPatches
-{
-    xMin            -0.01;
-}
-EOF
-fi
+echo "dimension               \"${dim}D\";" > local/dimension
+echo "bathPredictorCorrector  $predictorCorrector;" > local/predictorCorrector
+echo "fdaBathVariant  $variant;" > local/verifier
+echo "interfaceConductivityInterpolation $interface;" > local/interface
 
 if [ "$gradient" = GaussLinear ]
 then

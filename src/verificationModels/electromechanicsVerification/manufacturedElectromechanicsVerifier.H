@@ -57,7 +57,12 @@ public:
 
     OverrideTypeName("manufacturedElectromechanicsVerifier");
 
-    explicit manufacturedElectromechanicsVerifier(const dictionary& dict);
+    //- Construct; Tmax, V0 and gamma from activeTensionProperties constants
+    manufacturedElectromechanicsVerifier
+    (
+        const dictionary& dict,
+        const dictionary& activeTension
+    );
 
     virtual void initialize
     (

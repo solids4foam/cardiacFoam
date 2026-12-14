@@ -26,6 +26,7 @@ Author
 #include "Gaur_2021.H"
 #include "Gaur_2021Names.H"
 #include "StimulusProtocolPOD.H"
+#include "safeSigmoid.H"
 #include <cmath>
 
 namespace Foam
@@ -264,12 +265,12 @@ CARDIAC_HOST_DEVICE inline void GaurComputeVariablesBatch
 
         const double aa_h = ((s_cell_v >= -40.0) ? 0.0 : 0.057 * std::exp(-(s_cell_v + 80.0) / 6.8));
         const double aa_j = ((s_cell_v >= -40.0) ? 0.0 : (-25428.0 * std::exp(0.2444 * s_cell_v) - 6.948e-06 * std::exp(-0.04391 * s_cell_v)) * (s_cell_v + 37.78) / (1.0 + std::exp(0.311 * (s_cell_v + 79.23))));
-        const double aa_m = 1.0 / (1.0 + std::exp((-60.0 - s_cell_v) / 5.0));
+        const double aa_m = divOnePlusExp(1.0, (-60.0 - s_cell_v) / 5.0);
         const double bb_h = ((s_cell_v >= -40.0) ? 0.77 / (0.13 * (1.0 + std::exp(-(s_cell_v + 10.66) / 11.1))) : 2.7 * std::exp(0.079 * s_cell_v) + 310000.0 * std::exp(0.3485 * s_cell_v));
-        const double bb_j = ((s_cell_v >= -40.0) ? 0.6 * std::exp(0.057 * s_cell_v) / (1.0 + std::exp(-0.1 * (s_cell_v + 32.0))) : 0.02424 * std::exp(-0.01052 * s_cell_v) / (1.0 + std::exp(-0.1378 * (s_cell_v + 40.14))));
-        const double bb_m = 0.1 / (1.0 + std::exp((s_cell_v + 35.0) / 5.0)) + 0.1 / (1.0 + std::exp((s_cell_v - 50.0) / 200.0));
-        const double h_inf = 1.0 / ((1.0 + std::exp((s_cell_v + 71.55) / 7.43)) * (1.0 + std::exp((s_cell_v + 71.55) / 7.43)));
-        const double m_inf = 1.0 / ((1.0 + std::exp((-56.86 - s_cell_v) / 9.03)) * (1.0 + std::exp((-56.86 - s_cell_v) / 9.03)));
+        const double bb_j = ((s_cell_v >= -40.0) ? 0.6 * std::exp(0.057 * s_cell_v) / (1.0 + std::exp(-0.1 * (s_cell_v + 32.0))) : divOnePlusExp(0.02424 * std::exp(-0.01052 * s_cell_v), -0.1378 * (s_cell_v + 40.14)));
+        const double bb_m = divOnePlusExp(0.1, (s_cell_v + 35.0) / 5.0) + 0.1 / (1.0 + std::exp((s_cell_v - 50.0) / 200.0));
+        const double h_inf = invSqOnePlusExp((s_cell_v + 71.55) / 7.43);
+        const double m_inf = invSqOnePlusExp((-56.86 - s_cell_v) / 9.03);
         const double INa = c_GNa * s_I_Na_m * s_I_Na_m * s_I_Na_m * s_I_Na_h * s_I_Na_j * (s_cell_v - ENa);
         const double j_inf = h_inf;
         const double tau_h = 1.0 / (aa_h + bb_h);
@@ -278,7 +279,7 @@ CARDIAC_HOST_DEVICE inline void GaurComputeVariablesBatch
 
         const double aml = 0.32 * ((s_cell_v == -47.13) ? 10.0 : -(s_cell_v + 47.13) / (std::exp(-0.1 * (s_cell_v + 47.13)) - 1.0));
         const double bml = 0.08 * std::exp(-s_cell_v / 11.0);
-        const double hl_inf = 1.0 / (1.0 + std::exp((s_cell_v + 91.0) / 6.1));
+        const double hl_inf = divOnePlusExp(1.0, (s_cell_v + 91.0) / 6.1);
         const double INaL_val = c_GNaL * s_INaL_ml * s_INaL_ml * s_INaL_ml * s_INaL_hl * (s_cell_v - ENa);
         const double ml_inf = aml / (aml + bml);
         const double tau_ml = 1.0 / (aml + bml);
@@ -287,13 +288,13 @@ CARDIAC_HOST_DEVICE inline void GaurComputeVariablesBatch
         const double PhiCaL = 2.0 * c_F * (s_cass * std::exp(2.0 * (s_cell_v * c_F / (c_R * c_T))) - 0.341 * c_cao) * ((s_cell_v == 0.0) ? 1.0 : 2.0 * vfrt / (std::exp(2.0 * vfrt) - 1.0));
         const double PhiCaNa = c_F * (0.75 * s_nass * std::exp(vfrt) - 0.75 * c_nao) * ((s_cell_v == 0.0) ? 1.0 : vfrt / (std::exp(vfrt) - 1.0));
         const double f_act = s_ICaL_ff * s_ICaL_fs;
-        const double tau_d = 0.6 + 1.0 / (std::exp(-0.05 * (s_cell_v + 6.0)) + std::exp(0.09 * (s_cell_v + 14.0)));
+        const double tau_d = 0.6 + divExpSum(1.0, 1.0, -0.05 * (s_cell_v + 6.0), 1.0, 0.09 * (s_cell_v + 14.0));
         const double tau_fca = 10.0 * CaMK_f + 0.5 + 1.0 / (1.0 + s_cass / 0.003);
-        const double tau_ff = 7.0 + 1.0 / (0.0045 * std::exp(-(s_cell_v + 20.0) / 10.0) + 0.0045 * std::exp((s_cell_v + 20.0) / 10.0));
-        const double tau_fs = 70.0 + 1.0 / (3.5e-05 * std::exp(-(s_cell_v + 5.0) / 4.0) + 3.5e-05 * std::exp((s_cell_v + 5.0) / 6.0));
+        const double tau_ff = 7.0 + divExpSum(1.0, 0.0045, -(s_cell_v + 20.0) / 10.0, 0.0045, (s_cell_v + 20.0) / 10.0);
+        const double tau_fs = 70.0 + divExpSum(1.0, 3.5e-05, -(s_cell_v + 5.0) / 4.0, 3.5e-05, (s_cell_v + 5.0) / 6.0);
         const double ICaL_val = c_PCa * PhiCaL * s_ICaL_d * f_act * s_ICaL_fca;
-        const double d_inf = 1.0 / (1.0 + std::exp(-(s_cell_v - c_vhalf_d) / 6.2));
-        const double f_inf = 1.0 / (1.0 + std::exp((s_cell_v - c_vhalff) / 4.9)) + 0.35 / (1.0 + std::exp((45.0 - s_cell_v) / 20.0));
+        const double d_inf = divOnePlusExp(1.0, -(s_cell_v - c_vhalf_d) / 6.2);
+        const double f_inf = divOnePlusExp(1.0, (s_cell_v - c_vhalff) / 4.9) + 0.35 / (1.0 + std::exp((45.0 - s_cell_v) / 20.0));
         const double ICaK = c_PCaK * PhiCaK * s_ICaL_d * f_act * s_ICaL_fca;
         const double ICaNa = c_PCaNa * PhiCaNa * s_ICaL_d * f_act * s_ICaL_fca;
         const double fca_inf = 0.3 / (1.0 - ((ICaL_val > 0.0) ? 0.0 : ICaL_val / 0.05)) + 0.55 / (1.0 + s_cass / 0.003) + 0.15;
@@ -301,7 +302,7 @@ CARDIAC_HOST_DEVICE inline void GaurComputeVariablesBatch
         const double fs_inf = f_inf;
 
         const double rkr = 1.0 / (1.0 + std::exp((s_cell_v + 22.0) / 15.0));
-        const double tau_xr = 12.98 + 1.0 / (0.3652 * std::exp((s_cell_v - 31.66) / 3.869) + 4.123e-05 * std::exp(-(s_cell_v - 47.78) / 20.38));
+        const double tau_xr = 12.98 + divExpSum(1.0, 0.3652, (s_cell_v - 31.66) / 3.869, 4.123e-05, -(s_cell_v - 47.78) / 20.38);
         const double xr_inf = 1.0 / (1.0 + std::exp(-(s_cell_v + 56.8) / 17.8));
         const double IKr_val = c_GKr * std::sqrt(c_ko / 5.4) * s_IKr_xr * rkr * (s_cell_v - EK);
 
@@ -315,9 +316,9 @@ CARDIAC_HOST_DEVICE inline void GaurComputeVariablesBatch
         const double rk1 = 1.0 / (1.0 + std::exp((s_cell_v + 79.3 - 2.6 * c_ko) / 19.6));
         const double IK1_val = c_GK1 * std::sqrt(c_ko / 5.4) * rk1 * (s_cell_v - EK);
 
-        const double alpha_aa = 0.025 / (1.0 + std::exp((s_cell_v + 58.0) / 5.0));
+        const double alpha_aa = divOnePlusExp(0.025, (s_cell_v + 58.0) / 5.0);
         const double beta_aa = 1.0 / (5.0 * (1.0 + std::exp((s_cell_v + 19.0) / -9.0)));
-        const double rito2 = 1.0 / (1.0 + std::exp(-(s_cell_v + 10.0) / 5.0));
+        const double rito2 = divOnePlusExp(1.0, -(s_cell_v + 10.0) / 5.0);
         const double diff_A = ((s_CICR_tjsrol < 5.0) ? -s_CICR_A / 0.1 : 1.0);
         const double trel1factor = 1.0 * 20.0 * (1.0 + 1.0 / (1.0 + std::pow(c_KmCaMK / CaMKa, 8.0))) / (1.0 + std::pow(0.5 / s_cajsr, 8.0));
         const double trel2factor = 50.0 * (1.0 + 1.0 / (1.0 + std::pow(c_KmCaMK / CaMKa, 8.0))) / (1.0 + std::pow(0.5 / s_cacsr, 8.0));

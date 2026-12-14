@@ -50,7 +50,7 @@ struct takeComputed
 Foam::myocardiumPrePacing::myocardiumPrePacing
 (
     const fvMesh& mesh,
-    const dictionary& electroProperties,
+    const dictionary& cellModel,
     const scalar dt,
     const scalarField* heterogeneityFieldValues,
     const label nCells
@@ -68,17 +68,17 @@ Foam::myocardiumPrePacing::myocardiumPrePacing
         )
     ),
     mesh_(mesh),
-    electroProperties_(electroProperties),
+    cellModel_(cellModel),
     dt_(dt),
     regionNames_
     (
-        1, electroProperties.lookupOrDefault<word>("tissue", "myocyte")
+        1, cellModel.lookupOrDefault<word>("tissue", "myocyte")
     ),
     regionFieldValue_(1, 0.0),
     cellRegion_(nCells, 0),
     nBlendedCells_(0),
     pureHeterogeneityDict_(),
-    hasHeterogeneity_(electroProperties.found("ionicHeterogeneity")),
+    hasHeterogeneity_(cellModel.found("ionicHeterogeneity")),
     configs_(),
     regionPaced_(),
     ionicStates_()
@@ -86,7 +86,7 @@ Foam::myocardiumPrePacing::myocardiumPrePacing
     if (hasHeterogeneity_)
     {
         const dictionary& heterogeneityDict =
-            electroProperties.subDict("ionicHeterogeneity");
+            cellModel.subDict("ionicHeterogeneity");
         const word mode
         (
             heterogeneityDict.lookupOrDefault<word>("mode", word::null)
@@ -242,7 +242,7 @@ Foam::autoPtr<Foam::ionicModel> Foam::myocardiumPrePacing::newSingleCell
     // Pacing protocol: prePacingProperties' singleCellStimulus, else the
     // ionic dictionary's own; nstim1 is forced to maxBeats so every beat is
     // paced (its default is a single pulse).
-    dictionary modelDict(electroProperties_);
+    dictionary modelDict(cellModel_);
     if (cfg.hasSingleCellStimulus)
     {
         modelDict.set("singleCellStimulus", cfg.singleCellStimulus);

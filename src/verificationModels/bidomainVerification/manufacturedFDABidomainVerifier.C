@@ -58,8 +58,7 @@ manufacturedFDABidomainVerifier::manufacturedFDABidomainVerifier
         coeffDict,
         ionicSelector::selectDimension(coeffDict, {"1D", "2D", "3D"})
     ).k;
-    // phiEReferenceValue and phiERefPoint are the heart potential pin of the
-    // bidomainSolverCoeffs dict (the parent dict), required as by the solver
+    // The heart potential pin of myocardiumProperties, required as by the solver
     phiEReferenceValue_ = coeffDict.get<scalar>("phiEReferenceValue");
     phiEReferencePoint_ = coeffDict.get<point>("phiERefPoint");
 }

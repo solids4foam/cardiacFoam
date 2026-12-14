@@ -29,7 +29,7 @@ Author
 #define electrophysicsSystemBuilder_H
 
 #include "electrophysicsSystem.H"
-#include "torsoCoupling.H"
+#include "electroDictionaries.H"
 #include "electroStateProvider.H"
 #include "volFields.H"
 
@@ -42,48 +42,46 @@ class electroVerificationModel;
 namespace electrophysicsSystemBuilder
 {
 
+//- The myocardium of myocardiumProperties and, unless eikonal, ionicProperties
 void configureMyocardiumDomain
 (
-    electrophysicsSystem&    system,
-    const fvMesh&            mesh,
-    const word&              solverType,
-    const dictionary&        electroProperties,
-    scalar                   initialDeltaT,
-    const torsoCoupling::type coupling
+    electrophysicsSystem&       system,
+    const fvMesh&               mesh,
+    const electroDictionaries&  dictionaries,
+    scalar                      initialDeltaT
 );
 
+//- The advance scheme of myocardiumProperties
 void configureAdvanceScheme
 (
     electrophysicsSystem& system,
-    const dictionary&     electroProperties
+    const dictionary&     myocardium
 );
 
+//- Per entry of conductionSystemProperties: its domain, solver and coupler
 void configureConductionDomains
 (
-    electrophysicsSystem& system,
-    const fvMesh&         mesh,
-    const dictionary&     electroProperties,
-    scalar                initialDeltaT
+    electrophysicsSystem&       system,
+    const fvMesh&               mesh,
+    const electroDictionaries&  dictionaries,
+    scalar                      initialDeltaT
 );
 
-//- The extracellularPotentialDomain of torsoCoupling bath, from the torso
-//  block of the top-level electroProperties; none for any other coupling
+//- The bath domain of torsoCoupling bath, from myocardium and torso files
 void configureBathPotentialDomain
 (
-    electrophysicsSystem& system,
-    const fvMesh&         mesh,
-    const dictionary&     electroProperties,
-    const torsoCoupling::type coupling
+    electrophysicsSystem&       system,
+    const fvMesh&               mesh,
+    const electroDictionaries&  dictionaries
 );
 
-//- The ECG domains of the ecgDomains block of the top-level
-//  electroProperties
+//- The ECG domains of ecgProperties
 void configureECGDomains
 (
     electrophysicsSystem&       system,
     const myocardiumDomainInterface& myocardium,
     const electroStateProvider* potentialStateProviderPtr,
-    const dictionary&           electroProperties
+    const electroDictionaries&  dictionaries
 );
 
 } // End namespace electrophysicsSystemBuilder

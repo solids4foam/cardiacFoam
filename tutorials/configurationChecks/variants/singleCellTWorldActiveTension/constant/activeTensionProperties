@@ -1,0 +1,27 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| cardiacFoam: the OpenFOAM heart project                                     |
+| Version:     v0.1                                                           |
+| Web:         https://cardiacFoam.github.io                                  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      activeTensionProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+activeTensionModel LandNiedererTWorld;
+
+// ODE settings of the active-tension model, equal to those of the cell model
+solver        RKF45;
+maxSteps      1000000000;
+
+outputVariables
+{
+    export (AV_Ta);
+}
+
+// ************************************************************************* //

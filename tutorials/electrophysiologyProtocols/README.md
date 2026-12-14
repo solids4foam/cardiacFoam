@@ -14,6 +14,9 @@ electrophysiologyProtocols/
 │   └── eikonal1DCableCV/
 ├── rotorInstability/            sustained re-entry / spiral-wave check
 └── purkinjeRestitution2D/       multi-beat Purkinje network coupled to a 2D slab
+    ├── antegrade/               restitution network paced at its root
+    ├── retrograde/              restitution network entered from the tissue
+    └── monodomain/              cable network, reaction-diffusion coupling
 ```
 
 ## `singleCell/`
@@ -52,9 +55,10 @@ blowing up.
 ## `purkinjeRestitution2D/`
 
 A small Purkinje tree coupled to a 2D monodomain slab, paced over several
-beats. Checks the network's escape rhythm, capture and block at short
-coupling intervals, retrograde activation from the tissue, and the
-reaction-diffusion network coupling in parallel.
+beats, in three sibling cases. `antegrade` checks the network's escape
+rhythm, capture and block at short coupling intervals; `retrograde`
+activation from the tissue; `monodomain` the reaction-diffusion network
+coupling in parallel.
 
 ## Pre-checking tissue types and pathologies
 
@@ -69,7 +73,7 @@ shape and duration of a tissue type or an ionic parametrisation (e.g. an
 | `singleCell` | `regression` |
 | `ionicHeterogeneity` | `regression` (including the `ionicConstantOverrides` run) |
 | `rotorInstability` | `full` |
-| `purkinjeRestitution2D` | `full` |
+| `purkinjeRestitution2D/antegrade`, `purkinjeRestitution2D/retrograde`, `purkinjeRestitution2D/monodomain` | `full` |
 | `restitutionCurves_s1s2Protocol` | `regression` (the S2 stimulus and the Euler integrator) |
 | `cableProtocol/monodomain1DCableCV` | `none`: the monodomain is checked by `manufacturedSolutions/monodomain/cube` and the Niederer benchmark |
 | `cableProtocol/eikonal1DCableCV` | `none`: the eikonal solver is checked by `manufacturedSolutions/eikonal/cube` |

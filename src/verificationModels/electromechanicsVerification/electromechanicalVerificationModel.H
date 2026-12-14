@@ -52,8 +52,8 @@ public:
         autoPtr,
         electromechanicalVerificationModel,
         dictionary,
-        (const dictionary& dict),
-        (dict)
+        (const dictionary& dict, const dictionary& activeTension),
+        (dict, activeTension)
     );
 
     explicit electromechanicalVerificationModel(const dictionary& dict);
@@ -62,9 +62,11 @@ public:
 
     static bool configured(const dictionary& dict);
 
+    //- Select from the coupling coefficients and activeTensionProperties
     static autoPtr<electromechanicalVerificationModel> New
     (
-        const dictionary& dict
+        const dictionary& dict,
+        const dictionary& activeTension
     );
 
     virtual void initialize

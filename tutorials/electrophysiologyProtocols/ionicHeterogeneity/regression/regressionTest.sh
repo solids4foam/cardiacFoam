@@ -18,7 +18,7 @@ fi
 #
 # Two runs, both seconds: the probe as configured
 # (regression/ionicHeterogeneity.reference), then with
-# constant/ionicConstantOverrides (./Allrun overrides,
+# constant/ionicProperties.overrides (./Allrun overrides,
 # regression/overrides.reference). The second is the suite's check of
 # ionicConstantOverrides: a global scale, a set and a scale on named regions.
 # Its log must report each of the three.

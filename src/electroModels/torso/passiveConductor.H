@@ -19,8 +19,8 @@ Class
     passiveConductor
 
 Description
-    Passive heart+torso conductor on the base mesh, built from the torso
-    block of electroProperties (torsoSettings): the cell and face
+    Passive heart+torso conductor on the base mesh, built from
+    constant/torsoProperties (torsoSettings): the cell and face
     conductivities, the operator for a base-mesh potential and its heart
     companion, the boundary data of the potential (patch types, ground
     values, surface currents), the reference pin and the heart intracellular
@@ -150,8 +150,7 @@ public:
     };
 
 
-    //- The keys of the top-level torso block of electroProperties: the
-    //  single reader of these keys
+    //- The keys of torsoProperties: the single reader of these keys
     struct torsoSettings
     {
         //- Torso cellZones (cellZones, required)
@@ -490,7 +489,7 @@ public:
     //  coupled) with a heart cell
     labelList wallTorsoCells() const;
 
-    //- The torso block the conductor is built from
+    //- The torsoProperties the conductor is built from
     const torsoSettings& torso() const
     {
         return torso_;

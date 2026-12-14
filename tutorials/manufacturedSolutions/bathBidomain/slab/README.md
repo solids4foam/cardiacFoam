@@ -94,9 +94,9 @@ The `sides` patches carry no current.
 
 ### Stack
 
-- myocardium solver: `bidomainSolver`, `solutionAlgorithm implicit`,
+- myocardium model: `myocardiumModel bidomain`, `solutionAlgorithm implicit`,
   `timeCouplingScheme godunov`, `ddt(Vm)` `backward`
-- bath: `torsoCoupling bath` with the top-level `torso` block (cellZone
+- bath: `torsoCoupling bath` with `constant/torsoProperties` (cellZone
   `bath`, `conductivityField bodyAndOrgansConductivity`), the heart on
   `cellZone myocardium` with `bathHeartPhiETrace zeroGradient`,
   `interfaceConductivityInterpolation`
@@ -133,9 +133,16 @@ conductivity `0/bodyAndOrgansConductivity`.
 ./Allclean
 ```
 
-Every option writes a file in `local/`, which the dictionaries include;
-`Allclean` removes `local/`, `0/` and the mesh. `Allrun` stops with
-`run ./Allclean first` if a mesh log exists.
+The electro dictionaries are `constant/electroProperties`,
+`constant/myocardiumProperties`, `constant/ionicProperties` and the variant
+files `constant/torsoProperties.groundElectrode|electrodePair`.
+`constant/torsoProperties` is a symbolic link tracked in git, which `Allrun`
+points at the file of `-variant`. Default:
+`torsoProperties.groundElectrode`. An edit through `constant/torsoProperties`
+changes the variant file it points to. Every other option writes a file in
+`local/`, which the dictionaries include; `Allclean` removes `local/`, `0/`
+and the mesh and points the link back at the default. `Allrun` stops with `run ./Allclean first` if a
+mesh log exists.
 
 | option | effect | default |
 |---|---|---|
@@ -144,7 +151,7 @@ Every option writes a file in `local/`, which the dictionaries include;
 | `-dim 1\|2\|3` | dimension of the hex box and of the manufactured states | 3 |
 | `-N n` | cells per unit length; tet: element size `1/n` | 20 |
 | `-seed n` | gmsh random seed (`-mesh tet`) | 1 |
-| `-variant groundElectrode\|electrodePair` | bath boundary variant | groundElectrode |
+| `-variant groundElectrode\|electrodePair` | bath boundary variant (`torsoProperties.groundElectrode` or `.electrodePair`) and `fdaBathVariant` | groundElectrode |
 | `-predictorCorrector yes\|no` | `bathPredictorCorrector` | yes |
 | `-interface distanceWeightedHarmonic\|conormalHarmonic` | `interfaceConductivityInterpolation` | distanceWeightedHarmonic |
 | `-gradient leastSquares\|GaussLinear` | cell-gradient reconstruction | leastSquares |

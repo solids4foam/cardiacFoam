@@ -17,9 +17,8 @@ to restart from, and a serial state cannot start a parallel run.
   `solid` in an electromechanics case.
 
 A state file holds one row per cell, in ascending cell order. When the
-myocardium is solved on a `cellZone` (a `cellZone` entry in the coefficients
-of the `myocardiumSolver` in `constant/electroProperties`, as in a heart inside
-a torso), its states hold one row per cell of the zone, in ascending cell
+myocardium is solved on a `cellZone` (`cellZone` in `myocardiumProperties`, as
+in a heart inside a torso), its states hold one row per cell of the zone, in ascending cell
 order: the order in which `fvMeshSubset` numbers the cells of the myocardium
 mesh, in the undecomposed case and on each processor. The utility reads the
 zone from the undecomposed mesh and moves each file by its row count: the

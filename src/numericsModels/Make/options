@@ -1,5 +1,7 @@
 EXE_INC = \
     -IsealedWall \
+    -IboundaryCorrection \
+    -Igradient \
     -Iinterface \
     -IpureNeumann \
     -Idiffusion \

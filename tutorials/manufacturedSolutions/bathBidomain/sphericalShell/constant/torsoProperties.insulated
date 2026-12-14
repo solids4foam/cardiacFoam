@@ -1,0 +1,35 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v1912                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version         2;
+    format          ascii;
+    class           dictionary;
+    location        "constant";
+    object          torsoProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Variant insulated (default): Allrun -outer insulated
+//
+// The bath: the pool and the outer bath, the conductivity written by
+// setManufacturedFields; insulated outer sphere (pinned at phiERefPoint).
+// conormalHarmonic: the cross and non-orthogonal terms of the interface faces
+// use the jump-aware gradient (distanceWeightedHarmonic leaves a first-order
+// error at the concave interface)
+
+cellZones       ( bloodPool bath );
+conductivityField bodyAndOrgansConductivity;
+interfaceConductivityInterpolation conormalHarmonic;
+// Allrun -interface
+#includeIfPresent "<case>/local/interface"
+phiERefPoint    ( 1.3137 0.0371 0.0459 );
+phiEReferenceValue 0;
+
+
+// ************************************************************************* //

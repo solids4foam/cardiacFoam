@@ -1,0 +1,36 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  2412                                  |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+FoamFile
+{
+    version         2;
+    format          ascii;
+    class           dictionary;
+    location        "constant";
+    object          torsoProperties;
+}
+
+// Variant electrodePair: Allrun -variant electrodePair, the currents -alpha
+// on xMin and alpha on xMax, no ground, phiE pinned at phiERefPoint
+
+cellZones       ( bath );
+conductivityField bodyAndOrgansConductivity;
+interfaceConductivityInterpolation distanceWeightedHarmonic;
+// Allrun -interface
+#includeIfPresent "<case>/local/interface"
+surfaceCurrentPatches
+{
+    xMax            0.01;
+    xMin            -0.01;
+}
+// Inside one cell at every level; used by the electrodePair variant only
+phiERefPoint    ( -0.9013 0.0437 0.0437 );
+phiEReferenceValue 0;
+
+
+// ************************************************************************* //

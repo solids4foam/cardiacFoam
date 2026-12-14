@@ -90,7 +90,8 @@ public:
 
     manufacturedShellEikonalVerifier
     (
-        const dictionary& electroProperties,
+        const dictionary& myocardiumDict,
+        const dictionary& conductionSystem,
         const fvMesh& mesh,
         const volTensorField& conductivity,
         const dimensionedScalar& chi,
