@@ -38,6 +38,7 @@ Author
 #include "myocardiumSolver.H"
 #include "stimulusIO.H"
 #include "Switch.H"
+#include "electroporation.H"
 
 namespace Foam
 {
@@ -80,6 +81,9 @@ protected:
     word timeCouplingScheme_;
     scalar activationThreshold_;
     bool setDeltaT_;
+
+    //- Null without an 'electroporation' sub-dictionary
+    autoPtr<electroporation> electroporationPtr_;
 
     void updateExternalStimulusCurrent
     (

@@ -322,7 +322,16 @@ myocardiumDomain::myocardiumDomain
     (
         electroProperties_.lookupOrDefault<scalar>("activationThreshold", 0.0)
     ),
-    setDeltaT_(true)
+    setDeltaT_(true),
+    electroporationPtr_
+    (
+        electroporation::New
+        (
+            electroProperties_,
+            resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_),
+            myocardiumFieldReadOption(meshSubsetPtr_.get())
+        )
+    )
 {
     sealedWallPolicy::publish(Vm_, diffusionSolverPtr_->sealedHeartBoundary());
 
@@ -333,6 +342,16 @@ myocardiumDomain::myocardiumDomain
         readMappedCellField(Vm_, supportMesh_, cellMap);
         readMappedCellField(sourceField_, supportMesh_, cellMap);
         readMappedCellField(activationTime_, supportMesh_, cellMap);
+
+        if (electroporationPtr_)
+        {
+            readMappedCellField
+            (
+                electroporationPtr_->poreDensity(),
+                supportMesh_,
+                cellMap
+            );
+        }
 
         VmPrev_ = Vm_;
     }
@@ -645,6 +664,13 @@ void myocardiumDomain::prepareTimeStep(scalar t0, scalar dt)
         implicitSourceCoeff_.dimensions(),
         0.0
     );
+
+    if (electroporationPtr_)
+    {
+        electroporationPtr_->advance(Vm_, dt);
+        electroporationPtr_->addImplicitCoeff(implicitSourceCoeff_, Vm_, chi_);
+    }
+
     implicitSourceCoeff_.correctBoundaryConditions();
 }
 
@@ -1040,6 +1066,16 @@ void myocardiumDomain::write()
         writeMappedCellField(Iion_, supportMesh_, cellMap);
         writeMappedCellField(activationTime_, supportMesh_, cellMap);
 
+        if (electroporationPtr_)
+        {
+            writeMappedCellField
+            (
+                electroporationPtr_->poreDensity(),
+                supportMesh_,
+                cellMap
+            );
+        }
+
         if (const volScalarField* phiEPtr = diffusionSolverPtr_->phiEPtr())
         {
             writeMappedCellField(*phiEPtr, supportMesh_, cellMap);
@@ -1072,6 +1108,11 @@ void myocardiumDomain::write()
     sourceField_.write();
     Iion_.write();
     activationTime_.write();
+
+    if (electroporationPtr_)
+    {
+        electroporationPtr_->poreDensity().write();
+    }
 
     if (const volScalarField* phiEPtr = diffusionSolverPtr_->phiEPtr())
     {
