@@ -43,7 +43,7 @@ monodomainSolver::monodomainSolver
     const fvMesh& mesh,
     const fvMesh& supportMesh,
     const fvMeshSubset* meshSubsetPtr,
-    const dictionary& electroProperties,
+    const dictionary& myocardiumDict,
     const bool externalPhiE
 )
 :
@@ -54,12 +54,12 @@ monodomainSolver::monodomainSolver
             mesh,
             supportMesh,
             meshSubsetPtr,
-            electroProperties
+            myocardiumDict
         )
     ),
     sealedHeartBoundary_
     (
-        electroProperties.get<Switch>("sealedHeartBoundary")
+        myocardiumDict.get<Switch>("sealedHeartBoundary")
     )
 {}
 
@@ -68,7 +68,7 @@ tmp<volTensorField> monodomainSolver::initialiseConductivity
     const fvMesh& mesh,
     const fvMesh& supportMesh,
     const fvMeshSubset* meshSubsetPtr,
-    const dictionary& electroProperties
+    const dictionary& myocardiumDict
 ) const
 {
     return readConductivityField
@@ -76,7 +76,7 @@ tmp<volTensorField> monodomainSolver::initialiseConductivity
         mesh,
         supportMesh,
         meshSubsetPtr,
-        electroProperties,
+        myocardiumDict,
         conductivityFieldSpec
         {
             "Conductivity",

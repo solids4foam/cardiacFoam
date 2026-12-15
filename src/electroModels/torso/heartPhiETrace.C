@@ -18,7 +18,6 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "heartPhiETrace.H"
-#include "torsoCoupling.H"
 #include "Switch.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
@@ -32,18 +31,18 @@ const Foam::Enum<Foam::heartPhiETrace::type> Foam::heartPhiETrace::names
 
 Foam::heartPhiETrace::type Foam::heartPhiETrace::readWithTorso
 (
-    const dictionary& myocardiumCoeffs
+    const dictionary& myocardium
 )
 {
-    const type trace = names.get("bathHeartPhiETrace", myocardiumCoeffs);
+    const type trace = names.get("bathHeartPhiETrace", myocardium);
 
     if
     (
         trace == type::global
-     && !myocardiumCoeffs.get<Switch>("sealedHeartBoundary")
+     && !myocardium.get<Switch>("sealedHeartBoundary")
     )
     {
-        FatalIOErrorInFunction(myocardiumCoeffs)
+        FatalIOErrorInFunction(myocardium)
             << "bathHeartPhiETrace global requires sealedHeartBoundary true"
             << exit(FatalIOError);
     }
@@ -54,23 +53,20 @@ Foam::heartPhiETrace::type Foam::heartPhiETrace::readWithTorso
 
 Foam::heartPhiETrace::type Foam::heartPhiETrace::read
 (
-    const dictionary& myocardiumCoeffs
+    const dictionary& myocardium,
+    const torsoCoupling::type coupling
 )
 {
-    if
-    (
-        torsoCoupling::readFromCoeffs(myocardiumCoeffs)
-     != torsoCoupling::type::none
-    )
+    if (coupling != torsoCoupling::type::none)
     {
-        return readWithTorso(myocardiumCoeffs);
+        return readWithTorso(myocardium);
     }
 
-    if (myocardiumCoeffs.found("bathHeartPhiETrace"))
+    if (myocardium.found("bathHeartPhiETrace"))
     {
-        FatalIOErrorInFunction(myocardiumCoeffs)
+        FatalIOErrorInFunction(myocardium)
             << "bathHeartPhiETrace sets the heart phiE at the heart-torso "
-            << "wall, but electroProperties has no torso"
+            << "wall, but electroProperties has no torso (torsoCoupling none)"
             << exit(FatalIOError);
     }
 

@@ -9,7 +9,7 @@
   "sweep": {
     "mode": "zip",
     "independent": {
-      "constant/electroProperties:eikonalSolverCoeffs.conductivity": [
+      "constant/myocardiumProperties:conductivity": [
         {
           "value": [0.111453302, 0, 0, 0.12158542, 0, 0.030396355],
           "dimensions": [-1, -3, 3, 0, 0, 2, 0]
@@ -59,7 +59,7 @@
           "dimensions": [-1, -3, 3, 0, 0, 2, 0]
         }
       ],
-      "constant/electroProperties:eikonalSolverCoeffs.eikonalAdvectionDiffusionApproach": [false, false, true, false, false, true, false, false, true, false, false, true],
+      "constant/myocardiumProperties:eikonalAdvectionDiffusionApproach": [false, false, true, false, false, true, false, false, true, false, false, true],
       "tetNumberCells": [10, 10, 10, 20, 20, 20, 30, 30, 30, 40, 40, 40],
       "caseId": ["axis_explicit_tolerance1e-10_N10", "rotated_explicit_tolerance1e-10_N10", "rotated_advectionDiffusion_tolerance1e-10_N10", "axis_explicit_tolerance1e-10_N20", "rotated_explicit_tolerance1e-10_N20", "rotated_advectionDiffusion_tolerance1e-10_N20", "axis_explicit_tolerance1e-10_N30", "rotated_explicit_tolerance1e-10_N30", "rotated_advectionDiffusion_tolerance1e-10_N30", "axis_explicit_tolerance1e-10_N40", "rotated_explicit_tolerance1e-10_N40", "rotated_advectionDiffusion_tolerance1e-10_N40"]
     }

@@ -9,7 +9,7 @@ centre has the smallest x, y or z (on hexahedra the first cell layer). The
 case writes the activation-time errors against the exact solution and, in 3D,
 the eikonal-driven ECG errors against its reference integral.
 
-- **Exercises:** the interior discretisation of `eikonalSolver` (the metric
+- **Exercises:** the interior discretisation of the eikonal myocardium (the metric
   term, the corrected Laplacian, the cell-gradient reconstruction, the outer
   fixed point) and `eikonalECG` with its template. It does not check a wall
   treatment, the zero-gradient outer boundary of ordinary runs or the
@@ -95,7 +95,7 @@ templates.
 
 ### Stack
 
-- myocardium solver: `eikonalSolver`, the metric term `c0 |grad psi|_M` as
+- myocardium model: `myocardiumModel eikonal`, the metric term `c0 |grad psi|_M` as
   the bounded convection term `u . grad psi` (`div(phiU,activationTime) Gauss
   linearUpwind limitedGrad`) or evaluated explicitly (`-formulation`)
 - outer fixed point: `nOuterCorrectors 8000`, relaxation 0.9, residual
@@ -103,7 +103,11 @@ templates.
 - field verifier: `manufacturedEikonalVerifier`
 - ECG: `eikonalECG` with `manufacturedEikonalECGVerifier` (`domain cube`,
   the default, where `sphericalShell/` uses `domain shell`)
-- gradient: `leastSquares` or `Gauss linear` (`-gradient`)
+- gradient: `leastSquares`, `Gauss linear` or `correctedGauss 1 0.5`
+  (`-gradient`)
+- prescribed walls: `fixedValue`, or `nonOrthogonalFixedValue`, with
+  `sealedWallLeastSquares` for `grad(activationTime)` under `leastSquares`
+  (`-wallTreatment`)
 
 ## Mesh
 
@@ -119,22 +123,34 @@ templates.
 ./Allclean
 ```
 
-Every option writes a file in `local/`, which the dictionaries include;
-`Allclean` removes `local/` and the mesh. `Allrun` stops with
-`run ./Allclean first` if a mesh log exists.
+The electro dictionaries are the variant files
+`constant/electroProperties.eikonalECG|noECG`,
+`constant/myocardiumProperties.rotated|axis` and
+`constant/ecgProperties.five|all`. The plain names
+`constant/electroProperties`, `constant/myocardiumProperties` and
+`constant/ecgProperties` are symbolic links tracked in git, which `Allrun`
+points at the variants of the run: `-conductivity` selects the myocardium,
+`-dim 3` the root with the ECG and `-electrodes` the `ecgProperties`,
+`-dim 1|2` the root without ECG. Default: `electroProperties.eikonalECG`,
+`myocardiumProperties.rotated`, `ecgProperties.five`. An edit through a
+plain name changes the variant file it points to. Every other option writes
+a file in `local/`, which the dictionaries include; `Allclean` removes
+`local/` and the mesh and points the links back at the defaults.
+`Allrun` stops with `run ./Allclean first` if a mesh log exists.
 
 | option | effect | default |
 |---|---|---|
 | `parallel` | `decomposePar` (6 subdomains, scotch), parallel `cardiacFoam`, `reconstructPar -latestTime` | serial |
 | `-mesh hex\|tet` | blockMesh box or gmsh tetrahedra (3D) | hex |
-| `-dim 1\|2\|3` | dimension of the hex box; the ECG runs in 3D only | 3 |
+| `-dim 1\|2\|3` | dimension of the hex box; the ECG runs in 3D only (`electroProperties.eikonalECG` or `.noECG`) | 3 |
 | `-N n` | cells per unit length; tet: element size `1/n` | 20 |
 | `-seed n` | gmsh random seed (`-mesh tet`) | 1 |
-| `-conductivity rotated\|axis` | conductivity tensor | rotated |
+| `-conductivity rotated\|axis` | conductivity tensor (`myocardiumProperties.rotated` or `.axis`) | rotated |
 | `-formulation advectionDiffusion\|explicit` | metric term as a bounded convection term or explicit | advectionDiffusion |
-| `-gradient leastSquares\|GaussLinear` | cell-gradient reconstruction | leastSquares |
+| `-gradient leastSquares\|GaussLinear\|correctedGauss` | cell-gradient reconstruction; `correctedGauss` is Gauss with skewness-corrected face values, one lagged correction per outer iteration | leastSquares |
+| `-wallTreatment stock\|corrected` | prescribed walls: `fixedValue`, or `nonOrthogonalFixedValue` with a wall-cell gradient that takes the wall values at the face centres, `sealedWallLeastSquares` under `-gradient leastSquares` (see [Corrected walls](#notes-on-dictionary-entries)); `corrected` does not take `-gradient GaussLinear` | stock |
 | `-tolerance x` | outer fixed-point residual tolerance | `1e-8` |
-| `-electrodes five\|all` | ECG at E1-E5, or at E1-E5 and the 156 random electrodes R1-R156 | five |
+| `-electrodes five\|all` | ECG at E1-E5, or at E1-E5 and the 156 random electrodes R1-R156 (`ecgProperties.five` or `.all`) | five |
 | `-template singleEvent\|sine` | manufactured ECG template and its sampling | singleEvent |
 | `-errorField` | write `activationTimeError` and the cell centres to the final time | off |
 
@@ -180,6 +196,35 @@ them away from the interior and silently invalidate the verification. On the
 spherical shell both spheres are sealed walls: the verifier pins the cells
 near the stimulus point and imposes no value on a patch.
 
+**Corrected walls (`-wallTreatment corrected`).** `fixedValue` takes the
+normal gradient of a wall face as `(psi_b - psi_P)/(n.d)` with
+`d = C_f - C_P`, which is the derivative along `d`, not along the normal,
+wherever the owner centre is off the face normal: on tetrahedra and on any
+mesh whose first cell layer is not orthogonal to the wall. The flux error is
+then O(1) relative in the wall cells, so the activation-time error is O(h) in
+the first layer: about `h^1.5` in L2 and `h` in Linf. `leastSquares` adds a
+second O(1) error in the wall cells: it takes the wall value at the face
+centre but uses the normal vector `delta()` to it. The corrected walls fix
+both: `nonOrthogonalFixedValue` moves the cell value to the foot of the face
+normal with the cell gradient, and the wall-cell gradient takes the wall
+values at the face centres: `sealedWallLeastSquares` (with the wall states
+published by `sealedHeartBoundary true`, which seals no patch here, since
+every wall is prescribed) or `correctedGauss`. Either fix alone leaves the
+order near 1.5. Pairwise L2 orders of the activation time on
+`-mesh tet -conductivity axis -formulation explicit`, `N = 10, 20, 30, 40`,
+seed 1:
+
+| gradient | walls | L2 orders | L2 error, `N = 40` | Linf orders |
+|---|---|---|---|---|
+| leastSquares | stock | 1.61, 1.49, 1.46 | 2.94e-3 | 0.84, 0.50, 1.29 |
+| leastSquares | corrected | 2.24, 1.97, 2.17 | 3.18e-4 | 1.66, 1.50, 2.38 |
+| correctedGauss | stock | 1.63, 1.47, 1.41 | 2.60e-3 | 0.76, 0.50, 1.25 |
+| correctedGauss | corrected | 2.08, 1.97, 2.14 | 3.18e-4 | 1.68, 1.51, 1.49 |
+
+Seeds 2 and 3, the rotated conductivity and the advection-diffusion
+formulation give 1.9 to 2.2 with the corrected walls. The default stays
+`stock`, the setting of the regression reference.
+
 **Electrodes.** The cube uses the 161 electrodes of `monodomain/cube`:
 `E1-E5`, then `R1-R156` with a direction uniform on the sphere and a standoff
 uniform in `[0.05, 1.0]`. The spherical shell uses five directions with
@@ -187,8 +232,9 @@ uniform in `[0.05, 1.0]`. The spherical shell uses five directions with
 
 **Spherical shell.** The mesh is the cubed-sphere shell described in
 [sphericalShell](../sphericalShell/README.md#mesh). The eikonal-driven ECG of the shell field is off
-unless `Allrun -ecg` writes `ecg yes;` to `local/ecg`; the template, its
-parameters and its sampling are those of the cube case, and `-template sine`
-writes `local/ecgTemplate`. The reference integrates the same kernel over the
+unless `Allrun -ecg` selects `electroProperties.eikonalECG` (`ecg yes`), which
+reads that case's `ecgProperties`; the template, its parameters and its sampling are
+those of the cube case, and `-template sine` writes `local/ecgSampling` and
+`local/ecgTemplate`. The reference integrates the same kernel over the
 shell with a spherical Gauss rule; electrodes lie outside the outer sphere
 `|x| = 1`.

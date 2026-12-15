@@ -1,6 +1,6 @@
 /* Core */
 core/electroModel.C
-core/electroPropertiesKeys.C
+core/electroDictionaries.C
 core/electroStateDomain.C
 core/verificationModels/electroVerificationModel.C
 core/verificationModels/couplingVerificationModel.C
@@ -31,6 +31,7 @@ electroDomains/myocardiumDomain/myocardiumDomainInterface.C
 electroDomains/myocardiumDomain/myocardiumMeshSubset.C
 electroDomains/myocardiumDomain/myocardiumPrePacing.C
 electroDomains/myocardiumDomain/myocardiumDomain.C
+electroDomains/myocardiumDomain/electroporation/electroporation.C
 electroDomains/myocardiumDomain/eikonalMyocardiumDomain.C
 electroDomains/myocardiumDomain/myocardiumSolver.C
 

@@ -21,7 +21,7 @@ Function
 Description
     Electrode names and positions of an ECG domain entry: its
     electrodePositions, else the electrodePositions shared by all entries of
-    ecgDomains. No electrodes is fatal. The single reader of the electrodes,
+    ecgProperties. No electrodes is fatal. The single reader of the electrodes,
     used by ecgDomain and by the lead-field build (leadFieldConductor).
 
 SourceFiles
@@ -49,7 +49,7 @@ struct ecgElectrodes
 };
 
 //- The electrodes of the ECG domain entry ecgDict; sharedPositionsPtr is
-//  the electrodePositions of ecgDomains, or nullptr
+//  the electrodePositions of ecgProperties, or nullptr
 ecgElectrodes readEcgElectrodes
 (
     const dictionary& ecgDict,

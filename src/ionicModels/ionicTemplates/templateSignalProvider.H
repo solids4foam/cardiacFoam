@@ -49,9 +49,16 @@ class templateSignalProvider
 
 public:
 
-    //- Construct from the mesh holding activationTime and a
-    //  personalizedTemplates dictionary
-    templateSignalProvider(const fvMesh& mesh, const dictionary& templatesDict);
+    //- Construct from the mesh holding activationTime, a
+    //  personalizedTemplates dictionary and the ionicHeterogeneity
+    //  dictionary whose regions the templates are weighted with, nullptr
+    //  when the templates select their cells with ionicModels blocks
+    templateSignalProvider
+    (
+        const fvMesh& mesh,
+        const dictionary& templatesDict,
+        const dictionary* heterogeneityDictPtr
+    );
 
     virtual ~templateSignalProvider() = default;
 

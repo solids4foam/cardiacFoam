@@ -89,7 +89,7 @@ bool myocardiumIsSubset(const Time& runTime, const word& regionDir)
 {
     IOobject io
     (
-        "electroProperties",
+        "myocardiumProperties",
         runTime.constant(),
         regionDir,
         runTime,
@@ -101,10 +101,7 @@ bool myocardiumIsSubset(const Time& runTime, const word& regionDir)
     {
         return false;
     }
-    const IOdictionary electroProperties(io);
-    const word solver(electroProperties.getOrDefault<word>("myocardiumSolver", word::null));
-    const dictionary* coeffsPtr = electroProperties.findDict(solver + "Coeffs");
-    return coeffsPtr && coeffsPtr->found("cellZone");
+    return IOdictionary(io).found("cellZone");
 }
 
 

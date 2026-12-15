@@ -21,7 +21,9 @@ generalizes to any structural lesion of the Purkinje tree.
 Modifies **cell-level ionic constants** via `ionicConstantOverrides` on
 the TNNP model, leaving the conduction network untouched: `g_Na`/`g_CaL`/
 `g_K1`/`P_NaK` scaling (global or region-restricted to a tissue band) for
-acute ischemia and Brugada syndrome. Use this technique for anything
+acute ischemia (`ionicPathology/ischemia`) and Brugada syndrome
+(`ionicPathology/brugada`), two sibling cases that differ in
+`constant/ionicProperties` only. Use this technique for anything
 that's a channelopathy or a metabolic/ionic derangement rather than a
 structural conduction problem.
 
@@ -31,6 +33,7 @@ structural conduction problem.
   activation-time probe at the severed ventricle's Purkinje-myocardial
   junction site must still read -1 while the intact ventricle's probe has
   activated.
-- `ionicPathology`: tier `none`. Its solver path is that of `../electroHeart`
-  (`full`), and `ionicConstantOverrides` is checked by
+- `ionicPathology/ischemia`, `ionicPathology/brugada`: tier `none`. Their
+  solver path is that of `../electroHeart/monodomain` (`full`), and
+  `ionicConstantOverrides` is checked by
   `../../electrophysiologyProtocols/ionicHeterogeneity` (`regression`).

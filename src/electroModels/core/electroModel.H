@@ -37,6 +37,7 @@ SourceFiles
 #include "electromechanicalSignalProvider.H"
 #include "electroStateProvider.H"
 #include "electrophysicsSystem.H"
+#include "electroDictionaries.H"
 #include "pimpleControl.H"
 #include "volFields.H"
 
@@ -51,21 +52,16 @@ namespace Foam {
 class electroModel
 :
   public physicsModel,
-  public IOdictionary,
   public electroStateProvider
 {
 private:
   // Private data
 
+  //- The electro dictionaries of the region, read first
+  electroDictionaries dictionaries_;
+
   //- Mesh
   autoPtr<dynamicFvMesh> meshPtr_;
-
-  //- The myocardiumSolver of electroProperties: read once by New, the
-  //  single source of the solver type
-  const word solverType_;
-
-  //- Electro properties dictionary (the <solverType>Coeffs block)
-  dictionary electroProperties_;
 
   //- Pimple control for monitoring the convergence of the outer loop
   mutable autoPtr<pimpleControl> pimplePtr_;
@@ -90,7 +86,7 @@ protected:
   //- Multi-domain electrophysiology system
   electrophysicsSystem domainSystem_;
 
-  //- Configure ECG domains from electroProperties
+  //- Configure the ECG domains of ecgProperties
   void configureECGDomains();
 
   //- Return non-const acess to the pimple control
@@ -100,25 +96,15 @@ public:
   //- Runtime type information
   TypeName("electroModel");
 
-  //- The myocardiumSolver selected in electroProperties
-  const word &myocardiumSolverType() const { return solverType_; }
-
-  //- Return electro properties dictionary
-  dictionary &electroProperties() { return electroProperties_; }
-
-  //- Return electro properties dictionary
-  const dictionary &electroProperties() const { return electroProperties_; }
-
-  //- Return the electro-model coeff dictionary used to construct the ionic
-  //  model. Ionic keys are expected at this scope.
-  const dictionary &ionicProperties() const;
+  //- The electro dictionaries of the region
+  const electroDictionaries &dictionaries() const { return dictionaries_; }
 
   // Declare run-time constructor selection table
 
   declareRunTimeSelectionTable(autoPtr, electroModel, dictionary,
-                               (const word &solverType, Time &runTime,
+                               (const word &modelType, Time &runTime,
                                 const word &region),
-                               (solverType, runTime, region));
+                               (modelType, runTime, region));
 
   // Constructors
 
@@ -211,8 +197,16 @@ public:
   //- Evolve physics over a time-step
   virtual bool evolve();
 
-  //- Write fields
+  //- Write fields: runTime.write(), then writeElectroOutput()
   virtual void writeFields(const Time &runTime);
+
+  //- Write the electro output beyond runTime.write(): the myocardium fields
+  //  (including those not registered for automatic writing, e.g. the
+  //  verification fields, and the fields mapped back from a cellZone
+  //  sub-mesh), the potential domain and the restart state. A coupled model
+  //  whose partner already calls runTime.write() calls this instead of
+  //  writeFields, to avoid a second runTime.write().
+  virtual void writeElectroOutput();
 
   virtual bool readRestartState()
   {

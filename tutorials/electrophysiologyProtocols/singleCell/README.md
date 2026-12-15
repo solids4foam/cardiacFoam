@@ -3,13 +3,13 @@
 ## What it does
 
 Integrates one ionic model at a single integration point (0-D,
-`singleCellSolver`), with the membrane voltage solved inside the ionic ODE
+`electroModel singleCell`), with the membrane voltage solved inside the ionic ODE
 system (`solveVmWithinODESolver` true). The committed case paces a TWorld
 endocardial cell twice at a 1000 ms cycle length, integrates the
 `LandNiedererTWorld` active tension, and writes Vm, `cai` and `AV_Ta` traces to
 `postProcessing/` over 2 s.
 
-- **Exercises:** `singleCellSolver`, the TWorld ionic model with the RKF45
+- **Exercises:** `electroModel singleCell`, the TWorld ionic model with the RKF45
   integrator, the `LandNiedererTWorld` active-tension model and the
   single-cell trace writers. Only this case checks a calcium-handling ionic
   model and an active-tension model against reference values in
@@ -40,6 +40,8 @@ from the case root:
 tutorials/electrophysiologyProtocols/singleCell/
 ├── constant/
 │   ├── electroProperties
+│   ├── ionicProperties
+│   ├── activeTensionProperties
 │   ├── physicsProperties
 │   └── sweepCurrents
 ├── system/
@@ -63,32 +65,64 @@ tutorials/electrophysiologyProtocols/singleCell/
 
 ## Key dictionary scope
 
-`constant/electroProperties`:
+`constant/electroProperties` selects the model, declares the
+active-tension dictionary and holds the pacing protocol and the writing
+controls:
 
 ```cpp
-myocardiumSolver singleCellSolver;
+electroModel        singleCell;
+activeTension       yes;    // constant/activeTensionProperties
 
-singleCellSolverCoeffs
+singleCellStimulus
 {
-    ionicModel ...;
-    tissue ...;
+    stim_start ...;
+    stim_duration ...;
+    stim_amplitude ...;
+    stim_period_S1 ...;
+    nstim1 ...;
+    stim_period_S2 ...;
+    nstim2 ...;
+}
 
-    singleCellStimulus
-    {
-        stim_start ...;
-        stim_duration ...;
-        stim_amplitude ...;
-        stim_period_S1 ...;
-        nstim1 ...;
-        stim_period_S2 ...;
-        nstim2 ...;
-    }
+writeAfterTime ...;
+writeFrequency ...;
+```
+
+`constant/ionicProperties` holds the cell model, its ODE settings and its
+outputs:
+
+```cpp
+ionicModel ...;
+tissue ...;
+
+solver ...;
+maxSteps ...;
+
+outputVariables
+{
+    export (...);
+    debug (...);
+}
+```
+
+`constant/activeTensionProperties` holds the active-tension model, its ODE
+settings and its outputs:
+
+```cpp
+activeTensionModel ...;
+
+solver ...;
+maxSteps ...;
+
+outputVariables
+{
+    export (...);
 }
 ```
 
 ## Outputs
 
-`singleCellSolver` writes traces to:
+The single-cell model writes traces to:
 
 - `postProcessing/<ionicModel>_<tissue>_<stimulusSuffix>.txt`
 
@@ -116,16 +150,17 @@ omnidriver --plugin cardiacfoam sweep-run  --spec setup/sweep_ionic_model_tissue
 `setup/sweep_ionic_model_tissue.json` is this tutorial's own study, in omnidriver's
 tutorial-record vocabulary: a study name is either a
 literal `document:dotted.path` dictionary key
-(`constant/electroProperties:singleCellSolverCoeffs.tissue`, set directly)
+(`constant/ionicProperties:tissue`, set directly)
 or this record's one allowed axis, `ionicModel` (a bare model name; derives
-`singleCellSolverCoeffs.ionicModel` and this model's catalogued single-cell
+`constant/ionicProperties:ionicModel` and this model's catalogued single-cell
 `stim_amplitude`). The study does not vary S2 pacing, so there is no
-`s1s2Protocol`-style axis here; `stim_period_S1` and
-`outputVariables.ionic.export` are set as direct keys.
+`s1s2Protocol`-style axis here; `stim_period_S1`
+(`constant/electroProperties:singleCellStimulus.stim_period_S1`) and
+`constant/ionicProperties:outputVariables.export` are set as direct keys.
 
 ## Notes on dictionary entries
 
-`constant/electroProperties` carries a model-neutral `export` list. No list is
+`constant/ionicProperties` carries a model-neutral `export` list. No list is
 valid for every ionic model: `listCellModelsVariables` shows that state names
 differ per model (TWorld's voltage is `v`, Gaur's is `cell_v`) and so do the
 `AV_*` currents (`AV_Ito_Ito` and `AV_J_SRCarel` exist in TWorld; `AV_ITo_ITo`

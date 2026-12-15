@@ -29,7 +29,7 @@ Description
         formResidual: R(x) = (A(x) x - b(x))/V        ('fvMatrix & psi')
         formJacobian: P(x) = A(x)/V, the assembled (Picard) matrix.
 
-    eikonalNewtonJacobian (electroProperties):
+    eikonalNewtonJacobian (myocardiumProperties):
         mf       (default) Jacobian-free Newton-Krylov: the Jacobian is applied
                  matrix-free (-snes_mf_operator) by differencing R, and P is
                  only the preconditioner

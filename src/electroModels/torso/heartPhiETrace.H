@@ -20,7 +20,7 @@ Namespace
 
 Description
     The heart phiE at the heart-torso wall when there is a torso
-    (bathHeartPhiETrace of the <myocardiumSolver>Coeffs block):
+    (bathHeartPhiETrace of myocardiumProperties):
 
     - zeroGradient: the heart phiE has zeroGradient at that wall.
     - global: the heart phiE takes the global phiE on the exposed heart
@@ -41,6 +41,7 @@ Author
 
 #include "dictionary.H"
 #include "Enum.H"
+#include "torsoCoupling.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -57,14 +58,14 @@ enum class type
 
 extern const Enum<type> names;
 
-//- bathHeartPhiETrace of the myocardium Coeffs block (required); the single
+//- bathHeartPhiETrace of myocardiumProperties (required); the single
 //  reader of the key. global requires sealedHeartBoundary true.
-type readWithTorso(const dictionary& myocardiumCoeffs);
+type readWithTorso(const dictionary& myocardium);
 
-//- The trace of a run: readWithTorso when electroProperties has a torso.
-//  Without a torso the key is rejected and the heart wall is the outer,
+//- The trace of a run: readWithTorso unless coupling is none. With
+//  torsoCoupling none the key is rejected and the heart wall is the outer,
 //  zeroGradient boundary.
-type read(const dictionary& myocardiumCoeffs);
+type read(const dictionary& myocardium, const torsoCoupling::type coupling);
 
 } // End namespace heartPhiETrace
 } // End namespace Foam

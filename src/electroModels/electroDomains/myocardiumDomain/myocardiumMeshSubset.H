@@ -38,21 +38,21 @@ namespace Foam
 {
 
 //- Support-mesh patch that receives the faces a myocardium cellZone exposes.
-//  electroProperties' exposedFacesPatch names it; otherwise the first patch
+//  myocardiumProperties' exposedFacesPatch names it; otherwise the first patch
 //  that is neither empty nor coupled. OpenFOAM's own default for exposed
 //  faces is an empty patch, which gradients and Laplacian corrections skip.
 label myocardiumExposedFacesPatch
 (
     const fvMesh& supportMesh,
-    const dictionary& electroProperties
+    const dictionary& myocardiumDict
 );
 
 //- Sub-mesh of the myocardium cellZone named by cellZone in
-//  electroProperties (null without cellZone)
+//  myocardiumProperties (null without cellZone)
 autoPtr<fvMeshSubset> createMyocardiumMeshSubset
 (
     const fvMesh& supportMesh,
-    const dictionary& electroProperties
+    const dictionary& myocardiumDict
 );
 
 } // End namespace Foam

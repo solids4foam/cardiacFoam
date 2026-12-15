@@ -1,0 +1,36 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  2412                                  |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+FoamFile
+{
+    version         2;
+    format          ascii;
+    class           dictionary;
+    location        "constant";
+    object          torsoProperties;
+}
+
+// Variant groundElectrode (default): Allrun -variant groundElectrode, phiE = 0
+// on xMin and the current alpha on xMax
+
+cellZones       ( bath );
+conductivityField bodyAndOrgansConductivity;
+interfaceConductivityInterpolation distanceWeightedHarmonic;
+// Allrun -interface
+#includeIfPresent "<case>/local/interface"
+groundPatches
+{
+    xMin            0;
+}
+surfaceCurrentPatches
+{
+    xMax            0.01;
+}
+
+
+// ************************************************************************* //

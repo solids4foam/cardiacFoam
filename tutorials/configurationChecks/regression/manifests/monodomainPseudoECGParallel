@@ -14,5 +14,8 @@
 0.005/ionicCurrent
 0.005/uniform/functionObjects/functionObjectProperties
 0.005/uniform/time
+constant/ecgProperties.withDefaultValues
 constant/electroProperties.withDefaultValues
+constant/ionicProperties.withDefaultValues
+constant/myocardiumProperties.withDefaultValues
 postProcessing/pseudoECG.dat

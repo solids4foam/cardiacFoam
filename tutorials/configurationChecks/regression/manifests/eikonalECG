@@ -1,6 +1,8 @@
 1/activationTime
 1/uniform/functionObjects/functionObjectProperties
 1/uniform/time
+constant/ecgProperties.withDefaultValues
 constant/electroProperties.withDefaultValues
+constant/myocardiumProperties.withDefaultValues
 postProcessing/eikonalECG.dat
 postProcessing/eikonalECG_checkGradVm.dat

@@ -21,3 +21,5 @@
 0.005/uniform/functionObjects/functionObjectProperties
 0.005/uniform/time
 constant/electroProperties.withDefaultValues
+constant/ionicProperties.withDefaultValues
+constant/myocardiumProperties.withDefaultValues

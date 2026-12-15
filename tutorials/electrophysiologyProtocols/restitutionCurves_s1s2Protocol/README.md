@@ -2,14 +2,15 @@
 
 ## What it does
 
-Runs single-cell S1-S2 pacing (`singleCellSolver`, one integration point) to
+Runs single-cell S1-S2 pacing (`electroModel singleCell`, one integration
+point) to
 generate action-potential restitution curves. The committed case paces a
 Bueno-Orovio epicardial cell ten times at a 2000 ms cycle length, follows
 with two S2 stimuli at 250 ms, integrates with the Euler ODE solver, and writes
 the Vm trace after 16 s to `postProcessing/`; the
 `tworldS1S2Restitution` study sweeps the S2 interval for TWorld.
 
-- **Exercises:** `singleCellSolver` with the S2 pulses of
+- **Exercises:** `electroModel singleCell` with the S2 pulses of
   `singleCellStimulus` (`stim_period_S2`, `nstim2`), which no other case
   sets, and the Euler ODE integrator, which no other regression uses.
 - **Use it for:** APD and restitution curves of an ionic model across S2
@@ -40,6 +41,7 @@ captured S2 beat (18.6 s, 18.7 s). Run it alone with:
 tutorials/electrophysiologyProtocols/restitutionCurves_s1s2Protocol/
 ├── constant/
 │   ├── electroProperties
+│   ├── ionicProperties
 │   ├── physicsProperties
 │   └── sweepCurrents
 ├── system/
@@ -64,24 +66,26 @@ tutorials/electrophysiologyProtocols/restitutionCurves_s1s2Protocol/
 
 ## Key dictionary scope
 
-`constant/electroProperties`:
+`constant/electroProperties` (the model and the pacing protocol):
 
 ```cpp
-myocardiumSolver singleCellSolver;
+electroModel        singleCell;
+activeTension       no;
 
-singleCellSolverCoeffs
+singleCellStimulus
 {
-    ionicModel ...;
-    tissue ...;
-
-    singleCellStimulus
-    {
-        stim_period_S1 ...;
-        nstim1 ...;
-        stim_period_S2 ...;
-        nstim2 ...;
-    }
+    stim_period_S1 ...;
+    nstim1 ...;
+    stim_period_S2 ...;
+    nstim2 ...;
 }
+```
+
+`constant/ionicProperties` (the cell model):
+
+```cpp
+ionicModel ...;
+tissue ...;
 ```
 
 ## Run modes
@@ -105,15 +109,16 @@ omnidriver --plugin cardiacfoam sweep-run  --spec setup/studies/tworldS1S2Restit
 `setup/studies/tworldS1S2Restitution/sweep.json` is this tutorial's own
 study, in omnidriver's tutorial-record vocabulary: a
 study name is either a literal `document:dotted.path` dictionary key
-(`constant/electroProperties:singleCellSolverCoeffs.tissue`, set directly)
+(`constant/ionicProperties:tissue`, set directly)
 or one of this record's two allowed axes -- `ionicModel` (a bare model
-name; derives `singleCellSolverCoeffs.ionicModel` and this model's catalogued
+name; derives `constant/ionicProperties:ionicModel` and this model's catalogued
 single-cell `stim_amplitude`) and `s1s2Protocol` (a mapping of
 `s1_interval_ms`/`n_s1`/`s2_interval_ms`/`n_s2`; derives the
-`singleCellStimulus` S1/S2 keys plus the case's `endTime`/`writeAfterTime`).
+`singleCellStimulus` S1/S2 keys of `constant/electroProperties` plus the
+case's `endTime`/`writeAfterTime`).
 This study sweeps TWorld at S1=1000ms/10 beats with S2 from 1500ms down to 250ms.
 
 ## Mesh
 
 `system/blockMeshDict` is one hexahedron, as in `../singleCell`:
-`singleCellSolver` integrates one ionic cell whatever the mesh.
+the single-cell model integrates one ionic cell whatever the mesh.

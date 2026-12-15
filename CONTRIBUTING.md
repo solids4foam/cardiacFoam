@@ -4,9 +4,31 @@
 
 Use the [issue tracker](https://github.com/solids4foam/cardiacFoam/issues). For a bug, give the OpenFOAM version, the build mode (full or lightweight), the tutorial or a minimal case that shows it, and the end of the solver log.
 
+## Branches
+
+| Branch | Holds | Receives |
+|---|---|---|
+| `main` | the last release | only the release pull request from `development` |
+| `development` | the next release | every other pull request |
+
+These rules apply to everyone, and to coding agents without exception:
+
+1. Start a branch from the current `development`, with one topic, named `<type>/<short-topic>` (`feat`, `fix`, `docs`, `refactor`, `test`, `ci`, `chore`).
+2. Open the pull request against `development`. GitHub proposes `main` as the base: change it (`gh pr create --base development`).
+3. Do not push to `main` or `development`. They change only by merged pull requests.
+4. Do not force-push or delete `main` or `development`. Do not force-push a branch that someone else has pushed to or is reviewing; add commits, or merge `development` into it.
+5. To pick up changes from `development`, merge it into your branch. Read both sides of every conflict before resolving it.
+6. A pull request that needs another one first says so in its description and stays in draft until that one is merged.
+7. Maintainers merge, with a merge commit. A coding agent does not merge, close, reopen or change the base of a pull request, delete a remote branch, create a tag or publish a release, unless a maintainer asks for that action on that pull request.
+8. Do not tag or release from anything but `main`.
+
 ## Changes
 
-Open a pull request against `main`. Keep one topic per pull request, and say what the change does and how you checked it.
+Fill in every section of the pull request template, and keep the pull request in draft until its "Before review" list is done. A user-facing change adds an entry under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md): one or two sentences that say what a user can now do, or what behaves differently, and name the dictionary keys, models or tutorials concerned.
+
+## Releases
+
+One draft pull request from `development` to `main` tracks the next release. Its description is assembled from the `[Unreleased]` entries of `CHANGELOG.md`, and it follows the [release checklist](.github/ISSUE_TEMPLATE/release-checklist.md). Merging it is the release: `[Unreleased]` becomes the version section, `main` is tagged, and `development` continues from there.
 
 A change is ready for review when:
 

@@ -1,0 +1,45 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  2412                                  |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+FoamFile
+{
+    version         2;
+    format          ascii;
+    class           dictionary;
+    location        "constant";
+    object          myocardiumProperties;
+}
+
+myocardiumModel     monodomain;
+
+conductivitySource field;
+chi             [ 0 -1 0 0 0 0 0 ] 3;
+cm              [ -1 -4 4 0 0 2 0 ] 2;
+timeCouplingScheme godunov;
+sealedHeartBoundary true;
+
+verificationModel
+{
+    type    manufacturedShellMonodomainVerifier;
+    N       12;
+    #includeIfPresent "<case>/local/verification"
+}
+
+solutionAlgorithm    implicit;
+electrophysicsAdvanceScheme staggeredElectrophysicsAdvanceScheme;
+
+externalStimulus
+{
+    stimulusLocationMin ( 0 0 0.0055 );
+    stimulusLocationMax ( 0.0015 0.0015 0.007 );
+    stimulusDuration [ 0 0 1 0 0 0 0 ] 0;
+    stimulusIntensity [ 0 -3 0 0 0 1 0 ] 0;
+    stimulusStartTime 0;
+}
+
+// ************************************************************************* //

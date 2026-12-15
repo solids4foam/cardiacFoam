@@ -57,7 +57,7 @@ struct DynamicTemplate
 //  ionicHeterogeneity::parseNamedFieldRegions()'s own order) or mode
 //  cellZoneRegions (in the order 'regions' declares them). Fatals on any
 //  other heterogeneityDict.mode.
-//- One template per region; regionStates seeds each region's cell from its single-cell state file
+//- One template per region; regionStates seeds each region's cell from its single-cell state file; an empty heterogeneityDict with uniformName gives one template named uniformName
 List<DynamicTemplate> generatePersonalizedTemplates
 (
     const dictionary& ionicModelConfig,
@@ -66,7 +66,8 @@ List<DynamicTemplate> generatePersonalizedTemplates
     scalar captureDuration,
     scalar dt,
     const dictionary* regionStates = nullptr,
-    const fileName& stateRoot = fileName::null
+    const fileName& stateRoot = fileName::null,
+    const word& uniformName = word::null
 );
 
 //- Keys and controls of a personalizedTemplates dictionary
@@ -75,22 +76,31 @@ void checkControls(const dictionary& templatesDict);
 //- nBeats, 1 by default when regionStates is given
 label templateBeats(const dictionary& templatesDict);
 
-//- Templates from a personalizedTemplates dictionary
+//- Templates from a personalizedTemplates dictionary; an empty heterogeneityDict with uniformName gives one template named uniformName
 List<DynamicTemplate> generate
 (
     const dictionary& templatesDict,
     const dictionary& heterogeneityDict,
-    const Time& runTime
+    const Time& runTime,
+    const word& uniformName = word::null
 );
 
-//- ionicHeterogeneity of electroProperties or of its myocardium solver Coeffs
-const dictionary* findHeterogeneityDict(const dictionary& electroProperties);
-
-//- Per-cell weight of each region, index-aligned with the templates
+//- Per-cell weight of each region, index-aligned with the templates; with selected, zero outside the selected cells
 List<scalarField> regionWeights
 (
     const fvMesh& mesh,
-    const dictionary& heterogeneityDict
+    const dictionary& heterogeneityDict,
+    const boolList& selected = boolList()
+);
+
+//- Templates of a templates dictionary and the per-cell weight of each, index-aligned; with ionicModels, each block's templates are weighted on its own cells; heterogeneityPtr is the ionicHeterogeneity of the case, nullptr when there is none
+void generateWithWeights
+(
+    const fvMesh& mesh,
+    const dictionary& templatesDict,
+    const dictionary* heterogeneityPtr,
+    List<DynamicTemplate>& templates,
+    List<scalarField>& weights
 );
 
 //- Linear interpolation, clamped to the end values

@@ -25,6 +25,7 @@ Author
 
 #include "Courtemanche_1998Names.H"
 #include "stimulusIO.H"
+#include "safeSigmoid.H"
 #include "dictionary.H"
 #include <cmath>
 
@@ -517,10 +518,10 @@ CourtemanchecomputeVariables(double VOI, double* CONSTANTS, double* RATES, doubl
 
 
     /* ical */
-    ALGEBRAIC[AV_ical_d_inf] = 1.0 / (1.0 + exp((STATES[membrane_V] + 10.0) / -8.0));
+    ALGEBRAIC[AV_ical_d_inf] = divOnePlusExp(1.0, (STATES[membrane_V] + 10.0) / -8.0);
     ALGEBRAIC[AV_ical_d_tau] = ((fabs(STATES[membrane_V] + 10.0) < 1e-06) ? 1.0 / (6.24 * 2.0 * 0.035) : (1.0 - exp((STATES[membrane_V] + 10.0) / -6.24)) / (0.035 * (STATES[membrane_V] + 10.0) * (1.0 + exp((STATES[membrane_V] + 10.0) / -6.24))));
     RATES[ical_d] = (ALGEBRAIC[AV_ical_d_inf] - STATES[ical_d]) / ALGEBRAIC[AV_ical_d_tau];
-    ALGEBRAIC[AV_ical_f_inf] = 1.0 / (1.0 + exp((STATES[membrane_V] + 28.0) / 6.9));
+    ALGEBRAIC[AV_ical_f_inf] = divOnePlusExp(1.0, (STATES[membrane_V] + 28.0) / 6.9);
     ALGEBRAIC[AV_ical_f_tau] = 9.0 / (0.0197 * exp(-pow(0.0337, 2.0) * pow(STATES[membrane_V] + 10.0, 2.0)) + 0.02);
     RATES[ical_f] = (ALGEBRAIC[AV_ical_f_inf] - STATES[ical_f]) / ALGEBRAIC[AV_ical_f_tau];
     ALGEBRAIC[AV_ical_fCa_inf] = 1.0 / (1.0 + STATES[calcium_Cai] / 0.00035);
@@ -554,10 +555,10 @@ CourtemanchecomputeVariables(double VOI, double* CONSTANTS, double* RATES, doubl
 
     AV_Fn = 1e-12 * CONSTANTS[AC_V_rel] * AV_I_rel - 5e-13 / CONSTANTS[AC_F] * (0.5 * ALGEBRAIC[AV_ICaL] - 0.2 * ALGEBRAIC[AV_INaCa]) * CONSTANTS[AC_Cm];
 
-    ALGEBRAIC[AV_cajsr_u_inf] = 1.0 / (1.0 + exp(-(AV_Fn - CONSTANTS[AC_c1]) / CONSTANTS[AC_c2]));
+    ALGEBRAIC[AV_cajsr_u_inf] = divOnePlusExp(1.0, -(AV_Fn - CONSTANTS[AC_c1]) / CONSTANTS[AC_c2]);
     RATES[cajsr_u] = (ALGEBRAIC[AV_cajsr_u_inf] - STATES[cajsr_u]) / CONSTANTS[AC_cajsr_u_tau];
-    AV_cajsr_v_inf = 1.0 - pow(1.0 + exp(-(AV_Fn - 0.2 * CONSTANTS[AC_c1]) / CONSTANTS[AC_c2]), -1.0);
-    AV_cajsr_v_tau = 1.91 + 2.09 / (1.0 + exp(-(AV_Fn - CONSTANTS[AC_c1]) / CONSTANTS[AC_c2]));
+    AV_cajsr_v_inf = 1.0 - divOnePlusExp(1.0, -(AV_Fn - 0.2 * CONSTANTS[AC_c1]) / CONSTANTS[AC_c2]);
+    AV_cajsr_v_tau = 1.91 + divOnePlusExp(2.09, -(AV_Fn - CONSTANTS[AC_c1]) / CONSTANTS[AC_c2]);
     RATES[cajsr_v] = (AV_cajsr_v_inf - STATES[cajsr_v]) / AV_cajsr_v_tau;
 
     /* ib */
@@ -569,7 +570,7 @@ CourtemanchecomputeVariables(double VOI, double* CONSTANTS, double* RATES, doubl
 
     /* ikr */
     ALGEBRAIC[AV_IKr] = CONSTANTS[AC_gKr] * STATES[ikr_xr] * (STATES[membrane_V] - AV_EK) / (1.0 + exp((STATES[membrane_V] + 15.0) / 22.4));
-    ALGEBRAIC[AV_ikr_xr_inf] = 1.0 / (1.0 + exp((STATES[membrane_V] + 14.1) / -6.5));
+    ALGEBRAIC[AV_ikr_xr_inf] = divOnePlusExp(1.0, (STATES[membrane_V] + 14.1) / -6.5);
     AV_ikr_xr_tau_alpha = 0.0003 * ((fabs(STATES[membrane_V] + 14.1) < 1e-06) ? 5.0 : (STATES[membrane_V] + 14.1) / (1.0 - exp((STATES[membrane_V] + 14.1) / -5.0)));
     AV_ikr_xr_tau_beta = 7.3898e-05 * ((fabs(STATES[membrane_V] - 3.3328) < 1e-07) ? 5.1237 : (STATES[membrane_V] - 3.3328) / (exp((STATES[membrane_V] - 3.3328) / 5.1237) - 1.0));
     ALGEBRAIC[AV_ikr_xr_tau] = 1.0 / (AV_ikr_xr_tau_alpha + AV_ikr_xr_tau_beta);
@@ -577,16 +578,16 @@ CourtemanchecomputeVariables(double VOI, double* CONSTANTS, double* RATES, doubl
 
     /* iks */
     ALGEBRAIC[AV_IKs] = CONSTANTS[AC_gKs] * pow(STATES[iks_xs], 2.0) * (STATES[membrane_V] - AV_EK);
-    ALGEBRAIC[AV_iks_xs_inf] = 1.0 / sqrt(1.0 + exp((STATES[membrane_V] - 19.9) / -12.7));
+    ALGEBRAIC[AV_iks_xs_inf] = divSqrtOnePlusExp(1.0, (STATES[membrane_V] - 19.9) / -12.7);
     AV_iks_xs_tau_alpha = 4e-05 * ((fabs(STATES[membrane_V] - 19.9) < 1e-06) ? 17.0 : (STATES[membrane_V] - 19.9) / (1.0 - exp((STATES[membrane_V] - 19.9) / -17.0)));
     AV_iks_xs_tau_beta = 3.5e-05 * ((fabs(STATES[membrane_V] - 19.9) < 1e-06) ? 9.0 : (STATES[membrane_V] - 19.9) / (exp((STATES[membrane_V] - 19.9) / 9.0) - 1.0));
     ALGEBRAIC[AV_iks_xs_tau] = 0.5 / (AV_iks_xs_tau_alpha + AV_iks_xs_tau_beta);
     RATES[iks_xs] = (ALGEBRAIC[AV_iks_xs_inf] - STATES[iks_xs]) / ALGEBRAIC[AV_iks_xs_tau];
 
     /* ikur */
-    ALGEBRAIC[AV_gKur] = CONSTANTS[AC_gKur_base] * (1.0 + 10.0 / (1.0 + exp((STATES[membrane_V] - 15.0) / -13.0)));
-    ALGEBRAIC[AV_ikur_ua_inf] = 1.0 / (1.0 + exp((STATES[membrane_V] + 30.3) / -9.6));
-    AV_ikur_ua_tau_alpha = 0.65 / (exp((STATES[membrane_V] + 10.0) / -8.5) + exp((STATES[membrane_V] - 30.0) / -59.0));
+    ALGEBRAIC[AV_gKur] = CONSTANTS[AC_gKur_base] * (1.0 + divOnePlusExp(10.0, (STATES[membrane_V] - 15.0) / -13.0));
+    ALGEBRAIC[AV_ikur_ua_inf] = divOnePlusExp(1.0, (STATES[membrane_V] + 30.3) / -9.6);
+    AV_ikur_ua_tau_alpha = divExpSum(0.65, 1.0, (STATES[membrane_V] + 10.0) / -8.5, 1.0, (STATES[membrane_V] - 30.0) / -59.0);
     AV_ikur_ua_tau_beta = 0.65 / (2.5 + exp((STATES[membrane_V] + 82.0) / 17.0));
     ALGEBRAIC[AV_ikur_ua_tau] = 1.0 / (AV_ikur_ua_tau_alpha + AV_ikur_ua_tau_beta) / CONSTANTS[AC_KQ10];
     RATES[ikur_ua] = (ALGEBRAIC[AV_ikur_ua_inf] - STATES[ikur_ua]) / ALGEBRAIC[AV_ikur_ua_tau];
@@ -607,7 +608,7 @@ CourtemanchecomputeVariables(double VOI, double* CONSTANTS, double* RATES, doubl
     RATES[ina_h] = (ALGEBRAIC[AV_ina_h_inf] - STATES[ina_h]) / ALGEBRAIC[AV_ina_h_tau];
 
     AV_ina_j_alpha = ((STATES[membrane_V] < -40.0) ? (-127140.0 * exp(0.2444 * STATES[membrane_V]) - 3.474e-05 * exp(-0.04391 * STATES[membrane_V])) * (STATES[membrane_V] + 37.78) / (1.0 + exp(0.311 * (STATES[membrane_V] + 79.23))) : 0.0);
-    AV_ina_j_beta = ((STATES[membrane_V] < -40.0) ? 0.1212 * exp(-0.01052 * STATES[membrane_V]) / (1.0 + exp(-0.1378 * (STATES[membrane_V] + 40.14))) : 0.3 * exp(-2.535e-07 * STATES[membrane_V]) / (1.0 + exp(-0.1 * (STATES[membrane_V] + 32.0))));
+    AV_ina_j_beta = ((STATES[membrane_V] < -40.0) ? divOnePlusExp(0.1212 * exp(-0.01052 * STATES[membrane_V]), -0.1378 * (STATES[membrane_V] + 40.14)) : 0.3 * exp(-2.535e-07 * STATES[membrane_V]) / (1.0 + exp(-0.1 * (STATES[membrane_V] + 32.0))));
     ALGEBRAIC[AV_ina_j_inf] = AV_ina_j_alpha / (AV_ina_j_alpha + AV_ina_j_beta);
     ALGEBRAIC[AV_ina_j_tau] = 1.0 / (AV_ina_j_alpha + AV_ina_j_beta);
     RATES[ina_j] = (ALGEBRAIC[AV_ina_j_inf] - STATES[ina_j]) / ALGEBRAIC[AV_ina_j_tau];
@@ -621,7 +622,7 @@ CourtemanchecomputeVariables(double VOI, double* CONSTANTS, double* RATES, doubl
 
     /* ito */
     ALGEBRAIC[AV_Ito] = CONSTANTS[AC_gto] * pow(STATES[ito_oa], 3.0) * STATES[ito_oi] * (STATES[membrane_V] - AV_EK);
-    AV_ito_oa_alpha = 0.65 / (exp((STATES[membrane_V] + 10.0) / -8.5) + exp((STATES[membrane_V] - 30.0) / -59.0));
+    AV_ito_oa_alpha = divExpSum(0.65, 1.0, (STATES[membrane_V] + 10.0) / -8.5, 1.0, (STATES[membrane_V] - 30.0) / -59.0);
     AV_ito_oa_beta = 0.65 / (2.5 + exp((STATES[membrane_V] + 82.0) / 17.0));
     ALGEBRAIC[AV_ito_oa_inf] = 1.0 / (1.0 + exp((STATES[membrane_V] + 20.47) / -17.54));
     ALGEBRAIC[AV_ito_oa_tau] = 1.0 / (AV_ito_oa_alpha + AV_ito_oa_beta) / CONSTANTS[AC_KQ10];
@@ -629,7 +630,7 @@ CourtemanchecomputeVariables(double VOI, double* CONSTANTS, double* RATES, doubl
 
     AV_ito_oi_alpha = 1.0 / (18.53 + exp((STATES[membrane_V] + 113.7) / 10.95));
     AV_ito_oi_beta = 1.0 / (35.56 + exp((STATES[membrane_V] + 1.26) / -7.44));
-    ALGEBRAIC[AV_ito_oi_inf] = 1.0 / (1.0 + exp((STATES[membrane_V] + 43.1) / 5.3));
+    ALGEBRAIC[AV_ito_oi_inf] = divOnePlusExp(1.0, (STATES[membrane_V] + 43.1) / 5.3);
     ALGEBRAIC[AV_ito_oi_tau] = 1.0 / (AV_ito_oi_alpha + AV_ito_oi_beta) / CONSTANTS[AC_KQ10];
     RATES[ito_oi] = (ALGEBRAIC[AV_ito_oi_inf] - STATES[ito_oi]) / ALGEBRAIC[AV_ito_oi_tau];
 

@@ -4,9 +4,9 @@
     "cases_root": "tutorials",
     "parallel": true,
     "mesh": "tet",
-    "constant/electroProperties:bidomainSolverCoeffs.verificationModel.fdaBathVariant": "electrodePair",
-    "constant/electroProperties:torso.groundPatches": {},
-    "constant/electroProperties:torso.surfaceCurrentPatches": {
+    "constant/myocardiumProperties:verificationModel.fdaBathVariant": "electrodePair",
+    "constant/torsoProperties:groundPatches": {},
+    "constant/torsoProperties:surfaceCurrentPatches": {
       "xMin": -0.01,
       "xMax": 0.01
     },

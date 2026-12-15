@@ -7,7 +7,8 @@ on:
       - '**'        # any branch
   pull_request:
     branches:
-      - main        # PRs targeting main only
+      - main
+      - development
   workflow_dispatch:
 
 jobs:
@@ -21,5 +22,5 @@ jobs:
       - name: Run MarkdownLint
         uses: DavidAnson/markdownlint-cli2-action@v18.0.0
         with:
-          globs: "README.md,CONTRIBUTING.md,CONTRIBUTORS.md,docs/**/*.md,src/**/*.md,applications/**/*.md,tutorials/**/*.md,modules/**/*.md"
+          globs: "README.md,CHANGELOG.md,CONTRIBUTING.md,CONTRIBUTORS.md,docs/**/*.md,src/**/*.md,applications/**/*.md,tutorials/**/*.md,modules/**/*.md"
           separator: ','

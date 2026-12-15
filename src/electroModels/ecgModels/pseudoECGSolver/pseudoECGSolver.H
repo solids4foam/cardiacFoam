@@ -59,7 +59,11 @@ public:
 
     OverrideTypeName("pseudoECG");
 
-    explicit pseudoECGSolver(const dictionary& dict);
+    pseudoECGSolver
+    (
+        const dictionary& dict,
+        const electroDictionaries& dictionaries
+    );
 
     virtual bool writesOwnTimeSeries() const override
     {

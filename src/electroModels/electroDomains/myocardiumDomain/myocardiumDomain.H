@@ -38,6 +38,7 @@ Author
 #include "myocardiumSolver.H"
 #include "stimulusIO.H"
 #include "Switch.H"
+#include "electroporation.H"
 
 namespace Foam
 {
@@ -72,7 +73,7 @@ protected:
     wordList postProcessFieldNames_;
     PtrList<volScalarField> postProcessFields_;
     ionicModel& ionicModel_;
-    const dictionary& electroProperties_;
+    const dictionary& myocardiumDict_;
     const dimensionedScalar chi_;
     const dimensionedScalar Cm_;
     ExternalStimulusProtocol externalStimulus_;
@@ -80,6 +81,9 @@ protected:
     word timeCouplingScheme_;
     scalar activationThreshold_;
     bool setDeltaT_;
+
+    //- Null without an 'electroporation' sub-dictionary
+    autoPtr<electroporation> electroporationPtr_;
 
     void updateExternalStimulusCurrent
     (
@@ -154,7 +158,7 @@ public:
     (
         const fvMesh& mesh,
         const word& solverType,
-        const dictionary& electroProperties,
+        const dictionary& myocardiumDict,
         autoPtr<ionicModel> ionic,
         autoPtr<electroVerificationModel> verifier,
         const bool externalPhiE
@@ -163,13 +167,13 @@ public:
     static label configuredCellCount
     (
         const fvMesh& mesh,
-        const dictionary& electroProperties
+        const dictionary& myocardiumDict
     );
 
     myocardiumDomain
     (
         const fvMesh& supportMesh,
-        const dictionary& electroProperties,
+        const dictionary& myocardiumDict,
         autoPtr<ionicModel> ionic,
         autoPtr<electroVerificationModel> verifier,
         autoPtr<myocardiumSolver> diffusionSolverPtr,

@@ -33,29 +33,32 @@ namespace electroModels
 
 // * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
 
-// OverrideTypeName("singleCellSolver") in the header sets typeName_() = "singleCellSolver".
-// defineTypeNameWithName registers the static member with that string; the plain
-// defineTypeNameAndDebug(singleCellSolver, 0) would use #singleCellSolver and overwrite it.
 defineTypeNameWithName(singleCellSolver, "singleCellSolver");
 defineDebugSwitch(singleCellSolver, 0);
-addToRunTimeSelectionTable(electroModel, singleCellSolver, dictionary);
+addNamedToRunTimeSelectionTable
+(
+    electroModel,
+    singleCellSolver,
+    dictionary,
+    singleCell
+);
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
 singleCellSolver::singleCellSolver
 (
-    const word& solverType,
+    const word& modelType,
     Time& runTime,
     const word& region
 )
 :
-    electroModel(solverType, runTime, region),
+    electroModel(modelType, runTime, region),
     ionicModelPtr_
     (
         ionicModel::New
         (
-            ionicProperties(),
+            dictionaries().cellModel(),
             1,
             runTime.deltaTValue(),
             true
@@ -65,7 +68,7 @@ singleCellSolver::singleCellSolver
     (
         electroVerificationModel::New
         (
-            electroProperties()
+            dictionaries().cellModel()
         )
     ),
     activeTensionModelPtr_(),
@@ -112,14 +115,14 @@ singleCellSolver::singleCellSolver
     mkDir(outputDir);
 
     const word outputSuffix =
-        ionicModelIO::constantOverrideOutputSuffix(electroProperties());
+        ionicModelIO::constantOverrideOutputSuffix(dictionaries().ionic());
 
     word outputName =
         ionicModelPtr_->type()
       + "_"
       + ionicModelPtr_->tissueName()
       + "_"
-      + stimulusIO::protocolSuffix(electroProperties());
+      + stimulusIO::protocolSuffix(dictionaries().root());
 
     if (!outputSuffix.empty())
     {
@@ -200,11 +203,11 @@ singleCellSolver::singleCellSolver
     }
     ionicModelPtr_->writeHeader(output);
 
-    if (electroProperties().found("activeTensionModel"))
+    if (const dictionary* activeTensionPtr = dictionaries().activeTensionPtr())
     {
         activeTensionModelPtr_ = activeTensionModel::New
         (
-            electroProperties(),
+            *activeTensionPtr,
             1
         );
         activeTensionModelPtr_->setElectromechanicalSignalProvider(*ionicModelPtr_);
@@ -290,7 +293,13 @@ bool singleCellSolver::evolve()
         );
     }
 
-    if (ionicModelIO::shouldWriteStep(t0, t1, electroProperties(), false))
+    if
+    (
+        ionicModelIO::shouldWriteStep
+        (
+            t0, t1, dictionaries().root(), false
+        )
+    )
     {
         ionicModelPtr_->write(runTime().value(), outputPtr_.ref());
         if (activeTensionModelPtr_)
@@ -303,9 +312,8 @@ bool singleCellSolver::evolve()
 }
 
 
-void singleCellSolver::writeFields(const Time& runTime)
+void singleCellSolver::writeRestartState() const
 {
-    electroModel::writeFields(runTime);
     ionicModelPtr_->writeRestartState(mesh());
 }
 

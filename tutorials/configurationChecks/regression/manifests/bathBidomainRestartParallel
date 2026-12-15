@@ -45,4 +45,7 @@
 0.00672646/uniform/functionObjects/functionObjectProperties
 0.00672646/uniform/time
 constant/electroProperties.withDefaultValues
+constant/ionicProperties.withDefaultValues
+constant/myocardiumProperties.withDefaultValues
+constant/torsoProperties.withDefaultValues
 postProcessing/1D_20_cells.dat

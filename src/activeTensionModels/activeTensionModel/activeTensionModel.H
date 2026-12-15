@@ -200,31 +200,18 @@ public:
         currentT_(0.0),
         currentDt_(0.0)
     {
-        // Required schema:
-        // outputVariables
-        // {
-        //   activeTension
-        //   {
-        //     export (...);
-        //     debug  (...);
-        //   }
-        // }
         if (dict_.found("outputVariables"))
         {
             const dictionary& outDict = dict_.subDict("outputVariables");
-            if (outDict.found("activeTension"))
+
+            if (outDict.found("export"))
             {
-                const dictionary& atOut = outDict.subDict("activeTension");
+                outDict.lookup("export") >> exportVarNames_;
+            }
 
-                if (atOut.found("export"))
-                {
-                    atOut.lookup("export") >> exportVarNames_;
-                }
-
-                if (atOut.found("debug"))
-                {
-                    atOut.lookup("debug") >> debugVarNames_;
-                }
+            if (outDict.found("debug"))
+            {
+                outDict.lookup("debug") >> debugVarNames_;
             }
         }
     }

@@ -52,6 +52,7 @@ public:
         dictionary,
         (
             const dictionary& dict,
+            const dictionary& conductionSystem,
             const fvMesh& mesh,
             const volTensorField& conductivity,
             const dimensionedScalar& chi,
@@ -59,12 +60,23 @@ public:
             const dimensionedScalar& c0,
             const Switch& eikonalAdvectionDiffusionApproach
         ),
-        (dict, mesh, conductivity, chi, Cm, c0, eikonalAdvectionDiffusionApproach)
+        (
+            dict,
+            conductionSystem,
+            mesh,
+            conductivity,
+            chi,
+            Cm,
+            c0,
+            eikonalAdvectionDiffusionApproach
+        )
     );
 
+    //- Select from myocardiumProperties and conductionSystemProperties
     static autoPtr<eikonalVerificationModel> New
     (
         const dictionary& dict,
+        const dictionary& conductionSystem,
         const fvMesh& mesh,
         const volTensorField& conductivity,
         const dimensionedScalar& chi,

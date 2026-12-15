@@ -21,7 +21,6 @@ License
 #include "addToRunTimeSelectionTable.H"
 #include "dimVoltage.H"
 #include "electrophysicsSystemBuilder.H"
-#include "electroPropertiesKeys.H"
 
 
 // * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
@@ -70,30 +69,8 @@ Foam::electroModel::electroModel
 )
 :
     physicsModel(type, runTime),
-    IOdictionary
-    (
-        // If region == "region0" then read from the main case
-        // Otherwise, read from the region/sub-mesh directory e.g.
-        // constant/electro
-        bool(region == dynamicFvMesh::defaultRegion)
-      ? IOobject
-        (
-            "electroProperties",
-            runTime.caseConstant(),
-            runTime,
-            IOobject::MUST_READ,
-            IOobject::NO_WRITE
-        )
-      : IOobject
-        (
-            "electroProperties",
-            runTime.caseConstant(),
-            region, // using 'local' property of IOobject
-            runTime,
-            IOobject::MUST_READ,
-            IOobject::NO_WRITE
-        )
-    ),
+    // electroProperties and the files it declares, in constant/[region/]
+    dictionaries_(runTime, region),
     meshPtr_
     (
         dynamicFvMesh::New
@@ -107,20 +84,10 @@ Foam::electroModel::electroModel
             )
         )
     ),
-    // The Coeffs copy keeps electroProperties as its parent, so that its
-    // readers reach the top-level blocks (torso, torsoCoupling) by topDict()
-    solverType_(type),
-    electroProperties_
-    (
-        static_cast<const dictionary&>(*this),
-        subDict(solverType_ + "Coeffs")
-    ),
     pimplePtr_(),
     advanceTimings_(),
     domainSystem_()
-{
-    electroPropertiesKeys::check(*this, type);
-}
+{}
 
 
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
@@ -138,53 +105,31 @@ Foam::autoPtr<Foam::electroModel> Foam::electroModel::New
     const word& region
 )
 {
-    // Pre-read electroProperties without registering to the database.
-    IOdictionary props
+    // Pre-read the electroModel of electroProperties alone
+    const word modelType
     (
-        IOobject
-        (
-            "electroProperties",
-            bool(region == dynamicFvMesh::defaultRegion)
-          ? fileName(runTime.caseConstant())
-          : fileName(runTime.caseConstant()/region),
-            runTime,
-            IOobject::MUST_READ,
-            IOobject::NO_WRITE,
-            false  // do not register
-        )
+        electroDictionaries::readElectroModel(runTime, region)
     );
-
-    // Single entry point: 'myocardiumSolver' is the canonical selector key.
-    // Direct electroModel subclasses (e.g. singleCellSolver) register directly
-    // in this table.  Myocardium spatial solvers (monodomainSolver,
-    // bidomainSolver, eikonalSolver) are all handled by electrophysiologyModel,
-    // which registers itself under those three names.
-    const word modelType(props.lookup("myocardiumSolver"));
-
 
     auto* ctorPtr = dictionaryConstructorTable(modelType);
 
     if (ctorPtr)
     {
-        // Direct electroModel subclass or orchestration wrapper
-        // (e.g. singleCellSolver, electrophysiologyModel).
         return autoPtr<electroModel>(ctorPtr(modelType, runTime, region));
     }
 
-    // Type not found in either table -- give a clear error listing all valid
-    // type names so the user knows exactly what to fix in their electroProperties.
     if (!dictionaryConstructorTablePtr_)
     {
         FatalErrorInFunction
             << "No electroModel implementations are registered in the "
-            << "runtime table while selecting myocardiumSolver '"
+            << "runtime table while selecting electroModel '"
             << modelType << "'."
             << exit(FatalError);
     }
 
     FatalErrorInLookup
     (
-        "myocardiumSolver",
+        "electroModel",
         modelType,
         *dictionaryConstructorTablePtr_
     ) << exit(FatalError);
@@ -207,13 +152,19 @@ Foam::pimpleControl& Foam::electroModel::pimple()
 void Foam::electroModel::writeFields(const Time& runTime)
 {
     physicsModel::writeFields(runTime);
+    writeElectroOutput();
+}
 
+
+void Foam::electroModel::writeElectroOutput()
+{
     if (domainSystem_.hasMyocardium())
     {
         domainSystem_.myocardium().write();
     }
 
     domainSystem_.writePotentialDomain();
+    writeRestartState();
 }
 
 
@@ -229,7 +180,7 @@ void Foam::electroModel::configureECGDomains()
         domainSystem_,
         domainSystem_.myocardium(),
         potentialStateProviderPtr,
-        *this
+        dictionaries_
     );
 }
 
@@ -240,12 +191,6 @@ void Foam::electroModel::setDeltaT(Time& runTime)
         domainSystem_.myocardium().applyModelTimeControls(runTime);
 
     physicsModel::setDeltaT(runTime);
-}
-
-
-const Foam::dictionary& Foam::electroModel::ionicProperties() const
-{
-    return electroProperties_;
 }
 
 
@@ -357,7 +302,6 @@ void Foam::electroModel::end()
     domainSystem_.endConductionCouplings();
     domainSystem_.endConductionDomains();
 
-    this->regIOobject::rename(this->IOobject::name()+".withDefaultValues");
-    this->regIOobject::write();
+    dictionaries_.write();
 }
 // ************************************************************************* //

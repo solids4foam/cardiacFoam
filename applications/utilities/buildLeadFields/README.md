@@ -47,12 +47,12 @@ cached `grad(phiE)` or `grad(phiE.component(0))` is fatal.
 
 ## Inputs
 
-- `constant/[region/]electroProperties`: `torsoCoupling leadField`, the
-  top-level `torso` block (the torso conductor), the `torsoECG` entry of the
-  top-level `ecgDomains` block (its electrodes, and Gi and Ge for a
-  `monodomainSolver` heart) and the `<myocardiumSolver>Coeffs` (the heart,
-  and Gi and Ge for a `bidomainSolver` heart). Its keywords are checked as
-  `cardiacFoam` checks them.
+- The electro dictionaries in `constant/[region/]`, read as
+  `cardiacFoam` reads them: `electroProperties` (`torsoCoupling leadField`),
+  `torsoProperties` (the torso conductor), the `torsoECG` entry of
+  `ecgProperties` (its electrodes) and `myocardiumProperties` (the heart and
+  its Gi and Ge; for a `myocardiumModel monodomain` heart they are beside its
+  `conductivity`, which must equal Gi (Gi+Ge)^-1 Ge).
 - The mesh, the myocardium `cellZone`, the torso cellZones and the torso
   conductivity field (and the Gi/Ge fields with `conductivitySource field`).
 - `system/fvSchemes`: the forward's own entries. The unknown is named
@@ -118,7 +118,7 @@ decomposed with `decomposePar -constant` (the lead fields are in
 | Option | Default | Description |
 |---|---|---|
 | `-region <name>` | `region0` | Mesh region |
-| `-ecgDomain <name>` | the only `torsoECG` entry | `ecgDomains` entry to build; fatal when none or several exist without it |
+| `-ecgDomain <name>` | the only `torsoECG` entry | `ecgProperties` entry to build; fatal when none or several exist without it |
 
 ## Example
 

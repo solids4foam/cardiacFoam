@@ -2,19 +2,20 @@
 
 ## What it does
 
-Short runs that check how cardiacFoam turns `constant/electroProperties` into
-models: which dictionary configurations are accepted, what each writes, and
-which are rejected and with which message. These are not a physical
-tutorial. Each line of [`checks`](checks) runs one configuration on a small
-base case; [`comparisons`](comparisons) then compares the outputs of pairs of
-checks.
+Short runs that check how cardiacFoam turns the electro dictionaries of
+`constant/` into models: which dictionary configurations are accepted, what
+each writes, and which are rejected and with which message. These are not a
+physical tutorial. Each line of [`checks`](checks) runs one configuration on
+a small base case; [`comparisons`](comparisons) then compares the outputs of
+pairs of checks.
 
-- **Exercises:** run-time selection and keyword reading of
-  `electroProperties` for the monodomain, bidomain, eikonal and single-cell
-  myocardium models, several ionic models in one myocardium (`ionicModels`),
-  Purkinje networks, the bath and the ECG and lead-field options; the set of
+- **Exercises:** run-time selection and reading of the electro dictionaries
+  for the monodomain, bidomain and eikonal myocardium models and the single
+  cell, several ionic models in one myocardium (`ionicModels`),
+  electroporation, Purkinje networks, the bath and the ECG and lead-field options; the set of
   files each configuration writes; the fatal-error messages for unknown
-  selector values, invalid combinations and misspelt keywords; parallel
+  selector values, invalid combinations, missing declared files and
+  missing required entries; parallel
   against serial runs; restarts from the latest time; and the
   post-processing utilities run on a result; batched ionic models against
   scalar ones. Only this case checks the rejection messages and the
@@ -29,25 +30,25 @@ Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` (which `Allrun` calls) has its own driver and
 message format; it uses only helpers from the shared library, not its
-reference grammar. It runs the 154 checks in `checks`, serial except the 18
-`np=2` and 2 `np=3` checks, then the 57 comparisons in `comparisons`:
+reference grammar. It runs the 153 checks in `checks`, serial except the 18
+`np=2` and 2 `np=3` checks, then the 60 comparisons in `comparisons`:
 
-- 72 `pass` checks: every log must end cleanly with no FOAM FATAL error, and
-  the written files must match `regression/manifests/<name>` (72 manifests).
+- 76 `pass` checks: every log must end cleanly with no FOAM FATAL error, and
+  the written files must match `regression/manifests/<name>` (76 manifests).
   11 of them also run a script from `post/` (`restartLatestTime` 8 times,
   `recomputePseudoECG`, `eikonalECGGradientCheck`,
   `bathBidomainInterfaceMetrics`).
-- 82 `fail:<text>` checks: the run or its preparation must stop with a FOAM
+- 77 `fail:<text>` checks: the run or its preparation must stop with a FOAM
   FATAL error that mentions `<text>`.
-- 57 comparisons: 17 `same` (identical file), 15 `differ` (the option has an
+- 60 comparisons: 18 `same` (identical file), 17 `differ` (the option has an
   effect) and 25 `close:<rtol>:<atol>` (parallel against serial, the
   recomputed against the solver's pseudo-ECG, and batched ionic models against
   scalar ones, with `applications/scripts/cardiacCompareCases`; 22 at rtol
   1e-6, atol 1e-12, one at rtol 1e-7, atol 1e-15, two at atol 1e-3 V). A
   comparison is skipped unless both of its checks ran.
 
-25 checks carry `needs=solids4foam` and are skipped in the `lightweight`
-build mode; 28 carry `skip=v2312` and are skipped on OpenFOAM v2312. The case
+24 checks carry `needs=solids4foam` and are skipped in the `lightweight`
+build mode; 25 carry `skip=v2312` and are skipped on OpenFOAM v2312. The case
 has no marker files. Each check and comparison prints `PASS`, `FAIL` or
 `SKIP` with its name, and the run ends with
 `Regression test PASSED (<p>/<n> checks, <k> skipped)` or
@@ -71,9 +72,12 @@ base case:
   no longer written, or a new one.
 - `fail:<text>` checks must stop with a FOAM FATAL error that mentions
   `<text>`, in `cardiacFoam` or in the case preparation (`Allprepare`). They
-  cover unknown selector values, invalid combinations such as `torsoECG`
-  without a torso, and misspelt or unknown keywords and values, whose error
-  must name the closest valid one (`did you mean ...`).
+  cover unknown selector values, whose error names the valid ones; misspelt
+  selector values, whose error must name the closest valid one
+  (`did you mean ...`); invalid combinations such as `torsoECG` without a
+  torso; a file that the root declares and that does not exist; and missing
+  required entries. An unknown keyword is not an error: the solver ignores
+  it.
 - `np=N` checks run a variant on N processors (simple decomposition in x)
   and reconstruct it.
 - `post=<script>` checks also run a post-processing utility on the result,
@@ -96,14 +100,28 @@ reproduces the pseudo-ECG written by the solver; these use
 | `base/slab` | 10 mm x 10 mm 2-D slab (20 x 20 cells) with a small Purkinje graph; monodomain, bidomain and eikonal |
 | `base/bath` | 1-D bath-myocardium-bath column (60 cells); bidomain with the extracellular potential domain |
 | `base/leadFieldBox` | 3-D heart+torso box (16 x 5 x 5 cells) sheared in y and z, so that every face is non-orthogonal; the heart touches outer patches and its wall is the processor boundary of a 2-subdomain simple decomposition. Its `Allprepare` builds the lead fields; the variants exercise the discrete adjoint with rotated conductivities |
-| `base/singleCell` | one cell; `singleCellSolver` |
-| `variants/<name>` | files copied over a base, at least `constant/electroProperties` |
+| `base/singleCell` | one cell; `electroModel singleCell` |
+| `variants/<name>` | files copied over a base: `constant/electroProperties`, for a tissue variant `constant/myocardiumProperties`, and the other electro dictionaries the variant's root reads, and any other file the variant changes |
 | `post/<script>` | post-processing run after the solver by `post=<script>` checks |
-| `regression/manifests` | files written by each `pass` check |
+| `regression/manifests` | files written by each `pass` check; for the tissue models these include the `constant/<file>.withDefaultValues` of every electro dictionary the run reads |
 
-Invalid configurations are mostly a valid variant plus a one-entry
-`foamDictionary` edit, given in the `checks` file. Edits are applied after
-the case preparation, so a variant's own `Allprepare` (for example the
+Invalid configurations are mostly a valid variant plus one or two edits,
+given in the `checks` file and applied with `foamDictionary` to the
+dictionaries in `constant/`. Every edit names its file:
+
+```text
+<file>:<path>=<value>   set an entry of constant/<file>, e.g. myocardiumProperties:solutionAlgorithm=expicit
+<file>:<path>!          remove it, e.g. conductionSystemProperties:purkinjeNetwork/coupling!
+<file>!                 remove constant/<file>, e.g. ecgProperties!
+```
+
+`<path>` separates sub-dictionaries with `/`, and spaces in values are
+written as `~`. A feature is switched off by its switch
+(`electroProperties:ecg=no`); its file is then not read, present or not.
+Removing the file alone (`ecgProperties!`) is a `fail` check of the
+declaration. An edit whose file does not exist, or that
+`foamDictionary` cannot apply, fails the check. Edits are applied after the
+case preparation, so a variant's own `Allprepare` (for example the
 `buildLeadFields` step of the lead-field variants) prepares the unedited
 configuration. A variant's `Allprepare.parallel`, if present, runs after
 `decomposePar` in `np=N` checks.
@@ -133,7 +151,8 @@ level, so they are compared within a tolerance.
   to 0.06 across the 20 columns of cells, so it jumps across the periodic
   faces.
 - The `eikonalECG` variant builds its transmural waveform templates from the
-  block in its `constant/electroProperties`.
+  `ionicHeterogeneity` region map in its `constant/myocardiumProperties`; the
+  eikonal variants have no `ionicProperties`.
 - The single-cell variants (`singleCellBuenoOrovio`,
   `singleCellTWorldActiveTension`) give one beat at 20 ms; `singleCellStimulus`
   times are in ms.

@@ -1,0 +1,80 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  2412                                  |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+FoamFile
+{
+    version         2;
+    format          ascii;
+    class           dictionary;
+    location        "constant";
+    object          conductionSystemProperties;
+}
+
+purkinjeNetwork
+{
+    conductionSystemDomain purkinjeGraphModel;
+
+    conductionSystemSolver monodomain1DSolver;
+    graphFile purkinjeGraph;
+    purkinjeConductivity 0.111453302;
+    // Unit cross-section (1/sqrt(pi) m), which the manufactured
+    // junction current assumes; used in bidirectional mode.
+    purkinjeFibreRadius 0.5641895835477563;
+
+    chi 3;
+    cm 2;
+
+    rootStimulus
+    {
+        node 0;
+        startTime 0.0;
+        duration 0.0;
+        intensity 0.0;
+    }
+
+    // V1 = sqrt(1 + t) cos(pi (x + 0.5)): slope zero at both
+    // terminals x = -0.5 and x = 0.5
+    verificationModel
+    {
+        type manufacturedGraphVerifier;
+        xOrigin -0.5;
+    }
+
+    ionic
+    {
+        ionicModel monodomainFDAManufactured;
+        dimension "1D";
+
+        solver RKF45;
+        maxSteps 1000000000;
+    }
+
+    coupling
+    {
+        type                 reactionDiffusionPvjCoupler;
+
+        verificationModel
+        {
+            type coupled1D3DMonodomainVerifier;
+            tissueField shell;
+            xOrigin -0.5;
+            reference continuum;
+        }
+
+        pvjCouplingScheme explicit;
+        debugCoupling true;
+        rPvj 1.0;
+        pvjRadius 0.2;
+        pvjKernel linear;
+        couplingMode unidirectional;
+        // Allrun -rPvj, -radius, -kernel and -coupling
+        #includeIfPresent "<case>/local/coupling"
+    }
+}
+
+// ************************************************************************* //

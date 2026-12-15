@@ -25,6 +25,10 @@ Description
     electroModel and a solidModel in separate regions, and delegates to
     derived classes for the coupling scheme.
 
+    constant/electroMechanicalProperties selects the model and holds its
+    coupling flat: electroRegion, solidRegion and the keys the model reads.
+    constant/activeTensionProperties holds the active-tension model.
+
 Author
     Philip Cardiff, UCD. All rights reserved.
 
@@ -59,8 +63,8 @@ class electroMechanicalModel
 {
     // Private data
 
-        //- Electro-mechanical properties dictionary
-        dictionary& electroMechanicalProperties_;
+        //- constant/activeTensionProperties
+        IOdictionary activeTensionProperties_;
 
         //- Electro solver
         autoPtr<electroModel> electro_;
@@ -82,10 +86,10 @@ protected:
 
     // Protected Member Functions
 
-        //- Return sub-dictionary
+        //- constant/electroMechanicalProperties
         dictionary& electroMechanicalProperties()
         {
-            return electroMechanicalProperties_;
+            return *this;
         }
 
 
@@ -146,10 +150,16 @@ public:
                 return electro_().runTime();
             }
 
-            //- Return sub-dictionary
+            //- constant/electroMechanicalProperties
             const dictionary& electroMechanicalProperties() const
             {
-                return electroMechanicalProperties_;
+                return *this;
+            }
+
+            //- constant/activeTensionProperties
+            const dictionary& activeTensionProperties() const
+            {
+                return activeTensionProperties_;
             }
 
             //- Return electro model

@@ -4,7 +4,7 @@
     "cases_root": "tutorials",
     "parallel": true,
     "mesh": "tet-errorLocalisation",
-    "constant/electroProperties:eikonalSolverCoeffs.verificationModel.writeErrorField": true
+    "constant/myocardiumProperties:verificationModel.writeErrorField": true
   },
   "sweep": {
     "mode": "zip",

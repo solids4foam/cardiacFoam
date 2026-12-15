@@ -3,13 +3,18 @@
 Prints and writes the complete variable inventory of the configured ionic
 model and, if present, the active-tension model. Useful for discovering
 which state, algebraic, and constant variables are available for
-`outputVariables` in `electroProperties`.
+`outputVariables` in `ionicProperties` and `activeTensionProperties`.
 
 ## What it does
 
 1. Reads `constant/physicsProperties` to identify the active physics setup.
-2. Reads `constant/electroProperties` and constructs the configured ionic model.
-3. If an `activeTensionModel` block is present, constructs that model too.
+2. Reads the electro dictionaries (`electroProperties` and the files it
+   declares, in `constant/`, or in `constant/<electroRegion>/` for
+   `electroMechanicalModel`) and constructs the ionic model of
+   `ionicProperties`.
+3. Constructs the active-tension model of `activeTensionProperties` when the
+   case has one: a single-cell case with `activeTension yes`, or any
+   `electroMechanicalModel` case.
 4. Reports three variable groups for each model:
    - **Constants** — fixed model parameters (with initial values)
    - **States** — ODE state variables (with initial values)
@@ -26,8 +31,8 @@ Supported `physicsProperties.type` values:
 - `electroModel`
 - `electroMechanicalModel`
 
-The utility reads the `myocardiumSolver` selector and constructs the ionic
-model from its matching `<myocardiumSolver>Coeffs` subdictionary.
+A `myocardiumModel eikonal` heart reads no `ionicProperties` and has no cell
+model to list.
 
 ## Usage
 
@@ -46,4 +51,4 @@ listCellModelsVariables -case <caseDir>
 - The model is instantiated with a single integration point and a nominal
   step size of `0.01` ms; no ODE steps are actually advanced.
 - Variable names reported here are the keys accepted by `outputVariables`
-  in the solver coefficients dictionary.
+  in `ionicProperties` and `activeTensionProperties`.

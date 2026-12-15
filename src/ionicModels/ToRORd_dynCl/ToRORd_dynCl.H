@@ -140,7 +140,7 @@ protected:
         //- Per-point constants accessor (heterogeneous when configured)
         scalarField& constants(const label integrationPtI) const;
 
-        //- Build per-point transmural heterogeneity from electroProperties
+        //- Build per-point transmural heterogeneity from ionicHeterogeneity
         virtual void configureIonicHeterogeneity
         (
             const scalarField& transmuralDistance,

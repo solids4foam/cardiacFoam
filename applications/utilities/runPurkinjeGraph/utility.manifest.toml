@@ -4,8 +4,8 @@ name = "runPurkinjeGraph"
 description = "Advance a Purkinje graph conductionSystemDomain in isolation without myocardium coupling."
 
 purpose = """
-Diagnostic utility that constructs the conductionSystemDomain specified in
-constant/electroProperties and time-steps it forward without creating any
+Diagnostic utility that constructs the conductionSystemDomain of one entry of
+constant/conductionSystemProperties and time-steps it forward without creating any
 myocardium solver, ECG domain, or deformation coupling. Time-step size, end time
 and write scheduling are taken from system/controlDict; the utility has no
 command-line overrides for them. Time directories are written at the case
@@ -18,4 +18,4 @@ outputs = [
   "{time}/",
 ]
 
-example = "runPurkinjeGraph -case ./purkinje_run -conductionDomain purkinjeNetwork"
+example = "runPurkinjeGraph -case ./purkinje_run -network purkinjeNetwork"

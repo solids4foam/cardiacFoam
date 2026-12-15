@@ -109,7 +109,7 @@ passiveConductor::torsoSettings passiveConductor::torsoSettings::read
             FatalIOErrorInFunction(dict)
                 << "The torso has no groundPatches, so phiERefPoint is "
                 << "required: the potential is pinned at the cell that "
-                << "contains it. Add phiERefPoint to the torso block, or a "
+                << "contains it. Add phiERefPoint to torsoProperties, or a "
                 << "ground patch."
                 << exit(FatalIOError);
         }

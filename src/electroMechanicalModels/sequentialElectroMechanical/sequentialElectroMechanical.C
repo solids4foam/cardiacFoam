@@ -47,7 +47,12 @@ sequentialElectroMechanical::sequentialElectroMechanical
     const word& region
 )
 :
-    electroMechanicalModel(typeName, runTime, region),
+    electroMechanicalModel
+    (
+        typeName,
+        runTime,
+        region
+    ),
     Ta_
     (
         IOobject
@@ -71,7 +76,7 @@ sequentialElectroMechanical::sequentialElectroMechanical
     (
         activeTensionModel::New
         (
-            electroMechanicalProperties(),
+            activeTensionProperties(),
             electro().mesh().nCells()
         )
     ),
@@ -99,7 +104,8 @@ sequentialElectroMechanical::sequentialElectroMechanical
             new templateSignalProvider
             (
                 electro().mesh(),
-                electroMechanicalProperties().subDict("activeTensionTemplates")
+                electroMechanicalProperties().subDict("activeTensionTemplates"),
+                electro().dictionaries().heterogeneityDict()
             )
         );
         staticActivation_ = !prov;
@@ -239,7 +245,8 @@ sequentialElectroMechanical::sequentialElectroMechanical
         verificationModelPtr_ =
             electromechanicalVerificationModel::New
             (
-                electroMechanicalProperties()
+                electroMechanicalProperties(),
+                activeTensionProperties()
             );
     }
 
@@ -263,7 +270,6 @@ sequentialElectroMechanical::sequentialElectroMechanical
 void sequentialElectroMechanical::writeFields(const Time& runTime)
 {
     electroMechanicalModel::writeFields(runTime);
-    electro().writeRestartState();
     activeTensionModel_->writeRestartState(solid().mesh());
 }
 
@@ -346,7 +352,7 @@ void sequentialElectroMechanical::prePaceActiveTension
         autoPtr<ionicModel> cellPtr = prePacing.newSingleCell(regionI, true);
 
         autoPtr<activeTensionModel> tensionPtr =
-            activeTensionModel::New(electroMechanicalProperties(), 1);
+            activeTensionModel::New(activeTensionProperties(), 1);
         tensionPtr->setElectromechanicalSignalProvider(cellPtr());
         tensionPtr->validateProvider();
 

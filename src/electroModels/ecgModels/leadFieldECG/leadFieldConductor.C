@@ -18,12 +18,10 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "leadFieldConductor.H"
-#include "electroPropertiesKeys.H"
 #include "ecgElectrodeCells.H"
 #include "myocardiumMeshSubset.H"
 #include "conductivityFieldIO.H"
 #include "sealedWallPolicy.H"
-#include "torsoCoupling.H"
 #include "dimVoltage.H"
 #include "HashSet.H"
 #include "PstreamReduceOps.H"
@@ -38,17 +36,6 @@ namespace Foam
 
 namespace
 {
-
-// The entry ecgDomainName of the ecgDomains block of electroProperties
-const dictionary& ecgDomainDict
-(
-    const dictionary& electroProperties,
-    const word& ecgDomainName
-)
-{
-    return electroProperties.subDict("ecgDomains").subDict(ecgDomainName);
-}
-
 
 const conductivityFieldSpec intracellularSpec
 {
@@ -200,18 +187,18 @@ void publishIfAbsent(const volScalarField& psi, const bool seal)
 leadFieldConductor::leadFieldConductor
 (
     const fvMesh& baseMesh,
-    const dictionary& electroProperties,
+    const electroDictionaries& dictionaries,
     const word& ecgDomainName,
     const ecgElectrodes& electrodes
 )
 :
     baseMesh_(baseMesh),
-    solverType_(electroProperties.get<word>("myocardiumSolver")),
-    bidomain_(solverType_ == "bidomainSolver"),
+    myocardiumModel_(dictionaries.myocardiumModel()),
+    bidomain_(myocardiumModel_ == "bidomain"),
     bathHeartPhiETrace_(heartPhiETrace::type::zeroGradient),
     sealedHeartBoundary_
     (
-        electroPropertiesKeys::myocardiumCoeffs(electroProperties).get<Switch>("sealedHeartBoundary")
+        dictionaries.myocardium().get<Switch>("sealedHeartBoundary")
     ),
     myocardiumZone_(),
     electrodes_(electrodes),
@@ -226,18 +213,18 @@ leadFieldConductor::leadFieldConductor
     electrodeCells_(),
     conductorPtr_()
 {
-    checkMyocardium(electroProperties, ecgDomainName);
+    checkMyocardium(dictionaries, ecgDomainName);
 
-    const dictionary& electroCoeffs = electroPropertiesKeys::myocardiumCoeffs(electroProperties);
-    myocardiumZone_ = electroCoeffs.get<word>("cellZone");
+    const dictionary& myocardium = dictionaries.myocardium();
+    myocardiumZone_ = myocardium.get<word>("cellZone");
     if (bidomain_)
     {
         bathHeartPhiETrace_ =
-            heartPhiETrace::readWithTorso(electroCoeffs);
+            heartPhiETrace::readWithTorso(myocardium);
 
         if (bathHeartPhiETrace_ != heartPhiETrace::type::zeroGradient)
         {
-            FatalIOErrorInFunction(electroCoeffs)
+            FatalIOErrorInFunction(myocardium)
                 << "ECG domain '" << ecgDomainName << "': lead fields are "
                 << "built with the zeroGradient heart phiE companion; "
                 << "bathHeartPhiETrace "
@@ -252,28 +239,24 @@ leadFieldConductor::leadFieldConductor
 leadFieldConductor::leadFieldConductor
 (
     const fvMesh& baseMesh,
-    const dictionary& electroProperties,
+    const electroDictionaries& dictionaries,
     const word& ecgDomainName
 )
 :
     leadFieldConductor
     (
         baseMesh,
-        electroProperties,
+        dictionaries,
         ecgDomainName,
         readEcgElectrodes
         (
-            ecgDomainDict(electroProperties, ecgDomainName),
-            electroProperties.subDict("ecgDomains")
-           .findDict("electrodePositions")
+            dictionaries.ecgEntry(ecgDomainName),
+            dictionaries.ecg().findDict("electrodePositions")
         )
     )
 {
     ownSubsetPtr_ =
-        createMyocardiumMeshSubset
-        (
-            baseMesh_, electroPropertiesKeys::myocardiumCoeffs(electroProperties)
-        );
+        createMyocardiumMeshSubset(baseMesh_, dictionaries.myocardium());
 
     if (!ownSubsetPtr_.valid() || !ownSubsetPtr_->hasSubMesh())
     {
@@ -306,14 +289,14 @@ leadFieldConductor::leadFieldConductor
     sealedWallPolicy::publish(ownSealingFieldPtr_(), sealedHeartBoundary_);
     sealingFieldPtr_ = ownSealingFieldPtr_.get();
 
-    build(electroProperties, ecgDomainName, nullptr);
+    build(dictionaries, ecgDomainName, nullptr);
 }
 
 
 leadFieldConductor::leadFieldConductor
 (
     const electroStateProvider& heart,
-    const dictionary& electroProperties,
+    const electroDictionaries& dictionaries,
     const word& ecgDomainName,
     const wordList& electrodeNames,
     const List<vector>& electrodePositions
@@ -322,7 +305,7 @@ leadFieldConductor::leadFieldConductor
     leadFieldConductor
     (
         heart.baseMesh(),
-        electroProperties,
+        dictionaries,
         ecgDomainName,
         ecgElectrodes{electrodeNames, electrodePositions}
     )
@@ -348,21 +331,21 @@ leadFieldConductor::leadFieldConductor
             << exit(FatalError);
     }
 
-    build(electroProperties, ecgDomainName, &heart);
+    build(dictionaries, ecgDomainName, &heart);
 }
 
 
 void leadFieldConductor::checkMyocardium
 (
-    const dictionary& electroProperties,
+    const electroDictionaries& dictionaries,
     const word& ecgDomainName
 ) const
 {
-    const torsoCoupling::type coupling = torsoCoupling::read(electroProperties);
+    const torsoCoupling::type coupling = dictionaries.torsoCoupling();
 
     if (coupling != torsoCoupling::type::leadField)
     {
-        FatalIOErrorInFunction(electroProperties)
+        FatalIOErrorInFunction(dictionaries.root())
             << "ECG domain '" << ecgDomainName << "' needs lead fields, "
             << "which are built for torsoCoupling leadField; torsoCoupling is "
             << torsoCoupling::name(coupling) << "."
@@ -375,24 +358,24 @@ void leadFieldConductor::checkMyocardium
             << exit(FatalIOError);
     }
 
-    const dictionary& electroCoeffs = electroPropertiesKeys::myocardiumCoeffs(electroProperties);
+    const dictionary& myocardium = dictionaries.myocardium();
 
-    if (!bidomain_ && solverType_ != "monodomainSolver")
+    if (!bidomain_ && myocardiumModel_ != "monodomain")
     {
-        FatalIOErrorInFunction(electroCoeffs)
+        FatalIOErrorInFunction(myocardium)
             << "ECG domain '" << ecgDomainName << "' needs a lead-field "
-            << "conductor, which is defined for bidomainSolver and "
-            << "monodomainSolver; myocardiumSolver is '" << solverType_
-            << "'. eikonalSolver is not supported."
+            << "conductor, which is defined for myocardiumModel bidomain "
+            << "and monodomain; myocardiumModel is '" << myocardiumModel_
+            << "'."
             << exit(FatalIOError);
     }
 
-    if (!electroCoeffs.found("cellZone"))
+    if (!myocardium.found("cellZone"))
     {
-        FatalIOErrorInFunction(electroCoeffs)
+        FatalIOErrorInFunction(myocardium)
             << "ECG domain '" << ecgDomainName << "' needs the myocardium on "
             << "a cellZone of the heart+torso mesh; set cellZone in "
-            << electroCoeffs.name() << "."
+            << myocardium.name() << "."
             << exit(FatalIOError);
     }
 }
@@ -400,18 +383,14 @@ void leadFieldConductor::checkMyocardium
 
 void leadFieldConductor::build
 (
-    const dictionary& electroProperties,
+    const electroDictionaries& dictionaries,
     const word& ecgDomainName,
     const electroStateProvider* heart
 )
 {
-    const dictionary& ecgDict =
-        ecgDomainDict(electroProperties, ecgDomainName);
+    const dictionary& ecgDict = dictionaries.ecgEntry(ecgDomainName);
 
-    setHeartConductivities
-    (
-        electroPropertiesKeys::myocardiumCoeffs(electroProperties), ecgDict, heart
-    );
+    setHeartConductivities(dictionaries.myocardium(), ecgDomainName, heart);
     locateElectrodes(ecgDict);
 
     // The conductor's base-mesh fields stay out of the base-mesh registry
@@ -429,7 +408,7 @@ void leadFieldConductor::build
             *GePtr_,
             passiveConductor::torsoSettings::read
             (
-                baseMesh_, electroProperties.subDict("torso")
+                baseMesh_, dictionaries.torso()
             ),
             sealedHeartBoundary_,
             *sealingFieldPtr_,
@@ -442,101 +421,70 @@ void leadFieldConductor::build
 
 void leadFieldConductor::setHeartConductivities
 (
-    const dictionary& electroCoeffs,
-    const dictionary& ecgDict,
+    const dictionary& myocardiumDict,
+    const word& ecgDomainName,
     const electroStateProvider* heart
 )
 {
     const fvMesh& heartM = heartMesh();
     const fvMeshSubset* subset = subsetPtr_;
 
-    if (bidomain_)
+    if (bidomain_ && heart)
     {
-        for
+        // The conductivities of the running bidomain myocardium
+        GiPtr_ = heart->intracellularConductivityPtr();
+        GePtr_ = heart->extracellularConductivityPtr();
+
+        if
         (
-            const word& key
-          : {
-                word("conductivitySource"),
-                intracellularSpec.dictionaryEntry,
-                extracellularSpec.dictionaryEntry
-            }
+            !GiPtr_ || !GePtr_
+         || &GiPtr_->mesh() != &heartM || &GePtr_->mesh() != &heartM
         )
         {
-            if (ecgDict.found(key))
-            {
-                FatalIOErrorInFunction(ecgDict)
-                    << "ECG domain '" << ecgDict.dictName() << "' sets "
-                    << key << ", but bidomainSolver reads Gi and Ge from "
-                    << electroCoeffs.name() << ". Remove it from the ECG "
-                    << "domain entry."
-                    << exit(FatalIOError);
-            }
+            FatalErrorInFunction
+                << "The bidomain myocardium exposes no intracellular and "
+                << "extracellular conductivities on its sub-mesh."
+                << exit(FatalError);
         }
-
-        if (heart)
-        {
-            // The conductivities of the running bidomain myocardium
-            GiPtr_ = heart->intracellularConductivityPtr();
-            GePtr_ = heart->extracellularConductivityPtr();
-
-            if
-            (
-                !GiPtr_ || !GePtr_
-             || &GiPtr_->mesh() != &heartM || &GePtr_->mesh() != &heartM
-            )
-            {
-                FatalErrorInFunction
-                    << "The bidomain myocardium exposes no intracellular and "
-                    << "extracellular conductivities on its sub-mesh."
-                    << exit(FatalError);
-            }
-            return;
-        }
-
-        ownGiPtr_.reset
-        (
-            readConductivityField
-            (
-                heartM, baseMesh_, subset, electroCoeffs, intracellularSpec
-            ).ptr()
-        );
-        ownGePtr_.reset
-        (
-            readConductivityField
-            (
-                heartM, baseMesh_, subset, electroCoeffs, extracellularSpec
-            ).ptr()
-        );
+        return;
     }
-    else
+
+    // With conductivitySource field Gi and Ge are fields, not entries
+    if
+    (
+        !bidomain_
+     && myocardiumDict.getOrDefault<word>("conductivitySource", "uniform")
+     != "field"
+     && (
+            !myocardiumDict.found(intracellularSpec.dictionaryEntry)
+         || !myocardiumDict.found(extracellularSpec.dictionaryEntry)
+        )
+    )
     {
-        if (!ecgDict.found("conductivitySource"))
-        {
-            FatalIOErrorInFunction(ecgDict)
-                << "ECG domain '" << ecgDict.dictName() << "' with "
-                << solverType_ << " needs Gi and Ge: conductivitySource with "
-                << intracellularSpec.dictionaryEntry << " and "
-                << extracellularSpec.dictionaryEntry << " (uniform), or the "
-                << intracellularSpec.fieldName << " and "
-                << extracellularSpec.fieldName << " fields (field)."
-                << exit(FatalIOError);
-        }
-
-        ownGiPtr_.reset
-        (
-            readConductivityField
-            (
-                heartM, baseMesh_, subset, ecgDict, intracellularSpec
-            ).ptr()
-        );
-        ownGePtr_.reset
-        (
-            readConductivityField
-            (
-                heartM, baseMesh_, subset, ecgDict, extracellularSpec
-            ).ptr()
-        );
+        FatalIOErrorInFunction(myocardiumDict)
+            << "ECG domain '" << ecgDomainName << "' builds the lead fields "
+            << "of a monodomain heart from Gi and Ge, with conductivity "
+            << "= Gi (Gi+Ge)^-1 Ge: set "
+            << intracellularSpec.dictionaryEntry << " and "
+            << extracellularSpec.dictionaryEntry << " in "
+            << myocardiumDict.relativeName() << ", beside conductivity."
+            << exit(FatalIOError);
     }
+
+    ownGiPtr_.reset
+    (
+        readConductivityField
+        (
+            heartM, baseMesh_, subset, myocardiumDict, intracellularSpec
+        ).ptr()
+    );
+    ownGePtr_.reset
+    (
+        readConductivityField
+        (
+            heartM, baseMesh_, subset, myocardiumDict, extracellularSpec
+        ).ptr()
+    );
 
     // The heart mesh may hold the myocardium's fields of these names
     ownGiPtr_->checkOut();
@@ -553,7 +501,7 @@ void leadFieldConductor::setHeartConductivities
     (
         readConductivityField
         (
-            heartM, baseMesh_, subset, electroCoeffs, monodomainSpec
+            heartM, baseMesh_, subset, myocardiumDict, monodomainSpec
         )
     );
 
@@ -568,12 +516,12 @@ void leadFieldConductor::setHeartConductivities
 
         if (!(difference <= monodomainConductivityTolerance*mag(Gm[cellI])))
         {
-            FatalIOErrorInFunction(ecgDict)
+            FatalIOErrorInFunction(myocardiumDict)
                 << "In heart cell " << cellI << " (base cell "
                 << subsetPtr_->cellMap()[cellI] << ", centre "
-                << heartM.C()[cellI] << ") the monodomainSolver conductivity "
+                << heartM.C()[cellI] << ") the monodomain conductivity "
                 << Gm[cellI] << " differs from Gi (Gi+Ge)^-1 Ge = " << GiGe
-                << " of ECG domain '" << ecgDict.dictName() << "' (Gi "
+                << " for ECG domain '" << ecgDomainName << "' (Gi "
                 << Gi[cellI] << ", Ge " << Ge[cellI] << "): |difference| "
                 << difference << " > " << monodomainConductivityTolerance
                 << " |conductivity|."
@@ -681,7 +629,7 @@ dictionary leadFieldConductor::signature() const
     reduce(sumTorso, sumOp<scalar>());
     sig.add("sumTorsoConductivity", sumTorso);
 
-    sig.add("myocardiumSolver", solverType_);
+    sig.add("myocardiumModel", myocardiumModel_);
     if (bidomain_)
     {
         sig.add

@@ -214,7 +214,7 @@ void conductionSystemDomain::initialiseState(const scalar initialDeltaT)
     {
         ionicModelPtr_ = ionicModel::New
         (
-            coeffsDict_,
+            coeffsDict_.subDict("ionic"),
             nLocalNodes_,
             initialDeltaT,
             false
@@ -545,7 +545,7 @@ conductionSystemDomain::conductionSystemDomain
 )
 :
     supportMesh_(mesh),
-    coeffsDict_(dict.subDict("purkinjeGraphModelCoeffs")),
+    coeffsDict_(dict),
     graph_(),
     solverPtr_(conductionSystemSolver::New(mesh, coeffsDict_)),
     rootNode_(0),

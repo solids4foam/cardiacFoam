@@ -55,7 +55,7 @@ class extracellularPotentialDomain
     // Heart Vm, read from the myocardium
     const volScalarField& heartVm_;
 
-    //- Passive heart+bath operator built from the top-level torso block,
+    //- Passive heart+bath operator built from torsoProperties,
     //  with its conductivities, boundary data, reference and heart -> base
     //  map
     autoPtr<passiveConductor> conductorPtr_;
@@ -98,14 +98,13 @@ public:
 
     OverrideTypeName("extracellularPotentialDomain");
 
-    //- Construct on the base mesh from the bidomain heart domain and the
-    //  top-level electroProperties: its torso block and the
-    //  sealedHeartBoundary of the myocardium Coeffs
+    //- Construct from the bidomain heart, myocardiumProperties and torso
     extracellularPotentialDomain
     (
         const fvMesh& baseMesh,
         myocardiumDomainInterface& heartDomain,
-        const dictionary& electroProperties
+        const dictionary& myocardium,
+        const dictionary& torsoDict
     );
 
     virtual ~extracellularPotentialDomain() = default;
