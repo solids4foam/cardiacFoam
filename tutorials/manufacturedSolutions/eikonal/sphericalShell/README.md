@@ -317,7 +317,11 @@ at any level tested (`N = 5` to `N = 40`). Newton converged on 21 of 24
 meshes from `N = 10` to `N = 160` with the default gradient; on the other
 three, a few cells were left unconverged. With `pointCellsLeastSquares` for
 `grad(activationTime)`, Newton converged on every tet mesh tested, including
-those three, in 10 to 12 iterations.
+those three, in 10 to 12 iterations. That scheme is not recommended, though:
+it puts the zero-gradient wall values into its fits, but the exact solution
+satisfies only the conormal (sealed) condition, so near-wall gradients do not
+converge and the error is only first order on the hex shell.
+`sealedWallLeastSquares` leaves those values out.
 
 ## Studies
 
