@@ -53,8 +53,8 @@ Usage
                          (default: the first with personalizedTemplates)
       -ionicModel <name> Only this block of the templates' ionicModels;
                          cells of the other blocks are NaN
-      -fields '(Vm Cai)' Fields to write (default: Vm, Cai when a template
-                         has it, Ta with -activeTension)
+      -fields '(Vm Cai)' Fields to write (default: Vm and Cai, and Ta with
+                         -activeTension)
       -output <dir>      Case folder, relative to the case (default wave)
       -ascii             Write ascii instead of binary
       -overwrite         Remove the time directories the output folder holds
@@ -95,9 +95,30 @@ const scalar noValue = std::numeric_limits<scalar>::quiet_NaN();
 struct waveTemplate
 {
     word name;
+    word model;
     const ionicTemplates::DynamicTemplate* tpl;
     const scalarField* weight;
 };
+
+
+//- ionicModel of a block's ionicModelConfig, else of the templates' one
+word ionicModelName(const dictionary& templatesDict, const word& block)
+{
+    if (!block.empty())
+    {
+        const dictionary* cfgPtr =
+            templatesDict.subDict("ionicModels").subDict(block)
+           .findDict("ionicModelConfig");
+
+        if (cfgPtr && cfgPtr->found("ionicModel"))
+        {
+            return cfgPtr->get<word>("ionicModel");
+        }
+    }
+
+    return
+        templatesDict.subDict("ionicModelConfig").get<word>("ionicModel");
+}
 
 
 //- Region names of an ionicHeterogeneity, in the order of its templates
@@ -333,10 +354,6 @@ scalar waveValue
             continue;
         }
         const scalarField& values = *series[j];
-        if (values.empty())
-        {
-            return noValue;
-        }
         value +=
             w
            *ionicTemplates::evaluateTemplate
@@ -370,18 +387,9 @@ public:
 
     virtual bool hasSignal(const CouplingSignal sig) const override
     {
-        if (sig == CouplingSignal::VM)
-        {
-            return true;
-        }
-        for (const waveTemplate& wt : templates_)
-        {
-            if (wt.tpl->valuesCai.empty())
-            {
-                return false;
-            }
-        }
-        return true;
+        return
+            sig == CouplingSignal::VM
+         || !templates_[0].tpl->valuesCai.empty();
     }
 
     virtual scalar signal
@@ -402,10 +410,10 @@ public:
 };
 
 
-//- Isometric active tension (Pa) of each template; empty without needed Cai
+//- Isometric active tension (Pa) on each template's time axis
 List<scalarField> activeTensionTables
 (
-    const List<waveTemplate>& all,
+    const List<waveTemplate>& templates,
     const word& modelName,
     const scalar TaScale,
     const scalar TaDt
@@ -419,28 +427,6 @@ List<scalarField> activeTensionTables
     dictionary modelDict;
     modelDict.add("activeTensionModel", modelName);
     modelDict.add("ODESolver", odeDict);
-
-    const bool needCai =
-        activeTensionModel::New(modelDict, 1)->requirements().needCai;
-
-    // The templates that can drive the model
-    List<waveTemplate> templates;
-    labelList driverOf(all.size(), -1);
-    forAll(all, j)
-    {
-        if (!needCai || !all[j].tpl->valuesCai.empty())
-        {
-            driverOf[j] = templates.size();
-            templates.push_back(all[j]);
-        }
-    }
-
-    if (templates.empty())
-    {
-        FatalErrorInFunction
-            << modelName << " is driven by Cai and no template has Cai."
-            << exit(FatalError);
-    }
 
     const label nTpl = templates.size();
     autoPtr<activeTensionModel> model
@@ -470,7 +456,7 @@ List<scalarField> activeTensionTables
     const scalar dtSub = h/nSub;
 
     s = times[0];
-    if (needCai)
+    if (model->requirements().needCai)
     {
         scalarField restingCai(nTpl);
         for (label i = 0; i < nTpl; ++i)
@@ -507,16 +493,7 @@ List<scalarField> activeTensionTables
         }
     }
 
-    List<scalarField> allTables(all.size());
-    forAll(all, j)
-    {
-        if (driverOf[j] >= 0)
-        {
-            allTables[j] = tables[driverOf[j]];
-        }
-    }
-
-    return allTables;
+    return tables;
 }
 
 
@@ -553,8 +530,8 @@ int main(int argc, char *argv[])
     (
         "fields",
         "wordList",
-        "Fields to write, from Vm, Cai and Ta (default Vm, Cai when a "
-        "template has it, and Ta with -activeTension)"
+        "Fields to write, from Vm, Cai and Ta (default '(Vm Cai)', "
+        "with -activeTension '(Vm Cai Ta)')"
     );
     argList::addOption
     (
@@ -724,6 +701,7 @@ int main(int argc, char *argv[])
     wordList blockNames;
     wordList tplNames;
     wordList tplBlocks;
+    wordList tplModels;
     if (templatesDict.found("ionicModels"))
     {
         const dictionary& blocksDict = templatesDict.subDict("ionicModels");
@@ -746,6 +724,7 @@ int main(int argc, char *argv[])
                     region.empty() ? block : word(block + '.' + region)
                 );
                 tplBlocks.push_back(block);
+                tplModels.push_back(ionicModelName(templatesDict, block));
             }
         }
     }
@@ -753,6 +732,10 @@ int main(int argc, char *argv[])
     {
         tplNames = regionNames(dictionaries.heterogeneity());
         tplBlocks.setSize(tplNames.size(), word::null);
+        tplModels.setSize
+        (
+            tplNames.size(), ionicModelName(templatesDict, word::null)
+        );
     }
 
     if (tplNames.size() != allTemplates.size())
@@ -792,7 +775,7 @@ int main(int argc, char *argv[])
         (
             waveTemplate
             {
-                tplNames[j], &allTemplates[j], &allWeights[j]
+                tplNames[j], tplModels[j], &allTemplates[j], &allWeights[j]
             }
         );
     }
@@ -845,43 +828,40 @@ int main(int argc, char *argv[])
     const scalar TaScale = args.getOrDefault<scalar>("TaScale", 1e3);
     const scalar TaDt = args.getOrDefault<scalar>("TaDt", 1e-5);
 
-    wordList withoutCai;
-    for (const waveTemplate& wt : templates)
-    {
-        if (wt.tpl->valuesCai.empty())
-        {
-            withoutCai.push_back(wt.name);
-        }
-    }
-
-    wordList fieldNames({"Vm"});
-    if (withoutCai.size() < templates.size())
-    {
-        fieldNames.push_back("Cai");
-    }
+    wordList fieldNames({"Vm", "Cai"});
     if (withTa)
     {
         fieldNames.push_back("Ta");
     }
     args.readIfPresent("fields", fieldNames);
 
-    for (const word& name : fieldNames)
+    if (fieldNames.found("Cai") || fieldNames.found("Ta"))
     {
-        if (name == "Cai" && withoutCai.size() == templates.size())
+        string withoutCai;
+        for (const waveTemplate& wt : templates)
+        {
+            if (wt.tpl->valuesCai.empty())
+            {
+                withoutCai += "\n    " + wt.name + " (" + wt.model + ")";
+            }
+        }
+
+        if (!withoutCai.empty())
         {
             FatalErrorInFunction
-                << "The templates have no Cai. Write Vm only."
+                << "Cai and Ta need Cai, and these templates have none:"
+                << withoutCai.c_str() << nl
+                << "Phenomenological models such as BuenoOrovio and "
+                << "AlievPanfilov have no Cai: they give Vm only, and their "
+                << "active tension is not supported here." << nl
+                << "Write Vm only with -fields '(Vm)', or choose a block "
+                << "whose model has Cai with -ionicModel."
                 << exit(FatalError);
         }
-        if (name == "Cai" && withoutCai.size())
-        {
-            Info<< "Cai is NaN on the cells of the templates without Cai:";
-            for (const word& wt : withoutCai)
-            {
-                Info<< ' ' << wt;
-            }
-            Info<< endl;
-        }
+    }
+
+    for (const word& name : fieldNames)
+    {
         if (name != "Vm" && name != "Cai" && name != "Ta")
         {
             FatalErrorInFunction
@@ -976,13 +956,6 @@ int main(int argc, char *argv[])
 
         forAll(templates, j)
         {
-            if (taTables[j].empty())
-            {
-                Info<< "  " << templates[j].name << ": no Cai, Ta is NaN"
-                    << endl;
-                continue;
-            }
-
             const scalarField& times = templates[j].tpl->times;
             const label peak = findMax(taTables[j]);
             Info<< "  " << templates[j].name << ": Ta peak "
