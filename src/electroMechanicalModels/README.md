@@ -38,6 +38,8 @@ activeTensionTemplates
 }
 ```
 
+The two regions must have the same mesh with the same cell order, because `Ta` and the fibre stretch are passed by cell index. The run stops at start-up if the cell centres differ. Copy one mesh to both regions, renumber it before copying (`renumberMesh` on one region alone changes its cell order), and decompose both regions in the same way.
+
 The solid needs the fibre fields `f0` and `f0f`. [setFibreField](../../applications/utilities/setFibreField/README.md) writes both; if `f0` comes from elsewhere, [interpolateFibreField](../../applications/utilities/interpolateFibreField/README.md) derives `f0f` from it.
 
 ## Folders

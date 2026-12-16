@@ -255,6 +255,12 @@ ionicModelsWithoutBlocks               slab  monodomainIonicModels       fail:io
 ionicModelsPrePacing                   slab  monodomainIonicModelsPrePacing fail:prePacing~is~not~available~with~ionicModels
 ionicModelsVerificationModel           slab  monodomainIonicModels       fail:verification~model~is~not~available~with~ionicModels  myocardiumProperties:verificationModel={type~manufacturedFDAMonodomainVerifier;}
 
+# ---- Electromechanics ---------------------------------------------------
+# The coupling passes values by cell index: the same mesh in both regions runs;
+# the solid mesh renumbered on its own must stop
+electroMechanical                      electroMechanical  electroMechanical            pass  needs=solids4foam
+electroMechanicalMeshRenumbered        electroMechanical  electroMechanicalRenumbered  fail:same~cell~order  needs=solids4foam
+
 # ---- Misspelt or unknown values: must stop and name the valid ones ----------
 # A network of monodomain1DSolver without its ionic sub-dictionary
 networkWithoutIonic                    slab  monodomainPurkinjeReactionDiffusion fail:ionic  conductionSystemProperties:purkinjeNetwork/ionic!
