@@ -125,6 +125,11 @@ Primary 3D cardiac region. Selects concrete solvers via `myocardiumDomainInterfa
   `tissueCouplingEndpoint`, `electroStateProvider`), `electroVolumeFieldDomain`
 - Owns: `autoPtr<myocardiumSolver>`, `autoPtr<ionicModel>` and the optional
   `autoPtr<electroVerificationModel>`; reads and writes the ionic restart state
+  on the myocardium mesh: the whole mesh, or with a `cellZone` the
+  `fvMeshSubset` of the zone, whose cells are the zone's in ascending order.
+  The state file has one row per cell of that mesh, on each processor;
+  `redistributeRestartState` moves it between the serial and processor
+  directories by those rows
 
 - Fields: `Vm_` (transmembrane voltage), `sourceField_` (external current injection)
 

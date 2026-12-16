@@ -29,4 +29,54 @@ regression_require_output "eikonal sealed-shell manufactured error summary" \
     "${REGRESSION_SUMMARY_FILE}" '# field L1 L2 Linf'
 
 regression_compare || true
+
+# Keep the parallel Picard outputs available for --check-only. Run Newton
+# in a clean copy so the test never changes the user's PETSc options.
+if (( ! REGRESSION_CHECK_ONLY )); then
+    newtonDir="$(mktemp -d)"
+    regression_add_exit_hook 'rm -rf "${newtonDir}"'
+    mkdir "${newtonDir}"/{0,constant,system}
+    cp 0/activationTime "${newtonDir}/0/"
+    cp Allrun "${newtonDir}/"
+    cp constant/{electroProperties.noECG,myocardiumProperties,physicsProperties} "${newtonDir}/constant/"
+    cp system/{blockMeshDict,controlDict,fvSchemes,fvSolution} "${newtonDir}/system/"
+    cd "${newtonDir}"
+    echo 'eikonalNewtonPicardIterations 2;' >> constant/myocardiumProperties
+    echo '-snes_view' > system/petscOptions.eikonal
+
+    echo "Newton, serial, two initial Picard sweeps"
+    if ./Allrun -nonlinearSolver newton > log.Allrun 2>&1 && regression_check_solver_logs; then
+        if grep -Eq '^eikonalSnes: reason [1-9][0-9]*,' log.cardiacFoam; then
+            regression_record pass "Newton converged"
+        else
+            regression_fail "Newton did not converge"
+        fi
+        # N = 12 has 2916 cells. The first tolerances line is for SNES.
+        atol="$(awk -F 'absolute=' '/tolerances: relative=/ {print $2+0; exit}' log.cardiacFoam)"
+        regression_check "Newton absolute tolerance" "${atol}" 5.4e-10 1e-15 || true
+        regression_compare "${REGRESSION_CASE_DIR}/${REGRESSION_REF_FILE}" || true
+
+        # Manufactured pins already suppress first arrival. Reuse the mesh
+        # without the verifier, giving adjacent cells unequal seed times.
+        foamDictionary constant/myocardiumProperties -entry verificationModel -remove
+        rest="$(awk 'BEGIN {for (i=2; i<2916; ++i) printf "-1 "}')"
+        foamDictionary 0/activationTime -entry internalField \
+            -set "nonuniform List<scalar> 2916 (0 10 ${rest})" > /dev/null 2>&1
+        if cardiacFoam > log.seeds 2>&1 \
+            && regression_check_solver_logs log.seeds \
+            && grep -Eq '^eikonalSnes: reason [1-9][0-9]*,' log.seeds \
+            && grep -q '^Activation seeds: 2 cells, 2 held,' log.seeds; then
+            regression_record pass "Newton holds both seeds through the Picard sweeps"
+        else
+            regression_log_tail seeds log.seeds 40
+            regression_fail "Newton with unequal seed times"
+        fi
+    elif grep -q 'newton needs cardiacFoam built with PETSc' log.cardiacFoam; then
+        regression_record skip "Newton" "cardiacFoam built without PETSc"
+    else
+        regression_dump_logs
+        regression_fail "Newton run failed"
+    fi
+    cd "${REGRESSION_CASE_DIR}"
+fi
 regression_finish

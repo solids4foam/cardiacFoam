@@ -1,0 +1,75 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v1912                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      controlDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+application     cardiacFoam;
+startFrom       latestTime;
+startTime       0;
+stopAt          endTime;
+// The run restarts from the re-entry state at 1.4 s; the pulse is 1.41 to
+// 1.42 s and 10 ms after it are kept (README)
+endTime         1.43;
+deltaT          2e-05;
+writeControl    runTime;
+writeInterval   0.005;
+purgeWrite      0;
+writeFormat     ascii;
+writePrecision  12;
+writeCompression off;
+timeFormat      general;
+timePrecision   8;
+runTimeModifiable false;
+// -endTime of Allrun
+#includeIfPresent "<case>/local/time"
+
+// Every step: the highest and lowest Vm of the myocardium and the mean
+// potential of the anterior pad, read by the regression
+functions
+{
+    VmMax
+    {
+        type            volFieldValue;
+        libs            ( fieldFunctionObjects );
+        writeControl    timeStep;
+        writeInterval   1;
+        regionType      cellZone;
+        name            myocardium;
+        operation       max;
+        fields          ( VmGlobal );
+        writeFields     false;
+        log             false;
+    }
+    VmMin
+    {
+        $VmMax;
+        operation       min;
+    }
+    padAnteriorPhiE
+    {
+        type            surfaceFieldValue;
+        libs            ( fieldFunctionObjects );
+        writeControl    timeStep;
+        writeInterval   1;
+        regionType      patch;
+        name            padAnterior;
+        operation       areaAverage;
+        fields          ( phiE );
+        writeFields     false;
+        log             false;
+    }
+}
+
+// ************************************************************************* //

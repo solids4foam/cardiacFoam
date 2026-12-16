@@ -29,7 +29,7 @@ and with `-ecg` the eikonal ECG errors.
 Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` runs `./Allrun parallel` with the case
-defaults only (hex cubed sphere, `N = 12`, sealed-wall gradient,
+defaults (hex cubed sphere, `N = 12`, sealed-wall gradient,
 advection-diffusion formulation, relaxation `0.9`, no ECG, four ranks with
 scotch); no gmsh is needed. It compares the 8 rows of
 `regression/sphericalShell.reference` with `postProcessing/3D_hex_12_cells.dat`:
@@ -41,6 +41,13 @@ tolerance `1e-8`. The script requires the `End` line of `log.cardiacFoam`; it
 does not check that the outer iteration converged, so a run that stops at
 `nOuterCorrectors` passes if its errors match. The ECG of the shell is not in
 the regression. No marker applies.
+
+The script also runs the same case in serial with `-nonlinearSolver newton`
+and two initial Picard sweeps. It checks the SNES absolute tolerance,
+convergence and the same reference values. A second Newton run disables
+the verifier and checks that two seeds with different activation times
+stay held. Both Newton runs are skipped for builds without PETSc and
+when checking existing outputs with `--check-only`.
 
 ```bash
 ./regression/regressionTest.sh
@@ -138,6 +145,7 @@ with `run ./Allclean first` if a mesh log exists, and, for `-mesh tet`, when
 | `-exactStart` | start the iteration from the exact field outside the pinned cells (`initialiseExact`); with `-iterations 1` the field after one linearised solve from the exact one | off |
 | `-c0 x` | eikonal `c0` | 1 |
 | `-conormalStabilisation` | conormal magnitude as the implicit diffusion coefficient (`eikonalConormalStabilisation true`) | off |
+| `-nonlinearSolver picard\|newton` | outer fixed point or PETSc Newton (`eikonalNonlinearSolver`); see [Newton solver](#newton-solver) | picard |
 | `-relaxation x\|none` | equation relaxation of `activationTime`; `none` removes the `relaxationFactors` block | 0.9 |
 | `-eigenvalues "a b c"` | conductivity eigenvalues in place of the default tensor | default tensor |
 | `-fibreAngles "a b"` | fibre angle at the inner wall and its rotation across the wall, in degrees, with `-eigenvalues` | -20, 90 |
@@ -274,6 +282,39 @@ The iterations each level needs, the levels where the unrelaxed iteration
 fails, and the larger-`c0` runs are in the study READMEs
 ([hexConvergence](setup/studies/hexConvergence/README.md#outer-iterations-and-relaxation),
 [tetConvergence](setup/studies/tetConvergence/README.md#outer-iterations-and-relaxation)).
+
+### Newton solver
+
+`eikonalNonlinearSolver newton` (in `constant/myocardiumProperties`;
+`-nonlinearSolver newton` here) replaces the outer fixed point with a Newton solve of the same
+discrete equation, through PETSc SNES. It needs `cardiacFoam` built with
+PETSc (`PETSC_DIR` set) and `eikonalAdvectionDiffusionApproach true`. After
+`eikonalNewtonPicardIterations` outer iterations (default 1), the residual
+`R = (A(psi) psi - b(psi))/V` of the assembled advection-diffusion equation,
+with every coefficient, flux and explicit correction rebuilt from the current
+`psi`, is driven to zero; relaxation does not enter it. The converged solution is
+the same as for the outer iteration with the same held seeds.
+
+- `eikonalNewtonJacobian mf` (default): Jacobian-free Newton-Krylov. The
+  Jacobian is applied by differencing the residual; the assembled outer
+  iteration matrix is only the preconditioner.
+- `eikonalNewtonJacobian fdcolor` (serial only; parallel runs fall back to
+  `mf`): the Jacobian is assembled by coloured finite differences on the cell-point-cell stencils of each cell and its face
+  neighbours. It is exact for the gradient schemes with stencils inside that
+  pattern (Gauss, least squares, `sealedWallLeastSquares`), and takes fewer
+  Krylov iterations and more residual evaluations than `mf`.
+- PETSc defaults: line-searched Newton, GMRES(200) with hypre BoomerAMG
+  (ILU or block Jacobi without hypre), stopped when `|R|_2` falls below
+  `1e-11 sqrt(nCells)` or by a factor `1e-12`. Options in
+  `system/petscOptions.eikonal`, if present, override them.
+- The seeds stay held throughout, including all Picard sweeps before Newton.
+  First-arrival release applies only to the Picard solver.
+
+`log.cardiacFoam` ends the solve with `eikonalSnes: reason <r>, Newton
+iterations ...`; a negative reason is a failed solve and is also reported as
+a warning. The [hex study](setup/studies/hexConvergence/README.md#newton-solver)
+and [tet study](setup/studies/tetConvergence/README.md#newton-solver) compare
+convergence with the outer iteration.
 
 ## Studies
 
