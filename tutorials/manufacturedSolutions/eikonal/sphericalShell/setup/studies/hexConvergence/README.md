@@ -233,6 +233,19 @@ Outer iterations to the `1e-8` tolerance:
   4300 (sealed) and 5000 (stock) iterations. The unrelaxed `N = 48` and
   `N = 80` levels were not run.
 
+### Newton solver
+
+These [Newton solver](../../../README.md#newton-solver) runs used a
+relative tolerance of `1e-12`. The absolute tolerance rounded to zero in
+the version used for this study.
+
+For `c0 = 3`, eigenvalues `0.17 0.019 0.01` and fibre angles `-60 120`,
+Newton converged in 11 to 14 iterations at every level from `N = 48` to
+`N = 384` (95.6 million cells) with both `LUST` and `linearUpwind`. With
+`LUST`, the outer iteration relaxed by `0.9` needed about 4800 iterations
+at `N = 48` and 10500 at `N = 96` for the same errors. At `N = 24` with
+`LUST`, neither solver converged.
+
 ## Outputs
 
 Run copies, meshes and results stay outside the repository (`results/` is

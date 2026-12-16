@@ -31,6 +31,7 @@ License
 #include "sealedWallPolicy.H"
 #include "regionSplit.H"
 #include "stimulusIO.H"
+#include "eikonalSnes.H"
 
 #include <cmath>
 #include <limits>
@@ -742,10 +743,19 @@ void eikonalMyocardiumDomain::advance
     }
     const volScalarField& Smms = tSmms();
 
+    // Nonlinear solver: picard (default; PIMPLE outer iterations with u
+    // lagged) or newton (PETSc SNES on the residual of the same discrete
+    // equation, after eikonalNewtonPicardIterations Picard sweeps, default 1)
+    const word nonlinearSolver
+    (
+        myocardiumDict_.lookupOrDefault<word>("eikonalNonlinearSolver", "picard")
+    );
     const bool firstArrivalSeeds =
         !(verificationModelPtr_.valid() && verificationModelPtr_->enabled())
      || verificationModelPtr_->releasesSeeds();
 
+    // Newton keeps the same constraints even during its Picard sweeps.
+    const bool releaseSeeds = nonlinearSolver == "picard" && firstArrivalSeeds;
     boolList heldSeeds(constrainedCells.size(), true);
     labelList heldCells(constrainedCells);
     scalarField heldTimes(constrainedValues);
@@ -754,7 +764,7 @@ void eikonalMyocardiumDomain::advance
     auto updateSeeds = [&](const fvScalarMatrix& activationEqn)
     {
         // The first solve has every seed held: it replaces the prepopulated field
-        if (firstArrivalSeeds && outerIteration > 0)
+        if (releaseSeeds && outerIteration > 0)
         {
             updateHeldSeeds
             (
@@ -772,7 +782,7 @@ void eikonalMyocardiumDomain::advance
 
     if
     (
-        firstArrivalSeeds
+        releaseSeeds
      && gMax(constrainedValues) > gMin(constrainedValues)
      && (!pimplePtr || pimplePtr->nCorrPIMPLE() < 2)
     )
@@ -788,6 +798,11 @@ void eikonalMyocardiumDomain::advance
     (
         insulatedFaceConductivity(M_, activationTime_, sealedHeartBoundary_)
     );
+
+    // Newton (eikonalNonlinearSolver newton): assemble the equation at the
+    // current field, without relaxing or solving, for the residual
+    bool assembleOnly = false;
+    autoPtr<fvScalarMatrix> assembledEqn;
 
     auto solveActivationEqn = [&]()
     {
@@ -812,6 +827,13 @@ void eikonalMyocardiumDomain::advance
             if (conormalStabilisation_)
             {
                 activationEqn -= conormalStabilisation(tMf(), activationTime_);
+            }
+
+            if (assembleOnly)
+            {
+                activationEqn.setValues(heldCells, heldTimes);
+                assembledEqn.reset(new fvScalarMatrix(activationEqn));
+                return;
             }
 
             // c0 |grad psi|_M = u & grad psi with u lagged; a bounded div scheme keeps the transport monotone
@@ -839,7 +861,56 @@ void eikonalMyocardiumDomain::advance
         }
     };
 
-    if (pimplePtr)
+    if (nonlinearSolver == "newton")
+    {
+#ifdef USE_PETSC
+        if (!eikonalAdvectionDiffusionApproach_)
+        {
+            FatalErrorInFunction
+                << "eikonalNonlinearSolver newton needs "
+                << "eikonalAdvectionDiffusionApproach true" << exit(FatalError);
+        }
+        if (firstArrivalSeeds)
+        {
+            WarningInFunction
+                << "eikonalNonlinearSolver newton keeps the seeds held "
+                << "throughout (no first-arrival release)" << endl;
+        }
+        const label nPicard =
+            myocardiumDict_.lookupOrDefault<label>
+            (
+                "eikonalNewtonPicardIterations", 1
+            );
+        for (label i = 0; i < nPicard; ++i)
+        {
+            solveActivationEqn();
+        }
+        eikonalSnes newton
+        (
+            activationTime_,
+            [&]() -> tmp<fvScalarMatrix>
+            {
+                assembleOnly = true;
+                solveActivationEqn();
+                assembleOnly = false;
+                return tmp<fvScalarMatrix>(assembledEqn.ptr());
+            },
+            myocardiumDict_
+        );
+        newton.solve();
+#else
+        FatalErrorInFunction
+            << "eikonalNonlinearSolver newton needs cardiacFoam built with "
+            << "PETSc (PETSC_DIR set)" << exit(FatalError);
+#endif
+    }
+    else if (nonlinearSolver != "picard")
+    {
+        FatalErrorInFunction
+            << "eikonalNonlinearSolver " << nonlinearSolver
+            << " is not picard or newton" << exit(FatalError);
+    }
+    else if (pimplePtr)
     {
         while (pimplePtr->loop())
         {

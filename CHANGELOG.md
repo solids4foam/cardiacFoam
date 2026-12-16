@@ -12,6 +12,12 @@ breaks existing cases with **Breaking**.
 
 ### Added
 
+- Newton solver for the advection-diffusion eikonal: `eikonalNonlinearSolver
+  newton` in `myocardiumProperties` solves the same discrete equation by PETSc
+  SNES (Jacobian-free Newton-Krylov, or a coloured finite-difference Jacobian
+  in serial) in place of the relaxed outer iteration. It needs cardiacFoam
+  built with PETSc. The `sphericalShell` eikonal tutorial selects it with
+  `-nonlinearSolver newton` (#118).
 - `personalizedTemplates` (`eikonalECG`) and `activeTensionTemplates` accept
   an `ionicModels` block, one ionic model per cellZone or field range, so
   atria and ventricles can use different action-potential templates (#116).
