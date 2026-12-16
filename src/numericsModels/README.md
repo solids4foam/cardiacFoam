@@ -6,9 +6,9 @@ The discretisation pieces the tissue solvers share: how a sealed heart wall and 
 
 | File | What it does |
 |---|---|
-| `sealedWall/sealedWallPolicy` | which patches of a potential are sealed, and the per-patch wall-gradient states (stock, sealed, value) a field's owner publishes |
+| `sealedWall/sealedWallPolicy` | which patches of a potential are sealed, the per-patch wall-gradient states (stock, sealed, value) a field's owner publishes, and the sealed-wall conormals it may publish for `hybrid` |
 | `sealedWall/insulatedFaceConductivity` | face conductivity with zero values on sealed walls, so no current crosses them |
-| `sealedWall/sealedWallLeastSquaresGrad` | gradient scheme `sealedWallLeastSquares`: least squares on the point-neighbour stencil without sealed-face values in wall cells, `leastSquares` elsewhere |
+| `sealedWall/sealedWallLeastSquaresGrad` | gradient scheme `sealedWallLeastSquares`: least squares on the point-neighbour stencil without sealed-face values in wall cells, `leastSquares` elsewhere; with `hybrid`, tet and poorly conditioned cells also use the point-neighbour stencil, with the sealed condition `m.g = 0` as a fit row for each sealed face |
 | `sealedWall/sealedWallLeastSquaresVectors` | the wall-cell least-squares vectors of one field, cached on its mesh |
 | `boundaryCorrection/nonOrthogonalFixedValueFvPatchScalarField` | boundary condition `nonOrthogonalFixedValue`: a fixed value whose face normal gradient carries the boundary non-orthogonal correction, the cell value moved to the foot of the face normal with the registered cell gradient `grad(<field>)`; pair it with a wall-cell gradient that takes the wall values at the face centres, such as `sealedWallLeastSquares` or `correctedGauss` |
 | `gradient/correctedGaussGrad` | gradient scheme `correctedGauss`: Gauss with skewness-corrected face values (Syrakos et al. 2017), normalised by the tensor sum over faces of the area vector times the centre offset, with wall values at the face centres; by default it starts from the stored gradient, so one correction per outer iteration converges with the outer iteration to a gradient exact for linear fields |
