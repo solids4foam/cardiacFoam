@@ -15,7 +15,7 @@ breaks existing cases with **Breaking**.
 - `eikonalToionicWave` writes the `Vm` and `Cai` wave of a steady eikonal
   run, and with `-activeTension` the isometric `Ta`, as OpenFOAM time
   directories in `<case>/wave`, from `activationTime` and the
-  `personalizedTemplates` of `ecgProperties`.
+  `personalizedTemplates` of `ecgProperties` (#124).
 - `personalizedTemplates` (`eikonalECG`) and `activeTensionTemplates` accept
   an `ionicModels` block, one ionic model per cellZone or field range, so
   atria and ventricles can use different action-potential templates (#116).
