@@ -19,7 +19,7 @@ breaks existing cases with **Breaking**.
   the fit. On the eikonal spherical shell it removes the Newton stalls on
   tets and lowers the error; on meshes without tets the result is unchanged.
   Owners of a field publish the conormals with
-  `sealedWallPolicy::publishConormals`; the eikonal myocardium does (#PRNUM).
+  `sealedWallPolicy::publishConormals`; the eikonal myocardium does (#126).
 - Newton solver for the advection-diffusion eikonal: `eikonalNonlinearSolver
   newton` in `myocardiumProperties` solves the same discrete equation by PETSc
   SNES (Jacobian-free Newton-Krylov, or a coloured finite-difference Jacobian
@@ -57,7 +57,7 @@ breaks existing cases with **Breaking**.
   larger at these coarse meshes), and so is the `electroHeart/eikonal`
   reference (its ECG probes move by up to 24% on the tet heart). `-wallGradient
   sealedFaceFit` (`sphericalShell`) and `-gradient sealedFaceFit`
-  (`coupled1D3DSphere`) keep the previous scheme (#PRNUM).
+  (`coupled1D3DSphere`) keep the previous scheme (#126).
 - **Breaking:** the electro model reads one dictionary per topic:
   `electroProperties` (root), `myocardiumProperties`, `ionicProperties`,
   `conductionSystemProperties`, `torsoProperties`, `ecgProperties` and
