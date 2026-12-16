@@ -105,6 +105,10 @@ outputVariables
 }
 ```
 
+To run another cell model, set `ionicModel` and `tissue` in
+`constant/ionicProperties` and a `stim_amplitude` in `singleCellStimulus` that
+excites that model: the committed `60` is for TWorld.
+
 `constant/activeTensionProperties` holds the active-tension model, its ODE
 settings and its outputs:
 
@@ -138,7 +142,8 @@ an existing run.
 
 `setup/sweep_ionic_model_tissue.json` is this tutorial's study: 40 cases, each
 pairing an ionic model with a tissue type (`constant/ionicProperties:tissue`).
-It does not vary S2 pacing.
+It does not vary S2 pacing. The file sets no `stim_amplitude`, so each model
+needs its own.
 
 ## Notes on dictionary entries
 
