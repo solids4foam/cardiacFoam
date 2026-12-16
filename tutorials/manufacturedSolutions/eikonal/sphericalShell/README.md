@@ -61,15 +61,14 @@ The sealed shell field is defined in the construction document
 [eikonal_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/eikonal/eikonal_mms.pdf),
 section "Sealed spherical shell", with the generator
 [`shell_eikonal_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/shell_eikonal_mms.py)
-and the NumPy reference
-[`shell_eikonal.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/shell_eikonal.py);
-the conductivity is that of the [monodomain
-shell](../../monodomain/sphericalShell/README.md). The inner sphere is the patch
-`endocardium` and the outer sphere the patch `epicardium`. The sealed problem
-fixes `psi` up to a constant, so the verifier pins the cells whose centre lies
-within `0.15` of the stimulus point to the exact `psi` (the nearest cell when
-the mesh is too coarse to have a centre in that ball) and imposes no value on a
-patch. `python3 shell_eikonal_mms.py --report`, in [the cardiac-mms
+and the NumPy reference `reference/shell_eikonal.py`; the conductivity is that
+of the [monodomain shell](../../monodomain/sphericalShell/README.md). The inner
+sphere is the patch `endocardium` and the outer sphere the patch `epicardium`.
+The sealed problem fixes `psi` up to a constant, so the verifier pins the cells
+whose centre lies within `0.15` of the stimulus point to the exact `psi` (the
+nearest cell when the mesh is too coarse to have a centre in that ball) and
+imposes no value on a patch. `python3 shell_eikonal_mms.py --report`, in [the
+cardiac-mms
 repository](https://github.com/svcHeidi/cardiac-mms/blob/v1/README.md), lists
 the critical points of `psi` on the walls.
 
@@ -171,9 +170,7 @@ the computed activation time and sums `G grad Vm . (x - e)/|x - e|^3 V` over the
 cells, with `grad Vm = -U'(t - psi) grad psi` and `grad psi` the cell gradient
 of `fvSchemes` (so `-wallGradient` reaches the ECG). The verifier's reference at
 electrode `e` and sample time `t` is the same functional of the exact field (the
-ECG section of
-[eikonal_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/eikonal/eikonal_mms.pdf)),
-with `psi`, `grad psi`, `G`, `r1` and `r2` from
+ECG section of eikonal_mms.pdf), with `psi`, `grad psi`, `G`, `r1` and `r2` from
 `manufacturedShellEikonalReference.H` and `c0` from `myocardiumProperties`
 (unscaled, as in the cube case). The integrand does not separate in space and
 time, so the verifier evaluates `psi` and the kernel once at the nodes of each

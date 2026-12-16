@@ -61,14 +61,11 @@ generators
 [`graph_monodomain_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/graph_monodomain_mms.py)
 and
 [`fda_monodomain_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/fda_monodomain_mms.py)
-and the NumPy references
-[`coupled_1d3d.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/coupled_1d3d.py),
-[`graph_monodomain.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/graph_monodomain.py)
-and
-[`fda_monodomain.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/fda_monodomain.py).
-Neither the graph nor the tissue receives a bulk manufactured source; the
-applied terms are the exact junction source and, for bidirectional coupling, the
-graph terminal term.
+and the NumPy references `reference/coupled_1d3d.py`,
+`reference/graph_monodomain.py` and `reference/fda_monodomain.py`. Neither the
+graph nor the tissue receives a bulk manufactured source; the applied terms are
+the exact junction source and, for bidirectional coupling, the graph terminal
+term.
 
 The junction current at a terminal is deposited as `S_pvj` with a kernel of
 radius `pvjRadius 0.11` (linear by default, `-kernel`) and `R_pvj = 1`
