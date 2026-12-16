@@ -1,0 +1,29 @@
+# applications/utilities/eikonalToionicWave/utility.manifest.toml
+
+name = "eikonalToionicWave"
+description = "Write the voltage wave of a steady eikonal run as OpenFOAM time directories from its activationTime and the ECG personalizedTemplates."
+
+purpose = """
+Post-processing utility for eikonal runs. Reads the converged activationTime
+and the personalizedTemplates of an ECG domain in constant/ecgProperties,
+read through electroDictionaries with the ionicHeterogeneity of
+constant/myocardiumProperties, and writes Vm (V) and Cai (mM) at t = tStart + k*dt as t - activationTime
+along each cell's template. Output goes to <case>/wave, a case of its own
+whose mesh is a link to the case's mesh and which opens in ParaView as
+wave/wave.foam; the solver's time directories are not touched.
+-ionicModel restricts the output to one block of the templates' ionicModels.
+-activeTension <model> also writes Ta (Pa): that activeTensionModel run once per
+template, isometric, driven by the template's Cai, and shifted by each cell's
+activation time like Vm and Cai. The time step is compared with each
+template's sample step and upstroke time, and the size of the series is
+checked against the free disk space.
+"""
+
+outputs = [
+  "wave/<t>/Vm",
+  "wave/<t>/Cai",
+  "wave/<t>/Ta (with -activeTension)",
+  "wave/wave.foam",
+]
+
+example = "eikonalToionicWave -case <caseDir> -dt 5e-3 -activeTension LandNiedererTWorld"
