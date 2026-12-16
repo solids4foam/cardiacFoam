@@ -98,6 +98,23 @@ autoPtr<myocardiumDomain> myocardiumDomain::New
     const fvMesh& myocardiumMesh =
         resolveMyocardiumMesh(supportMesh, meshSubsetPtr);
 
+    // Build the solver before meshSubsetPtr is handed to the domain: the
+    // order in which a call evaluates its arguments is unspecified, and
+    // passing the autoPtr empties it, so the solver could otherwise receive
+    // the sub-mesh with a null subset.
+    autoPtr<myocardiumSolver> solverPtr
+    (
+        myocardiumSolver::New
+        (
+            myocardiumMesh,
+            supportMesh,
+            meshSubsetPtr.get(),
+            solverType,
+            myocardiumDict,
+            externalPhiE
+        )
+    );
+
     return autoPtr<myocardiumDomain>
     (
         new myocardiumDomain
@@ -106,16 +123,8 @@ autoPtr<myocardiumDomain> myocardiumDomain::New
             myocardiumDict,
             std::move(ionic),
             std::move(verifier),
-            myocardiumSolver::New
-            (
-                myocardiumMesh,
-                supportMesh,
-                meshSubsetPtr.valid() ? &meshSubsetPtr() : nullptr,
-                solverType,
-                myocardiumDict,
-                externalPhiE
-            ),
-            meshSubsetPtr
+            std::move(solverPtr),
+            std::move(meshSubsetPtr)
         )
     );
 }
@@ -159,9 +168,9 @@ myocardiumDomain::myocardiumDomain
 :
     ionicModelPtr_(std::move(ionic)),
     verificationModelPtr_(std::move(verifier)),
-    meshSubsetPtr_(meshSubsetPtr),
+    meshSubsetPtr_(std::move(meshSubsetPtr)),
     supportMesh_(supportMesh),
-    diffusionSolverPtr_(diffusionSolverPtr),
+    diffusionSolverPtr_(std::move(diffusionSolverPtr)),
     Vm_
     (
         IOobject
