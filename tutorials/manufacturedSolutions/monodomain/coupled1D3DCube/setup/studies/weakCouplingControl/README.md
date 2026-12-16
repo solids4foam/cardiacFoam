@@ -34,7 +34,7 @@ done
 python3 ../summarize.py results
 ```
 
-The omnidriver spec for this study is `sweep_decoupled.json`.
+The runs of this study are listed in `sweep_decoupled.json`.
 
 ## Measured behaviour
 

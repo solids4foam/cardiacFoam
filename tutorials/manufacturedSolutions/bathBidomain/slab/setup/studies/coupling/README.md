@@ -43,7 +43,7 @@ python3 ../summarize.py results
 python3 ../summarize.py results --relative-to baseline_tet
 ```
 
-The omnidriver spec for this study is `sweep_coupling_study.json`.
+The runs of this study are listed in `sweep_coupling_study.json`.
 
 ## Measured behaviour
 

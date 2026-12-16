@@ -44,9 +44,8 @@ done
 The 0.2 mm runs can also take `parallel`. `system/decomposeParDict` sets 6
 subdomains.
 
-The omnidriver sweep format of this ladder is `sweep_hex_ladder.json`: its
-axes are the `Allrun` options (`dx`, `dt`, `endTime`, `conductivity`,
-`parallel`) and its entry `niederer2011Bidomain` names this case.
+The runs of this ladder are listed in `sweep_hex_ladder.json`; its axes are
+the `Allrun` options (`dx`, `dt`, `endTime`, `conductivity`, `parallel`).
 
 ## Comparison with the monodomain case
 

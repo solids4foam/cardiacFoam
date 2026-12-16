@@ -38,8 +38,8 @@ done
 python3 ../summarize.py results
 ```
 
-The closest omnidriver spec for this study is `sweep_hex_convergence.json`: the
-1D and 2D runs have no ECG (`ecg no` in `constant/electroProperties` and no
+The runs of this study are listed in `sweep_hex_convergence.json`, except that
+the 1D and 2D runs have no ECG (`ecg no` in `constant/electroProperties` and no
 `constant/ecgProperties`).
 
 ## Measured behaviour

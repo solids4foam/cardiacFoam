@@ -90,32 +90,16 @@ tissue ...;
 
 ## Run modes
 
-Manual:
-
 ```bash
 ./Allrun
 ```
 
-omnidriver-managed sweeps (this case IS the default -- omnidriver's
-`restitutionCurves` tutorial record points at this directory and stages a clone
-of it for every case; nothing here is ever written in place):
-
-```bash
-omnidriver --plugin cardiacfoam describe --entry restitutionCurves --cases-root <path to tutorials>
-omnidriver --plugin cardiacfoam sweep-plan --spec setup/studies/tworldS1S2Restitution/sweep.json --output-dir <scratch output dir>
-omnidriver --plugin cardiacfoam sweep-run  --spec setup/studies/tworldS1S2Restitution/sweep.json --output-dir <scratch output dir>
-```
-
-`setup/studies/tworldS1S2Restitution/sweep.json` is this tutorial's own study,
-in omnidriver's tutorial-record vocabulary: a study name is either a literal
-`document:dotted.path` dictionary key (`constant/ionicProperties:tissue`, set
-directly) or one of this record's two allowed axes -- `ionicModel` (a bare model
-name; derives `constant/ionicProperties:ionicModel` and this model's catalogued
-single-cell `stim_amplitude`) and `s1s2Protocol` (a mapping of
-`s1_interval_ms`/`n_s1`/`s2_interval_ms`/`n_s2`; derives the
-`singleCellStimulus` S1/S2 keys of `constant/electroProperties` plus the case's
-`endTime`/`writeAfterTime`). This study sweeps TWorld at S1=1000ms/10 beats with
-S2 from 1500ms down to 250ms.
+`setup/studies/tworldS1S2Restitution/sweep.json` is this tutorial's study. It
+sets `constant/ionicProperties:tissue` and varies the ionic model and the S1-S2
+protocol (`s1_interval_ms`, `n_s1`, `s2_interval_ms`, `n_s2`, which set the
+`singleCellStimulus` S1/S2 keys of `constant/electroProperties` and the case's
+`endTime` and `writeAfterTime`). It sweeps TWorld at S1 = 1000 ms for 10 beats
+with S2 from 1500 ms down to 250 ms.
 
 ## Mesh
 

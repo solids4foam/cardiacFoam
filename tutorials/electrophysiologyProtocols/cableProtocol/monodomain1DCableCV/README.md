@@ -114,43 +114,22 @@ It reads the last activation time at each probe, so with the committed
 stimuli it measures the S2 wave. The driver workflow runs its own CV
 post-processing.
 
-## omnidriver convergence entry
+## Studies
 
-This case is also exposed as the `cable1DCVConvergence` tutorial record
-(`omnidriver-cardiacfoam`'s `records/cable_1d_cv_convergence.py`), a thin
-pointer at this case plus the axes it allows:
+`setup/studies/cvConvergence/sweep_cv_convergence.json` lists the runs of the CV
+convergence study. Each run sets `blockMeshDict`, `controlDict`,
+`myocardiumProperties` and `ionicProperties` (the cell size `dx`, in metres,
+sets the block mesh), and `setup/extract_cv.py` writes its CV summary (see
+"Outputs" below).
 
-```bash
-omnidriver --plugin cardiacfoam plan --strict --entry cable1DCVConvergence \
-    --cases-root <tutorials root> --scratch-dir <scratch>
-```
-
-That workflow mutates `blockMeshDict`, `controlDict`, `myocardiumProperties` and
-`ionicProperties` per case (a `dx` axis, in metres, resolves the block-mesh
-rewrite) and writes the CV summary each case's own `setup/extract_cv.py`/manual
-sweep still drives (see "Outputs" below). Its own committed sweep grid is
-`setup/studies/cvConvergence/sweep_cv_convergence.json`.
-
-## omnidriver restitution entry
-
-This case is also exposed as the `cable1DRestitution` tutorial record
-(`records/cable_1d_restitution.py`):
-
-```bash
-omnidriver --plugin cardiacfoam plan --strict --entry cable1DRestitution \
-    --cases-root <tutorials root> --scratch-dir <scratch>
-```
-
-The S1-S2 schedule (drive train plus an optional premature beat, in either a
-coupling-interval or a requested-DI90 form) is the record's own
-`s1s2SpatialProtocol` axis; the sweep grid lives under this case's own
-`setup/studies/s2CouplingRestitution/`, `setup/studies/stewartAutomaticity/`,
-`setup/studies/stewartDI90Boundaries/` and `setup/studies/stewartTrueDI90/`,
-each naming that axis by value rather than a Python keyword.
+The restitution studies, `setup/studies/s2CouplingRestitution/`,
+`setup/studies/stewartAutomaticity/`, `setup/studies/stewartDI90Boundaries/` and
+`setup/studies/stewartTrueDI90/`, list S1-S2 schedules: a drive train plus an
+optional premature beat, given as a coupling interval or as a requested DI90.
 
 *Note:* Because multiple wavefronts are generated, the normalized
-post-processing step (`setup/postProcessing_cableRestitution.py`, run as the
-record's own `postprocess` step, `Allrun.post`) parses the raw voltage traces to
+post-processing step (`setup/postProcessing_cableRestitution.py`, run by
+`Allrun.post`) parses the raw voltage traces to
 isolate the CV of the second (S2) wavefront.
 
 ### Frozen Stewart true-DI90 reference
@@ -173,10 +152,9 @@ protocol, for example, needs its own reference instead of this Stewart value.
 `setup/postProcessing_cableRestitution.py` reads the applied schedule from this
 case's own
 `constant/myocardiumProperties:externalStimulus.stimulusStartTimeList`, split
-into S1/S2 by the `--n-s1`/ `--n-s2` (and, for a DI90 run,
-`--reference-repolarization90-s`) arguments the record's own
-`s1s2SpatialProtocol` axis passes it. It associates each detected activation
-with a labelled stimulus, and classifies the branch into exactly one
+into S1/S2 by its `--n-s1`/`--n-s2` (and, for a DI90 run,
+`--reference-repolarization90-s`) arguments. It associates each detected
+activation with a labelled stimulus, and classifies the branch into exactly one
 `protocol_outcome`:
 
 | Outcome | Meaning |

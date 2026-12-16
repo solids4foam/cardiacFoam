@@ -75,13 +75,13 @@ run solveTight_tet_N20 -mesh tet -N 20 -solveTolerance 1e-14
 python3 ../summarize.py ../leadFieldConvergence/results results
 ```
 
-The omnidriver specs for this study are `sweep_hex_reciprocity.json` and
-`sweep_tet_reciprocity.json`, for the record `manufacturedLeadFieldECG`. They
-name the `Allrun` options as axes (`conductivity`, `mesh`, `parallel`, with
-`myocardium bidomain` in the base; `-N` is `numberCells` on hexahedra and
-`tetNumberCells` on tetrahedra), `-endTime` as the keys
-`system/controlDict:endTime` and `writeInterval`, and `-solveTolerance` as the
-keys `system/fvSolution:solvers.leadField.options.ksp_rtol` and
+The runs of this study are listed in `sweep_hex_reciprocity.json` and
+`sweep_tet_reciprocity.json`. They name the `Allrun` options as axes
+(`conductivity`, `mesh`, `parallel`, with `myocardium bidomain` in the base;
+`-N` is `numberCells` on hexahedra and `tetNumberCells` on tetrahedra),
+`-endTime` as the keys `system/controlDict:endTime` and `writeInterval`, and
+`-solveTolerance` as the keys
+`system/fvSolution:solvers.leadField.options.ksp_rtol` and
 `solvers.leadFieldDirect.options.ksp_rtol`.
 
 ## Measured behaviour

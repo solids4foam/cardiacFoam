@@ -53,8 +53,7 @@ done
 python3 ../summarize.py results
 ```
 
-The omnidriver spec for this study is `sweep_tet_generic.json` (the seed-1
-runs).
+The runs of this study are listed in `sweep_tet_generic.json` (the seed-1 runs).
 
 ## Measured behaviour
 

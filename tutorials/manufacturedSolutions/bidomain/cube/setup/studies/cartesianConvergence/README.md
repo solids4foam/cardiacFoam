@@ -55,8 +55,8 @@ results/3D_N40_dt$2/Allrun -dim 3 -N 40 -dt $2
 python3 ../summarize.py results
 ```
 
-The omnidriver spec for this study is `sweep_hex_convergence.json` (the
-ladder and the `Gauss linear` control).
+The runs of this study are listed in `sweep_hex_convergence.json` (the ladder
+and the `Gauss linear` control).
 
 ## Measured behaviour
 

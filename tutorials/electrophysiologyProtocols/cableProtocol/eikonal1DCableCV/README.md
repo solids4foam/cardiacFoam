@@ -102,16 +102,6 @@ The decomposition is defined in `system/decomposeParDict`.
 To extract CV from a manual run, call `python3 setup/extract_cv.py` separately.
 The script is under `setup/` for post-processing workflows.
 
-## omnidriver entry
-
-This case is the `cable1DEikonalCV` record; its `dx` axis (metres) rewrites the
-block mesh:
-
-```bash
-omnidriver --plugin cardiacfoam --repo . plan --strict \
-    --entry cable1DEikonalCV --scratch-dir <scratch>
-```
-
 ## Main calibration knob
 
 The calibration workflow is:

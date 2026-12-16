@@ -47,7 +47,7 @@ done
 python3 ../summarize.py results
 ```
 
-The omnidriver spec for this study is `sweep_temporal_convergence.json`.
+The runs of this study are listed in `sweep_temporal_convergence.json`.
 
 ## Measured behaviour
 
