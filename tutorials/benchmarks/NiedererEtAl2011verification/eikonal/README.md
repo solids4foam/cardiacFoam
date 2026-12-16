@@ -69,6 +69,7 @@ tutorials/benchmarks/NiedererEtAl2011verification/eikonal/
 ```bash
 ./Allrun [parallel] [options]
 ./Allclean
+./Allrun parallel -wall sealedWall -fibres rotated -dx 5e-4
 ```
 
 Every option writes a file in `local/`, which the dictionaries include; with no
@@ -116,20 +117,6 @@ system/setExprFieldsDict.<fibres>` fills it:
 With `-fibres aligned` the walls are normal to the tensor axes, so the three
 treatments give the same field; with `-fibres rotated` they differ by up to 8%
 of the maximum activation time at 0.5 mm.
-
-## Agreement with the archived study
-
-The 0.5 mm runs reproduce the activation-time fields of the five arms of the P1
-eikonal slab wall-treatment study (aligned fibres with `default` and
-`sealedFlux`, rotated fibres with `default`, `sealedFlux` and `sealedWall`;
-`c0 66`, `relaxation 0.5`, tolerance 1e-8) cell by cell to 7e-10 of the maximum
-activation time, the level of the outer-iteration tolerance. The study's cases
-are `-dx 5e-4`, `2e-4` and `1e-4`; the 0.2 and 0.1 mm levels were not rerun.
-One case:
-
-```bash
-./Allrun parallel -wall sealedWall -fibres rotated -dx 5e-4
-```
 
 ## Notes on dictionary entries
 

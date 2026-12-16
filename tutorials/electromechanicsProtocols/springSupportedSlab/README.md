@@ -192,7 +192,8 @@ written every 10 ms.
 
 The sweep of `setup/sweep_springStiffness.json`, OpenFOAM v2412, 250 ms, with
 a solids4foam that includes `solidSpringDashpot` and the `electroMechanicalLaw`
-deformation-gradient fix (#393):
+push-forward of the active stress with the deformation gradient
+(solids4foam #393):
 
 | caseId | Peak shortening | Peak end force | Spring-law error* |
 |---|---|---|---|

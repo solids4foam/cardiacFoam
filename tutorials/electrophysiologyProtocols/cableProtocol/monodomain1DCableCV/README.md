@@ -164,10 +164,9 @@ driver uses it to schedule `t(S2) = t(repolarization90_S1) + requestedDI90`.
 
 Do not reuse that timestamp after changing the ionic model, tissue,
 conductivity, stimulus protocol, mesh, time step, solver, or reference probe.
-It is not yet regenerated automatically: a future model/protocol calibration
-must first run and measure its own conditioning reference before launching its
-true-DI90 sweep.  In particular, a future Trovato protocol requires a separate
-reference measurement rather than this Stewart value.
+It is not regenerated automatically: another model or protocol needs its own
+conditioning reference, measured before its true-DI90 sweep; a Trovato
+protocol, for example, needs its own reference instead of this Stewart value.
 
 ### Restitution postprocessing contract
 

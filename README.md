@@ -101,7 +101,7 @@ git submodule update --init --recursive
 ```
 
 The coupling to solids4foam is still under development. The electromechanics
-cases use two solids4foam features that are not yet in a
+cases use two solids4foam features that are not in any
 [solids4foam](https://github.com/solids4foam/solids4foam) release, a body force
 in the total-Lagrangian solid and an optional active tension in the
 electromechanical law, so they run only against the revision pinned in

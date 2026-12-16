@@ -183,8 +183,7 @@ finite or exceeds 1e3 is reported as diverged.
 
 ## Measured behaviour
 
-Results of the runs of this study (27 October 2026; terminals inside the wall,
-overlapping supports and unidirectional box: 2 November 2026). Orders are
+Results of the runs of this study. Orders are
 least-squares fits over the four finest levels; values in brackets are the
 errors at the finest level; terminal 0.
 

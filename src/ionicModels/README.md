@@ -97,7 +97,7 @@ Each block writes its restart state to `<Model>State.<block>`, and beside it
 `ionicModelCells.<block>`, the cell of each of its rows;
 `redistributeRestartState` moves both, and a restart stops if the two do not
 match the block's cells. With a myocardium `cellZone`,
-`redistributeRestartState` does not yet move block states and warns that a
+`redistributeRestartState` does not move block states and warns that a
 restart from that time lacks them. Exported variables are written per cell from
 that cell's model, and are zero where the model has no such variable.
 Pre-pacing, verification models and `eikonalMonodomainPvjCoupler` stop with an

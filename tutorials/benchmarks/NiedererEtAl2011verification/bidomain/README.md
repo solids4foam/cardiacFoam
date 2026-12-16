@@ -1,5 +1,7 @@
 # NiedererEtAl2011verification/bidomain
 
+## What it does
+
 The Niederer et al. (2011) slab benchmark solved with the bidomain model: the
 geometry, stimulus, ionic model, probe points and probe lines of the [monodomain
 tutorial](../monodomain/README.md), with `myocardiumModel bidomain` in place of
@@ -10,6 +12,21 @@ tutorial](../monodomain/README.md), with `myocardiumModel bidomain` in place of
   `tissue epicardialCells`
 - Outputs: `activationTime` at the nine `system/Niedererpoints` probes and along
   the `system/Niedererlines` diagonal
+
+## Regression
+
+`regression/regressionTest.sh` runs both conductivity sets at `-dx 5e-4` (40 x 6
+x 14 cells), `-dt 1e-5` and `-endTime 0.015`, `equal` in parallel and
+`published` in serial, and compares the activation times of probe 0, of probes 4
+and 8 (not yet activated) and of the line points 5, 8 and 10 against
+`regression/equal.reference` and `regression/published.reference`. On this mesh
+the wavefront has reached line point 14 of 100 at 15 ms; the two sets differ by
+up to 7e-6 s at line point 10, and the references hold to 1e-6 s. The regression
+takes about two minutes.
+
+```bash
+./regression/regressionTest.sh
+```
 
 ## Problem
 
@@ -142,21 +159,6 @@ After the run, `postProcess -func Niedererpoints -latestTime` and
 `postProcessing/Niedererpoints/0/activationTime` and
 `postProcessing/Niedererlines/0/activationTime`; `-1` is a point not yet
 activated.
-
-## Regression
-
-`regression/regressionTest.sh` runs both conductivity sets at `-dx 5e-4` (40 x 6
-x 14 cells), `-dt 1e-5` and `-endTime 0.015`, `equal` in parallel and
-`published` in serial, and compares the activation times of probe 0, of probes 4
-and 8 (not yet activated) and of the line points 5, 8 and 10 against
-`regression/equal.reference` and `regression/published.reference`. On this mesh
-the wavefront has reached line point 14 of 100 at 15 ms; the two sets differ by
-up to 7e-6 s at line point 10, and the references hold to 1e-6 s. The regression
-takes about two minutes.
-
-```bash
-./regression/regressionTest.sh
-```
 
 ## Studies
 

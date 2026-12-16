@@ -193,8 +193,7 @@ decreasing. The errors of these rows are those of unconverged iterates.
 ### Newton solver
 
 These [Newton solver](../../../README.md#newton-solver) runs used a
-relative tolerance of `1e-12`. The absolute tolerance rounded to zero in
-the version used for this study.
+relative tolerance of `1e-12` and an absolute tolerance of `0`.
 
 For `LUST`, `c0 = 3`, eigenvalues `0.17 0.019 0.01` and fibre angles
 `-60 120`, the outer iteration failed to converge on every level tested

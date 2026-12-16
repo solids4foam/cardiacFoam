@@ -101,7 +101,7 @@ when the outer sphere is insulated.
   `conormalHarmonic` (with `distanceWeightedHarmonic` the cross term of
   the interface faces uses a cell gradient fitted across the kink of
   `phi_e`, and the pool converges at first order in the maximum norm next
-  to the concave interface; see the P2 bath record);
+  to the concave interface);
 - schemes: `sealedWallLeastSquares` for `grad(Vm)` and `grad(phiE)`,
   `Gauss linear corrected`;
 - `phiE`: `PCG`/`DIC` to `1e-15`; PIMPLE with one outer corrector.

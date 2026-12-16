@@ -204,7 +204,7 @@ The template, its parameters and the sampling are those of the
 [cube case](../cube/README.md#single-event-template): `templateDuration 64`,
 `templateRise 4`, sampled from `-6` to `92` by `0.25` (singleEvent), or
 `sin(2 pi s)` from `0` to `2` by `0.01` (sine). On the shell `psi` runs from
-0.05 to 28.07, so the single event no longer ends inside the window
+0.05 to 28.07, so the single event does not end inside the window
 everywhere: the last-activated points are still repolarising at `t = 92`.
 
 | electrode | position | `\|e\|` |
@@ -262,7 +262,7 @@ the activation time stops changing, but it shortens every outer step.
   `local/relaxation`. Do not use
   `foamDictionary -set` or `-remove` on `system/fvSolution` or
   `constant/myocardiumProperties`: it rewrites the file without its
-  `#includeIfPresent` lines, so `-iterations` and `-formulation` no longer
+  `#includeIfPresent` lines, so `-iterations` and `-formulation` do not
   reach the case. Then watch the residual in `log.cardiacFoam`: a residual
   that stops decreasing well above `1e-8` and keeps fluctuating, or rises, is
   the outer iteration failing to converge, and more iterations will not fix
