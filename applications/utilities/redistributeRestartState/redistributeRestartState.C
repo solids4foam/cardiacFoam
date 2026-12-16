@@ -159,7 +159,11 @@ struct rowLayout
 
 
 //- One row per cell of the mesh
-rowLayout meshLayout(const List<labelList>& addressing, const label nGlobalCells)
+rowLayout meshLayout
+(
+    const List<labelList>& addressing,
+    const label nGlobalCells
+)
 {
     rowLayout layout;
     layout.description = "cells";
@@ -866,7 +870,8 @@ int main(int argc, char *argv[])
                     scalarField procData(cells.size()*stride);
                     forAll(cells, rowi)
                     {
-                        const label serialRow = layout.rowOfCell[addr[cells[rowi]]];
+                        const label serialRow =
+                            layout.rowOfCell[addr[cells[rowi]]];
                         for (label s = 0; s < stride; ++s)
                         {
                             procData[rowi*stride + s] =
@@ -875,7 +880,10 @@ int main(int argc, char *argv[])
                     }
                     writeState
                     (
-                        regionTimeDir(procTimes[proci].path(), timeName, regionDir)/name,
+                        regionTimeDir
+                        (
+                            procTimes[proci].path(), timeName, regionDir
+                        )/name,
                         header.model,
                         stride,
                         cells.size(),
@@ -904,7 +912,10 @@ int main(int argc, char *argv[])
                     procRows[proci] =
                         openState
                         (
-                            regionTimeDir(procTimes[proci].path(), timeName, regionDir)/name,
+                            regionTimeDir
+                            (
+                                procTimes[proci].path(), timeName, regionDir
+                            )/name,
                             is
                         ).rows;
                 }
@@ -958,7 +969,8 @@ int main(int argc, char *argv[])
                     readBody(is, procData, statePath);
                     forAll(cells, rowi)
                     {
-                        const label serialRow = layout.rowOfCell[addr[cells[rowi]]];
+                        const label serialRow =
+                            layout.rowOfCell[addr[cells[rowi]]];
                         for (label s = 0; s < stride; ++s)
                         {
                             data[serialRow*stride + s] =
