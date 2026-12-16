@@ -88,10 +88,6 @@ ionicModel ...;
 tissue ...;
 ```
 
-To run another cell model, set `ionicModel` and `tissue` in
-`constant/ionicProperties` and a `stim_amplitude` in `singleCellStimulus` that
-excites that model: the committed `0.4` is for Bueno-Orovio.
-
 ## Run modes
 
 ```bash
@@ -103,8 +99,7 @@ TWorld epicardial cells, S1 at 1000 ms for 10 beats, then S2 from 1500 ms down
 to 250 ms (19 cases). It changes only the S1-S2 protocol, `stim_period_S1`,
 `nstim1`, `stim_period_S2` and `nstim2` of `singleCellStimulus`
 (`s1_interval_ms`, `n_s1`, `s2_interval_ms` and `n_s2` in the file), with
-`endTime` and `writeAfterTime`. The file sets no `stim_amplitude`, so each run
-needs one that excites TWorld.
+`endTime` and `writeAfterTime`.
 
 ## Mesh
 
