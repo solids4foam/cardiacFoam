@@ -48,6 +48,11 @@ breaks existing cases with **Breaking**.
 
 ### Fixed
 
+- Bath bidomain cases with a myocardium `cellZone` no longer stop at start-up
+  ("no fvMeshSubset mapping was supplied") or read `phiI` at the wrong size
+  on restart when cardiacFoam is built with GCC 13, as on the OpenCFD
+  Ubuntu 24.04 images: the myocardium solver could receive a null mesh
+  subset, depending on the compiler's argument evaluation order.
 - Ionic models no longer stop with a floating-point overflow when `Vm` or
   `Cai` leave the physiological range, as under a defibrillation shock; the
   10 CellML models with sigmoid terms and `cellML2foam` use overflow-safe
