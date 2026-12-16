@@ -95,11 +95,11 @@ tissue ...;
 ```
 
 `setup/studies/tworldS1S2Restitution/sweep.json` is this tutorial's study. It
-sets `constant/ionicProperties:tissue` and varies the ionic model and the S1-S2
-protocol (`s1_interval_ms`, `n_s1`, `s2_interval_ms`, `n_s2`, which set the
-`singleCellStimulus` S1/S2 keys of `constant/electroProperties` and the case's
-`endTime` and `writeAfterTime`). It sweeps TWorld at S1 = 1000 ms for 10 beats
-with S2 from 1500 ms down to 250 ms.
+fixes the ionic model (`TWorld`) and `constant/ionicProperties:tissue`
+(`epicardialCells`) and varies the S1-S2 protocol (`s1_interval_ms`, `n_s1`,
+`s2_interval_ms`, `n_s2`, which set the `singleCellStimulus` S1/S2 keys of
+`constant/electroProperties` and the case's `endTime` and `writeAfterTime`): 19
+cases at S1 = 1000 ms for 10 beats, with S2 from 1500 ms down to 250 ms.
 
 ## Mesh
 

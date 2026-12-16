@@ -136,11 +136,9 @@ an existing run.
 ./regression/regressionTest.sh
 ```
 
-`setup/sweep_ionic_model_tissue.json` is this tutorial's study. It varies the
-ionic model and sets `constant/ionicProperties:tissue`, `stim_period_S1`
-(`constant/electroProperties:singleCellStimulus.stim_period_S1`) and
-`constant/ionicProperties:outputVariables.export` directly; it does not vary S2
-pacing.
+`setup/sweep_ionic_model_tissue.json` is this tutorial's study: 40 cases, each
+pairing an ionic model with a tissue type (`constant/ionicProperties:tissue`).
+It does not vary S2 pacing.
 
 ## Notes on dictionary entries
 

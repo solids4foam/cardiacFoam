@@ -117,10 +117,11 @@ post-processing.
 ## Studies
 
 `setup/studies/cvConvergence/sweep_cv_convergence.json` lists the runs of the CV
-convergence study. Each run sets `blockMeshDict`, `controlDict`,
-`myocardiumProperties` and `ionicProperties` (the cell size `dx`, in metres,
-sets the block mesh), and `setup/extract_cv.py` writes its CV summary (see
-"Outputs" below).
+convergence study: it varies the cell size `dx` (in metres, set in the block
+mesh) and `deltaT`, and every run sets the same conductivity, ionic model,
+tissue, stimulus and `endTime` in `myocardiumProperties`, `ionicProperties` and
+`controlDict`. `setup/extract_cv.py` writes each run's CV summary (see "Outputs"
+below).
 
 The restitution studies, `setup/studies/s2CouplingRestitution/`,
 `setup/studies/stewartAutomaticity/`, `setup/studies/stewartDI90Boundaries/` and

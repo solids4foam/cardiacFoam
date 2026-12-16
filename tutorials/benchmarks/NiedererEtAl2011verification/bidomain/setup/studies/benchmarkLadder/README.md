@@ -44,8 +44,8 @@ done
 The 0.2 mm runs can also take `parallel`. `system/decomposeParDict` sets 6
 subdomains.
 
-The runs of this ladder are listed in `sweep_hex_ladder.json`; its axes are
-the `Allrun` options (`dx`, `dt`, `endTime`, `conductivity`, `parallel`).
+The runs of this ladder are listed in `sweep_hex_ladder.json`: it fixes `dt` and
+varies `conductivity`, `dx`, `endTime` and `parallel`, all `Allrun` options.
 
 ## Comparison with the monodomain case
 
