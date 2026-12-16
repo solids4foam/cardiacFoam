@@ -190,6 +190,25 @@ No larger-`c0` run reaches the `1e-8` tolerance, with or without relaxation,
 and raising the cap does not change that: the residual has stopped
 decreasing. The errors of these rows are those of unconverged iterates.
 
+### Newton solver
+
+These [Newton solver](../../../README.md#newton-solver) runs used a
+relative tolerance of `1e-12`. The absolute tolerance rounded to zero in
+the version used for this study.
+
+For `LUST`, `c0 = 3`, eigenvalues `0.17 0.019 0.01` and fibre angles
+`-60 120`, the outer iteration failed to converge on every level tested
+from `N = 5` to `N = 40`. With the default gradient, Newton converged on
+21 of 24 meshes from `N = 10` to `N = 160`. A few cells remained
+unconverged on each of the other three meshes.
+
+With `pointCellsLeastSquares` for `grad(activationTime)`, Newton converged
+on every tet mesh tested in 10 to 12 iterations. This scheme fits the
+zero-gradient wall values even though the exact solution satisfies only
+the conormal (sealed) condition. The near-wall gradients fail to converge
+and the error is only first order on the hex shell. The default
+`sealedWallLeastSquares` excludes these values.
+
 ## Outputs
 
 Run copies, meshes and results stay outside the repository (`results/` is

@@ -29,7 +29,7 @@ and with `-ecg` the eikonal ECG errors.
 Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` runs `./Allrun parallel` with the case
-defaults only (hex cubed sphere, `N = 12`, sealed-wall gradient,
+defaults (hex cubed sphere, `N = 12`, sealed-wall gradient,
 advection-diffusion formulation, relaxation `0.9`, no ECG, four ranks with
 scotch); no gmsh is needed. It compares the 8 rows of
 `regression/sphericalShell.reference` with `postProcessing/3D_hex_12_cells.dat`:
@@ -41,6 +41,13 @@ tolerance `1e-8`. The script requires the `End` line of `log.cardiacFoam`; it
 does not check that the outer iteration converged, so a run that stops at
 `nOuterCorrectors` passes if its errors match. The ECG of the shell is not in
 the regression. No marker applies.
+
+The script also runs the same case in serial with `-nonlinearSolver newton`
+and two initial Picard sweeps. It checks the SNES absolute tolerance,
+convergence and the same reference values. A second Newton run disables
+the verifier and checks that two seeds with different activation times
+stay held. Both Newton runs are skipped for builds without PETSc and
+when checking existing outputs with `--check-only`.
 
 ```bash
 ./regression/regressionTest.sh
@@ -286,7 +293,7 @@ PETSc (`PETSC_DIR` set) and `eikonalAdvectionDiffusionApproach true`. After
 `R = (A(psi) psi - b(psi))/V` of the assembled advection-diffusion equation,
 with every coefficient, flux and explicit correction rebuilt from the current
 `psi`, is driven to zero; relaxation does not enter it. The converged solution is
-the one the outer iteration converges to, so the errors are the same.
+the same as for the outer iteration with the same held seeds.
 
 - `eikonalNewtonJacobian mf` (default): Jacobian-free Newton-Krylov. The
   Jacobian is applied by differencing the residual; the assembled outer
@@ -300,28 +307,14 @@ the one the outer iteration converges to, so the errors are the same.
   (ILU or block Jacobi without hypre), stopped when `|R|_2` falls below
   `1e-11 sqrt(nCells)` or by a factor `1e-12`. Options in
   `system/petscOptions.eikonal`, if present, override them.
-- The seeds stay held throughout (no first-arrival release).
+- The seeds stay held throughout, including all Picard sweeps before Newton.
+  First-arrival release applies only to the Picard solver.
 
 `log.cardiacFoam` ends the solve with `eikonalSnes: reason <r>, Newton
 iterations ...`; a negative reason is a failed solve and is also reported as
-a warning. On the hex shell with `c0 = 3`, eigenvalues `0.17 0.019 0.01`
-and fibre angles `-60 120`, Newton converged in 11 to 14 iterations at every
-level from `N = 48` to `N = 384` (95.6M cells), for both `LUST` and
-`linearUpwind`, where the outer iteration relaxed by `0.9` needs about 4800
-iterations at `N = 48` and 10500 at `N = 96` with `LUST`. It gives the same
-errors. At `N = 24` with `LUST` neither Newton nor the outer iteration
-converged.
-
-On the tet shell (`-mesh tet`, `LUST`), the outer iteration did not converge
-at any level tested (`N = 5` to `N = 40`). Newton converged on 21 of 24
-meshes from `N = 10` to `N = 160` with the default gradient; on the other
-three, a few cells were left unconverged. With `pointCellsLeastSquares` for
-`grad(activationTime)`, Newton converged on every tet mesh tested, including
-those three, in 10 to 12 iterations. That scheme is not recommended, though:
-it puts the zero-gradient wall values into its fits, but the exact solution
-satisfies only the conormal (sealed) condition, so near-wall gradients do not
-converge and the error is only first order on the hex shell.
-`sealedWallLeastSquares` leaves those values out.
+a warning. The [hex study](setup/studies/hexConvergence/README.md#newton-solver)
+and [tet study](setup/studies/tetConvergence/README.md#newton-solver) compare
+convergence with the outer iteration.
 
 ## Studies
 
