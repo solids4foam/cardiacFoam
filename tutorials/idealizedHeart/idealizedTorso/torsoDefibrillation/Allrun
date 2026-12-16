@@ -65,7 +65,7 @@ fi
 # (Git LFS)
 geometry=../../mesh/heartTorso
 state=../../mesh/heartTorsoReentry
-for file in "$geometry"/constant/polyMesh/points \
+for file in "$geometry"/constant/polyMesh/points "$geometry"/0/fiber \
     ../../mesh/constant/purkinjeGraph "$state"/TNNPcompactBatchedState \
     "$state"/Vm.gz
 do
@@ -113,13 +113,14 @@ echo "Shock: ${current} A biphasic, padAnterior to padPosterior, from 1.41 s"
 cp -a "$geometry"/constant/polyMesh constant/polyMesh
 cp ../../mesh/constant/purkinjeGraph constant/purkinjeGraph
 
-# The two pads, cut from torsoSurface
+# The start time 1.4: the fixed fields of heartTorso (fibres, coordinates,
+# conductivities), then the two pads, cut from torsoSurface, which createPatch
+# adds to them; then the solution fields and the ionic states of the re-entry
+# state, which carry the pads
+mkdir -p 1.4
+cp "$geometry"/0/* 1.4/
 runApplication topoSet
 runApplication createPatch -overwrite
-
-# The start time: every field of the run that wrote the re-entry state, with
-# the pad patches, and its ionic states
-mkdir -p 1.4
 cp -r "$state"/. 1.4/
 
 if $parallelRun

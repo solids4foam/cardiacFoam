@@ -3,9 +3,8 @@
 #
 # ./Allrun parallel   (10 A, 1.4 to 1.43 s, 4 ranks)
 #
-# Values of the run that made the re-entry state; this version reproduces
-# them to within 1e-9 (lightweight build, OpenFOAM v2412). The tolerances
-# leave room for other compilers and OpenFOAM versions.
+# Values of the run that made the re-entry state (lightweight build,
+# OpenFOAM v2412).
 #
 # Mean potential of padAnterior (V), postProcessing/padAnteriorPhiE: at the
 # end of the positive phase and of the negative phase, where the current is

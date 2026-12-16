@@ -40,16 +40,16 @@ potentials E5 and LL at 30 ms (`postProcessing/torsoECG.dat`, tolerance
 2e-5 V). `bath` has no regression; its heart-bath interface is
 checked by `manufacturedSolutions/bathBidomain/slab`.
 
-`torsoDefibrillation/regression/regressionTest.sh`, tier `full`, in either build
-mode. It runs `./Allrun parallel` from 1.4 to 1.43 s (4 subdomains, `scotch`;
-about 11 min on 4 cores) and compares
+`torsoDefibrillation/regression/regressionTest.sh`, tier `full`, in either
+build mode. It runs `./Allrun parallel` from 1.4 to 1.43 s (4 subdomains,
+`scotch`; about 11 min on 4 cores) and compares
 `torsoDefibrillation/regression/torsoDefibrillation.reference` (5 rows, the
-values of the run that made the re-entry state, which this version reproduces
-to within 1e-9): the mean `phiE` of `padAnterior` at the end of each phase of
-the pulse (1119.24 V and -559.62 V, the second minus half of the first as the
-current; tolerance 5e-2 V), the highest and lowest `Vm` of the myocardium
-during the pulse (432 mV and -201 mV), and the highest `Vm` 10 ms after it
-(40 mV, back in the action-potential range; tolerance 1e-4 V).
+values of the run that made the re-entry state): the mean `phiE` of
+`padAnterior` at the end of each phase of the pulse (1119.24 V and -559.62 V,
+the second minus half of the first as the current; tolerance 5e-2 V), the
+highest and lowest `Vm` of the myocardium during the pulse (432 mV and
+-201 mV), and the highest `Vm` 10 ms after it (40 mV, back in the
+action-potential range; tolerance 1e-4 V).
 
 ```bash
 ./leadField/regression/regressionTest.sh
@@ -220,11 +220,14 @@ and its start.
 - Start: `../mesh/heartTorsoReentry` (Git LFS) is the time 1.4 s of a run of
   this case's model on this mesh. A beat started at the Purkinje root, a
   premature stimulus started re-entry in the monodomain, and the monodomain
-  state at 1.4 s was carried to the heart and torso. It holds every field of
-  that time (`Vm`, `phiE`, `activationTime`, the fibres, the conductivities,
-  ...), rebuilt by `reconstructPar` with the pad patches, the ionic state of
-  the myocardium (`TNNPcompactBatchedState`, one row per cell of the
-  `myocardium` zone) and that of the Purkinje network (case root). In it 23%
+  state at 1.4 s was carried to the heart and torso. It holds the solution
+  fields of that time (`Vm`, `phiE`, `activationTime`,
+  `ConductivityIntracellular`, `ConductivityExtracellular`, ...) with the pad
+  patches, the ionic state of the myocardium (`TNNPcompactBatchedState`, one
+  row per cell of the `myocardium` zone) and that of the Purkinje network
+  (case root). `Allrun` takes the fixed fields (fibres, coordinates,
+  `Conductivity`, `bodyAndOrgansConductivity`) from `../mesh/heartTorso/0`,
+  and `createPatch` adds the pads to them. In it 23%
   of the myocardial cells are above -40 mV. Its heart conductivities are those
   of `bath/constant/heartConductivity`.
 - Time and output: `deltaT` 2e-5 s, fields written every 5 ms; the functions

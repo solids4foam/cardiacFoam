@@ -9,8 +9,7 @@ rm -rf case.foam postProcessing local
 rm -f log.*
 rm -f constant/electroProperties.withDefaultValues
 
-# Solved time directories and the start time 1.4 (cleanCase has been
-# observed to leave them behind)
+# Every time directory, the start time 1.4 included
 find . -maxdepth 1 -regex '\./-?[0-9]+\(\.[0-9]+\)?' -exec rm -rf {} +
 
 # The mesh, the fields and the Purkinje graph are copied in by Allrun

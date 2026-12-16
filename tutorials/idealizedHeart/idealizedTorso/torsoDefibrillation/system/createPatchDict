@@ -1,7 +1,25 @@
 FoamFile { version 2.0; format ascii; class dictionary; object createPatchDict; }
 pointSync false;
+// The fields of the start time gain the pads: calculated from the adjacent
+// cells, except the torso conductivity
 patches
 (
-    { name padAnterior;  patchInfo { type patch; } constructFrom set; set padAnterior; }
-    { name padPosterior; patchInfo { type patch; } constructFrom set; set padPosterior; }
+    {
+        name padAnterior;
+        patchInfo
+        {
+            type patch;
+            patchFields { bodyAndOrgansConductivity { type zeroGradient; } }
+        }
+        constructFrom set; set padAnterior;
+    }
+    {
+        name padPosterior;
+        patchInfo
+        {
+            type patch;
+            patchFields { bodyAndOrgansConductivity { type zeroGradient; } }
+        }
+        constructFrom set; set padPosterior;
+    }
 );

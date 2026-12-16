@@ -291,8 +291,10 @@ copyCase()
         mkdir -p "${TEST_ROOT}/idealizedHeart/mesh/constant"
         cp -a "${ROOT_DIR}/idealizedHeart/mesh/heartTorso" "${TEST_ROOT}/idealizedHeart/mesh/heartTorso"
         # the re-entry state that idealizedTorso/torsoDefibrillation restarts from
-        cp -a "${ROOT_DIR}/idealizedHeart/mesh/heartTorsoReentry" \
-              "${TEST_ROOT}/idealizedHeart/mesh/heartTorsoReentry"
+        if [[ -d "${ROOT_DIR}/idealizedHeart/mesh/heartTorsoReentry" ]]; then
+            cp -a "${ROOT_DIR}/idealizedHeart/mesh/heartTorsoReentry" \
+                  "${TEST_ROOT}/idealizedHeart/mesh/heartTorsoReentry"
+        fi
         cp -a "${ROOT_DIR}/idealizedHeart/mesh/constant/purkinjeGraph" \
               "${ROOT_DIR}/idealizedHeart/mesh/constant/purkinjeGraphPig" \
               "${TEST_ROOT}/idealizedHeart/mesh/constant/"
