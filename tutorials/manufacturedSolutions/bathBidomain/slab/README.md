@@ -5,13 +5,13 @@
 Runs the bidomain-with-bath problem of the FDA regulatory science tool
 (Pathmanathan & Gray 2014): a myocardium slab `0 <= x <= 1` between two bath
 slabs, on Cartesian hexahedra (`-mesh hex`, default) or conformal gmsh
-tetrahedra (`-mesh tet`). It writes the field errors against the exact
-solution and, with `bathBidomainInterfaceMetrics`, the interface diagnostics at
-`x = 0` and `x = 1`. The exact potentials depend on `x` only and the
-interfaces are planar and normal to `x`. The solution is built by
-[`fda_bath_bidomain_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/fda_bath_bidomain_mms.py) and described in the
-"FDA bath slab" section of
-[the bath-bidomain document](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/bathBidomain/bathBidomain_mms.pdf).
+tetrahedra (`-mesh tet`). It writes the field errors against the exact solution
+and, with `bathBidomainInterfaceMetrics`, the interface diagnostics at `x = 0`
+and `x = 1`. The exact potentials depend on `x` only and the interfaces are
+planar and normal to `x`. The solution is built by
+[`fda_bath_bidomain_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/fda_bath_bidomain_mms.py)
+and described in the "FDA bath slab" section of [the bath-bidomain
+document](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/bathBidomain/bathBidomain_mms.pdf).
 
 - **Exercises:** the global heart+bath `phiE` equation (`torsoCoupling bath`),
   the intracellular no-flux and the current continuity across the two
@@ -137,12 +137,11 @@ The electro dictionaries are `constant/electroProperties`,
 `constant/myocardiumProperties`, `constant/ionicProperties` and the variant
 files `constant/torsoProperties.groundElectrode|electrodePair`.
 `constant/torsoProperties` is a symbolic link tracked in git, which `Allrun`
-points at the file of `-variant`. Default:
-`torsoProperties.groundElectrode`. An edit through `constant/torsoProperties`
-changes the variant file it points to. Every other option writes a file in
-`local/`, which the dictionaries include; `Allclean` removes `local/`, `0/`
-and the mesh and points the link back at the default. `Allrun` stops with `run ./Allclean first` if a
-mesh log exists.
+points at the file of `-variant`. Default: `torsoProperties.groundElectrode`. An
+edit through `constant/torsoProperties` changes the variant file it points to.
+Every other option writes a file in `local/`, which the dictionaries include;
+`Allclean` removes `local/`, `0/` and the mesh and points the link back at the
+default. `Allrun` stops with `run ./Allclean first` if a mesh log exists.
 
 | option | effect | default |
 |---|---|---|
@@ -162,9 +161,9 @@ mesh log exists.
 Outputs, in `postProcessing/`:
 
 - `<d>D_<n>_cells.dat`: `Vm`, `phiE`, `phiI`, `u1`, `u2`, `u3` errors and the
-  bulk, boundary and interface rows of
-  [Bulk, boundary and gradient rows](../../README.md#bulk-boundary-and-gradient-rows);
-  on tetrahedra `n = round(cbrt(myocardium cells))`.
+  bulk, boundary and interface rows of [Bulk, boundary and gradient
+  rows](../../README.md#bulk-boundary-and-gradient-rows); on tetrahedra
+  `n = round(cbrt(myocardium cells))`.
 - `bathBidomainInterfaceMetrics.csv`: heart and bath `phiE` errors, the trace
   and current-density jumps, the intracellular leakage and the assembled
   current density at `x = 0` and `x = 1` (`bathBidomainInterfaceMetrics

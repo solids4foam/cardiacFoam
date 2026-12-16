@@ -31,11 +31,11 @@ diff -r ischemia/constant brugada/constant
 
 Tier: `none` for both cases.
 
-The solver path (monodomain tissue, `monodomain1DSolver` Purkinje
-network, `reactionDiffusionPvjCoupler`, pseudo-ECG on this mesh) is checked by
-[`electroHeart/monodomain`](../../electroHeart/monodomain/README.md) (full),
-and `ionicConstantOverrides` (a global scale, a named-region set and a
-named-region scale) by
+The solver path (monodomain tissue, `monodomain1DSolver` Purkinje network,
+`reactionDiffusionPvjCoupler`, pseudo-ECG on this mesh) is checked by
+[`electroHeart/monodomain`](../../electroHeart/monodomain/README.md) (full), and
+`ionicConstantOverrides` (a global scale, a named-region set and a named-region
+scale) by
 [`ionicHeterogeneity`](../../../electrophysiologyProtocols/ionicHeterogeneity/README.md)
 (standard, its `./Allrun overrides` run). What these cases add is the two
 pathology parametrisations, not a code path.
@@ -88,10 +88,10 @@ modification here).
 
 ## ECG electrodes
 
-`ECG.electrodePositions` (`constant/ecgProperties`) are placed by angle around the LV long
-axis in the LV frame (`L` apex-to-base, `S` LV centre to RV centre, anterior
-`A = L x S`, here `-z`): V1..V6 at 35, 65, 100, 135, 170, 205 deg from `S`
-toward `A`, each at its original apex-base height and 25 mm from the nearest
+`ECG.electrodePositions` (`constant/ecgProperties`) are placed by angle around
+the LV long axis in the LV frame (`L` apex-to-base, `S` LV centre to RV centre,
+anterior `A = L x S`, here `-z`): V1..V6 at 35, 65, 100, 135, 170, 205 deg from
+`S` toward `A`, each at its original apex-base height and 25 mm from the nearest
 tissue.
 
 ## Execution

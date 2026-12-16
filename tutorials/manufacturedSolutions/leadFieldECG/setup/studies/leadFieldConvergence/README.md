@@ -84,9 +84,11 @@ python3 ../summarize.py results
 ```
 
 The omnidriver specs for this study are `sweep_hex_convergence.json` and
-`sweep_tet_convergence.json`, for the record `manufacturedLeadFieldECG`. They name the `Allrun` options as axes
-(`conductivity`, `mesh`, with `myocardium bidomain` in the base; `-N` is `numberCells` on hexahedra and `tetNumberCells` on tetrahedra) and
-`-endTime` as the keys `system/controlDict:endTime` and `writeInterval`.
+`sweep_tet_convergence.json`, for the record `manufacturedLeadFieldECG`. They
+name the `Allrun` options as axes (`conductivity`, `mesh`, with
+`myocardium bidomain` in the base; `-N` is `numberCells` on hexahedra and
+`tetNumberCells` on tetrahedra) and `-endTime` as the keys
+`system/controlDict:endTime` and `writeInterval`.
 
 ## Measured behaviour
 
@@ -157,14 +159,14 @@ Lead field, tetrahedra:
   measure the interface, the torso and the recording. The ECG between the
   slabs, `torsoRight - torsoLeft`, is second order as well (invariance
   table of [leadFieldOrganJump](../leadFieldOrganJump/README.md)).
-- **Tetrahedra.** The body-surface ECG converges at second order with
-  scatter between levels, in both configurations, and the RMS and maximum
-  over the surface cells follow the same level-to-level pattern, so the
-  scatter belongs to the mesh ladder and not to the electrode positions.
-  `unequal`, whose heart rows carry a truncation error, has an error about
-  1.2 times that of `default` at every level, with the same orders. The lead
-  field equals the direct solve to every printed digit (gap at most
-  1.3e-12 relative, see [leadFieldReciprocity](../leadFieldReciprocity/README.md)).
+- **Tetrahedra.** The body-surface ECG converges at second order with scatter
+  between levels, in both configurations, and the RMS and maximum over the
+  surface cells follow the same level-to-level pattern, so the scatter belongs
+  to the mesh ladder and not to the electrode positions. `unequal`, whose heart
+  rows carry a truncation error, has an error about 1.2 times that of `default`
+  at every level, with the same orders. The lead field equals the direct solve
+  to every printed digit (gap at most 1.3e-12 relative, see
+  [leadFieldReciprocity](../leadFieldReciprocity/README.md)).
 - **Probes.** The `torso` probes have errors of the size of the surface
   group and the same orders. The `near` probes, next to the heart, have
   errors of the same size and converge at about second order with larger

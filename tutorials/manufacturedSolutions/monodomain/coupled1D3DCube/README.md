@@ -10,15 +10,14 @@ exact value, built with the solver's own map (`-reference discrete`, default)
 or from the continuum kernel (`-reference continuum`).
 
 - **Exercises:** the node-edge graph operator, the 3D monodomain operator and
-  the PVJ source (sampling the tissue voltage, depositing the junction
-  current) under joint refinement, for unidirectional transfer with explicit
-  and implicit tissue-side assembly and for bidirectional transfer, which is
-  always explicit on the tissue side. It does not check a calibrated junction
-  resistance, graph branch points with more than two edges, or a wall
-  treatment (the 3D field has a zero normal gradient on every face); the
-  sealed curved wall is [monodomain/coupled1D3DShell](../coupled1D3DShell/README.md).
-  Only this case's regression checks the junction source against the
-  discrete-map reference.
+  the PVJ source (sampling the tissue voltage, depositing the junction current)
+  under joint refinement, for unidirectional transfer with explicit and implicit
+  tissue-side assembly and for bidirectional transfer, which is always explicit
+  on the tissue side. It does not check a calibrated junction resistance, graph
+  branch points with more than two edges, or a wall treatment (the 3D field has
+  a zero normal gradient on every face); the sealed curved wall is
+  [monodomain/coupled1D3DShell](../coupled1D3DShell/README.md). Only this case's
+  regression checks the junction source against the discrete-map reference.
 - **Use it for:** verifying a change to the Purkinje graph solver, the PVJ
   coupler or its sampling and deposition map; starting a joint 1D-3D
   convergence study or a junction study against the continuum definition
@@ -55,17 +54,21 @@ are this work.
 
 The tissue field, the graph field and the junction are defined in the
 construction document
-[monodomain_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/monodomain/monodomain_mms.pdf), sections
-"Coupled 1D--3D junction", "Purkinje graph" and "FDA cube", with the generators
+[monodomain_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/monodomain/monodomain_mms.pdf),
+sections "Coupled 1D--3D junction", "Purkinje graph" and "FDA cube", with the
+generators
 [`coupled_1d3d_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/coupled_1d3d_mms.py),
-[`graph_monodomain_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/graph_monodomain_mms.py) and
-[`fda_monodomain_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/fda_monodomain_mms.py) and the NumPy
-references [`coupled_1d3d.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/coupled_1d3d.py),
-[`graph_monodomain.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/graph_monodomain.py) and
-[`fda_monodomain.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/fda_monodomain.py). Neither the
-graph nor the tissue receives a bulk manufactured source; the applied terms are
-the exact junction source and, for bidirectional coupling, the graph terminal
-term.
+[`graph_monodomain_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/graph_monodomain_mms.py)
+and
+[`fda_monodomain_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/fda_monodomain_mms.py)
+and the NumPy references
+[`coupled_1d3d.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/coupled_1d3d.py),
+[`graph_monodomain.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/graph_monodomain.py)
+and
+[`fda_monodomain.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/fda_monodomain.py).
+Neither the graph nor the tissue receives a bulk manufactured source; the
+applied terms are the exact junction source and, for bidirectional coupling, the
+graph terminal term.
 
 The junction current at a terminal is deposited as `S_pvj` with a kernel of
 radius `pvjRadius 0.11` (linear by default, `-kernel`) and `R_pvj = 1`
@@ -103,16 +106,16 @@ S_c = w (V1D(t) - Vm(x))/(R_pvj W)  (implicit: the local operator)
 ```
 
 `W` and `<F>` come from Gauss quadrature in spherical coordinates about the
-terminal (exact for a terminal on a flat face, for one on the inner sphere
-of the shell and for a full ball inside the tissue); the tissue forcing is the average of `S_c` over each cell,
-integrated over `K cap B` by tetrahedral subdivision with the sphere clipped
-at a cut size of `R/96` (uniform, gaussian), `R/48` (linear) or `R/24`
-(cosine). Both forcings are evaluated at the new time level `t0 + dt` of each
-step, so the staggered lag of the graph behind the tissue is part of the
-error. The kernels are `uniform` (`w = 1`), `linear` (`1 - r/R`), `gaussian`
-(`exp(-4.5 r^2/R^2)` cut at `R`) and `cosine` (`(1 + cos(pi r/R))/2`), written
-in `pvjContinuumReference` from these definitions and not shared with
-`pvjMapper`.
+terminal (exact for a terminal on a flat face, for one on the inner sphere of
+the shell and for a full ball inside the tissue); the tissue forcing is the
+average of `S_c` over each cell, integrated over `K cap B` by tetrahedral
+subdivision with the sphere clipped at a cut size of `R/96` (uniform, gaussian),
+`R/48` (linear) or `R/24` (cosine). Both forcings are evaluated at the new time
+level `t0 + dt` of each step, so the staggered lag of the graph behind the
+tissue is part of the error. The kernels are `uniform` (`w = 1`), `linear`
+(`1 - r/R`), `gaussian` (`exp(-4.5 r^2/R^2)` cut at `R`) and `cosine`
+(`(1 + cos(pi r/R))/2`), written in `pvjContinuumReference` from these
+definitions and not shared with `pvjMapper`.
 
 ### Stack
 
@@ -167,9 +170,9 @@ with `run ./Allclean first` if a mesh log exists.
 
 Outputs:
 
-- `postProcessing/3D_<n>_cells.dat`: 3D errors of `Vm`, `u1`, `u2` and the
-  bulk, boundary and gradient rows of
-  [Bulk, boundary and gradient rows](../../README.md#bulk-boundary-and-gradient-rows)
+- `postProcessing/3D_<n>_cells.dat`: 3D errors of `Vm`, `u1`, `u2` and the bulk,
+  boundary and gradient rows of [Bulk, boundary and gradient
+  rows](../../README.md#bulk-boundary-and-gradient-rows)
 - `postProcessing/graph_1D_<k>_nodes.dat`: graph errors of `Vm1D`, `u1`, `u2`
 - `verification/coupled1D3DMonodomain_diagnostics.csv`: at the last step, the
   numerical and exact junction sources (`sourceL1`, `exactSourceL1`), their
@@ -184,9 +187,9 @@ Outputs:
     unit current against the cell averages of the continuum source (L1, L2,
     relative L2), and `sum omega_K/Wc - 1` (the mesh-integrated against the
     exact normalisation: geometry and quadrature of the reference)
-  - `verification/coupled1D3DMonodomain_steps.csv` (continuum): every step, the junction
-    charge leaving the graph (from the graph's own charge budget over the
-    step) and entering the tissue (from the deposited source), their
+  - `verification/coupled1D3DMonodomain_steps.csv` (continuum): every step, the
+    junction charge leaving the graph (from the graph's own charge budget over
+    the step) and entering the tissue (from the deposited source), their
     difference relative to the charge crossing all junctions, and each
     terminal's deposited and continuum currents
   - `verification/coupled1D3DMonodomain_local.csv`: final-time tissue errors

@@ -65,31 +65,31 @@ python3 ../summarize.py results
 Results of the last run of this study (`results/`), as printed by
 `../summarize.py`. Errors are L2 norms against the exact fields, except the
 `Linf` column; `h` is the verifier's `# h`. `outer its` is the number of outer
-iterations, `min residual` the smallest initial residual of the
-`activationTime` solves with the iteration where it occurs, `last residual`
-that of the last solve. The first order table gives the pairwise order between
-each level `N` and `2N`, with `r` the ratio of their `h`; the second the
-least-squares fit of `log(error)` against `log(h)` over the three finest
-levels, with its standard error. `activationTime_boundary` is normalised by
-the total volume, so its order is half an order above the RMS order over the
-wall band. The converged rows at `N = 8, 16, 32` and the exact-start and
-explicit rows are serial runs, the other converged rows four-rank runs; the two
-agree to about `1e-5` relative ([Serial and decomposed runs](#serial-and-decomposed-runs)).
+iterations, `min residual` the smallest initial residual of the `activationTime`
+solves with the iteration where it occurs, `last residual` that of the last
+solve. The first order table gives the pairwise order between each level `N` and
+`2N`, with `r` the ratio of their `h`; the second the least-squares fit of
+`log(error)` against `log(h)` over the three finest levels, with its standard
+error. `activationTime_boundary` is normalised by the total volume, so its order
+is half an order above the RMS order over the wall band. The converged rows at
+`N = 8, 16, 32` and the exact-start and explicit rows are serial runs, the other
+converged rows four-rank runs; the two agree to about `1e-5` relative ([Serial
+and decomposed runs](#serial-and-decomposed-runs)).
 
-With the case defaults (advection-diffusion formulation, relaxation `0.9`)
-every level of both wall gradients converges to the `1e-8` outer tolerance.
-With `sealedWallLeastSquares` the `activationTime` L2 order rises along each
-doubling ladder and reaches 1.91 (Linf 1.97) at `N = 40` to `80`; the
-coarser pairs (0.82 to 1.49) are not yet asymptotic, so fits over the coarser
-levels understate the order. The stock `leastSquares` gradient settles at
-about 1.2 (1.23 at `N = 40` to `80`); its error is the smaller one up to
-`N = 48` and the larger one at `N = 80` (0.186 against 0.133). One
-iteration from the exact field (`-exactStart -iterations 1`) gives an error
-that falls at order 2.7 and is about a hundredth of the converged error (0.7 % to 1.6 % over `N = 24`-`48`): most of the converged
-error builds up over the outer iteration, not in one linearised solve. With
-the explicit formulation and `sealedWallLeastSquares` the outer iteration does
-not converge: the outer residual passes a minimum and the activation time
-drifts away from the pinned cells.
+With the case defaults (advection-diffusion formulation, relaxation `0.9`) every
+level of both wall gradients converges to the `1e-8` outer tolerance. With
+`sealedWallLeastSquares` the `activationTime` L2 order rises along each doubling
+ladder and reaches 1.91 (Linf 1.97) at `N = 40` to `80`; the coarser pairs (0.82
+to 1.49) are not yet asymptotic, so fits over the coarser levels understate the
+order. The stock `leastSquares` gradient settles at about 1.2 (1.23 at `N = 40`
+to `80`); its error is the smaller one up to `N = 48` and the larger one at
+`N = 80` (0.186 against 0.133). One iteration from the exact field
+(`-exactStart -iterations 1`) gives an error that falls at order 2.7 and is
+about a hundredth of the converged error (0.7 % to 1.6 % over `N = 24`-`48`):
+most of the converged error builds up over the outer iteration, not in one
+linearised solve. With the explicit formulation and `sealedWallLeastSquares` the
+outer iteration does not converge: the outer residual passes a minimum and the
+activation time drifts away from the pinned cells.
 
 ### sealed, hex, advectionDiffusion, converged
 

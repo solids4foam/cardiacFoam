@@ -24,18 +24,17 @@ integral.
 
 Tier: `regression` (`Alltest-regression`).
 
-`regression/regressionTest.sh` first checks that
-`constant/ecgProperties` names the electrodes E1-E5, then runs
-`./Allrun parallel` with the case defaults only (3D hexahedra, anisotropic
-field, `N = 20`, `T = 0.2`, `godunov` and `backward`, six ranks with scotch);
-none of the other `Allrun` options is run. It compares 34 rows: `regression/cube.reference` (19 rows)
-holds the cells per direction, the final time, 12 error norms of `Vm`, `u1`,
-`u2` and the boundary and gradient rows, and the final pseudo-ECG values of
-E1-E5; `regression/cube.ecg.reference` (15 rows) holds the L1, L2 and Linf
-pseudo-ECG errors of E1-E5 against the order-96 reference integral. The
-expected values are frozen from an earlier run, with absolute tolerances of
-about `1e-5` of each value, so the check fails on any change of the results,
-not only on a loss of accuracy. No marker applies.
+`regression/regressionTest.sh` first checks that `constant/ecgProperties` names
+the electrodes E1-E5, then runs `./Allrun parallel` with the case defaults only
+(3D hexahedra, anisotropic field, `N = 20`, `T = 0.2`, `godunov` and `backward`,
+six ranks with scotch); none of the other `Allrun` options is run. It compares
+34 rows: `regression/cube.reference` (19 rows) holds the cells per direction,
+the final time, 12 error norms of `Vm`, `u1`, `u2` and the boundary and gradient
+rows, and the final pseudo-ECG values of E1-E5; `regression/cube.ecg.reference`
+(15 rows) holds the L1, L2 and Linf pseudo-ECG errors of E1-E5 against the
+order-96 reference integral. The expected values are frozen from an earlier run,
+with absolute tolerances of about `1e-5` of each value, so the check fails on
+any change of the results, not only on a loss of accuracy. No marker applies.
 
 ```bash
 ./regression/regressionTest.sh
@@ -47,20 +46,24 @@ Origin: the FDA field is the monodomain problem of the FDA regulatory science
 tool (Pathmanathan & Gray 2014); the anisotropic field and the pseudo-ECG
 problem are this work.
 
-The FDA field (`-field fda`, 1D/2D/3D) and the anisotropic field (`-field
-anisotropic`, 3D, default) are defined in the construction document
-[monodomain_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/monodomain/monodomain_mms.pdf), sections
-"FDA cube", "Rotated anisotropic cube" and "Pseudo-ECG", with the generators
+The FDA field (`-field fda`, 1D/2D/3D) and the anisotropic field
+(`-field anisotropic`, 3D, default) are defined in the construction document
+[monodomain_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/monodomain/monodomain_mms.pdf),
+sections "FDA cube", "Rotated anisotropic cube" and "Pseudo-ECG", with the
+generators
 [`fda_monodomain_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/fda_monodomain_mms.py),
-[`rotated_monodomain_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/rotated_monodomain_mms.py) and
-[`pseudo_ecg_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/pseudo_ecg_mms.py) and the NumPy references
+[`rotated_monodomain_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/rotated_monodomain_mms.py)
+and
+[`pseudo_ecg_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/pseudo_ecg_mms.py)
+and the NumPy references
 [`fda_monodomain.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/fda_monodomain.py),
-[`rotated_monodomain.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/rotated_monodomain.py) and
-[`pseudo_ecg.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/pseudo_ecg.py). The pseudo-ECG at 161
-electrodes is compared with a Gauss-Legendre order-96 reference integral of the
-same field. `sigmaExtracellular` is `1/(4 pi)` = `0.07957747154594767`, for which
-`1/(4 pi sigmaExtracellular)` is exactly 1 in double precision, so the ECG is
-the unscaled sum the reference integrates.
+[`rotated_monodomain.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/rotated_monodomain.py)
+and
+[`pseudo_ecg.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/pseudo_ecg.py).
+The pseudo-ECG at 161 electrodes is compared with a Gauss-Legendre order-96
+reference integral of the same field. `sigmaExtracellular` is `1/(4 pi)` =
+`0.07957747154594767`, for which `1/(4 pi sigmaExtracellular)` is exactly 1 in
+double precision, so the ECG is the unscaled sum the reference integrates.
 
 ### Stack
 
@@ -94,14 +97,15 @@ The electro dictionaries are `constant/ionicProperties`,
 `constant/electroProperties.pseudoECG|noECG` and
 `constant/myocardiumProperties.anisotropic|fda`. The plain names
 `constant/electroProperties` and `constant/myocardiumProperties` are symbolic
-links tracked in git, which `Allrun` points at the variants of the run:
-`-field` selects the myocardium, `-dim 3` the root with the pseudo-ECG
-(`ecg yes`), which reads `ecgProperties`, `-dim 1|2` the root without ECG,
-with which `ecgProperties` is not read. Default:
-`electroProperties.pseudoECG`, `myocardiumProperties.anisotropic`. An edit
-through a plain name changes the variant file it points to. Every other
-option writes a file in `local/`, which the dictionaries include; `Allclean`
-removes `local/` and the mesh and points the links back at the defaults. `Allrun` stops with `run ./Allclean first` if a mesh log exists.
+links tracked in git, which `Allrun` points at the variants of the run: `-field`
+selects the myocardium, `-dim 3` the root with the pseudo-ECG (`ecg yes`), which
+reads `ecgProperties`, `-dim 1|2` the root without ECG, with which
+`ecgProperties` is not read. Default: `electroProperties.pseudoECG`,
+`myocardiumProperties.anisotropic`. An edit through a plain name changes the
+variant file it points to. Every other option writes a file in `local/`, which
+the dictionaries include; `Allclean` removes `local/` and the mesh and points
+the links back at the defaults. `Allrun` stops with `run ./Allclean first` if a
+mesh log exists.
 
 | option | effect | default |
 |---|---|---|
@@ -117,13 +121,12 @@ removes `local/` and the mesh and points the links back at the defaults. `Allrun
 | `-coupling godunov\|sbdf2` | ionic-PDE time coupling | godunov |
 | `-ddt backward\|Euler` | time scheme of `Vm` | backward |
 
-`postProcessing/<d>D_<n>_cells.dat` holds the field errors (`Vm`, `u1`, `u2`
-and the bulk, boundary and gradient rows of
-[Bulk, boundary and gradient rows](../../README.md#bulk-boundary-and-gradient-rows));
-on tetrahedra `n = round(cbrt(cells))`. In 3D,
-`postProcessing/pseudoECG.dat` holds the electrode traces and
-`postProcessing/manufacturedPseudoECGSummary_ECG.dat` their errors against
-the reference integral.
+`postProcessing/<d>D_<n>_cells.dat` holds the field errors (`Vm`, `u1`, `u2` and
+the bulk, boundary and gradient rows of [Bulk, boundary and gradient
+rows](../../README.md#bulk-boundary-and-gradient-rows)); on tetrahedra
+`n = round(cbrt(cells))`. In 3D, `postProcessing/pseudoECG.dat` holds the
+electrode traces and `postProcessing/manufacturedPseudoECGSummary_ECG.dat` their
+errors against the reference integral.
 
 ## Studies
 
@@ -140,8 +143,8 @@ tables.
 
 ## Variants
 
-- [sphericalShell](../sphericalShell/README.md): sealed curved walls crossed by a
-  conductivity that rotates through the wall.
+- [sphericalShell](../sphericalShell/README.md): sealed curved walls crossed by
+  a conductivity that rotates through the wall.
 
 ## Notes on dictionary entries
 

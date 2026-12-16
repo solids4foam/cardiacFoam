@@ -105,8 +105,8 @@ constant/ionicProperties.default
 constant/ionicProperties.overrides
 ```
 
-The synthetic sampling, time integration, stimulus, and smoothness tolerances are
-configured in:
+The synthetic sampling, time integration, stimulus, and smoothness tolerances
+are configured in:
 
 ```text
 constant/ionicHeterogeneityProbe

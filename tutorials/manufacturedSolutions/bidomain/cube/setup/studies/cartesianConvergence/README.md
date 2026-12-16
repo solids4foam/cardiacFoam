@@ -22,10 +22,10 @@ Two controls on the 3D ladder: `-gradient GaussLinear` at `N = 10, 20, 40`
 ## Execution
 
 Each run is a copy of the case in `results/` (ignored by git), named
-`<d>D_N<n>`, `GaussLinear_3D_N<n>`, `3D_N40_dt<dt>` and `sealed_3D_N<n>`, the names that
-`../summarize.py` reads (`3D_N40_dt<dt>` is a two-level temporal ladder; its
-default-step level is a link to `3D_N40`), and `sealed_3D_N<n>`, the 3D
-ladder with the sealed-wall gradient (`-wallGradient sealed`) against the
+`<d>D_N<n>`, `GaussLinear_3D_N<n>`, `3D_N40_dt<dt>` and `sealed_3D_N<n>`, the
+names that `../summarize.py` reads (`3D_N40_dt<dt>` is a two-level temporal
+ladder; its default-step level is a link to `3D_N40`), and `sealed_3D_N<n>`, the
+3D ladder with the sealed-wall gradient (`-wallGradient sealed`) against the
 default stock least squares of `3D_N<n>`. From this folder:
 
 ```bash

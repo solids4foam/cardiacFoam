@@ -31,11 +31,12 @@ idealizedHeart/
 ```
 
 Every case directory (one holding `Allrun`) is self-contained: its electro
-dictionaries are plain files in its `constant/`, with no variant files or
-links, and everything its `Allrun` runs is inside it or in `mesh/` and
+dictionaries are plain files in its `constant/`, with no variant files or links,
+and everything its `Allrun` runs is inside it or in `mesh/` and
 `prepareHeartMesh` (the regression runner copies only those). The `setup/`
-plotting scripts of a parent directory are for finished runs only. Cases that run the same heart with another model are siblings under
-one directory, whose `README.md` describes what they share.
+plotting scripts of a parent directory are for finished runs only. Cases that
+run the same heart with another model are siblings under one directory, whose
+`README.md` describes what they share.
 
 ## `mesh/`
 

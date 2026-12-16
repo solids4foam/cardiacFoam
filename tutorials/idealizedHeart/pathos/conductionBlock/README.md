@@ -65,12 +65,11 @@ other anatomy fields there (`fiber`, `sheet`, `sheetNormal`, `tv`,
 
 ## Tissue heterogeneity
 
-`ionicHeterogeneity` in `constant/ionicProperties` (`mode namedRegions;`) classifies
-cells into `endocardialCells`/`mCells`/`epicardialCells` regions
+`ionicHeterogeneity` in `constant/ionicProperties` (`mode namedRegions;`)
+classifies cells into `endocardialCells`/`mCells`/`epicardialCells` regions
 (`range (0 0.3)`/`range (0.3 0.7)`/`range (0.7 1)`) from `field t;`,
-`system/setExprFieldsDict`'s
-`t = 1 - tm` (`tm`: 0 at epicardium, 1 at endocardium — the opposite
-orientation `ionicHeterogeneity` requires).
+`system/setExprFieldsDict`'s `t = 1 - tm` (`tm`: 0 at epicardium, 1 at
+endocardium — the opposite orientation `ionicHeterogeneity` requires).
 
 ## Bundle-branch-block graph derivation
 
@@ -97,10 +96,10 @@ numbering.
 
 ## ECG electrodes
 
-`ECG.electrodePositions` (`constant/ecgProperties`) are placed by angle around the LV long
-axis in the LV frame (`L` apex-to-base, `S` LV centre to RV centre, anterior
-`A = L x S`, here `-z`): V1..V6 at 35, 65, 100, 135, 170, 205 deg from `S`
-toward `A`, each at its original apex-base height and 25 mm from the nearest
+`ECG.electrodePositions` (`constant/ecgProperties`) are placed by angle around
+the LV long axis in the LV frame (`L` apex-to-base, `S` LV centre to RV centre,
+anterior `A = L x S`, here `-z`): V1..V6 at 35, 65, 100, 135, 170, 205 deg from
+`S` toward `A`, each at its original apex-base height and 25 mm from the nearest
 tissue.
 
 ## Execution
@@ -111,13 +110,14 @@ tissue.
 ./Allrun lbbb parallel
 ```
 
-`python3 setup/plot_pseudo_ecg.py --case-dir .` plots the pseudo-ECG of a finished run.
+`python3 setup/plot_pseudo_ecg.py --case-dir .` plots the pseudo-ECG of a
+finished run.
 
 ## Notes on dictionary entries
 
-`system/injectionProbe` holds two probes. Probe 0 is the LV free-wall cell
-near graph PMJ node 211, blocked in `lbbb`; probe 1 is the RV tissue cell near
-graph PMJ node 8151, blocked in `rbbb`. The intact side activates before the
-regression cutoff in each variant. `conductionSystemProperties` uses the Purkinje
-conduction velocity and `pvjRadius` of `../../electroHeart` (see its
+`system/injectionProbe` holds two probes. Probe 0 is the LV free-wall cell near
+graph PMJ node 211, blocked in `lbbb`; probe 1 is the RV tissue cell near graph
+PMJ node 8151, blocked in `rbbb`. The intact side activates before the
+regression cutoff in each variant. `conductionSystemProperties` uses the
+Purkinje conduction velocity and `pvjRadius` of `../../electroHeart` (see its
 README).

@@ -1,9 +1,9 @@
 # NiedererEtAl2011verification/eikonal
 
 The Niederer et al. (2011) slab solved with the eikonal model: the geometry,
-stimulus block, probe points and probe lines of the
-[monodomain tutorial](../monodomain/README.md), with `myocardiumModel eikonal` in place
-of `myocardiumModel monodomain`. One steady solve gives the activation time.
+stimulus block, probe points and probe lines of the [monodomain
+tutorial](../monodomain/README.md), with `myocardiumModel eikonal` in place of
+`myocardiumModel monodomain`. One steady solve gives the activation time.
 
 ## What it does
 
@@ -150,5 +150,5 @@ tutorial as the seed. `c0` and `sealedHeartBoundary` can be overridden by
 `system/fvSolution` solves `activationTime` with PCG/DIC and the asymmetric
 solve with PBiCGStab/DILU, both to `1e-11`; `local/outer`, `local/tolerance` and
 `local/relaxation` set the outer iteration cap, its tolerance and the
-relaxation. `system/blockMeshDict` reads the cell counts `_nx`, `_ny`, `_nz` from
-`local/mesh`.
+relaxation. `system/blockMeshDict` reads the cell counts `_nx`, `_ny`, `_nz`
+from `local/mesh`.

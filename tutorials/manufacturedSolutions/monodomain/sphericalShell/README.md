@@ -49,10 +49,10 @@ Origin: this work.
 The shell field and its conductivity are defined in the construction document
 [monodomain_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/monodomain/monodomain_mms.pdf),
 section "Sealed spherical shell", with the generator
-[`shell_monodomain_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/shell_monodomain_mms.py) and the
-NumPy reference
-[`shell_monodomain.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/shell_monodomain.py). The
-inner sphere is the patch `endocardium` and the outer sphere the patch
+[`shell_monodomain_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/shell_monodomain_mms.py)
+and the NumPy reference
+[`shell_monodomain.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/shell_monodomain.py).
+The inner sphere is the patch `endocardium` and the outer sphere the patch
 `epicardium`.
 
 ### Stack
@@ -118,9 +118,9 @@ or `gmshToFoam` is missing or gmsh reports an error.
 
 `postProcessing/3D_<hex|tet>_<N>_cells.dat` holds the error summary
 (`field L1 L2 Linf`), with the header lines `# h`, `# time` and
-`# cellsPerDirection` and the `Vm`, `u1`, `u2`, bulk, boundary and gradient
-rows of
-[Bulk, boundary and gradient rows](../../README.md#bulk-boundary-and-gradient-rows).
+`# cellsPerDirection` and the `Vm`, `u1`, `u2`, bulk, boundary and gradient rows
+of [Bulk, boundary and gradient
+rows](../../README.md#bulk-boundary-and-gradient-rows).
 
 ## Pseudo-ECG (`-ecg`)
 
@@ -128,13 +128,13 @@ The ECG domain is `constant/ecgProperties`; it is read only with the root
 `electroProperties.pseudoECG` (`ecg yes`), which `-ecg` selects, so without
 `-ecg` the case runs no ECG. The verifier's reference at electrode `e` is the
 shell integral of the pseudo-ECG section of
-[monodomain_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/monodomain/monodomain_mms.pdf), with
-`F`, `grad F`, `G`, `r1` and `r2` from `manufacturedShellMonodomainReference.H`
-(unscaled, as in the cube case). Order `q` is a spherical tensor
-rule; the reference is `q = 96`, checked against `q = 6 12 24 48`
-(`deltaQuadrature` columns). The verifier stops if an electrode lies on or
-inside `|x| = 1`, or if the ECG conductivity is not `G`. `cardiacFoam` prints
-the spatial integral of each electrode to 17 digits.
+[monodomain_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/monodomain/monodomain_mms.pdf),
+with `F`, `grad F`, `G`, `r1` and `r2` from
+`manufacturedShellMonodomainReference.H` (unscaled, as in the cube case). Order
+`q` is a spherical tensor rule; the reference is `q = 96`, checked against
+`q = 6 12 24 48` (`deltaQuadrature` columns). The verifier stops if an electrode
+lies on or inside `|x| = 1`, or if the ECG conductivity is not `G`.
+`cardiacFoam` prints the spatial integral of each electrode to 17 digits.
 
 | electrode | position | `\|e\|` |
 |---|---|---|

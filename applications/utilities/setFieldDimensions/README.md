@@ -37,5 +37,5 @@ setFieldDimensions -time 0.1 -case ./myCase
 setFieldDimensions -dryRun -case ./myCase
 ```
 
-This is one step of the mesh-import sequence in
-[utilities: Importing an external mesh](../README.md#importing-an-external-mesh).
+This is one step of the mesh-import sequence in [utilities: Importing an
+external mesh](../README.md#importing-an-external-mesh).

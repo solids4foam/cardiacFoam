@@ -15,9 +15,9 @@ displacement of and force on each end, and `Ta`, `Vm` and `Ca_i` probes.
 - **Use it for:** choosing spring stiffnesses for valve-plane or pericardial
   supports, since heart models are cut off at the valves and held by the
   pericardium and surrounding tissue, both usually modelled as springs; one
-  number (the slab shortening) against one parameter (`kEnds`) makes the
-  effect easy to read. The condition itself (formulation, implementation,
-  literature values) is documented in
+  number (the slab shortening) against one parameter (`kEnds`) makes the effect
+  easy to read. The condition itself (formulation, implementation, literature
+  values) is documented in
   `modules/solids4foam/src/solids4FoamModels/solidModels/fvPatchFields/solidSpringDashpot/README.md`.
 
 ## Regression
@@ -251,8 +251,8 @@ its stiffness while it is constructed, before that field exists, so
 `electroMechanicalLaw` reads `Ta` from this file.
 `constant/activeTensionProperties` selects the scalar `LandNiedererTWorld`
 model, integrated with the `ODESolver` settings (`RKF45`, `absTol 1e-8`,
-`relTol 1e-6`). The batched versions of the active-tension models are listed
-in [`src/activeTensionModels/README.md`](../../../src/activeTensionModels/README.md).
+`relTol 1e-6`). The batched versions of the active-tension models are listed in
+[`src/activeTensionModels/README.md`](../../../src/activeTensionModels/README.md).
 
 **Solid solver.** In `constant/solid/solidProperties`, `rTol` is the relative
 residual (converged when residual < rTol x initial residual), `aTol` the

@@ -1,6 +1,8 @@
 # electroModels
 
-The electrophysiology part of the core: the core itself, the domains it builds (myocardium, Purkinje network, ECG, bath), their solvers, and the couplers between them. The top-level model, `electroModel`, is what the solver advances.
+The electrophysiology part of the core: the core itself, the domains it builds
+(myocardium, Purkinje network, ECG, bath), their solvers, and the couplers
+between them. The top-level model, `electroModel`, is what the solver advances.
 
 ## What's available
 
@@ -25,11 +27,14 @@ The electrophysiology part of the core: the core itself, the domains it builds (
 | [ecgModels/](ecgModels/README.md) | the ECG models |
 | [electroCouplers/](electroCouplers/README.md) | the couplers between domains |
 
-**Deep dive:** [ARCHITECTURE.md](./ARCHITECTURE.md) and [core/ARCHITECTURE.md](./core/ARCHITECTURE.md) explain how this library is built inside.
+**Deep dive:** [ARCHITECTURE.md](./ARCHITECTURE.md) and
+[core/ARCHITECTURE.md](./core/ARCHITECTURE.md) explain how this library is built
+inside.
 
 ## What this does not own
 
 - The cell models: [ionicModels](../ionicModels/README.md).
-- The concrete verifiers: [verificationModels](../verificationModels/README.md). Their abstract bases are here, in `core/verificationModels/`.
+- The concrete verifiers: [verificationModels](../verificationModels/README.md).
+  Their abstract bases are here, in `core/verificationModels/`.
 - Mechanics: [electroMechanicalModels](../electroMechanicalModels/README.md).
 - The `Vm`/`Cai` contract: [couplingModels](../couplingModels/README.md).

@@ -111,9 +111,9 @@ the atria half (12.5, 25) mm and of the ventricles half (37.5, 25) mm.
 
 **Purkinje graph.** `constant/purkinjeGraph` holds four straight branches from
 the root, subdivided into 0.25 mm segments so `monodomain1DSolver` has a cable
-to integrate; the same file serves the eikonal and the cable network solvers. Nodes 0-4 are the branch points and keep their indices; nodes 5
-onwards are interior. The file gives coordinates in metres; the diagram gives
-them in mm.
+to integrate; the same file serves the eikonal and the cable network solvers.
+Nodes 0-4 are the branch points and keep their indices; nodes 5 onwards are
+interior. The file gives coordinates in metres; the diagram gives them in mm.
 
 ```
              2  (35, 40)

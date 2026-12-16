@@ -1,6 +1,7 @@
 # genericWriter
 
-All the output logic, shared by the ionic, active-tension and electro libraries: writing traces and time series, and reading stimuli.
+All the output logic, shared by the ionic, active-tension and electro libraries:
+writing traces and time series, and reading stimuli.
 
 ## What's available
 
@@ -22,4 +23,5 @@ All files sit directly in `src/genericWriter/`.
 
 ## What this does not own
 
-- The physics models themselves. This library only reads inputs and writes outputs for them.
+- The physics models themselves. This library only reads inputs and writes
+  outputs for them.

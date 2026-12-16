@@ -7,8 +7,8 @@ from a serial or reconstructed bath-bidomain result.
 bathBidomainInterfaceMetrics -latestTime
 ```
 
-The case must contain `phiE`, `VmGlobal`, and `sigmaTotal` at the selected time plus
-`myocardium` and `bath` cellZones. Output is written to:
+The case must contain `phiE`, `VmGlobal`, and `sigmaTotal` at the selected time
+plus `myocardium` and `bath` cellZones. Output is written to:
 
 ```text
 postProcessing/bathBidomainInterfaceMetrics.csv

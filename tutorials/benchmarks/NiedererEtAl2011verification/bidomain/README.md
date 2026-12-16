@@ -1,9 +1,9 @@
 # NiedererEtAl2011verification/bidomain
 
 The Niederer et al. (2011) slab benchmark solved with the bidomain model: the
-geometry, stimulus, ionic model, probe points and probe lines of the
-[monodomain tutorial](../monodomain/README.md), with `myocardiumModel bidomain` in place
-of `myocardiumModel monodomain`.
+geometry, stimulus, ionic model, probe points and probe lines of the [monodomain
+tutorial](../monodomain/README.md), with `myocardiumModel bidomain` in place of
+`myocardiumModel monodomain`.
 
 - Myocardium model: `myocardiumModel bidomain`, `solutionAlgorithm implicit`
 - Ionic model: `TNNPcompactBatched` with `batchedIntegrator rushLarsen`,
@@ -121,9 +121,9 @@ dictionaries include; without them the case runs the dictionary defaults.
 `-conductivity` points it at `myocardiumProperties.equal` or
 `myocardiumProperties.published`. Default: `equal`, i.e.
 `myocardiumProperties.equal`. An edit through `constant/myocardiumProperties`
-changes the variant file it points to. `Allclean` removes `local/` and the
-mesh and points the link back at `myocardiumProperties.equal`. `Allrun` stops with `run ./Allclean first` if a mesh log
-exists.
+changes the variant file it points to. `Allclean` removes `local/` and the mesh
+and points the link back at `myocardiumProperties.equal`. `Allrun` stops with
+`run ./Allclean first` if a mesh log exists.
 
 | option | effect | default |
 |---|---|---|
@@ -134,8 +134,8 @@ exists.
 | `-conductivity equal\|published` | conductivity set, `constant/myocardiumProperties.<set>` | `equal` |
 
 The defaults are the mesh and time settings of the monodomain case, so
-`./Allrun` and `../monodomain/Allrun` solve the same discrete problem with the two
-models.
+`./Allrun` and `../monodomain/Allrun` solve the same discrete problem with the
+two models.
 
 After the run, `postProcess -func Niedererpoints -latestTime` and
 `-func Niedererlines -latestTime` write
@@ -145,13 +145,14 @@ activated.
 
 ## Regression
 
-`regression/regressionTest.sh` runs both conductivity sets at `-dx 5e-4`
-(40 x 6 x 14 cells), `-dt 1e-5` and `-endTime 0.015`, `equal` in parallel and
-`published` in serial, and compares the activation times of probe 0, of
-probes 4 and 8 (not yet activated) and of the line points 5, 8 and 10 against
-`regression/equal.reference` and `regression/published.reference`. On this
-mesh the wavefront has reached line point 14 of 100 at 15 ms; the two sets differ by up to 7e-6 s at line point 10,
-and the references hold to 1e-6 s. The regression takes about two minutes.
+`regression/regressionTest.sh` runs both conductivity sets at `-dx 5e-4` (40 x 6
+x 14 cells), `-dt 1e-5` and `-endTime 0.015`, `equal` in parallel and
+`published` in serial, and compares the activation times of probe 0, of probes 4
+and 8 (not yet activated) and of the line points 5, 8 and 10 against
+`regression/equal.reference` and `regression/published.reference`. On this mesh
+the wavefront has reached line point 14 of 100 at 15 ms; the two sets differ by
+up to 7e-6 s at line point 10, and the references hold to 1e-6 s. The regression
+takes about two minutes.
 
 ```bash
 ./regression/regressionTest.sh

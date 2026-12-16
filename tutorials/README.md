@@ -318,19 +318,19 @@ the run.
 
 Today the solids4foam cases are `electromechanicsProtocols/springSupportedSlab`,
 `manufacturedSolutions/electromechanics/totalLagrangianEM`,
-`idealizedHeart/electroMechHeart/*`, `idealizedHeart/idealizedTorso/leadField` and the two
-`manufacturedSolutions/leadFieldECG` cases, whose conductor solve goes through
-solids4foam's PETSc layer. `manufacturedSolutions/bidomain/sphericalShell`
-and `manufacturedSolutions/bathBidomain/sphericalShell` skip on `v2312`,
-where their error rows differ from the reference in the CI image.
+`idealizedHeart/electroMechHeart/*`, `idealizedHeart/idealizedTorso/leadField`
+and the two `manufacturedSolutions/leadFieldECG` cases, whose conductor solve
+goes through solids4foam's PETSc layer.
+`manufacturedSolutions/bidomain/sphericalShell` and
+`manufacturedSolutions/bathBidomain/sphericalShell` skip on `v2312`, where their
+error rows differ from the reference in the CI image.
 `manufacturedSolutions/eikonal/coupled1D3DSphere` and
 `manufacturedSolutions/monodomain/coupled1D3DShell` need `gmsh`.
-`configurationChecks` is not in `Alltest`: its `Allrun` is its regression,
-and some of its runs must stop with a FOAM FATAL error. Neither is
+`configurationChecks` is not in `Alltest`: its `Allrun` is its regression, and
+some of its runs must stop with a FOAM FATAL error. Neither is
 `electrophysiologyProtocols/ionicHeterogeneity`, whose `Allrun` runs
-`ionicHeterogeneityProbe` rather than `cardiacFoam`; `Alltest-regression`
-runs it. In
-`with-solids4foam` mode no solids4foam skip is expected, so a missing
+`ionicHeterogeneityProbe` rather than `cardiacFoam`; `Alltest-regression` runs
+it. In `with-solids4foam` mode no solids4foam skip is expected, so a missing
 solids4foam build fails these cases instead of skipping them. In CI only the
 `with-solids4foam` job that builds solids4foam from the submodule runs them;
 every other job runs in lightweight mode.
@@ -356,7 +356,8 @@ every reference checks values that move when the result changes; a probe
 that reads `-1` (not yet activated) is checked only alongside probes that
 have activated.
 
-One `Alltest-full` case does not meet the time bound: `idealizedHeart/electroMechHeart/monodomain`.
-Its ionic model is integrated over the 123k-cell heart and its solid solved
-every step, and its stimulus starts at 2 ms, so even the 10 ms the regression
-runs (the tutorial runs 20 ms) take 9 to 15 minutes on a 14-core workstation.
+One `Alltest-full` case does not meet the time bound:
+`idealizedHeart/electroMechHeart/monodomain`. Its ionic model is integrated over
+the 123k-cell heart and its solid solved every step, and its stimulus starts at
+2 ms, so even the 10 ms the regression runs (the tutorial runs 20 ms) take 9 to
+15 minutes on a 14-core workstation.

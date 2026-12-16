@@ -47,7 +47,8 @@ python3 ../summarize.py results
 python3 ../summarize.py results --relative-to distanceWeightedHarmonic_tet
 ```
 
-The omnidriver specs for this study are `sweep_tet_distanceWeightedHarmonic.json` and `sweep_tet_conormalHarmonic.json`.
+The omnidriver specs for this study are
+`sweep_tet_distanceWeightedHarmonic.json` and `sweep_tet_conormalHarmonic.json`.
 
 ## Measured quantities
 

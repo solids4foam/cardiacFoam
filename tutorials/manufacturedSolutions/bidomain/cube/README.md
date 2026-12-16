@@ -107,9 +107,9 @@ Every option writes a file in `local/`, which the dictionaries include;
 
 `postProcessing/<d>D_<n>_cells.dat` holds the field errors (`Vm`, `phiE`,
 `phiE_gauge`, `phiI`, `phiI_gauge`, `u1`, `u2` and the bulk, boundary and
-gradient rows of
-[Bulk, boundary and gradient rows](../../README.md#bulk-boundary-and-gradient-rows));
-on tetrahedra `n = round(cbrt(cells))`.
+gradient rows of [Bulk, boundary and gradient
+rows](../../README.md#bulk-boundary-and-gradient-rows)); on tetrahedra
+`n = round(cbrt(cells))`.
 
 ## Studies
 
@@ -127,8 +127,8 @@ tables.
 
 ## Variants
 
-- [sphericalShell](../sphericalShell/README.md): sealed curved walls crossed by a
-  conductivity that rotates through the wall.
+- [sphericalShell](../sphericalShell/README.md): sealed curved walls crossed by
+  a conductivity that rotates through the wall.
 
 ## Notes on dictionary entries
 

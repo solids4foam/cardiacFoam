@@ -9,17 +9,15 @@ physical tutorial. Each line of [`checks`](checks) runs one configuration on
 a small base case; [`comparisons`](comparisons) then compares the outputs of
 pairs of checks.
 
-- **Exercises:** run-time selection and reading of the electro dictionaries
-  for the monodomain, bidomain and eikonal myocardium models and the single
-  cell, several ionic models in one myocardium (`ionicModels`),
-  electroporation, Purkinje networks, the bath and the ECG and lead-field options; the set of
-  files each configuration writes; the fatal-error messages for unknown
-  selector values, invalid combinations, missing declared files and
-  missing required entries; parallel
-  against serial runs; restarts from the latest time; and the
-  post-processing utilities run on a result; batched ionic models against
-  scalar ones. Only this case checks the rejection messages and the
-  written-file sets.
+- **Exercises:** run-time selection and reading of the electro dictionaries for
+  the monodomain, bidomain and eikonal myocardium models and the single cell,
+  several ionic models in one myocardium (`ionicModels`), electroporation,
+  Purkinje networks, the bath and the ECG and lead-field options; the set of
+  files each configuration writes; the fatal-error messages for unknown selector
+  values, invalid combinations, missing declared files and missing required
+  entries; parallel against serial runs; restarts from the latest time; and the
+  post-processing utilities run on a result; batched ionic models against scalar
+  ones. Only this case checks the rejection messages and the written-file sets.
 - **Use it for:** checking a dictionary change, a new keyword or a new model
   selection before running a real case; after an intended change to what a
   configuration writes, rewriting the manifests with `--update-manifests`.

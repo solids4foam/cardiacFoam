@@ -9,14 +9,15 @@ computes conduction velocity (CV) for conductivity calibration. The committed
 case paces five S1 beats at 1 s and one S2 at 4.5 s from the first 2 mm,
 runs to 5.6 s, and writes `Vm` and `activationTime` at the probes.
 
-- **Exercises:** `myocardiumModel monodomain` with the implicit algorithm, the Stewart
-  ionic model with the Euler ODE integrator, a stimulus list in
+- **Exercises:** `myocardiumModel monodomain` with the implicit algorithm, the
+  Stewart ionic model with the Euler ODE integrator, a stimulus list in
   `externalStimulus`, and `probes` sampling of `activationTime`.
-- **Use it for:** tuning `conductivity` to a target CV in isolation before a
-  2D sheet, 3D slab, ventricle or Purkinje-coupled run; CV convergence in
-  mesh and time step (`cable1DCVConvergence`); S1-S2 CV and APD restitution,
-  and measuring the constants compiled into `restitutionEikonalSolver1D`
-  (`cable1DRestitution`, [Purkinje_S1_S2_Calibration.md](Purkinje_S1_S2_Calibration.md)).
+- **Use it for:** tuning `conductivity` to a target CV in isolation before a 2D
+  sheet, 3D slab, ventricle or Purkinje-coupled run; CV convergence in mesh and
+  time step (`cable1DCVConvergence`); S1-S2 CV and APD restitution, and
+  measuring the constants compiled into `restitutionEikonalSolver1D`
+  (`cable1DRestitution`,
+  [Purkinje_S1_S2_Calibration.md](Purkinje_S1_S2_Calibration.md)).
 
 ## Regression
 
@@ -24,8 +25,8 @@ Tier: `none`.
 
 None. The monodomain solver is checked by
 [`manufacturedSolutions/monodomain/cube`](../../../manufacturedSolutions/monodomain/cube/README.md)
-(standard) against an exact solution, and with a published ionic model on a
-slab by
+(standard) against an exact solution, and with a published ionic model on a slab
+by
 [`benchmarks/NiedererEtAl2011verification/monodomain`](../../../benchmarks/NiedererEtAl2011verification/monodomain/README.md)
 (full). What this case adds is the CV and restitution measurement protocol.
 
@@ -124,10 +125,10 @@ omnidriver --plugin cardiacfoam plan --strict --entry cable1DCVConvergence \
     --cases-root <tutorials root> --scratch-dir <scratch>
 ```
 
-That workflow mutates `blockMeshDict`, `controlDict`, `myocardiumProperties`
-and `ionicProperties` per case (a `dx` axis, in metres, resolves the block-mesh rewrite) and
-writes the CV summary each case's own `setup/extract_cv.py`/manual sweep
-still drives (see "Outputs" below). Its own committed sweep grid is
+That workflow mutates `blockMeshDict`, `controlDict`, `myocardiumProperties` and
+`ionicProperties` per case (a `dx` axis, in metres, resolves the block-mesh
+rewrite) and writes the CV summary each case's own `setup/extract_cv.py`/manual
+sweep still drives (see "Outputs" below). Its own committed sweep grid is
 `setup/studies/cvConvergence/sweep_cv_convergence.json`.
 
 ## omnidriver restitution entry
@@ -147,16 +148,19 @@ coupling-interval or a requested-DI90 form) is the record's own
 `setup/studies/stewartDI90Boundaries/` and `setup/studies/stewartTrueDI90/`,
 each naming that axis by value rather than a Python keyword.
 
-*Note:* Because multiple wavefronts are generated, the normalized post-processing step (`setup/postProcessing_cableRestitution.py`, run as the record's own `postprocess` step, `Allrun.post`) parses the raw voltage traces to isolate the CV of the second (S2) wavefront.
+*Note:* Because multiple wavefronts are generated, the normalized
+post-processing step (`setup/postProcessing_cableRestitution.py`, run as the
+record's own `postprocess` step, `Allrun.post`) parses the raw voltage traces to
+isolate the CV of the second (S2) wavefront.
 
 ### Frozen Stewart true-DI90 reference
 
-`setup/studies/stewartTrueDI90/sweep_stewart_true_di90_dt1e-6.json` is runnable as the frozen
-Stewart/myocyte reference protocol: five S1 stimuli at a 1 s BCL, one S2, a
-0.1 mm cable resolution, `deltaT = 1e-6 s`, and the configured conductivity.
-Its `reference_repolarization90_s = 4.304086260869566` was measured at the
-proximal reference probe for exactly that conditioned setup.  The driver uses
-it to schedule `t(S2) = t(repolarization90_S1) + requestedDI90`.
+`setup/studies/stewartTrueDI90/sweep_stewart_true_di90_dt1e-6.json` is runnable
+as the frozen Stewart/myocyte reference protocol: five S1 stimuli at a 1 s BCL,
+one S2, a 0.1 mm cable resolution, `deltaT = 1e-6 s`, and the configured
+conductivity. Its `reference_repolarization90_s = 4.304086260869566` was
+measured at the proximal reference probe for exactly that conditioned setup. The
+driver uses it to schedule `t(S2) = t(repolarization90_S1) + requestedDI90`.
 
 Do not reuse that timestamp after changing the ionic model, tissue,
 conductivity, stimulus protocol, mesh, time step, solver, or reference probe.
@@ -167,12 +171,14 @@ reference measurement rather than this Stewart value.
 
 ### Restitution postprocessing contract
 
-`setup/postProcessing_cableRestitution.py` reads the applied schedule from
-this case's own
-`constant/myocardiumProperties:externalStimulus.stimulusStartTimeList`, split into S1/S2 by the `--n-s1`/
-`--n-s2` (and, for a DI90 run, `--reference-repolarization90-s`) arguments
-the record's own `s1s2SpatialProtocol` axis passes it. It associates each detected activation with a labelled stimulus,
-and classifies the branch into exactly one `protocol_outcome`:
+`setup/postProcessing_cableRestitution.py` reads the applied schedule from this
+case's own
+`constant/myocardiumProperties:externalStimulus.stimulusStartTimeList`, split
+into S1/S2 by the `--n-s1`/ `--n-s2` (and, for a DI90 run,
+`--reference-repolarization90-s`) arguments the record's own
+`s1s2SpatialProtocol` axis passes it. It associates each detected activation
+with a labelled stimulus, and classifies the branch into exactly one
+`protocol_outcome`:
 
 | Outcome | Meaning |
 | --- | --- |
@@ -252,10 +258,10 @@ In brief, measured on this cable with Stewart/myocyte at 2.3 S/m:
 - APD90 varies only 7.7% across the whole capturable range, which is why the
   solver carries a constant `apdNominal` and no APD restitution curve.
 
-The sweep specifications under this case's own `setup/studies/` (`sweep_stewart_*.json`) drive
-the protocol through `cable1DRestitution`'s own `s1s2SpatialProtocol` axis.
-`requestedDI90` is an input and `measuredDI90` is a result; the calibration
-table is indexed on the measured value.
+The sweep specifications under this case's own `setup/studies/`
+(`sweep_stewart_*.json`) drive the protocol through `cable1DRestitution`'s own
+`s1s2SpatialProtocol` axis. `requestedDI90` is an input and `measuredDI90` is a
+result; the calibration table is indexed on the measured value.
 
 ## Typical use
 
@@ -263,7 +269,8 @@ For a new ionic model or tissue phenotype:
 
 1. calibrate AP shape and APD in a single-cell case first
 2. use this 1D cable to tune conductivity to the target CV
-3. if using dynamic restitution in eikonal solves, run an S1-S2 protocol to extract functional restitution values
+3. if using dynamic restitution in eikonal solves, run an S1-S2 protocol to
+   extract functional restitution values
 4. move the calibrated setup into larger tissue or organ cases
 
 ## Notes on dictionary entries

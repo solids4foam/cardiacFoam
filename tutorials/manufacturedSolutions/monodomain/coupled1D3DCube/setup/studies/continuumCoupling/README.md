@@ -22,14 +22,14 @@ own map, so the discrete map's error reaches the solution. Five questions:
    of the coupled solution, with the junction active and suppressed?
 
 Items 2 to 5 are repeated on tetrahedra with the sealed shell of
-[monodomain/coupled1D3DShell](../../../../coupled1D3DShell/README.md): supports cut
-by the curved endocardium, full-ball supports inside the wall, and overlapping
-supports (see Ladders).
+[monodomain/coupled1D3DShell](../../../../coupled1D3DShell/README.md): supports
+cut by the curved endocardium, full-ball supports inside the wall, and
+overlapping supports (see Ladders).
 
 ## Ladders
 
-Box (`monodomain/coupled1D3DCube`), bidirectional explicit transfer, `R_pvj = 1`, the
-case's `dt ~ h^2`, `endTime 0.1`, graph `nodes<N+1>`:
+Box (`monodomain/coupled1D3DCube`), bidirectional explicit transfer,
+`R_pvj = 1`, the case's `dt ~ h^2`, `endTime 0.1`, graph `nodes<N+1>`:
 
 - regime (a), fixed `R = 0.11`: two interleaved halving ladders
   `N = 16, 32, 64` and `24, 48, 96` (`R/h` 1.8 to 10.6), kernels uniform,
@@ -51,8 +51,8 @@ case's `dt ~ h^2`, `endTime 0.1`, graph `nodes<N+1>`:
   `N = 14, 20`, uniform, linear, cosine; linear also on seeds 2 and 3 at
   `N = 20`
 
-Shell (`monodomain/coupled1D3DShell`), bidirectional, `R = 0.2`, `R_pvj = 1`: gmsh
-element size `1/N`, `N = 10, 14, 20, 28`, kernels linear, cosine, uniform,
+Shell (`monodomain/coupled1D3DShell`), bidirectional, `R = 0.2`, `R_pvj = 1`:
+gmsh element size `1/N`, `N = 10, 14, 20, 28`, kernels linear, cosine, uniform,
 gaussian, and linear with `R_pvj = 1e6` on seed 1; linear, cosine and the
 suppressed control also on seeds 2 and 3; `N = 14` once more on 4 ranks.
 
@@ -183,7 +183,8 @@ finite or exceeds 1e3 is reported as diverged.
 
 ## Measured behaviour
 
-Results of the runs of this study (27 October 2026; terminals inside the wall, overlapping supports and unidirectional box: 2 November 2026). Orders are
+Results of the runs of this study (27 October 2026; terminals inside the wall,
+overlapping supports and unidirectional box: 2 November 2026). Orders are
 least-squares fits over the four finest levels; values in brackets are the
 errors at the finest level; terminal 0.
 
@@ -276,14 +277,13 @@ At `N = 40` (support L2 / junction current error):
 
 `R = h` diverged for every kernel. The continuum estimate of the explicit
 tissue-side limit, `dt q/(R^3 R_pvj chi Cm) < 2` with `q` = 0.48, 0.76, 1.29,
-1.12 for the uniform, linear, gaussian and cosine kernels on a half-ball, is
-not predictive at `R/h = 1.5`: `scan64_linear_c1.5` (2.16) and
-`scan_gaussian_c1.5` (2.28) exceed it and stayed bounded, while
-`scan64_cosine_c1.5` diverged. With about six cells in the support the
-discrete `sum w^2 |K|/W^2` is not the continuum `q`. At `R = h` and `N = 24`, where
-the terminal lies on cell faces, the errors are three orders smaller than at
-`N = 16`: one cell per support makes the result depend on where the terminal
-sits in its cell.
+1.12 for the uniform, linear, gaussian and cosine kernels on a half-ball, is not
+predictive at `R/h = 1.5`: `scan64_linear_c1.5` (2.16) and `scan_gaussian_c1.5`
+(2.28) exceed it and stayed bounded, while `scan64_cosine_c1.5` diverged. With
+about six cells in the support the discrete `sum w^2 |K|/W^2` is not the
+continuum `q`. At `R = h` and `N = 24`, where the terminal lies on cell faces,
+the errors are three orders smaller than at `N = 16`: one cell per support makes
+the result depend on where the terminal sits in its cell.
 
 ### R/h guideline
 
@@ -302,12 +302,12 @@ Junction current error relative to the current, `|I_h - I_c|/|I_c|`, at
 (a) the order-one local error drove the FDA ionic state out of its domain
 one step before the end; the junction was not unstable.
 
-The relative current error, and likewise the graph terminal voltage error,
-is set by `R/h`: the two meshes differ by 8 to 17%, the coarser one higher. The support-local error
-at fixed `R/h` roughly doubles from `N = 40` to `N = 64` (the shrinking
-support sharpens the source), and the far field scales with `h^2` alone
-(1.2e-4 to 4.7e-5). For the linear kernel the current error falls roughly as
-`(h/R)^1.8`: about 4.5% at `R = 2h`, 2% at `3h`, 1.3-1.5% at `4h`, 0.65% at
+The relative current error, and likewise the graph terminal voltage error, is
+set by `R/h`: the two meshes differ by 8 to 17%, the coarser one higher. The
+support-local error at fixed `R/h` roughly doubles from `N = 40` to `N = 64`
+(the shrinking support sharpens the source), and the far field scales with `h^2`
+alone (1.2e-4 to 4.7e-5). For the linear kernel the current error falls roughly
+as `(h/R)^1.8`: about 4.5% at `R = 2h`, 2% at `3h`, 1.3-1.5% at `4h`, 0.65% at
 `6h`, 0.4% at `8h`.
 
 ### R/h guideline on tetrahedra
@@ -350,19 +350,19 @@ cosine, suppressed) or of seed 1 (uniform, gaussian); values at `N = 28`
 | linear, junction suppressed | 1.76 +- 0.04 (2.2e-4) | - | 1.64 +- 0.08 | 1.50 +- 0.03 |
 
 With the support cut by the curved wall the linear kernel has the smallest
-errors and the highest orders; the cosine kernel loses its box order. The
-graph terminal voltage and the far field converge at the same orders with or
-without the junction. These shell orders are for `T = 0.1`; the tissue
-operator's order on these meshes depends on the window. With the junction
-suppressed, seed 1 and the per-level `dt` of the
-[sphericalShell tetConvergence](../../../../sphericalShell/setup/studies/tetConvergence/README.md)
-study, this case reproduces that study's whole-domain `Vm` L2 errors to
-1.4e-7 relative: pairwise orders 1.66, 1.64, 1.87 at `T = 0.2` and 2.38,
-1.98, 1.95 at `T = 2`, against 1.39, 1.49, 1.75 at `T = 0.1`. The
-mesh-integrated normalisation exceeds the exact one by 2.1e-2 (`N = 10`) to
-2.8e-3 (`N = 28`), about second order: the flat facets place part of the
-mesh inside the true cavity sphere. On 4 ranks the `N = 14` run reproduces
-the serial one to about 1e-10.
+errors and the highest orders; the cosine kernel loses its box order. The graph
+terminal voltage and the far field converge at the same orders with or without
+the junction. These shell orders are for `T = 0.1`; the tissue operator's order
+on these meshes depends on the window. With the junction suppressed, seed 1 and
+the per-level `dt` of the [sphericalShell
+tetConvergence](../../../../sphericalShell/setup/studies/tetConvergence/README.md)
+study, this case reproduces that study's whole-domain `Vm` L2 errors to 1.4e-7
+relative: pairwise orders 1.66, 1.64, 1.87 at `T = 0.2` and 2.38, 1.98, 1.95 at
+`T = 2`, against 1.39, 1.49, 1.75 at `T = 0.1`. The mesh-integrated
+normalisation exceeds the exact one by 2.1e-2 (`N = 10`) to 2.8e-3 (`N = 28`),
+about second order: the flat facets place part of the mesh inside the true
+cavity sphere. On 4 ranks the `N = 14` run reproduces the serial one to about
+1e-10.
 
 The continuum normalisation is taken over the true tissue part of the ball,
 but the cell integrals cover the faceted mesh, so the reference deposit
@@ -428,9 +428,9 @@ unidirectional), support cells 62-1379, fit over `N = 10-28`:
 
 ### Unidirectional transfer on the box
 
-Linear kernel, regime (a), `N = 16-96`, terminal 0, fit over `N >= 32`:
-junction current 1.93 +- 0.12 (3.4e-3 at `N = 96`), support L2 2.10 +- 0.13
-(9.6e-3), far field 2.00 (2.1e-5). The bidirectional ladder gives 1.93
-(3.3e-3), 2.09 (9.8e-3) and 2.00 (2.1e-5): the tissue-side junction errors
-differ by 4 to 5% between the two directions and converge at the same orders. The graph terminal error is the
+Linear kernel, regime (a), `N = 16-96`, terminal 0, fit over `N >= 32`: junction
+current 1.93 +- 0.12 (3.4e-3 at `N = 96`), support L2 2.10 +- 0.13 (9.6e-3), far
+field 2.00 (2.1e-5). The bidirectional ladder gives 1.93 (3.3e-3), 2.09 (9.8e-3)
+and 2.00 (2.1e-5): the tissue-side junction errors differ by 4 to 5% between the
+two directions and converge at the same orders. The graph terminal error is the
 standalone graph error (4.7e-7 at `N = 96`).
