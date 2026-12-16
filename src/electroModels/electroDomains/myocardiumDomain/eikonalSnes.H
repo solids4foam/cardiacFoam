@@ -321,8 +321,11 @@ public:
         }
         const bool mf = (jacobianType_ == "mf");
 
-        // Defaults, then the case file on top
-        PetscOptionsClear(nullptr);
+        // Keep the defaults and case overrides local to this solve, including
+        // options read lazily by the linear solver and preconditioner.
+        PetscOptions options;
+        check(PetscOptionsCreate(&options), "PetscOptionsCreate");
+        check(PetscOptionsPush(options), "PetscOptionsPush");
         if (mf) PetscOptionsSetValue(nullptr, "-snes_mf_operator", nullptr);
         PetscOptionsSetValue(nullptr, "-snes_type", "newtonls");
         PetscOptionsSetValue(nullptr, "-snes_linesearch_type", "bt");
@@ -331,18 +334,6 @@ public:
         PetscOptionsSetValue(nullptr, "-ksp_type", "gmres");
         PetscOptionsSetValue(nullptr, "-ksp_gmres_restart", "200");
         PetscOptionsSetValue(nullptr, "-ksp_rtol", "1e-6");
-        PetscOptionsSetValue(nullptr, "-snes_rtol", "1e-12");
-        {
-            // The round-off floor of |R|_2 grows like sqrt(nCells)
-            const std::string atol
-            (
-                std::to_string(1e-11*Foam::sqrt(scalar(gi_.totalSize())))
-            );
-            PetscOptionsSetValue(nullptr, "-snes_atol", atol.c_str());
-        }
-        PetscOptionsSetValue(nullptr, "-snes_stol", "0");
-        PetscOptionsSetValue(nullptr, "-snes_max_it", "100");
-        PetscOptionsSetValue(nullptr, "-snes_max_funcs", "100000000");
         {
             PetscBool hypre = PETSC_FALSE;
             PetscHasExternalPackage("hypre", &hypre);
@@ -503,7 +494,17 @@ public:
         {
             SNESSetJacobian(snes, P, P, SNESComputeJacobianDefaultColor, fdc);
         }
-        SNESSetFromOptions(snes);
+        // The round-off floor of |R|_2 grows like sqrt(nCells). Pass the
+        // tolerance numerically so small values retain their precision.
+        check
+        (
+            SNESSetTolerances
+            (
+                snes, 1e-11*Foam::sqrt(scalar(N)), 1e-12, 0, 100, 100000000
+            ),
+            "SNESSetTolerances"
+        );
+        check(SNESSetFromOptions(snes), "SNESSetFromOptions");
 
         nResidual_ = 0;
         check(SNESSolve(snes, nullptr, x), "SNESSolve");
@@ -534,6 +535,8 @@ public:
         MatDestroy(&P);
         VecDestroy(&x);
         VecDestroy(&r);
+        check(PetscOptionsPop(), "PetscOptionsPop");
+        check(PetscOptionsDestroy(&options), "PetscOptionsDestroy");
         return int(reason);
     }
 };

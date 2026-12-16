@@ -743,10 +743,19 @@ void eikonalMyocardiumDomain::advance
     }
     const volScalarField& Smms = tSmms();
 
+    // Nonlinear solver: picard (default; PIMPLE outer iterations with u
+    // lagged) or newton (PETSc SNES on the residual of the same discrete
+    // equation, after eikonalNewtonPicardIterations Picard sweeps, default 1)
+    const word nonlinearSolver
+    (
+        myocardiumDict_.lookupOrDefault<word>("eikonalNonlinearSolver", "picard")
+    );
     const bool firstArrivalSeeds =
         !(verificationModelPtr_.valid() && verificationModelPtr_->enabled())
      || verificationModelPtr_->releasesSeeds();
 
+    // Newton keeps the same constraints even during its Picard sweeps.
+    const bool releaseSeeds = nonlinearSolver == "picard" && firstArrivalSeeds;
     boolList heldSeeds(constrainedCells.size(), true);
     labelList heldCells(constrainedCells);
     scalarField heldTimes(constrainedValues);
@@ -755,7 +764,7 @@ void eikonalMyocardiumDomain::advance
     auto updateSeeds = [&](const fvScalarMatrix& activationEqn)
     {
         // The first solve has every seed held: it replaces the prepopulated field
-        if (firstArrivalSeeds && outerIteration > 0)
+        if (releaseSeeds && outerIteration > 0)
         {
             updateHeldSeeds
             (
@@ -773,7 +782,7 @@ void eikonalMyocardiumDomain::advance
 
     if
     (
-        firstArrivalSeeds
+        releaseSeeds
      && gMax(constrainedValues) > gMin(constrainedValues)
      && (!pimplePtr || pimplePtr->nCorrPIMPLE() < 2)
     )
@@ -852,13 +861,6 @@ void eikonalMyocardiumDomain::advance
         }
     };
 
-    // Nonlinear solver: picard (default; PIMPLE outer iterations with u
-    // lagged) or newton (PETSc SNES on the residual of the same discrete
-    // equation, after eikonalNewtonPicardIterations Picard sweeps, default 1)
-    const word nonlinearSolver
-    (
-        myocardiumDict_.lookupOrDefault<word>("eikonalNonlinearSolver", "picard")
-    );
     if (nonlinearSolver == "newton")
     {
 #ifdef USE_PETSC
