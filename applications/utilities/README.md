@@ -6,6 +6,7 @@ Tools for preparing a case before `cardiacFoam` runs, and for inspecting it afte
 flowchart TB
     subgraph POST["After a run"]
         RE["recomputePseudoECG"]
+        WW["eikonalToionicWave"]
         BI["bathBidomainInterfaceMetrics"]
     end
     subgraph PURK["Purkinje"]
@@ -59,10 +60,11 @@ flowchart TB
 | see which variables a cell model exposes | `listCellModelsVariables` | [README](listCellModelsVariables/README.md) |
 | check heterogeneity weights before a tissue run | `ionicHeterogeneityProbe` | [README](ionicHeterogeneityProbe/README.md) |
 | start a tissue run from converged single-cell ionic states | `setIonicRestartState` | [README](setIonicRestartState/README.md) |
-| move the `<Model>State` restart files between serial and processor directories | `redistributeRestartState` | [README](redistributeRestartState/README.md) |
+| move the `<Model>State` restart files between serial and processor directories, for the whole mesh or a myocardium `cellZone` | `redistributeRestartState` | [README](redistributeRestartState/README.md) |
 | sweep a cell model's currents | `sweepCurrents` | [README](sweepCurrents/README.md) |
 | advance a Purkinje graph on its own | `runPurkinjeGraph` | [README](runPurkinjeGraph/README.md) |
 | recompute a pseudo-ECG from saved fields | `recomputePseudoECG` | [README](recomputePseudoECG/README.md) |
+| watch the voltage wave of a steady eikonal run | `eikonalToionicWave` | [README](eikonalToionicWave/README.md) |
 | build the lead fields of a `torsoECG` domain with `torsoCoupling leadField` | `buildLeadFields` | [README](buildLeadFields/README.md) |
 | measure bath–bidomain interface fluxes | `bathBidomainInterfaceMetrics` | [README](bathBidomainInterfaceMetrics/README.md) |
 | test the sealed-wall cell gradient on a shell mesh | `wallGradientProbe` | [README](wallGradientProbe/README.md) |

@@ -1,3 +1,4 @@
+0.0025/BuenoOrovioState
 0.0025/BuenoOrovioState.purkinjeNetwork
 0.0025/Vm
 0.0025/Vm.purkinjeNetwork
@@ -14,6 +15,7 @@
 0.0025/sigmaTotal
 0.0025/uniform/functionObjects/functionObjectProperties
 0.0025/uniform/time
+0.005/BuenoOrovioState
 0.005/BuenoOrovioState.purkinjeNetwork
 0.005/Vm
 0.005/Vm.purkinjeNetwork

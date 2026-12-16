@@ -1,0 +1,20 @@
+# Reference grammar: tutorials/regression/lib.sh.
+# probe <file> <time> <column> <expected> <tolerance>
+#
+# ./Allrun parallel   (10 A, 1.4 to 1.43 s, 4 ranks)
+#
+# Values of the run that made the re-entry state (lightweight build,
+# OpenFOAM v2412).
+#
+# Mean potential of padAnterior (V), postProcessing/padAnteriorPhiE: at the
+# end of the positive phase and of the negative phase, where the current is
+# -1/2 of it.
+probe  postProcessing/padAnteriorPhiE/1.4/surfaceFieldValue.dat  1.415  2   1119.236044710   5e-2
+probe  postProcessing/padAnteriorPhiE/1.4/surfaceFieldValue.dat  1.42   2   -559.619817339   5e-2
+#
+# Highest and lowest Vm of the myocardium (V), postProcessing/VmMax and VmMin:
+# polarised by the shock during the positive phase, then back within the
+# action-potential range 10 ms after the pulse.
+probe  postProcessing/VmMax/1.4/volFieldValue.dat                1.415  2   0.432101829291    1e-4
+probe  postProcessing/VmMin/1.4/volFieldValue.dat                1.412  2   -0.201163445295   1e-4
+probe  postProcessing/VmMax/1.4/volFieldValue.dat                1.43   2   0.040270746070    1e-4
