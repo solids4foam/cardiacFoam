@@ -25,9 +25,11 @@ The series goes to `<case>/wave`, a case of its own whose mesh is a link to the 
 
 ParaView's OpenFOAM reader leaves out the `0` directory. To see the frame at `t = 0`, untick "Skip Zero Time" and tick "List timesteps according to controlDict" in the reader's properties, or start at a `-tStart` above 0.
 
-`Vm` is in V, `Cai` in mM and `Ta` in Pa. Cells that no chosen template covers, which is every cell of the other blocks with `-ionicModel`, are NaN.
+`Vm` is in V, `Cai` in mM and `Ta` in Pa. Cells that no chosen template covers, which is every cell of the other blocks with `-ionicModel`, are NaN. So are `Cai`, and a `Ta` driven by `Cai`, on the cells of an ionic model without `Cai`, such as `BuenoOrovio`.
 
-A time directory holds one field per file, so the series is as large as `nCells x fields x times x 8 bytes`: on 2.1 million cells, 1 ms frames over 0.8 s are about 27 GB. The utility prints the size first and stops when the files would take more than 90 % of the free space. Existing time directories in the output folder stop the run unless `-overwrite` is given.
+The utility names each template after its block and region, such as `left.mCells`, or after its block or region alone, and prints the templates in use. A template with no cells, such as a region whose range of the heterogeneity field no cell falls in, is listed and left out.
+
+A time directory holds one field per file, so the series is as large as `nCells x fields x times x 8 bytes` (12 in ascii), plus at least one 4 kB file-system block per file: on 2.1 million cells, 1 ms frames over 0.8 s are about 27 GB. The utility prints this estimate first and stops when the files would take more than 90 % of the free space. Existing time directories in the output folder stop the run unless `-overwrite` is given.
 
 ## Active tension
 
@@ -48,10 +50,10 @@ The utility compares `-dt` with each template: its sample step, and the time its
 | `-dt <s>` | required | Output interval |
 | `-tStart <s>` | `0` | First time |
 | `-tEnd <s>` | `sampling.end` of the ECG domain, else the latest activation plus the template `duration` | Last time |
-| `-time <t>` | latest | Time directory holding `activationTime` |
+| `-time <t>` | latest | Time directory holding `activationTime`; with a range, its last time |
 | `-ecgDomain <name>` | first with `personalizedTemplates` | ECG domain whose templates are used |
 | `-ionicModel <name>` | all blocks | One block of the templates' `ionicModels` |
-| `-fields '(Vm Cai)'` | `(Vm Cai)`, with `-activeTension` `(Vm Cai Ta)` | Fields to write, from `Vm`, `Cai` and `Ta` |
+| `-fields '(Vm Cai)'` | `Vm`, `Cai` when a template has it, `Ta` with `-activeTension` | Fields to write, from `Vm`, `Cai` and `Ta` |
 | `-activeTension <model>` | off | Also write `Ta` from this `activeTensionModel` |
 | `-TaScale <factor>` | `1e3` | Model units (kPa) to Pa |
 | `-TaDt <s>` | `1e-5` | Largest step of the active tension model |
@@ -63,5 +65,5 @@ The utility compares `-dt` with each template: its sample step, and the time its
 
 - Serial only, on a reconstructed case.
 - The case declares `ecg yes` in `constant/electroProperties`, and the ECG domain in `constant/ecgProperties` needs `personalizedTemplates`; the compiled endocardial, mid-myocardial and epicardial templates of `eikonalECG` are not used.
-- The templates hold `Vm` and `Cai`; `Ta` comes from the active tension model run on them.
+- The templates hold `Vm`, and `Cai` when their ionic model has it; `Ta` comes from the active tension model run on them.
 - A cell with a negative `activationTime` stays at the first sample of its template.

@@ -48,12 +48,13 @@ Usage
                          domain, else the latest activation plus the template
                          duration)
       -time <t>          Time directory holding activationTime
-                         (default: the latest)
+                         (default: the latest; with a range, its last)
       -ecgDomain <name>  ECG domain whose personalizedTemplates are used
                          (default: the first with personalizedTemplates)
       -ionicModel <name> Only this block of the templates' ionicModels;
                          cells of the other blocks are NaN
-      -fields '(Vm Cai)' Fields to write (default: Vm and Cai)
+      -fields '(Vm Cai)' Fields to write (default: Vm, Cai when a template
+                         has it, Ta with -activeTension)
       -output <dir>      Case folder, relative to the case (default wave)
       -ascii             Write ascii instead of binary
       -overwrite         Remove the time directories the output folder holds
@@ -73,12 +74,14 @@ Author
 #include "dimVoltage.H"
 #include "electroDictionaries.H"
 #include "ionicTemplates.H"
+#include "ionicHeterogeneity.H"
 #include "compositeIonicModel.H"
 #include "activeTensionModel.H"
 #include "electromechanicalSignalProvider.H"
 
 #include <sys/statvfs.h>
 #include <limits>
+#include <cmath>
 
 using namespace Foam;
 
@@ -95,6 +98,38 @@ struct waveTemplate
     const ionicTemplates::DynamicTemplate* tpl;
     const scalarField* weight;
 };
+
+
+//- Region names of an ionicHeterogeneity, in the order of its templates
+wordList regionNames(const dictionary& hetDict)
+{
+    wordList names;
+    const word mode(hetDict.get<word>("mode"));
+    const dictionary& regionsDict = hetDict.subDict("regions");
+
+    if (mode == "namedRegions")
+    {
+        const auto regions =
+            ionicHeterogeneity::parseNamedFieldRegions(regionsDict);
+
+        for (const auto& r : regions)
+        {
+            names.push_back(r.name);
+        }
+    }
+    else
+    {
+        const auto regions =
+            ionicHeterogeneity::parseNamedCellZoneRegions(regionsDict);
+
+        for (const auto& r : regions)
+        {
+            names.push_back(r.name);
+        }
+    }
+
+    return names;
+}
 
 
 void writeDictHeader(Ostream& os, const word& object)
@@ -298,6 +333,10 @@ scalar waveValue
             continue;
         }
         const scalarField& values = *series[j];
+        if (values.empty())
+        {
+            return noValue;
+        }
         value +=
             w
            *ionicTemplates::evaluateTemplate
@@ -331,9 +370,18 @@ public:
 
     virtual bool hasSignal(const CouplingSignal sig) const override
     {
-        return
-            sig == CouplingSignal::VM
-         || !templates_[0].tpl->valuesCai.empty();
+        if (sig == CouplingSignal::VM)
+        {
+            return true;
+        }
+        for (const waveTemplate& wt : templates_)
+        {
+            if (wt.tpl->valuesCai.empty())
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     virtual scalar signal
@@ -354,10 +402,10 @@ public:
 };
 
 
-//- Isometric active tension (Pa) on each template's time axis
+//- Isometric active tension (Pa) of each template; empty without needed Cai
 List<scalarField> activeTensionTables
 (
-    const List<waveTemplate>& templates,
+    const List<waveTemplate>& all,
     const word& modelName,
     const scalar TaScale,
     const scalar TaDt
@@ -371,6 +419,28 @@ List<scalarField> activeTensionTables
     dictionary modelDict;
     modelDict.add("activeTensionModel", modelName);
     modelDict.add("ODESolver", odeDict);
+
+    const bool needCai =
+        activeTensionModel::New(modelDict, 1)->requirements().needCai;
+
+    // The templates that can drive the model
+    List<waveTemplate> templates;
+    labelList driverOf(all.size(), -1);
+    forAll(all, j)
+    {
+        if (!needCai || !all[j].tpl->valuesCai.empty())
+        {
+            driverOf[j] = templates.size();
+            templates.push_back(all[j]);
+        }
+    }
+
+    if (templates.empty())
+    {
+        FatalErrorInFunction
+            << modelName << " is driven by Cai and no template has Cai."
+            << exit(FatalError);
+    }
 
     const label nTpl = templates.size();
     autoPtr<activeTensionModel> model
@@ -400,7 +470,7 @@ List<scalarField> activeTensionTables
     const scalar dtSub = h/nSub;
 
     s = times[0];
-    if (model->requirements().needCai)
+    if (needCai)
     {
         scalarField restingCai(nTpl);
         for (label i = 0; i < nTpl; ++i)
@@ -437,7 +507,16 @@ List<scalarField> activeTensionTables
         }
     }
 
-    return tables;
+    List<scalarField> allTables(all.size());
+    forAll(all, j)
+    {
+        if (driverOf[j] >= 0)
+        {
+            allTables[j] = tables[driverOf[j]];
+        }
+    }
+
+    return allTables;
 }
 
 
@@ -453,7 +532,7 @@ int main(int argc, char *argv[])
     );
 
     argList::noParallel();
-    timeSelector::addOptions_singleTime();
+    timeSelector::addOptions();
 
     argList::addOption("dt", "seconds", "Output interval");
     argList::addOption("tStart", "seconds", "First time (default 0)");
@@ -474,8 +553,8 @@ int main(int argc, char *argv[])
     (
         "fields",
         "wordList",
-        "Fields to write, from Vm, Cai and Ta (default '(Vm Cai)', "
-        "with -activeTension '(Vm Cai Ta)')"
+        "Fields to write, from Vm, Cai and Ta (default Vm, Cai when a "
+        "template has it, and Ta with -activeTension)"
     );
     argList::addOption
     (
@@ -512,11 +591,9 @@ int main(int argc, char *argv[])
     #include "setRootCase.H"
     #include "createTime.H"
 
-    if (!timeSelector::setTimeIfPresent(runTime, args))
-    {
-        const instantList times(runTime.times());
-        runTime.setTime(times.last(), times.size() - 1);
-    }
+    // The last selected time, the latest without a time option
+    const instantList timeDirs(timeSelector::select0(runTime, args));
+    runTime.setTime(timeDirs.last(), timeDirs.size() - 1);
 
     fvMesh mesh
     (
@@ -643,13 +720,46 @@ int main(int argc, char *argv[])
         allWeights
     );
 
+    // Name and block of each template, in the order of generateWithWeights
     wordList blockNames;
-    labelList blockOf;
+    wordList tplNames;
+    wordList tplBlocks;
     if (templatesDict.found("ionicModels"))
     {
         const dictionary& blocksDict = templatesDict.subDict("ionicModels");
         blockNames = compositeIonicModel::blockNames(blocksDict);
-        blockOf = compositeIonicModel::cellBlocks(mesh, blocksDict, blockNames);
+
+        for (const word& block : blockNames)
+        {
+            const dictionary* hetPtr =
+                blocksDict.subDict(block).findDict("ionicHeterogeneity");
+
+            const wordList regions
+            (
+                hetPtr ? regionNames(*hetPtr) : wordList(1, word::null)
+            );
+
+            for (const word& region : regions)
+            {
+                tplNames.push_back
+                (
+                    region.empty() ? block : word(block + '.' + region)
+                );
+                tplBlocks.push_back(block);
+            }
+        }
+    }
+    else
+    {
+        tplNames = regionNames(dictionaries.heterogeneity());
+        tplBlocks.setSize(tplNames.size(), word::null);
+    }
+
+    if (tplNames.size() != allTemplates.size())
+    {
+        FatalErrorInFunction
+            << allTemplates.size() << " templates for the " << tplNames.size()
+            << " regions " << tplNames << exit(FatalError);
     }
 
     word chosenBlock;
@@ -664,40 +774,27 @@ int main(int argc, char *argv[])
     }
 
     List<waveTemplate> templates;
+    wordList noCells;
+    forAll(allTemplates, j)
     {
-        HashTable<label> perBlock;
-        forAll(allTemplates, j)
+        if (oneBlock && tplBlocks[j] != chosenBlock)
         {
-            // Weights are zero outside the block a template belongs to
-            word block("template");
-            forAll(allWeights[j], celli)
-            {
-                if (allWeights[j][celli] > 0)
-                {
-                    if (blockOf.size())
-                    {
-                        block = blockNames[blockOf[celli]];
-                    }
-                    break;
-                }
-            }
-
-            if (oneBlock && block != chosenBlock)
-            {
-                continue;
-            }
-
-            const label index = perBlock(block, 0)++;
-            templates.push_back
-            (
-                waveTemplate
-                {
-                    index ? block + "_" + Foam::name(index) : block,
-                    &allTemplates[j],
-                    &allWeights[j]
-                }
-            );
+            continue;
         }
+
+        if (max(allWeights[j]) <= 0)
+        {
+            noCells.push_back(tplNames[j]);
+            continue;
+        }
+
+        templates.push_back
+        (
+            waveTemplate
+            {
+                tplNames[j], &allTemplates[j], &allWeights[j]
+            }
+        );
     }
 
     if (templates.empty())
@@ -712,6 +809,16 @@ int main(int argc, char *argv[])
         Info<< ' ' << wt.name;
     }
     Info<< endl;
+
+    if (noCells.size())
+    {
+        Info<< "Templates without cells, not used:";
+        for (const word& name : noCells)
+        {
+            Info<< ' ' << name;
+        }
+        Info<< endl;
+    }
 
     checkTimeStep(templates, dt);
 
@@ -738,21 +845,42 @@ int main(int argc, char *argv[])
     const scalar TaScale = args.getOrDefault<scalar>("TaScale", 1e3);
     const scalar TaDt = args.getOrDefault<scalar>("TaDt", 1e-5);
 
-    wordList fieldNames({"Vm", "Cai"});
+    wordList withoutCai;
+    for (const waveTemplate& wt : templates)
+    {
+        if (wt.tpl->valuesCai.empty())
+        {
+            withoutCai.push_back(wt.name);
+        }
+    }
+
+    wordList fieldNames({"Vm"});
+    if (withoutCai.size() < templates.size())
+    {
+        fieldNames.push_back("Cai");
+    }
     if (withTa)
     {
         fieldNames.push_back("Ta");
     }
     args.readIfPresent("fields", fieldNames);
 
-    const bool hasCai = !templates[0].tpl->valuesCai.empty();
     for (const word& name : fieldNames)
     {
-        if (name == "Cai" && !hasCai)
+        if (name == "Cai" && withoutCai.size() == templates.size())
         {
             FatalErrorInFunction
                 << "The templates have no Cai. Write Vm only."
                 << exit(FatalError);
+        }
+        if (name == "Cai" && withoutCai.size())
+        {
+            Info<< "Cai is NaN on the cells of the templates without Cai:";
+            for (const word& wt : withoutCai)
+            {
+                Info<< ' ' << wt;
+            }
+            Info<< endl;
         }
         if (name != "Vm" && name != "Cai" && name != "Ta")
         {
@@ -767,10 +895,11 @@ int main(int argc, char *argv[])
         }
     }
 
+    // Values, and at least one 4 kB file-system block per file
     const scalar bytesPerValue = binary ? 8.0 : 12.0;
+    const scalar nFiles = scalar(nSteps)*scalar(fieldNames.size());
     const scalar estimate =
-        scalar(nSteps)*scalar(fieldNames.size())*scalar(mesh.nCells())
-       *bytesPerValue;
+        nFiles*(scalar(mesh.nCells())*bytesPerValue + 4096);
     const scalar available = freeBytes(runTime.path());
 
     Info<< nl << "Estimated size " << estimate/1e9 << " GB, "
@@ -847,6 +976,13 @@ int main(int argc, char *argv[])
 
         forAll(templates, j)
         {
+            if (taTables[j].empty())
+            {
+                Info<< "  " << templates[j].name << ": no Cai, Ta is NaN"
+                    << endl;
+                continue;
+            }
+
             const scalarField& times = templates[j].tpl->times;
             const label peak = findMax(taTables[j]);
             Info<< "  " << templates[j].name << ": Ta peak "
@@ -932,8 +1068,12 @@ int main(int argc, char *argv[])
                         (
                             templates, series[fieldi], celli, tau[celli], t
                         );
-                    lo = min(lo, values[celli]);
-                    hi = max(hi, values[celli]);
+                    // A comparison with NaN raises the trapped FE_INVALID
+                    if (!std::isnan(values[celli]))
+                    {
+                        lo = min(lo, values[celli]);
+                        hi = max(hi, values[celli]);
+                    }
                 }
                 else
                 {
