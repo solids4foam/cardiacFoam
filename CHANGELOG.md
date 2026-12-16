@@ -12,6 +12,14 @@ breaks existing cases with **Breaking**.
 
 ### Added
 
+- `sealedWallLeastSquares hybrid [maxCondition]`: tet cells, and cells whose
+  face-neighbour fit has a condition number above `maxCondition` (default
+  100), use the point-neighbour fit, with the sealed condition `m.g = 0`
+  (`m` the unit conormal `M n/|M n|`) of each sealed wall face as a row of
+  the fit. On the eikonal spherical shell it removes the Newton stalls on
+  tets and lowers the error; on meshes without tets the result is unchanged.
+  Owners of a field publish the conormals with
+  `sealedWallPolicy::publishConormals`; the eikonal myocardium does (#PRNUM).
 - Newton solver for the advection-diffusion eikonal: `eikonalNonlinearSolver
   newton` in `myocardiumProperties` solves the same discrete equation by PETSc
   SNES (Jacobian-free Newton-Krylov, or a coloured finite-difference Jacobian
@@ -42,6 +50,14 @@ breaks existing cases with **Breaking**.
 
 ### Changed
 
+- The eikonal tutorials `sphericalShell`, `coupled1D3DSphere`, the Niederer
+  benchmark, `electroHeart/eikonal` and `electroMechHeart/eikonal` use
+  `sealedWallLeastSquares hybrid` for `grad(activationTime)`. Results on hex meshes are unchanged; on tets they
+  change: the `coupled1D3DSphere` references are regenerated (its errors are
+  larger at these coarse meshes), and so is the `electroHeart/eikonal`
+  reference (its ECG probes move by up to 24% on the tet heart). `-wallGradient
+  sealedFaceFit` (`sphericalShell`) and `-gradient sealedFaceFit`
+  (`coupled1D3DSphere`) keep the previous scheme (#PRNUM).
 - **Breaking:** the electro model reads one dictionary per topic:
   `electroProperties` (root), `myocardiumProperties`, `ionicProperties`,
   `conductionSystemProperties`, `torsoProperties`, `ecgProperties` and
