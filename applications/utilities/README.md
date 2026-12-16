@@ -59,7 +59,7 @@ flowchart TB
 | see which variables a cell model exposes | `listCellModelsVariables` | [README](listCellModelsVariables/README.md) |
 | check heterogeneity weights before a tissue run | `ionicHeterogeneityProbe` | [README](ionicHeterogeneityProbe/README.md) |
 | start a tissue run from converged single-cell ionic states | `setIonicRestartState` | [README](setIonicRestartState/README.md) |
-| move the `<Model>State` restart files between serial and processor directories | `redistributeRestartState` | [README](redistributeRestartState/README.md) |
+| move the `<Model>State` restart files between serial and processor directories, for the whole mesh or a myocardium `cellZone` | `redistributeRestartState` | [README](redistributeRestartState/README.md) |
 | sweep a cell model's currents | `sweepCurrents` | [README](sweepCurrents/README.md) |
 | advance a Purkinje graph on its own | `runPurkinjeGraph` | [README](runPurkinjeGraph/README.md) |
 | recompute a pseudo-ECG from saved fields | `recomputePseudoECG` | [README](recomputePseudoECG/README.md) |

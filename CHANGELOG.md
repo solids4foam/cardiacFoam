@@ -21,6 +21,14 @@ breaks existing cases with **Breaking**.
 - Boundary non-orthogonal correction for prescribed (fixed-value) walls, a
   consistent corrected Gauss gradient scheme, and options of the eikonal
   cube tutorial that use them (#111).
+- `redistributeRestartState` moves the ionic states of a myocardium
+  `cellZone` (`cellZone` in `myocardiumProperties`), so a heart inside a torso
+  can be decomposed from and reconstructed to a restart state; a state file
+  that matches no layout is skipped with a warning (#120).
+- Tutorial `idealizedHeart/idealizedTorso/torsoDefibrillation`: a biphasic shock
+  from an anterior to a grounded posterior pad during re-entry, restarting
+  the bath bidomain from a stored re-entry state in
+  `idealizedHeart/mesh/heartTorsoReentry` (#120).
 
 ### Changed
 

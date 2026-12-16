@@ -1,0 +1,135 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+set -e
+
+# Source OpenFOAM run functions
+. "${WM_PROJECT_DIR:?}"/bin/tools/RunFunctions
+
+usage()
+{
+    cat <<USAGE 1>&2
+Usage: ./Allrun [parallel] [-current I] [-endTime t]
+
+A biphasic shock from the anterior pad to the grounded posterior pad of the
+idealized torso, applied to the ventricles during re-entry. The run restarts
+from the re-entry state at 1.4 s (../../mesh/heartTorsoReentry) and solves
+the bath bidomain: one phiE over the heart and the torso, with Vm.
+
+  parallel      decomposePar, redistributeRestartState -decompose and
+                cardiacFoam on the ranks of system/decomposeParDict
+  -current I    pulse amplitude in A (default 10): +I from 1.41 to 1.415 s,
+                then -I/2 to 1.42 s, through padAnterior
+  -endTime t    end time in seconds (default 1.43, 10 ms after the pulse;
+                system/controlDict)
+USAGE
+    exit 2
+}
+
+isNumber()
+{
+    awk -v x="$1" 'BEGIN { exit !(x ~ /^[0-9]*\.?[0-9]+([eE][-+]?[0-9]+)?$/ && x > 0) }'
+}
+
+parallelRun=false
+current=10
+endTime=
+while [ "$#" -gt 0 ]
+do
+    case "$1" in
+        parallel) parallelRun=true ;;
+        -current)
+            [ "$#" -ge 2 ] || usage
+            current="$2"
+            isNumber "$current" || { echo "-current requires a positive number." 1>&2; exit 2; }
+            shift
+            ;;
+        -endTime)
+            [ "$#" -ge 2 ] || usage
+            endTime="$2"
+            isNumber "$endTime" || { echo "-endTime requires a positive number." 1>&2; exit 2; }
+            shift
+            ;;
+        -h|-help|--help) usage ;;
+        *) echo "Unknown argument '$1'." 1>&2; usage ;;
+    esac
+    shift
+done
+
+if [ -e log.cardiacFoam ]
+then
+    echo "${0##*/}: a run log exists; run ./Allclean first" 1>&2
+    exit 1
+fi
+
+# The shared heart/torso geometry, the Purkinje graph and the re-entry state
+# (Git LFS)
+geometry=../../mesh/heartTorso
+state=../../mesh/heartTorsoReentry
+for file in "$geometry"/constant/polyMesh/points "$geometry"/0/fiber \
+    ../../mesh/constant/purkinjeGraph "$state"/TNNPcompactBatchedState \
+    "$state"/Vm.gz
+do
+    if [ ! -f "$file" ] || head -c 200 "$file" | grep -aq 'git-lfs.github.com'
+    then
+        echo "ERROR: $file is missing or a Git-LFS pointer." 1>&2
+        echo "       Run 'git lfs install && git lfs pull' and retry." 1>&2
+        exit 1
+    fi
+done
+
+rm -rf local
+mkdir local
+cat > local/gradSchemes <<EOF
+grad(Vm)                sealedWallLeastSquares;
+grad(Vm.component(0))   sealedWallLeastSquares;
+grad(phiE)              sealedWallLeastSquares;
+grad(phiE.component(0)) sealedWallLeastSquares;
+EOF
+[ -z "$endTime" ] || echo "endTime $endTime;" > local/time
+
+# The pulse as a normal current density (A/m^2) on padAnterior: 10 A over the
+# pad area, 8.8235e-3 m^2, is 1133.339838958 A/m^2. The steps are 1e-9 s wide.
+density=$(awk -v i="$current" 'BEGIN { printf "%.9f", i*113.3339838958 }')
+half=$(awk -v i="$current" 'BEGIN { printf "%.9f", -0.5*i*113.3339838958 }')
+cat > local/torsoBoundary <<EOF
+groundPatches          { padPosterior 0; }
+surfaceCurrentPatches
+{
+    padAnterior table
+    (
+        (0           0)
+        (1.41001     0)
+        (1.410010001 $density)
+        (1.41501     $density)
+        (1.415010001 $half)
+        (1.42001     $half)
+        (1.420010001 0)
+        (10          0)
+    );
+}
+EOF
+echo "Shock: ${current} A biphasic, padAnterior to padPosterior, from 1.41 s"
+
+cp -a "$geometry"/constant/polyMesh constant/polyMesh
+cp ../../mesh/constant/purkinjeGraph constant/purkinjeGraph
+
+# The start time 1.4: the fixed fields of heartTorso (fibres, coordinates,
+# conductivities), then the two pads, cut from torsoSurface, which createPatch
+# adds to them; then the solution fields and the ionic states of the re-entry
+# state, which carry the pads
+mkdir -p 1.4
+cp "$geometry"/0/* 1.4/
+runApplication topoSet
+runApplication createPatch -overwrite
+cp -r "$state"/. 1.4/
+
+if $parallelRun
+then
+    runApplication decomposePar -latestTime
+    runApplication redistributeRestartState -decompose -latestTime
+    runParallel cardiacFoam
+else
+    runApplication cardiacFoam
+fi
+
+#------------------------------------------------------------------------------

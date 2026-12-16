@@ -1,23 +1,29 @@
 # idealizedTorso
 
 The idealized ventricles inside an idealized torso, with the body-surface ECG at
-nine electrodes over one beat (QRS and T wave). The bidomain myocardium is
-paced through the Purkinje network. Two cases couple the torso in two ways:
+nine electrodes. Two cases run one beat (QRS and T wave), the bidomain
+myocardium paced through the Purkinje network, and couple the torso in two
+ways; a third applies a shock during re-entry:
 
 | Case | What is solved | ECG |
 |---|---|---|
 | [`leadField/`](leadField/README.md) | heart-only bidomain; the torso does not feed back | lead fields of the heart-torso conductor (`buildLeadFields`), applied to the heart source of `Vm` every step |
 | [`bath/`](bath/README.md) | one `phiE` over the heart and the torso, solved with `Vm` every step (two-way) | `phiE` of the electrode cells |
+| [`torsoDefibrillation/`](torsoDefibrillation/README.md) | as `bath`, restarted from a re-entry state at 1.4 s, with a biphasic current from a chest pad to a grounded back pad | `phiE` of the electrode cells |
 
-Both cases use the same heart, mesh, ionic regions, Purkinje network, time
-step, wall treatment, electrodes and reference point. Their difference is the
-effect of the torso on the heart, together with the wall rule below. Their
-dictionaries differ in `constant/electroProperties` alone (`torsoCoupling
-leadField` or `bath`):
+`leadField` and `bath` use the same heart, mesh, ionic regions, Purkinje
+network, time step, wall treatment, electrodes and reference point. Their
+difference is the effect of the torso on the heart, together with the wall
+rule below. Their dictionaries differ in `constant/electroProperties` alone
+(`torsoCoupling leadField` or `bath`):
 
 ```bash
 diff -r leadField/constant bath/constant
 ```
+
+`torsoDefibrillation` keeps the mesh, the Purkinje network, the time step, the
+sealed wall and the electrodes of `bath`; its cell model, pads and start are
+described in "Torso defibrillation" below.
 
 ## Regression
 
@@ -34,8 +40,20 @@ potentials E5 and LL at 30 ms (`postProcessing/torsoECG.dat`, tolerance
 2e-5 V). `bath` has no regression; its heart-bath interface is
 checked by `manufacturedSolutions/bathBidomain/slab`.
 
+`torsoDefibrillation/regression/regressionTest.sh`, tier `full`, in either
+build mode. It runs `./Allrun parallel` from 1.4 to 1.43 s (4 subdomains,
+`scotch`; about 11 min on 4 cores) and compares
+`torsoDefibrillation/regression/torsoDefibrillation.reference` (5 rows, the
+values of the run that made the re-entry state): the mean `phiE` of
+`padAnterior` at the end of each phase of the pulse (1119.24 V and -559.62 V,
+the second minus half of the first as the current; tolerance 5e-2 V), the
+highest and lowest `Vm` of the myocardium during the pulse (432 mV and
+-201 mV), and the highest `Vm` 10 ms after it (40 mV, back in the
+action-potential range; tolerance 1e-4 V).
+
 ```bash
 ./leadField/regression/regressionTest.sh
+./torsoDefibrillation/regression/regressionTest.sh
 ```
 
 ## Geometry
@@ -181,6 +199,47 @@ system/myocardiumVmMin`).
 The fields are written every 5 ms (121 writes) and the electrode potentials
 every time step (`postProcessing/torsoECG.dat`).
 
+## Torso defibrillation
+
+`torsoDefibrillation` differs from `bath` in its cell model, its torso boundary
+and its start.
+
+- Myocardium: `TNNPcompactBatched` (ten Tusscher), epicardial cells
+  everywhere, integrated with `rushLarsen`; no ionic regions and no
+  pre-pacing. The model has the resting current that holds a cell near rest
+  after a shock. `bathPredictorCorrector` keeps its default, with one PIMPLE
+  pass (`nOuterCorrectors 1`), as in the run that made the state.
+- Pads: `system/topoSetDict` selects the faces of `torsoSurface` within 50 mm
+  of a point on the chest and of a point on the back, and
+  `system/createPatchDict` makes them the patches `padAnterior` (312 faces,
+  8.8235e-3 m²) and `padPosterior` (129 faces). `Allrun` writes
+  `local/torsoBoundary`, which `torsoProperties` includes: `padPosterior` is
+  grounded (`groundPatches`, 0 V) and `padAnterior` carries the pulse as a
+  normal current density (`surfaceCurrentPatches`, a `table` in time: 10 A is
+  1133.34 A/m²). The rest of `torsoSurface` stays insulated.
+- Start: `../mesh/heartTorsoReentry` (Git LFS) is the time 1.4 s of a run of
+  this case's model on this mesh. A beat started at the Purkinje root, a
+  premature stimulus started re-entry in the monodomain, and the monodomain
+  state at 1.4 s was carried to the heart and torso. It holds the solution
+  fields of that time (`Vm`, `phiE`, `activationTime`,
+  `ConductivityIntracellular`, `ConductivityExtracellular`, ...) with the pad
+  patches, the ionic state of the myocardium (`TNNPcompactBatchedState`, one
+  row per cell of the `myocardium` zone) and that of the Purkinje network
+  (case root). `Allrun` takes the fixed fields (fibres, coordinates,
+  `Conductivity`, `bodyAndOrgansConductivity`) from `../mesh/heartTorso/0`,
+  and `createPatch` adds the pads to them. In it 23%
+  of the myocardial cells are above -40 mV. Its heart conductivities are those
+  of `bath/constant/heartConductivity`.
+- Time and output: `deltaT` 2e-5 s, fields written every 5 ms; the functions
+  of `system/controlDict` write, every step, the highest and lowest `Vm` of
+  the myocardium (`VmMax`, `VmMin`) and the mean `phiE` of `padAnterior`
+  (`padAnteriorPhiE`).
+
+The case does not include electroporation. The `electroporation`
+sub-dictionary of `myocardiumProperties` adds a pore current that limits the
+voltages reached during the pulse (here above 400 mV); it becomes an option of
+this case once it has been checked on this run.
+
 ## Usage
 
 ```bash
@@ -223,6 +282,26 @@ case.
 `leadField` needs cardiacFoam built with solids4foam and PETSc
 (`buildLeadFields`). `bath` runs in either build mode.
 
+`torsoDefibrillation` has its own options:
+
+```bash
+cd torsoDefibrillation
+./Allrun parallel                 # 10 A, 4 ranks, to 1.43 s
+./Allclean
+./Allrun parallel -current 5 -endTime 1.9
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `parallel` | `decomposePar -latestTime`, `redistributeRestartState -decompose -latestTime` (the ionic state of the `myocardium` zone to the processors) and `cardiacFoam` on the ranks of `system/decomposeParDict` (4, scotch); no reconstruction | serial |
+| `-current I` | pulse amplitude (A): `+I` from 1.41 to 1.415 s, then `-I/2` to 1.42 s | 10 |
+| `-endTime t` | end time (s) | 1.43 |
+
+Its dictionaries are those of `bath` with three differences: `ionicProperties`
+selects `TNNPcompactBatched`; `torsoProperties` includes `local/torsoBoundary`
+(the ground and the pulse); and the case has no `prePacingProperties` and no
+`heartConductivity`, since its fields come from the re-entry state.
+
 ## Cost
 
 Measured on 6 ranks of one Apple workstation, sealed wall:
@@ -231,6 +310,11 @@ Measured on 6 ranks of one Apple workstation, sealed wall:
 |---|---|---|---|---|
 | `leadField` | 0.64 s (flat over 0-0.1 s); `buildLeadFields` 41 s | about 5.5 h | below `bath` | about 8 GB |
 | `bath` | 1.21 s (flat over 0-0.01 s) | about 10 h | 2.35 GB over 6 ranks | about 11 GB |
+
+`torsoDefibrillation`, measured on 4 ranks of the same workstation: 0.42 s per
+step, 1.4 to 1.43 s (1500 steps) in about 11 min, about 0.6 GB of output; every
+global `phiE` solve reached its 1e-11 tolerance in 213-419 iterations, during
+the pulse as before it.
 
 In the bath test (`-endTime 0.01`), every global `phiE` solve reached its 1e-11
 tolerance in 254-388 iterations. The second pass reduced the `phiE` initial
@@ -246,6 +330,9 @@ residual by about 8 times (median 3.3e-3 to 3.4e-4).
   reconstructed, with the ionic restart state.
 - With `leadField`: the lead fields and their build record in `constant/` (or
   `processor*/constant/`).
+- With `torsoDefibrillation`: `postProcessing/VmMax`, `VmMin` and
+  `padAnteriorPhiE`, every time step, and the fields every 5 ms in the
+  processor directories (not reconstructed).
 
 ## Folder structure
 
@@ -279,6 +366,29 @@ idealizedTorso/
 │       ├── fvSchemes
 │       ├── fvSolution
 │       └── myocardiumVmMin
-└── bath/                           the same, with torsoCoupling bath, no
-                                    lead fields and no regression/
+├── bath/                           the same, with torsoCoupling bath, no
+│                                   lead fields and no regression/
+└── torsoDefibrillation/
+    ├── Allrun
+    ├── Allclean
+    ├── README.md
+    ├── regression/
+    │   ├── regressionTest.sh
+    │   ├── torsoDefibrillation.reference
+    │   └── tier
+    ├── constant/
+    │   ├── electroProperties       torsoCoupling bath
+    │   ├── myocardiumProperties
+    │   ├── ionicProperties         TNNPcompactBatched
+    │   ├── conductionSystemProperties
+    │   ├── torsoProperties         includes local/torsoBoundary (pads)
+    │   ├── ecgProperties
+    │   └── physicsProperties
+    └── system/
+        ├── controlDict             VmMax, VmMin, padAnteriorPhiE
+        ├── createPatchDict         padAnterior, padPosterior
+        ├── decomposeParDict
+        ├── fvSchemes
+        ├── fvSolution
+        └── topoSetDict
 ```
