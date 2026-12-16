@@ -41,6 +41,45 @@ namespace fv
 }
 
 
+// * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
+
+Foam::fv::sealedWallLeastSquaresGrad::sealedWallLeastSquaresGrad
+(
+    const fvMesh& mesh,
+    Istream& is
+)
+:
+    gradScheme<scalar>(mesh),
+    maxCondition_(0)
+{
+    if (is.eof())
+    {
+        return;
+    }
+
+    const word option(is);
+    if (option != "hybrid")
+    {
+        FatalIOErrorInFunction(is)
+            << "Unknown option " << option << " of " << typeName
+            << "; valid: hybrid [maxCondition]" << exit(FatalIOError);
+    }
+
+    maxCondition_ = 100;
+    if (!is.eof())
+    {
+        maxCondition_ = readScalar(is);
+        if (maxCondition_ < 1)
+        {
+            FatalIOErrorInFunction(is)
+                << "maxCondition " << maxCondition_ << " of " << typeName
+                << " hybrid is below 1, the smallest condition number"
+                << exit(FatalIOError);
+        }
+    }
+}
+
+
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
 Foam::tmp<Foam::volVectorField>
@@ -59,7 +98,7 @@ Foam::fv::sealedWallLeastSquaresGrad::calcGrad
         leastSquaresGrad<scalar>(mesh).calcGrad(vsf, name)
     );
 
-    if (!sealedWallPolicy::anyWall(states))
+    if (!maxCondition_ && !sealedWallPolicy::anyWall(states))
     {
         return tGrad;
     }
@@ -67,9 +106,12 @@ Foam::fv::sealedWallLeastSquaresGrad::calcGrad
     const sealedWallLeastSquaresVectors& lsv =
         sealedWallLeastSquaresVectors::New
         (
-            sealedWallLeastSquaresVectors::typeName + '_' + key,
+            sealedWallLeastSquaresVectors::typeName + '_' + key
+          + (maxCondition_ ? "_hybrid" + Foam::name(maxCondition_) : word()),
             mesh,
-            states
+            states,
+            maxCondition_,
+            key
         );
     if (lsv.states() != states)
     {
