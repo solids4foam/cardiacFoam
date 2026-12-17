@@ -209,6 +209,7 @@ protected:
         };
 
 public:
+    bool isBatched() const override { return true; }
 
     virtual ~batchedActiveTensionModel() = default;
 

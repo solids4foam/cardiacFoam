@@ -5,6 +5,7 @@ EXE_INC = \
     -I../numericsModels/lnInclude \
     -I../verificationModels \
     -I../couplingModels/lnInclude \
+    -I../cellOdeModels/lnInclude \
     -I../genericWriter/lnInclude \
     -I$(LIB_SRC)/finiteVolume/lnInclude \
     -I$(LIB_SRC)/meshTools/lnInclude \

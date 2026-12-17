@@ -1,0 +1,804 @@
+/*---------------------------------------------------------------------------*\
+License
+    This file is part of cardiacFoam.
+
+    cardiacFoam is free software: you can redistribute it and/or modify it
+    under the terms of the GNU General Public License as published by the
+    Free Software Foundation, either version 3 of the License, or (at your
+    option) any later version.
+
+    cardiacFoam is distributed in the hope that it will be useful, but
+    WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+    General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with cardiacFoam.  If not, see <http://www.gnu.org/licenses/>.
+
+\*---------------------------------------------------------------------------*/
+
+#include "ionicModel.H"
+#include "activeTensionModel.H"
+#include "cellModelAssembly.H"
+#include "IStringStream.H"
+#include <cmath>
+#include <fstream>
+
+using namespace Foam;
+
+namespace
+{
+void check(scalar a, scalar b, scalar tol, const char* what)
+{
+    if (!std::isfinite(a) || !std::isfinite(b) || mag(a-b) > tol*(1+mag(b)))
+    {
+        FatalErrorInFunction << what << ": " << a << " vs " << b
+            << " tolerance " << tol << exit(FatalError);
+    }
+}
+
+struct driver : ElectromechanicalSignalProvider
+{
+    bool hasSignal(CouplingSignal s) const override { return s == CouplingSignal::CAI; }
+    scalar signal(label, CouplingSignal) const override { return 0.0007; }
+};
+
+dictionary settings(bool batch)
+{
+    IStringStream stream
+    (
+        "tissue endocardialCells; sex neutral; solver RKF45; "
+        "absTol 1e-10; relTol 1e-8; batchedIntegrator euler; "
+        "singleCellStimulus { stim_start 0; stim_duration 1; stim_amplitude 60; "
+        "stim_period_S1 1000; nstim1 1; stim_period_S2 0; nstim2 0; } "
+        "initialStates { Ca_TRPN 0.0319778784167468; TmBlocked 0.992378492940848; "
+        "XW 0.00285370717430549; XS 0.00191507884532543; }"
+    );
+    dictionary dict(stream);
+    dict.add("ionicModel", word(batch ? "TWorldcompactBatched" : "TWorld"));
+    dict.add("activeTensionModel", word(batch ? "LandNiedererTWorldBatched" : "LandNiedererTWorld"));
+    return dict;
+}
+
+// A minimal third component lets the test exercise scheduling independently
+// of either physical library. With a rate as its own input it is cyclic.
+struct cyclicModel : cellOdeModel
+{
+    label cellSize(unsigned) const override { return 1; }
+    unsigned rateSignals() const override { return cellOdeCoupling::tension; }
+    unsigned requiredSignals(unsigned) const override { return rateSignals(); }
+    void initialiseCell(label, scalar*, unsigned) const override {}
+    void cellRates
+    (
+        label, scalar, const scalar*, scalar*, const cellOdeInputs&,
+        cellOdeCoupling&, unsigned, cellGate*
+    ) const override {}
+};
+
+void invalidAssemblies()
+{
+    const dictionary d = settings(false);
+    auto ion = ionicModel::New(d, 1, 1e-5, true);
+    auto land = activeTensionModel::New(d, 1);
+    const auto* im = ion->cellOde();
+    const auto* tm = land->cellOde();
+    cyclicModel cycle;
+    const auto reject = [&](std::vector<const cellOdeModel*> models, const char* text)
+    {
+        const bool previous = FatalError.throwExceptions();
+        bool rejected = false;
+        try
+        {
+            cellIntegrationGroup invalid(models, d);
+        }
+        catch (const Foam::error& e)
+        {
+            rejected = e.message().find(text) != string::npos;
+        }
+        FatalError.throwExceptions(previous);
+        if (!rejected)
+        {
+            FatalErrorInFunction << "Expected " << text << exit(FatalError);
+        }
+    };
+    reject({tm}, "Missing cell signals");
+    reject({im, im}, "Duplicate cell signal");
+    reject({im, &cycle}, "Cyclic cell rate dependencies");
+}
+
+// Native fixed-step models retain separate substep counts. Compare each
+// with repeated single steps at the same constant stretch and calcium.
+void batchedSubsteps(const word& method)
+{
+    dictionary base = settings(true);
+    base.set("batchedIntegrator", method);
+    dictionary ionic(base), tension(base);
+    ionic.set("batchedSubsteps", label(4));
+    tension.set("batchedSubsteps", label(2));
+    const scalar dt = 8e-6;
+    auto ion = ionicModel::New(ionic, 1, dt, true);
+    auto ionRef = ionicModel::New(base, 1, dt/4, true);
+    auto land = activeTensionModel::New(tension, 1);
+    auto landRef = activeTensionModel::New(base, 1);
+    driver ca;
+    land->setElectromechanicalSignalProvider(ca);
+    landRef->setElectromechanicalSignalProvider(ca);
+    scalarField vm(1, Zero), im(1, Zero), lambda(1, 1), ta(1, Zero);
+    for (label k=0; k<32; ++k)
+    {
+        const scalar t = k*dt;
+        ion->solveODE(t, dt, vm, im);
+        land->calculateTension(t+dt, dt, lambda, ta);
+        for (label j=0; j<4; ++j)
+        {
+            ionRef->solveODE(t+j*dt/4, dt/4, vm, im);
+        }
+        for (label j=1; j<=2; ++j)
+        {
+            landRef->calculateTension(t+j*dt/2, dt/2, lambda, ta);
+        }
+        const scalarField y(ion->stateVariableValues());
+        const scalarField ref(ionRef->stateVariableValues());
+        forAll(y, i) check(y[i], ref[i], 1e-13, "batched ionic substeps");
+        const auto& z = (*land->states())[0];
+        const auto& target = (*landRef->states())[0];
+        forAll(z, i) check(z[i], target[i], 1e-13, "batched tension substeps");
+    }
+}
+
+// The selection determines the blocks. Feedback changes only the exchange
+// and the native occupancy retained in the ionic block.
+void selectedModels(bool batched)
+{
+    dictionary base = settings(batched);
+    base.remove("batchedIntegrator");
+    driver ca;
+
+    IStringStream stream
+    (
+        "batchSize 3;"
+    );
+    dictionary d(stream);
+    for (label selection=1; selection<=4; ++selection)
+    {
+        auto ion = ionicModel::New(base, 4, 1e-6, true);
+        auto land = activeTensionModel::New(base, 4);
+        const bool withIon = selection != 2;
+        const bool withLand = selection != 1;
+        const bool feedback = selection == 4;
+        if (feedback) d.set("troponinFeedback", Switch(true));
+        PtrList<cellIntegrationGroup> groups;
+        cellModelAssembly::mountUniform
+        (
+            withIon ? &ion() : nullptr, withLand ? &land() : nullptr, 4, d, groups,
+            withIon ? nullptr : &ca
+        );
+        check(groups.size(), 2, 0, "full batch and tail");
+        cellOdeLayout layout;
+        if (!withIon) layout.prescribed = cellOdeCoupling::calcium;
+        if (feedback) layout.links = cellOdeCoupling::occupancyRate;
+        std::vector<const cellOdeModel*> blocks;
+        if (withIon) blocks.push_back(ion->cellOde());
+        if (withLand) blocks.push_back(land->cellOde());
+        cellIntegrationGroup reference(blocks, base, layout);
+        // Change just the tail through its native owner, then restore it
+        // through the assembly. The neighbouring points must stay intact.
+        const auto storage = withIon ? ion->cellStorage(layout.links)
+                                     : land->cellStorage(layout.links);
+        const scalarField saved(groups[1].states());
+        const label last = storage.size()-1;
+        storage.value(3, last) += 0.125;
+        check(groups[1].states()[last], saved[last]+0.125, 0, "native write");
+        check(groups[0].states()[last], saved[last], 0, "neighbour state");
+        groups[1].restorePoint(0, saved);
+        check(storage.value(3, last), saved[last], 0, "native restore");
+        const label expected = (withIon ? (feedback ? 87 : 88) : 0)
+                             + (withLand ? 6 : 0);
+        for (auto& cells : groups)
+        {
+            check(cells.nEqns(), expected, 0, "selected equation count");
+            for (label j=0; j<cells.lanes(); ++j)
+            {
+                cells.inputs(j).stimulated = true;
+            }
+        }
+        reference.inputs(0) = groups[0].inputs(0);
+        if (!withIon) reference.inputs(0).prescribed.Cai = 0.0007;
+        for (label k=0; k<16; ++k)
+        {
+            const scalar t = k/16.0;
+            reference.advance(t, t+1.0/16);
+            for (auto& cells : groups)
+            {
+                cells.advance(t, t+1.0/16);
+                for (label j=0; j<cells.lanes(); ++j)
+                {
+                    forAll(reference.states(), i)
+                    {
+                        check(cells.states(j)[i], reference.states()[i], 0, "selected state");
+                    }
+                }
+            }
+        }
+    }
+}
+
+struct voltageDriver : ElectromechanicalSignalProvider
+{
+    scalar voltage = 20;
+    bool hasSignal(CouplingSignal s) const override { return s == CouplingSignal::VM; }
+    scalar signal(label i, CouplingSignal) const override { return i ? voltage : -80; }
+};
+
+// Only the second block evolves. Its tolerances must control rejection
+// even though the first block supplies the shared RKF45 controller.
+void adaptiveSlices()
+{
+    struct exponential : cellOdeModel
+    {
+        scalar coefficient = 0;
+        label cellSize(unsigned) const override { return 1; }
+        unsigned requiredSignals(unsigned) const override { return 0; }
+        void initialiseCell(label, scalar* y, unsigned) const override { y[0] = 1; }
+        void cellRates
+        (
+            label, scalar, const scalar* y, scalar* r, const cellOdeInputs&,
+            cellOdeCoupling&, unsigned, cellGate*
+        ) const override { r[0] = coefficient*y[0]; }
+    } constant, growing;
+    growing.coefficient = 1;
+    IStringStream a("solver RKF45; absTol 0.1; relTol 0.1;");
+    IStringStream b("ODESolver { solver RKF45; absTol 1e-12; relTol 1e-12; }");
+    dictionary loose(a), tight(b);
+    const std::vector<const cellOdeModel*> models{&constant, &growing};
+    for (bool strict : {false, true})
+    {
+        cellIntegrationPlan plan;
+        const dictionary& solver = plan.configure
+        (
+            models, {&loose, strict ? &tight : &loose}, 0, false
+        );
+        cellIntegrationGroup g(models, solver, cellOdeLayout(), nullptr, plan);
+        scalar step = 1;
+        g.advancePoint(0, 0, 1, step);
+        check(g.states()[0], 1, 0, "constant block");
+        if (strict) check(g.states()[1], std::exp(1.0), 1e-10, "second block tolerance");
+        else if (mag(g.states()[1]-std::exp(1.0)) < 1e-7)
+        {
+            FatalErrorInFunction << "Loose reference was too accurate" << exit(FatalError);
+        }
+    }
+}
+
+void providerChecks()
+{
+    dictionary d = settings(false);
+    d.remove("initialStates");
+    auto land = activeTensionModel::New(d, 1);
+    auto ion = ionicModel::New(d, 1, 1e-6, true);
+    dictionary n(d);
+    n.set("activeTensionModel", word("NashPanfilov"));
+    auto nash = activeTensionModel::New(n, 2);
+    driver ca;
+    voltageDriver vm;
+    dictionary coupling;
+    const auto reject = [&]
+    (
+        ionicModel* i, activeTensionModel* t,
+        const ElectromechanicalSignalProvider* external, const char* message
+    )
+    {
+        const bool previous = FatalIOError.throwExceptions();
+        bool rejected = false;
+        try
+        {
+            PtrList<cellIntegrationGroup> invalid;
+            cellModelAssembly::mountUniform(i, t, 1, coupling, invalid, external);
+        }
+        catch (const Foam::error& e)
+        {
+            rejected = e.message().find(message) != string::npos;
+        }
+        FatalIOError.throwExceptions(previous);
+        if (!rejected)
+        {
+            FatalErrorInFunction << "Expected " << message << exit(FatalError);
+        }
+    };
+    reject(nullptr, &land(), nullptr, "Cai");
+    reject(nullptr, &land(), &vm, "Cai");
+    reject(nullptr, &nash(), &ca, "Vm");
+    PtrList<cellIntegrationGroup> cells;
+    cellModelAssembly::mountUniform(nullptr, &nash(), 2, coupling, cells, &vm);
+    auto& g = cells[0];
+    g.advance(0, 0.1);
+    check(g.output(0, 0.1).Ta, 0, 0, "resting Vm");
+    g.selectGroup(1);
+    g.advance(0, 0.1);
+    const scalar peak = g.output(0, 0.1).Ta;
+    check(peak, 47.9*(1-std::exp(-1.0/12.9)), 1e-8, "Vm provider and clock");
+    vm.voltage = -80;
+    scalarField rates(g.nEqns());
+    g.derivatives(0.1, g.states(), rates);
+    check(rates[0], -peak/12.9, 1e-10, "trial provider refresh");
+    g.advance(0.1, 0.2);
+    check(g.output(0, 0.2).Ta, peak*std::exp(-0.1/12.9), 1e-8, "provider refresh");
+
+    coupling.set("troponinFeedback", Switch(true));
+    reject(nullptr, &land(), &ca, "both models");
+    reject(&ion(), &nash(), nullptr, "occupancyRate");
+    coupling.set("troponinFeedback", Switch(false));
+    dictionary other(d);
+    other.set("solver", word("RKDP45"));
+    auto incompatible = activeTensionModel::New(other, 1);
+    reject(&ion(), &incompatible(), nullptr, "matching ODE methods");
+    dictionary bi = settings(true), bt = settings(true);
+    bi.set("batchedSubsteps", label(2));
+    bt.set("batchedSubsteps", label(3));
+    auto batchedIon = ionicModel::New(bi, 1, 1e-6, true);
+    auto batchedLand = activeTensionModel::New(bt, 1);
+    reject(&batchedIon(), &batchedLand(), nullptr, "matching positive batchedSubsteps");
+}
+
+// Compare compact ionic states with native batched updates and all joint
+// states with individually scheduled common stages, with feedback on and off.
+void fixedStages(const word& method, bool feedback)
+{
+    dictionary di = settings(true), dt = settings(true), coupling;
+    di.set("batchedIntegrator", method);
+    di.set("batchedSubsteps", label(4));
+    dt.set("batchedSubsteps", label(4));
+    coupling.set("troponinFeedback", Switch(feedback));
+    auto ion = ionicModel::New(di, 1, 1e-6, true);
+    auto independent = ionicModel::New(di, 1, 1e-6, true);
+    auto tension = activeTensionModel::New(dt, 1);
+    PtrList<cellIntegrationGroup> groups, reference;
+    cellModelAssembly::mountUniform(&ion(), &tension(), 1, coupling, groups);
+    di.set("batchedSubsteps", label(1));
+    dictionary rt(dt);
+    rt.set("batchedSubsteps", label(1));
+    auto single = ionicModel::New(di, 1, 1e-6, true);
+    auto land = activeTensionModel::New(rt, 1);
+    cellModelAssembly::mountUniform(&single(), &land(), 1, coupling, reference);
+    auto& g = groups[0];
+    auto& r = reference[0];
+    scalarField vm(1, Zero), current(1, Zero);
+    const scalar h = 1.0/128;
+    for (label k=0; k<256; ++k)
+    {
+        const scalar t = k*h;
+        g.inputs(0).stimulated = t < 1;
+        r.inputs(0) = g.inputs(0);
+        g.advance(t, t+h);
+        for (label j=0; j<4; ++j) r.advance(t+j*h/4, t+(j+1)*h/4);
+        forAll(g.states(), i) check(g.states()[i], r.states()[i], 0, "fixed stages");
+        if (!feedback && t+h < 1)
+        {
+            independent->solveODE(t*0.001, h*0.001, vm, current);
+            scalarField native(88);
+            independent->cellOde()->initialiseCell(0, native.data(), 0);
+            forAll(native, i) check(g.states()[i], native[i], 1e-10, "native fixed ionic");
+        }
+    }
+}
+
+// Compare native state-major updates with the independent point evaluator.
+// Two full groups and a tail use different pulse and stretch inputs.
+void nativeRanges(const word& method, bool feedback)
+{
+    dictionary di = settings(true), dt = settings(true), coupling;
+    di.set("batchedIntegrator", method);
+    di.set("batchedSubsteps", label(4));
+    coupling.set("troponinFeedback", Switch(feedback));
+    coupling.set("batchSize", label(4));
+    auto ion = ionicModel::New(di, 10, 1e-6, true);
+    auto land = activeTensionModel::New(dt, 10);
+    PtrList<cellIntegrationGroup> groups;
+    cellModelAssembly::mountUniform(&ion(), &land(), 10, coupling, groups);
+    const std::vector<const cellOdeModel*> models{ion->cellOde(), land->cellOde()};
+    cellOdeLayout layout;
+    layout.lanes = 10;
+    if (feedback) layout.links = cellOdeCoupling::occupancyRate;
+    cellIntegrationPlan plan;
+    const auto& solver = plan.configure(models, {&di, &dt}, layout.links, true);
+    cellIntegrationGroup reference(models, solver, layout, nullptr, plan);
+    const scalar h = 1.0/128;
+    for (label k=0; k<64; ++k)
+    {
+        for (auto& cells : groups)
+        {
+            for (label g=0; g<cells.groups(); ++g)
+            {
+                cells.selectGroup(g);
+                for (label j=0; j<cells.lanes(); ++j)
+                {
+                    const label i = cells.firstPoint()+j;
+                    auto& input = cells.inputs(j);
+                    input.stimulated = i%3 != 1 && k > i;
+                    input.stretch = 1-i*0.002;
+                    input.stretchRate = -i*0.0001;
+                    reference.inputs(i) = input;
+                }
+                cells.advance(k*h, (k+1)*h);
+            }
+        }
+        reference.advance(k*h, (k+1)*h);
+        for (const auto& cells : groups)
+        {
+            for (label j=0; j<cells.lanes()*cells.groups(); ++j)
+            {
+                const label i = cells.startPoint()+j;
+                const auto& y = cells.acceptedPoint(j);
+                scalarField native(y.size());
+                label offset = 0;
+                for (const auto* model : models)
+                {
+                    model->initialiseCell(i, native.data()+offset, layout.links);
+                    offset += model->cellSize(layout.links);
+                }
+                forAll(y, n)
+                {
+                    check(y[n], native[n], 0, "native accepted storage");
+                    check(y[n], reference.states(i)[n], 1e-10, "native range");
+                }
+            }
+        }
+    }
+}
+
+void executionCompatibility()
+{
+    for (bool batch : {false, true})
+    {
+        const dictionary d = settings(batch);
+        const dictionary other = settings(!batch);
+        auto ion = ionicModel::New(d, 1, 1e-6, true);
+        auto land = activeTensionModel::New(other, 1);
+        land->setElectromechanicalSignalProvider(ion());
+        const bool previous = FatalError.throwExceptions();
+        bool rejected = false;
+        try
+        {
+            land->validateProvider();
+        }
+        catch (const Foam::error& e)
+        {
+            rejected = e.message().find("matching scalar or batched") != string::npos;
+        }
+        FatalError.throwExceptions(previous);
+        if (!rejected)
+        {
+            FatalErrorInFunction << "Mixed execution accepted" << exit(FatalError);
+        }
+    }
+}
+
+// Exercise the full native layouts, including prescribed Vm and a one-step
+// SBDF2 ramp. The optional binary stream is for same-platform comparisons.
+void voltagePolicies(bool batched, std::ostream* trace = nullptr)
+{
+    for (const word& name : wordList
+        ({
+            "AlievPanfilov", "BuenoOrovio", "Courtemanche", "Fabbri",
+            "Gaur", "Grandi", "PerisYague", "Stewart", "TNNP",
+            "ToRORd_dynCl", "Trovato", "TWorld"
+        }))
+    {
+        dictionary d = settings(false);
+        d.remove("initialStates");
+        d.set("ionicModel", batched ? word(name + "compactBatched") : name);
+        if
+        (
+            name != "BuenoOrovio" && name != "TNNP"
+         && name != "ToRORd_dynCl" && name != "TWorld"
+        )
+        {
+            d.set("tissue", word("myocyte"));
+        }
+        for (bool internal : {false, true})
+        {
+            const scalar dt = 1e-6;
+            auto model = ionicModel::New(d, 2, dt, internal);
+            scalarField vm(2, -0.08), im(2, Zero), rate(2, 1.5), observed(2, Zero);
+            vm[1] = -0.075;
+            rate[1] = -2;
+            for (label k=0; k<20; ++k)
+            {
+                if (!internal && k%2) model->setVmRate(rate);
+                model->solveODE(k*dt, dt, vm, im);
+                if (model->hasVmRate())
+                {
+                    FatalErrorInFunction << name << " retained Vm rate" << exit(FatalError);
+                }
+                if (!internal)
+                {
+                    scalarField actual(2, Zero);
+                    if (!model->VmFromState(actual))
+                    {
+                        FatalErrorInFunction << name << " missing Vm" << exit(FatalError);
+                    }
+                    // Aliev-Panfilov historically scales the clock by 12.9
+                    // without compensating the imposed voltage derivative.
+                    const scalar clock = !batched && name == "AlievPanfilov" ? 12.9 : 1;
+                    forAll(actual, i)
+                    {
+                        const scalar delta = k%2 ? rate[i]*dt/clock : 0;
+                        check(actual[i], vm[i]+delta, 1e-13, "prescribed voltage");
+                    }
+                }
+                const auto& states = *model->ioStatesPtr();
+                const scalarField first(states[0]), second(states[1]);
+                model->evaluateIonicCurrent((k+1)*dt, vm, observed);
+                forAll(states, i)
+                {
+                    const scalarField& before = i ? second : first;
+                    forAll(before, j)
+                    {
+                        check(states[i][j], before[j], 0, "current-only evaluation");
+                    }
+                    check(im[i], im[i], 0, "ionic current");
+                    check(observed[i], observed[i], 0, "recomputed current");
+                    if (trace)
+                    {
+                        trace->write
+                        (
+                            reinterpret_cast<const char*>(before.cdata()),
+                            before.size()*sizeof(scalar)
+                        );
+                        for (scalar value : {im[i], observed[i], model->step()[i]})
+                        {
+                            trace->write(reinterpret_cast<const char*>(&value), sizeof(value));
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Optional same-platform regression capture. Write full-precision values
+// without the formatting and rounding of the single-cell text writers.
+void nativeTrace(const char* path)
+{
+    std::ofstream out(path, std::ios::binary);
+    for (bool batch : {false, true})
+    {
+        const dictionary d = settings(batch);
+        auto ion = ionicModel::New(d, 1, 1e-6, true);
+        auto land = activeTensionModel::New(d, 1);
+        land->setElectromechanicalSignalProvider(ion());
+        land->validateProvider();
+        scalarField vm(1, Zero), im(1, Zero), lambda(1, 1), ta(1, Zero);
+        for (label k=0; k<250000; ++k)
+        {
+            ion->solveODE(k*1e-6, 1e-6, vm, im);
+            lambda[0] = 1 - 0.08*std::sin((k+1)*1e-3/80);
+            land->calculateTension((k+1)*1e-6, 1e-6, lambda, ta);
+            if (k%100 != 99) continue;
+            const scalarField y(ion->stateVariableValues());
+            const auto* states = land->states();
+            if (y.size() != 93 || !states || (*states)[0].size() != 6)
+            {
+                FatalErrorInFunction << "Native state layout" << exit(FatalError);
+            }
+            const auto write = [&](const scalarField& field)
+            {
+                for (scalar value : field)
+                {
+                    if (!std::isfinite(value))
+                    {
+                        FatalErrorInFunction << "Non-finite trace" << exit(FatalError);
+                    }
+                }
+                out.write
+                (
+                    reinterpret_cast<const char*>(field.cdata()),
+                    field.size()*sizeof(scalar)
+                );
+            };
+            write(y);
+            write((*states)[0]);
+            write(ta);
+            write(im);
+        }
+    }
+    out.close();
+    if (!out) FatalErrorInFunction << "Cannot write " << path << exit(FatalError);
+}
+
+// Independent reference: invoke both native solvers on prescribed inputs.
+// Native batched Euler gives the exact stage increment at the first step.
+void standalone(bool batch)
+{
+    const dictionary dict = settings(batch);
+    const scalar h = 0.001; // ms
+    auto ion = ionicModel::New(dict, 1, h*1e-3, true);
+    auto land = activeTensionModel::New(dict, 1);
+    driver ca;
+    land->setElectromechanicalSignalProvider(ca);
+    land->validateProvider();
+    const auto& im = *ion->cellOde();
+    const auto& tm = *land->cellOde();
+    cellIntegrationGroup ep({&im}, dict);
+    cellOdeLayout prescribed;
+    prescribed.prescribed = cellOdeCoupling::calcium;
+    cellIntegrationGroup at({&tm}, dict, prescribed);
+    ep.inputs(0).stimulated = true;
+    at.inputs(0).prescribed.Cai = ca.signal(0, CouplingSignal::CAI);
+    scalarField vm(1, Zero), current(1, Zero), lambda(1, 1), ta(1, Zero);
+    scalarField expectedI(ep.states()), expectedT(at.states());
+    if (batch)
+    {
+        scalarField ri(ep.nEqns()), rt(at.nEqns());
+        ep.derivatives(0, ep.states(), ri);
+        at.derivatives(0, at.states(), rt);
+        expectedI += h*ri;
+        expectedT += h*rt;
+    }
+    else
+    {
+        ep.advance(0, h);
+        at.advance(0, h);
+        expectedI = ep.states();
+        expectedT = at.states();
+    }
+    ion->solveODE(0, h*1e-3, vm, current);
+    land->calculateTension(h*1e-3, h*1e-3, lambda, ta);
+    scalarField actualI(ep.nEqns()), actualT(at.nEqns());
+    im.initialiseCell(0, actualI.data(), 0);
+    tm.initialiseCell(0, actualT.data(), 0);
+    forAll(actualI, i) check(actualI[i], expectedI[i], 1e-10, "native ionic");
+    forAll(actualT, i) check(actualT[i], expectedT[i], 1e-10, "native tension");
+}
+
+// Compare paired derivatives on an identical trial state. The independently
+// paced native buffer stays at unit length. The sum must be invariant even
+// when stretch changes the Land rate, and the trial must leave no history.
+void balance(bool batch)
+{
+    const dictionary d = settings(batch);
+    auto ion = ionicModel::New(d, 1, 1e-5, true);
+    auto land = activeTensionModel::New(d, 1);
+    const auto* im = ion->cellOde();
+    const auto* tm = land->cellOde();
+    cellOdeLayout layout;
+    layout.links = cellOdeCoupling::occupancyRate;
+    cellIntegrationGroup on({im, tm}, d, layout), off({im, tm}, d);
+    const wordList names = ion->stateVariableNames();
+    const label ca = names.find("cai"), bound = names.find("buffers_TnClow");
+    if (ca < 0 || bound < 0) FatalErrorInFunction << "Buffer layout" << exit(FatalError);
+    const label theta = im->cellSize(layout.links); // Land occupancy is first
+    scalarField y(on.states()), z(off.states());
+    scalarField a(on.nEqns()), b(off.nEqns()), again(on.nEqns());
+    on.derivatives(0, y, a);
+    off.derivatives(0, z, b);
+    check(a[ca], b[ca], 1e-13, "isometric calcium");
+    const scalarField initial(a);
+    y[ca] = z[ca] = 0.0007;
+    for (scalar stretch : {0.92, 1.08})
+    {
+        on.inputs(0).stretch = off.inputs(0).stretch = stretch;
+        on.derivatives(1, y, a);
+        off.derivatives(1, z, b);
+        check(a[theta], b[theta+1], 1e-13, "same-stage occupancy");
+        check(a[bound], 0.07*a[theta], 1e-13, "bound pool");
+        check(a[ca]+a[bound], b[ca]+b[bound], 1e-13, "exchange balance");
+        if (mag(a[ca]-b[ca]) < 1e-7)
+        {
+            FatalErrorInFunction << "Missing stretch response" << exit(FatalError);
+        }
+    }
+    on.inputs(0).stretch = 1;
+    on.derivatives(0, on.states(), again);
+    forAll(initial, i) check(again[i], initial[i], 0, "discarded trial");
+}
+
+scalar coupled(bool feedback)
+{
+    const dictionary s = settings(false), b = settings(true);
+    auto ion = ionicModel::New(s, 1, 1e-5, true);
+    auto land = activeTensionModel::New(s, 1);
+    auto ions = ionicModel::New(b, 3, 1e-5, true);
+    auto lands = activeTensionModel::New(b, 3);
+    const auto* im = ion->cellOde();
+    const auto* tm = land->cellOde();
+    cellOdeLayout layout;
+    if (feedback) layout.links = cellOdeCoupling::occupancyRate;
+    cellIntegrationGroup reversed({tm, im}, s, layout);
+    cellIntegrationGroup resumed({im, tm}, s, layout);
+    layout.storage = {ion->cellStorage(layout.links), land->cellStorage(layout.links)};
+    cellIntegrationGroup one({im, tm}, s, layout);
+    layout.storage = {ions->cellStorage(layout.links), lands->cellStorage(layout.links)};
+    layout.lanes = 3;
+    cellIntegrationGroup many
+    (
+        {ions->cellOde(),
+         lands->cellOde()}, b, layout
+    );
+    check(one.nEqns(), feedback ? 93 : 94, 0, "combined state size");
+    const label n = im->cellSize(layout.links);
+    scalar peak = 0;
+    for (label k=0; k<2500; ++k)
+    {
+        const scalar t = 0.1*k;
+        cellOdeInputs input;
+        input.stimulated = k < 10;
+        input.stretch = 1 - 0.08*std::sin(t/80);
+        input.stretchRate = -0.001*std::cos(t/80);
+        one.inputs(0) = reversed.inputs(0) = input;
+        for (label j=0; j<3; ++j) many.inputs(j) = input;
+        // Change only a neighbour. The first two lanes must stay identical.
+        many.inputs(2).stimulated = k >= 210 && k < 220;
+        if (k == 1250) resumed.restorePoint(0, many.acceptedPoint(1));
+        if (k >= 1250)
+        {
+            resumed.inputs(0) = input;
+            resumed.advance(t, t+0.1);
+        }
+        one.advance(t, t+0.1);
+        reversed.advance(t, t+0.1);
+        many.advance(t, t+0.1);
+        forAll(one.states(), i)
+        {
+            if (k >= 1250)
+            {
+                check(one.states()[i], resumed.states()[i], 0, "restart");
+            }
+            check(one.states()[i], reversed.states()[i<n ? i+6 : i-n], 1e-10, "order");
+            for (label j=0; j<2; ++j)
+            {
+                check(one.states()[i], many.states(j)[i], 0, "batch");
+            }
+        }
+        const auto out = one.output(0, t+0.1);
+        check(out.Ta, many.output(0, t+0.1).Ta, 1e-10, "tension");
+        peak = max(peak, out.Ta);
+    }
+    Info<< "Feedback " << feedback << " peak tension " << peak << " kPa" << nl;
+    return peak;
+}
+}
+
+int main(int argc, char** argv)
+{
+    if (argc == 3 && string(argv[1]) == "--native-trace")
+    {
+        nativeTrace(argv[2]);
+        return 0;
+    }
+    if (argc == 3 && string(argv[1]) == "--voltage-trace")
+    {
+        std::ofstream out(argv[2], std::ios::binary);
+        voltagePolicies(false, &out);
+        voltagePolicies(true, &out);
+        out.close();
+        return out ? 0 : 1;
+    }
+    if (argc != 1) return 2;
+    voltagePolicies(false);
+    voltagePolicies(true);
+    invalidAssemblies();
+    executionCompatibility();
+    batchedSubsteps("euler");
+    batchedSubsteps("rushLarsen");
+    selectedModels(false);
+    selectedModels(true);
+    adaptiveSlices();
+    providerChecks();
+    for (bool feedback : {false, true})
+    {
+        nativeRanges("euler", feedback);
+        nativeRanges("rushLarsen", feedback);
+        fixedStages("euler", feedback);
+        fixedStages("rushLarsen", feedback);
+    }
+    standalone(false);
+    standalone(true);
+    balance(false);
+    balance(true);
+    const scalar off = coupled(false);
+    const scalar on = coupled(true);
+    if (off <= 0 || on <= 0 || mag(off-on) < 1e-4) return 1;
+    Info<< "Cell ODE parity passed" << endl;
+    return 0;
+}

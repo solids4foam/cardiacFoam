@@ -38,6 +38,7 @@ SourceFiles
 #include "myocardiumPrePacing.H"
 #include "electromechanicalVerificationModel.H"
 #include "templateSignalProvider.H"
+#include "localCellPopulation.H"
 #include "overrideTypeName.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
@@ -86,6 +87,7 @@ class sequentialElectroMechanical
         autoPtr<templateSignalProvider> templateProviderPtr_;
 
         //- Template signals with eikonal tissue: activation solved once, controlDict deltaT
+        autoPtr<localCellPopulation> localCells_;
         bool staticActivation_;
 
         bool activationSolved_;

@@ -31,6 +31,8 @@ Author
 #define configuredIonicModel_H
 
 #include "ionicModel.H"
+#include "ionicModelFamilyInfo.H"
+#include "cellIntegrationGroup.H"
 #include "ionicHeterogeneityOrchestrator.H"
 #include "restartStateIO.H"
 
@@ -47,6 +49,36 @@ class configuredIonicModel
 :
     public ionicModel
 {
+    // Full native state layout for standalone solves, including restart
+    // and writer fields. Coupled models can expose a reduced layout separately.
+    class standaloneBlock final : public cellOdeModel
+    {
+        const configuredIonicModel& model_;
+
+    public:
+        explicit standaloneBlock(const configuredIonicModel& m) : model_(m) {}
+        label cellSize(unsigned) const override { return model_.nEqns(); }
+        unsigned requiredSignals(unsigned) const override { return 0; }
+        void initialiseCell(label i, scalar* y, unsigned) const override;
+        void cellRates
+        (
+            label i, scalar t, const scalar* y, scalar* rates,
+            const cellOdeInputs&, cellOdeCoupling&, unsigned, cellGate*
+        ) const override;
+    };
+
+protected:
+    mutable PtrList<scalarField> STATES_;
+
+    virtual const ionicModelFamilyInfo& familyInfo() const = 0;
+    virtual void nativeRates(label, scalar, const scalar*, scalar*) const = 0;
+    virtual scalar finishPoint(label, scalar) = 0;
+
+private:
+    standaloneBlock standalone_{*this};
+    autoPtr<cellIntegrationGroup> group_;
+    label activeIntegrationPoint_ = 0;
+
 protected:
 
     //- Per-integration-point constants when transmural/named-region/
@@ -55,8 +87,24 @@ protected:
 
 public:
 
-    //- Inherit ionicModel's constructor unchanged
-    using ionicModel::ionicModel;
+    configuredIonicModel
+    (
+        const dictionary& dict, label count, scalar dt, Switch internalVm = false
+    )
+    :
+        ionicModel(dict, count, dt, internalVm),
+        STATES_(count)
+    {}
+
+    const PtrList<scalarField>* ioStatesPtr() const override { return &STATES_; }
+
+    ionicModelIO::VmTransform ioVmTransform() const override
+    {
+        return familyInfo().vmTransform;
+    }
+
+    void solveODE(scalar, scalar, const scalarField&, scalarField&) override;
+    void derivatives(scalar, const scalarField&, scalarField&) const override;
 
     virtual bool supportsRestartState() const override
     {

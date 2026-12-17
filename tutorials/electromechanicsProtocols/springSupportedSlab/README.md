@@ -48,6 +48,75 @@ earlier run of the code):
 ./regression/regressionTest.sh
 ```
 
+## Optional local-cell parity checks
+
+From this directory after a full build, check the individual T-World and
+Land equations and their joint 250 ms trajectory with prescribed shortening.
+The test compares the native scalar and batched first steps with their
+assembled counterparts, tests calcium balance on discarded trial states
+and checks every joint state under reversed component order and CPU batching.
+The third lane is stimulated 21 ms later. The other lanes must still agree
+exactly with the independently integrated scalar cell.
+
+```sh
+(cd regression/cellOdeParity && wmake)
+cellOdeParity
+```
+
+The same executable exercises all twelve scalar and compact batched model pairs at two points with
+integrated, held and ramped voltage. It checks that recomputing current leaves
+accepted states unchanged. Use `cellOdeParity --voltage-trace /path/to/voltage.bin`
+to compare full states, currents, recomputed currents and adaptive step
+estimates across builds with `cmp`. The test checks the selected equations and
+accepted states for ionic alone, tension alone and both together, including
+a partial final batch and both feedback settings. For the native batched models it
+compares four ionic substeps and two tension substeps against repeated
+single steps with constant stretch and calcium. For shared stages it checks
+Euler and Rush–Larsen against repeated steps and native updates. Ten cells
+with different pulses and stretch exercise two full CPU batches and a
+partial tail against the point evaluator. Direct writes and restart restores
+check the native storage in both directions. Provider
+tests exercise voltage-driven Nash–Panfilov and calcium-driven Land.
+
+To compare native integrations across builds on the same platform, run
+`cellOdeParity --native-trace /path/to/trace.bin` once per build with
+different output filenames and compare with `cmp`. Each trace contains
+2,500 samples per mode, scalar then batched. Each sample stores 93 T-World
+states, six Land states, tension and ionic current in native scalar format.
+
+To check local cell restart, supply a new output directory. This runs four
+20 ms slabs (feedback on and off in scalar and CPU batched modes), resumes each at 10 ms and compares activation, calcium,
+tension, deformation gradient and shortening over the second half.
+The batched cases change width from 8 to 11 on restart. Append `--fixed`
+to add two feedback runs with 20 substeps, one with Euler throughout
+and one with Rush–Larsen ionic gates and Euler tension.
+
+```sh
+python3 regression/check_local_restart.py /path/to/new-restart-cases
+```
+
+The following separate experiment uses a 20 × 3 × 7 eikonal slab,
+Guccione elasticity, 10 MPa/m springs and a 50 µs mechanics step. It checks
+all three probes over 250 ms including calcium, tension, deformation
+and activation, and compares end shortening against the original joint
+T-World and Land calculation. The eight-cell CPU batch leaves four cells
+in its last group. Python and NumPy are required.
+
+```sh
+out=$(mktemp -d)
+python3 setup/local_cells.py "$out"
+for backend in scalar batched; do
+    for mode in off on; do
+        (cd "$out/$backend/$mode" && ./Allrun) || exit 1
+    done
+done
+python3 regression/check_local_cells.py "$out"
+```
+
+Use `--reference PATH` on the checker to compare the scalar traces with
+a previous pair of matching `off/` and `on/` cases. The default check
+uses reference peak shortening of 8.508495% and 9.329702%, respectively.
+
 ## Folder structure
 
 ```text
@@ -68,9 +137,12 @@ tutorials/electromechanicsProtocols/springSupportedSlab/
 │   ├── Taprobes, CaiProbes, Vmprobes
 │   ├── electro/, solid/        region fvSchemes, fvSolution, decomposeParDict
 ├── setup/
+│   ├── local_cells.py
 │   ├── sweep_springStiffness.json      stiffness sweep and time-step reference
 │   └── postprocess_springStiffness.py  summary table and figure
 ├── regression/
+│   ├── cellOdeParity/
+│   ├── check_local_cells.py
 │   ├── regressionTest.sh
 │   ├── springSupportedSlab.reference
 │   └── tier, needs-solids4foam

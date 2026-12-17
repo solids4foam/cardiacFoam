@@ -97,7 +97,6 @@ Foam::NashPanfilov::NashPanfilov
 :
     activeTensionModel(dict, num),
     ODESystem(),
-    odeSolver_(ODESolver::New(*this, dict_)),
     STATES_(num),
     ALGEBRAIC_(num),
     RATES_(num),
@@ -195,6 +194,13 @@ void Foam::NashPanfilov::solveAtPoint
     const scalar tEnd   = scaledTime(currentT_ + currentDt_);
     scalar step         = scaledTime(currentDt_);
 
+    if (!odeSolver_)
+    {
+        odeSolver_ = cellIntegrator::New
+        (
+            *this, dict_.found("ODESolver") ? dict_.subDict("ODESolver") : dict_
+        );
+    }
     odeSolver_->solve(tStart, tEnd, STATESI, step);
 
     NashPanfilovcomputeVariables
@@ -238,6 +244,27 @@ void Foam::NashPanfilov::derivatives
         const_cast<scalarField&>(y).data(),
         ALGEBRAIC_TMP.data()
     );
+}
+
+
+void Foam::NashPanfilov::cellRates
+(
+    label, scalar t, const scalar* y, scalar* rates, const cellOdeInputs&,
+    cellOdeCoupling& stage, unsigned, cellGate*
+) const
+{
+    scalar algebraic[NUM_ALGEBRAIC] = {};
+    algebraic[::AV_u] = clamp
+    (
+        (stage.Vm-CONSTANTS_[AC_Vr])/(CONSTANTS_[AC_Vp]-CONSTANTS_[AC_Vr]),
+        scalar(0), scalar(1)
+    );
+    const scalar nativePerMs = timeScaleFactor()/1000;
+    NashPanfilovcomputeVariables
+    (
+        t*nativePerMs, CONSTANTS_.data(), rates, const_cast<scalar*>(y), algebraic
+    );
+    rates[::Ta] *= nativePerMs;
 }
 
 

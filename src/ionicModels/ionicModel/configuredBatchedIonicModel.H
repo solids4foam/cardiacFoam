@@ -247,12 +247,12 @@ protected:
 
     virtual scalar timeScaleFactor() const override
     {
-        return metadata_.timeScale;
+        return metadata_.timeScale();
     }
 
     virtual scalar vmToState(const scalar vm) const override
     {
-        return metadata_.vmInputScale*vm + metadata_.vmInputOffset;
+        return metadata_.vmInputScale()*vm + metadata_.vmInputOffset();
     }
 };
 

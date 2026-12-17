@@ -32,6 +32,7 @@ Author
 #ifndef TWorld_H
 #define TWorld_H
 
+#include "TWorldCell.H"
 #include "configuredIonicModel.H"
 #include "OFstream.H"
 #include "volFields.H"
@@ -49,12 +50,18 @@ namespace Foam
 
 class TWorld
 :
+    public TWorldCell,
     public configuredIonicModel
 {
-    // Private Data
+    scalar ionicInitial(label i, label j) const override { return STATES_[i][j]; }
+    scalarField& ionicConstants(label i) const override { return constants(i); }
+    const StimulusProtocol& cellPulse() const override { return stimulusProtocol(); }
 
-        //- States
-        mutable PtrList<scalarField> STATES_;
+    const ionicModelFamilyInfo& familyInfo() const override;
+    void nativeRates(label, scalar, const scalar*, scalar*) const override;
+    scalar finishPoint(label, scalar) override;
+
+    // Private Data
 
         //- Constants
         mutable scalarField CONSTANTS_;
@@ -65,11 +72,6 @@ class TWorld
         //- Rates
         mutable PtrList<scalarField> RATES_;
 
-
-        //- Active integration point for derivatives() (no index argument)
-        mutable label activeIntegrationPoint_ = 0;
-
-
     // Private Member Functions
 
         //- No copy construct
@@ -79,10 +81,6 @@ class TWorld
         void operator=(const TWorld&) = delete;
 
     protected:
-        virtual const PtrList<scalarField>* ioStatesPtr() const override
-        {
-            return &STATES_;
-        }
 
         virtual const PtrList<scalarField>* ioAlgebraicPtr() const override
         {
@@ -126,10 +124,21 @@ class TWorld
         }
 
 public:
+    cellStateView cellStorage(unsigned links) override
+    {
+        cellStateView view;
+        view.width = NUM_STATES;
+        view.rows = &STATES_;
+        view.points = STATES_.size();
+        view.active.setSize(cellSize(links));
+        forAll(view.active, j) view.active[j] = j;
+        if (!requiredSignals(links)) view.active.last() = contraction_Ca_TRPN;
+        return view;
+    }
+    const cellOdeModel* cellOde() const override { return this; }
 
     //- Runtime type information
     OverrideTypeName("TWorld");
-
 
     //- Tissue types supported by this model (endo / M / epi)
     virtual List<word> supportedTissueTypes() const override;
@@ -151,8 +160,6 @@ public:
         return {}; //No dimensions flag
     }
 
-
-
     // Constructors
 
         //- Construct given a dictionary, the number of integration points and a
@@ -164,24 +171,12 @@ public:
             const Switch solveVmWithinODESolver = false
         );
 
-
     //- Destructor
     virtual ~TWorld();
 
-
     // Member Functions
 
-        virtual void solveODE
-        (
-            const scalar stepStartTime,
-            const scalar deltaT,
-            const scalarField& Vm,
-            scalarField& Im
-        ) override;
-
-
-        //- Number of ODE's to solve
-        //- Vm is advanced linearly across the step from the supplied rate
+    //- Vm is advanced linearly across the step from the supplied rate
     virtual bool supportsVmRateCoupling() const override
     {
         return true;
@@ -205,14 +200,6 @@ public:
             return NUM_STATES;
         }
 
-        //- Derivatives of each ODE with respect to the primary unknown in that
-        virtual void derivatives
-        (
-            const scalar t,
-            const scalarField& y,
-            scalarField& dydt
-        ) const override;
-
         virtual void sweepCurrent
         (
             const word& currentName,
@@ -224,11 +211,9 @@ public:
 
         virtual wordList availableSweepCurrents() const override;
 
-
 };
 
 }
-
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 

@@ -53,6 +53,9 @@ public:
 
     // Member Functions
 
+        //- Prescribed inputs are independent of the cell execution mode.
+        virtual bool supportsCellExecution(bool) const { return true; }
+
         //- Does this provider support the requested signal?
         virtual bool hasSignal(const CouplingSignal s) const = 0;
 

@@ -31,6 +31,7 @@ SourceFiles
 #ifndef TWorldBatched_H
 #define TWorldBatched_H
 
+#include "TWorldCell.H"
 #include "configuredBatchedIonicModel.H"
 #include "TWorld_2025Batch.H"
 #include "StimulusProtocolPOD.H"
@@ -48,8 +49,13 @@ namespace Foam
 
 class TWorldBatched
 :
+    public TWorldCell,
     public configuredBatchedIonicModel
 {
+    scalar ionicInitial(label i, label j) const override { return state(i, j); }
+    scalarField& ionicConstants(label i) const override { return constants(i); }
+    const StimulusProtocol& cellPulse() const override { return stimulusProtocol(); }
+
     template<class Model>
     friend class BatchedKernelModelHooksView;
 
@@ -59,6 +65,7 @@ class TWorldBatched
 protected:
 
     mutable StimulusProtocolPOD stimulusPOD_;
+    mutable scalarField bindingRates_;
 
 #ifdef HAS_CUDA
     bool useDevice_;
@@ -145,6 +152,23 @@ protected:
     ) const override final;
 
 public:
+    void batchRates(const cellBatch&) const override;
+    void publishBatch(const cellBatch&) const override;
+    cellStateView cellStorage(unsigned links) override
+    {
+        cellStateView view;
+        view.width = NUM_STATES;
+        view.points = nCells();
+        view.stateStride = view.points;
+        view.changed = [this]() { markIODirty(); };
+        view.states = statesSoAData();
+        view.rates = ratesSoAData();
+        view.active.setSize(cellSize(links));
+        forAll(view.active, j) view.active[j] = j;
+        if (!requiredSignals(links)) view.active.last() = contraction_Ca_TRPN;
+        return view;
+    }
+    const cellOdeModel* cellOde() const override { return this; }
 
     OverrideTypeName("TWorldBatched");
 

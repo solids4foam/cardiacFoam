@@ -88,16 +88,47 @@ sequentialElectroMechanical::sequentialElectroMechanical
 {
     const ElectromechanicalSignalProvider* prov = electro().provider();
 
-    if
+    const dictionary& dict = electroMechanicalProperties();
+    const word signal = dictionaryKeyCheck::getWord
     (
-        dictionaryKeyCheck::getWord
+        dict, "activeTensionSignal", "electro",
+        wordList({"electro", "templates", "localCells"})
+    );
+    if (signal == "localCells")
+    {
+        if
         (
-            electroMechanicalProperties(),
-            "activeTensionSignal",
-            "electro",
-            wordList({"electro", "templates"})
-        ) == "templates"
-    )
+            prov || electro().dictionaries().myocardiumModel() != "eikonal"
+         || electro().dictionaries().heterogeneityDict()
+         || electromechanicalVerificationModel::configured(dict)
+         || electro().mesh().foundObject<myocardiumPrePacing>
+            (
+                myocardiumPrePacing::typeName
+            )
+        )
+        {
+            FatalIOErrorInFunction(dict)
+                << "localCells requires a homogeneous eikonal run without pre-pacing "
+                << "or verification" << exit(FatalIOError);
+        }
+        localCells_.reset
+        (
+            new localCellPopulation
+            (
+                electro().mesh(), dict.subDict("localCells"), activeTensionModel_()
+            )
+        );
+        activeTensionRequirements_.needsLambda = true;
+        staticActivation_ = true;
+        activationSolved_ = runTime.value() != 0;
+        if (activationSolved_)
+        {
+            localCells_->readRestartState(Ta_.primitiveFieldRef());
+            Ta_.primitiveFieldRef() *= TaScale_;
+            Ta_.correctBoundaryConditions();
+        }
+    }
+    else if (signal == "templates")
     {
         templateProviderPtr_.reset
         (
@@ -117,7 +148,7 @@ sequentialElectroMechanical::sequentialElectroMechanical
         activeTensionModel_->setElectromechanicalSignalProvider(*prov);
     }
 
-    activeTensionModel_->validateProvider();
+    if (!localCells_) activeTensionModel_->validateProvider();
 
     if (solid().mesh().nCells() != electro().mesh().nCells())
     {
@@ -136,7 +167,7 @@ sequentialElectroMechanical::sequentialElectroMechanical
             IOobject
             (
                 "f0",
-                runTime.timeName(),
+                localCells_ ? word("0") : runTime.timeName(),
                 solid().mesh(),
                 IOobject::MUST_READ,
                 IOobject::NO_WRITE
@@ -168,7 +199,7 @@ sequentialElectroMechanical::sequentialElectroMechanical
     }
 
     const bool activeTensionRestarted =
-        activeTensionModel_->readRestartState(solid().mesh());
+        !localCells_ && activeTensionModel_->readRestartState(solid().mesh());
 
     if (activeTensionRestarted)
     {
@@ -270,7 +301,8 @@ sequentialElectroMechanical::sequentialElectroMechanical
 void sequentialElectroMechanical::writeFields(const Time& runTime)
 {
     electroMechanicalModel::writeFields(runTime);
-    activeTensionModel_->writeRestartState(solid().mesh());
+    if (localCells_) localCells_->writeRestartState();
+    else activeTensionModel_->writeRestartState(solid().mesh());
 }
 
 
@@ -507,7 +539,14 @@ bool sequentialElectroMechanical::evolve()
 
     scalarField& TaI = Ta_.primitiveFieldRef();
 
-    activeTensionModel_->calculateTension(t, dt, lambdaField_, TaI);
+    if (localCells_)
+    {
+        localCells_->advance(t, dt, lambdaField_, TaI);
+    }
+    else
+    {
+        activeTensionModel_->calculateTension(t, dt, lambdaField_, TaI);
+    }
 
     if (TaScale_ != 1.0)  // skip no-op multiply; 1.0 is exactly representable
     {

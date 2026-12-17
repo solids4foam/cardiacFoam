@@ -53,3 +53,95 @@ src/electroMechanicalModels/
 - The active-tension models: [activeTensionModels](../activeTensionModels/README.md).
 - The electrophysiology: [electroModels](../electroModels/README.md).
 - The solid solver and its constitutive law (`electroMechanicalLaw`): solids4foam.
+
+## Local cells driven by eikonal activation
+
+In `constant/electroMechanicalProperties`, select the signal path and coupling options.
+
+```foam
+activeTensionSignal localCells;
+localCells
+{
+    batchSize 1;
+    troponinFeedback yes;
+}
+```
+
+In `constant/electro/ionicProperties`, configure the local ionic model and pulse.
+
+```foam
+ionicModel TWorld;
+tissue endocardialCells;
+sex neutral;
+singleCellStimulus
+{
+    stim_start 0; stim_duration 1; stim_amplitude 60;
+    stim_period_S1 1000; nstim1 1; stim_period_S2 0; nstim2 0;
+}
+solver RKF45;
+absTol 1e-8;
+relTol 1e-6;
+```
+
+In `constant/activeTensionProperties`, configure the tension model.
+
+```foam
+activeTensionModel LandNiedererTWorld;
+ODESolver { solver RKF45; absTol 1e-8; relTol 1e-6; }
+```
+
+[The local population](sequentialElectroMechanical/localCellPopulation.C)
+uses one homogeneous parameter set and a single pulse per
+activated point. Negative activation times leave a point unstimulated.
+The assembler advances the ionic and tension states together at every
+stage, using stretch from the previous converged solid step and its
+backward difference capped at ±20 per second. It publishes `localCai`
+in mM and passes tension in kPa through the existing `TaScale` conversion.
+
+The T-World block keeps 87 ionic states. With feedback enabled, the six
+external Land states supply the occupancy rate in the native low-affinity
+buffer term. With feedback disabled, an additional native occupancy at
+unit stretch supplies that rate. Set the Land initial states explicitly
+when comparing matched beats. The [slab generator](../../tutorials/electromechanicsProtocols/springSupportedSlab/setup/local_cells.py)
+sets them from the endocardial T-World initial condition.
+
+For CPU batches select `TWorldcompactBatched` and
+`LandNiedererTWorldBatched` and set `batchSize` (for example 8). Adaptive solves
+advance each point independently. Fixed steps operate on contiguous
+ranges of model-owned state arrays. Stimulus edges split only the
+affected point. The local path excludes pre-pacing,
+verification models and CUDA. The ordinary `electro` and `templates` paths
+remain available.
+
+### Local cell integration
+
+The eikonal driver mounts both models. With `troponinFeedback no;` (the
+default), Land receives calcium at every trial stage. With
+`troponinFeedback yes;`, Land also supplies the occupancy rate at that
+same stage. Each block uses its own tolerances with one shared adaptive
+method and acceptance decision per cell.
+
+For fixed batched updates, set `batchedIntegrator rushLarsen;` in the
+ionic dictionary and `batchedIntegrator euler;` in the tension dictionary.
+Set `batchedSubsteps` at the top level of either dictionary. Both blocks
+use that count and any two explicit counts must agree.
+See [integration settings](../cellOdeModels/README.md#shared-stages).
+
+The core assembly also accepts an ionic component alone or a tension
+component with an external signal provider. Land requires calcium and
+Nash–Panfilov requires voltage. Each model declares these inputs.
+
+### Restarting local cells
+
+Set `restart yes;` in the solid model coefficients before starting the
+slab. Use `writePrecision 17;` for double precision ASCII fields. Resume
+with `startFrom latestTime;` and run `cardiacFoam` directly. Keep the
+original `0/solid/f0`, the solid restart fields and `electro/activationTime`.
+
+At each write the electro region also stores a binary `localCellState_v1_*`
+field. Each mesh cell contributes its accepted ionic and contraction states
+in assembly order followed by the last stretch used by Land. Model names
+and the feedback setting identify the file. Changing the batch width is supported.
+Keep the same mesh ordering, decomposition, model parameters and pacing
+protocol. The file does not record parameter changes or mesh permutations.
+A missing checkpoint at a nonzero start time is an error.

@@ -125,6 +125,15 @@ public:
 
     // Member Functions
 
+        bool supportsCellExecution(bool batch) const override
+        {
+            for (const auto& model : models_)
+            {
+                if (!model.supportsCellExecution(batch)) return false;
+            }
+            return true;
+        }
+
         // Block selection
 
             //- Names of the sub-dictionaries of an ionicModels dictionary

@@ -33,7 +33,7 @@ Author
 
 #include "activeTensionModel.H"
 #include "autoPtr.H"
-#include "ODESolver.H"
+#include "cellIntegrator.H"
 #include "ODESystem.H"
 #include "overrideTypeName.H"
 #include "PtrList.H"
@@ -53,7 +53,7 @@ class LandNiederer
     LandNiederer(const LandNiederer&) = delete;
     void operator=(const LandNiederer&) = delete;
 
-    autoPtr<ODESolver> odeSolver_;
+    autoPtr<cellIntegrator> odeSolver_;
 
     PtrList<scalarField> STATES_;
     PtrList<scalarField> ALGEBRAIC_;

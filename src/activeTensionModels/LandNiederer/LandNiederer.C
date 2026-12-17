@@ -164,7 +164,7 @@ LandNiederer::LandNiederer
 
     const dictionary& solverDict =
         dict_.found("ODESolver") ? dict_.subDict("ODESolver") : dict_;
-    odeSolver_ = ODESolver::New(*this, solverDict);
+    odeSolver_ = cellIntegrator::New(*this, solverDict);
 }
 
 

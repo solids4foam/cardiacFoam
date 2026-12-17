@@ -41,6 +41,24 @@ namespace Foam
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
+namespace Foam
+{
+    const ionicModelFamilyInfo& TWorldFamilyInfo()
+    {
+        static const ionicModelFamilyInfo info
+        {
+            NUM_CONSTANTS,
+            NUM_STATES,
+            NUM_ALGEBRAIC,
+            TWorldCONSTANTS_NAMES,
+            TWorldSTATES_NAMES,
+            TWorldALGEBRAIC_NAMES,
+            v
+        };
+        return info;
+    }
+}
+
 Foam::TWorld::TWorld
 (
     const dictionary& dict,
@@ -50,7 +68,6 @@ Foam::TWorld::TWorld
 )
 :
     configuredIonicModel(dict, num, initialDeltaT, solveVmWithinODESolver),
-    STATES_(num),
     CONSTANTS_(NUM_CONSTANTS, 0.0),
     ALGEBRAIC_(num),
     RATES_(num)
@@ -145,55 +162,30 @@ Foam::scalarField Foam::TWorld::constantsForTissue
 }
 
 
-//  Solve the cell ODE over [tStart, tEnd], converting time bounds to ms for the model
+//  Native voltage units and end-of-step current
 // ------------------------------------------------------------------------- //
-void Foam::TWorld::solveODE
-(
-    const scalar stepStartTime,
-    const scalar deltaT,
-    const scalarField& Vm,
-    scalarField& Im
-)
+const Foam::ionicModelFamilyInfo& Foam::TWorld::familyInfo() const
 {
-    const scalar tStart = stepStartTime * 1000;
-    const scalar tEnd   = (stepStartTime + deltaT) * 1000;
-    const label sampleCell = sampleIntegrationPoint(STATES_.size());
+    return TWorldFamilyInfo();
+}
 
-    forAll(STATES_, integrationPtI)
-    {
-        scalarField& STATESI    = STATES_[integrationPtI];
-        scalarField& ALGEBRAICI = ALGEBRAIC_[integrationPtI];
-        scalarField& RATESI     = RATES_[integrationPtI];
+Foam::scalar Foam::TWorld::finishPoint(label i, scalar tEnd)
+{
+    scalarField& STATESI = STATES_[i];
+    scalarField& ALGEBRAICI = ALGEBRAIC_[i];
+    scalarField& RATESI = RATES_[i];
 
-        scalar& step = ionicModel::step()[integrationPtI];
-
-        if (!solveVmWithinODESolver())
-        {
-            STATESI[v] = Vm[integrationPtI]*1000.0;
-        }
-
-        step = min(step, deltaT * 1000.0);
-        activeIntegrationPoint_ = integrationPtI;
-        setActiveVmRate(integrationPtI);
-        odeSolver().solve(tStart, tEnd, STATESI, step);
-
-        ::TWorldcomputeVariables
-        (
-            tEnd,
-            constants(integrationPtI).data(),
-            RATESI.data(),
-            STATESI.data(),
-            ALGEBRAICI.data(),
-            solveVmWithinODESolver(),
-            stimulusProtocol()
-        );
-        if (integrationPtI == sampleCell)
-        {debugPrintFields(integrationPtI, tStart, tEnd, step);}
-
-        Im[integrationPtI] = ALGEBRAICI[Iion_cm] ;
-    }
-
-    clearVmRate();
+    ::TWorldcomputeVariables
+    (
+        tEnd,
+        constants(i).data(),
+        RATESI.data(),
+        STATESI.data(),
+        ALGEBRAICI.data(),
+        solveVmWithinODESolver(),
+        stimulusProtocol()
+    );
+    return ALGEBRAICI[Iion_cm];
 }
 
 
@@ -211,7 +203,8 @@ void Foam::TWorld::evaluateIonicCurrent
     forAll(STATES_, integrationPtI)
     {
         S = STATES_[integrationPtI];
-        S[v] = Vm[integrationPtI]*1000.0;
+        const auto& units = familyInfo();
+        S[units.voltageStateI] = units.prescribedVm(Vm[integrationPtI]);
         A = 0.0;
         R = 0.0;
 
@@ -230,11 +223,9 @@ void Foam::TWorld::evaluateIonicCurrent
     }
 }
 
-void Foam::TWorld::derivatives
+void Foam::TWorld::nativeRates
 (
-    const scalar t,
-    const scalarField& y,
-    scalarField& dydt
+    label i, scalar t, const scalar* y, scalar* dydt
 ) const
 {
     scalarField ALGEBRAIC_TMP(NUM_ALGEBRAIC, 0.0);
@@ -242,10 +233,10 @@ void Foam::TWorld::derivatives
     ::TWorldcomputeVariables
     (
         t,
-        constants(activeIntegrationPoint_).data(),
-        dydt.data(),                              // RATES (output)
-        const_cast<scalarField&>(y).data(),       // STATES (input)
-        ALGEBRAIC_TMP.data(),                     // ALGEBRAIC (scratch)
+        constants(i).data(),
+        dydt,
+        const_cast<scalar*>(y),
+        ALGEBRAIC_TMP.data(),
         solveVmWithinODESolver(),
         stimulusProtocol()
     );
@@ -335,4 +326,47 @@ void Foam::TWorld::sweepCurrent
 Foam::wordList Foam::TWorld::availableSweepCurrents() const
 {
     return TWorldDependencyMap().toc();
+}
+
+Foam::label Foam::TWorldCell::cellSize(unsigned links) const
+{
+    static_assert(contraction_TmBlocked + 6 == NUM_STATES, "TWorld layout");
+    return contraction_TmBlocked + (requiredSignals(links) ? 0 : 1);
+}
+
+void Foam::TWorldCell::initialiseCell(label point, scalar* y, unsigned links) const
+{
+    for (label j=0; j<contraction_TmBlocked; ++j) y[j] = ionicInitial(point, j);
+    if (!requiredSignals(links))
+    {
+        y[contraction_TmBlocked] = ionicInitial(point, contraction_Ca_TRPN);
+    }
+}
+
+void Foam::TWorldCell::publishCell(const scalar* y, cellOdeCoupling& stage) const
+{
+    stage.Cai = y[cai];
+    stage.Vm = y[v];
+}
+
+void Foam::TWorldCell::cellRates
+(
+    label point, scalar, const scalar* y, scalar* rates,
+    const cellOdeInputs& input, cellOdeCoupling& stage, unsigned links, cellGate* gates
+) const
+{
+    // The local driver splits at stimulus edges. The native kernel uses
+    // time only for the stimulus, evaluated here inside its first pulse.
+    static const StimulusProtocol rest;
+    scalar a[NUM_ALGEBRAIC];
+    const bool feedback = requiredSignals(links);
+    const scalar native = feedback ? 0 : y[contraction_TmBlocked];
+    TWorldcomputeVariables
+    (
+        0, ionicConstants(point).data(), rates, const_cast<scalar*>(y), a,
+        true, input.stimulated ? cellPulse() : rest,
+        &native, feedback ? &stage.binding : nullptr
+    );
+    if (gates) gateCoefficients(cellSize(links), ionicConstants(point).data(), a, gates);
+    if (!feedback) rates[contraction_TmBlocked] = a[AV_d_contraction_Ca_TRPN];
 }

@@ -53,10 +53,11 @@ class Courtemanche
 :
     public configuredIonicModel
 {
-    // Private Data
+    const ionicModelFamilyInfo& familyInfo() const override;
+    void nativeRates(label, scalar, const scalar*, scalar*) const override;
+    scalar finishPoint(label, scalar) override;
 
-        //- States
-        mutable PtrList<scalarField> STATES_;
+    // Private Data
 
         //- Constants
         mutable scalarField CONSTANTS_;
@@ -67,11 +68,6 @@ class Courtemanche
         //- Rates
         mutable PtrList<scalarField> RATES_;
 
-
-        //- Active integration point for derivatives() (no index argument)
-        mutable label activeIntegrationPoint_ = 0;
-
-
     // Private Member Functions
 
         //- No copy construct
@@ -81,10 +77,6 @@ class Courtemanche
         void operator=(const Courtemanche&) = delete;
 
 protected:
-        virtual const PtrList<scalarField>* ioStatesPtr() const override
-        {
-            return &STATES_;
-        }
 
         virtual const PtrList<scalarField>* ioAlgebraicPtr() const override
         {
@@ -127,12 +119,10 @@ protected:
             return NUM_ALGEBRAIC;
         }
 
-
         public:
 
         //- Runtime type information
         OverrideTypeName("Courtemanche");
-
 
         //- Tissue types supported by this model
         virtual List<word> supportedTissueTypes() const override;
@@ -156,8 +146,6 @@ protected:
             return {}; //No dimensions flag
         }
 
-
-
         // Constructors
 
             //- Construct given a dictionary, the number of integration points and a
@@ -169,26 +157,12 @@ protected:
                 const Switch solveVmWithinODESolver = false
             );
 
-
         //- Destructor
         virtual ~Courtemanche();
 
-
         // Member Functions
 
-
-
-            virtual void solveODE
-            (
-                const scalar stepStartTime,
-                const scalar deltaT,
-                const scalarField& Vm,
-                scalarField& Im
-            ) override;
-
-
-            //- Number of ODE's to solve
-            //- Vm is advanced linearly across the step from the supplied rate
+    //- Vm is advanced linearly across the step from the supplied rate
     virtual bool supportsVmRateCoupling() const override
     {
         return true;
@@ -212,14 +186,6 @@ protected:
                 return NUM_STATES;
             }
 
-            //- Derivatives of each ODE with respect to the primary unknown in that
-            virtual void derivatives
-            (
-                const scalar t,
-                const scalarField& y,
-                scalarField& dydt
-            ) const override;
-
             virtual void sweepCurrent
             (
                 const word& currentName,
@@ -231,11 +197,9 @@ protected:
 
             virtual wordList availableSweepCurrents() const override;
 
-
 };
 
 }
-
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 

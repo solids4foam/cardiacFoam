@@ -25,11 +25,6 @@ License
 
 namespace
 {
-    Foam::scalar buenoOrovioTransformedVm(const Foam::scalarField& S)
-    {
-        return S[0] * 85.7 - 84.0;
-    }
-
     const std::array<Foam::batchedRushLarsenEntry, NUM_STATES>
     BuenoOrovioRushLarsenDispatch = []()
     {
@@ -58,24 +53,7 @@ namespace
 
 namespace Foam
 {
-    const ionicModelFamilyInfo& BuenoOrovioFamilyInfo()
-    {
-        static const ionicModelFamilyInfo info
-        {
-            NUM_CONSTANTS,
-            NUM_STATES,
-            NUM_ALGEBRAIC,
-            BuenoOrovioCONSTANTS_NAMES,
-            BuenoOrovioSTATES_NAMES,
-            BuenoOrovioALGEBRAIC_NAMES,
-            u,
-            1000.0,
-            1000.0/85.7,
-            84.0/85.7,
-            &buenoOrovioTransformedVm
-        };
-        return info;
-    }
+    const ionicModelFamilyInfo& BuenoOrovioFamilyInfo();
 }
 
 #include "addToRunTimeSelectionTable.H"

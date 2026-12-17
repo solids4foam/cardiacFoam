@@ -49,8 +49,7 @@ Foam::genericModel::genericModel
     const Switch solveVmWithinODESolver
 )
 :
-    ionicModel(dict, num, initialDeltaT, solveVmWithinODESolver),
-    STATES_(num),
+    configuredIonicModel(dict, num, initialDeltaT, solveVmWithinODESolver),
     CONSTANTS_(NUM_CONSTANTS, 0.0),
     ALGEBRAIC_(num),
     RATES_(num)
@@ -99,80 +98,53 @@ Foam::List<Foam::word> Foam::genericModel::supportedTissueTypes() const
 
 
 // ------------------------------------------------------------------------- //
-//  Solve ODE with mixed singleCell implementation and 1D-3D condition
+//  Native voltage units and end-of-step current
 // ------------------------------------------------------------------------- //
-void Foam::genericModel::solveODE
-(
-    const scalar stepStartTime,
-    const scalar deltaT,
-    const scalarField& Vm,
-    scalarField& Im
-)
+const Foam::ionicModelFamilyInfo& Foam::genericModel::familyInfo() const
 {
-    const scalar tStart = stepStartTime * 1000;
-    const scalar tEnd   = (stepStartTime + deltaT) * 1000;
-    const label sampleCell = sampleIntegrationPoint(STATES_.size());
-
-    forAll(STATES_, integrationPtI)
+    static const ionicModelFamilyInfo info
     {
-        scalarField& STATESI    = STATES_[integrationPtI];
-        scalarField& ALGEBRAICI = ALGEBRAIC_[integrationPtI];
-        scalarField& RATESI     = RATES_[integrationPtI];
-
-        scalar& step = ionicModel::step()[integrationPtI];
-
-        // If Vm is solved by the PDE, feed that Vm (in mV) into the cell model
-        if (!solveVmWithinODESolver())
-        {
-            STATESI[0] = Vm[integrationPtI]*1000.0;
-        }
-
-        // Clamp time step (ms)
-        step = min(step, deltaT * 1000.0);
-        // Advance ODE system for all states
-        odeSolver().solve(tStart, tEnd, STATESI, step);
-
-        // Update algebraics and rates at tEnd (includes Iion and I_stim)
-        ::genericModelcomputeVariables
-        (
-            tEnd,
-            CONSTANTS_.data(),
-            RATESI.data(),
-            STATESI.data(),
-            ALGEBRAICI.data(),
-            tissue(),
-            solveVmWithinODESolver(),
-            stimulusProtocol()
-        );
-        if (integrationPtI == sampleCell)
-        {debugPrintFields(integrationPtI, tStart, tEnd, step);}
-
-        // Total ionic current density used by PDE
-        Im[integrationPtI] = ALGEBRAICI[Iion_cm] ;
-    }
+        NUM_CONSTANTS, NUM_STATES, NUM_ALGEBRAIC,
+        genericModelCONSTANTS_NAMES, genericModelSTATES_NAMES,
+        genericModelALGEBRAIC_NAMES, 0
+    };
+    return info;
 }
 
-void Foam::genericModel::derivatives
-(
-    const scalar t,
-    const scalarField& y,
-    scalarField& dydt
-) const
+Foam::scalar Foam::genericModel::finishPoint(label i, scalar t)
 {
-    // Must match NUM_ALGEBRAIC from the generated genericModel code
-    scalarField ALGEBRAIC_TMP(NUM_ALGEBRAIC, 0.0);
-
     ::genericModelcomputeVariables
     (
         t,
-        CONSTANTS_.data(),
-        dydt.data(),                              // RATES (output)
-        const_cast<scalarField&>(y).data(),       // STATES (input)
-        ALGEBRAIC_TMP.data(),                     // ALGEBRAIC (scratch)
+        constants(i).data(),
+        RATES_[i].data(),
+        STATES_[i].data(),
+        ALGEBRAIC_[i].data(),
         tissue(),
         solveVmWithinODESolver(),
         stimulusProtocol()
     );
+    return ALGEBRAIC_[i][Iion_cm];
+}
+
+void Foam::genericModel::nativeRates
+(
+    label i, scalar t, const scalar* y, scalar* rates
+) const
+{
+    scalarField scratch(NUM_ALGEBRAIC, 0.0);
+    ::genericModelcomputeVariables
+    (
+        t,
+        constants(i).data(),
+        rates,
+        const_cast<scalar*>(y),
+        scratch.data(),
+        tissue(),
+        solveVmWithinODESolver(),
+        stimulusProtocol()
+    );
+    if (!solveVmWithinODESolver()) rates[familyInfo().voltageStateI] = activeVmRate();
 }
 
 // ------------------------------------------------------------------------- //

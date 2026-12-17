@@ -25,24 +25,7 @@ License
 
 namespace Foam
 {
-    const ionicModelFamilyInfo& TWorldFamilyInfo()
-    {
-        static const ionicModelFamilyInfo info
-        {
-            NUM_CONSTANTS,
-            NUM_STATES,
-            NUM_ALGEBRAIC,
-            TWorldCONSTANTS_NAMES,
-            TWorldSTATES_NAMES,
-            TWorldALGEBRAIC_NAMES,
-            v,
-            1000.0,
-            1000.0,
-            0.0,
-            nullptr
-        };
-        return info;
-    }
+    const ionicModelFamilyInfo& TWorldFamilyInfo();
 }
 
 #include "addToRunTimeSelectionTable.H"
@@ -120,6 +103,80 @@ namespace
 
         return t;
     }();
+}
+
+void Foam::TWorldBatched::publishBatch(const cellBatch& batch) const
+{
+    for (label k=0; k<batch.count; ++k)
+    {
+        batch.signals[k].Cai = state(batch.first+k, cai);
+        batch.signals[k].Vm = state(batch.first+k, v);
+    }
+}
+
+void Foam::TWorldBatched::batchRates(const cellBatch& batch) const
+{
+    const bool feedback = requiredSignals(batch.links);
+    if (feedback)
+    {
+        if (bindingRates_.size() < batch.count) bindingRates_.setSize(batch.count);
+        for (label k=0; k<batch.count; ++k)
+            bindingRates_[k] = batch.signals[k].binding;
+    }
+    const auto pulse = stimulusIO::toPOD(stimulusProtocol());
+    const auto rest = stimulusIO::toPOD(StimulusProtocol());
+    // Each run shares a pulse status. The native kernel retains the
+    // population stride even when the range covers a partial batch.
+    for (label begin=0; begin<batch.count;)
+    {
+        const bool active = batch.inputs[begin].stimulated;
+        label end = begin+1;
+        while (end<batch.count && batch.inputs[end].stimulated==active) ++end;
+        TWorldComputeVariablesBatch
+        (
+            0, constants(0).cdata(), nCells(), batch.first+begin, batch.first+end,
+            statesSoAData(), ratesSoAData(), supportSoAData(), true,
+            active ? pulse : rest, feedback ? bindingRates_.cdata()+begin : nullptr
+        );
+        begin = end;
+    }
+    if (batch.gates)
+    {
+        scalar supportValues[NUM_TWORLD_BATCH_SUPPORT];
+        for (label k=0; k<batch.count; ++k)
+        {
+            for (label s=0; s<NUM_TWORLD_BATCH_SUPPORT; ++s)
+                supportValues[s] = supportSoAData()[s*nCells()+batch.first+k];
+            for (label j=0; j<cellSize(batch.links); ++j)
+            {
+                auto& gate = batch.gates[j*batch.count+k];
+                if (!resolveSupportRushLarsenEntry
+                    (TWorldRushLarsenDispatch[j], constants(0).cdata(),
+                     supportValues, VSMALL, gate.steady, gate.tau))
+                    gate.tau = 0;
+            }
+        }
+    }
+}
+
+// The assembled ionic block uses the native dispatch table, including
+// the same Euler fallback for states without valid gate coefficients.
+void Foam::TWorldCell::gateCoefficients
+(
+    label size, const scalar* constants, const scalar* algebraic, cellGate* gates
+)
+{
+    scalar support[NUM_TWORLD_BATCH_SUPPORT] = {};
+    for (label i=0; i<size; ++i)
+    {
+        const auto& entry = TWorldRushLarsenDispatch[i];
+        projectScalarRushLarsenEntryToSupport(entry, constants, algebraic, support);
+        if (!resolveSupportRushLarsenEntry
+            (entry, constants, support, VSMALL, gates[i].steady, gates[i].tau))
+        {
+            gates[i].tau = 0;
+        }
+    }
 }
 
 #ifdef HAS_CUDA

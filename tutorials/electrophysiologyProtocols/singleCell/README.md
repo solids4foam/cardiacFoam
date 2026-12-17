@@ -105,6 +105,11 @@ outputVariables
 }
 ```
 
+Choose the same execution mode for ionic and active-tension models. For
+example, pair `TWorld` with `LandNiedererTWorld` or `TWorldcompactBatched`
+with `LandNiedererTWorldBatched`. Independent integration settings can
+still differ between the two models.
+
 `constant/activeTensionProperties` holds the active-tension model, its ODE
 settings and its outputs:
 

@@ -297,13 +297,19 @@ LandNiedererTWorld::LandNiedererTWorld
         RATES_.set(i, new scalarField(NUM_STATES, 0.0));
     }
 
-    // Build ODE solver
-    const dictionary& solverDict =
-        dict.found("ODESolver")
-      ? dict.subDict("ODESolver")
-      : dict;                                  // fallback to outer dict
+}
 
-    odeSolver_ = ODESolver::New(*this, solverDict);
+// Joint integration constructs only the assembled solver.
+cellIntegrator& LandNiedererTWorld::standaloneSolver()
+{
+    if (!odeSolver_)
+    {
+        odeSolver_ = cellIntegrator::New
+        (
+            *this, dict_.found("ODESolver") ? dict_.subDict("ODESolver") : dict_
+        );
+    }
+    return odeSolver_();
 }
 
 
@@ -359,7 +365,7 @@ void LandNiedererTWorld::preconditionToRestingState(const scalarField& restingCa
             currentDriveSignal_ = restingCai[i];
             precondStates = STATES_[i];
             scalar step = preconditioningTime / 100.0;
-            odeSolver_->solve(0.0, preconditioningTime, precondStates, step);
+            standaloneSolver().solve(0.0, preconditioningTime, precondStates, step);
         }
 
         STATES_[i] = precondStates;
@@ -489,7 +495,7 @@ void LandNiedererTWorld::solveAtPoint
     const scalar tEnd   = scaledTime(currentT_ + currentDt_);
     scalar step         = scaledTime(currentDt_);
 
-    odeSolver_->solve(tStart, tEnd, STATES_i, step);
+    standaloneSolver().solve(tStart, tEnd, STATES_i, step);
 
     // ------------------------------------------------------------------
     // 5. Recompute final algebraic values (including Ta)
@@ -514,3 +520,31 @@ void LandNiedererTWorld::solveAtPoint
 } // End namespace Foam
 
 // ************************************************************************* //
+
+Foam::label Foam::LandTWorldCell::cellSize(unsigned) const
+{
+    return NUM_STATES;
+}
+
+void Foam::LandTWorldCell::initialiseCell(label point, scalar* y, unsigned) const
+{
+    for (label j=0; j<NUM_STATES; ++j) y[j] = tensionInitial(point, j);
+}
+
+void Foam::LandTWorldCell::cellRates
+(
+    label, scalar t, const scalar* y, scalar* rates,
+    const cellOdeInputs& input, cellOdeCoupling& stage, unsigned, cellGate*
+) const
+{
+    scalar a[NUM_ALGEBRAIC] = {};
+    a[AV_Cai] = stage.Cai;
+    a[AV_lambda] = input.stretch;
+    a[AV_lambda_rate] = input.stretchRate;
+    LandNiedererTWorld2025computeVariables
+    (
+        t, tensionConstants().data(), rates, const_cast<scalar*>(y), a
+    );
+    stage.binding = rates[Ca_TRPN];
+    stage.Ta = a[AV_Ta];
+}

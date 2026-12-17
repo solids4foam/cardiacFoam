@@ -148,7 +148,8 @@ CARDIAC_HOST_DEVICE inline void TWorldComputeVariablesBatch
     double*       __restrict__ RATES_SoA,
     double*       __restrict__ SUPPORT_SoA,
     const bool solveVmWithinODESolver,
-    const StimulusProtocolPOD& stimulus
+    const StimulusProtocolPOD& stimulus,
+    const double* bindingRates = nullptr
 )
 {
     const double Istim = computeStimulusPOD(t, stimulus);
@@ -561,7 +562,8 @@ CARDIAC_HOST_DEVICE inline void TWorldComputeVariablesBatch
         const double a_d_buffers_SLLsl   = CONSTANTS[AC_kon_sll] * s_casl * (CONSTANTS[AC_Bmax_SLlowsl]  - s_buffers_SLLsl) - CONSTANTS[AC_koff_sll] * s_buffers_SLLsl;
         const double a_d_buffers_SRB     = CONSTANTS[AC_kon_sr]  * s_cai  * (CONSTANTS[AC_Bmax_SR]      - s_buffers_SRB)    - CONSTANTS[AC_koff_sr]  * s_buffers_SRB;
         const double a_d_buffers_TnCHc   = CONSTANTS[AC_kon_tnchca] * s_cai * (CONSTANTS[AC_Bmax_TnChigh] - s_buffers_TnCHc - s_buffers_TnCHm) - CONSTANTS[AC_koff_tnchca] * s_buffers_TnCHc;
-        const double a_d_buffers_TnClow  = CONSTANTS[AC_Bmax_TnClow] * a_d_contraction_Ca_TRPN;
+        const double a_d_buffers_TnClow  = CONSTANTS[AC_Bmax_TnClow]
+            * (bindingRates ? bindingRates[cellI-beginCell] : a_d_contraction_Ca_TRPN);
         const double a_J_CaB_cytosol = a_d_buffers_TnClow + a_d_buffers_TnCHc + a_d_buffers_CaM + a_d_buffers_Myosin_ca + a_d_buffers_SRB;
         const double a_J_CaB_junction = a_d_buffers_SLLj + a_d_buffers_SLHj;
         const double a_J_CaB_sl       = a_d_buffers_SLLsl + a_d_buffers_SLHsl;

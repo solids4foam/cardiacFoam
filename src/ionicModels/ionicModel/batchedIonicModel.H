@@ -1160,6 +1160,7 @@ protected:
         }
 
 public:
+    bool isBatched() const override { return true; }
 
         virtual bool supportsRestartState() const override
         {

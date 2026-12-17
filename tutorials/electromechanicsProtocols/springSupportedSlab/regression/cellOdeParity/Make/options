@@ -1,0 +1,15 @@
+SRC = ../../../../../src
+EXE_INC = \
+    -I$(SRC)/electroModels/lnInclude \
+    -I$(SRC)/couplingModels/lnInclude \
+    -I$(SRC)/cellOdeModels/lnInclude \
+    -I$(SRC)/ionicModels/lnInclude \
+    -I$(SRC)/activeTensionModels/lnInclude \
+    -I$(SRC)/genericWriter/lnInclude \
+    -I$(LIB_SRC)/ODE/lnInclude \
+    -I$(LIB_SRC)/finiteVolume/lnInclude \
+    -I$(LIB_SRC)/meshTools/lnInclude
+
+EXE_LIBS = \
+    -L$(FOAM_USER_LIBBIN) -lelectroModels -lionicModels -lcellOdeModels -lactiveTensionModels \
+    -lgenericWriter -lODE -lfiniteVolume -lmeshTools

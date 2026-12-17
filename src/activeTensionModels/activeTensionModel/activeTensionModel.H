@@ -43,6 +43,7 @@ SourceFiles
 #include "error.H"
 #include "label.H"
 #include "runTimeSelectionTables.H"
+#include "cellOdeModel.H"
 #include "scalarField.H"
 #include "volFields.H"
 #include "wordList.H"
@@ -106,6 +107,13 @@ protected:
     }
 
 public:
+        const dictionary& dict() const { return dict_; }
+
+        // Optional capability for local ODE assembly.
+        virtual cellStateView cellStorage(unsigned) { return {}; }
+        virtual const cellOdeModel* cellOde() const { return nullptr; }
+        virtual bool isBatched() const { return false; }
+
 
     //- State vector of every integration point, or nullptr
     const PtrList<scalarField>* states() const

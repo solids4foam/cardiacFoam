@@ -33,8 +33,9 @@ Authors
 #define ionicModel_H
 
 #include "runTimeSelectionTables.H"
+#include "cellOdeModel.H"
 #include "ODESystem.H"
-#include "ODESolver.H"
+#include "cellIntegrator.H"
 #include "word.H"
 #include "Switch.H"
 #include "OFstream.H"
@@ -50,7 +51,6 @@ Authors
 
 namespace Foam
 {
-
 
 //- A system advanced in lockstep with a pre-paced single ionic cell and
 //  included in its convergence check.
@@ -79,7 +79,7 @@ class ionicModel
 {
     // Private Data
         //- ODE solver
-        autoPtr<ODESolver> odeSolver_;
+        autoPtr<cellIntegrator> odeSolver_;
 
         //- Copy of the model dictionary
         dictionary dict_;
@@ -141,6 +141,15 @@ class ionicModel
         mutable ionicModelIO::ExportedNamesCache debugNamesCache_;
 
     public:
+        // Optional capability for local ODE assembly.
+        virtual cellStateView cellStorage(unsigned) { return {}; }
+        virtual const cellOdeModel* cellOde() const { return nullptr; }
+        virtual bool isBatched() const { return false; }
+        bool supportsCellExecution(bool batch) const override
+        {
+            return batch == isBatched();
+        }
+
         //- Overwrite the state vector of every integration point; false when
         //  the model does not expose its states
         virtual bool setStates(const UList<scalarField>& states);
@@ -347,11 +356,11 @@ public:
 
 
         //- ODE solver
-        ODESolver& odeSolver()
+        cellIntegrator& odeSolver()
         {
             if (!odeSolver_)
             {
-                odeSolver_.reset(ODESolver::New(*this, dict_));
+                odeSolver_.reset(cellIntegrator::New(*this, dict_));
             }
             return odeSolver_();
         }

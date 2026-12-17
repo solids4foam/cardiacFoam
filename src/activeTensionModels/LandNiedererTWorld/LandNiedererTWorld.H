@@ -53,11 +53,12 @@ SourceFiles
 #ifndef LandNiedererTWorld_H
 #define LandNiedererTWorld_H
 
+#include "LandTWorldCell.H"
 #include "activeTensionModel.H"
 #include "overrideTypeName.H"
 
 #include "ODESystem.H"
-#include "ODESolver.H"
+#include "cellIntegrator.H"
 #include "autoPtr.H"
 #include "PtrList.H"
 #include "scalarField.H"
@@ -70,13 +71,18 @@ namespace Foam
 
 class LandNiedererTWorld
 :
+    public LandTWorldCell,
     public activeTensionModel,
     public ODESystem
 {
+    scalar tensionInitial(label i, label j) const override { return STATES_[i][j]; }
+    scalarField& tensionConstants() const override { return CONSTANTS_; }
+
     // Private data
 
         //- ODE solver
-        autoPtr<ODESolver> odeSolver_;
+        autoPtr<cellIntegrator> odeSolver_;
+        cellIntegrator& standaloneSolver();
 
         //- Per-integration-point ODE state storage
         PtrList<scalarField> STATES_;
@@ -187,6 +193,15 @@ protected:
 
 
 public:
+    cellStateView cellStorage(unsigned) override
+    {
+        cellStateView view;
+        view.width = NUM_STATES;
+        view.rows = &STATES_;
+        view.points = STATES_.size();
+        return view;
+    }
+    const cellOdeModel* cellOde() const override { return this; }
 
     OverrideTypeName("LandNiedererTWorld");
 

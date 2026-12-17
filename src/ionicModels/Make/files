@@ -1,4 +1,5 @@
 ionicModel/ionicModel.C
+ionicModel/configuredIonicModel.C
 ionicModel/ionicSelector.C
 ionicModel/ionicHeterogeneity.C
 ionicModel/ionicHeterogeneityOrchestrator.C

@@ -1,0 +1,96 @@
+/*---------------------------------------------------------------------------*\
+License
+    This file is part of cardiacFoam.
+
+    cardiacFoam is free software: you can redistribute it and/or modify it
+    under the terms of the GNU General Public License as published by the
+    Free Software Foundation, either version 3 of the License, or (at your
+    option) any later version.
+
+    cardiacFoam is distributed in the hope that it will be useful, but
+    WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+    General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with cardiacFoam.  If not, see <http://www.gnu.org/licenses/>.
+
+\*---------------------------------------------------------------------------*/
+
+#ifndef cellIntegrator_H
+#define cellIntegrator_H
+
+#include "ODESolver.H"
+#include "cellOdeModel.H"
+#include <vector>
+
+namespace Foam
+{
+
+// One numerical method per block. Adaptive methods share a tableau and
+// acceptance decision. Fixed methods consume the same trial derivatives.
+struct cellComponentIntegrator
+{
+    enum method { adaptive, euler, rushLarsen };
+    method scheme;
+    label offset;
+    label size;
+    scalar absTol;
+    scalar relTol;
+
+    void advanceBatch(scalar, const cellStateView&, const cellBatch&) const;
+    void advance
+    (
+        scalar dt, scalarField& y, const scalarField& rates, const List<cellGate>& gates
+    ) const;
+};
+
+struct cellIntegrationPlan
+{
+    std::vector<cellComponentIntegrator> components;
+    label substeps = 1;
+
+    // Returns the controller settings owned by the selected models.
+    const dictionary& configure
+    (
+        const std::vector<const cellOdeModel*>& models,
+        const std::vector<const dictionary*>& settings, unsigned links, bool batched
+    );
+};
+
+class cellStageSystem : public ODESystem
+{
+public:
+    virtual void stage
+    (
+        scalar, const scalarField&, scalarField&, cellGate*
+    ) const = 0;
+};
+
+// One instance per independently advanced system. The caller owns the
+// accepted state, time units and next step estimate for each point.
+class cellIntegrator
+{
+public:
+    virtual ~cellIntegrator() = default;
+
+    static autoPtr<cellIntegrator> New
+    (
+        const ODESystem& equations,
+        const dictionary& settings
+    );
+
+    static autoPtr<cellIntegrator> New
+    (
+        const cellStageSystem& equations, const dictionary& settings,
+        const cellIntegrationPlan& plan
+    );
+
+    virtual void solve
+    (
+        scalar from, scalar to, scalarField& states, scalar& step
+    ) const = 0;
+};
+
+}
+#endif

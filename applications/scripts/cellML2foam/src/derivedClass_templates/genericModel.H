@@ -32,7 +32,7 @@ Author
 #ifndef genericModel_H
 #define genericModel_H
 
-#include "ionicModel.H"
+#include "configuredIonicModel.H"
 #include "OFstream.H"
 #include "volFields.H"
 #include "genericModel_YYYYNames.H"
@@ -49,12 +49,18 @@ namespace Foam
 
 class genericModel
 :
-    public ionicModel
+    public configuredIonicModel
 {
-    // Private Data
+    // Adjust for models with a different Vm index or native units.
+    const ionicModelFamilyInfo& familyInfo() const override;
+    void nativeRates(label, scalar, const scalar*, scalar*) const override;
+    scalar finishPoint(label, scalar) override;
 
-        //- States
-        mutable PtrList<scalarField> STATES_;
+    scalarField& constants(label i) const
+    {
+        return HETEROGENEOUS_CONSTANTS_.empty()
+            ? CONSTANTS_ : HETEROGENEOUS_CONSTANTS_[i];
+    }
 
         //- Constants
         mutable scalarField CONSTANTS_;
@@ -75,11 +81,6 @@ class genericModel
         void operator=(const genericModel&) = delete;
 
     protected:
-        virtual const PtrList<scalarField>* ioStatesPtr() const override
-        {
-            return &STATES_;
-        }
-
         virtual const PtrList<scalarField>* ioAlgebraicPtr() const override
         {
             return &ALGEBRAIC_;
@@ -150,29 +151,11 @@ public:
 
     // Member Functions
 
-        virtual void solveODE
-        (
-            const scalar stepStartTime,
-            const scalar deltaT,
-            const scalarField& Vm,
-            scalarField& Im
-        ) override;
-
-
         //- Number of ODE's to solve
         virtual label nEqns() const override
         {
             return NUM_STATES;
         }
-
-        //- Derivatives of each ODE with respect to the primary unknown in that
-        //  equation
-        virtual void derivatives
-        (
-            const scalar t,
-            const scalarField& y,
-            scalarField& dydt
-        ) const override;
 
         virtual void sweepCurrent
         (

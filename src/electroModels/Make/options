@@ -63,6 +63,7 @@ EXE_INC = \
     -I../genericWriter/lnInclude \
     -I../activeTensionModels/lnInclude \
     -I../couplingModels/lnInclude \
+    -I../cellOdeModels/lnInclude \
     -I$(SOLIDS4FOAM_ROOT)/src/solids4FoamModels/lnInclude \
     -I$(LIB_SRC)/finiteVolume/lnInclude \
     -I$(LIB_SRC)/meshTools/lnInclude \
@@ -75,7 +76,7 @@ LIB_LIBS = \
     -L$(FOAM_USER_LIBBIN) \
     $(VERSION_SPECIFIC_LIBS) \
     -lnumericsModels \
-    -lionicModels \
+    -lionicModels -lcellOdeModels \
     -lgenericWriter \
     -lactiveTensionModels \
     -lfiniteVolume \
