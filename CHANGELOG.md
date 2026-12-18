@@ -12,6 +12,15 @@ breaks existing cases with **Breaking**.
 
 ### Added
 
+- Coupled cell integration (`cellOdeModels`): an ionic and an active-tension
+  model advance as one system per cell, in the same stages, in the
+  myocardium reaction step (monodomain, bidomain), the single-cell solver
+  and tissue pre-pacing. `troponinFeedback yes` in
+  `electroMechanicalProperties` returns the troponin binding rate of
+  `LandNiedererTWorld` to `TWorld` within each stage. `activeTensionSignal
+  localCells` runs ionic and tension cells driven by an eikonal activation
+  (#134).
+
 - Newton solver for the advection-diffusion eikonal: `eikonalNonlinearSolver
   newton` in `myocardiumProperties` solves the same discrete equation by PETSc
   SNES (Jacobian-free Newton-Krylov, or a coloured finite-difference Jacobian
@@ -42,6 +51,19 @@ breaks existing cases with **Breaking**.
 
 ### Changed
 
+- **Breaking:** every model reads its integration settings from one
+  `ODESolver` block: an OpenFOAM adaptive solver with `absTol`, `relTol`,
+  `maxSteps`, or for batched models `euler` / `rushLarsen` with `substeps`.
+  `batchedIntegrator`, `batchedSubsteps` and flat `solver`, `absTol`,
+  `relTol`, `maxSteps`, `substeps` entries stop the run; pre-pacing
+  overrides take an `ODESolver` block too (#134).
+- **Breaking:** electro-driven active tension integrates with the ionic
+  model, so both must be scalar or both batched and support the coupled
+  cell; another pairing stops at setup (#134).
+- Pre-pacing converges when every state changes by at most
+  `absoluteTolerance + tolerance*max(|a|, |b|)` between beats
+  (`absoluteTolerance` defaults to 1e-10; `tolerance` to 1e-3 with active
+  tension, 1e-4 without), and a restart no longer pre-paces (#134).
 - **Breaking:** the electro model reads one dictionary per topic:
   `electroProperties` (root), `myocardiumProperties`, `ionicProperties`,
   `conductionSystemProperties`, `torsoProperties`, `ecgProperties` and
@@ -63,6 +85,8 @@ breaks existing cases with **Breaking**.
 
 ### Fixed
 
+- `AlievPanfilov` (scalar): a prescribed SBDF2 voltage ramp now moves
+  `Vm` by the full rate times the step; it was 12.9 times too small (#134).
 - Bath bidomain cases with a myocardium `cellZone` no longer stop at start-up
   ("no fvMeshSubset mapping was supplied") or read `phiI` at the wrong size
   on restart when cardiacFoam is built with GCC 13, as on the OpenCFD

@@ -63,7 +63,7 @@ The central abstraction is `Foam::ionicModel` in
 `src/ionicModels/ionicModel/ionicModel.H`. It provides:
 
 - runtime selection through `ionicModel::New(...)`
-- ownership of the OpenFOAM `ODESolver`
+- an adaptive `cellIntegrator` for models that integrate themselves
 - per-integration-point ODE step sizes via `step_`
 - dictionary-backed configuration storage
 - tissue or dimension selection helpers
@@ -82,6 +82,10 @@ addToRunTimeSelectionTable(ionicModel, MyModel, dictionary);
 
 - `ionicSelector` — shared tissue/dimension selection logic
 - `ionicModelGPU` — GPU-oriented ionic-model layer
+- `ionicModelFamilyInfo` — state, voltage and clock metadata shared by the
+  scalar and batched form of a model
+- `ionicReactionBlock` — the `cellOdeModel` of a configured scalar or
+  batched model
 - `ionicHeterogeneity` — region-parsing and weight-math utilities (no model dependencies)
 - `ionicHeterogeneityOrchestrator` — free-function orchestration layer for heterogeneity dispatch
 - `compositeIonicModel` — one member ionic model per `ionicModels` block, each on its own integration points
@@ -107,18 +111,44 @@ For scalar models derived from [configuredIonicModel](ionicModel/configuredIonic
 the base provides `solveODE` and `derivatives`. Implement these hooks in each model.
 
 - `familyInfo()` supplies the same [family metadata](ionicModel/ionicModelFamilyInfo.H)
-  as the batched model. It defines the voltage index, span and offset in mV,
-  the model clock and the optional inverse transformation for output.
+  as the batched model. Native voltage is `(mV + offsetMv)/spanMv` and
+  native time is `ms/timeDivisor`; `vmTransform` maps native voltage back
+  for output.
 - `nativeRates(...)` evaluates a trial state at the given point and time.
 - `finishPoint(...)` updates accepted rates and algebraics and returns current.
 - `nEqns() const` specifies the full standalone state width.
 
-The model and the integration group share the same state rows. The compact
-`cellOde()` interface is a separate capability for coupled configurations.
-CPU batches use the shared fixed-step plan with native per-cell evaluations.
-Gate coefficients are collected from one trial state before any state is
-updated. Manufactured models and device kernels retain their own execution
-strategies.
+A standalone scalar model advances its own state rows through a
+`cellIntegrationGroup` with one full-state block. A prescribed voltage
+ramp enters the voltage rate as
+`VmRateSI * vmInputScale()/timeScale()`, in native voltage per native
+time. Batched models advance with the fixed `euler` or `rushLarsen` plan
+of their `ODESolver` block, or adaptively one cell at a time.
+Manufactured models and device kernels keep their own execution.
+
+## Cell ODE capability
+
+`cellOde()` returns the model's [cellOdeModel](../cellOdeModels/README.md),
+used when the core integrates the ionic model together with a tension
+model. `ionicReactionBlock` provides it for every configured scalar and
+batched model: the full native state, voltage as a state signal and
+calcium when the model has a cytosolic calcium state. T-World provides its
+own block without the contraction states; its troponin occupancy comes
+from its own extra slot, or from `LandNiedererTWorld` with troponin
+feedback.
+
+The core calls three further hooks:
+
+- `prepareReaction(i, volts, input)` sets the voltage state from the PDE
+  when the domain holds the voltage, and selects the model's stimulus
+  protocol when the model integrates its own voltage.
+- `cellStorage(links)` lends the model's state storage as a
+  `cellStateView`.
+- `reactionCurrent(i, t, stage, links)` evaluates the accepted state and
+  returns the ionic current.
+
+A model integrating a slice of a coupled cell reports voltage in mV and
+calcium in mM, and returns rates per ms.
 
 Common optional overrides used in the current tree:
 
@@ -152,14 +182,17 @@ models use `tissue`; manufactured models use `dimension`.
 
 The ionic dictionary supplies an `ODESolver` block. The shared
 [integration plan](../cellOdeModels/README.md#model-settings) validates
-the selection for standalone and assembled models. Each component
-retains its own tolerances in an adaptive assembly.
+it for standalone and coupled models. Scalar models need an adaptive
+solver; batched models accept the fixed `euler` and `rushLarsen` methods
+as well.
 
 ## Stimulus handling
 
 The base class stores a `StimulusProtocol` loaded via
 `stimulusIO::loadStimulusProtocol(dict)`. Standard ionic models typically use
-`singleCellStimulus`-style inputs; manufactured models provide their own
+`singleCellStimulus`-style inputs. A caller that marks a cell as
+stimulated over an interval evaluates the protocol at
+`stimulusIO::localPulseTime`; manufactured models provide their own
 analytical behaviour and generally skip this path. Stimulus setup lives at the
 ionic-model layer, separate from the PDE-level external-stimulus blocks used
 by spatial solvers.

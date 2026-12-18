@@ -44,6 +44,10 @@ earlier run of the code):
   `kEnds` read from `system/caseParameters`, at 0.02 and 0.05 s (tolerance
   1e-4 N)
 
+Before the case, the script builds and runs `cellOdeParity` (see
+[Cell ODE checks](#cell-ode-checks)) and records its result as one more
+check; its output is in `log.cellOdeParity`.
+
 ```bash
 ./regression/regressionTest.sh
 ```
@@ -113,15 +117,20 @@ the requested convergence is attainable. Combine `--long` with
 `--pace-amplitude` to follow the first 250 ms of loaded contraction
 instead of the short restart check.
 
-## Optional local-cell parity checks
+## Cell ODE checks
 
-From this directory after a full build, check the individual T-World and
-Land equations and their joint 250 ms trajectory with prescribed shortening.
-The test compares the native scalar and batched first steps with their
-assembled counterparts, tests calcium balance on discarded trial states
-and checks every joint state under reversed component order and CPU batching.
-The third lane is stimulated 21 ms later. The other lanes must still agree
-exactly with the independently integrated scalar cell.
+`cellOdeParity` checks the individual T-World and Land equations and their
+joint 250 ms trajectory with prescribed shortening. It compares the native
+scalar and batched first steps with their assembled counterparts, tests
+calcium balance on discarded trial states and checks every joint state
+under reversed component order and CPU batching. The third lane is
+stimulated 21 ms later; the other lanes must agree exactly with the scalar
+cell integrated on its own. Land et al. (2017) at unit stretch and fixed
+calcium must relax to the closed-form occupancy
+`TRPN = x/(1 + x)`, `x = (Cai/0.805 µM)²`, in the scalar and the batched
+model.
+
+The regression runs it; to run it alone after a full build:
 
 ```sh
 (cd regression/cellOdeParity && wmake)

@@ -9,7 +9,7 @@ The libraries in `src/` each stand on their own: each builds and makes sense wit
 The core covers both electrophysiology on its own and electromechanics.
 
 - **Electrophysiology** lives in [`electroModels/core`](electroModels/core/README.md). It builds the domains a case asks for (myocardium, Purkinje network, ECG, bath), holds them in `electrophysicsSystem`, and advances them each timestep with `staggeredElectrophysicsAdvanceScheme`. Each domain that needs cell models (myocardium, Purkinje) owns one from `ionicModels`. The domains exchange data through small interfaces instead of reaching into each other's code.
-- **Electromechanics** is the electrophysiology plus solids4foam. [`electroMechanicalModels`](electroMechanicalModels/README.md) owns the active-tension model, which reads `Vm` or `Cai` from the domains' cell models through `couplingModels`, and it advances the electrophysiology, then the active tension, then the solids4foam solid.
+- **Electromechanics** is the electrophysiology plus solids4foam. [`electroMechanicalModels`](electroMechanicalModels/README.md) owns the active-tension model and advances the electrophysiology, then the solids4foam solid. By default the tension model is integrated with the myocardium's ionic model in the reaction step, as one cell system; it can instead read `Vm` or `Cai` from single-cell templates, or run local cells driven by an eikonal activation.
 
 The solver, `applications/solvers/cardiacFoam`, only asks the core to advance once per timestep.
 
@@ -43,14 +43,14 @@ flowchart TB
     style CF fill:none,stroke:#8b949e
 ```
 
-Electrophysiology uses only the libraries in `src/`. Electromechanics adds solids4foam, and the only variable that crosses to it is the active tension `Ta`. Solid arrows show what calls what; the dotted arrow is that one variable. The domains run the ionic models and the electromechanics part of the core runs the active-tension models; `couplingModels`, between them, passes `Vm` and `Cai` from one to the other. The model libraries use `genericWriter` for outputs.
+Electrophysiology uses only the libraries in `src/`. Electromechanics adds solids4foam, and the only variable that crosses to it is the active tension `Ta`. Solid arrows show what calls what; the dotted arrow is that one variable. The domains run the ionic models, together with the active-tension model when the core mounts both as one cell system in `cellOdeModels`; `couplingModels` passes `Vm` and `Cai` to a tension model that reads them from elsewhere. The model libraries use `genericWriter` for outputs.
 
 ## Standalone modules, connected through seams
 
 No library depends on one built after it, and no two libraries depend on each other. Where two parts need to exchange data, they do it through a small interface instead of reaching into each other's code:
 
 - **`Vm` and `Cai`**, from the cell model to the active-tension model, through `ElectromechanicalSignalProvider` in `couplingModels`. `activeTensionModels` never includes or links `ionicModels`.
-- **Local ODE stages** use [cellOdeSystem](cellOdeModels/README.md) when `activeTensionSignal localCells` is selected. Each model contributes equations and signals. The caller supplies the integration points and time intervals.
+- **Local cell equations**, through the `cellOdeModel` interface of [cellOdeModels](cellOdeModels/README.md). An ionic and a tension model each contribute their equations and the voltage, calcium, occupancy rate or tension they publish; the core assembles them into one system per cell. The caller supplies the points and the time interval.
 - **`Vm` and `activationTime`**, between the Purkinje network and the myocardium, through the coupling endpoints that the PVJ couplers use.
 - **`phiE`**, between the bath and a bidomain myocardium, through the myocardium's domain interface.
 - **`Ta`**, from the active-tension model to the solid, as a named field that the solid's constitutive law looks up.
@@ -63,7 +63,7 @@ No library depends on one built after it, and no two libraries depend on each ot
 | [`electroMechanicalModels`](electroMechanicalModels/README.md) | The electromechanics part of the core: it couples the electrophysiology to a solid through the solids4foam backend. Built only in full mode. |
 | [`numericsModels`](numericsModels/README.md) | The discretisation pieces the tissue solvers share: sealed-wall and heart-bath interface treatments. It depends only on OpenFOAM's finite-volume library; the domains call it. |
 | [`verificationModels`](verificationModels/README.md) | Built-in verification. Verifiers are chosen by `type` in the case, from the same runtime-selection tables as every other model, so a manufactured-solution check runs in the normal solver, with no special build and no hardcoded paths. |
-| [`cellOdeModels`](cellOdeModels/README.md) | Local equation assembly and scalar integration used by both model families. |
+| [`cellOdeModels`](cellOdeModels/README.md) | The local cell equations and their integration (adaptive, Euler, Rush–Larsen), shared by the ionic and the active-tension models. |
 | [`ionicModels`](ionicModels/README.md) | Cell-level models of the electrical response: 12 published ionic models, each in a scalar and a GPU-ready batched form. The myocardium and Purkinje domains each run one. |
 | [`couplingModels`](couplingModels/README.md) | Header-only contracts for signal providers and execution compatibility. |
 | [`activeTensionModels`](activeTensionModels/README.md) | Cell-level models of the mechanical response: the same kind of model as the ionic ones, driven by their `Vm` or `Cai`. The electromechanics part of the core runs them and passes the active tension `Ta` to solids4foam. |
