@@ -1,0 +1,220 @@
+# Build cardiacFoam and run the tutorial regressions and smoke test on the
+# OpenFOAM versions that Allwmake accepts but buildAndTest.yml does not check
+# on every pull request (#107). It is run before a release, not per commit:
+#
+#   pull_request to main  the release pull request development -> main
+#   push of a v* tag      confirms the tagged commit
+#   schedule (weekly)     catches drift on development between releases; GitHub
+#                         runs schedules only from the workflow file on the
+#                         default branch (main), so this starts after the
+#                         first release that contains this file, and the
+#                         matrix it uses is main's: a leg added on development
+#                         is tested weekly only once it is released
+#   workflow_dispatch     on demand, with
+#                         `gh workflow run preReleaseVersions.yml --ref <branch>`;
+#                         the Actions-tab button appears once the file is on main
+#   push changing this file
+#                         checks an edit of this workflow on its own branch
+#
+# solids4foam publishes no Docker image for these versions, so the legs use the
+# OpenCFD development images (opencfd/openfoam-dev) and build in lightweight
+# mode (the bundled physicsModel, no solids4foam): the solids4foam
+# regressions skip (77), as in the lightweight legs of buildAndTest.yml. These
+# images carry no PETSc; only the solids4foam cases use it.
+#
+# The steps follow the lightweight leg of buildAndTest.yml; keep the two in
+# step. The job names differ from buildAndTest.yml's, so these legs never
+# match a required check on development.
+
+name: Pre-release OpenFOAM versions
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+  # A branch push runs only when it changes this file; GitHub does not apply
+  # path filters to tag pushes, so every v* tag runs.
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+    paths: [".github/workflows/preReleaseVersions.yml"]
+  schedule:
+    # Mondays 03:17 UTC
+    - cron: "17 3 * * 1"
+
+# One run per ref at a time. A newer pull_request or branch-push run cancels
+# the older run of the same ref; tag, weekly and dispatched runs cancel
+# nothing (but can be cancelled by a later branch push to the same ref).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/') }}
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Pre-release build on OpenFOAM-${{ matrix.openfoam.version }} (lightweight)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    env:
+      HOME: /root
+      OMPI_ALLOW_RUN_AS_ROOT: "1"
+      OMPI_ALLOW_RUN_AS_ROOT_CONFIRM: "1"
+
+    strategy:
+      fail-fast: false
+      matrix:
+        openfoam:
+          - version: "v2406"
+            image: "opencfd/openfoam-dev:2406"
+            source: "/usr/lib/openfoam/openfoam2406/etc/bashrc"
+
+          - version: "v2506"
+            image: "opencfd/openfoam-dev:2506"
+            source: "/usr/lib/openfoam/openfoam2506/etc/bashrc"
+
+          # Enable when opencfd/openfoam-dev:2612 is published, and add
+          # "v2612" to allowed_ver in Allwmake.
+          # - version: "v2612"
+          #   image: "opencfd/openfoam-dev:2612"
+          #   source: "/usr/lib/openfoam/openfoam2612/etc/bashrc"
+
+    container:
+      image: ${{ matrix.openfoam.image }}
+      options: --user 0
+
+    steps:
+      # The OpenCFD images ship neither git nor git-lfs. Without git,
+      # actions/checkout falls back to a REST download that cannot fetch LFS
+      # objects. python3 is used by the tutorial test machinery.
+      - name: Install git, Git LFS and python3
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+              ca-certificates git git-lfs python3
+          git lfs install
+          git --version
+          git lfs version
+
+      - name: Checkout cardiacFoam
+        uses: actions/checkout@v4
+        with:
+          # The weekly run tests the next release, not main.
+          ref: ${{ github.event_name == 'schedule' && 'development' || '' }}
+          # The idealizedHeart tutorials share one Git-LFS-tracked mesh; see
+          # buildAndTest.yml.
+          lfs: true
+
+      - name: Mark workspace as a safe directory for git
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git log -1 --format='Testing cardiacFoam %H (%ad) %s' --date=short
+
+      - name: Verify Git LFS assets resolved
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git lfs ls-files -n > /tmp/lfs-files.txt
+          total=$(wc -l < /tmp/lfs-files.txt | tr -d ' ')
+          echo "$total file(s) tracked by Git LFS"
+
+          bad=0
+          while IFS= read -r f; do
+              if [ ! -f "$f" ]; then
+                  echo "  MISSING  $f"
+                  bad=$((bad + 1))
+              elif head -c 40 "$f" | grep -q "git-lfs.github.com"; then
+                  echo "  POINTER  $f"
+                  bad=$((bad + 1))
+              fi
+          done < /tmp/lfs-files.txt
+
+          if [ "$bad" -ne 0 ]; then
+              echo "$bad LFS file(s) did not resolve to real content."
+              exit 1
+          fi
+          echo "All $total resolved to real content."
+
+          # The shared idealizedHeart geometry must land where the tutorials'
+          # relative paths look for it; see buildAndTest.yml.
+          test -f tutorials/idealizedHeart/electroHeart/monodomain/../../mesh/heartTorso/constant/polyMesh/points
+          test -f tutorials/idealizedHeart/pathos/conductionBlock/../../mesh/heartTorso/constant/polyMesh/points
+          test -f tutorials/idealizedHeart/pathos/ionicPathology/ischemia/../../../mesh/heartTorso/constant/polyMesh/points
+          test -x tutorials/idealizedHeart/electroHeart/monodomain/../../prepareHeartMesh
+          test -x tutorials/idealizedHeart/pathos/conductionBlock/../../prepareHeartMesh
+          test -x tutorials/idealizedHeart/pathos/ionicPathology/ischemia/../../../prepareHeartMesh
+          echo "Shared geometry resolves correctly from both case depths."
+
+      - name: Write the leg environment
+        shell: bash
+        run: |
+          {
+            echo 'unset SOLIDS4FOAM_INST_DIR'
+            echo 'export FORCE_LIGHTWEIGHT_PHYSICSMODEL=1'
+          } > "$GITHUB_WORKSPACE/.ci-leg-env.sh"
+          cat "$GITHUB_WORKSPACE/.ci-leg-env.sh"
+
+      - name: Regression index check
+        shell: bash
+        run: ./tutorials/regression/checkIndex.sh
+
+      - name: Tutorial test machinery
+        shell: bash
+        run: bash tutorials/regression/tests/runTests.sh
+
+      - name: Build cardiacFoam
+        id: build
+        shell: bash -l {0}
+        run: |
+          source ${{ matrix.openfoam.source }}
+          source "$GITHUB_WORKSPACE/.ci-leg-env.sh"
+          echo "OpenFOAM $WM_PROJECT_VERSION ($WM_OPTIONS)"
+          if [ "$WM_PROJECT_VERSION" != "${{ matrix.openfoam.version }}" ]; then
+              echo "Sourced OpenFOAM $WM_PROJECT_VERSION, expected ${{ matrix.openfoam.version }}"
+              exit 1
+          fi
+
+          ./Allwmake -j
+
+      - name: Tutorial regression
+        shell: bash -l {0}
+        run: |
+          source ${{ matrix.openfoam.source }}
+          source "$GITHUB_WORKSPACE/.ci-leg-env.sh"
+
+          CARDIAC_REGRESSION_BUILD_MODE=lightweight ./tutorials/Alltest-regression
+
+      # Runs after a failed regression step, but not after a failed build
+      - name: Tutorial smoke test
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        shell: bash -l {0}
+        run: |
+          source ${{ matrix.openfoam.source }}
+          source "$GITHUB_WORKSPACE/.ci-leg-env.sh"
+
+          CARDIAC_REGRESSION_BUILD_MODE=lightweight ./tutorials/Alltest
+
+      - name: Upload tutorial test summaries and logs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: pre-release-tutorial-tests-${{ matrix.openfoam.version }}
+          path: |
+            tutorialsTest-*/summary.txt
+            tutorialsTest-*/summary.json
+            tutorialsTest-*/logs/
+          if-no-files-found: ignore
+
+      - name: Debug resolution
+        if: ${{ always() }}
+        shell: bash -l {0}
+        run: |
+          source ${{ matrix.openfoam.source }}
+          source "$GITHUB_WORKSPACE/.ci-leg-env.sh"
+
+          source etc/resolveSolids4Foam.sh
+
+          echo "Resolved SOLIDS4FOAM_INST_DIR=$SOLIDS4FOAM_INST_DIR"
+          echo "USE_LIGHTWEIGHT_PHYSICSMODEL=$USE_LIGHTWEIGHT_PHYSICSMODEL"

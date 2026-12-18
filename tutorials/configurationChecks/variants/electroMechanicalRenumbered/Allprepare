@@ -1,0 +1,12 @@
+#!/bin/bash
+# Prepare as base/electroMechanical, then renumber the solid mesh alone: the
+# regions keep the same cells and cell count, in a different order
+cd "${0%/*}" || exit 1
+. "${WM_PROJECT_DIR:?}"/bin/tools/RunFunctions
+
+runApplication blockMesh || exit 1
+for region in electro solid; do
+    cp -r constant/polyMesh "constant/${region}/polyMesh" || exit 1
+done
+# The initial fields are uniform, so they need no renumbering
+runApplication renumberMesh -region solid -overwrite || exit 1
