@@ -5,6 +5,9 @@ integration interface across isolated cells, tissue and active tension.
 Every selected component in a cell participates in the same solve.
 A single selected component forms a system on its own.
 
+See [follow-up work](cellular-ode-future.md) for the remaining verification,
+performance measurements and proposed extensions.
+
 ## Current implementation
 
 [Core assembly](../src/electroModels/core/cellModelAssembly.C) mounts
