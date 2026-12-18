@@ -63,7 +63,7 @@ Feedback determines whether Land supplies the binding rate to T-World.
 Each model supplies its integration settings. Adaptive blocks use separate
 tolerances with a common method and error decision. Fixed batched blocks
 select Euler or gate-specific Rush–Larsen with a shared substep count.
-Independent native batched models retain separate `batchedSubsteps`.
+Independent native batched models retain separate `substeps` in their respective `ODESolver` blocks.
 
 The two-point voltage test checks both backends for all twelve families.
 They share a single voltage and time definition per family. The test

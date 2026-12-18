@@ -95,8 +95,7 @@ outputs:
 ionicModel ...;
 tissue ...;
 
-solver ...;
-maxSteps ...;
+ODESolver { solver ...; maxSteps ...; }
 
 outputVariables
 {
@@ -125,8 +124,7 @@ settings and its outputs:
 ```cpp
 activeTensionModel ...;
 
-solver ...;
-maxSteps ...;
+ODESolver { solver ...; maxSteps ...; }
 
 outputVariables
 {

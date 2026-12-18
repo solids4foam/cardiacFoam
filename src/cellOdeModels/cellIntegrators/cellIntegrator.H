@@ -38,11 +38,6 @@ struct cellComponentIntegrator
     scalar absTol;
     scalar relTol;
 
-    static cellComponentIntegrator fixed
-    (
-        const dictionary&, label offset, label size, bool hasGates
-    );
-
     void advanceBatch(scalar, const cellStateView&, const cellBatch&) const;
     void advance
     (
@@ -54,6 +49,15 @@ struct cellIntegrationPlan
 {
     std::vector<cellComponentIntegrator> components;
     label substeps = 1;
+
+    // Model dictionaries have exactly one numerical configuration.
+    static const dictionary& settings(const dictionary& model);
+    static const dictionary& adaptiveSettings(const dictionary& model);
+    void configureNative(const dictionary& model, label size, bool gates);
+    bool adaptive() const
+    {
+        return components.front().scheme == cellComponentIntegrator::adaptive;
+    }
 
     // Finish every component evaluation before any state is advanced.
     template<class Evaluate, class Update>
@@ -116,6 +120,44 @@ public:
     (
         scalar from, scalar to, scalarField& states, scalar& step
     ) const = 0;
+};
+
+// Bind a native batched evaluator to the same adaptive solver used for
+// scalar rows. The caller supplies the current point's native state.
+class cellPointEquations final : public ODESystem
+{
+public:
+    using evaluator = std::function<void(label, scalar, const scalarField&, scalarField&)>;
+
+private:
+    const label size_;
+    evaluator rates_;
+    label point_ = 0;
+    autoPtr<cellIntegrator> solver_;
+
+public:
+    cellPointEquations(label size, evaluator rates, const dictionary& ode)
+    :
+        size_(size), rates_(rates), solver_(cellIntegrator::New(*this, ode))
+    {}
+
+    label nEqns() const override { return size_; }
+    void derivatives(scalar t, const scalarField& y, scalarField& r) const override
+    {
+        rates_(point_, t, y, r);
+    }
+    void jacobian
+    (
+        scalar, const scalarField&, scalarField&, scalarSquareMatrix&
+    ) const override
+    {
+        notImplemented("Batched cells require an explicit ODE solver");
+    }
+    void solve(label i, scalar from, scalar to, scalarField& y, scalar& step)
+    {
+        point_ = i;
+        solver_->solve(from, to, y, step);
+    }
 };
 
 }

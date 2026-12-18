@@ -31,7 +31,7 @@ solidRegion          solid;
 activeTensionSignal  templates;   // electro (default) | templates
 activeTensionTemplates
 {
-    ionicModelConfig { ionicModel TNNP; tissue epicardialCells; solver RKF45; singleCellStimulus { ... } }
+    ionicModelConfig { ionicModel TNNP; tissue epicardialCells; ODESolver { solver RKF45; } singleCellStimulus { ... } }
     nBeats     1;
     duration   0.5;
     dt         1e-5;
@@ -129,9 +129,7 @@ singleCellStimulus
     stim_start 0; stim_duration 1; stim_amplitude 60;
     stim_period_S1 1000; nstim1 1; stim_period_S2 0; nstim2 0;
 }
-solver RKF45;
-absTol 1e-8;
-relTol 1e-6;
+ODESolver { solver RKF45; absTol 1e-8; relTol 1e-6; }
 ```
 
 In `constant/activeTensionProperties`, configure the tension model.
@@ -172,10 +170,9 @@ default), Land receives calcium at every trial stage. With
 same stage. Each block uses its own tolerances with one shared adaptive
 method and acceptance decision per cell.
 
-For fixed batched updates, set `batchedIntegrator rushLarsen;` in the
-ionic dictionary and `batchedIntegrator euler;` in the tension dictionary.
-Set `batchedSubsteps` at the top level of either dictionary. Both blocks
-use that count and any two explicit counts must agree.
+For fixed batched updates, set `ODESolver { solver rushLarsen; substeps 4; }`
+in the ionic dictionary and `ODESolver { solver euler; }` in the tension
+dictionary. The two models share the count and any two explicit counts must agree.
 See [integration settings](../cellOdeModels/README.md#shared-stages).
 
 The core assembly also accepts an ionic component alone or a tension

@@ -255,7 +255,10 @@ dictionary blockTemplatesDict
 {
     dictionary blockDict(templatesDict);
     blockDict.remove("ionicModels");
-    blockDict.merge(templatesDict.subDict("ionicModels").subDict(blockName));
+    const dictionary& region = templatesDict.subDict("ionicModels").subDict(blockName);
+    // Replace the whole solver to avoid inheriting options for another method.
+    if (region.found("ODESolver")) blockDict.remove("ODESolver");
+    blockDict.merge(region);
     blockDict.remove("cellZone");
     blockDict.remove("field");
     blockDict.remove("range");

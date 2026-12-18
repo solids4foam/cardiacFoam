@@ -58,7 +58,10 @@ void configuredIonicModel::solveODE
     {
         cellOdeLayout layout;
         layout.groups = count;
-        group_.reset(new cellIntegrationGroup({&standalone_}, dict(), layout, &STATES_));
+        group_.reset(new cellIntegrationGroup
+        (
+            {&standalone_}, cellIntegrationPlan::adaptiveSettings(dict()), layout, &STATES_
+        ));
     }
     const auto& u = familyInfo();
     const scalar from = u.modelTime(start);

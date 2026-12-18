@@ -87,9 +87,7 @@ singleCellStimulus
     stim_start 0; stim_duration 1; stim_amplitude 60;
     stim_period_S1 1000; nstim1 1; stim_period_S2 0; nstim2 0;
 }}
-solver RKF45;
-absTol 1e-8;
-relTol 1e-6;
+ODESolver {{ solver RKF45; absTol 1e-8; relTol 1e-6; }}
 """)
     with (target / "constant/electroMechanicalProperties").open("a") as out:
         out.write(f"""

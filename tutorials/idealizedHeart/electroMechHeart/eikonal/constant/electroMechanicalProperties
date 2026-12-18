@@ -27,7 +27,10 @@ activeTensionTemplates
     {
         ionicModel TNNP;
         tissue     epicardialCells;
-        solver     RKF45;
+        ODESolver
+        {
+            solver      RKF45;
+        }
         singleCellStimulus
         {
             stim_start 0; stim_duration 1; stim_amplitude 60;

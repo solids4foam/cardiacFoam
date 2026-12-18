@@ -275,9 +275,9 @@ Foam::autoPtr<Foam::ionicModel> Foam::myocardiumPrePacing::newSingleCell
     {
         modelDict.set("ionicModel", cfg.singleCellIonicModel);
     }
-    if (!cfg.batchedIntegrator.empty())
+    if (!cfg.odeSolver.empty())
     {
-        modelDict.set("batchedIntegrator", cfg.batchedIntegrator);
+        modelDict.set("ODESolver", cfg.odeSolver);
     }
 
     autoPtr<ionicModel> modelPtr =

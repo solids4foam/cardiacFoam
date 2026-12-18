@@ -163,7 +163,7 @@ LandNiederer::LandNiederer
     }
 
     const dictionary& solverDict =
-        dict_.found("ODESolver") ? dict_.subDict("ODESolver") : dict_;
+        cellIntegrationPlan::adaptiveSettings(dict_);
     odeSolver_ = cellIntegrator::New(*this, solverDict);
 }
 

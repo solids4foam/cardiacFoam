@@ -33,7 +33,7 @@ Description
         singleCellStimulus      { stim_start ...; stim_period_S1 ...; ... }
         beatComparisonInterval  800;    // ms, only without a stimulus
         singleCellIonicModel    TNNPcompactBatched;  // single cell only
-        batchedIntegrator       rushLarsen;
+        ODESolver { solver rushLarsen; }
         deltaT                  5e-5;   // s, single cell only
         regions { endocardialCells { maxBeats 5000; } }
 \*---------------------------------------------------------------------------*/
@@ -75,7 +75,7 @@ struct PrePacingConfig
     //- Single-cell integration; empty/0 = the tissue's ionic model, its
     //  integrator and the case deltaT
     word singleCellIonicModel;
-    word batchedIntegrator;
+    dictionary odeSolver;
     scalar deltaT = 0;     // s
 };
 
@@ -111,8 +111,14 @@ inline void readEntries(const dictionary& dict, PrePacingConfig& cfg)
         (
             "singleCellIonicModel", cfg.singleCellIonicModel
         );
-    cfg.batchedIntegrator =
-        dict.lookupOrDefault<word>("batchedIntegrator", cfg.batchedIntegrator);
+    if (dict.found("batchedIntegrator") || dict.found("batchedSubsteps"))
+        FatalIOErrorInFunction(dict)
+            << "Use ODESolver for pacing overrides" << exit(FatalIOError);
+    if (dict.found("ODESolver"))
+    {
+        cfg.odeSolver = dict.subDict("ODESolver");
+        cfg.odeSolver.get<word>("solver");
+    }
     cfg.deltaT = dict.lookupOrDefault<scalar>("deltaT", cfg.deltaT);
 }
 

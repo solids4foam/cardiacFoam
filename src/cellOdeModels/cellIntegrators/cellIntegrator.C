@@ -96,94 +96,120 @@ public:
 
 }
 
-cellComponentIntegrator cellComponentIntegrator::fixed
-(
-    const dictionary& config, label offset, label size, bool hasGates
-)
+static cellComponentIntegrator::method scheme(const dictionary& ode)
 {
-    cellComponentIntegrator block{euler, offset, size, 0, 0};
-    const word method = config.lookupOrDefault<word>("batchedIntegrator", "euler");
-    if (method == "euler") block.scheme = cellComponentIntegrator::euler;
-    else if (method == "rushLarsen" && hasGates)
-        block.scheme = cellComponentIntegrator::rushLarsen;
+    const word name = ode.get<word>("solver");
+    if (name == "euler") return cellComponentIntegrator::euler;
+    if (name == "rushLarsen") return cellComponentIntegrator::rushLarsen;
+    return cellComponentIntegrator::adaptive;
+}
+
+const dictionary& cellIntegrationPlan::settings(const dictionary& model)
+{
+    for (const word& key : {"solver", "absTol", "relTol", "maxSteps", "substeps",
+                            "batchedIntegrator", "batchedSubsteps"})
+    {
+        if (model.found(key))
+            FatalIOErrorInFunction(model)
+                << "Unexpected top-level " << key
+                << ". Configure integration inside ODESolver." << exit(FatalIOError);
+    }
+    const auto& ode = model.subDict("ODESolver");
+    if (ode.found("batchedIntegrator") || ode.found("batchedSubsteps"))
+        FatalIOErrorInFunction(ode) << "Use solver and substeps" << exit(FatalIOError);
+    if (scheme(ode) != cellComponentIntegrator::adaptive)
+    {
+        if (ode.found("absTol") || ode.found("relTol") || ode.found("maxSteps"))
+            FatalIOErrorInFunction(ode)
+                << "Fixed steps cannot use adaptive controls" << exit(FatalIOError);
+        if (ode.lookupOrDefault<label>("substeps", 1) < 1)
+            FatalIOErrorInFunction(ode) << "substeps must be positive" << exit(FatalIOError);
+    }
     else
     {
-        FatalIOErrorInFunction(config)
-            << "Unsupported component integrator " << method << exit(FatalIOError);
+        if (ode.found("substeps"))
+            FatalIOErrorInFunction(ode)
+                << "substeps requires euler or rushLarsen" << exit(FatalIOError);
+        if (ode.lookupOrDefault<label>("maxSteps", 1) < 1)
+            FatalIOErrorInFunction(ode) << "maxSteps must be positive" << exit(FatalIOError);
+        const scalar a = ode.lookupOrDefault<scalar>("absTol", SMALL);
+        const scalar r = ode.lookupOrDefault<scalar>("relTol", 1e-4);
+        if (!std::isfinite(a) || !std::isfinite(r) || a < 0 || r < 0 || !(a || r))
+            FatalIOErrorInFunction(ode) << "Invalid ODE tolerances" << exit(FatalIOError);
     }
-    return block;
+    return ode;
+}
+
+const dictionary& cellIntegrationPlan::adaptiveSettings(const dictionary& model)
+{
+    const auto& ode = settings(model);
+    if (scheme(ode) != cellComponentIntegrator::adaptive)
+        FatalIOErrorInFunction(ode)
+            << "Fixed-step methods require a batched model" << exit(FatalIOError);
+    return ode;
+}
+
+static cellComponentIntegrator component
+(
+    const dictionary& ode, label offset, label size, bool gates
+)
+{
+    const auto method = scheme(ode);
+    if (method == cellComponentIntegrator::rushLarsen && !gates)
+        FatalIOErrorInFunction(ode)
+            << "rushLarsen requires gate coefficients" << exit(FatalIOError);
+    return
+    {
+        method, offset, size, ode.lookupOrDefault<scalar>("absTol", SMALL),
+        ode.lookupOrDefault<scalar>("relTol", 1e-4)
+    };
+}
+
+void cellIntegrationPlan::configureNative(const dictionary& model, label size, bool gates)
+{
+    const auto& ode = settings(model);
+    substeps = ode.lookupOrDefault<label>("substeps", 1);
+    components.push_back(component(ode, 0, size, gates));
 }
 
 const dictionary& cellIntegrationPlan::configure
 (
     const std::vector<const cellOdeModel*>& models,
-    const std::vector<const dictionary*>& settings, unsigned links, bool batched
+    const std::vector<const dictionary*>& configs, unsigned links, bool batched
 )
 {
-    if (models.empty() || settings.size() != models.size() || !components.empty())
-    {
+    if (models.empty() || configs.size() != models.size() || !components.empty())
         FatalErrorInFunction << "Invalid component settings" << exit(FatalError);
-    }
-    const dictionary* solver = nullptr;
-    bool fixed = false;
-    label requested = 0;
-    for (const auto* config : settings)
-    {
-        const auto& ode = config->found("ODESolver") ? config->subDict("ODESolver") : *config;
-        if (!solver && ode.found("solver")) solver = &ode;
-        if (!batched) continue;
-        fixed |= config->found("batchedIntegrator") || config->found("batchedSubsteps");
-        if (config->found("batchedSubsteps"))
-        {
-            const label n = config->get<label>("batchedSubsteps");
-            if (n < 1 || (requested && n != requested))
-            {
-                FatalIOErrorInFunction(*config)
-                    << "Shared stages require matching positive batchedSubsteps"
-                    << exit(FatalIOError);
-            }
-            requested = n;
-        }
-    }
-    fixed |= batched && !solver;
-    if (!fixed && !solver)
-    {
-        FatalIOErrorInFunction(*settings.front()) << "Missing model ODE solver" << exit(FatalIOError);
-    }
 
-    substeps = requested ? requested : 1;
+    const dictionary* controller = nullptr;
     label offset = 0;
     for (size_t i=0; i<models.size(); ++i)
     {
-        const auto& config = *settings[i];
-        const auto& ode = config.found("ODESolver") ? config.subDict("ODESolver") : config;
+        const auto& ode = batched ? settings(*configs[i]) : adaptiveSettings(*configs[i]);
         const label n = models[i]->cellSize(links);
-        cellComponentIntegrator block{cellComponentIntegrator::adaptive, offset, n, 0, 0};
-        if (fixed)
-        {
-            block = cellComponentIntegrator::fixed(config, offset, n, models[i]->hasGates());
-        }
-        else
-        {
-            if (ode.found("solver") && ode.get<word>("solver") != solver->get<word>("solver"))
-            {
-                FatalIOErrorInFunction(ode)
-                    << "Shared adaptive stages require matching ODE methods"
-                    << exit(FatalIOError);
-            }
-            block.absTol = ode.lookupOrDefault<scalar>("absTol", SMALL);
-            block.relTol = ode.lookupOrDefault<scalar>("relTol", 1e-4);
-            if (!std::isfinite(block.absTol) || !std::isfinite(block.relTol)
-             || block.absTol < 0 || block.relTol < 0 || !(block.absTol || block.relTol))
-            {
-                FatalIOErrorInFunction(ode) << "Invalid ODE tolerances" << exit(FatalIOError);
-            }
-        }
-        components.push_back(block);
+        components.push_back(component(ode, offset, n, models[i]->hasGates()));
         offset += n;
-    }
+        if (!controller) controller = &ode;
+        if (adaptive() != (scheme(ode) == cellComponentIntegrator::adaptive))
+            FatalIOErrorInFunction(ode)
+                << "Cannot mix fixed and adaptive stages" << exit(FatalIOError);
+        if (adaptive() && ode.get<word>("solver") != controller->get<word>("solver"))
+            FatalIOErrorInFunction(ode)
+                << "Shared adaptive stages require matching ODE methods" << exit(FatalIOError);
 
-    return solver ? *solver : *settings.front();
+        // A single declaration supplies the common limit in either order.
+        const word key = adaptive() ? "maxSteps" : "substeps";
+        if (ode.found(key))
+        {
+            const label value = ode.get<label>(key);
+            if (controller->found(key) && controller->get<label>(key) != value)
+                FatalIOErrorInFunction(ode)
+                    << "Shared stages require matching " << key << exit(FatalIOError);
+            if (!controller->found(key)) controller = &ode;
+            if (!adaptive()) substeps = value;
+        }
+    }
+    return *controller;
 }
 
 static inline void advanceState

@@ -379,7 +379,7 @@ public:
         {
             if (!odeSolver_)
             {
-                odeSolver_.reset(cellIntegrator::New(*this, dict_));
+                odeSolver_.reset(cellIntegrator::New(*this, cellIntegrationPlan::adaptiveSettings(dict_)));
             }
             return odeSolver_();
         }

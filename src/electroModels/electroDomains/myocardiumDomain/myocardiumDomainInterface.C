@@ -341,7 +341,10 @@ autoPtr<ionicModel> newCompositeIonicModel
     {
         dictionary* memberDictPtr = new dictionary(cellModel);
         memberDictPtr->remove("ionicModels");
-        memberDictPtr->merge(blocksDict.subDict(blockNames[k]));
+        const dictionary& region = blocksDict.subDict(blockNames[k]);
+        // Replace the whole solver to avoid inheriting options for another method.
+        if (region.found("ODESolver")) memberDictPtr->remove("ODESolver");
+        memberDictPtr->merge(region);
         memberDictPtr->remove("cellZone");
         memberDictPtr->remove("field");
         memberDictPtr->remove("range");

@@ -150,15 +150,10 @@ models use `tissue`; manufactured models use `dimension`.
 
 ## ODE solver integration
 
-The base class owns an OpenFOAM `ODESolver` and constructs it lazily:
-
-```cpp
-odeSolver_.reset(ODESolver::New(*this, dict_));
-```
-
-Ionic-model dictionaries therefore accept the standard ODE-solver keys
-(`solver`, `initialODEStep`, `maxSteps`, `absTol`, `relTol`); the exact set
-depends on the selected OpenFOAM ODE solver.
+The ionic dictionary supplies an `ODESolver` block. The shared
+[integration plan](../cellOdeModels/README.md#model-settings) validates
+the selection for standalone and assembled models. Each component
+retains its own tolerances in an adaptive assembly.
 
 ## Stimulus handling
 

@@ -58,6 +58,8 @@ class batchedIonicModel
         label nAlgebraics_;
         label nHotPathSupport_;
         cellIntegrationPlan nativePlan_;
+        autoPtr<cellPointEquations> adaptive_;
+        scalarField adaptiveAlgebraics_;
         Switch parallelCellUpdates_;
         label parallelMinCells_;
         bool persistAlgebraics_;
@@ -203,11 +205,7 @@ protected:
             solveScratchSupportSize_(-1),
             solveScratchGates_(false)
         {
-            nativePlan_.substeps = max(label(1), dict.lookupOrDefault<label>("batchedSubsteps", 1));
-            nativePlan_.components.push_back
-            (
-                cellComponentIntegrator::fixed(dict, 0, nStates_, true)
-            );
+            nativePlan_.configureNative(dict, nStates_, true);
 
             if (parallelMinCells_ < 1)
             {
@@ -886,6 +884,56 @@ protected:
             gatherCellState(cellI, stateValues);
         }
 
+        // A standalone batch keeps the full native state (including
+        // T-World's mechanical slots) and integrates each point adaptively.
+        void advanceAdaptive
+        (
+            scalar start, scalar dt, const scalarField& Vm, scalarField& Im
+        )
+        {
+            const scalar from = start*timeScaleFactor();
+            const scalar interval = dt*timeScaleFactor();
+            const scalar to = from+interval;
+            const label v = voltageStateIndex();
+            const bool prescribed = !solveVmWithinODESolver();
+            if (prescribed) buildVmExtrapolant(dt, interval, Vm, v);
+            if (!adaptive_)
+            {
+                adaptiveAlgebraics_.setSize(nAlgebraics_);
+                adaptive_.reset(new cellPointEquations
+                (
+                    nStates_,
+                    [this, prescribed, v](label i, scalar t, const scalarField& y, scalarField& r)
+                    {
+                        r = 0;
+                        adaptiveAlgebraics_ = 0;
+                        evaluateState(i, t, y, r, adaptiveAlgebraics_);
+                        if (prescribed) r[v] = vmStateRate_[i];
+                    },
+                    dict().subDict("ODESolver")
+                ));
+            }
+            scalarField y(nStates_), rates(nStates_);
+            for (label i=0; i<nCells_; ++i)
+            {
+                gatherCellState(i, y);
+                if (prescribed) y[v] = vmStateStart_[i];
+                scalar& h = step()[i];
+                h = min(h, interval);
+                adaptive_->solve(i, from, to, y, h);
+                stabilizeStateValues(y);
+                rates = 0;
+                adaptiveAlgebraics_ = 0;
+                evaluateState(i, to, y, rates, adaptiveAlgebraics_);
+                if (prescribed) rates[v] = 0;
+                scatterCellState(i, y);
+                scatterCellRatesAndAlgebraics(i, rates, adaptiveAlgebraics_);
+                Im[i] = ionicCurrentFromEvaluation(adaptiveAlgebraics_);
+            }
+            markIODirty();
+            setIOEvaluationModelTime(to);
+        }
+
         template<class Model>
         void solveODEImpl
         (
@@ -896,6 +944,11 @@ protected:
             scalarField& Im
         )
         {
+            if (nativePlan_.adaptive())
+            {
+                advanceAdaptive(stepStartTime, deltaT, Vm, Im);
+                return;
+            }
             using ModelHooks = BatchedKernelModelHooksView<Model>;
             using ModelPolicy =
                 BatchedKernelModelPolicy<ModelHooks, SolveFieldBuffer>;

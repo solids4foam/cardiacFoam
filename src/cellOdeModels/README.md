@@ -16,29 +16,52 @@ Adaptive solvers choose internal steps from the error tolerances and
 step estimate. The caller supplies the integration interval and splits it
 at known discontinuities such as stimulus edges.
 
-Native fixed-step batched models retain `batchedSubsteps` in each model's
-dictionary. The default is one. For example, with a 0.1 ms outer step,
-`batchedSubsteps 4;` in the ionic model and `batchedSubsteps 2;` in active
-tension give steps of 0.025 ms and 0.05 ms respectively. The ionic model
-accepts `batchedIntegrator euler;` or `batchedIntegrator rushLarsen;`.
-The native batched tension update uses Euler. The shared-stage rules below apply when these blocks are assembled.
+## Model settings
+
+Each integrating model owns one `ODESolver` block in its dictionary, usually
+`constant/ionicProperties` (under the electro region for a regional case)
+or `constant/activeTensionProperties`. Embedded ionic configurations use
+the same block. Flat integration entries are rejected.
+
+```foam
+ODESolver
+{
+    solver   RKF45;
+    absTol   1e-8;
+    relTol   1e-6;
+    maxSteps 10000;
+}
+```
+
+Standalone adaptive CPU batches integrate each point independently.
+For fixed CPU batches, choose `euler` or, for a model with gate coefficients,
+`rushLarsen`. Names are case sensitive. OpenFOAM's `Euler` and the fixed
+batched `euler` select different paths. Independent fixed solves can use
+different positive substep counts. A pacing override in `prePacingProperties`
+replaces the ionic solver block for pre-pacing.
 
 ## Shared stages
 
-Each component supplies its own dictionary. The integration plan reads
-the `ODESolver` subdictionary when present and otherwise reads flat entries.
-For adaptive solves, the first specified solver supplies the shared step
-controller. All specified methods must agree. Each block supplies its own
-absolute and relative tolerances for its state slice. Rejection retries the
-whole cell from the same accepted state.
+Adaptive components must specify the same solver. Each supplies its own
+absolute and relative tolerances for its state slice. One explicit
+`maxSteps` applies to the whole solve. Two explicit limits must agree.
+Rejection retries the whole cell from the same accepted state.
 
-In a batched assembly, any explicit `batchedIntegrator` or `batchedSubsteps`
-selects fixed steps for the whole cell. This is also the default when no
-adaptive solver is specified. Each component defaults to Euler. A component
-with gate coefficients can select Rush–Larsen for its gates. All rates and
-coefficients are evaluated before any block updates. A single positive
-substep count applies to all components (default one). Conflicting counts
-are rejected.
+Fixed batched components can select different updates. For example, use
+these blocks in the respective dictionaries.
+
+```foam
+// ionicProperties
+ODESolver { solver rushLarsen; substeps 4; }
+
+// activeTensionProperties
+ODESolver { solver euler; }
+```
+
+Both models advance four times per outer interval. All rates and gate
+coefficients are evaluated before either block updates. A single explicit
+`substeps` applies to both models and defaults to one if omitted everywhere.
+Conflicting counts and mixed fixed and adaptive stages are rejected.
 
 [`cellOdeSystem`](cellOdeSystem/cellOdeSystem.H) evaluates the equations for
 one point. [The core](../electroModels/core/cellModelAssembly.C) injects the

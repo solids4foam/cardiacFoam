@@ -39,7 +39,10 @@ ECG
                 {
                     ionicModel BuenoOrovio;
                     tissue     epicardialCells;
-                    solver     RKF45;
+                    ODESolver
+                    {
+                        solver      RKF45;
+                    }
                     singleCellStimulus
                     {
                         stim_start 20; stim_duration 1; stim_amplitude 60;
@@ -68,7 +71,10 @@ ECG
                 {
                     ionicModel Courtemanche;
                     tissue     myocyte;
-                    solver     RKF45;
+                    ODESolver
+                    {
+                        solver      RKF45;
+                    }
                     singleCellStimulus
                     {
                         stim_start 20; stim_duration 1; stim_amplitude 60;

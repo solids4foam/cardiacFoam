@@ -58,24 +58,30 @@ def run(root, kind, backend, feedback, *, long=False, substeps=10, pace_amplitud
     with (case / config).open("a") as out:
         out.write(f"\ntroponinFeedback {'yes' if feedback else 'no'};\nbatchSize 7;\n")
     ionic = case / ("constant/ionicProperties" if single else "constant/electro/ionicProperties")
+    fixed = backend in ("euler", "rushLarsen")
+    ode = (f"solver {backend}; substeps {substeps};" if fixed
+           else "solver RKF45; absTol 1e-8; relTol 1e-6;")
     ionic.write_text(ionic.read_text().split("ionicModel", 1)[0] + f"""
 ionicModel {family}{"compactBatched" if batch else ""};
 tissue endocardialCells;
 sex neutral;
-solver RKF45;
-absTol 1e-8;
-relTol 1e-6;
+ODESolver {{ {ode} }}
 outputVariables {{ export (Vm {calcium}); }}
 """)
     if kind in ("composite", "compositeParallel"):
         # Identical member properties make the unsplit slab a direct reference.
+        # Exercise replacement of an inherited adaptive solver by fixed members.
+        override = ""
+        if fixed:
+            override = f"ODESolver {{ {ode} }}"
+            edit(ionic.relative_to(case), override, "ODESolver { solver RKF45; absTol 1e-8; }")
         model = family + ("compactBatched" if batch else "")
         edit(ionic.relative_to(case),
              f"ionicModel {model};\ntissue endocardialCells;\nsex neutral;",
              f"""ionicModels
 {{
-    inner {{ field t; range (0 0.49); ionicModel {model}; tissue endocardialCells; sex neutral; }}
-    outer {{ field t; range (0.50 1); ionicModel {model}; tissue endocardialCells; sex neutral; }}
+    inner {{ field t; range (0 0.49); ionicModel {model}; tissue endocardialCells; sex neutral; {override} }}
+    outer {{ field t; range (0.50 1); ionicModel {model}; tissue endocardialCells; sex neutral; {override} }}
 }}""")
     if kind in ("heterogeneous", "parallel"):
         source_dict = (source / "constant/electro/ionicProperties").read_text()
@@ -88,9 +94,10 @@ outputVariables {{ export (Vm {calcium}); }}
             edit(decomp, "numberOfSubdomains  6;", "numberOfSubdomains  2;")
             if region:
                 edit(decomp, "(6 1 1)", "(2 1 1)")
-    if backend in ("euler", "rushLarsen"):
-        with ionic.open("a") as out:
-            out.write(f"\nbatchedIntegrator {backend};\nbatchedSubsteps {substeps};\n")
+    if fixed:
+        path = case / "constant/activeTensionProperties"
+        head, body = path.read_text().split("ODESolver", 1)
+        path.write_text(head + "ODESolver { solver euler; }" + body.split("}", 1)[1])
     edit("constant/activeTensionProperties", "LandNiedererTWorld;",
          tension + ("Batched;" if batch else ";"))
     if not single and tension == "LandNiederer":

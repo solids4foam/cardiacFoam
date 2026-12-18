@@ -45,21 +45,137 @@ struct driver : ElectromechanicalSignalProvider
     scalar signal(label, CouplingSignal) const override { return 0.0007; }
 };
 
-dictionary settings(bool batch)
+void fixedSettings(dictionary& model, const word& method, label count = 0)
+{
+    dictionary ode;
+    ode.add("solver", method);
+    if (count) ode.add("substeps", count);
+    model.set("ODESolver", ode);
+}
+
+dictionary settings(bool batch, bool fixed = true)
 {
     IStringStream stream
     (
-        "tissue endocardialCells; sex neutral; solver RKF45; "
-        "absTol 1e-10; relTol 1e-8; batchedIntegrator euler; "
+        "tissue endocardialCells; sex neutral; ODESolver { solver RKF45; "
+        "absTol 1e-10; relTol 1e-8; } "
         "singleCellStimulus { stim_start 0; stim_duration 1; stim_amplitude 60; "
         "stim_period_S1 1000; nstim1 1; stim_period_S2 0; nstim2 0; } "
         "initialStates { Ca_TRPN 0.0319778784167468; TmBlocked 0.992378492940848; "
         "XW 0.00285370717430549; XS 0.00191507884532543; }"
     );
     dictionary dict(stream);
+    if (batch && fixed) fixedSettings(dict, "euler");
     dict.add("ionicModel", word(batch ? "TWorldcompactBatched" : "TWorld"));
     dict.add("activeTensionModel", word(batch ? "LandNiedererTWorldBatched" : "LandNiedererTWorld"));
     return dict;
+}
+
+void integrationSettings()
+{
+    auto ion = ionicModel::New(settings(true, false), 1, 1e-5, true);
+    const dictionary tension = settings(true, false);
+    auto land = activeTensionModel::New(tension, 1);
+    const std::vector<const cellOdeModel*> models{ion->cellOde(), land->cellOde()};
+    auto reject = [&](const char* text, const char* message)
+    {
+        IStringStream stream(text);
+        dictionary d(stream);
+        const bool previous = FatalIOError.throwExceptions();
+        bool failed = false;
+        try
+        {
+            cellIntegrationPlan plan;
+            plan.configure(models, {&d, &tension}, 0, true);
+        }
+        catch (const Foam::error& e)
+        {
+            failed = e.message().find(message) != string::npos;
+        }
+        FatalIOError.throwExceptions(previous);
+        if (!failed)
+            FatalErrorInFunction << "Expected rejection of " << text << exit(FatalError);
+    };
+    reject("solver RKF45;", "top-level solver");
+    reject("ODESolver { solver RKF45; } batchedSubsteps 2;", "top-level batchedSubsteps");
+    reject("ODESolver { solver euler; substeps 0; }", "positive");
+    reject("ODESolver { solver euler; absTol 1e-6; }", "adaptive controls");
+    reject("ODESolver { solver RKF45; substeps 3; }", "substeps requires");
+    reject("ODESolver { solver euler; }", "mix fixed and adaptive");
+
+    dictionary limited(tension), other(tension);
+    limited.subDict("ODESolver").set("maxSteps", label(123));
+    for (bool reverse : {true, false})
+    {
+        cellIntegrationPlan plan;
+        const dictionary& solver = plan.configure
+        (
+            models, {reverse ? &limited : &other, reverse ? &other : &limited}, 0, true
+        );
+        check(solver.get<label>("maxSteps"), 123, 0, "shared controller limit");
+    }
+    other.subDict("ODESolver").set("maxSteps", label(456));
+    const bool previous = FatalIOError.throwExceptions();
+    bool failed = false;
+    try
+    {
+        cellIntegrationPlan plan;
+        plan.configure(models, {&limited, &other}, 0, true);
+    }
+    catch (const Foam::error& e)
+    {
+        failed = e.message().find("matching maxSteps") != string::npos;
+    }
+    FatalIOError.throwExceptions(previous);
+    if (!failed) FatalErrorInFunction << "Conflicting maxSteps accepted" << exit(FatalError);
+}
+
+void standaloneAdaptive()
+{
+    dictionary a = settings(false), b = settings(true, false);
+    a.remove("initialStates");
+    b.remove("initialStates");
+    a.set("ionicModel", word("TNNP"));
+    b.set("ionicModel", word("TNNPcompactBatched"));
+    a.set("activeTensionModel", word("LandNiederer"));
+    b.set("activeTensionModel", word("LandNiedererBatched"));
+    const scalar dt = 1e-5;
+    for (bool internal : {false, true})
+    {
+        auto ia = ionicModel::New(a, 2, dt, internal);
+        auto ib = ionicModel::New(b, 2, dt, internal);
+        auto ma = activeTensionModel::New(a, 2);
+        auto mb = activeTensionModel::New(b, 2);
+        driver ca;
+        ma->setElectromechanicalSignalProvider(ca);
+        mb->setElectromechanicalSignalProvider(ca);
+        scalarField vm(2, -0.08), ramp(2, 2), stretch(2, 1);
+        vm[1] = -0.063;
+        ramp[1] = -3;
+        scalarField ja(2), jb(2), ta(2), tb(2);
+        for (label k=0; k<50; ++k)
+        {
+            if (!internal && k%2)
+            {
+                ia->setVmRate(ramp);
+                ib->setVmRate(ramp);
+            }
+            ia->advanceReaction(k*dt, dt, vm, ja);
+            ib->advanceReaction(k*dt, dt, vm, jb);
+            stretch[1] -= 0.00001;
+            ma->calculateTension(k*dt, dt, stretch, ta);
+            mb->calculateTension(k*dt, dt, stretch, tb);
+            forAll(vm, i)
+            {
+                check(ja[i], jb[i], 1e-8, "standalone adaptive current");
+                check(ta[i], tb[i], 1e-8, "standalone adaptive tension");
+                const auto& y = (*ia->ioStatesPtr())[i];
+                const auto& z = (*ma->states())[i];
+                forAll(y, j) check(y[j], (*ib->ioStatesPtr())[i][j], 1e-8, "adaptive ion");
+                forAll(z, j) check(z[j], (*mb->states())[i][j], 1e-8, "adaptive Land");
+            }
+        }
+    }
 }
 
 // A large change resets the streak. Subsequent changes around zero
@@ -153,7 +269,7 @@ void invalidAssemblies()
         bool rejected = false;
         try
         {
-            cellIntegrationGroup invalid(models, d);
+            cellIntegrationGroup invalid(models, d.subDict("ODESolver"));
         }
         catch (const Foam::error& e)
         {
@@ -172,18 +288,19 @@ void invalidAssemblies()
 
 // Native fixed-step models retain separate substep counts. Compare each
 // with repeated single steps at the same constant stretch and calcium.
-void batchedSubsteps(const word& method)
+void independentSubsteps(const word& method)
 {
     dictionary base = settings(true);
-    base.set("batchedIntegrator", method);
-    dictionary ionic(base), tension(base);
-    ionic.set("batchedSubsteps", label(4));
-    tension.set("batchedSubsteps", label(2));
+    dictionary tension(base), tensionRef(base);
+    fixedSettings(base, method);
+    dictionary ionic(base);
+    ionic.subDict("ODESolver").set("substeps", label(4));
+    tension.subDict("ODESolver").set("substeps", label(2));
     const scalar dt = 8e-6;
     auto ion = ionicModel::New(ionic, 1, dt, true);
     auto ionRef = ionicModel::New(base, 1, dt/4, true);
     auto land = activeTensionModel::New(tension, 1);
-    auto landRef = activeTensionModel::New(base, 1);
+    auto landRef = activeTensionModel::New(tensionRef, 1);
     driver ca;
     land->setElectromechanicalSignalProvider(ca);
     landRef->setElectromechanicalSignalProvider(ca);
@@ -214,8 +331,7 @@ void batchedSubsteps(const word& method)
 // and the native occupancy retained in the ionic block.
 void selectedModels(bool batched)
 {
-    dictionary base = settings(batched);
-    base.remove("batchedIntegrator");
+    dictionary base = settings(batched, false);
     driver ca;
 
     IStringStream stream
@@ -244,7 +360,7 @@ void selectedModels(bool batched)
         std::vector<const cellOdeModel*> blocks;
         if (withIon) blocks.push_back(ion->cellOde());
         if (withLand) blocks.push_back(land->cellOde());
-        cellIntegrationGroup reference(blocks, base, layout);
+        cellIntegrationGroup reference(blocks, base.subDict("ODESolver"), layout);
         // Change just the tail through its native owner, then restore it
         // through the assembly. The neighbouring points must stay intact.
         const auto storage = withIon ? ion->cellStorage(layout.links)
@@ -311,7 +427,7 @@ void adaptiveSlices()
         ) const override { r[0] = coefficient*y[0]; }
     } constant, growing;
     growing.coefficient = 1;
-    IStringStream a("solver RKF45; absTol 0.1; relTol 0.1;");
+    IStringStream a("ODESolver { solver RKF45; absTol 0.1; relTol 0.1; }");
     IStringStream b("ODESolver { solver RKF45; absTol 1e-12; relTol 1e-12; }");
     dictionary loose(a), tight(b);
     const std::vector<const cellOdeModel*> models{&constant, &growing};
@@ -417,15 +533,15 @@ void providerChecks()
     reject(&tnnp(), &land(), nullptr, "occupancyRate");
     coupling.set("troponinFeedback", Switch(false));
     dictionary other(d);
-    other.set("solver", word("RKDP45"));
+    other.subDict("ODESolver").set("solver", word("RKDP45"));
     auto incompatible = activeTensionModel::New(other, 1);
     reject(&ion(), &incompatible(), nullptr, "matching ODE methods");
     dictionary bi = settings(true), bt = settings(true);
-    bi.set("batchedSubsteps", label(2));
-    bt.set("batchedSubsteps", label(3));
+    bi.subDict("ODESolver").set("substeps", label(2));
+    bt.subDict("ODESolver").set("substeps", label(3));
     auto batchedIon = ionicModel::New(bi, 1, 1e-6, true);
     auto batchedLand = activeTensionModel::New(bt, 1);
-    reject(&batchedIon(), &batchedLand(), nullptr, "matching positive batchedSubsteps");
+    reject(&batchedIon(), &batchedLand(), nullptr, "matching substeps");
 }
 
 // Compare compact ionic states with native batched updates and all joint
@@ -433,18 +549,18 @@ void providerChecks()
 void fixedStages(const word& method, bool feedback)
 {
     dictionary di = settings(true), dt = settings(true), coupling;
-    di.set("batchedIntegrator", method);
-    di.set("batchedSubsteps", label(4));
-    dt.set("batchedSubsteps", label(4));
+    fixedSettings(di, method);
+    di.subDict("ODESolver").set("substeps", label(4));
+    dt.subDict("ODESolver").set("substeps", label(4));
     coupling.set("troponinFeedback", Switch(feedback));
     auto ion = ionicModel::New(di, 1, 1e-6, true);
     auto independent = ionicModel::New(di, 1, 1e-6, true);
     auto tension = activeTensionModel::New(dt, 1);
     PtrList<cellIntegrationGroup> groups, reference;
     cellModelAssembly::mount(&ion(), &tension(), 1, coupling, groups);
-    di.set("batchedSubsteps", label(1));
+    di.subDict("ODESolver").set("substeps", label(1));
     dictionary rt(dt);
-    rt.set("batchedSubsteps", label(1));
+    rt.subDict("ODESolver").set("substeps", label(1));
     auto single = ionicModel::New(di, 1, 1e-6, true);
     auto land = activeTensionModel::New(rt, 1);
     cellModelAssembly::mount(&single(), &land(), 1, coupling, reference);
@@ -475,8 +591,8 @@ void fixedStages(const word& method, bool feedback)
 void nativeRanges(const word& method, bool feedback)
 {
     dictionary di = settings(true), dt = settings(true), coupling;
-    di.set("batchedIntegrator", method);
-    di.set("batchedSubsteps", label(4));
+    fixedSettings(di, method);
+    di.subDict("ODESolver").set("substeps", label(4));
     coupling.set("troponinFeedback", Switch(feedback));
     coupling.set("batchSize", label(4));
     auto ion = ionicModel::New(di, 10, 1e-6, true);
@@ -538,10 +654,9 @@ void nativeRanges(const word& method, bool feedback)
 // and a partial tail. Current refresh must observe the accepted state only.
 void reactionBoundary(bool batched, bool fixed, bool feedback)
 {
-    dictionary d = settings(batched), coupling;
+    dictionary d = settings(batched, fixed), coupling;
     d.remove("singleCellStimulus");
-    if (fixed) d.set("batchedSubsteps", label(4));
-    else d.remove("batchedIntegrator");
+    if (fixed) d.subDict("ODESolver").set("substeps", label(4));
     coupling.set("troponinFeedback", Switch(feedback));
     coupling.set("batchSize", label(2));
     const scalar dt = 1e-5;
@@ -621,12 +736,13 @@ List<scalarField> assembledTrace
     dictionary options, mech;
     options.set("batchSize", label(2));
     mech.set("activeTensionModel", batched ? word(tensionName + "Batched") : tensionName);
-    mech.set("solver", word("RKF45"));
-    mech.set("absTol", 1e-10);
-    mech.set("relTol", 1e-8);
+    mech.set("ODESolver", d.subDict("ODESolver"));
     if (!internal) d.remove("singleCellStimulus");
-    if (method.empty()) d.remove("batchedIntegrator");
-    else d.set("batchedIntegrator", method);
+    if (!method.empty())
+    {
+        fixedSettings(d, method);
+        fixedSettings(mech, "euler");
+    }
     const scalar dt = 1e-6;
     auto ion = ionicModel::New(d, 3, dt, internal);
     auto tension = activeTensionModel::New(mech, 3);
@@ -724,12 +840,11 @@ void compositeReaction()
     dictionary a = settings(false);
     a.remove("initialStates");
     a.remove("singleCellStimulus");
-    a.remove("batchedIntegrator");
     a.set("ionicModel", word("TNNP"));
     dictionary b(a);
     b.set("ionicModel", word("TWorldcompactBatched"));
-    b.set("batchedIntegrator", word("rushLarsen"));
-    b.set("batchedSubsteps", label(3));
+    fixedSettings(b, "rushLarsen");
+    b.subDict("ODESolver").set("substeps", label(3));
     UPtrList<const dictionary> members(3);
     members.set(0, &a);
     members.set(1, &b);
@@ -776,9 +891,8 @@ void compositeReaction()
 // electrical member has its own state width, local index and substeps.
 void compositeCoupling(bool batched, bool fixed, bool feedback)
 {
-    dictionary a = settings(batched), options;
+    dictionary a = settings(batched, fixed), options;
     a.remove("singleCellStimulus");
-    a.remove("batchedIntegrator");
     dictionary b(a);
     if (!feedback)
     {
@@ -788,13 +902,12 @@ void compositeCoupling(bool batched, bool fixed, bool feedback)
     else b.set("tissue", word("epicardialCells"));
     if (fixed)
     {
-        a.set("batchedIntegrator", word("rushLarsen"));
-        a.set("batchedSubsteps", label(3));
-        b.set("batchedIntegrator", word("euler"));
-        b.set("batchedSubsteps", label(2));
+        fixedSettings(a, "rushLarsen");
+        a.subDict("ODESolver").set("substeps", label(3));
+        fixedSettings(b, "euler");
+        b.subDict("ODESolver").set("substeps", label(2));
     }
-    dictionary mech = settings(batched);
-    mech.remove("batchedIntegrator");
+    dictionary mech = settings(batched, fixed);
     if (!feedback)
     {
         mech.remove("initialStates");
@@ -878,7 +991,7 @@ void voltagePolicies(bool batched, std::ostream* trace = nullptr)
             "ToRORd_dynCl", "Trovato", "TWorld"
         }))
     {
-        dictionary d = settings(false);
+        dictionary d = settings(batched);
         d.remove("initialStates");
         d.set("ionicModel", batched ? word(name + "compactBatched") : name);
         if
@@ -1013,10 +1126,11 @@ void standalone(bool batch)
     land->validateProvider();
     const auto& im = *ion->cellOde();
     const auto& tm = *land->cellOde();
-    cellIntegrationGroup ep({&im}, dict);
+    const dictionary reference = settings(false);
+    cellIntegrationGroup ep({&im}, reference.subDict("ODESolver"));
     cellOdeLayout prescribed;
     prescribed.prescribed = cellOdeCoupling::calcium;
-    cellIntegrationGroup at({&tm}, dict, prescribed);
+    cellIntegrationGroup at({&tm}, reference.subDict("ODESolver"), prescribed);
     ep.inputs(0).stimulated = true;
     at.inputs(0).prescribed.Cai = ca.signal(0, CouplingSignal::CAI);
     scalarField vm(1, Zero), current(1, Zero), lambda(1, 1), ta(1, Zero);
@@ -1050,14 +1164,15 @@ void standalone(bool batch)
 // when stretch changes the Land rate, and the trial must leave no history.
 void balance(bool batch)
 {
-    const dictionary d = settings(batch);
+    const dictionary d = settings(batch, false);
     auto ion = ionicModel::New(d, 1, 1e-5, true);
     auto land = activeTensionModel::New(d, 1);
     const auto* im = ion->cellOde();
     const auto* tm = land->cellOde();
     cellOdeLayout layout;
     layout.links = cellOdeCoupling::occupancyRate;
-    cellIntegrationGroup on({im, tm}, d, layout), off({im, tm}, d);
+    cellIntegrationGroup on({im, tm}, d.subDict("ODESolver"), layout),
+        off({im, tm}, d.subDict("ODESolver"));
     const wordList names = ion->stateVariableNames();
     const label ca = names.find("cai"), bound = names.find("buffers_TnClow");
     if (ca < 0 || bound < 0) FatalErrorInFunction << "Buffer layout" << exit(FatalError);
@@ -1089,7 +1204,7 @@ void balance(bool batch)
 
 scalar coupled(bool feedback)
 {
-    const dictionary s = settings(false), b = settings(true);
+    const dictionary s = settings(false), b = settings(true, false);
     auto ion = ionicModel::New(s, 1, 1e-5, true);
     auto land = activeTensionModel::New(s, 1);
     auto ions = ionicModel::New(b, 3, 1e-5, true);
@@ -1098,16 +1213,16 @@ scalar coupled(bool feedback)
     const auto* tm = land->cellOde();
     cellOdeLayout layout;
     if (feedback) layout.links = cellOdeCoupling::occupancyRate;
-    cellIntegrationGroup reversed({tm, im}, s, layout);
-    cellIntegrationGroup resumed({im, tm}, s, layout);
+    cellIntegrationGroup reversed({tm, im}, s.subDict("ODESolver"), layout);
+    cellIntegrationGroup resumed({im, tm}, s.subDict("ODESolver"), layout);
     layout.storage = {ion->cellStorage(layout.links), land->cellStorage(layout.links)};
-    cellIntegrationGroup one({im, tm}, s, layout);
+    cellIntegrationGroup one({im, tm}, s.subDict("ODESolver"), layout);
     layout.storage = {ions->cellStorage(layout.links), lands->cellStorage(layout.links)};
     layout.lanes = 3;
     cellIntegrationGroup many
     (
         {ions->cellOde(),
-         lands->cellOde()}, b, layout
+         lands->cellOde()}, b.subDict("ODESolver"), layout
     );
     check(one.nEqns(), feedback ? 93 : 94, 0, "combined state size");
     const label n = im->cellSize(layout.links);
@@ -1169,6 +1284,8 @@ int main(int argc, char** argv)
         return out ? 0 : 1;
     }
     if (argc != 1) return 2;
+    integrationSettings();
+    standaloneAdaptive();
     voltagePolicies(false);
     voltagePolicies(true);
     assembledFamilies();
@@ -1178,8 +1295,8 @@ int main(int argc, char** argv)
     pacingTolerance();
     invalidAssemblies();
     executionCompatibility();
-    batchedSubsteps("euler");
-    batchedSubsteps("rushLarsen");
+    independentSubsteps("euler");
+    independentSubsteps("rushLarsen");
     selectedModels(false);
     selectedModels(true);
     adaptiveSlices();

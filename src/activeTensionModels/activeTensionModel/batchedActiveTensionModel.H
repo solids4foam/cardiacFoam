@@ -79,6 +79,9 @@ protected:
         label nStates_;
         label nAlgebraics_;
         cellIntegrationPlan nativePlan_;
+        autoPtr<cellPointEquations> adaptive_;
+        scalarField adaptiveAlgebraics_;
+        scalar adaptiveStretch_ = 1;
         bool persistAlgebraics_;
         Switch parallelCellUpdates_;
         label parallelMinCells_;

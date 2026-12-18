@@ -81,10 +81,11 @@ if __name__ == "__main__":
             case = root / method / "on"
             shutil.copytree(root / "batched" / "on", case)
             replace(case / "constant/electro/ionicProperties",
-                    "solver RKF45;\nabsTol 1e-8;\nrelTol 1e-6;",
-                    f"batchedIntegrator {method};\nbatchedSubsteps 20;")
-            with (case / "constant/activeTensionProperties").open("a") as out:
-                out.write("\nbatchedIntegrator euler;\nbatchedSubsteps 20;\n")
+                    "ODESolver { solver RKF45; absTol 1e-8; relTol 1e-6; }",
+                    f"ODESolver {{ solver {method}; substeps 20; }}")
+            path = case / "constant/activeTensionProperties"
+            head, body = path.read_text().split("ODESolver", 1)
+            path.write_text(head + "ODESolver { solver euler; }" + body.split("}", 1)[1])
             cases.append(case)
     with ThreadPoolExecutor(max_workers=4) as pool:
         results = list(pool.map(run, cases))

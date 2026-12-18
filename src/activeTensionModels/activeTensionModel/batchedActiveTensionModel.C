@@ -55,9 +55,7 @@ batchedActiveTensionModel::batchedActiveTensionModel
     solveScratch_(),
     solveScratchThreads_(-1)
 {
-    // A prescribed drive retains the standalone Euler scheme.
-    nativePlan_.substeps = max(label(1), dict.lookupOrDefault<label>("batchedSubsteps", 1));
-    nativePlan_.components.push_back({cellComponentIntegrator::euler, 0, nStates_, 0, 0});
+    nativePlan_.configureNative(dict, nStates_, false);
     if (parallelMinCells_ < 1) parallelMinCells_ = 1;
 
 #ifndef _OPENMP
@@ -355,6 +353,45 @@ void batchedActiveTensionModel::calculateTension
     for (label cellI = 0; cellI < nCells_; ++cellI)
     {
         driveSignals_[cellI] = coupledDriveSignal(cellI);
+    }
+
+    if (nativePlan_.adaptive())
+    {
+        if (!adaptive_)
+        {
+            adaptiveAlgebraics_.setSize(nAlgebraics_);
+            adaptive_.reset(new cellPointEquations
+            (
+                nStates_,
+                [this](label i, scalar time, const scalarField& y, scalarField& r)
+                {
+                    r = 0;
+                    adaptiveAlgebraics_ = 0;
+                    evaluateHotPathStateForCell
+                    (
+                        i, time, driveSignals_[i], adaptiveStretch_, y, r, adaptiveAlgebraics_
+                    );
+                },
+                dict_.subDict("ODESolver")
+            ));
+        }
+        CellScratch scratch(nStates_, nAlgebraics_);
+        BatchedTensionBackend backend(*this);
+        const scalar from = t*timeScaleFactor(), to = (t+dt)*timeScaleFactor();
+        for (label i=0; i<nCells_; ++i)
+        {
+            adaptiveStretch_ = lambda[i];
+            backend.gatherCellState(i, scratch.stateValues);
+            scalar h = dt*timeScaleFactor();
+            adaptive_->solve(i, from, to, scratch.stateValues, h);
+            scratch.resetPrimary();
+            backend.evaluateScratchAtTime(i, to, driveSignals_[i], lambda[i], scratch);
+            backend.scatterCellState(i, scratch.stateValues);
+            backend.syncEvaluatedOutputs(i, scratch);
+            Ta[i] = backend.activeTensionFromScratch(i, scratch);
+        }
+        ioSynchronized_ = false;
+        return;
     }
 
     // Prepare threads and scratch
