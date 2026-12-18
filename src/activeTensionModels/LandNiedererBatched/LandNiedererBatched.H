@@ -105,8 +105,6 @@ public:
 
     virtual ~LandNiedererBatched() = default;
 
-    virtual void preconditionToRestingState(const scalarField& restingCai) override;
-
     virtual Requirements requirements() const override
     {
         Requirements requirements;

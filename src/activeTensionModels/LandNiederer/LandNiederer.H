@@ -155,8 +155,6 @@ public:
 
     virtual Requirements requirements() const override;
 
-    virtual void preconditionToRestingState(const scalarField& restingCai) override;
-
     virtual label nEqns() const override
     {
         return NUM_STATES;

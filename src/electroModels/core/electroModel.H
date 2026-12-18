@@ -116,7 +116,11 @@ public:
 
   //- Select constructed from mesh
   static autoPtr<electroModel> New(Time &runTime,
-                                   const word &region = "region0");
+                                   const word &region = "region0",
+                                   bool deferPrePacing = false);
+
+  //- Called once the participating cell models are available.
+  void prePace(activeTensionModel*, const dictionary&);
 
   // Destructor
 
@@ -145,6 +149,16 @@ public:
   {
       return domainSystem_.myocardium().Vm();
   }
+
+  bool bindCellReaction
+    (
+        activeTensionModel& tension, const dictionary& options,
+        const scalarField& stretch, scalarField& ta
+    )
+    {
+        return domainSystem_.hasMyocardium()
+            && domainSystem_.myocardium().bindCellReaction(tension, options, stretch, ta);
+    }
 
   //- Return optional coupling signal provider (e.g. ionic model)
   virtual const ElectromechanicalSignalProvider *provider() const

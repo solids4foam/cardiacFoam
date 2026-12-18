@@ -202,18 +202,24 @@ void cellIntegrationGroup::advanceBatch(label lane, label count, scalar from, sc
     if (layout_.sample)
         for (label j=0; j<count; ++j)
             layout_.sample(first+j, inputs_[lane+j].prescribed);
-    const scalar dt = (to-from)/fixed_.substeps;
-    for (label k=0; k<fixed_.substeps; ++k)
+    cellBatch batch
     {
-        cellBatch batch
+        first, count, inputs_.cdata()+lane, signals_.data(),
+        gates_.empty() ? nullptr : gates_.data(), layout_.links, from
+    };
+    fixed_.advanceFixed
+    (
+        from, to,
+        [&](scalar t)
         {
-            first, count, inputs_.cdata()+lane, signals_.data(),
-            gates_.empty() ? nullptr : gates_.data(), layout_.links, from+k*dt
-        };
-        system_.evaluateBatch(batch);
-        for (size_t b=0; b<fixed_.components.size(); ++b)
-            fixed_.components[b].advanceBatch(dt, layout_.storage[b], batch);
-    }
+            batch.time = t;
+            system_.evaluateBatch(batch);
+        },
+        [&](size_t b, const cellComponentIntegrator& block, scalar dt)
+        {
+            block.advanceBatch(dt, layout_.storage[b], batch);
+        }
+    );
     for (const auto& v : layout_.storage)
         if (v.changed) v.changed();
 }

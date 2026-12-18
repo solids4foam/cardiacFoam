@@ -18,6 +18,8 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "myocardiumPrePacing.H"
+#include "cellModelAssembly.H"
+#include "activeTensionModel.H"
 #include "ionicHeterogeneity.H"
 
 // * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
@@ -53,7 +55,7 @@ Foam::myocardiumPrePacing::myocardiumPrePacing
     const dictionary& cellModel,
     const scalar dt,
     const scalarField* heterogeneityFieldValues,
-    const label nCells
+    ionicModel& tissue, volScalarField& Vm
 )
 :
     regIOobject
@@ -68,6 +70,8 @@ Foam::myocardiumPrePacing::myocardiumPrePacing
         )
     ),
     mesh_(mesh),
+    tissue_(tissue),
+    Vm_(Vm),
     cellModel_(cellModel),
     dt_(dt),
     regionNames_
@@ -75,7 +79,7 @@ Foam::myocardiumPrePacing::myocardiumPrePacing
         1, cellModel.lookupOrDefault<word>("tissue", "myocyte")
     ),
     regionFieldValue_(1, 0.0),
-    cellRegion_(nCells, 0),
+    cellRegion_(Vm.size(), 0),
     nBlendedCells_(0),
     pureHeterogeneityDict_(),
     hasHeterogeneity_(cellModel.found("ionicHeterogeneity")),
@@ -83,6 +87,7 @@ Foam::myocardiumPrePacing::myocardiumPrePacing
     regionPaced_(),
     ionicStates_()
 {
+    const label nCells = Vm.size();
     if (hasHeterogeneity_)
     {
         const dictionary& heterogeneityDict =
@@ -232,8 +237,7 @@ Foam::scalar Foam::myocardiumPrePacing::singleCellDt
 
 Foam::autoPtr<Foam::ionicModel> Foam::myocardiumPrePacing::newSingleCell
 (
-    const label regionI,
-    const bool fromPacedState
+    const label regionI
 ) const
 {
     const prePacingIO::PrePacingConfig& cfg = config(regionI);
@@ -299,23 +303,72 @@ Foam::autoPtr<Foam::ionicModel> Foam::myocardiumPrePacing::newSingleCell
             << exit(FatalError);
     }
 
-    if (fromPacedState)
-    {
-        if (!regionPaced_[regionI])
-        {
-            FatalErrorInFunction
-                << "Region '" << regionName << "' has not been pre-paced."
-                << exit(FatalError);
-        }
-        modelPtr->setStates(List<scalarField>(1, ionicStates_[regionI]));
-    }
-
     return modelPtr;
 }
 
 
-void Foam::myocardiumPrePacing::paceIonic()
+void Foam::myocardiumPrePacing::pace
+(
+    activeTensionModel* tension,
+    const dictionary& options
+)
 {
+    class isometricCell : public prePacingCoupling
+    {
+        ionicModel& ionic_;
+        autoPtr<activeTensionModel> tension_;
+        PtrList<cellIntegrationGroup> groups_;
+        const scalarField lambda_;
+        scalarField ta_;
+        bool assembled_;
+
+    public:
+        isometricCell
+        (
+            ionicModel& ionic, const dictionary& properties, const dictionary& settings
+        )
+        :
+            ionic_(ionic),
+            tension_(activeTensionModel::New(properties, 1)),
+            lambda_(1, 1.0),
+            ta_(1, 0.0)
+        {
+            tension_->setElectromechanicalSignalProvider(ionic_);
+            tension_->validateProvider();
+            if (!tension_->states() || tension_->states()->size() != 1)
+            {
+                FatalErrorInFunction << "Missing tension states for pre-pacing"
+                    << exit(FatalError);
+            }
+            assembled_ = cellModelAssembly::mountReaction
+            (
+                ionic_, tension_(), settings, groups_
+            );
+        }
+
+        void advance(scalar t, scalar dt, scalarField& Vm, scalarField& Im) override
+        {
+            if (assembled_)
+            {
+                cellModelAssembly::advanceReaction
+                (
+                    groups_, ionic_, tension_(), t, dt, Vm, Im, lambda_, ta_
+                );
+            }
+            else
+            {
+                ionic_.solveODE(t, dt, Vm, Im);
+                tension_->calculateTension(t + dt, dt, lambda_, ta_);
+            }
+        }
+
+        scalarField state() const override
+        {
+            return (*tension_->states())[0];
+        }
+    };
+
+    List<scalarField> tensionStates(regionNames_.size());
     labelList beats(regionNames_.size(), 0);
 
     forAll(regionNames_, regionI)
@@ -337,7 +390,13 @@ void Foam::myocardiumPrePacing::paceIonic()
             continue;
         }
 
-        autoPtr<ionicModel> cellPtr = newSingleCell(regionI, false);
+        autoPtr<ionicModel> cellPtr = newSingleCell(regionI);
+
+        autoPtr<isometricCell> coupled;
+        if (tension)
+        {
+            coupled.reset(new isometricCell(cellPtr(), tension->dict(), options));
+        }
 
         beats[regionI] =
             cellPtr->prePaceToConvergence
@@ -346,14 +405,39 @@ void Foam::myocardiumPrePacing::paceIonic()
                 cfg.tolerance,
                 cfg.minBeats,
                 cfg.maxBeats,
-                cfg.beatComparisonInterval
+                cfg.beatComparisonInterval,
+                coupled.get()
             );
+
+        if (coupled) tensionStates[regionI] = coupled->state();
 
         ionicStates_[regionI] = (*cellPtr->ioStatesPtr())[0];
     }
 
     Pstream::listCombineReduce(ionicStates_, takeComputed());
     Pstream::listCombineReduce(beats, maxEqOp<label>());
+
+    if (tension)
+    {
+        Pstream::listCombineReduce(tensionStates, takeComputed());
+        const auto* initial = tension->states();
+        if (!initial || initial->size() != cellRegion_.size())
+        {
+            FatalErrorInFunction << "Missing tissue tension states for pre-pacing"
+                << exit(FatalError);
+        }
+        List<scalarField> states(*initial);
+        forAll(cellRegion_, i)
+        {
+            const label region = cellRegion_[i];
+            if (paced(region)) states[i] = tensionStates[region];
+        }
+        if (!tension->setStates(states))
+        {
+            FatalErrorInFunction << "Cannot seed pre-paced tension states"
+                << exit(FatalError);
+        }
+    }
 
     forAll(regionNames_, regionI)
     {
@@ -368,6 +452,7 @@ void Foam::myocardiumPrePacing::paceIonic()
             Info<< endl;
         }
     }
+    seedIonic(tissue_, Vm_);
 }
 
 
@@ -404,7 +489,7 @@ void Foam::myocardiumPrePacing::seedIonic
             continue;
         }
 
-        const autoPtr<ionicModel> cellPtr = newSingleCell(regionI, false);
+        const autoPtr<ionicModel> cellPtr = newSingleCell(regionI);
         const label nStates = tissueModel.ioNumStates();
         const char* const* tissueNames = tissueModel.ioStateNames();
         const char* const* cellNames = cellPtr->ioStateNames();

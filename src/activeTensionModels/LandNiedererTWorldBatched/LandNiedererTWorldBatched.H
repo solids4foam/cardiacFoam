@@ -97,12 +97,18 @@ protected:
 
 public:
     void batchRates(const cellBatch&) const override;
+    scalar previousStretch(label i) const override { return prevLambda_[i]; }
+    void acceptReaction
+    (
+        label, scalar, const cellOdeInputs&, const cellOdeCoupling&
+    ) override;
     cellStateView cellStorage(unsigned) override
     {
         cellStateView view;
         view.width = NUM_STATES;
         view.points = nCells_;
         view.stateStride = view.points;
+        view.changed = [this]() { ioSynchronized_ = false; };
         view.states = core_.statesSoAData();
         view.rates = core_.ratesSoAData();
         return view;
@@ -114,11 +120,6 @@ public:
     LandNiedererTWorldBatched(const dictionary& dict, const label num);
 
     virtual ~LandNiedererTWorldBatched() = default;
-
-    virtual void preconditionToRestingState
-    (
-        const scalarField& restingCai
-    ) override;
 
     virtual Requirements requirements() const override
     {

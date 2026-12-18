@@ -32,10 +32,27 @@ class activeTensionModel;
 namespace cellModelAssembly
 {
 
+// False keeps the existing sequential path for models without cell blocks.
+bool mountReaction
+(
+    ionicModel& ionic, activeTensionModel& tension, const dictionary& dict,
+    PtrList<cellIntegrationGroup>& groups
+);
+
+// Domain time is in seconds and voltage in V. Advance the pair once,
+// then publish current and unscaled tension from the accepted state.
+void advanceReaction
+(
+    PtrList<cellIntegrationGroup>& groups, ionicModel& ionic,
+    activeTensionModel& tension, scalar start, scalar dt,
+    const scalarField& voltage, scalarField& current,
+    const scalarField& stretch, scalarField& ta
+);
+
 // Mount the selected components in one system per point. Each model must
 // have storage for the population. The models, their backing arrays
 // and any external provider must outlive the groups.
-void mountUniform
+void mount
 (
     ionicModel* ionic, activeTensionModel* tension,
     label count, const dictionary& dict, PtrList<cellIntegrationGroup>& groups,

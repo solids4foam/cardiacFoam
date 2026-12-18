@@ -280,3 +280,21 @@ void Foam::NashPanfilov::jacobian
 }
 
 // ************************************************************************* //
+
+void Foam::NashPanfilov::acceptReaction
+(
+    label i, scalar t, const cellOdeInputs&, const cellOdeCoupling& stage
+)
+{
+    auto& a = ALGEBRAIC_[i];
+    a[::AV_u] = clamp
+    (
+        (stage.Vm-CONSTANTS_[AC_Vr])/(CONSTANTS_[AC_Vp]-CONSTANTS_[AC_Vr]),
+        scalar(0), scalar(1)
+    );
+    NashPanfilovcomputeVariables
+    (
+        t*timeScaleFactor()/1000, CONSTANTS_.data(), RATES_[i].data(),
+        STATES_[i].data(), a.data()
+    );
+}

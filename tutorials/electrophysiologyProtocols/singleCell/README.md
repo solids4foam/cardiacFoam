@@ -107,8 +107,17 @@ outputVariables
 
 Choose the same execution mode for ionic and active-tension models. For
 example, pair `TWorld` with `LandNiedererTWorld` or `TWorldcompactBatched`
-with `LandNiedererTWorldBatched`. Independent integration settings can
-still differ between the two models.
+with `LandNiedererTWorldBatched`. The two models advance together on the
+CPU. Set `troponinFeedback yes;` in `constant/electroProperties` to feed
+Land binding back to T-World. By default Land receives trial calcium
+and T-World uses its own isometric occupancy. Read mechanical state and
+tension from the tension model. The inactive native contraction slots
+in the ionic allocation stay at their initial or restarted values.
+
+Adaptive components share a solver method and can use different
+tolerances. Batched fixed steps require a common substep count.
+See [integration settings](../../../src/cellOdeModels/README.md#shared-stages).
+The shared reaction writes both models at checkpoint times.
 
 `constant/activeTensionProperties` holds the active-tension model, its ODE
 settings and its outputs:

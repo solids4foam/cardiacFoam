@@ -154,6 +154,8 @@ protected:
 public:
     void batchRates(const cellBatch&) const override;
     void publishBatch(const cellBatch&) const override;
+    void prepareReaction(label, scalar, cellOdeInputs&) override;
+    scalar reactionCurrent(label, scalar, const cellOdeCoupling&, unsigned) override;
     cellStateView cellStorage(unsigned links) override
     {
         cellStateView view;

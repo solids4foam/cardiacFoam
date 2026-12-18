@@ -129,6 +129,10 @@ public:
 
     OverrideTypeName("NashPanfilov");
 
+    void acceptReaction
+    (
+        label, scalar, const cellOdeInputs&, const cellOdeCoupling&
+    ) override;
     cellStateView cellStorage(unsigned) override
     {
         cellStateView view;

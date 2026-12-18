@@ -25,9 +25,8 @@ Description
     Blend-transition and gradientAxes-scaled cells keep their own constants
     and start from their dominant region's state.
 
-    Registered on the myocardium mesh as "myocardiumPrePacing" so coupled
-    models (active tension) can pace their own single cells against the
-    same main tissues.
+    Pace each enabled region once, including active tension when selected.
+    Seed all participating states from the same accepted beat.
 
 SourceFiles
     myocardiumPrePacing.C
@@ -47,6 +46,8 @@ SourceFiles
 namespace Foam
 {
 
+class activeTensionModel;
+
 /*---------------------------------------------------------------------------*\
                      Class myocardiumPrePacing Declaration
 \*---------------------------------------------------------------------------*/
@@ -58,6 +59,8 @@ class myocardiumPrePacing
     // Private Data
 
         const fvMesh& mesh_;
+        ionicModel& tissue_;
+        volScalarField& Vm_;
 
         //- Ionic model dictionary of the myocardium
         const dictionary cellModel_;
@@ -107,7 +110,7 @@ public:
             const dictionary& cellModel,
             const scalar dt,
             const scalarField* heterogeneityFieldValues,
-            const label nCells
+            ionicModel& tissue, volScalarField& Vm
         );
 
 
@@ -143,20 +146,14 @@ public:
             return configs_[regionI];
         }
 
-        //- A configured single cell of a main tissue with its pacing
-        //  protocol; with fromPacedState, starting from its converged state
-        autoPtr<ionicModel> newSingleCell
-        (
-            const label regionI,
-            const bool fromPacedState
-        ) const;
+        void pace(activeTensionModel* tension, const dictionary& options);
 
-        //- Pace every enabled main tissue's single cell to convergence, each
-        //  on its owner processor, and share the states with all processors
-        void paceIonic();
+    private:
 
-        //- Seed tissueModel's states and Vm from the paced main tissues
+        autoPtr<ionicModel> newSingleCell(label regionI) const;
         void seedIonic(ionicModel& tissueModel, volScalarField& Vm) const;
+
+    public:
 
         virtual bool writeData(Ostream&) const
         {

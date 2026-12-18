@@ -98,6 +98,8 @@ public:
     void operator=(const cellIntegrationGroup&) = delete;
 
     label nEqns() const { return system_.size(); }
+    unsigned links() const { return layout_.links; }
+    bool fixedBatch() const { return !fixed_.components.empty(); }
     label groups() const { return layout_.groups; }
     label lanes() const { return layout_.lanes; }
     label firstPoint() const { return layout_.first+group_*lanes(); }

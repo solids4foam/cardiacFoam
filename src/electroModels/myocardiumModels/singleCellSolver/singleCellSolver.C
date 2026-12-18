@@ -212,6 +212,17 @@ singleCellSolver::singleCellSolver
         );
         activeTensionModelPtr_->setElectromechanicalSignalProvider(*ionicModelPtr_);
         activeTensionModelPtr_->validateProvider();
+        if
+        (
+            cellModelAssembly::mountReaction
+            (
+                ionicModelPtr_(), activeTensionModelPtr_(),
+                dictionaries().root(), reactionGroups_
+            )
+        )
+        {
+            activeTensionModelPtr_->readRestartState(mesh());
+        }
 
         const fileName outFileTa
         (
@@ -223,6 +234,11 @@ singleCellSolver::singleCellSolver
         outputTaPtr_->precision(7);
 
         activeTensionModelPtr_->writeHeader(outputTaPtr_.ref());
+    }
+    else if (dictionaries().root().lookupOrDefault<Switch>("troponinFeedback", false))
+    {
+        FatalIOErrorInFunction(dictionaries().root())
+            << "troponinFeedback requires active tension" << exit(FatalIOError);
     }
 }
 
@@ -249,17 +265,25 @@ bool singleCellSolver::evolve()
     const scalar t1 = runTime().value();
 
     dummyIonicCurrentField_ = 0.0;
-    ionicModelPtr_->solveODE
-    (
-        t0,
-        dt,
-        Vm_.internalField(),
-        dummyIonicCurrentField_
-    );
+    if (!reactionGroups_.empty())
+    {
+        cellModelAssembly::advanceReaction
+        (
+            reactionGroups_, ionicModelPtr_(), activeTensionModelPtr_(), t0, dt,
+            Vm_.primitiveField(), dummyIonicCurrentField_, lambdaField_, TaField_
+        );
+    }
+    else
+    {
+        ionicModelPtr_->solveODE
+        (
+            t0, dt, Vm_.internalField(), dummyIonicCurrentField_
+        );
+    }
 
     updateVmFromState();
 
-    if (activeTensionModelPtr_)
+    if (activeTensionModelPtr_ && reactionGroups_.empty())
     {
         activeTensionModelPtr_->calculateTension(runTime().value(), dt, lambdaField_, TaField_);
     }
@@ -315,6 +339,7 @@ bool singleCellSolver::evolve()
 void singleCellSolver::writeRestartState() const
 {
     ionicModelPtr_->writeRestartState(mesh());
+    if (!reactionGroups_.empty()) activeTensionModelPtr_->writeRestartState(mesh());
 }
 
 

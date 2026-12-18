@@ -488,10 +488,13 @@ Foam::label Foam::ionicModel::prePaceToConvergence
 
     auto step = [&](const scalar t0, const scalar h)
     {
-        solveODE(t0, h, dummyVm, dummyIm);
         if (coupling)
         {
-            coupling->advance(t0 + h, h);
+            coupling->advance(t0, h, dummyVm, dummyIm);
+        }
+        else
+        {
+            solveODE(t0, h, dummyVm, dummyIm);
         }
     };
 

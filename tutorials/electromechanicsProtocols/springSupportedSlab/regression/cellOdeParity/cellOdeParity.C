@@ -168,7 +168,7 @@ void selectedModels(bool batched)
         const bool feedback = selection == 4;
         if (feedback) d.set("troponinFeedback", Switch(true));
         PtrList<cellIntegrationGroup> groups;
-        cellModelAssembly::mountUniform
+        cellModelAssembly::mount
         (
             withIon ? &ion() : nullptr, withLand ? &land() : nullptr, 4, d, groups,
             withIon ? nullptr : &ca
@@ -293,7 +293,7 @@ void providerChecks()
         try
         {
             PtrList<cellIntegrationGroup> invalid;
-            cellModelAssembly::mountUniform(i, t, 1, coupling, invalid, external);
+            cellModelAssembly::mount(i, t, 1, coupling, invalid, external);
         }
         catch (const Foam::error& e)
         {
@@ -309,7 +309,7 @@ void providerChecks()
     reject(nullptr, &land(), &vm, "Cai");
     reject(nullptr, &nash(), &ca, "Vm");
     PtrList<cellIntegrationGroup> cells;
-    cellModelAssembly::mountUniform(nullptr, &nash(), 2, coupling, cells, &vm);
+    cellModelAssembly::mount(nullptr, &nash(), 2, coupling, cells, &vm);
     auto& g = cells[0];
     g.advance(0, 0.1);
     check(g.output(0, 0.1).Ta, 0, 0, "resting Vm");
@@ -353,13 +353,13 @@ void fixedStages(const word& method, bool feedback)
     auto independent = ionicModel::New(di, 1, 1e-6, true);
     auto tension = activeTensionModel::New(dt, 1);
     PtrList<cellIntegrationGroup> groups, reference;
-    cellModelAssembly::mountUniform(&ion(), &tension(), 1, coupling, groups);
+    cellModelAssembly::mount(&ion(), &tension(), 1, coupling, groups);
     di.set("batchedSubsteps", label(1));
     dictionary rt(dt);
     rt.set("batchedSubsteps", label(1));
     auto single = ionicModel::New(di, 1, 1e-6, true);
     auto land = activeTensionModel::New(rt, 1);
-    cellModelAssembly::mountUniform(&single(), &land(), 1, coupling, reference);
+    cellModelAssembly::mount(&single(), &land(), 1, coupling, reference);
     auto& g = groups[0];
     auto& r = reference[0];
     scalarField vm(1, Zero), current(1, Zero);
@@ -394,7 +394,7 @@ void nativeRanges(const word& method, bool feedback)
     auto ion = ionicModel::New(di, 10, 1e-6, true);
     auto land = activeTensionModel::New(dt, 10);
     PtrList<cellIntegrationGroup> groups;
-    cellModelAssembly::mountUniform(&ion(), &land(), 10, coupling, groups);
+    cellModelAssembly::mount(&ion(), &land(), 10, coupling, groups);
     const std::vector<const cellOdeModel*> models{ion->cellOde(), land->cellOde()};
     cellOdeLayout layout;
     layout.lanes = 10;
@@ -443,6 +443,56 @@ void nativeRanges(const word& method, bool feedback)
                 }
             }
         }
+    }
+}
+
+// Verify the domain boundary with different voltages, opposite ramp rates
+// and a partial tail. Current refresh must observe the accepted state only.
+void reactionBoundary(bool batched, bool fixed, bool feedback)
+{
+    dictionary d = settings(batched), coupling;
+    d.remove("singleCellStimulus");
+    if (fixed) d.set("batchedSubsteps", label(4));
+    else d.remove("batchedIntegrator");
+    coupling.set("troponinFeedback", Switch(feedback));
+    coupling.set("batchSize", label(2));
+    const scalar dt = 1e-5;
+    auto ion = ionicModel::New(d, 3, dt, false);
+    auto land = activeTensionModel::New(d, 3);
+    PtrList<cellIntegrationGroup> groups;
+    if (!cellModelAssembly::mountReaction(ion(), land(), coupling, groups))
+        FatalErrorInFunction << "Missing shared reaction" << exit(FatalError);
+
+    scalarField vm(3, -0.080), ramp(3, 0), current(3), observed(3), actual(3);
+    scalarField stretch(3, 1), ta(3, 0);
+    vm[1] = -0.075;
+    vm[2] = -0.070;
+    ramp[0] = 2;
+    ramp[1] = -3;
+    ramp[2] = 1;
+    for (label k=0; k<12; ++k)
+    {
+        if (k%2) ion->setVmRate(ramp);
+        stretch[2] -= 0.0001;
+        cellModelAssembly::advanceReaction
+        (
+            groups, ion(), land(), k*dt, dt, vm, current, stretch, ta
+        );
+        ion->clearVmRate();
+        if (!ion->VmFromState(actual))
+            FatalErrorInFunction << "No voltage state" << exit(FatalError);
+        forAll(actual, i)
+        {
+            check(actual[i], vm[i]+(k%2 ? dt*ramp[i] : 0), 1e-13, "shared ramp");
+            check(land->previousStretch(i), stretch[i], 0, "accepted stretch");
+            check(ta[i], ta[i], 0, "accepted tension");
+        }
+        const scalarField before(groups[1].states());
+        ion->evaluateIonicCurrent((k+1)*dt, actual, observed);
+        forAll(current, i) check(current[i], observed[i], 1e-10, "shared current");
+        ion->evaluateIonicCurrent((k+1)*dt, vm, observed);
+        const auto& after = groups[1].states();
+        forAll(before, i) check(after[i], before[i], 0, "shared refresh changed state");
     }
 }
 
@@ -787,6 +837,9 @@ int main(int argc, char** argv)
     providerChecks();
     for (bool feedback : {false, true})
     {
+        reactionBoundary(false, false, feedback);
+        reactionBoundary(true, false, feedback);
+        reactionBoundary(true, true, feedback);
         nativeRanges("euler", feedback);
         nativeRanges("rushLarsen", feedback);
         fixedStages("euler", feedback);

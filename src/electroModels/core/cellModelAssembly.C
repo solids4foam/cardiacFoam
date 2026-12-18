@@ -27,14 +27,97 @@ namespace Foam
 namespace cellModelAssembly
 {
 
-void mountUniform
+bool mountReaction
+(
+    ionicModel& ionic, activeTensionModel& tension, const dictionary& dict,
+    PtrList<cellIntegrationGroup>& groups
+)
+{
+    if (!ionic.cellOde() || !tension.cellOde())
+    {
+        if (dict.lookupOrDefault<Switch>("troponinFeedback", false))
+            FatalIOErrorInFunction(dict)
+                << "Feedback requires two assembly-capable models" << exit(FatalIOError);
+        return false;
+    }
+    mount(&ionic, &tension, tension.nIntegrationPoints(), dict, groups);
+    Info<< "Shared cellular reaction: " << ionic.type() << " + " << tension.type()
+        << ", troponin feedback " << dict.lookupOrDefault<Switch>("troponinFeedback", false)
+        << nl;
+    return true;
+}
+
+void advanceReaction
+(
+    PtrList<cellIntegrationGroup>& groups, ionicModel& ionic,
+    activeTensionModel& tension, scalar start, scalar dt,
+    const scalarField& voltage, scalarField& current,
+    const scalarField& stretch, scalarField& ta
+)
+{
+    const label n = tension.nIntegrationPoints();
+    if
+    (
+        voltage.size() != n || current.size() != n || stretch.size() != n
+     || ta.size() != n || ionic.step().size() != n || dt <= 0
+     || (n && groups.empty())
+    )
+    {
+        FatalErrorInFunction << "Invalid reaction fields or interval" << exit(FatalError);
+    }
+
+    const scalar from = 1000*start, to = 1000*(start+dt);
+    for (auto& cells : groups)
+    {
+        for (label group=0; group<cells.groups(); ++group)
+        {
+            cells.selectGroup(group);
+            for (label j=0; j<cells.lanes(); ++j)
+            {
+                const label i = cells.firstPoint()+j;
+                auto& input = cells.inputs(j);
+                input = cellOdeInputs();
+                ionic.prepareReaction(i, voltage[i], input);
+                input.stretch = stretch[i];
+                input.stretchRate = clamp
+                (
+                    (stretch[i]-tension.previousStretch(i))/(1000*dt), -0.02, 0.02
+                );
+            }
+            if (cells.fixedBatch())
+            {
+                cells.advance(from, to);
+            }
+            else
+            {
+                for (label j=0; j<cells.lanes(); ++j)
+                {
+                    scalar& step = ionic.step()[cells.firstPoint()+j];
+                    step = min(step, 1000*dt);
+                    cells.advancePoint(j, from, to, step);
+                }
+            }
+            for (label j=0; j<cells.lanes(); ++j)
+            {
+                const label i = cells.firstPoint()+j;
+                const auto stage = cells.output(j, to);
+                current[i] = ionic.reactionCurrent(i, to, stage, cells.links());
+                tension.acceptReaction(i, to, cells.inputs(j), stage);
+                ta[i] = stage.Ta;
+            }
+        }
+    }
+}
+
+void mount
 (
     ionicModel* ionic, activeTensionModel* tension,
     label count, const dictionary& dict, PtrList<cellIntegrationGroup>& groups,
     const ElectromechanicalSignalProvider* provider
 )
 {
-    const label width = dict.lookupOrDefault<label>("batchSize", 1);
+    const bool batched = ionic ? ionic->isBatched() : tension && tension->isBatched();
+    const label width = dict.lookupOrDefault<label>("batchSize", batched ? 128 : 1);
     const bool feedback = dict.lookupOrDefault<Switch>("troponinFeedback", false);
     if (width < 1 || count < 0 || !groups.empty())
     {
@@ -58,9 +141,8 @@ void mountUniform
             << ionic->type() << " and " << tension->type() << exit(FatalIOError);
     }
 
-    const bool batched = ionic ? ionic->isBatched() : tension->isBatched();
     cellOdeLayout layout;
-    layout.uniform = true;
+    // Use the physical point index for per-cell parameters and initial states.
     if (feedback) layout.links = cellOdeCoupling::occupancyRate;
 
     std::vector<const cellOdeModel*> components;

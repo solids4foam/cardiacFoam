@@ -54,6 +54,33 @@ src/electroMechanicalModels/
 - The electrophysiology: [electroModels](../electroModels/README.md).
 - The solid solver and its constitutive law (`electroMechanicalLaw`): solids4foam.
 
+## Shared reaction in monodomain and bidomain
+
+With `activeTensionSignal electro;` (the default), a compatible pair
+advances together during the myocardial reaction. T-World and
+LandNiedererTWorld support scalar and batched CPU execution. Scalar
+T-World can also drive NashPanfilov through voltage. Other pairs retain
+sequential execution. The log identifies the mounted models.
+
+Set `troponinFeedback yes;` in `constant/electroMechanicalProperties`
+for same-stage binding feedback from Land. The default is off.
+An incompatible feedback request fails at setup. `batchSize` sets the
+CPU traversal width. Each model retains its integration settings.
+
+Stretch comes from the previous converged deformation. The reaction
+uses its backward difference capped at ±20 per second and updates
+stretch history after acceptance. The coupling then applies `TaScale`
+once. The solid solve remains sequential.
+
+For a fresh monodomain or bidomain run, `prePacingProperties` on the
+electrical region selects which tissues to pace. Each enabled region
+paces one ionic cell with its tension model at unit stretch. Supported
+pairs use the same assembled reaction and feedback setting as the slab.
+The convergence test includes both state vectors. The final beat supplies
+the tissue voltage, ionic states and tension states together. Unpaced
+cells retain their configured initial states. A restart restores saved
+states and skips pre-pacing.
+
 ## Local cells driven by eikonal activation
 
 In `constant/electroMechanicalProperties`, select the signal path and coupling options.

@@ -60,8 +60,8 @@ public:
 
     virtual ~prePacingCoupling() = default;
 
-    //- Advance over (t - dt, t], after the ionic cell's step
-    virtual void advance(const scalar t, const scalar dt) = 0;
+    //- Advance both models once over [t, t + dt] in seconds.
+    virtual void advance(scalar t, scalar dt, scalarField& Vm, scalarField& Im) = 0;
 
     //- Current state vector
     virtual scalarField state() const = 0;
@@ -142,6 +142,16 @@ class ionicModel
 
     public:
         // Optional capability for local ODE assembly.
+        // Boundary hooks for mounted reactions. PDE voltages are in V.
+        virtual void prepareReaction(label, scalar, cellOdeInputs&)
+        {
+            NotImplemented;
+        }
+        virtual scalar reactionCurrent(label, scalar, const cellOdeCoupling&, unsigned)
+        {
+            NotImplemented;
+            return 0;
+        }
         virtual cellStateView cellStorage(unsigned) { return {}; }
         virtual const cellOdeModel* cellOde() const { return nullptr; }
         virtual bool isBatched() const { return false; }
@@ -497,7 +507,7 @@ public:
         //  when stimPeriodS1 <= SMALL (unpaced, self-beating models).
         //  Fatals if convergence is not reached within maxBeats.
         //  Units: dt in s; stimPeriodS1 and beatComparisonInterval in ms.
-        //  A coupling, when given, is stepped after every ionic step and
+        //  A coupling, when given, advances both models together and
         //  its state must converge too. Returns the number of beats.
         label prePaceToConvergence
         (

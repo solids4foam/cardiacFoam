@@ -42,6 +42,7 @@ namespace Foam
 class fvMesh;
 class dictionary;
 class ionicModel;
+class activeTensionModel;
 class electroVerificationModel;
 
 class myocardiumDomainInterface
@@ -51,6 +52,14 @@ class myocardiumDomainInterface
     public electroStateProvider
 {
 public:
+
+    virtual bool bindCellReaction
+    (
+        activeTensionModel&, const dictionary&, const scalarField&, scalarField&
+    )
+    {
+        return false;
+    }
 
     using electroDomainInterface::advance;
 

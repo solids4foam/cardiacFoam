@@ -129,15 +129,26 @@ void Foam::TWorldBatched::batchRates(const cellBatch& batch) const
     // population stride even when the range covers a partial batch.
     for (label begin=0; begin<batch.count;)
     {
-        const bool active = batch.inputs[begin].stimulated;
+        const auto& input = batch.inputs[begin];
         label end = begin+1;
-        while (end<batch.count && batch.inputs[end].stimulated==active) ++end;
+        while
+        (
+            end < batch.count && !hasHeterogeneousConstants()
+         && batch.inputs[end].stimulated == input.stimulated
+         && batch.inputs[end].useProtocol == input.useProtocol
+         && batch.inputs[end].prescribedVoltage == input.prescribedVoltage
+        ) ++end;
         TWorldComputeVariablesBatch
         (
-            0, constants(0).cdata(), nCells(), batch.first+begin, batch.first+end,
-            statesSoAData(), ratesSoAData(), supportSoAData(), true,
-            active ? pulse : rest, feedback ? bindingRates_.cdata()+begin : nullptr
+            input.useProtocol ? batch.time : 0, constants(batch.first+begin).cdata(),
+            nCells(), batch.first+begin, batch.first+end,
+            statesSoAData(), ratesSoAData(), supportSoAData(), !input.prescribedVoltage,
+            (input.useProtocol || input.stimulated) ? pulse : rest,
+            feedback ? bindingRates_.cdata()+begin : nullptr
         );
+        if (input.prescribedVoltage)
+            for (label k=begin; k<end; ++k)
+                rate(batch.first+k, v) = batch.inputs[k].voltageRate;
         begin = end;
     }
     if (batch.gates)
@@ -151,7 +162,7 @@ void Foam::TWorldBatched::batchRates(const cellBatch& batch) const
             {
                 auto& gate = batch.gates[j*batch.count+k];
                 if (!resolveSupportRushLarsenEntry
-                    (TWorldRushLarsenDispatch[j], constants(0).cdata(),
+                    (TWorldRushLarsenDispatch[j], constants(batch.first+k).cdata(),
                      supportValues, VSMALL, gate.steady, gate.tau))
                     gate.tau = 0;
             }
@@ -766,3 +777,35 @@ bool Foam::TWorldBatched::rushLarsenParametersFromHotPathSupport
 
 
 // ************************************************************************* //
+
+void Foam::TWorldBatched::prepareReaction(label i, scalar volts, cellOdeInputs& input)
+{
+    input.prescribedVoltage = !solveVmWithinODESolver();
+    input.useProtocol = !input.prescribedVoltage;
+    if (input.prescribedVoltage)
+    {
+        state(i, v) = vmToState(volts);
+        input.voltageRate = VmRateSI(i); // V/s and mV/ms have equal values
+    }
+}
+
+Foam::scalar Foam::TWorldBatched::reactionCurrent
+(
+    label i, scalar t, const cellOdeCoupling& stage, unsigned links
+)
+{
+    scalar y[NUM_STATES], rates[NUM_STATES] = {}, a[NUM_ALGEBRAIC] = {};
+    for (label j=0; j<NUM_STATES; ++j) y[j] = state(i, j);
+    ::TWorldcomputeVariables
+    (
+        t, constants(i).data(), rates, y, a, solveVmWithinODESolver(),
+        stimulusProtocol(), &y[contraction_Ca_TRPN],
+        requiredSignals(links) ? &stage.binding : nullptr
+    );
+    for (label j=0; j<NUM_STATES; ++j) rate(i, j) = rates[j];
+    if (persistentAlgebraicsEnabled())
+        for (label j=0; j<NUM_ALGEBRAIC; ++j) algebraic(i, j) = a[j];
+    setIOEvaluationModelTime(t);
+    markIODirty();
+    return a[Iion_cm];
+}

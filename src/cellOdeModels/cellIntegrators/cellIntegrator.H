@@ -50,6 +50,20 @@ struct cellIntegrationPlan
     std::vector<cellComponentIntegrator> components;
     label substeps = 1;
 
+    // Finish every component evaluation before any state is advanced.
+    template<class Evaluate, class Update>
+    scalar advanceFixed(scalar from, scalar to, Evaluate evaluate, Update update) const
+    {
+        const scalar dt = (to-from)/substeps;
+        for (label k=0; k<substeps; ++k)
+        {
+            evaluate(from+k*dt);
+            for (size_t b=0; b<components.size(); ++b)
+                update(b, components[b], dt);
+        }
+        return dt;
+    }
+
     // Returns the controller settings owned by the selected models.
     const dictionary& configure
     (

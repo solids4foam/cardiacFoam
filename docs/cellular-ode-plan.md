@@ -7,27 +7,33 @@ A single selected component forms a system on its own.
 
 ## Current implementation
 
-The [cell integration library](../src/cellOdeModels/README.md) serves the
-existing standalone scalar models. [Core assembly](../src/electroModels/core/cellModelAssembly.C)
-mounts the optional local eikonal configuration with one homogeneous
-parameter set. The evaluator is independent of OpenFOAM's solver interface.
-Adaptive integration uses a separate error test per point even for
-batched model selections. The standalone batched algorithms remain in their
-existing families.
+[Core assembly](../src/electroModels/core/cellModelAssembly.C) mounts
+supported pairs in the single-cell solver and the common myocardial
+reaction step for monodomain and bidomain. The existing eikonal local
+driver also uses the assembly. Each caller retains its integration
+groups. The two fixed-step storage paths use the same substep loop.
+Each adaptive point has its own error test.
+
+The myocardial domain supplies voltage and the optional SBDF2 ramp.
+The ionic component converts the external voltage to native units and
+publishes current after acceptance. The diffusion step can refresh
+current without advancing either model. The coupling supplies converged
+stretch before the reaction and scales accepted tension once before
+the solid solve. Single-cell pacing uses the native pulse train.
 
 The local population writes accepted states and previous stretch in mesh
 order. Restart reconstructs calcium and tension from those states and
 reuses the saved activation field. The short slab regression changes CPU
-batch width at restart. The next steps are named state access and pre-pacing.
+batch width at restart. Named state access and local eikonal pre-pacing remain open.
 The local driver still supports only one pulse per cell.
 
-Single-cell, myocardium and Purkinje callers keep the `solveODE` entry point.
+Standalone ionic solves and unmounted pairs retain the `solveODE` entry point.
 For the twelve configured scalar models it now mounts one full-state block
 in `cellIntegrationGroup`. The group borrows each model's accepted rows and
 uses its adaptive step estimates. This also covers scalar members of composite
 models, templates and pre-pacing that use the same dispatch. Standalone
-T-World keeps all 93 states for output and restart compatibility. The compact
-feedback configuration remains specific to the local eikonal experiment.
+T-World keeps all 93 states for output and restart compatibility. Coupled
+T-World integrates only the active slots in that allocation.
 
 The [local cell assembly](../src/electroMechanicalModels/README.md#local-cell-integration)
 mounts ionic alone, tension with a provider for its declared inputs, or
@@ -92,7 +98,7 @@ A rejected stage cannot change accepted states, mechanical history or outputs.
 
 ## Implementation phases
 
-Phases 1 and 2 cover the local assembly. Continue with 4 and 5. Phase 3 is deferred until
+Phases 1 and 2 cover the local assembly. Phase 3 is deferred until
 a CUDA machine is available for development and testing.
 
 1. **Implemented.** Borrow model-owned scalar rows and batched arrays.
@@ -101,7 +107,11 @@ a CUDA machine is available for development and testing.
 3. **Deferred CUDA work.** Connect device signals and kernel scheduling.
    Build on a CUDA machine and verify GPU execution, single-cell and slab
    parity, feedback and restart against the CPU reference.
-4. Migrate physical callers and heterogeneous populations.
+4. **In progress.** Single-cell, monodomain and bidomain use the shared
+   reaction for supported pairs. Parameter lookup uses the physical cell
+   index. Regional pre-pacing uses the same reaction for supported
+   pairs at unit stretch. Composite populations, templates and Purkinje still
+   use their existing entry points. Verify each before extending assembly.
 5. Validate CPU results and performance. Preserve existing CUDA paths and
    any shared code they depend on until GPU parity is verified.
 

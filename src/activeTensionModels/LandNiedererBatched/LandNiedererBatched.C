@@ -166,66 +166,6 @@ LandNiedererBatched::LandNiedererBatched
 }
 
 
-void LandNiedererBatched::preconditionToRestingState(const scalarField& restingCai)
-{
-    const scalar preconditioningTime =
-        dict_.lookupOrDefault<scalar>("preconditioningTime", 1000.0);
-    if (restingCai.size() != nCells_)
-    {
-        FatalErrorInFunction
-            << "LandNiedererBatched received " << restingCai.size()
-            << " resting Ca_i values for " << nCells_ << " cells."
-            << exit(FatalError);
-    }
-    if (min(restingCai) < 0.0)
-    {
-        FatalErrorInFunction
-            << "LandNiedererBatched requires a non-negative resting Ca_i, got "
-            << min(restingCai) << " mM." << exit(FatalError);
-    }
-    if (preconditioningTime <= SMALL)
-    {
-        return;
-    }
-
-    const label nSteps = 100;
-    const scalar dt = preconditioningTime / scalar(nSteps);
-    const bool uniform = (max(restingCai) - min(restingCai)) <= SMALL;
-    CellScratch scratch(nStates_, nAlgebraics_);
-    BatchedTensionBackend backend(*this);
-
-    for (label cellI = 0; cellI < nCells_; ++cellI)
-    {
-        if (!(uniform && cellI > 0))
-        {
-            backend.gatherCellState(cellI, scratch.stateValues);
-
-            for (label stepI = 0; stepI < nSteps; ++stepI)
-            {
-                scratch.resetPrimary();
-                backend.evaluateScratchAtTime
-                (
-                    cellI,
-                    stepI * dt,
-                    scaledDriveSignal(restingCai[cellI]),
-                    1.0,
-                    scratch
-                );
-
-                backend.advanceSubstep(cellI, dt, scratch);
-            }
-        }
-
-        core_.scatterCellState(cellI, scratch.stateValues);
-    }
-
-    core_.clearTransientSolveData(persistAlgebraics_);
-    ioSynchronized_ = false;
-    prevLambda_ = 1.0;
-    lambdaRate_ = 0.0;
-}
-
-
 void LandNiedererBatched::calculateTension
 (
     const scalar t,

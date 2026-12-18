@@ -106,7 +106,7 @@ Foam::electroMechanicalModel::electroMechanicalModel
     Info<< "Electro-mechanical model: electro region = " << electroRegion
         << ", solid region = " << solidRegion << endl;
 
-    electro_ = electroModel::New(runTime, electroRegion);
+    electro_ = electroModel::New(runTime, electroRegion, true);
     solid_ = solidModel::New(runTime, solidRegion);
 }
 

@@ -79,17 +79,18 @@ public:
 
     void solve(scalar from, scalar to, scalarField& y, scalar& step) const override
     {
-        const scalar dt = (to-from)/plan_.substeps;
-        for (label k=0; k<plan_.substeps; ++k)
-        {
-            // Complete every exchange before modifying any state.
-            equations_.stage(from+k*dt, y, rates_, gates_.empty() ? nullptr : gates_.data());
-            for (const auto& block : plan_.components)
+        step = plan_.advanceFixed
+        (
+            from, to,
+            [&](scalar t)
+            {
+                equations_.stage(t, y, rates_, gates_.empty() ? nullptr : gates_.data());
+            },
+            [&](size_t, const cellComponentIntegrator& block, scalar dt)
             {
                 block.advance(dt, y, rates_, gates_);
             }
-        }
-        step = dt;
+        );
     }
 };
 

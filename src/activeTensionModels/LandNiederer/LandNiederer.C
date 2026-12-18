@@ -177,53 +177,6 @@ activeTensionModel::Requirements LandNiederer::requirements() const
 }
 
 
-void LandNiederer::preconditionToRestingState(const scalarField& restingCai)
-{
-    const scalar preconditioningTime =
-        dict_.lookupOrDefault<scalar>("preconditioningTime", 1000.0);
-
-    if (restingCai.size() != STATES_.size())
-    {
-        FatalErrorInFunction
-            << "LandNiederer received " << restingCai.size()
-            << " resting Ca_i values for " << STATES_.size()
-            << " integration points." << exit(FatalError);
-    }
-
-    if (min(restingCai) < 0.0)
-    {
-        FatalErrorInFunction
-            << "LandNiederer requires a non-negative resting Ca_i, got "
-            << min(restingCai) << " mM." << exit(FatalError);
-    }
-
-    if (preconditioningTime <= SMALL)
-    {
-        return;
-    }
-
-    currentLambda_ = 1.0;
-    currentLambdaRate_ = 0.0;
-
-    const bool uniform = (max(restingCai) - min(restingCai)) <= SMALL;
-    scalarField preconditionedStates(STATES_[0]);
-
-    forAll(STATES_, integrationPtI)
-    {
-        if (!(uniform && integrationPtI > 0))
-        {
-            currentDriveSignal_ = scaledDriveSignal(restingCai[integrationPtI]);
-            preconditionedStates = STATES_[integrationPtI];
-            scalar step = preconditioningTime / 100.0;
-            odeSolver_->solve(0.0, preconditioningTime, preconditionedStates, step);
-        }
-
-        STATES_[integrationPtI] = preconditionedStates;
-        prevLambda_[integrationPtI] = 1.0;
-    }
-}
-
-
 void LandNiederer::derivatives
 (
     const scalar t,

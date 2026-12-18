@@ -455,17 +455,6 @@ List<scalarField> activeTensionTables
     const label nSub = max(label(1), label(ceil(h/TaDt - 1e-9)));
     const scalar dtSub = h/nSub;
 
-    s = times[0];
-    if (model->requirements().needCai)
-    {
-        scalarField restingCai(nTpl);
-        for (label i = 0; i < nTpl; ++i)
-        {
-            restingCai[i] = drive.signal(i, CouplingSignal::CAI);
-        }
-        model->preconditionToRestingState(restingCai);
-    }
-
     List<scalarField> tables(nTpl, scalarField(nSamples, 0.0));
     const scalarField lambda(nTpl, 1.0);
     scalarField Ta(nTpl, 0.0);

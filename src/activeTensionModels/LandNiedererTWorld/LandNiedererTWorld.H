@@ -193,6 +193,11 @@ protected:
 
 
 public:
+    scalar previousStretch(label i) const override { return prevLambda_[i]; }
+    void acceptReaction
+    (
+        label, scalar, const cellOdeInputs&, const cellOdeCoupling&
+    ) override;
     cellStateView cellStorage(unsigned) override
     {
         cellStateView view;
@@ -222,12 +227,6 @@ public:
 
         //- Declare that this model needs [Ca2+]_i from the provider
         virtual Requirements requirements() const override;
-
-        //- Run the ODE to resting steady state at the given Ca_i [mM].
-        //  Called automatically by sequentialElectroMechanical after the
-        //  ionic signal provider is wired, so that all integration points
-        //  start from the correct resting equilibrium.
-        virtual void preconditionToRestingState(const scalarField& restingCai) override;
 
         //- Number of ODEs (= NUM_STATES = 6)
         virtual label nEqns() const override;

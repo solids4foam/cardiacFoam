@@ -13,6 +13,12 @@ Cell-level models of the mechanical response: the same kind of model as the ioni
 
 Each model reads its one signal through `ElectromechanicalSignalProvider` in [couplingModels](../couplingModels/README.md). The batched versions run on the CPU, with an optional CUDA path.
 
+## Initial states in tissue
+
+A restart restores the saved tension states. On a fresh start, regions
+selected for single-cell pre-pacing use the final paced states. All other
+cells start from the model defaults with any `initialStates` overrides.
+
 ## Folders
 
 ```text

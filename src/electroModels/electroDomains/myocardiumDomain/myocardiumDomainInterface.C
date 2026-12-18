@@ -454,9 +454,12 @@ autoPtr<myocardiumDomainInterface> myocardiumDomainInterface::New
         )
     );
 
-    // Vm exists only once myocardiumDomain::New has run -- prePacing must
-    // follow it.
-    if (prePacingIO::configFor(mesh, word::null).enabled)
+    // Restored tissue never enters the single-cell pacing loop.
+    if
+    (
+        !tissuePtr->readRestartState()
+     && prePacingIO::configFor(mesh, word::null).enabled
+    )
     {
         volScalarField& Vm = tissuePtr->VmRef();
 
@@ -482,12 +485,9 @@ autoPtr<myocardiumDomainInterface> myocardiumDomainInterface::New
                 cellModel.found("ionicHeterogeneity")
               ? &heterogeneityFieldValues
               : nullptr,
-                Vm.size()
+                *tissuePtr->ionicModelPtr(), Vm
             );
         prePacingPtr->store();
-
-        prePacingPtr->paceIonic();
-        prePacingPtr->seedIonic(*tissuePtr->ionicModelPtr(), Vm);
     }
 
     return autoPtr<myocardiumDomainInterface>(tissuePtr.ptr());

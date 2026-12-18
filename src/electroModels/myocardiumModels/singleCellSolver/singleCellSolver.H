@@ -38,6 +38,7 @@ SourceFiles
 #include "electroVerificationModel.H"
 #include "scalarField.H"
 #include "overrideTypeName.H"
+#include "cellModelAssembly.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -63,6 +64,8 @@ class singleCellSolver
 
     //- Run-time selectable active tension model
     autoPtr<activeTensionModel> activeTensionModelPtr_;
+
+    PtrList<cellIntegrationGroup> reactionGroups_;
 
     //- Output file pointer for active tension
     autoPtr<OFstream> outputTaPtr_;

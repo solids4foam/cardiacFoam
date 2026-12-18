@@ -62,11 +62,12 @@ eikonalAdvectionDiffusionApproach true;
 stimulusLocationMin (0 0 0);
 stimulusLocationMax (1.5e-3 3e-3 7e-3);
 """)
-    # Match the native endocardial T-World beat instead of unbound Land.
+    # Local cells start from explicitly matched endocardial states.
+    tension = target / "constant/activeTensionProperties"
     if batched:
         edit("constant/activeTensionProperties", "LandNiedererTWorld;",
              "LandNiedererTWorldBatched;")
-    with (target / "constant/activeTensionProperties").open("a") as out:
+    with tension.open("a") as out:
         out.write("""
 initialStates
 {

@@ -55,6 +55,9 @@ struct cellOdeInputs
     scalar stretch = 1;
     scalar stretchRate = 0;  // 1/ms
     bool stimulated = false;
+    bool useProtocol = false;  // evaluate the native pulse train at trial time
+    bool prescribedVoltage = false;
+    scalar voltageRate = 0;    // mV/ms
     cellOdeCoupling prescribed;
 };
 

@@ -351,7 +351,7 @@ void Foam::TWorldCell::publishCell(const scalar* y, cellOdeCoupling& stage) cons
 
 void Foam::TWorldCell::cellRates
 (
-    label point, scalar, const scalar* y, scalar* rates,
+    label point, scalar t, const scalar* y, scalar* rates,
     const cellOdeInputs& input, cellOdeCoupling& stage, unsigned links, cellGate* gates
 ) const
 {
@@ -363,10 +363,40 @@ void Foam::TWorldCell::cellRates
     const scalar native = feedback ? 0 : y[contraction_TmBlocked];
     TWorldcomputeVariables
     (
-        0, ionicConstants(point).data(), rates, const_cast<scalar*>(y), a,
-        true, input.stimulated ? cellPulse() : rest,
+        input.useProtocol ? t : 0, ionicConstants(point).data(), rates,
+        const_cast<scalar*>(y), a, !input.prescribedVoltage,
+        (input.useProtocol || input.stimulated) ? cellPulse() : rest,
         &native, feedback ? &stage.binding : nullptr
     );
+    if (input.prescribedVoltage) rates[v] = input.voltageRate;
     if (gates) gateCoefficients(cellSize(links), ionicConstants(point).data(), a, gates);
     if (!feedback) rates[contraction_TmBlocked] = a[AV_d_contraction_Ca_TRPN];
+}
+
+void Foam::TWorld::prepareReaction(label i, scalar volts, cellOdeInputs& input)
+{
+    input.prescribedVoltage = !solveVmWithinODESolver();
+    input.useProtocol = !input.prescribedVoltage;
+    if (input.prescribedVoltage)
+    {
+        STATES_[i][v] = familyInfo().prescribedVm(volts);
+        input.voltageRate = VmRateSI(i); // V/s and mV/ms have equal values
+    }
+}
+
+Foam::scalar Foam::TWorld::reactionCurrent
+(
+    label i, scalar t, const cellOdeCoupling& stage, unsigned links
+)
+{
+    auto* y = STATES_[i].data();
+    auto* rates = RATES_[i].data();
+    auto* a = ALGEBRAIC_[i].data();
+    ::TWorldcomputeVariables
+    (
+        t, constants(i).data(), rates, y, a, solveVmWithinODESolver(),
+        stimulusProtocol(), &y[contraction_Ca_TRPN],
+        requiredSignals(links) ? &stage.binding : nullptr
+    );
+    return a[Iion_cm];
 }

@@ -124,6 +124,8 @@ class TWorld
         }
 
 public:
+    void prepareReaction(label, scalar, cellOdeInputs&) override;
+    scalar reactionCurrent(label, scalar, const cellOdeCoupling&, unsigned) override;
     cellStateView cellStorage(unsigned links) override
     {
         cellStateView view;

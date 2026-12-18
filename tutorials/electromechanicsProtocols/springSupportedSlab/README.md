@@ -48,6 +48,25 @@ earlier run of the code):
 ./regression/regressionTest.sh
 ```
 
+## Shared reaction checks
+
+After a full CPU build, run the following with a new destination directory.
+
+```sh
+python3 regression/check_shared_reaction.py /path/to/new-reaction-cases
+```
+
+The check compares adaptive scalar and batched traces for 40 ms of
+single-cell pacing with feedback off and on, and for 2 ms of monodomain
+and SBDF2 bidomain with feedback on. It also runs Euler and Rush–Larsen
+with ten substeps for each caller and checks for finite, varying outputs.
+The single-cell cases replay the second half from a 20 ms checkpoint
+and compare every timestep. Tissue probes record voltage, ionic current,
+calcium and active tension. A second pair of monodomain cases checks
+joint pre-pacing, scalar and batched trace agreement and restart without
+repeating the pacing loop. The short regression uses a loose convergence
+tolerance to exercise initialization.
+
 ## Optional local-cell parity checks
 
 From this directory after a full build, check the individual T-World and

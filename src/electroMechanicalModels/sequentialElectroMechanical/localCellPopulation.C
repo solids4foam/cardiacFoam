@@ -84,7 +84,7 @@ localCellPopulation::localCellPopulation
             << "Expected a single positive pulse at zero"
             << exit(FatalIOError);
     }
-    cellModelAssembly::mountUniform
+    cellModelAssembly::mount
     (
         &ionic_(), &tension, mesh.nCells(), dict, batches_
     );
