@@ -21,6 +21,8 @@ License
 #include "addToRunTimeSelectionTable.H"
 #include "fvcGrad.H"
 #include "dictionaryKeyCheck.H"
+#include "primitiveMeshTools.H"
+#include "pointIOField.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -37,6 +39,146 @@ addToRunTimeSelectionTable
 (
     electroMechanicalModel, sequentialElectroMechanical, dictionary
 );
+
+
+// * * * * * * * * * * * * * * * Local Functions * * * * * * * * * * * * * * //
+
+namespace
+{
+
+//- Cell centres and thicknesses (volume over largest face area) of the
+//  undeformed mesh. A solid model that moves its mesh writes the deformed
+//  points to the time directories, so on a restart the points are read from
+//  the instance of the faces, which the motion does not change.
+void referenceCellGeometry
+(
+    const fvMesh& mesh,
+    vectorField& centres,
+    scalarField& thickness
+)
+{
+    pointField points(mesh.points());
+
+    if (mesh.pointsInstance() != mesh.facesInstance())
+    {
+        points = pointIOField
+        (
+            IOobject
+            (
+                "points",
+                mesh.facesInstance(),
+                polyMesh::meshSubDir,
+                mesh,
+                IOobject::MUST_READ,
+                IOobject::NO_WRITE,
+                false
+            )
+        );
+    }
+
+    vectorField faceCentres(mesh.nFaces());
+    vectorField faceAreas(mesh.nFaces());
+    primitiveMeshTools::makeFaceCentresAndAreas
+    (
+        mesh, points, faceCentres, faceAreas
+    );
+
+    centres.setSize(mesh.nCells());
+    thickness.setSize(mesh.nCells());
+    primitiveMeshTools::makeCellCentresAndVols
+    (
+        mesh, faceCentres, faceAreas, centres, thickness
+    );
+
+    const cellList& cells = mesh.cells();
+    forAll(cells, cellI)
+    {
+        scalar maxArea = VSMALL;
+        for (const label faceI : cells[cellI])
+        {
+            maxArea = max(maxArea, mag(faceAreas[faceI]));
+        }
+        thickness[cellI] = mag(thickness[cellI])/maxArea;
+    }
+}
+
+
+//- Stop unless cell i of the electro mesh is cell i of the solid mesh, on
+//  every processor. The coupling passes the active tension and the fibre
+//  stretch between the regions by cell index.
+void checkConformingMeshes(const fvMesh& electroMesh, const fvMesh& solidMesh)
+{
+    if
+    (
+        returnReduce
+        (
+            electroMesh.nCells() != solidMesh.nCells(),
+            orOp<bool>()
+        )
+    )
+    {
+        FatalErrorInFunction
+            << "sequentialElectroMechanical requires conforming meshes "
+            << "(same cell count). Solid has "
+            << returnReduce(solidMesh.nCells(), sumOp<label>())
+            << " cells, electro has "
+            << returnReduce(electroMesh.nCells(), sumOp<label>())
+            << " cells"
+            << (
+                   Pstream::parRun()
+                 ? "; in parallel the counts must match on every processor."
+                 : "."
+               )
+            << abort(FatalError);
+    }
+
+    vectorField electroCentres;
+    vectorField solidCentres;
+    scalarField electroThickness;
+    scalarField solidThickness;
+    referenceCellGeometry(electroMesh, electroCentres, electroThickness);
+    referenceCellGeometry(solidMesh, solidCentres, solidThickness);
+
+    // Allow for points written with different precisions: the centres of two
+    // neighbouring cells are further apart than this
+    const scalar tolerance = 0.1;
+
+    label nMismatched = 0;
+    scalar maxDistance = 0;
+    forAll(electroCentres, cellI)
+    {
+        const scalar distance =
+            mag(electroCentres[cellI] - solidCentres[cellI]);
+        if
+        (
+            distance
+          > tolerance*min(electroThickness[cellI], solidThickness[cellI])
+        )
+        {
+            ++nMismatched;
+            maxDistance = max(maxDistance, distance);
+        }
+    }
+    reduce(nMismatched, sumOp<label>());
+    reduce(maxDistance, maxOp<scalar>());
+
+    if (nMismatched)
+    {
+        FatalErrorInFunction
+            << "sequentialElectroMechanical requires the same mesh, with the "
+            << "same cell order, in both regions: it passes the active "
+            << "tension and the fibre stretch by cell index. The cell centres "
+            << "of regions " << electroMesh.name() << " and "
+            << solidMesh.name() << " differ in " << nMismatched << " of "
+            << returnReduce(electroMesh.nCells(), sumOp<label>())
+            << " cells, by up to " << maxDistance << " m." << nl
+            << "Copy one mesh to both regions, renumber it before copying, "
+            << "and decompose both regions in the same way."
+            << abort(FatalError);
+    }
+}
+
+} // End anonymous namespace
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
@@ -150,32 +292,31 @@ sequentialElectroMechanical::sequentialElectroMechanical
 
     if (!localCells_) activeTensionModel_->validateProvider();
 
-    if (solid().mesh().nCells() != electro().mesh().nCells())
-    {
-        FatalErrorInFunction
-            << "sequentialElectroMechanical requires conforming meshes "
-            << "(same cell count). Solid has "
-            << solid().mesh().nCells() << " cells, electro has "
-            << electro().mesh().nCells() << " cells."
-            << abort(FatalError);
-    }
+    checkConformingMeshes(electro().mesh(), solid().mesh());
 
     if (!solid().mesh().foundObject<volVectorField>("f0"))
     {
-        new volVectorField
+        IOobject f0Header
         (
-            IOobject
-            (
-                "f0",
-                localCells_ ? word("0") : runTime.timeName(),
-                solid().mesh(),
-                IOobject::MUST_READ,
-                IOobject::NO_WRITE
-            ),
-            solid().mesh()
+            "f0",
+            localCells_ ? word("0") : runTime.timeName(),
+            solid().mesh(),
+            IOobject::MUST_READ,
+            IOobject::NO_WRITE
         );
 
-        Info<< "    Registered f0 in solid objectRegistry." << nl << endl;
+        // The fibre field describes the undeformed heart and is not written
+        // with the results, so a restart finds it in 0, where solids4foam's
+        // material laws look for it as well
+        if (!f0Header.typeHeaderOk<volVectorField>(true))
+        {
+            f0Header.instance() = "0";
+        }
+
+        new volVectorField(f0Header, solid().mesh());
+
+        Info<< "    Registered f0 in solid objectRegistry, read from time "
+            << f0Header.instance().c_str() << "." << nl << endl;
     }
 
     if (activeTensionRequirements_.needsLambda)

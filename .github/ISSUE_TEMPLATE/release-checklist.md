@@ -9,6 +9,8 @@ assignees: ""
 ## Pre-release
 
 - [ ] All target PRs merged into `development`; CI green (`buildAndTest`)
+- [ ] `preReleaseVersions` is green on the release PR (OpenFOAM versions that
+      are not checked on every PR; it runs on PRs into `main`)
 - [ ] The draft release PR `development` → `main` describes the release from
       the `[Unreleased]` entries of `CHANGELOG.md`
 - [ ] Rename `[Unreleased]` in `CHANGELOG.md` to the version and date, and add
