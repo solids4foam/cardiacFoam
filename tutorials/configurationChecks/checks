@@ -117,6 +117,9 @@ leadFieldBoxPointGradient              leadFieldBox  leadFieldBoxPointGradient  
 # ---- Single cell ------------------------------------------------------------
 singleCellBuenoOrovio                  singleCell singleCellBuenoOrovio             pass
 singleCellTWorldActiveTension          singleCell singleCellTWorldActiveTension     pass
+# Troponin feedback returns the Land binding rate to T-World in the same
+# stage, so calcium must differ from the run without it (./comparisons)
+singleCellTroponinFeedback             singleCell singleCellTWorldActiveTension     pass  activeTensionProperties:troponinFeedback=yes
 
 # ---- Parallel runs (2 processors, simple decomposition) --------------------
 # Compared with the serial run of the same variant in ./comparisons
@@ -241,6 +244,8 @@ leadFieldGradientCache                 leadFieldBox  leadFieldBoxGradientCache  
 leadFieldSchemesStale                  leadFieldBox  leadFieldBoxStaleSchemes   fail:Gauss~linear~uncorrected  skip=v2312  needs=solids4foam
 leadFieldMeshRenumbered                leadFieldBox  leadFieldBoxRenumbered     fail:does~not~belong~to~the~cells  skip=v2312  needs=solids4foam
 unknownActiveTensionModel              singleCell singleCellTWorldActiveTension fail:bogusTension     activeTensionProperties:activeTensionModel=bogusTension
+# The ionic and tension models of one cell must both be scalar or both batched
+mixedScalarBatchedTension              singleCell singleCellTWorldActiveTension fail:Select~matching~scalar~or~batched  activeTensionProperties:activeTensionModel=LandNiedererTWorldBatched
 # ionicModels: an ionic key beside the blocks; two
 # blocks claiming the same cells; cells in no block; an unknown cellZone; a
 # block with neither cellZone nor field; a range with min > max; no blocks;

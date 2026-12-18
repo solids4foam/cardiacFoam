@@ -22,6 +22,8 @@ differ  eikonalPurkinje                      eikonalPurkinjeNoSeedBox           
 differ  eikonal                              eikonalSeedBoxList                               1/activationTime
 # Electroporation: shock-strength pores hold Vm down
 differ  monodomainShock                      monodomainShockElectroporation                   0.0025/Vm
+# Troponin feedback must change the calcium of the coupled single cell
+differ  singleCellTWorldActiveTension        singleCellTroponinFeedback                       postProcessing/TWorld_endocardialCells_S1_1000.txt
 
 # A zero-conductance edge must block the eikonal network
 differ  eikonalPurkinje                      eikonalPurkinjeCutBranch                         1/activationTime.purkinjeNetwork
