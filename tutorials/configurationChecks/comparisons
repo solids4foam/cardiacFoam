@@ -22,6 +22,8 @@ differ  eikonalPurkinje                      eikonalPurkinjeNoSeedBox           
 differ  eikonal                              eikonalSeedBoxList                               1/activationTime
 # Electroporation: shock-strength pores hold Vm down
 differ  monodomainShock                      monodomainShockElectroporation                   0.0025/Vm
+# Pre-pacing must change the states of the eikonal heart's ionic cells
+differ  electroMechanicalEikonalCells        electroMechanicalEikonalCellsPrePacing           0.001/electro/BuenoOrovioState.left
 # Troponin feedback must change the calcium of the coupled single cell
 differ  singleCellTWorldActiveTension        singleCellTroponinFeedback                       postProcessing/TWorld_endocardialCells_S1_1000.txt
 

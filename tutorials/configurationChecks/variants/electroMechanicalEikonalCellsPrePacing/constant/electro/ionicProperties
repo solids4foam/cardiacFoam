@@ -1,0 +1,62 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| cardiacFoam: the OpenFOAM heart project                                     |
+| Version:     v0.1                                                           |
+| Web:         https://cardiacFoam.github.io                                  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant/electro";
+    object      ionicProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Left half endocardial; the right half has M cells (cellZone mid) and
+// epicardial cells (cellZone outer), from the variant's topoSetDict
+ionicModels
+{
+    left
+    {
+        field         t;
+        range         (0 0.5);
+        ionicModel    BuenoOrovio;
+        tissue        endocardialCells;
+    }
+    right
+    {
+        field         t;
+        range         (0.5 1);
+        ionicModel    BuenoOrovio;
+        ionicHeterogeneity
+        {
+            mode              cellZoneRegions;
+            regions
+            {
+                mCells           { cellZone mid; }
+                epicardialCells  { cellZone outer; }
+            }
+        }
+    }
+}
+
+// The pulse fired at the activation time: 0.42 ms ends inside a 0.05 ms step
+singleCellStimulus
+{
+    stim_start      0;
+    stim_duration   0.42;
+    stim_amplitude  60;
+    stim_period_S1  1000;
+    nstim1          1;
+    stim_period_S2  0;
+    nstim2          0;
+}
+
+ODESolver
+{
+    solver      RKF45;
+    maxSteps    1000000000;
+}
+
+// ************************************************************************* //
