@@ -30,12 +30,12 @@ Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` (which `Allrun` calls) has its own driver and
 message format; it uses only helpers from the shared library, not its
-reference grammar. It runs the 155 checks in `checks`, serial except the 18
+reference grammar. It runs the 156 checks in `checks`, serial except the 18
 `np=2` and 2 `np=3` checks, then the 60 comparisons in `comparisons`:
 
-- 77 `pass` checks: every log must end cleanly with no FOAM FATAL error, and
-  the written files must match `regression/manifests/<name>` (77 manifests).
-  11 of them also run a script from `post/` (`restartLatestTime` 8 times,
+- 78 `pass` checks: every log must end cleanly with no FOAM FATAL error, and
+  the written files must match `regression/manifests/<name>` (78 manifests).
+  12 of them also run a script from `post/` (`restartLatestTime` 9 times,
   `recomputePseudoECG`, `eikonalECGGradientCheck`,
   `bathBidomainInterfaceMetrics`).
 - 78 `fail:<text>` checks: the run or its preparation must stop with a FOAM
@@ -47,7 +47,7 @@ reference grammar. It runs the 155 checks in `checks`, serial except the 18
   1e-6, atol 1e-12, one at rtol 1e-7, atol 1e-15, two at atol 1e-3 V). A
   comparison is skipped unless both of its checks ran.
 
-26 checks carry `needs=solids4foam` and are skipped in the `lightweight`
+27 checks carry `needs=solids4foam` and are skipped in the `lightweight`
 build mode; 25 carry `skip=v2312` and are skipped on OpenFOAM v2312. The case
 has no marker files. Each check and comparison prints `PASS`, `FAIL` or
 `SKIP` with its name, and the run ends with

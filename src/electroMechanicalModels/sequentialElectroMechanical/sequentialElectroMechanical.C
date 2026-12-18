@@ -265,20 +265,27 @@ sequentialElectroMechanical::sequentialElectroMechanical
 
     if (!solid().mesh().foundObject<volVectorField>("f0"))
     {
-        new volVectorField
+        IOobject f0Header
         (
-            IOobject
-            (
-                "f0",
-                runTime.timeName(),
-                solid().mesh(),
-                IOobject::MUST_READ,
-                IOobject::NO_WRITE
-            ),
-            solid().mesh()
+            "f0",
+            runTime.timeName(),
+            solid().mesh(),
+            IOobject::MUST_READ,
+            IOobject::NO_WRITE
         );
 
-        Info<< "    Registered f0 in solid objectRegistry." << nl << endl;
+        // The fibre field describes the undeformed heart and is not written
+        // with the results, so a restart finds it in 0, where solids4foam's
+        // material laws look for it as well
+        if (!f0Header.typeHeaderOk<volVectorField>(true))
+        {
+            f0Header.instance() = "0";
+        }
+
+        new volVectorField(f0Header, solid().mesh());
+
+        Info<< "    Registered f0 in solid objectRegistry, read from time "
+            << f0Header.instance().c_str() << "." << nl << endl;
     }
 
     if (activeTensionRequirements_.needsLambda)

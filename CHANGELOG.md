@@ -67,6 +67,10 @@ breaks existing cases with **Breaking**.
 
 ### Fixed
 
+- Electromechanics runs can be restarted without copying `f0` by hand:
+  `sequentialElectroMechanical` reads `f0` from `0` when it is not in the
+  start time, as solids4foam does. The solid still needs `restart yes;` from
+  the first run on (#129).
 - Bath bidomain cases with a myocardium `cellZone` no longer stop at start-up
   ("no fvMeshSubset mapping was supplied") or read `phiI` at the wrong size
   on restart when cardiacFoam is built with GCC 13, as on the OpenCFD

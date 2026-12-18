@@ -260,6 +260,9 @@ ionicModelsVerificationModel           slab  monodomainIonicModels       fail:ve
 # the solid mesh renumbered on its own must stop
 electroMechanical                      electroMechanical  electroMechanical            pass  needs=solids4foam
 electroMechanicalMeshRenumbered        electroMechanical  electroMechanicalRenumbered  fail:same~cell~order  needs=solids4foam
+# The fibre field f0 is in 0 only; the solid writes its restart fields with
+# restart yes
+electroMechanicalRestart               electroMechanical  electroMechanical            pass  needs=solids4foam  post=restartLatestTime  solid/solidProperties:nonLinearGeometryTotalLagrangianTotalDisplacementCoeffs/restart=yes
 
 # ---- Misspelt or unknown values: must stop and name the valid ones ----------
 # A network of monodomain1DSolver without its ionic sub-dictionary
