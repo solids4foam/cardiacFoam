@@ -318,9 +318,7 @@ bool Foam::PerisYagueBatched::rushLarsenParametersFromHotPathSupport
     {
         tau = supportValues[PERISYAGUE_BATCH_SUPPORT_tau_ryr_v];
         steadyState = supportValues[PERISYAGUE_BATCH_SUPPORT_gInf_ryr_v];
-        return tau > VSMALL
-            && std::isfinite(tau)
-            && std::isfinite(steadyState);
+        return validRushLarsenParameters(tau, steadyState);
     }
 
     const auto& entry = PerisYagueRushLarsenDispatch[stateI];
@@ -407,6 +405,7 @@ void Foam::PerisYaguecompactBatched::solveODE
 #ifdef HAS_CUDA
     if (useDevice_ && !utilitiesMode())
     {
+        checkDeviceIntegrator();
         solveOnDevice(stepStartTime, deltaT, Vm, Im);
         return;
     }

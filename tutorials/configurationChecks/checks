@@ -42,9 +42,9 @@ monodomainIonicModels                  slab  monodomainIonicModels              
 monodomainVerificationNone             slab  monodomainVerificationNone             pass
 # Batched ionic models: BuenoOrovioBatched overrides the per-cell hot path,
 # StewartBatched uses the batchedIonicModel default
-monodomainExplicitBatched              slab  monodomainExplicit                     pass  ionicProperties:ionicModel=BuenoOroviocompactBatched  ionicProperties:batchedIntegrator=rushLarsen  ionicProperties:batchedSubsteps=10
+monodomainExplicitBatched              slab  monodomainExplicit                     pass  ionicProperties:ionicModel=BuenoOroviocompactBatched  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedSubsteps=10
 monodomainStewart                      slab  monodomainExplicit                     pass  ionicProperties:ionicModel=Stewart  ionicProperties:tissue=myocyte
-monodomainStewartBatched               slab  monodomainExplicit                     pass  ionicProperties:ionicModel=StewartcompactBatched  ionicProperties:tissue=myocyte  ionicProperties:batchedIntegrator=rushLarsen  ionicProperties:batchedSubsteps=10
+monodomainStewartBatched               slab  monodomainExplicit                     pass  ionicProperties:ionicModel=StewartcompactBatched  ionicProperties:tissue=myocyte  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedSubsteps=10
 # A keyword starting with '_' is a case variable; it changes nothing
 monodomainCaseVariable                 slab  monodomainExplicit                     pass  myocardiumProperties:_caseVariable=1
 bidomain                               slab  bidomain                               pass

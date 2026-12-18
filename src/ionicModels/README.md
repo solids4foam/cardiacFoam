@@ -42,6 +42,22 @@ Grouped by the tissue each model represents. "Biophysical" models describe the i
 
 Every model also comes as a GPU-ready batched version: `AlievPanfilovcompactBatched`, `BuenoOroviocompactBatched`, `CourtemanchecompactBatched`, `FabbricompactBatched`, `GaurcompactBatched`, `GrandicompactBatched`, `PerisYaguecompactBatched`, `StewartcompactBatched`, `TNNPcompactBatched`, `TWorldcompactBatched`, `ToRORd_dynClcompactBatched` and `TrovatocompactBatched`. Batched models run on the CPU; building with `CARDIAC_ENABLE_CUDA` set adds a CUDA path.
 
+`batchedIntegrator` selects the fixed-step update, with `batchedSubsteps`
+steps per time step (default 1):
+
+- `euler` (default): forward Euler for every state.
+- `RL1`: first-order Rush–Larsen, the exact exponential update for the
+  gates each model marks as Rush–Larsen, forward Euler for the other states.
+- `RL2`: second-order Rush–Larsen. A half step gives the midpoint state;
+  the full step then uses the rates, gate steady states and time constants
+  evaluated there: the exact exponential update for the marked gates, the
+  explicit midpoint rule for the other states. Two model evaluations per
+  step. Host path only; with a CUDA device it stops with an error.
+
+Second order carries through to the coupled solution when the ionic step sees
+`Vm` varying within the step (the `sbdf2` scheme with its `Vm` rate); with
+`Vm` held over the step the splitting stays first order.
+
 ### Cell types
 
 `TNNP`, `BuenoOrovio`, `ToRORd_dynCl` and `TWorld` carry their own endocardial, mid-myocardial and epicardial constants. The other eight hold one cell type and support only `myocyte`, scalar and batched alike: heterogeneity there means regions with `baseline myocyte;` plus per-region `ionicConstantOverrides`, since without overrides every region gets identical cells. Cell types can vary across the tissue by named regions (`namedRegions`, from a scalar field) or mesh cell zones (`cellZoneRegions`), with an optional gradient on top.

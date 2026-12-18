@@ -320,6 +320,7 @@ void Foam::AlievPanfilovcompactBatched::solveODE
 #ifdef HAS_CUDA
     if (useDevice_ && !utilitiesMode())
     {
+        checkDeviceIntegrator();
         solveOnDevice(stepStartTime, deltaT, Vm, Im);
         return;
     }
@@ -427,10 +428,8 @@ bool Foam::AlievPanfilovBatched::rushLarsenParametersFromHotPathSupport
     if (stateI != recovery_r) return false;
 
     tau = supportValues[ALIEVPANFILOV_BATCH_SUPPORT_tau_recovery_r];
-    if (tau <= VSMALL || !std::isfinite(tau)) return false;
-
     steadyState = supportValues[ALIEVPANFILOV_BATCH_SUPPORT_gInf_recovery_r];
-    return std::isfinite(steadyState);
+    return validRushLarsenParameters(tau, steadyState);
 }
 
 void Foam::AlievPanfilovBatched::derivatives

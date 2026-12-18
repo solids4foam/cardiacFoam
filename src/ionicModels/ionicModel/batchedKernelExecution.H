@@ -29,6 +29,8 @@ Author
 #ifndef batchedKernelExecution_H
 #define batchedKernelExecution_H
 
+#include "rushLarsenUpdate.H"
+
 #include <cmath>
 #ifdef _OPENMP
 #include <omp.h>
@@ -45,6 +47,9 @@ struct BatchedKernelConfig
     bool useExplicitEuler;
     bool useRushLarsen;
 
+    //- Second-order Rush-Larsen (RL2): midpoint rates, gates and tau
+    bool useRushLarsen2;
+
     //- Linear Vm extrapolant across the step; null holds Vm frozen
     const scalar* vmStateStart;
     const scalar* vmStateRate;
@@ -57,6 +62,7 @@ struct BatchedKernelConfig
         solveVm(false),
         useExplicitEuler(false),
         useRushLarsen(false),
+        useRushLarsen2(false),
         vmStateStart(nullptr),
         vmStateRate(nullptr),
         tStartModel(0.0)
@@ -335,9 +341,7 @@ class BatchedKernelModelPolicy
             );
 
         return hasParameters
-            && tau > VSMALL
-            && std::isfinite(steadyState)
-            && std::isfinite(tau);
+            && validRushLarsenParameters(tau, steadyState);
     }
 
 public:
@@ -443,9 +447,13 @@ public:
             if (useRLForState)
             {
                 scratch.predictorStateValues[stateI] =
-                    steadyState
-                  + (scratch.stateValues[stateI] - steadyState)
-                   * std::exp(-kernel.dtSubstep/tau);
+                    rushLarsenStep
+                    (
+                        scalar(scratch.stateValues[stateI]),
+                        steadyState,
+                        tau,
+                        scalar(kernel.dtSubstep)
+                    );
             }
             else
             {
@@ -484,6 +492,94 @@ public:
                     scratch.predictorStateValues[stateI];
             }
         }
+    }
+
+    //- RL2 half step from the evaluated start state to the midpoint.
+    //  On return stateValues holds the midpoint state and
+    //  predictorStateValues the start state.
+    template<class CellScratch, class KernelConfig>
+    void buildRushLarsen2Midpoint
+    (
+        const label cellI,
+        CellScratch& scratch,
+        const KernelConfig& kernel
+    ) const
+    {
+        const scalar halfStep = 0.5*kernel.dtSubstep;
+
+        forAll(scratch.stateValues, stateI)
+        {
+            const scalar y0 = scratch.stateValues[stateI];
+
+            if (!kernel.solveVm && stateI == kernel.vmStateI)
+            {
+                scratch.predictorStateValues[stateI] = y0;
+                continue;
+            }
+
+            scalar steadyState = 0.0;
+            scalar tau = 0.0;
+            const bool useRLForState =
+                rushLarsenEnabledForState
+                (
+                    cellI,
+                    stateI,
+                    scratch,
+                    kernel,
+                    steadyState,
+                    tau
+                );
+
+            scratch.predictorStateValues[stateI] =
+                useRLForState
+              ? rushLarsenStep(y0, steadyState, tau, halfStep)
+              : y0 + halfStep*scratch.rateValues[stateI];
+        }
+
+        scratch.stateValues.swap(scratch.predictorStateValues);
+    }
+
+    //- RL2 full step from the start state with the rates, gate steady
+    //  states and time constants evaluated at the midpoint: the exact gate
+    //  update for Rush-Larsen states, the explicit midpoint rule for the
+    //  others. On return stateValues holds the end state.
+    template<class CellScratch, class KernelConfig>
+    void applyRushLarsen2Step
+    (
+        const label cellI,
+        CellScratch& scratch,
+        const KernelConfig& kernel
+    ) const
+    {
+        forAll(scratch.stateValues, stateI)
+        {
+            if (!kernel.solveVm && stateI == kernel.vmStateI)
+            {
+                continue;
+            }
+
+            const scalar y0 = scratch.predictorStateValues[stateI];
+
+            scalar steadyState = 0.0;
+            scalar tau = 0.0;
+            const bool useRLForState =
+                rushLarsenEnabledForState
+                (
+                    cellI,
+                    stateI,
+                    scratch,
+                    kernel,
+                    steadyState,
+                    tau
+                );
+
+            scratch.predictorStateValues[stateI] =
+                useRLForState
+              ? rushLarsenStep(y0, steadyState, tau, scalar(kernel.dtSubstep))
+              : y0 + kernel.dtSubstep*scratch.rateValues[stateI];
+        }
+
+        scratch.stateValues.swap(scratch.predictorStateValues);
     }
 
     template<class CellScratch, class KernelConfig>
@@ -639,6 +735,28 @@ public:
     ) const
     {
         policy_.applyCorrectorState(scratch, kernel);
+    }
+
+    template<class CellScratch, class KernelConfig>
+    void buildRushLarsen2Midpoint
+    (
+        const label cellI,
+        CellScratch& scratch,
+        const KernelConfig& kernel
+    ) const
+    {
+        policy_.buildRushLarsen2Midpoint(cellI, scratch, kernel);
+    }
+
+    template<class CellScratch, class KernelConfig>
+    void applyRushLarsen2Step
+    (
+        const label cellI,
+        CellScratch& scratch,
+        const KernelConfig& kernel
+    ) const
+    {
+        policy_.applyRushLarsen2Step(cellI, scratch, kernel);
     }
 
     template<class CellScratch, class KernelConfig>
@@ -805,6 +923,19 @@ public:
                 if (kernel_.useExplicitEuler)
                 {
                     backend_.applyExplicitEulerStep(scratch, kernel_);
+                }
+                else if (kernel_.useRushLarsen2)
+                {
+                    backend_.buildRushLarsen2Midpoint(cellI, scratch, kernel_);
+                    scratch.resetPrimary();
+                    backend_.evaluateScratchAtTime
+                    (
+                        cellI,
+                        substepTime + 0.5*kernel_.dtSubstep,
+                        scratch,
+                        kernel_
+                    );
+                    backend_.applyRushLarsen2Step(cellI, scratch, kernel_);
                 }
                 else
                 {
