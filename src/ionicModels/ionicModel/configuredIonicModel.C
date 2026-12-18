@@ -54,10 +54,6 @@ void configuredIonicModel::solveODE
 )
 {
     const label count = STATES_.size();
-    if (Im.size() != count || (!solveVmWithinODESolver() && Vm.size() != count))
-    {
-        FatalErrorInFunction << "Ionic field size mismatch" << exit(FatalError);
-    }
     if (count && !group_)
     {
         cellOdeLayout layout;
@@ -87,7 +83,6 @@ void configuredIonicModel::solveODE
         Im[i] = finishPoint(i, to);
         if (i == sample) debugPrintFields(i, from, to, h);
     }
-    clearVmRate();
 }
 
 }

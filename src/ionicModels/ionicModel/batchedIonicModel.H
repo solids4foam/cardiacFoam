@@ -57,8 +57,7 @@ class batchedIonicModel
         label nStates_;
         label nAlgebraics_;
         label nHotPathSupport_;
-        label nSubsteps_;
-        word integratorName_;
+        cellIntegrationPlan nativePlan_;
         Switch parallelCellUpdates_;
         label parallelMinCells_;
         bool persistAlgebraics_;
@@ -92,7 +91,7 @@ class batchedIonicModel
         mutable PtrList<CellScratch> solveScratch_;
         mutable label solveScratchThreads_;
         mutable label solveScratchSupportSize_;
-        mutable bool solveScratchPredictorState_;
+        mutable bool solveScratchGates_;
 
         //- Per-cell linear Vm extrapolant, in model state/time units
         mutable scalarField vmStateStart_;
@@ -183,11 +182,6 @@ protected:
             nStates_(nStates),
             nAlgebraics_(nAlgebraics),
             nHotPathSupport_(0),
-            nSubsteps_(dict.lookupOrDefault<label>("batchedSubsteps", 1)),
-            integratorName_
-            (
-                dict.lookupOrDefault<word>("batchedIntegrator", "euler")
-            ),
             parallelCellUpdates_
             (
                 dict.lookupOrDefault<Switch>("batchedParallelCells", false)
@@ -207,12 +201,13 @@ protected:
             solveScratch_(),
             solveScratchThreads_(-1),
             solveScratchSupportSize_(-1),
-            solveScratchPredictorState_(false)
+            solveScratchGates_(false)
         {
-            if (nSubsteps_ < 1)
-            {
-                nSubsteps_ = 1;
-            }
+            nativePlan_.substeps = max(label(1), dict.lookupOrDefault<label>("batchedSubsteps", 1));
+            nativePlan_.components.push_back
+            (
+                cellComponentIntegrator::fixed(dict, 0, nStates_, true)
+            );
 
             if (parallelMinCells_ < 1)
             {
@@ -283,14 +278,14 @@ protected:
         (
             const label nThreads,
             const label supportSize,
-            const bool usePredictorState
+            const bool useGates
         ) const
         {
             if
             (
                 solveScratchThreads_ == nThreads
              && solveScratchSupportSize_ == supportSize
-             && solveScratchPredictorState_ == usePredictorState
+             && solveScratchGates_ == useGates
              && solveScratch_.size() == nThreads
             )
             {
@@ -310,14 +305,14 @@ protected:
                         nStates_,
                         nAlgebraics_,
                         supportSize,
-                        usePredictorState
+                        useGates
                     )
                 );
             }
 
             solveScratchThreads_ = nThreads;
             solveScratchSupportSize_ = supportSize;
-            solveScratchPredictorState_ = usePredictorState;
+            solveScratchGates_ = useGates;
         }
 
         inline scalar& state(const label cellI, const label stateI) const
@@ -367,7 +362,7 @@ protected:
 
         inline label nSubsteps() const
         {
-            return nSubsteps_;
+            return nativePlan_.substeps;
         }
 
         inline label nHotPathSupport() const
@@ -583,159 +578,6 @@ protected:
                     ioAlgebraics_[cellI] = 0.0;
                 }
             }
-        }
-
-        void evaluateScratchAtTime
-        (
-            const scalar modelTime,
-            CellScratch& scratch,
-            const SolveKernelConfig& kernel
-        ) const
-        {
-            evaluateHotPathState
-            (
-                modelTime,
-                scratch.stateValues,
-                scratch.rateValues,
-                scratch.supportValues
-            );
-
-            if (!kernel.solveVm)
-            {
-                scratch.rateValues[kernel.vmStateI] = 0.0;
-            }
-        }
-
-        bool rushLarsenEnabledForState
-        (
-            const label stateI,
-            const CellScratch& scratch,
-            const SolveKernelConfig& kernel,
-            scalar& steadyState,
-            scalar& tau
-        ) const
-        {
-            if (!kernel.useRushLarsen)
-            {
-                return false;
-            }
-
-            const bool hasParameters =
-                rushLarsenParametersFromHotPathSupport
-                (
-                    stateI,
-                    scratch.stateValues,
-                    scratch.rateValues,
-                    scratch.supportValues,
-                    steadyState,
-                    tau
-                );
-
-            return hasParameters
-                && tau > VSMALL
-                && std::isfinite(steadyState)
-                && std::isfinite(tau);
-        }
-
-        void buildPredictorState
-        (
-            CellScratch& scratch,
-            const SolveKernelConfig& kernel
-        ) const
-        {
-            for (label stateI = 0; stateI < nStates_; ++stateI)
-            {
-                if (!kernel.solveVm && stateI == kernel.vmStateI)
-                {
-                    scratch.predictorStateValues[stateI] =
-                        scratch.stateValues[stateI];
-                    continue;
-                }
-
-                scalar steadyState = 0.0;
-                scalar tau = 0.0;
-                const bool useRLForState =
-                    rushLarsenEnabledForState
-                    (
-                        stateI,
-                        scratch,
-                        kernel,
-                        steadyState,
-                        tau
-                    );
-
-                if (useRLForState)
-                {
-                    scratch.predictorStateValues[stateI] =
-                        steadyState
-                      + (scratch.stateValues[stateI] - steadyState)
-                       * std::exp(-kernel.dtSubstep/tau);
-                }
-                else
-                {
-                    scratch.predictorStateValues[stateI] =
-                        scratch.stateValues[stateI]
-                      + kernel.dtSubstep*scratch.rateValues[stateI];
-                }
-            }
-        }
-
-        void applyCorrectorState
-        (
-            CellScratch& scratch,
-            const SolveKernelConfig& kernel
-        ) const
-        {
-            for (label stateI = 0; stateI < nStates_; ++stateI)
-            {
-                if (!kernel.solveVm && stateI == kernel.vmStateI)
-                {
-                    continue;
-                }
-
-                scalar steadyState = 0.0;
-                scalar tau = 0.0;
-                const bool useRLForState =
-                    rushLarsenEnabledForState
-                    (
-                        stateI,
-                        scratch,
-                        kernel,
-                        steadyState,
-                        tau
-                    );
-
-                if (useRLForState)
-                {
-                    scratch.stateValues[stateI] =
-                        scratch.predictorStateValues[stateI];
-                }
-                else
-                {
-                    scratch.stateValues[stateI] =
-                        scratch.predictorStateValues[stateI];
-                }
-            }
-        }
-
-        void syncEvaluatedOutputs
-        (
-            const label cellI,
-            const CellScratch& scratch,
-            const SolveKernelConfig& kernel
-        ) const
-        {
-            scatterCellRates(cellI, scratch.rateValues);
-            scatterCellSupport(cellI, scratch.supportValues);
-        }
-
-        scalar ionicCurrentFromScratch
-        (
-            const CellScratch& scratch,
-            const SolveKernelConfig& kernel
-        ) const
-        {
-            return ionicCurrentFromHotPathSupport(scratch.supportValues);
         }
 
         bool persistentAlgebraicsEnabled() const
@@ -1062,14 +904,13 @@ protected:
             const scalar tStart = stepStartTime*timeScaleFactor();
             const scalar dtModel = deltaT*timeScaleFactor();
             const scalar tEnd = tStart + dtModel;
-            const scalar dtSubstep = dtModel/scalar(nSubsteps_);
+            const scalar dtSubstep = dtModel/scalar(nativePlan_.substeps);
             const label vmStateI = voltageStateIndex();
             SolveKernelConfig kernel;
             kernel.dtSubstep = dtSubstep;
             kernel.vmStateI = vmStateI;
             kernel.solveVm = solveVmWithinODESolver();
-            kernel.useExplicitEuler = integratorName_ == "euler";
-            kernel.useRushLarsen = integratorName_ == "rushLarsen";
+            const bool useExplicitEuler = nativePlan_.components.front().scheme == cellComponentIntegrator::euler;
 
             if (hasVmRate() && !kernel.solveVm)
             {
@@ -1079,22 +920,10 @@ protected:
                 kernel.tStartModel = tStart;
             }
 
-            if
-            (
-               !kernel.useExplicitEuler
-            && !kernel.useRushLarsen
-            )
-            {
-                FatalIOErrorInFunction(dict())
-                    << "Unknown batchedIntegrator '" << integratorName_
-                    << "' for ionic model " << type() << ". "
-                    << "Valid values are: euler, rushLarsen."
-                    << exit(FatalIOError);
-            }
             const label sampleCell =
                 emitDebugSample ? sampleIntegrationPoint(nCells_) : -1;
             const label hotPathSupportSize =
-                activeHotPathSupportSize(kernel.useExplicitEuler);
+                activeHotPathSupportSize(useExplicitEuler);
             const bool parallelCellLoops = useParallelCellLoops();
             const label nCellLoopThreads =
                 parallelCellLoops ? maxCellLoopThreads() : 1;
@@ -1103,7 +932,7 @@ protected:
             (
                 nCellLoopThreads,
                 hotPathSupportSize,
-                !kernel.useExplicitEuler
+                !useExplicitEuler
             );
 
             SolveStorageBackend storageBackend
@@ -1147,7 +976,7 @@ protected:
             setIOEvaluationModelTime(tStart);
 
             executor.emitDebugSample(sampleCell, tStart, tEnd, dtModel);
-            executor.advanceSubsteps(tStart, tEnd, Im);
+            executor.advanceSubsteps(tStart, tEnd, Im, nativePlan_);
 
             setIOEvaluationModelTime(tEnd);
 
@@ -1210,7 +1039,7 @@ public:
             scalarField Im(Vm.size(), 0.0);
             const scalar modelTime = t*timeScaleFactor();
             const label vmStateI = voltageStateIndex();
-            const bool useExplicitEuler = integratorName_ == "euler";
+            const bool useExplicitEuler = nativePlan_.components.front().scheme == cellComponentIntegrator::euler;
             const label supportSize = activeHotPathSupportSize(useExplicitEuler);
             scalarField stateValues(nStates_, 0.0);
             scalarField rateValues(nStates_, 0.0);
@@ -1268,7 +1097,7 @@ public:
         {
             const scalar modelTime = t*timeScaleFactor();
             const label vmStateI = voltageStateIndex();
-            const bool useExplicitEuler = integratorName_ == "euler";
+            const bool useExplicitEuler = nativePlan_.components.front().scheme == cellComponentIntegrator::euler;
             const label supportSize =
                 activeHotPathSupportSize(useExplicitEuler);
 

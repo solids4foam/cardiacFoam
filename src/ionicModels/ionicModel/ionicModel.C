@@ -150,6 +150,27 @@ Foam::ionicModel::sampleIntegrationPoint(const label nPoints) const
     return max(label(0), min(requested, nPoints - 1));
 }
 
+void Foam::ionicModel::advanceReaction
+(
+    scalar start, scalar dt, const scalarField& Vm, scalarField& Im
+)
+{
+    const label count = step_.size();
+    if
+    (
+        !(dt > 0) || Im.size() != count
+     || (!solveVmWithinODESolver() && Vm.size() != count)
+     || (VmRatePtr_ && VmRatePtr_->size() != count)
+    )
+    {
+        FatalErrorInFunction << "Invalid ionic fields or step for " << type()
+            << exit(FatalError);
+    }
+    if (count) solveODE(start, dt, Vm, Im);
+    clearVmRate();
+}
+
+
 bool Foam::ionicModel::hasSignal(const CouplingSignal s) const
 {
     const label vmIdx = ionicVariableCompatibility::findVmStateIndex(
@@ -510,7 +531,7 @@ Foam::label Foam::ionicModel::prePaceToConvergence
         }
         else
         {
-            solveODE(t0, h, dummyVm, dummyIm);
+            advanceReaction(t0, h, dummyVm, dummyIm);
         }
     };
 

@@ -38,6 +38,11 @@ struct cellComponentIntegrator
     scalar absTol;
     scalar relTol;
 
+    static cellComponentIntegrator fixed
+    (
+        const dictionary&, label offset, label size, bool hasGates
+    );
+
     void advanceBatch(scalar, const cellStateView&, const cellBatch&) const;
     void advance
     (
@@ -54,7 +59,14 @@ struct cellIntegrationPlan
     template<class Evaluate, class Update>
     scalar advanceFixed(scalar from, scalar to, Evaluate evaluate, Update update) const
     {
-        const scalar dt = (to-from)/substeps;
+        return advanceSubsteps(from, (to-from)/substeps, evaluate, update);
+    }
+
+    // Native kernels already have a step in model time units. Keep it
+    // directly to avoid subtracting two rounded absolute times.
+    template<class Evaluate, class Update>
+    scalar advanceSubsteps(scalar from, scalar dt, Evaluate evaluate, Update update) const
+    {
         for (label k=0; k<substeps; ++k)
         {
             evaluate(from+k*dt);

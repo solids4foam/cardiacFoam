@@ -357,7 +357,7 @@ void Foam::myocardiumPrePacing::pace
             }
             else
             {
-                ionic_.solveODE(t, dt, Vm, Im);
+                ionic_.advanceReaction(t, dt, Vm, Im);
                 tension_->calculateTension(t + dt, dt, lambda_, ta_);
             }
         }

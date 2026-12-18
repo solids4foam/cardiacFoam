@@ -96,6 +96,13 @@ classes and every scalar model in `Make/files`.
 
 ## Effective derived-class contract
 
+Use `ionicModel::advanceReaction(start, dt, Vm, Im)` for a standalone
+population. Times are in seconds and prescribed voltages are in volts.
+The entry point validates field sizes and clears the optional voltage ramp
+after each call. `solveODE` is the internal model dispatch hook.
+Current-only evaluation uses `evaluateIonicCurrent` and leaves accepted
+states unchanged.
+
 For scalar models derived from [configuredIonicModel](ionicModel/configuredIonicModel.C)
 the base provides `solveODE` and `derivatives`. Implement these hooks in each model.
 
@@ -108,7 +115,10 @@ the base provides `solveODE` and `derivatives`. Implement these hooks in each mo
 
 The model and the integration group share the same state rows. The compact
 `cellOde()` interface is a separate capability for coupled configurations.
-Batched and manufactured models retain their own execution strategies.
+CPU batches use the shared fixed-step plan with native per-cell evaluations.
+Gate coefficients are collected from one trial state before any state is
+updated. Manufactured models and device kernels retain their own execution
+strategies.
 
 Common optional overrides used in the current tree:
 
@@ -217,8 +227,9 @@ and the block of every integration point. Each member is an ordinary model
 built by `ionicModel::New` on its own points, so scalar, batched and GPU
 members can be combined.
 
-- `solveODE` and `evaluateIonicCurrent` gather `Vm` (and the Vm rate under
-  sbdf2) into each member and scatter `Iion` back.
+- `advanceReaction` gathers `Vm` and any SBDF2 ramp into each member and
+  scatters `Iion` back. `evaluateIonicCurrent` uses the same point mapping
+  for a current refresh at prescribed `Vm`.
 - `signal(i, s)` asks the member that owns point `i`.
 - Restart: each member reads and writes `<Model>State.<block>`;
   `VmFromState` and `refreshRestartState` go through each member's points.

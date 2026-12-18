@@ -138,6 +138,11 @@ partial tail against the point evaluator. Direct writes and restart restores
 check the native storage in both directions. Provider
 tests exercise voltage-driven Nash–Panfilov and calcium-driven Land.
 
+The composite check interleaves scalar TNNP and batched T-World points,
+leaves one block empty and compares each point against an independent
+cell with alternating held and ramped voltages. It checks accepted states,
+currents and current-only evaluations.
+
 To compare native integrations across builds on the same platform, run
 `cellOdeParity --native-trace /path/to/trace.bin` once per build with
 different output filenames and compare with `cmp`. Each trace contains

@@ -27,13 +27,21 @@ reuses the saved activation field. The short slab regression changes CPU
 batch width at restart. Named state access and local eikonal pre-pacing remain open.
 The local driver still supports only one pulse per cell.
 
-Standalone ionic solves and unmounted pairs retain the `solveODE` entry point.
-For the twelve configured scalar models it now mounts one full-state block
+Standalone populations advance through `ionicModel::advanceReaction`.
+This entry point validates the time interval and field sizes and consumes
+a prescribed voltage ramp once. Each composite member receives its own
+gathered inputs. The twelve configured scalar models mount one full-state block
 in `cellIntegrationGroup`. The group borrows each model's accepted rows and
 uses its adaptive step estimates. This also covers scalar members of composite
 models, templates and pre-pacing that use the same dispatch. Standalone
 T-World keeps all 93 states for output and restart compatibility. Coupled
 T-World integrates only the active slots in that allocation.
+
+Standalone CPU batches use the same `cellIntegrationPlan` substep loop and
+`cellComponentIntegrator` Euler and Rush–Larsen updates as assembled cells.
+The host kernel gathers one cell per worker and evaluates all gate parameters
+before updating its state. It preserves native time, voltage extrapolation,
+per-substep stabilization and final current evaluation.
 
 The [local cell assembly](../src/electroMechanicalModels/README.md#local-cell-integration)
 mounts ionic alone, tension with a provider for its declared inputs, or
@@ -107,15 +115,16 @@ a CUDA machine is available for development and testing.
 3. **Deferred CUDA work.** Connect device signals and kernel scheduling.
    Build on a CUDA machine and verify GPU execution, single-cell and slab
    parity, feedback and restart against the CPU reference.
-4. **In progress.** Single-cell, monodomain and bidomain use the shared
+4. **CPU callers migrated.** Single-cell, monodomain and bidomain use the shared
    reaction for supported pairs. All twelve configured families expose
    voltage and ten expose calcium. The generic CPU adapters use native
    per-cell rate evaluations and batched gate coefficients. Only T-World
    consumes the occupancy rate from LandNiedererTWorld.
-   Parameter lookup uses the physical cell
-   index. Regional pre-pacing uses the same reaction for supported
-   pairs at unit stretch. Composite populations, templates and Purkinje still
-   use their existing entry points. Verify each before extending assembly.
+   Parameter lookup uses the physical cell index. Regional pre-pacing uses
+   the same reaction for supported pairs at unit stretch. Purkinje,
+   composite members, templates, ionic pacing and the heterogeneity probe
+   use the standalone population entry point. Manufactured solutions and
+   CUDA retain their specialized execution hooks.
 5. Validate CPU results and performance. Preserve existing CUDA paths and
    any shared code they depend on until GPU parity is verified.
 

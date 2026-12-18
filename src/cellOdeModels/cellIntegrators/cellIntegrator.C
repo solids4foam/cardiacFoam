@@ -96,6 +96,24 @@ public:
 
 }
 
+cellComponentIntegrator cellComponentIntegrator::fixed
+(
+    const dictionary& config, label offset, label size, bool hasGates
+)
+{
+    cellComponentIntegrator block{euler, offset, size, 0, 0};
+    const word method = config.lookupOrDefault<word>("batchedIntegrator", "euler");
+    if (method == "euler") block.scheme = cellComponentIntegrator::euler;
+    else if (method == "rushLarsen" && hasGates)
+        block.scheme = cellComponentIntegrator::rushLarsen;
+    else
+    {
+        FatalIOErrorInFunction(config)
+            << "Unsupported component integrator " << method << exit(FatalIOError);
+    }
+    return block;
+}
+
 const dictionary& cellIntegrationPlan::configure
 (
     const std::vector<const cellOdeModel*>& models,
@@ -143,15 +161,7 @@ const dictionary& cellIntegrationPlan::configure
         cellComponentIntegrator block{cellComponentIntegrator::adaptive, offset, n, 0, 0};
         if (fixed)
         {
-            const word method = config.lookupOrDefault<word>("batchedIntegrator", "euler");
-            if (method == "euler") block.scheme = cellComponentIntegrator::euler;
-            else if (method == "rushLarsen" && models[i]->hasGates())
-                block.scheme = cellComponentIntegrator::rushLarsen;
-            else
-            {
-                FatalIOErrorInFunction(config)
-                    << "Unsupported component integrator " << method << exit(FatalIOError);
-            }
+            block = cellComponentIntegrator::fixed(config, offset, n, models[i]->hasGates());
         }
         else
         {

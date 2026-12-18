@@ -381,6 +381,11 @@ public:
             return step_;
         }
 
+        //- Advance one standalone population in SI time, consuming one Vm ramp.
+        void advanceReaction(scalar, scalar, const scalarField&, scalarField&);
+
+    protected:
+        //- Native execution hook for scalar, batched and manufactured models.
         virtual void solveODE
         (
             const scalar stepStartTime,
@@ -390,6 +395,7 @@ public:
         ) = 0;
 
 
+    public:
     // Semi-implicit (SBDF2) reaction-diffusion coupling
 
         //- Does solveODE honour a supplied Vm rate?

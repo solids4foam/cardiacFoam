@@ -280,7 +280,7 @@ bool singleCellSolver::evolve()
     }
     else
     {
-        ionicModelPtr_->solveODE
+        ionicModelPtr_->advanceReaction
         (
             t0, dt, Vm_.internalField(), dummyIonicCurrentField_
         );

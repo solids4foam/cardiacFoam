@@ -427,7 +427,7 @@ List<DynamicTemplate> generatePersonalizedTemplates
     const label nFullPreSteps = label(std::floor(tCapture/dt + 1e-9));
     for (label s = 0; s < nFullPreSteps; ++s)
     {
-        model.solveODE(t, dt, Vm, Im);
+        model.advanceReaction(t, dt, Vm, Im);
         t += dt;
     }
 
@@ -435,7 +435,7 @@ List<DynamicTemplate> generatePersonalizedTemplates
     const scalar remainder = tCapture - t;
     if (remainder > SMALL)
     {
-        model.solveODE(t, remainder, Vm, Im);
+        model.advanceReaction(t, remainder, Vm, Im);
         t = tCapture;
     }
 
@@ -460,7 +460,7 @@ List<DynamicTemplate> generatePersonalizedTemplates
 
     for (label k = 1; k < nSamples; ++k)
     {
-        model.solveODE(t, dt, Vm, Im);
+        model.advanceReaction(t, dt, Vm, Im);
         t += dt;
 
         for (label p = 0; p < nPoints; ++p)

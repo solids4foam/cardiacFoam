@@ -29,6 +29,7 @@ Author
 #ifndef batchedKernelExecution_H
 #define batchedKernelExecution_H
 
+#include "cellIntegrator.H"
 #include <cmath>
 #ifdef _OPENMP
 #include <omp.h>
@@ -42,8 +43,6 @@ struct BatchedKernelConfig
     scalar dtSubstep;
     label vmStateI;
     bool solveVm;
-    bool useExplicitEuler;
-    bool useRushLarsen;
 
     //- Linear Vm extrapolant across the step; null holds Vm frozen
     const scalar* vmStateStart;
@@ -55,8 +54,6 @@ struct BatchedKernelConfig
         dtSubstep(0.0),
         vmStateI(-1),
         solveVm(false),
-        useExplicitEuler(false),
-        useRushLarsen(false),
         vmStateStart(nullptr),
         vmStateRate(nullptr),
         tStartModel(0.0)
@@ -141,23 +138,21 @@ struct BatchedKernelScratchT
     FieldBuffer rateValues;
     FieldBuffer algebraicValues;
     FieldBuffer supportValues;
-    FieldBuffer predictorStateValues;
-    FieldBuffer predictorRLApplies;
+    List<cellGate> gates;
 
     BatchedKernelScratchT
     (
         const label nStates,
         const label nAlgebraics,
         const label nSupport,
-        const bool usePredictorState
+        const bool useGates
     )
     :
         stateValues(nStates, 0.0),
         rateValues(nStates, 0.0),
         algebraicValues(0, 0.0),
         supportValues(nSupport, 0.0),
-        predictorStateValues(usePredictorState ? nStates : 0, 0.0),
-        predictorRLApplies(usePredictorState ? nStates : 0, 0.0)
+        gates(useGates ? nStates : 0)
     {}
 
     void resetPrimary()
@@ -180,11 +175,6 @@ public:
     :
         model_(model)
     {}
-
-    label nSubsteps() const
-    {
-        return model_.nSubsteps_;
-    }
 
     scalar vmInputToState(const scalar vm) const
     {
@@ -306,51 +296,12 @@ class BatchedKernelModelPolicy
 {
     const Hooks& hooks_;
 
-    template<class CellScratch, class KernelConfig>
-    bool rushLarsenEnabledForState
-    (
-        const label cellI,
-        const label stateI,
-        const CellScratch& scratch,
-        const KernelConfig& kernel,
-        scalar& steadyState,
-        scalar& tau
-    ) const
-    {
-        if (!kernel.useRushLarsen)
-        {
-            return false;
-        }
-
-        const bool hasParameters =
-            hooks_.rushLarsenParametersFromHotPathSupport
-            (
-                cellI,
-                stateI,
-                scratch.stateValues,
-                scratch.rateValues,
-                scratch.supportValues,
-                steadyState,
-                tau
-            );
-
-        return hasParameters
-            && tau > VSMALL
-            && std::isfinite(steadyState)
-            && std::isfinite(tau);
-    }
-
 public:
 
     explicit BatchedKernelModelPolicy(const Hooks& hooks)
     :
         hooks_(hooks)
     {}
-
-    label nSubsteps() const
-    {
-        return hooks_.nSubsteps();
-    }
 
     scalar vmInputToState(const scalar vm) const
     {
@@ -389,99 +340,24 @@ public:
     }
 
     template<class CellScratch, class KernelConfig>
-    void applyExplicitEulerStep
-    (
-        CellScratch& scratch,
-        const KernelConfig& kernel
-    ) const
+    void evaluateGates(label cellI, CellScratch& scratch, const KernelConfig& kernel) const
     {
-        for (label stateI = 0; stateI < scratch.stateValues.size(); ++stateI)
+        // Evaluate all coefficients against the same trial state.
+        forAll(scratch.gates, j)
         {
-            if (!kernel.solveVm && stateI == kernel.vmStateI)
-            {
-                continue;
-            }
-
-            scratch.stateValues[stateI] +=
-                kernel.dtSubstep*scratch.rateValues[stateI];
-        }
-    }
-
-    template<class CellScratch, class KernelConfig>
-    void buildPredictorState
-    (
-        const label cellI,
-        CellScratch& scratch,
-        const KernelConfig& kernel
-    ) const
-    {
-        forAll(scratch.stateValues, stateI)
-        {
-            if (!kernel.solveVm && stateI == kernel.vmStateI)
-            {
-                scratch.predictorStateValues[stateI] =
-                    scratch.stateValues[stateI];
-                scratch.predictorRLApplies[stateI] = 0.0;
-                continue;
-            }
-
-            scalar steadyState = 0.0;
-            scalar tau = 0.0;
-            const bool useRLForState =
-                rushLarsenEnabledForState
+            auto& g = scratch.gates[j];
+            if
+            (
+                (!kernel.solveVm && j == kernel.vmStateI)
+             || !hooks_.rushLarsenParametersFromHotPathSupport
                 (
-                    cellI,
-                    stateI,
-                    scratch,
-                    kernel,
-                    steadyState,
-                    tau
-                );
-
-            scratch.predictorRLApplies[stateI] = useRLForState ? 1.0 : 0.0;
-
-            if (useRLForState)
+                    cellI, j, scratch.stateValues, scratch.rateValues,
+                    scratch.supportValues, g.steady, g.tau
+                )
+             || !(g.tau > VSMALL) || !std::isfinite(g.steady) || !std::isfinite(g.tau)
+            )
             {
-                scratch.predictorStateValues[stateI] =
-                    steadyState
-                  + (scratch.stateValues[stateI] - steadyState)
-                   * std::exp(-kernel.dtSubstep/tau);
-            }
-            else
-            {
-                scratch.predictorStateValues[stateI] =
-                    scratch.stateValues[stateI]
-                  + kernel.dtSubstep*scratch.rateValues[stateI];
-            }
-        }
-    }
-
-    template<class CellScratch, class KernelConfig>
-    void applyCorrectorState
-    (
-        CellScratch& scratch,
-        const KernelConfig& kernel
-    ) const
-    {
-        forAll(scratch.stateValues, stateI)
-        {
-            if (!kernel.solveVm && stateI == kernel.vmStateI)
-            {
-                continue;
-            }
-
-            const bool useRLForState =
-                scratch.predictorRLApplies[stateI] != 0.0;
-
-            if (useRLForState)
-            {
-                scratch.stateValues[stateI] =
-                    scratch.predictorStateValues[stateI];
-            }
-            else
-            {
-                scratch.stateValues[stateI] =
-                    scratch.predictorStateValues[stateI];
+                g = {};
             }
         }
     }
@@ -565,11 +441,6 @@ public:
         return storage_.nCells();
     }
 
-    label nSubsteps() const
-    {
-        return policy_.nSubsteps();
-    }
-
     scalar vmInputToState(const scalar vm) const
     {
         return policy_.vmInputToState(vm);
@@ -611,34 +482,9 @@ public:
     }
 
     template<class CellScratch, class KernelConfig>
-    void applyExplicitEulerStep
-    (
-        CellScratch& scratch,
-        const KernelConfig& kernel
-    ) const
+    void evaluateGates(label cellI, CellScratch& scratch, const KernelConfig& kernel) const
     {
-        policy_.applyExplicitEulerStep(scratch, kernel);
-    }
-
-    template<class CellScratch, class KernelConfig>
-    void buildPredictorState
-    (
-        const label cellI,
-        CellScratch& scratch,
-        const KernelConfig& kernel
-    ) const
-    {
-        policy_.buildPredictorState(cellI, scratch, kernel);
-    }
-
-    template<class CellScratch, class KernelConfig>
-    void applyCorrectorState
-    (
-        CellScratch& scratch,
-        const KernelConfig& kernel
-    ) const
-    {
-        policy_.applyCorrectorState(scratch, kernel);
+        policy_.evaluateGates(cellI, scratch, kernel);
     }
 
     template<class CellScratch, class KernelConfig>
@@ -781,10 +627,10 @@ public:
     (
         const scalar tStart,
         const scalar tEnd,
-        ImBuffer& Im
+        ImBuffer& Im,
+        const cellIntegrationPlan& plan
     ) const
     {
-        const label nSubsteps = backend_.nSubsteps();
 #ifdef _OPENMP
 #pragma omp parallel for if (parallelCellLoops_)
 #endif
@@ -793,27 +639,21 @@ public:
             CellScratch& scratch = threadScratch_[cellLoopThreadIndex()];
             backend_.gatherCellState(cellI, scratch.stateValues);
 
-            for (label substepI = 0; substepI < nSubsteps; ++substepI)
-            {
-                const scalar substepTime =
-                    tStart + scalar(substepI)*kernel_.dtSubstep;
-
-                scratch.resetPrimary();
-                backend_.evaluateScratchAtTime(cellI, substepTime, scratch, kernel_);
-                backend_.stepField()[cellI] = kernel_.dtSubstep;
-
-                if (kernel_.useExplicitEuler)
+            backend_.stepField()[cellI] = plan.advanceSubsteps
+            (
+                tStart, kernel_.dtSubstep,
+                [&](scalar t)
                 {
-                    backend_.applyExplicitEulerStep(scratch, kernel_);
-                }
-                else
+                    scratch.resetPrimary();
+                    backend_.evaluateScratchAtTime(cellI, t, scratch, kernel_);
+                    backend_.evaluateGates(cellI, scratch, kernel_);
+                },
+                [&](size_t, const cellComponentIntegrator& block, scalar dt)
                 {
-                    backend_.buildPredictorState(cellI, scratch, kernel_);
-                    backend_.applyCorrectorState(scratch, kernel_);
+                    block.advance(dt, scratch.stateValues, scratch.rateValues, scratch.gates);
+                    backend_.stabilizeStateValues(scratch.stateValues);
                 }
-
-                backend_.stabilizeStateValues(scratch.stateValues);
-            }
+            );
 
             scratch.resetPrimary();
             backend_.evaluateScratchAtTime(cellI, tEnd, scratch, kernel_);

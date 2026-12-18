@@ -21,6 +21,7 @@ License
 #include "prePacingIO.H"
 #include "activeTensionModel.H"
 #include "cellModelAssembly.H"
+#include "compositeIonicModel.H"
 #include "IStringStream.H"
 #include <cmath>
 #include <fstream>
@@ -190,11 +191,11 @@ void batchedSubsteps(const word& method)
     for (label k=0; k<32; ++k)
     {
         const scalar t = k*dt;
-        ion->solveODE(t, dt, vm, im);
+        ion->advanceReaction(t, dt, vm, im);
         land->calculateTension(t+dt, dt, lambda, ta);
         for (label j=0; j<4; ++j)
         {
-            ionRef->solveODE(t+j*dt/4, dt/4, vm, im);
+            ionRef->advanceReaction(t+j*dt/4, dt/4, vm, im);
         }
         for (label j=1; j<=2; ++j)
         {
@@ -441,7 +442,7 @@ void fixedStages(const word& method, bool feedback)
         forAll(g.states(), i) check(g.states()[i], r.states()[i], 0, "fixed stages");
         if (!feedback && t+h < 1)
         {
-            independent->solveODE(t*0.001, h*0.001, vm, current);
+            independent->advanceReaction(t*0.001, h*0.001, vm, current);
             scalarField native(88);
             independent->cellOde()->initialiseCell(0, native.data(), 0);
             forAll(native, i) check(g.states()[i], native[i], 1e-10, "native fixed ionic");
@@ -698,6 +699,61 @@ void assembledFamilies()
     }
 }
 
+// A composite may use independent methods on non-contiguous points.
+// The third block represents a region absent from this rank.
+void compositeReaction()
+{
+    dictionary a = settings(false);
+    a.remove("initialStates");
+    a.remove("singleCellStimulus");
+    a.remove("batchedIntegrator");
+    a.set("ionicModel", word("TNNP"));
+    dictionary b(a);
+    b.set("ionicModel", word("TWorldcompactBatched"));
+    b.set("batchedIntegrator", word("rushLarsen"));
+    b.set("batchedSubsteps", label(3));
+    UPtrList<const dictionary> members(3);
+    members.set(0, &a);
+    members.set(1, &b);
+    members.set(2, &a);
+    const labelList block({1, 0, 1, 0, 1});
+    const scalar dt = 1e-6;
+    compositeIonicModel population
+    (
+        a, wordList({"first", "second", "absent"}), members, block, dt
+    );
+    PtrList<ionicModel> independent(block.size());
+    forAll(block, i)
+        independent.set(i, ionicModel::New(members[block[i]], 1, dt).ptr());
+
+    scalarField vm({-0.08, -0.07, -0.075, -0.066, -0.062});
+    scalarField ramp({1, -3, 2, 4, -2}), current(block.size()), observed(block.size());
+    for (label k=0; k<4; ++k)
+    {
+        if (k%2) population.setVmRate(ramp);
+        population.advanceReaction(k*dt, dt, vm, current);
+        if (population.hasVmRate())
+            FatalErrorInFunction << "Composite retained Vm rate" << exit(FatalError);
+        population.evaluateIonicCurrent((k+1)*dt, vm, observed);
+        label local[2] = {};
+        forAll(block, i)
+        {
+            auto& ref = independent[i];
+            scalarField v(1, vm[i]), rate(1, ramp[i]), im(1);
+            if (k%2) ref.setVmRate(rate);
+            ref.advanceReaction(k*dt, dt, v, im);
+            check(current[i], im[0], 1e-12, "composite current");
+            ref.evaluateIonicCurrent((k+1)*dt, v, im);
+            check(observed[i], im[0], 1e-12, "composite current refresh");
+            const auto& member = population.member(block[i]);
+            const auto& actual = (*member.ioStatesPtr())[local[block[i]]++];
+            const auto& expected = (*ref.ioStatesPtr())[0];
+            forAll(expected, j)
+                check(actual[j], expected[j], 1e-12, "composite accepted state");
+        }
+    }
+}
+
 // Exercise the full native layouts, including prescribed Vm and a one-step
 // SBDF2 ramp. The optional binary stream is for same-platform comparisons.
 void voltagePolicies(bool batched, std::ostream* trace = nullptr)
@@ -730,7 +786,7 @@ void voltagePolicies(bool batched, std::ostream* trace = nullptr)
             for (label k=0; k<20; ++k)
             {
                 if (!internal && k%2) model->setVmRate(rate);
-                model->solveODE(k*dt, dt, vm, im);
+                model->advanceReaction(k*dt, dt, vm, im);
                 if (model->hasVmRate())
                 {
                     FatalErrorInFunction << name << " retained Vm rate" << exit(FatalError);
@@ -796,7 +852,7 @@ void nativeTrace(const char* path)
         scalarField vm(1, Zero), im(1, Zero), lambda(1, 1), ta(1, Zero);
         for (label k=0; k<250000; ++k)
         {
-            ion->solveODE(k*1e-6, 1e-6, vm, im);
+            ion->advanceReaction(k*1e-6, 1e-6, vm, im);
             lambda[0] = 1 - 0.08*std::sin((k+1)*1e-3/80);
             land->calculateTension((k+1)*1e-6, 1e-6, lambda, ta);
             if (k%100 != 99) continue;
@@ -867,7 +923,7 @@ void standalone(bool batch)
         expectedI = ep.states();
         expectedT = at.states();
     }
-    ion->solveODE(0, h*1e-3, vm, current);
+    ion->advanceReaction(0, h*1e-3, vm, current);
     land->calculateTension(h*1e-3, h*1e-3, lambda, ta);
     scalarField actualI(ep.nEqns()), actualT(at.nEqns());
     im.initialiseCell(0, actualI.data(), 0);
@@ -1003,6 +1059,7 @@ int main(int argc, char** argv)
     voltagePolicies(false);
     voltagePolicies(true);
     assembledFamilies();
+    compositeReaction();
     regionalInitialStates(false);
     regionalInitialStates(true);
     pacingTolerance();

@@ -130,7 +130,7 @@ void monodomain1DSolver::advance
     // Integrate ODEs for the full timestep for the local partition
     if (nLocal > 0)
     {
-        domain.ionicModelRef().solveODE(t0, dt, localVm, localIion);
+        domain.ionicModelRef().advanceReaction(t0, dt, localVm, localIion);
     }
 
     Iion = 0.0;

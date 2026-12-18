@@ -709,7 +709,7 @@ void myocardiumDomain::solveIonicCurrent(scalar t0, scalar dt)
             Iion_.primitiveFieldRef(), *stretch_, *activeStress_
         );
     }
-    else ionicModel_.solveODE(t0, dt, Vm_, Iion_);
+    else ionicModel_.advanceReaction(t0, dt, Vm_, Iion_);
 
     Iion_.correctBoundaryConditions();
 }

@@ -286,8 +286,7 @@ void Foam::compositeIonicModel::solveODE
             model.setVmRate(rate);
         }
 
-        model.solveODE(stepStartTime, deltaT, VmBuf_[k], ImBuf_[k]);
-        model.clearVmRate();
+        model.advanceReaction(stepStartTime, deltaT, VmBuf_[k], ImBuf_[k]);
 
         scatter(ImBuf_[k], k, Im);
     }
