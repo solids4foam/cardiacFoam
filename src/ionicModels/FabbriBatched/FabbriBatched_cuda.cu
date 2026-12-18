@@ -8,6 +8,7 @@ License
 #include <cstdlib>
 
 #include "Fabbri_2017Batch.H"
+#include "rushLarsenUpdate.H"
 
 // ---- file-local kernel error check ----------------------------------------
 #define CUDA_LAUNCH_CHECK()                                                    \
@@ -218,7 +219,15 @@ namespace
             const double _x   = STATES[(si)*N + cellI];                      \
             const double _inf = SUPPORT[(iSlot)*N + cellI];                  \
             const double _tau = SUPPORT[(tSlot)*N + cellI];                  \
-            STATES[(si)*N + cellI] = _inf + (_x - _inf)*::exp(-dt/_tau);       \
+            const int _idx = (si)*N + cellI;                                  \
+            if (validRushLarsenParameters(_tau, _inf))                        \
+            {                                                                 \
+                STATES[_idx] = rushLarsenStep(_x, _inf, _tau, dt);            \
+            }                                                                 \
+            else                                                              \
+            {                                                                 \
+                STATES[_idx] = _x + dt*RATES[_idx];                           \
+            }                                                                 \
         }
 
         FABBRI_RL(If_y_gate_y,          FABBRI_BATCH_SUPPORT_tau_y,       FABBRI_BATCH_SUPPORT_gInf_y)
@@ -241,6 +250,28 @@ namespace
 
         #undef FABBRI_RL
 
+        // Fast non-gate states: exponential update from the rate and the
+        // self-derivative of the batch header, as on the host
+        #define FABBRI_EXP(si, dSlot)                                          \
+        {                                                                     \
+            const int _idx = (si)*N + cellI;                                  \
+            const double _dfdy = SUPPORT[(dSlot)*N + cellI];                  \
+            if (::isfinite(_dfdy))                                            \
+            {                                                                 \
+                STATES[_idx] =                                                \
+                    exponentialStep(STATES[_idx], RATES[_idx], _dfdy, dt);    \
+            }                                                                 \
+            else                                                              \
+            {                                                                 \
+                STATES[_idx] += dt*RATES[_idx];                               \
+            }                                                                 \
+        }
+
+        FABBRI_EXP(Ca_i, FABBRI_BATCH_SUPPORT_dfdy_Ca_i)
+        FABBRI_EXP(Ca_sub, FABBRI_BATCH_SUPPORT_dfdy_Ca_sub)
+
+        #undef FABBRI_EXP
+
         for (int si = 0; si < nStates; ++si)
         {
             if (si == If_y_gate_y          || si == INa_m_gate_m         ||
@@ -252,6 +283,14 @@ namespace
                 si == IKr_pa_gate_paS      || si == IKr_pa_gate_paF      ||
                 si == IKr_pi_gate_piy      || si == IKs_n_gate_n         ||
                 si == IKACh_a_gate_a) continue;
+            if
+            (
+                si == Ca_i
+             || si == Ca_sub
+            )
+            {
+                continue;
+            }
             if (!solveVm && si == vmStateI) continue;
             const int idx = si*N + cellI;
             STATES[idx] += dt*RATES[idx];

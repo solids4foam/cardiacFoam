@@ -72,11 +72,11 @@ GrandiFastStateSelfDerivatives
     if (s_Ca_sr > 0.0)
     {
         const double h = CONSTANTS[AC_hillSRCaP];
-        const double f = pow(s_Ca_i/CONSTANTS[AC_Kmf], h);
-        const double r = pow(s_Ca_sr/CONSTANTS[AC_Kmr], h);
+        const double f = std::pow(s_Ca_i/CONSTANTS[AC_Kmf], h);
+        const double r = std::pow(s_Ca_sr/CONSTANTS[AC_Kmr], h);
         const double den = 1.0 + f + r;
         dSerca_dCa_sr =
-           -pow(CONSTANTS[AC_Q10SRCaP], CONSTANTS[AC_Q])
+           -std::pow(CONSTANTS[AC_Q10SRCaP], CONSTANTS[AC_Q])
            *CONSTANTS[AC_Vmax_SRCaP]
            *(1.0 + 2.0*f)/(den*den)
            *h*r/s_Ca_sr;

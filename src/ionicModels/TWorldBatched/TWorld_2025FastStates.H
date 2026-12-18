@@ -90,7 +90,7 @@ TWorldFastStateSelfDerivatives
 
     // SR leak
     const double leakFactor =
-        1.59306e-06*0.2144*exp(1.83*s_casr)*(1.0 + 2.0*s_camk_f_RyR);
+        1.59306e-06*0.2144*std::exp(1.83*s_casr)*(1.0 + 2.0*s_camk_f_RyR);
     const double dLeak_dCasr = leakFactor*(1.0 + 1.83*(s_casr - s_caj));
     const double dLeak_dCaj = -leakFactor;
 
@@ -99,13 +99,13 @@ TWorldFastStateSelfDerivatives
     if (s_casr > 0.0)
     {
         const double h = CONSTANTS[AC_hillSRCaP];
-        const double r = pow(s_casr/CONSTANTS[AC_Kmr], h);
-        const double fNp = pow(s_cai/CONSTANTS[AC_Kmf], h);
-        const double fP = pow(s_cai/CONSTANTS[AC_Kmf_p], h);
+        const double r = std::pow(s_casr/CONSTANTS[AC_Kmr], h);
+        const double fNp = std::pow(s_cai/CONSTANTS[AC_Kmf], h);
+        const double fP = std::pow(s_cai/CONSTANTS[AC_Kmf_p], h);
         const double denNp = 1.0 + fNp + r;
         const double denP = 1.0 + fP + r;
         const double scale =
-            pow(CONSTANTS[AC_Q10SRCaP], CONSTANTS[AC_Qpow])
+            std::pow(CONSTANTS[AC_Q10SRCaP], CONSTANTS[AC_Qpow])
            *CONSTANTS[AC_Vmax_SRCaP]*a_Vmax_mult*h*r/s_casr;
 
         dSerca_dCasr =

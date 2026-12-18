@@ -8,6 +8,7 @@ License
 #include <cstdlib>
 
 #include "Courtemanche_1998Batch.H"
+#include "rushLarsenUpdate.H"
 
 // ---- file-local kernel error check ----------------------------------------
 #define CUDA_LAUNCH_CHECK()                                                    \
@@ -222,9 +223,9 @@ namespace
             const double _inf = SUPPORT[(iSlot)*N + cellI];                  \
             const double _tau = SUPPORT[(tSlot)*N + cellI];                  \
             const int _idx = (si)*N + cellI;                                      \
-            if (_tau > 1.0e-300 && ::isfinite(_tau) && ::isfinite(_inf))       \
+            if (validRushLarsenParameters(_tau, _inf))       \
             {                                                                     \
-                STATES[_idx] = _inf + (_x - _inf)*::exp(-dt/_tau);                \
+                STATES[_idx] = rushLarsenStep(_x, _inf, _tau, dt);                \
             }                                                                     \
             else                                                                  \
             {                                                                     \

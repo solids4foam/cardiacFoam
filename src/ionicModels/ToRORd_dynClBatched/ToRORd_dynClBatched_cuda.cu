@@ -8,6 +8,7 @@ License
 #include <cstdlib>
 
 #include "ToRORd_dynCl_2020Batch.H"
+#include "rushLarsenUpdate.H"
 
 // ---- file-local kernel error check ----------------------------------------
 #define CUDA_LAUNCH_CHECK()                                                    \
@@ -236,9 +237,9 @@ namespace
             const double _inf = SUPPORT[(iSlot)*N + cellI];                  \
             const double _tau = SUPPORT[(tSlot)*N + cellI];                  \
             const int _idx = (si)*N + cellI;                                      \
-            if (_tau > 1.0e-300 && ::isfinite(_tau) && ::isfinite(_inf))       \
+            if (validRushLarsenParameters(_tau, _inf))       \
             {                                                                     \
-                STATES[_idx] = _inf + (_x - _inf)*::exp(-dt/_tau);                \
+                STATES[_idx] = rushLarsenStep(_x, _inf, _tau, dt);                \
             }                                                                     \
             else                                                                  \
             {                                                                     \
@@ -275,6 +276,31 @@ namespace
 
         #undef TORORD_RL
 
+        // Fast non-gate states: exponential update from the rate and the
+        // self-derivative of the batch header, as on the host
+        #define TORORD_EXP(si, dSlot)                                          \
+        {                                                                     \
+            const int _idx = (si)*N + cellI;                                  \
+            const double _dfdy = SUPPORT[(dSlot)*N + cellI];                  \
+            if (::isfinite(_dfdy))                                            \
+            {                                                                 \
+                STATES[_idx] =                                                \
+                    exponentialStep(STATES[_idx], RATES[_idx], _dfdy, dt);    \
+            }                                                                 \
+            else                                                              \
+            {                                                                 \
+                STATES[_idx] += dt*RATES[_idx];                               \
+            }                                                                 \
+        }
+
+        TORORD_EXP(IKr_C1, TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_C1)
+        TORORD_EXP(IKr_C2, TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_C2)
+        TORORD_EXP(IKr_C3, TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_C3)
+        TORORD_EXP(IKr_O, TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_O)
+        TORORD_EXP(IKr_I, TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_I)
+
+        #undef TORORD_EXP
+
         for (int si = 0; si < nStates; ++si)
         {
             if (si == INa_m     || si == INa_h     || si == INa_j     ||
@@ -286,6 +312,17 @@ namespace
                 si == ICaL_fcas || si == ICaL_jca  || si == ICaL_ffp  ||
                 si == ICaL_fcafp|| si == IKs_xs1   || si == IKs_xs2  ||
                 si == Jrel_np   || si == Jrel_p) continue;
+            if
+            (
+                si == IKr_C1
+             || si == IKr_C2
+             || si == IKr_C3
+             || si == IKr_O
+             || si == IKr_I
+            )
+            {
+                continue;
+            }
             if (!solveVm && si == vmStateI) continue;
             const int idx = si*N + cellI;
             STATES[idx] += dt*RATES[idx];

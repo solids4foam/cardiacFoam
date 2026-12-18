@@ -8,6 +8,7 @@ License
 #include <cstdlib>
 
 #include "AlievPanfilov_1996Batch.H"
+#include "rushLarsenUpdate.H"
 
 // ---- file-local kernel error check ----------------------------------------
 #define CUDA_LAUNCH_CHECK()                                                    \
@@ -200,9 +201,9 @@ namespace
             const double _inf = SUPPORT[ALIEVPANFILOV_BATCH_SUPPORT_gInf_recovery_r*N + cellI];
             const double _tau = SUPPORT[ALIEVPANFILOV_BATCH_SUPPORT_tau_recovery_r*N + cellI];
             const int idx = recovery_r*N + cellI;
-            if (_tau > 1.0e-300 && ::isfinite(_tau) && ::isfinite(_inf))
+            if (validRushLarsenParameters(_tau, _inf))
             {
-                STATES[idx] = _inf + (_x - _inf)*::exp(-dt/_tau);
+                STATES[idx] = rushLarsenStep(_x, _inf, _tau, dt);
             }
             else
             {

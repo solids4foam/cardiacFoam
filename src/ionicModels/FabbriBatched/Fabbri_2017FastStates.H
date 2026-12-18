@@ -62,7 +62,7 @@ FabbriFastStateSelfDerivatives
     double dUptake = 0.0;
     if (x < 700.0)
     {
-        const double e = exp(x);
+        const double e = std::exp(x);
         dUptake =
             CONSTANTS[AC_P_up]*e/((1.0 + e)*(1.0 + e))
            /CONSTANTS[AC_slope_up];

@@ -22,6 +22,7 @@ License
 #include <cstdlib>
 
 #include "TWorld_2025Batch.H"
+#include "rushLarsenUpdate.H"
 
 // ---- file-local kernel error check ----------------------------------------
 #define CUDA_LAUNCH_CHECK()                                                    \
@@ -70,9 +71,9 @@ namespace
             const double _inf = SUPPORT[(iSlot)*N + cellI];                   \
             const double _tau = SUPPORT[(tSlot)*N + cellI];                   \
             const int _idx = (si)*N + cellI;                                      \
-            if (_tau > 1.0e-300 && ::isfinite(_tau) && ::isfinite(_inf))       \
+            if (validRushLarsenParameters(_tau, _inf))       \
             {                                                                     \
-                STATES[_idx] = _inf + (_x - _inf)*::exp(-dt/_tau);                \
+                STATES[_idx] = rushLarsenStep(_x, _inf, _tau, dt);                \
             }                                                                     \
             else                                                                  \
             {                                                                     \
@@ -127,6 +128,35 @@ namespace
 
         #undef TW_RL
 
+        // Fast non-gate states: exponential update from the rate and the
+        // self-derivative of the batch header, as on the host
+        #define TW_EXP(si, dSlot)                                          \
+        {                                                                     \
+            const int _idx = (si)*N + cellI;                                  \
+            const double _dfdy = SUPPORT[(dSlot)*N + cellI];                  \
+            if (::isfinite(_dfdy))                                            \
+            {                                                                 \
+                STATES[_idx] =                                                \
+                    exponentialStep(STATES[_idx], RATES[_idx], _dfdy, dt);    \
+            }                                                                 \
+            else                                                              \
+            {                                                                 \
+                STATES[_idx] += dt*RATES[_idx];                               \
+            }                                                                 \
+        }
+
+        TW_EXP(caj, TWORLD_BATCH_SUPPORT_dfdy_caj)
+        TW_EXP(casl, TWORLD_BATCH_SUPPORT_dfdy_casl)
+        TW_EXP(casr, TWORLD_BATCH_SUPPORT_dfdy_casr)
+        TW_EXP(buffers_Csqn, TWORLD_BATCH_SUPPORT_dfdy_buffers_Csqn)
+        TW_EXP(C0, TWORLD_BATCH_SUPPORT_dfdy_C0)
+        TW_EXP(C1, TWORLD_BATCH_SUPPORT_dfdy_C1)
+        TW_EXP(C2, TWORLD_BATCH_SUPPORT_dfdy_C2)
+        TW_EXP(::O, TWORLD_BATCH_SUPPORT_dfdy_O)
+        TW_EXP(::I, TWORLD_BATCH_SUPPORT_dfdy_I)
+
+        #undef TW_EXP
+
         for (int si = 0; si < nStates; ++si)
         {
             if (si == camk_f_ICaL || si == camk_f_PLB  || si == camk_f_RyR  ||
@@ -144,6 +174,21 @@ namespace
                 si == ytos_p       || si == ytof         || si == ytof_p      ||
                 si == xs_junc      || si == xs_sl        ||
                 si == jrel_icaldep_act || si == jrel_icaldep_f1 || si == jrel_icaldep_f2)
+            {
+                continue;
+            }
+            if
+            (
+                si == caj
+             || si == casl
+             || si == casr
+             || si == buffers_Csqn
+             || si == C0
+             || si == C1
+             || si == C2
+             || si == ::O
+             || si == ::I
+            )
             {
                 continue;
             }
