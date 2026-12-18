@@ -22,6 +22,9 @@ License
 #include "nonOrthogonalCorrectorLoop.H"
 #include "sealedWallPolicy.H"
 #include "dictionaryKeyCheck.H"
+#ifdef OPENFOAM_COM
+#include "profiling.H"
+#endif
 
 namespace Foam
 {
@@ -686,6 +689,9 @@ void myocardiumDomain::prepareTimeStep(scalar t0, scalar dt)
 
 void myocardiumDomain::solveIonicCurrent(scalar t0, scalar dt)
 {
+#ifdef OPENFOAM_COM
+    addProfiling(ionicAdvance, "cardiac::ionic.advance");
+#endif
     ionicModel_.solveODE(t0, dt, Vm_, Iion_);
 
     Iion_.correctBoundaryConditions();
@@ -709,6 +715,9 @@ tmp<volScalarField> myocardiumDomain::ionicCurrentForImplicitDiffusion() const
 
 void myocardiumDomain::refreshIonicCurrent(scalar t)
 {
+#ifdef OPENFOAM_COM
+    addProfiling(ionicRefresh, "cardiac::ionic.refresh");
+#endif
     ionicModel_.evaluateIonicCurrent(t, Vm_, Iion_);
     Iion_.correctBoundaryConditions();
 }
