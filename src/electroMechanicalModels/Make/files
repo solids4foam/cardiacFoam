@@ -1,4 +1,3 @@
-sequentialElectroMechanical/localCellPopulation.C
 electroMechanicalModel/electroMechanicalModel.C
 sequentialElectroMechanical/sequentialElectroMechanical.C
 

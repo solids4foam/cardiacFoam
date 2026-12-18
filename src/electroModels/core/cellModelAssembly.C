@@ -51,26 +51,38 @@ couplingSignalSet selectedExchanges(const activeTensionModel& tension)
 void mountReaction
 (
     ionicModel& ionic, activeTensionModel& tension, const dictionary& dict,
-    reactionBlocks& blocks
+    reactionBlocks& blocks, bool activated
 )
 {
     if (!blocks.empty() || ionic.step().size() != tension.nIntegrationPoints())
         FatalIOErrorInFunction(dict) << "Invalid reaction population" << exit(FatalIOError);
 
-    // Stretch and its rate come from the domain at every step.
-    const couplingSignalSet stretch =
+    // Stretch and its rate, and the activation time when activated, come
+    // from the domain at every step.
+    const couplingSignalSet prescribed =
         couplingSignalBit(CouplingSignal::STRETCH)
-      | couplingSignalBit(CouplingSignal::STRETCH_RATE);
+      | couplingSignalBit(CouplingSignal::STRETCH_RATE)
+      | (activated ? couplingSignalBit(CouplingSignal::ACTIVATION_TIME) : 0u);
     const couplingSignalSet exchanges = selectedExchanges(tension);
 
     ionic.visitPopulations([&](ionicModel& member, const labelList* points)
     {
         // Validate every member even when its region is empty on this rank.
         blocks.append(new reactionBlock(member, points));
+        if (activated)
+        {
+            if (!member.solveVmWithinODESolver())
+            {
+                FatalIOErrorInFunction(member.dict())
+                    << member.type() << " must integrate its own voltage to"
+                    << " be excited at an activation time" << exit(FatalIOError);
+            }
+            blocks.last().pulse = member.activationPulseDuration();
+        }
         mount
         (
             {{&member, nullptr}, {&tension, points}}, member.step().size(),
-            dict, blocks.last().groups, stretch, exchanges
+            dict, blocks.last().groups, prescribed, exchanges
         );
         // The first adaptive step of every cell is the model's own.
         for (auto& cells : blocks.last().groups)
@@ -82,7 +94,8 @@ void mountReaction
         }
     });
     Info<< "Shared cellular reaction: " << ionic.type() << " + " << tension.type()
-        << ", troponin feedback " << Switch(exchanges != 0) << nl;
+        << ", troponin feedback " << Switch(exchanges != 0)
+        << (activated ? ", excited at the activation time" : "") << nl;
 }
 
 void advanceReaction
@@ -144,6 +157,99 @@ void advanceReaction
                     const label i = block.point(local);
                     const auto stage = cells.output(j, to);
                     current[i] = member.reactionCurrent(local, to, stage, cells.exchanges());
+                    tension.acceptReaction(i, to, cells.inputs(j), stage);
+                    ta[i] = stage[CouplingSignal::ACTIVE_TENSION];
+                }
+            }
+        }
+    }
+}
+
+void advanceActivatedReaction
+(
+    reactionBlocks& blocks, activeTensionModel& tension, scalar start,
+    scalar dt, const scalarField& activation, const scalarField& stretch,
+    scalarField& ta, bool refresh
+)
+{
+    const label n = tension.nIntegrationPoints();
+    if
+    (
+        activation.size() != n || stretch.size() != n || ta.size() != n
+     || dt <= 0 || blocks.empty()
+    )
+    {
+        FatalErrorInFunction << "Invalid reaction fields or interval" << exit(FatalError);
+    }
+
+    const scalar from = 1000*start, to = 1000*(start+dt);
+    for (auto& block : blocks)
+    {
+        auto& member = block.member;
+        for (auto& cells : block.groups)
+        {
+            for (label group=0; group<cells.groups(); ++group)
+            {
+                cells.selectGroup(group);
+                for (label j=0; j<cells.lanes(); ++j)
+                {
+                    const label i = block.point(cells.firstPoint()+j);
+                    auto& input = cells.inputs(j);
+                    input = cellOdeInputs();
+                    input.prescribed[CouplingSignal::ACTIVATION_TIME] =
+                        1000*activation[i];
+                    input.prescribed[CouplingSignal::STRETCH] = stretch[i];
+                    input.prescribed[CouplingSignal::STRETCH_RATE] =
+                        (stretch[i]-tension.previousStretch(i))/(1000*dt);
+                }
+
+                // Advance uninterrupted lanes together; split a lane only
+                // where its own pulse starts or ends inside the interval.
+                label begin = 0;
+                for (label j=0; j<cells.lanes(); ++j)
+                {
+                    auto& input = cells.inputs(j);
+                    const scalar at =
+                        input.prescribed[CouplingSignal::ACTIVATION_TIME];
+                    const scalar on = at < 0 ? GREAT : at;
+                    const scalar off = on + block.pulse;
+                    input.stimulated = from >= on && from < off;
+                    if (!((on > from && on < to) || (off > from && off < to)))
+                    {
+                        continue;
+                    }
+                    if (begin < j) cells.advanceRange(begin, j-begin, from, to);
+                    begin = j+1;
+                    scalar edgeFrom = from;
+                    for (const scalar edge : {on, off, to})
+                    {
+                        const scalar edgeTo = min(edge, to);
+                        if (edgeTo <= edgeFrom) continue;
+                        input.stimulated = edgeFrom >= on && edgeFrom < off;
+                        if (edgeTo > edgeFrom+SMALL)
+                        {
+                            cells.advancePoint(j, edgeFrom, edgeTo);
+                        }
+                        edgeFrom = edgeTo;
+                    }
+                }
+                if (begin < cells.lanes())
+                {
+                    cells.advanceRange(begin, cells.lanes()-begin, from, to);
+                }
+
+                for (label j=0; j<cells.lanes(); ++j)
+                {
+                    const label local = cells.firstPoint()+j;
+                    const label i = block.point(local);
+                    const auto stage = cells.output(j, to);
+                    if (refresh)
+                    {
+                        (void)member.reactionCurrent
+                        (
+                            local, to, stage, cells.exchanges()
+                        );
+                    }
                     tension.acceptReaction(i, to, cells.inputs(j), stage);
                     ta[i] = stage[CouplingSignal::ACTIVE_TENSION];
                 }

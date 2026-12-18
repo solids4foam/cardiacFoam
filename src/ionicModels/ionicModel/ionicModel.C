@@ -405,6 +405,37 @@ void Foam::ionicModel::configureRegionHeterogeneity
 }
 
 
+Foam::scalar Foam::ionicModel::activationPulseDuration() const
+{
+    const StimulusProtocol& pulse = stimulus_;
+
+    // The first pulse is on halfway through it and off half a pulse later
+    if
+    (
+        !(pulse.stimDuration > 0)
+     || stimulusIO::computeStimulus
+        (
+            stimulusIO::localPulseTime(pulse, true), pulse
+        ) == 0
+     || stimulusIO::computeStimulus
+        (
+            stimulusIO::localPulseTime(pulse, false), pulse
+        ) != 0
+    )
+    {
+        FatalIOErrorInFunction(dict_)
+            << type() << ": a cell excited at its activation time fires the "
+            << "first pulse of singleCellStimulus. Give stim_amplitude, "
+            << "stim_duration (ms), nstim1 of at least 1 and stim_period_S1 "
+            << "longer than 1.5 stim_duration; stim_start and the other "
+            << "pulses are not used."
+            << exit(FatalIOError);
+    }
+
+    return pulse.stimDuration*protocolTimeUnit();
+}
+
+
 bool Foam::ionicModel::VmFromState(scalarField& Vm) const
 {
     const PtrList<scalarField>* statesPtr = ioStatesPtr();

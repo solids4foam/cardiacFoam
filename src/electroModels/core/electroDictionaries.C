@@ -233,7 +233,9 @@ bool Foam::electroDictionaries::tissue() const
 
 bool Foam::electroDictionaries::integratesCellModel() const
 {
-    return myocardiumModel_ != "eikonal";
+    return
+        myocardiumModel_ != "eikonal"
+     || myocardiumPtr_().lookupOrDefault<Switch>("ionicCells", false);
 }
 
 

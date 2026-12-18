@@ -28,7 +28,8 @@ Description
     and start from their dominant region's state.
 
     Pace each enabled region once, including active tension when selected.
-    Seed all participating states from the same accepted beat.
+    Seed all participating states from the same accepted beat, and the
+    myocardium Vm field when the domain has one.
 
 SourceFiles
     myocardiumPrePacing.C
@@ -114,7 +115,8 @@ class myocardiumPrePacing
         };
 
         const fvMesh& mesh_;
-        volScalarField& Vm_;
+        //- Myocardium Vm, seeded too; null without a Vm field
+        volScalarField* VmPtr_;
 
         //- Case time step, the single-cell default [s]
         const scalar dt_;
@@ -158,16 +160,17 @@ public:
 
     // Constructors
 
-        //- Construct from the myocardium mesh and its ionic model.
-        //  heterogeneityFieldValues holds the field values of each ionic
-        //  population, in the order the model visits them (see setRegions).
+        //- Construct from the myocardium mesh and its ionic model, with one
+        //  point per mesh cell. heterogeneityFieldValues holds the field
+        //  values of each ionic population, in the order the model visits
+        //  them (see setRegions). VmPtr is the myocardium Vm field, or null.
         myocardiumPrePacing
         (
             const fvMesh& mesh,
             const scalar dt,
             ionicModel& tissue,
             const List<scalarField>& heterogeneityFieldValues,
-            volScalarField& Vm
+            volScalarField* VmPtr
         );
 
 

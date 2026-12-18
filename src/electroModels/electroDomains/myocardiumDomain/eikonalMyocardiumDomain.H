@@ -29,6 +29,8 @@ Author
 #define eikonalMyocardiumDomain_H
 
 #include "myocardiumDomainInterface.H"
+#include "cellModelAssembly.H"
+#include "ionicModel.H"
 #include "dimVoltage.H"
 #include "fvMeshSubset.H"
 #include "fvc.H"
@@ -67,7 +69,20 @@ class eikonalMyocardiumDomain
     const Switch sealedHeartBoundary_;
     autoPtr<eikonalVerificationModel> verificationModelPtr_;
 
+    //- Optional ionic cells (ionicCells yes), each excited at its
+    //  activation time, and their reaction with the bound tension model
+    autoPtr<ionicModel> ionicModelPtr_;
+    cellModelAssembly::reactionBlocks reactionBlocks_;
+    bool ionicLoaded_;
+    activeTensionModel* tension_;
+    const scalarField* stretch_;
+    scalarField* activeStress_;
+    PtrList<volScalarField> outFields_;
+
     tmp<volTensorField> initialiseConductivity() const;
+
+    //- Solve the activation times
+    void solveActivation(pimpleControl* pimplePtr);
 
     void preInitialiseFromSeeds
     (
@@ -94,6 +109,41 @@ public:
     );
 
     virtual ~eikonalMyocardiumDomain();
+
+    //- Own the ionic cells (ionicCells yes); their model integrates its own
+    //  voltage and has one point per cell of this domain
+    void setIonicModel(autoPtr<ionicModel>&& model);
+
+    virtual ionicModel* ionicModelPtr() override
+    {
+        return ionicModelPtr_.get();
+    }
+
+    //- The ionic cells, or nullptr without ionicCells
+    virtual const ElectromechanicalSignalProvider* provider() const override
+    {
+        return ionicModelPtr_.get();
+    }
+
+    //- Mount the ionic cells with the tension model, excited at the
+    //  activation time
+    virtual void bindCellReaction
+    (
+        activeTensionModel& tension, const dictionary& options,
+        const scalarField& stretch, scalarField& ta, bool tensionLoaded
+    ) override;
+
+    virtual void advanceCellReaction(scalar t0, scalar dt) override;
+
+    //- With ionic cells the activation is solved once
+    virtual bool solvesActivationOnce() const override
+    {
+        return ionicModelPtr_.valid();
+    }
+
+    virtual bool readRestartState() override;
+
+    virtual void writeRestartState() const override;
 
     virtual const fvMesh& mesh() const override
     {
@@ -140,7 +190,7 @@ public:
         return mesh().time();
     }
 
-    //- Fatal: the eikonal myocardium has no membrane potential
+    //- Fatal: the eikonal myocardium has no membrane potential field
     virtual const volScalarField& Vm() const override;
 
     virtual const volScalarField& activationTime() const override
@@ -214,8 +264,8 @@ public:
 
     virtual bool shouldPostProcess() const override;
 
-    virtual void exportStates() override
-    {}
+    //- Ionic output variables of the ionic cells
+    virtual void exportStates() override;
 
     virtual void postProcess() override;
 

@@ -174,7 +174,12 @@ electrophysiology system.
 
 - `bindCellReaction(tension, options, stretch, Ta)` mounts the shared
   reaction on the myocardium: from then on its reaction step advances the
-  ionic and the tension model together.
+  ionic and the tension model together. An eikonal myocardium with ionic
+  cells mounts them excited at the activation time; it solves its
+  activation once, and `advanceCellReaction()` advances its cells alone on
+  the later steps (`solvesActivationOnce()`).
+- `prePace` finds the pre-pacing on the myocardium mesh; it seeds the
+  myocardium `Vm` only where the domain has one.
 
 ---
 
@@ -191,15 +196,26 @@ them.
   provides it and one that consumes it. It reads the
   integration plan from the models' `ODESolver` blocks and builds
   `cellIntegrationGroup`s of `batchSize` cells plus one for the remainder.
-- `mountReaction(ionic, tension, dict, blocks)` mounts one block per
-  population of the ionic model; a composite contributes one block per
-  member with its point map.
+- `mountReaction(ionic, tension, dict, blocks, activated)` mounts one
+  block per population of the ionic model; a composite contributes one
+  block per member with its point map. With `activated` the caller
+  prescribes `activationTime`; every member must integrate its own voltage
+  and its block keeps the duration of its activation pulse
+  (`ionicModel::activationPulseDuration`).
 - `advanceReaction(blocks, ionic, tension, start, dt, Vm, Iion, stretch, Ta)`
   takes domain time in seconds and voltage in volts. Per cell it sets the
   prescribed voltage and its SBDF2 rate, the stretch and the stretch rate,
   advances the pair over the step, then evaluates the accepted state for
   `Iion` and the unscaled tension, and lets the tension model store the
   accepted stretch.
+- `advanceActivatedReaction(blocks, tension, start, dt, activation,
+  stretch, Ta, refresh)` advances blocks mounted with `activated`, without
+  a tissue equation. Per cell it sets the activation time, the stretch and
+  the stretch rate; a cell whose pulse starts or ends inside the step is
+  advanced alone over the parts between those instants, `stimulated` on
+  inside the pulse, while the others advance together. It publishes the
+  unscaled tension, no current; with `refresh` (write times) it also
+  recomputes the ionic model's output variables.
 - `checkRestart(ionicLoaded, tensionLoaded)` rejects a restart that holds
   only one of the two model states.
 

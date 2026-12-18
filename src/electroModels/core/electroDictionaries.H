@@ -190,7 +190,7 @@ public:
         //- True for electroModel electrophysiology
         bool tissue() const;
 
-        //- True unless myocardiumModel is eikonal
+        //- True unless myocardiumModel is eikonal without ionicCells
         bool integratesCellModel() const;
 
         //- none for singleCell
@@ -208,13 +208,15 @@ public:
         //- myocardiumProperties; fatal for singleCell
         const dictionary& myocardium() const;
 
-        //- ionicProperties, or nullptr for myocardiumModel eikonal
+        //- ionicProperties, or nullptr for myocardiumModel eikonal without
+        //  ionicCells
         const dictionary* ionicPtr() const
         {
             return ionicPtr_.get();
         }
 
-        //- ionicProperties; fatal for myocardiumModel eikonal
+        //- ionicProperties; fatal for myocardiumModel eikonal without
+        //  ionicCells
         const dictionary& ionic() const;
 
         //- conductionSystemProperties, or nullptr with conductionSystem no
@@ -265,7 +267,7 @@ public:
         //- The dictionary the cell model of the myocardium, its verifier and
         //  pre-pacing are built from: ionicProperties with the entries of
         //  myocardiumProperties, or of electroProperties for singleCell;
-        //  fatal for myocardiumModel eikonal
+        //  fatal for myocardiumModel eikonal without ionicCells
         const dictionary& cellModel() const;
 
         //- Write each file read as <file>.withDefaultValues

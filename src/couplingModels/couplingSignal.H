@@ -36,17 +36,20 @@ enum class CouplingSignal
                             //  positive when binding (1/ms)
     ACTIVE_TENSION,         //- Active tension (kPa)
     STRETCH,                //- Fibre stretch (-)
-    STRETCH_RATE            //- Rate of fibre stretch (1/ms)
+    STRETCH_RATE,           //- Rate of fibre stretch (1/ms)
+    ACTIVATION_TIME         //- Activation time of the cell (ms), negative
+                            //  when the cell is never activated
 };
 
 //- Number of coupling signals
-constexpr int nCouplingSignals = int(CouplingSignal::STRETCH_RATE) + 1;
+constexpr int nCouplingSignals = int(CouplingSignal::ACTIVATION_TIME) + 1;
 
 inline const char* couplingSignalName(const CouplingSignal s)
 {
     static const char* const names[] =
     {
-        "Vm", "Cai", "troponinBindingRate", "Ta", "stretch", "stretchRate"
+        "Vm", "Cai", "troponinBindingRate", "Ta", "stretch", "stretchRate",
+        "activationTime"
     };
     static_assert
     (

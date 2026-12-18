@@ -43,6 +43,8 @@ struct reactionBlock
     ionicModel& member;
     const labelList* points;
     PtrList<cellIntegrationGroup> groups;
+    //- Pulse fired at the activation time (ms); zero unless activated
+    scalar pulse = 0;
 
     reactionBlock(ionicModel& model, const labelList* map)
     :
@@ -58,10 +60,13 @@ using reactionBlocks = PtrList<reactionBlock>;
 // troponinFeedback selects the troponin binding rate.
 couplingSignalSet selectedExchanges(const activeTensionModel& tension);
 
+// Mount each ionic population with the tension model. With activated,
+// the caller prescribes the activation time instead of a voltage: every
+// member integrates its own voltage and fires its activation pulse.
 void mountReaction
 (
     ionicModel& ionic, activeTensionModel& tension, const dictionary& dict,
-    reactionBlocks& blocks
+    reactionBlocks& blocks, bool activated = false
 );
 
 // Domain time is in seconds and voltage in V. Advance the pair once,
@@ -72,6 +77,19 @@ void advanceReaction
     activeTensionModel& tension, scalar start, scalar dt,
     const scalarField& voltage, scalarField& current,
     const scalarField& stretch, scalarField& ta
+);
+
+// Advance blocks mounted activated, without a tissue equation. Domain time
+// and the activation time of each point are in seconds; a negative
+// activation time never excites. A point is stimulated from its activation
+// time for its block's pulse, and its interval is split at both pulse
+// edges. Publish unscaled tension from the accepted state; no current. With
+// refresh, recompute the ionic model's output variables at the end.
+void advanceActivatedReaction
+(
+    reactionBlocks& blocks, activeTensionModel& tension, scalar start,
+    scalar dt, const scalarField& activation, const scalarField& stretch,
+    scalarField& ta, bool refresh
 );
 
 // One model of a shared cell system. The optional point list maps the
