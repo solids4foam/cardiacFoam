@@ -94,6 +94,7 @@ namespace Foam
             BuenoOrovioSTATES_NAMES,
             BuenoOrovioALGEBRAIC_NAMES,
             u,
+            -1,
             1, 85.7, 84,
             [](const scalarField& state)
             {

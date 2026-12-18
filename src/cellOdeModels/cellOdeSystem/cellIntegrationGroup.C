@@ -35,6 +35,7 @@ cellIntegrationGroup::cellIntegrationGroup
     system_(models, layout),
     states_(accepted ? *accepted : owned_),
     scratch_(system_.size()),
+    steps_(layout.lanes*layout.groups, GREAT),
     equations_(system_)
 {
     if (layout.first < 0 || lanes() < 1 || groups() < 1)
@@ -55,7 +56,7 @@ cellIntegrationGroup::cellIntegrationGroup
         for (size_t b=0; b<models.size(); ++b)
         {
             const auto& v = layout.storage[b];
-            const label n = models[b]->cellSize(layout.links);
+            const label n = models[b]->cellSize(layout.exchanges);
             if
             (
                 (v.pointMap ? v.pointMap->size() : v.points) < layout.first+lanes()*groups()
@@ -142,12 +143,16 @@ void cellIntegrationGroup::scatter(label k, const UList<scalar>& y)
     }
 }
 
-void cellIntegrationGroup::restorePoint(label k, const UList<scalar>& y)
+void cellIntegrationGroup::restorePoint
+(
+    label k, const UList<scalar>& y, scalar step
+)
 {
     if (k < 0 || k >= groups()*lanes() || y.size() != nEqns())
         FatalErrorInFunction << "Invalid restart state" << exit(FatalError);
     if (layout_.storage.empty()) states_[k] = y;
     else scatter(k, y);
+    steps_[k] = step;
 }
 
 void cellIntegrationGroup::selectGroup(label group)
@@ -161,7 +166,11 @@ void cellIntegrationGroup::selectGroup(label group)
 
 void cellIntegrationGroup::advancePoint(label lane, scalar from, scalar to)
 {
-    scalar step = to-from;
+    if (lane < 0 || lane >= lanes())
+        FatalErrorInFunction << "Lane " << lane << " is outside 0.."
+            << lanes()-1 << exit(FatalError);
+    scalar& step = steps_[index(lane)];
+    step = min(step, to-from);
     advancePoint(lane, from, to, step);
 }
 
@@ -211,7 +220,7 @@ void cellIntegrationGroup::advanceBatch(label lane, label count, scalar from, sc
     cellBatch batch
     {
         first, count, inputs_.cdata()+lane, signals_.data(),
-        gates_.empty() ? nullptr : gates_.data(), layout_.links, from
+        gates_.empty() ? nullptr : gates_.data(), layout_.exchanges, from
     };
     fixed_.advanceFixed
     (
@@ -230,7 +239,7 @@ void cellIntegrationGroup::advanceBatch(label lane, label count, scalar from, sc
         if (v.changed) v.changed();
 }
 
-cellOdeCoupling cellIntegrationGroup::output(label lane, scalar t)
+cellSignals cellIntegrationGroup::output(label lane, scalar t)
 {
     if (layout_.sample) layout_.sample(firstPoint()+lane, inputs_[lane].prescribed);
     return system_.evaluate(point(lane), t, states(lane), scratch_, inputs_[lane], true);

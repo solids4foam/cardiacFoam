@@ -35,7 +35,7 @@ void configuredIonicModel::standaloneBlock::initialiseCell
 void configuredIonicModel::standaloneBlock::cellRates
 (
     label i, scalar t, const scalar* y, scalar* rates,
-    const cellOdeInputs&, cellOdeCoupling&, unsigned, cellGate*
+    const cellOdeInputs&, cellSignals&, unsigned, cellGate*
 ) const
 {
     model_.nativeRates(i, t, y, rates);

@@ -23,25 +23,37 @@ License
 #include "scalarField.H"
 #include "PtrList.H"
 #include "labelList.H"
+#include "couplingSignal.H"
 #include <functional>
+#include <string>
 
 namespace Foam
 {
 
-// Values live for one trial evaluation. Time is in ms. A positive binding
-// rate increases fractional occupancy. The receiving pool owns its capacity.
-struct cellOdeCoupling
+// Signal values of one trial evaluation, in the units of CouplingSignal.
+// Time is in ms.
+struct cellSignals
 {
-    enum signal : unsigned
-    {
-        voltage = 1, calcium = 2, occupancyRate = 4, tension = 8
-    };
+    scalar value[nCouplingSignals] = {};
 
-    scalar Vm = 0;           // mV
-    scalar Cai = 0;          // mM
-    scalar binding = 0;      // 1/ms
-    scalar Ta = 0;           // kPa
+    scalar& operator[](const CouplingSignal s) { return value[int(s)]; }
+    scalar operator[](const CouplingSignal s) const { return value[int(s)]; }
 };
+
+//- Names of the signals in a set, for messages
+inline std::string couplingSignalNames(const couplingSignalSet set)
+{
+    std::string names;
+    for (int i=0; i<nCouplingSignals; ++i)
+    {
+        if (set & (1u << i))
+        {
+            if (!names.empty()) names += ", ";
+            names += couplingSignalName(CouplingSignal(i));
+        }
+    }
+    return names;
+}
 
 // Optional gate coefficients for a single fixed-step trial.
 struct cellGate
@@ -50,16 +62,18 @@ struct cellGate
     scalar tau = 0;
 };
 
-// Prescribed inputs are constant over a smooth integration interval.
+// Inputs of one cell, constant over a smooth integration interval. The
+// caller prescribes the signals that no component provides.
 struct cellOdeInputs
 {
-    scalar stretch = 1;
-    scalar stretchRate = 0;  // 1/ms
     bool stimulated = false;
     bool useProtocol = false;  // evaluate the native pulse train at trial time
     bool prescribedVoltage = false;
     scalar voltageRate = 0;    // mV/ms
-    cellOdeCoupling prescribed;
+    cellSignals prescribed;
+
+    //- Unit fibre stretch at rest
+    cellOdeInputs() { prescribed[CouplingSignal::STRETCH] = 1; }
 };
 
 // Non-owning view of native point rows or state-major arrays. Only the
@@ -97,9 +111,9 @@ struct cellBatch
 {
     label first, count;
     const cellOdeInputs* inputs;
-    cellOdeCoupling* signals;
+    cellSignals* signals;
     cellGate* gates;   // state-major, local to the range
-    unsigned links;
+    unsigned exchanges;
     scalar time;
     const labelList* pointMap = nullptr;
     label point(label lane) const
@@ -115,24 +129,27 @@ class cellOdeModel
 public:
     virtual ~cellOdeModel() = default;
 
-    virtual label cellSize(unsigned links) const = 0;
+    virtual label cellSize(unsigned exchanges) const = 0;
     virtual void publishBatch(const cellBatch&) const {}
     virtual void batchRates(const cellBatch&) const
     {
         FatalErrorInFunction << "Missing native batch evaluator" << exit(FatalError);
     }
     virtual bool hasGates() const { return false; }
-    virtual unsigned stateSignals() const { return 0; }
-    virtual unsigned rateSignals() const { return 0; }
-    virtual unsigned requiredSignals(unsigned links) const = 0;
+    //- Signals read from the state, known before any rate
+    virtual couplingSignalSet stateSignals() const { return 0; }
+    //- Signals computed with the rates
+    virtual couplingSignalSet rateSignals() const { return 0; }
+    //- Signals another component or the caller must supply
+    virtual couplingSignalSet requiredSignals(unsigned exchanges) const = 0;
 
-    virtual void initialiseCell(label point, scalar* y, unsigned links) const = 0;
-    virtual void publishCell(const scalar*, cellOdeCoupling&) const {}
+    virtual void initialiseCell(label point, scalar* y, unsigned exchanges) const = 0;
+    virtual void publishCell(const scalar*, cellSignals&) const {}
 
     virtual void cellRates
     (
         label point, scalar t, const scalar* y, scalar* rates,
-        const cellOdeInputs&, cellOdeCoupling&, unsigned links, cellGate* gates
+        const cellOdeInputs&, cellSignals&, unsigned exchanges, cellGate* gates
     ) const = 0;
 };
 

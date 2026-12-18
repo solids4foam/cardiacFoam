@@ -9,8 +9,11 @@ The brain of the electrophysiology: it builds the system of domains a case needs
 - `electrophysicsSystem`: holds the domains and couplers; `electrophysicsSystemBuilder` creates them.
 - `staggeredElectrophysicsAdvanceScheme`: the advance scheme. It advances each domain in turn, with the couplers in between.
 - The interfaces the domains implement: `electroDomainInterface`, `electroStateProvider`, `electroStateDomain`, `electroVolumeFieldDomain`.
-- `cellModelAssembly`: integrates an ionic and an active-tension model as
-  one cell system ([cellOdeModels](../../cellOdeModels/README.md)). The
+- `cellModelAssembly`: `mount` builds one cell system from a list of
+  models, each seen through `cellComponent`
+  ([cellOdeModels](../../cellOdeModels/README.md)); `mountReaction` and
+  `advanceReaction` drive an ionic and an active-tension model with the
+  domain's voltage and fibre stretch. The
   myocardium's reaction step, the single-cell solver, tissue pre-pacing
   and the eikonal local cells use it. A composite ionic model mounts one
   system per member, against the members' points of the mesh-order

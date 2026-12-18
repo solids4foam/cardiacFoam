@@ -20,7 +20,33 @@ ODESolver
 }
 ```
 
-The active tension reads `Vm` or `Cai` from the electrophysiology's ionic model. With `activeTensionSignal templates;` it reads them instead from single-cell templates, one per `ionicHeterogeneity` region (that of `ionicProperties`, or of `myocardiumProperties` for an eikonal heart), evaluated at `t - activationTime` in each cell. This drives the mechanics from an eikonal activation: the activation is solved once in the first step and the controlDict `deltaT` drives the run. `activeTensionTemplates` takes the same entries as `eikonalECG`'s `personalizedTemplates` ([eikonalECG README](../electroModels/ecgModels/eikonalECG/README.md)):
+## Where the tension model gets its signal
+
+The solid receives one field from the cell models, the active tension
+`Ta`, and returns the fibre stretch of the previous step. That is the same
+on every path. `activeTensionSignal` selects only where the tension model
+reads `Vm` or `Cai`:
+
+| `activeTensionSignal` | `Vm` and `Cai` come from | Ionic ODE in the tissue | Feedback to calcium |
+|---|---|---|---|
+| `electro` (default) | the ionic model of monodomain or bidomain, in the same cell system as the tension model | yes | with `troponinFeedback yes;` |
+| `localCells` | one ionic cell per mesh cell, started by the eikonal activation, in the same cell system | yes | with `troponinFeedback yes;` |
+| `templates` | a trace computed once per region, read at `t - activationTime` | no | no |
+
+`templates` is the cheap path. At set-up one single cell per
+`ionicHeterogeneity` region (that of `ionicProperties`, or of
+`myocardiumProperties` for an eikonal heart) is paced and its `Vm` and
+`Cai` over one beat are stored. During the run no ionic model is
+integrated: each cell reads its region's trace at `t - activationTime`,
+the tension model integrates its own states with that calcium and the
+fibre stretch, and `Ta` goes to the solid. With an eikonal heart the
+activation is solved once in the first step and the controlDict `deltaT`
+drives the run. The trace is fixed before the mechanics starts, so
+stretch changes the tension but not the calcium.
+
+`activeTensionTemplates` takes the same entries as `eikonalECG`'s
+`personalizedTemplates`
+([eikonalECG README](../electroModels/ecgModels/eikonalECG/README.md)):
 
 ```cpp
 // constant/electroMechanicalProperties
@@ -28,7 +54,7 @@ electroMechanicalModel  sequentialElectroMechanical;
 
 electroRegion        electro;
 solidRegion          solid;
-activeTensionSignal  templates;   // electro (default) | templates
+activeTensionSignal  templates;   // electro (default) | localCells | templates
 activeTensionTemplates
 {
     ionicModelConfig { ionicModel TNNP; tissue epicardialCells; ODESolver { solver RKF45; } singleCellStimulus { ... } }
@@ -71,7 +97,7 @@ to its own cells. All members must support the selected drive, feedback and
 execution mode. A single tension model retains its mesh-order state and
 restart files. Composite pre-pacing remains unavailable.
 
-Set `troponinFeedback yes;` in `constant/electroMechanicalProperties`
+Set `troponinFeedback yes;` in `constant/activeTensionProperties`
 for same-stage binding feedback from `LandNiedererTWorld` to `TWorld`.
 The default is off. TNNP drives tension one way, even with the same
 integration stages.
@@ -114,9 +140,11 @@ activeTensionSignal localCells;
 localCells
 {
     batchSize 1;
-    troponinFeedback yes;
 }
 ```
+
+`troponinFeedback yes;` goes in `constant/activeTensionProperties`, as for
+every other signal path.
 
 In `constant/electro/ionicProperties`, configure the local ionic model and pulse.
 
@@ -148,7 +176,7 @@ backward difference capped at ±20 per second. It publishes `localCai`
 in mM and passes tension in kPa through the existing `TaScale` conversion.
 
 The T-World block keeps 87 ionic states. With feedback enabled, the six
-external Land states supply the occupancy rate in the native low-affinity
+external Land states supply the troponin binding rate in the native low-affinity
 buffer term. With feedback disabled, an additional native occupancy at
 unit stretch supplies that rate. Set the Land initial states explicitly
 when comparing matched beats. The [slab generator](../../tutorials/electromechanicsProtocols/springSupportedSlab/setup/local_cells.py)
@@ -166,7 +194,7 @@ remain available.
 
 The eikonal driver mounts both models. With `troponinFeedback no;` (the
 default), Land receives calcium at every trial stage. With
-`troponinFeedback yes;`, Land also supplies the occupancy rate at that
+`troponinFeedback yes;`, Land also supplies the troponin binding rate at that
 same stage. Each block uses its own tolerances with one shared adaptive
 method and acceptance decision per cell.
 

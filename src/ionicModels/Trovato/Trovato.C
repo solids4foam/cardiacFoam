@@ -49,7 +49,8 @@ namespace Foam
             TrovatoCONSTANTS_NAMES,
             TrovatoSTATES_NAMES,
             TrovatoALGEBRAIC_NAMES,
-            membrane_v
+            membrane_v,
+            Cai
         };
         return info;
     }

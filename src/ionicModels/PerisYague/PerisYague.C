@@ -49,7 +49,8 @@ namespace Foam
             PerisYagueCONSTANTS_NAMES,
             PerisYagueSTATES_NAMES,
             PerisYagueALGEBRAIC_NAMES,
-            membrane_V
+            membrane_V,
+            calcium_Cai
         };
         return info;
     }

@@ -50,7 +50,7 @@ void configuredBatchedIonicModel::trialRates
 
 scalar configuredBatchedIonicModel::reactionCurrent
 (
-    label i, scalar t, const cellOdeCoupling&, unsigned
+    label i, scalar t, const cellSignals&, unsigned
 )
 {
     const scalar nativeTime = t/metadata_.timeDivisor;

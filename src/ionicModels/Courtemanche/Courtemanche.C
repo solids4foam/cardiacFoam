@@ -49,7 +49,8 @@ namespace Foam
             CourtemancheCONSTANTS_NAMES,
             CourtemancheSTATES_NAMES,
             CourtemancheALGEBRAIC_NAMES,
-            membrane_V
+            membrane_V,
+            calcium_Cai
         };
         return info;
     }

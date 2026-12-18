@@ -131,7 +131,7 @@ public:
 
     void acceptReaction
     (
-        label, scalar, const cellOdeInputs&, const cellOdeCoupling&
+        label, scalar, const cellOdeInputs&, const cellSignals&
     ) override;
     cellStateView cellStorage(unsigned) override
     {
@@ -143,20 +143,26 @@ public:
     }
     const cellOdeModel* cellOde() const override { return this; }
     label cellSize(unsigned) const override { return NUM_STATES; }
-    unsigned requiredSignals(unsigned) const override { return cellOdeCoupling::voltage; }
-    unsigned stateSignals() const override { return cellOdeCoupling::tension; }
+    couplingSignalSet requiredSignals(unsigned) const override
+    {
+        return couplingSignalBit(CouplingSignal::VM);
+    }
+    couplingSignalSet stateSignals() const override
+    {
+        return couplingSignalBit(CouplingSignal::ACTIVE_TENSION);
+    }
     void initialiseCell(label i, scalar* y, unsigned) const override
     {
         y[::Ta] = STATES_[i][::Ta];
     }
-    void publishCell(const scalar* y, cellOdeCoupling& stage) const override
+    void publishCell(const scalar* y, cellSignals& stage) const override
     {
-        stage.Ta = y[::Ta];
+        stage[CouplingSignal::ACTIVE_TENSION] = y[::Ta];
     }
     void cellRates
     (
         label, scalar, const scalar*, scalar*, const cellOdeInputs&,
-        cellOdeCoupling&, unsigned, cellGate*
+        cellSignals&, unsigned, cellGate*
     ) const override;
 
     NashPanfilov(const dictionary& dict, const label num);

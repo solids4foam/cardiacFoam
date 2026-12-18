@@ -30,9 +30,9 @@ namespace Foam
 struct cellOdeLayout
 {
     std::vector<cellStateView> storage;
-    unsigned links = 0;       // selected optional exchanges
+    unsigned exchanges = 0;       // selected optional exchanges
     unsigned prescribed = 0;  // external signal providers
-    std::function<void(label, cellOdeCoupling&)> sample;
+    std::function<void(label, cellSignals&)> sample;
     label first = 0;
     label lanes = 1;
     label groups = 1;
@@ -51,7 +51,7 @@ class cellOdeSystem
         label point(label i) const { return pointMap ? (*pointMap)[i] : i; }
     };
     std::vector<block> blocks_, order_, observations_;
-    const unsigned links_;
+    const unsigned exchanges_;
     label width_ = 0;
 
 public:
@@ -65,7 +65,7 @@ public:
     void evaluateBatch(cellBatch batch) const;
     void initialise(label point, scalarField& y) const;
 
-    cellOdeCoupling evaluate
+    cellSignals evaluate
     (
         label point, scalar t, const scalarField& y, scalarField& rates,
         const cellOdeInputs& input, bool observeOnly = false, cellGate* gates = nullptr

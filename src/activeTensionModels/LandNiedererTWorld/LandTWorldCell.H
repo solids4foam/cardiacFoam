@@ -31,23 +31,29 @@ class LandTWorldCell : public cellOdeModel
     virtual scalarField& tensionConstants() const = 0;
 
 protected:
-    static scalar limitedStretchRate(const cellOdeInputs& input)
+    static scalar limitedStretchRate(const cellSignals& stage)
     {
-        return clamp(input.stretchRate, -0.02, 0.02);
+        return clamp(stage[CouplingSignal::STRETCH_RATE], -0.02, 0.02);
     }
 
 public:
     label cellSize(unsigned) const override;
     unsigned rateSignals() const override
     {
-        return cellOdeCoupling::occupancyRate | cellOdeCoupling::tension;
+        return couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE)
+             | couplingSignalBit(CouplingSignal::ACTIVE_TENSION);
     }
-    unsigned requiredSignals(unsigned) const override { return cellOdeCoupling::calcium; }
+    couplingSignalSet requiredSignals(unsigned) const override
+    {
+        return couplingSignalBit(CouplingSignal::CAI)
+             | couplingSignalBit(CouplingSignal::STRETCH)
+             | couplingSignalBit(CouplingSignal::STRETCH_RATE);
+    }
     void initialiseCell(label, scalar*, unsigned) const override;
     void cellRates
     (
         label, scalar, const scalar*, scalar*,
-        const cellOdeInputs&, cellOdeCoupling&, unsigned, cellGate*
+        const cellOdeInputs&, cellSignals&, unsigned, cellGate*
     ) const override;
 };
 

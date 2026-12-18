@@ -34,7 +34,7 @@ Authors
 
 #include <functional>
 #include "runTimeSelectionTables.H"
-#include "cellOdeModel.H"
+#include "cellComponent.H"
 #include "ODESystem.H"
 #include "cellIntegrator.H"
 #include "word.H"
@@ -76,7 +76,8 @@ public:
 class ionicModel
 :
     public ODESystem,
-    public ElectromechanicalSignalProvider
+    public ElectromechanicalSignalProvider,
+    public cellComponent
 {
     // Private Data
         //- ODE solver
@@ -156,14 +157,17 @@ class ionicModel
         {
             NotImplemented;
         }
-        virtual scalar reactionCurrent(label, scalar, const cellOdeCoupling&, unsigned)
+        virtual scalar reactionCurrent(label, scalar, const cellSignals&, unsigned)
         {
             NotImplemented;
             return 0;
         }
-        virtual cellStateView cellStorage(unsigned) { return {}; }
-        virtual const cellOdeModel* cellOde() const { return nullptr; }
-        virtual bool isBatched() const { return false; }
+        //- State of intracellular calcium (mM) as the model declares it,
+        //  or -1 for a model without calcium
+        virtual label calciumStateIndex() const { return -1; }
+
+        const dictionary& cellSettings() const override { return dict_; }
+        word cellName() const override { return type(); }
         bool supportsCellExecution(bool batch) const override
         {
             return batch == isBatched();

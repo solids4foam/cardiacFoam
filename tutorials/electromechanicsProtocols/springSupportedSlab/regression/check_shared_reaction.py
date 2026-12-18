@@ -56,7 +56,9 @@ def run(root, kind, backend, feedback, *, long=False, substeps=10, pace_amplitud
 
     config = "constant/electroProperties" if single else "constant/electroMechanicalProperties"
     with (case / config).open("a") as out:
-        out.write(f"\ntroponinFeedback {'yes' if feedback else 'no'};\nbatchSize 7;\n")
+        out.write("\nbatchSize 7;\n")
+    with (case / "constant/activeTensionProperties").open("a") as out:
+        out.write(f"\ntroponinFeedback {'yes' if feedback else 'no'};\n")
     ionic = case / ("constant/ionicProperties" if single else "constant/electro/ionicProperties")
     fixed = backend in ("euler", "rushLarsen")
     ode = (f"solver {backend}; substeps {substeps};" if fixed

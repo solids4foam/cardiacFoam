@@ -100,7 +100,7 @@ public:
     scalar previousStretch(label i) const override { return prevLambda_[i]; }
     void acceptReaction
     (
-        label, scalar, const cellOdeInputs&, const cellOdeCoupling&
+        label, scalar, const cellOdeInputs&, const cellSignals&
     ) override;
     const cellOdeModel* cellOde() const override { return this; }
 

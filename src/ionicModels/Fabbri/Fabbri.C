@@ -49,7 +49,8 @@ namespace Foam
             FabbriCONSTANTS_NAMES,
             FabbriSTATES_NAMES,
             FabbriALGEBRAIC_NAMES,
-            membrane_V
+            membrane_V,
+            Ca_i
         };
         return info;
     }

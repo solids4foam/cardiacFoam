@@ -50,17 +50,25 @@ class batchedActiveTensionModel
     public:
         explicit reactionBlock(const batchedActiveTensionModel& m) : model_(m) {}
         label cellSize(unsigned) const override { return model_.nStates_; }
-        unsigned requiredSignals(unsigned) const override
+        couplingSignalSet requiredSignals(unsigned) const override
         {
-            return model_.driveSignal() == CouplingSignal::CAI
-                 ? cellOdeCoupling::calcium : cellOdeCoupling::voltage;
+            couplingSignalSet set = couplingSignalBit(model_.driveSignal());
+            if (model_.requirements().needsLambda)
+            {
+                set |= couplingSignalBit(CouplingSignal::STRETCH)
+                     | couplingSignalBit(CouplingSignal::STRETCH_RATE);
+            }
+            return set;
         }
-        unsigned rateSignals() const override { return cellOdeCoupling::tension; }
+        couplingSignalSet rateSignals() const override
+        {
+            return couplingSignalBit(CouplingSignal::ACTIVE_TENSION);
+        }
         void initialiseCell(label, scalar*, unsigned) const override;
         void cellRates
         (
             label, scalar, const scalar*, scalar*, const cellOdeInputs&,
-            cellOdeCoupling&, unsigned, cellGate*
+            cellSignals&, unsigned, cellGate*
         ) const override;
         void batchRates(const cellBatch&) const override;
     };
@@ -70,7 +78,7 @@ protected:
 
     virtual void evaluateReaction
     (
-        label, scalar, const cellOdeInputs&, const cellOdeCoupling&,
+        label, scalar, const cellOdeInputs&, const cellSignals&,
         const scalarUList&, scalarUList&, scalarUList&
     ) const;
 
@@ -232,7 +240,7 @@ public:
     const cellOdeModel* cellOde() const override { return &reaction_; }
     void acceptReaction
     (
-        label, scalar, const cellOdeInputs&, const cellOdeCoupling&
+        label, scalar, const cellOdeInputs&, const cellSignals&
     ) override;
     cellStateView cellStorage(unsigned) override
     {

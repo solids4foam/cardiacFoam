@@ -42,6 +42,9 @@ struct ionicModelFamilyInfo
     const char* const* stateNames;
     const char* const* algebraicNames;
     label voltageStateI;
+    //- State of intracellular calcium (mM) under the model's own name,
+    //  or -1 for a model without calcium
+    label calciumStateI = -1;
     // Native time is ms/timeDivisor. Voltage is (mV + offsetMv)/spanMv.
     scalar timeDivisor = 1;
     scalar spanMv = 1;

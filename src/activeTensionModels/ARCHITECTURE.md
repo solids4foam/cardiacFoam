@@ -57,7 +57,7 @@ the tension model together with an ionic model:
 | `NashPanfilov` | voltage | tension, as a state |
 | `NashPanfilovBatched` | voltage | tension |
 | `LandNiederer`, `LandNiedererBatched` | calcium | tension |
-| `LandNiedererTWorld`, `LandNiedererTWorldBatched` | calcium | tension, troponin occupancy rate |
+| `LandNiedererTWorld`, `LandNiedererTWorldBatched` | calcium | tension, troponin binding rate |
 | `ManufacturedElectromechanics` | — | — |
 
 Batched models share the block of `batchedActiveTensionModel`, which

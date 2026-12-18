@@ -49,7 +49,8 @@ namespace Foam
             GrandiCONSTANTS_NAMES,
             GrandiSTATES_NAMES,
             GrandiALGEBRAIC_NAMES,
-            membrane_V
+            membrane_V,
+            Ca_i
         };
         return info;
     }

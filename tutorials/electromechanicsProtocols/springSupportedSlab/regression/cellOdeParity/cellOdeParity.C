@@ -30,6 +30,38 @@ using namespace Foam;
 
 namespace
 {
+// The checks prescribe the fibre stretch and its rate in every assembly.
+const couplingSignalSet stretchSignals =
+    couplingSignalBit(CouplingSignal::STRETCH)
+  | couplingSignalBit(CouplingSignal::STRETCH_RATE);
+
+cellOdeLayout stretched()
+{
+    cellOdeLayout layout;
+    layout.prescribed = stretchSignals;
+    return layout;
+}
+
+void mountCells
+(
+    ionicModel* ionic, activeTensionModel* tension, label count,
+    const dictionary& dict, PtrList<cellIntegrationGroup>& groups,
+    const ElectromechanicalSignalProvider* provider = nullptr
+)
+{
+    std::vector<cellModelAssembly::mountedModel> members;
+    if (ionic) members.push_back({ionic, nullptr});
+    if (tension) members.push_back({tension, nullptr});
+    cellModelAssembly::mount
+    (
+        members, count, dict, groups, stretchSignals,
+        dict.lookupOrDefault<Switch>("troponinFeedback", false)
+      ? couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE)
+      : couplingSignalSet(0),
+        provider
+    );
+}
+
 void check(scalar a, scalar b, scalar tol, const char* what)
 {
     if (!std::isfinite(a) || !std::isfinite(b) || mag(a-b) > tol*(1+mag(b)))
@@ -276,13 +308,13 @@ void regionalInitialStates(bool batch)
 struct cyclicModel : cellOdeModel
 {
     label cellSize(unsigned) const override { return 1; }
-    unsigned rateSignals() const override { return cellOdeCoupling::tension; }
+    unsigned rateSignals() const override { return couplingSignalBit(CouplingSignal::ACTIVE_TENSION); }
     unsigned requiredSignals(unsigned) const override { return rateSignals(); }
     void initialiseCell(label, scalar*, unsigned) const override {}
     void cellRates
     (
         label, scalar, const scalar*, scalar*, const cellOdeInputs&,
-        cellOdeCoupling&, unsigned, cellGate*
+        cellSignals&, unsigned, cellGate*
     ) const override {}
 };
 
@@ -312,9 +344,9 @@ void invalidAssemblies()
             FatalErrorInFunction << "Expected " << text << exit(FatalError);
         }
     };
-    reject({tm}, "Missing cell signals");
-    reject({im, im}, "Duplicate cell signal");
-    reject({im, &cycle}, "Cyclic cell rate dependencies");
+    reject({tm}, "No cell model or caller provides");
+    reject({im, im}, "already provides");
+    reject({im, &cycle}, "in a cycle");
 }
 
 // Native fixed-step models retain separate substep counts. Compare each
@@ -379,23 +411,23 @@ void selectedModels(bool batched)
         const bool feedback = selection == 4;
         if (feedback) d.set("troponinFeedback", Switch(true));
         PtrList<cellIntegrationGroup> groups;
-        cellModelAssembly::mount
+        mountCells
         (
             withIon ? &ion() : nullptr, withLand ? &land() : nullptr, 4, d, groups,
             withIon ? nullptr : &ca
         );
         check(groups.size(), 2, 0, "full batch and tail");
-        cellOdeLayout layout;
-        if (!withIon) layout.prescribed = cellOdeCoupling::calcium;
-        if (feedback) layout.links = cellOdeCoupling::occupancyRate;
+        cellOdeLayout layout = stretched();
+        if (!withIon) layout.prescribed |= couplingSignalBit(CouplingSignal::CAI);
+        if (feedback) layout.exchanges = couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE);
         std::vector<const cellOdeModel*> blocks;
         if (withIon) blocks.push_back(ion->cellOde());
         if (withLand) blocks.push_back(land->cellOde());
         cellIntegrationGroup reference(blocks, base.subDict("ODESolver"), layout);
         // Change just the tail through its native owner, then restore it
         // through the assembly. The neighbouring points must stay intact.
-        const auto storage = withIon ? ion->cellStorage(layout.links)
-                                     : land->cellStorage(layout.links);
+        const auto storage = withIon ? ion->cellStorage(layout.exchanges)
+                                     : land->cellStorage(layout.exchanges);
         const scalarField saved(groups[1].states());
         const label last = storage.size()-1;
         storage.value(3, last) += 0.125;
@@ -414,7 +446,7 @@ void selectedModels(bool batched)
             }
         }
         reference.inputs(0) = groups[0].inputs(0);
-        if (!withIon) reference.inputs(0).prescribed.Cai = 0.0007;
+        if (!withIon) reference.inputs(0).prescribed[CouplingSignal::CAI] = 0.0007;
         for (label k=0; k<16; ++k)
         {
             const scalar t = k/16.0;
@@ -454,7 +486,7 @@ void adaptiveSlices()
         void cellRates
         (
             label, scalar, const scalar* y, scalar* r, const cellOdeInputs&,
-            cellOdeCoupling&, unsigned, cellGate*
+            cellSignals&, unsigned, cellGate*
         ) const override { r[0] = coefficient*y[0]; }
     } constant, growing;
     growing.coefficient = 1;
@@ -469,7 +501,7 @@ void adaptiveSlices()
         (
             models, {&loose, strict ? &tight : &loose}, 0, false
         );
-        cellIntegrationGroup g(models, solver, cellOdeLayout(), nullptr, plan);
+        cellIntegrationGroup g(models, solver, stretched(), nullptr, plan);
         scalar step = 1;
         g.advancePoint(0, 0, 1, step);
         check(g.states()[0], 1, 0, "constant block");
@@ -504,7 +536,7 @@ void providerChecks()
         try
         {
             PtrList<cellIntegrationGroup> invalid;
-            cellModelAssembly::mount(i, t, 1, coupling, invalid, external);
+            mountCells(i, t, 1, coupling, invalid, external);
         }
         catch (const Foam::error& e)
         {
@@ -530,7 +562,7 @@ void providerChecks()
     }
     catch (const Foam::error& e)
     {
-        rejected = e.message().find("Cannot assemble shared reaction") != string::npos;
+        rejected = e.message().find("cannot be mounted in a shared cell system") != string::npos;
     }
     FatalIOError.throwExceptions(throwing);
     if (!rejected)
@@ -540,28 +572,28 @@ void providerChecks()
     reject(nullptr, &land(), &vm, "Cai");
     reject(nullptr, &nash(), &ca, "Vm");
     PtrList<cellIntegrationGroup> cells;
-    cellModelAssembly::mount(nullptr, &nash(), 2, coupling, cells, &vm);
+    mountCells(nullptr, &nash(), 2, coupling, cells, &vm);
     auto& g = cells[0];
     g.advance(0, 0.1);
-    check(g.output(0, 0.1).Ta, 0, 0, "resting Vm");
+    check(g.output(0, 0.1)[CouplingSignal::ACTIVE_TENSION], 0, 0, "resting Vm");
     g.selectGroup(1);
     g.advance(0, 0.1);
-    const scalar peak = g.output(0, 0.1).Ta;
+    const scalar peak = g.output(0, 0.1)[CouplingSignal::ACTIVE_TENSION];
     check(peak, 47.9*(1-std::exp(-1.0/12.9)), 1e-8, "Vm provider and clock");
     vm.voltage = -80;
     scalarField rates(g.nEqns());
     g.derivatives(0.1, g.states(), rates);
     check(rates[0], -peak/12.9, 1e-10, "trial provider refresh");
     g.advance(0.1, 0.2);
-    check(g.output(0, 0.2).Ta, peak*std::exp(-0.1/12.9), 1e-8, "provider refresh");
+    check(g.output(0, 0.2)[CouplingSignal::ACTIVE_TENSION], peak*std::exp(-0.1/12.9), 1e-8, "provider refresh");
 
     coupling.set("troponinFeedback", Switch(true));
-    reject(nullptr, &land(), &ca, "both models");
-    reject(&ion(), &nash(), nullptr, "occupancyRate");
+    reject(nullptr, &land(), &ca, "troponinBindingRate");
+    reject(&ion(), &nash(), nullptr, "troponinBindingRate");
     dictionary tnnpSettings(d);
     tnnpSettings.set("ionicModel", word("TNNP"));
     auto tnnp = ionicModel::New(tnnpSettings, 1, 1e-6, true);
-    reject(&tnnp(), &land(), nullptr, "occupancyRate");
+    reject(&tnnp(), &land(), nullptr, "troponinBindingRate");
     coupling.set("troponinFeedback", Switch(false));
     dictionary other(d);
     other.subDict("ODESolver").set("solver", word("RKDP45"));
@@ -588,13 +620,13 @@ void fixedStages(const word& method, bool feedback)
     auto independent = ionicModel::New(di, 1, 1e-6, true);
     auto tension = activeTensionModel::New(dt, 1);
     PtrList<cellIntegrationGroup> groups, reference;
-    cellModelAssembly::mount(&ion(), &tension(), 1, coupling, groups);
+    mountCells(&ion(), &tension(), 1, coupling, groups);
     di.subDict("ODESolver").set("substeps", label(1));
     dictionary rt(dt);
     rt.subDict("ODESolver").set("substeps", label(1));
     auto single = ionicModel::New(di, 1, 1e-6, true);
     auto land = activeTensionModel::New(rt, 1);
-    cellModelAssembly::mount(&single(), &land(), 1, coupling, reference);
+    mountCells(&single(), &land(), 1, coupling, reference);
     auto& g = groups[0];
     auto& r = reference[0];
     scalarField vm(1, Zero), current(1, Zero);
@@ -629,13 +661,13 @@ void nativeRanges(const word& method, bool feedback)
     auto ion = ionicModel::New(di, 10, 1e-6, true);
     auto land = activeTensionModel::New(dt, 10);
     PtrList<cellIntegrationGroup> groups;
-    cellModelAssembly::mount(&ion(), &land(), 10, coupling, groups);
+    mountCells(&ion(), &land(), 10, coupling, groups);
     const std::vector<const cellOdeModel*> models{ion->cellOde(), land->cellOde()};
-    cellOdeLayout layout;
+    cellOdeLayout layout = stretched();
     layout.lanes = 10;
-    if (feedback) layout.links = cellOdeCoupling::occupancyRate;
+    if (feedback) layout.exchanges = couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE);
     cellIntegrationPlan plan;
-    const auto& solver = plan.configure(models, {&di, &dt}, layout.links, true);
+    const auto& solver = plan.configure(models, {&di, &dt}, layout.exchanges, true);
     cellIntegrationGroup reference(models, solver, layout, nullptr, plan);
     const scalar h = 1.0/128;
     for (label k=0; k<64; ++k)
@@ -650,8 +682,8 @@ void nativeRanges(const word& method, bool feedback)
                     const label i = cells.firstPoint()+j;
                     auto& input = cells.inputs(j);
                     input.stimulated = i%3 != 1 && k > i;
-                    input.stretch = 1-i*0.002;
-                    input.stretchRate = -i*0.0001;
+                    input.prescribed[CouplingSignal::STRETCH] = 1-i*0.002;
+                    input.prescribed[CouplingSignal::STRETCH_RATE] = -i*0.0001;
                     reference.inputs(i) = input;
                 }
                 cells.advance(k*h, (k+1)*h);
@@ -668,8 +700,8 @@ void nativeRanges(const word& method, bool feedback)
                 label offset = 0;
                 for (const auto* model : models)
                 {
-                    model->initialiseCell(i, native.data()+offset, layout.links);
-                    offset += model->cellSize(layout.links);
+                    model->initialiseCell(i, native.data()+offset, layout.exchanges);
+                    offset += model->cellSize(layout.exchanges);
                 }
                 forAll(y, n)
                 {
@@ -688,7 +720,7 @@ void reactionBoundary(bool batched, bool fixed, bool feedback)
     dictionary d = settings(batched, fixed), coupling;
     d.remove("singleCellStimulus");
     if (fixed) d.subDict("ODESolver").set("substeps", label(4));
-    coupling.set("troponinFeedback", Switch(feedback));
+    d.set("troponinFeedback", Switch(feedback));
     coupling.set("batchSize", label(2));
     const scalar dt = 1e-5;
     auto ion = ionicModel::New(d, 3, dt, false);
@@ -945,7 +977,7 @@ void compositeCoupling(bool batched, bool fixed, bool feedback)
         mech.set("activeTensionModel", word(batched ? "LandNiedererBatched" : "LandNiederer"));
     }
     options.set("batchSize", label(2));
-    options.set("troponinFeedback", Switch(feedback));
+    mech.set("troponinFeedback", Switch(feedback));
     UPtrList<const dictionary> members(3);
     members.set(0, &a);
     members.set(1, &b);
@@ -1156,11 +1188,11 @@ void standalone(bool batch)
     const auto& tm = *land->cellOde();
     const dictionary reference = settings(false);
     cellIntegrationGroup ep({&im}, reference.subDict("ODESolver"));
-    cellOdeLayout prescribed;
-    prescribed.prescribed = cellOdeCoupling::calcium;
+    cellOdeLayout prescribed = stretched();
+    prescribed.prescribed |= couplingSignalBit(CouplingSignal::CAI);
     cellIntegrationGroup at({&tm}, reference.subDict("ODESolver"), prescribed);
     ep.inputs(0).stimulated = true;
-    at.inputs(0).prescribed.Cai = ca.signal(0, CouplingSignal::CAI);
+    at.inputs(0).prescribed[CouplingSignal::CAI] = ca.signal(0, CouplingSignal::CAI);
     scalarField vm(1, Zero), current(1, Zero), lambda(1, 1), ta(1, Zero);
     scalarField expectedI(ep.states()), expectedT(at.states());
     if (batch)
@@ -1195,11 +1227,11 @@ void troponinSteadyState(bool batch)
     d.remove("initialStates");
     d.set("activeTensionModel", word(batch ? "LandNiedererBatched" : "LandNiederer"));
     auto land = activeTensionModel::New(d, 1);
-    cellOdeLayout layout;
-    layout.prescribed = cellOdeCoupling::calcium;
+    cellOdeLayout layout = stretched();
+    layout.prescribed |= couplingSignalBit(CouplingSignal::CAI);
     cellIntegrationGroup g({land->cellOde()}, d.subDict("ODESolver"), layout);
     const scalar cai = 0.0007;
-    g.inputs(0).prescribed.Cai = cai;
+    g.inputs(0).prescribed[CouplingSignal::CAI] = cai;
     g.advance(0, 200);
     const label j = land->stateVariableNames().find("TRPN");
     if (j < 0) FatalErrorInFunction << "No TRPN state" << exit(FatalError);
@@ -1217,14 +1249,14 @@ void balance(bool batch)
     auto land = activeTensionModel::New(d, 1);
     const auto* im = ion->cellOde();
     const auto* tm = land->cellOde();
-    cellOdeLayout layout;
-    layout.links = cellOdeCoupling::occupancyRate;
+    cellOdeLayout layout = stretched();
+    layout.exchanges = couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE);
     cellIntegrationGroup on({im, tm}, d.subDict("ODESolver"), layout),
-        off({im, tm}, d.subDict("ODESolver"));
+        off({im, tm}, d.subDict("ODESolver"), stretched());
     const wordList names = ion->stateVariableNames();
     const label ca = names.find("cai"), bound = names.find("buffers_TnClow");
     if (ca < 0 || bound < 0) FatalErrorInFunction << "Buffer layout" << exit(FatalError);
-    const label theta = im->cellSize(layout.links); // Land occupancy is first
+    const label theta = im->cellSize(layout.exchanges); // Land occupancy is first
     scalarField y(on.states()), z(off.states());
     scalarField a(on.nEqns()), b(off.nEqns()), again(on.nEqns());
     on.derivatives(0, y, a);
@@ -1234,7 +1266,7 @@ void balance(bool batch)
     y[ca] = z[ca] = 0.0007;
     for (scalar stretch : {0.92, 1.08})
     {
-        on.inputs(0).stretch = off.inputs(0).stretch = stretch;
+        on.inputs(0).prescribed[CouplingSignal::STRETCH] = off.inputs(0).prescribed[CouplingSignal::STRETCH] = stretch;
         on.derivatives(1, y, a);
         off.derivatives(1, z, b);
         check(a[theta], b[theta+1], 1e-13, "same-stage occupancy");
@@ -1245,7 +1277,7 @@ void balance(bool batch)
             FatalErrorInFunction << "Missing stretch response" << exit(FatalError);
         }
     }
-    on.inputs(0).stretch = 1;
+    on.inputs(0).prescribed[CouplingSignal::STRETCH] = 1;
     on.derivatives(0, on.states(), again);
     forAll(initial, i) check(again[i], initial[i], 0, "discarded trial");
 }
@@ -1259,13 +1291,13 @@ scalar coupled(bool feedback)
     auto lands = activeTensionModel::New(b, 3);
     const auto* im = ion->cellOde();
     const auto* tm = land->cellOde();
-    cellOdeLayout layout;
-    if (feedback) layout.links = cellOdeCoupling::occupancyRate;
+    cellOdeLayout layout = stretched();
+    if (feedback) layout.exchanges = couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE);
     cellIntegrationGroup reversed({tm, im}, s.subDict("ODESolver"), layout);
     cellIntegrationGroup resumed({im, tm}, s.subDict("ODESolver"), layout);
-    layout.storage = {ion->cellStorage(layout.links), land->cellStorage(layout.links)};
+    layout.storage = {ion->cellStorage(layout.exchanges), land->cellStorage(layout.exchanges)};
     cellIntegrationGroup one({im, tm}, s.subDict("ODESolver"), layout);
-    layout.storage = {ions->cellStorage(layout.links), lands->cellStorage(layout.links)};
+    layout.storage = {ions->cellStorage(layout.exchanges), lands->cellStorage(layout.exchanges)};
     layout.lanes = 3;
     cellIntegrationGroup many
     (
@@ -1273,20 +1305,26 @@ scalar coupled(bool feedback)
          lands->cellOde()}, b.subDict("ODESolver"), layout
     );
     check(one.nEqns(), feedback ? 93 : 94, 0, "combined state size");
-    const label n = im->cellSize(layout.links);
+    const label n = im->cellSize(layout.exchanges);
     scalar peak = 0;
     for (label k=0; k<2500; ++k)
     {
         const scalar t = 0.1*k;
         cellOdeInputs input;
         input.stimulated = k < 10;
-        input.stretch = 1 - 0.08*std::sin(t/80);
-        input.stretchRate = -0.001*std::cos(t/80);
+        input.prescribed[CouplingSignal::STRETCH] = 1 - 0.08*std::sin(t/80);
+        input.prescribed[CouplingSignal::STRETCH_RATE] = -0.001*std::cos(t/80);
         one.inputs(0) = reversed.inputs(0) = input;
         for (label j=0; j<3; ++j) many.inputs(j) = input;
         // Change only a neighbour. The first two lanes must stay identical.
         many.inputs(2).stimulated = k >= 210 && k < 220;
-        if (k == 1250) resumed.restorePoint(0, many.acceptedPoint(1));
+        if (k == 1250)
+        {
+            resumed.restorePoint
+            (
+                0, many.acceptedPoint(1), many.stepEstimate(1)
+            );
+        }
         if (k >= 1250)
         {
             resumed.inputs(0) = input;
@@ -1308,8 +1346,8 @@ scalar coupled(bool feedback)
             }
         }
         const auto out = one.output(0, t+0.1);
-        check(out.Ta, many.output(0, t+0.1).Ta, 1e-10, "tension");
-        peak = max(peak, out.Ta);
+        check(out[CouplingSignal::ACTIVE_TENSION], many.output(0, t+0.1)[CouplingSignal::ACTIVE_TENSION], 1e-10, "tension");
+        peak = max(peak, out[CouplingSignal::ACTIVE_TENSION]);
     }
     Info<< "Feedback " << feedback << " peak tension " << peak << " kPa" << nl;
     return peak;

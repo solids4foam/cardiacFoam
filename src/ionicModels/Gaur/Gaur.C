@@ -53,7 +53,8 @@ namespace Foam
             GaurCONSTANTS_NAMES,
             GaurSTATES_NAMES,
             GaurALGEBRAIC_NAMES,
-            cell_v
+            cell_v,
+            cai
         };
         return info;
     }

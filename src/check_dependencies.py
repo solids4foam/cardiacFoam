@@ -43,7 +43,7 @@ for lib_idx, lib in enumerate(hierarchy):
     if lib == 'activeTensionModels':
         illegal_libs.add('ionicModels')
     if lib == 'cellOdeModels':
-        illegal_libs.update(('genericWriter', 'couplingModels'))
+        illegal_libs.add('genericWriter')
 
     for root, _, files in os.walk(lib_path):
         if 'lnInclude' in root or 'Make' in root:

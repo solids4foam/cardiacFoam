@@ -63,6 +63,13 @@ scalar templateSignalProvider::signal
     const CouplingSignal s
 ) const
 {
+    if (!hasSignal(s))
+    {
+        FatalErrorInFunction
+            << "The templates hold no " << couplingSignalName(s)
+            << exit(FatalError);
+    }
+
     const scalar tau = activationTime_[i];
     const scalar localTime =
         tau < 0 ? -GREAT : activationTime_.time().value() - tau;

@@ -109,8 +109,8 @@ void Foam::TWorldBatched::publishBatch(const cellBatch& batch) const
 {
     for (label k=0; k<batch.count; ++k)
     {
-        batch.signals[k].Cai = state(batch.point(k), cai);
-        batch.signals[k].Vm = state(batch.point(k), v);
+        batch.signals[k][CouplingSignal::CAI] = state(batch.point(k), cai);
+        batch.signals[k][CouplingSignal::VM] = state(batch.point(k), v);
     }
 }
 
@@ -122,12 +122,12 @@ void Foam::TWorldBatched::batchRates(const cellBatch& batch) const
             << "TWorldBatched evaluates contiguous native ranges only"
             << exit(FatalError);
     }
-    const bool feedback = requiredSignals(batch.links);
+    const bool feedback = requiredSignals(batch.exchanges);
     if (feedback)
     {
         if (bindingRates_.size() < batch.count) bindingRates_.setSize(batch.count);
         for (label k=0; k<batch.count; ++k)
-            bindingRates_[k] = batch.signals[k].binding;
+            bindingRates_[k] = batch.signals[k][CouplingSignal::TROPONIN_BINDING_RATE];
     }
     const auto pulse = stimulusIO::toPOD(stimulusProtocol());
     // Each run shares a pulse status. The native kernel retains the
@@ -166,7 +166,7 @@ void Foam::TWorldBatched::batchRates(const cellBatch& batch) const
         {
             for (label s=0; s<NUM_TWORLD_BATCH_SUPPORT; ++s)
                 supportValues[s] = supportSoAData()[s*nCells()+batch.first+k];
-            for (label j=0; j<cellSize(batch.links); ++j)
+            for (label j=0; j<cellSize(batch.exchanges); ++j)
             {
                 auto& gate = batch.gates[j*batch.count+k];
                 if
@@ -790,7 +790,7 @@ void Foam::TWorldBatched::prepareReaction(label i, scalar volts, cellOdeInputs& 
 
 Foam::scalar Foam::TWorldBatched::reactionCurrent
 (
-    label i, scalar t, const cellOdeCoupling& stage, unsigned links
+    label i, scalar t, const cellSignals& stage, unsigned exchanges
 )
 {
     scalar y[NUM_STATES], rates[NUM_STATES] = {}, a[NUM_ALGEBRAIC] = {};
@@ -799,7 +799,7 @@ Foam::scalar Foam::TWorldBatched::reactionCurrent
     (
         t, constants(i).data(), rates, y, a, solveVmWithinODESolver(),
         stimulusProtocol(), &y[contraction_Ca_TRPN],
-        requiredSignals(links) ? &stage.binding : nullptr
+        requiredSignals(exchanges) ? &stage.value[int(CouplingSignal::TROPONIN_BINDING_RATE)] : nullptr
     );
     for (label j=0; j<NUM_STATES; ++j) rate(i, j) = rates[j];
     if (persistentAlgebraicsEnabled())

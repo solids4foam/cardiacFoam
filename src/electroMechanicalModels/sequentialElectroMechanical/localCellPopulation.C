@@ -54,7 +54,7 @@ localCellPopulation::localCellPopulation
     checkpointName_
     (
         "localCellState_v1_" + ionic_->type() + "_" + tension.type()
-      + (dict.lookupOrDefault<Switch>("troponinFeedback", false) ? "_feedback" : "_oneWay")
+      + (cellModelAssembly::selectedExchanges(tension) ? "_feedback" : "_oneWay")
     ),
     previous_(mesh.nCells(), 1)
 {
@@ -92,7 +92,11 @@ localCellPopulation::localCellPopulation
     }
     cellModelAssembly::mount
     (
-        &ionic_(), &tension, mesh.nCells(), dict, batches_
+        {{&ionic_(), nullptr}, {&tension, nullptr}}, mesh.nCells(), dict,
+        batches_,
+        couplingSignalBit(CouplingSignal::STRETCH)
+      | couplingSignalBit(CouplingSignal::STRETCH_RATE),
+        cellModelAssembly::selectedExchanges(tension)
     );
 }
 
@@ -107,11 +111,12 @@ IOobject localCellPopulation::checkpoint(IOobject::readOption read) const
 }
 
 // Rows follow mesh order, independent of batch width and the shorter tail.
-// The last entry is the stretch used at the previous reaction step.
+// After the states come the next adaptive step (ms) and the stretch used
+// at the previous reaction step.
 label localCellPopulation::stride() const
 {
     if (batches_.empty()) return 0;
-    const label width = batches_[0].nEqns()+1;
+    const label width = batches_[0].nEqns()+2;
     if (previous_.size() > labelMax/width)
     {
         FatalErrorInFunction << "Local checkpoint exceeds label range"
@@ -131,6 +136,7 @@ void localCellPopulation::writeRestartState() const
             const label i = cells.startPoint()+k;
             const auto& y = cells.acceptedPoint(k);
             std::copy(y.begin(), y.end(), data.begin()+i*width);
+            data[(i+1)*width-2] = cells.stepEstimate(k);
             data[(i+1)*width-1] = previous_[i];
         }
     }
@@ -151,7 +157,7 @@ void localCellPopulation::readRestartState(scalarField& ta)
     }
     forAll(data, k)
     {
-        if (!std::isfinite(data[k]) || ((k+1)%width == 0 && data[k] <= 0))
+        if (!std::isfinite(data[k]) || (k%width >= width-2 && data[k] <= 0))
         {
             FatalErrorInFunction << "Invalid local cell state at entry "
                 << k << exit(FatalError);
@@ -167,10 +173,12 @@ void localCellPopulation::readRestartState(scalarField& ta)
                 const label i = cells.firstPoint()+j;
                 cells.restorePoint
                 (
-                    i-cells.startPoint(), SubList<scalar>(data, width-1, i*width)
+                    i-cells.startPoint(),
+                    SubList<scalar>(data, width-2, i*width),
+                    data[(i+1)*width-2]
                 );
                 previous_[i] = data[(i+1)*width-1];
-                cells.inputs(j).stretch = previous_[i];
+                cells.inputs(j).prescribed[CouplingSignal::STRETCH] = previous_[i];
                 const scalar timeMs = 1000*activation_.time().value();
                 publish(i, timeMs, cells.output(j, timeMs), ta);
             }
@@ -180,20 +188,20 @@ void localCellPopulation::readRestartState(scalarField& ta)
 
 void localCellPopulation::publish
 (
-    label i, scalar timeMs, const cellOdeCoupling& result, scalarField& ta
+    label i, scalar timeMs, const cellSignals& result, scalarField& ta
 )
 {
     if
     (
-        !std::isfinite(result.Ta)
-     || (calcium_ && (!std::isfinite(result.Cai) || result.Cai <= 0))
+        !std::isfinite(result[CouplingSignal::ACTIVE_TENSION])
+     || (calcium_ && (!std::isfinite(result[CouplingSignal::CAI]) || result[CouplingSignal::CAI] <= 0))
     )
     {
         FatalErrorInFunction << "Invalid cell " << i << " at " << timeMs << " ms"
             << exit(FatalError);
     }
-    ta[i] = result.Ta;
-    if (calcium_) calcium_()[i] = result.Cai;
+    ta[i] = result[CouplingSignal::ACTIVE_TENSION];
+    if (calcium_) calcium_()[i] = result[CouplingSignal::CAI];
 }
 
 void localCellPopulation::advance
@@ -214,8 +222,8 @@ void localCellPopulation::advance
             {
                 const label i = first+j;
                 auto& input = cells.inputs(j);
-                input.stretch = lambda[i];
-                input.stretchRate =
+                input.prescribed[CouplingSignal::STRETCH] = lambda[i];
+                input.prescribed[CouplingSignal::STRETCH_RATE] =
                     (lambda[i]-previous_[i])/(1000*dt);
 
                 // A neighbour's stimulus must not split this cell's steps.

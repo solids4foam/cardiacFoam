@@ -34,40 +34,33 @@ template<class Model>
 class ionicReactionBlock final : public cellOdeModel
 {
     Model& model_;
-    mutable label calcium_ = -2;
     mutable scalarField y_, rates_;
     mutable List<cellGate> gates_;
 
     label calcium() const
     {
-        if (calcium_ == -2)
-        {
-            const auto& u = model_.familyInfo();
-            calcium_ = ionicVariableCompatibility::findCaiStateIndex
-            (
-                u.stateNames, u.nStates
-            );
-        }
-        return calcium_;
+        return model_.familyInfo().calciumStateI;
     }
 
     template<class Read>
-    void publish(Read read, cellOdeCoupling& stage) const
+    void publish(Read read, cellSignals& stage) const
     {
         const auto& u = model_.familyInfo();
-        stage.Vm = read(u.voltageStateI)*u.spanMv - u.offsetMv;
-        if (calcium() >= 0) stage.Cai = read(calcium());
+        stage[CouplingSignal::VM] = read(u.voltageStateI)*u.spanMv - u.offsetMv;
+        if (calcium() >= 0) stage[CouplingSignal::CAI] = read(calcium());
     }
 
 public:
     explicit ionicReactionBlock(Model& model) : model_(model) {}
 
     label cellSize(unsigned) const override { return model_.familyInfo().nStates; }
-    unsigned requiredSignals(unsigned) const override { return 0; }
+    // A model takes a signal of another model only where its own
+    // equations have the switch for it.
+    couplingSignalSet requiredSignals(unsigned) const override { return 0; }
     unsigned stateSignals() const override
     {
-        return cellOdeCoupling::voltage
-             | (calcium() >= 0 ? cellOdeCoupling::calcium : 0u);
+        return couplingSignalBit(CouplingSignal::VM)
+             | (calcium() >= 0 ? couplingSignalBit(CouplingSignal::CAI) : 0u);
     }
     bool hasGates() const override { return model_.isBatched(); }
 
@@ -77,7 +70,7 @@ public:
         for (label j=0; j<view.width; ++j) y[j] = view.value(i, j);
     }
 
-    void publishCell(const scalar* y, cellOdeCoupling& stage) const override
+    void publishCell(const scalar* y, cellSignals& stage) const override
     {
         publish([&](label j) { return y[j]; }, stage);
     }
@@ -106,7 +99,7 @@ public:
     void cellRates
     (
         label i, scalar t, const scalar* y, scalar* rates,
-        const cellOdeInputs& input, cellOdeCoupling&, unsigned, cellGate* gates
+        const cellOdeInputs& input, cellSignals&, unsigned, cellGate* gates
     ) const override
     {
         const auto& u = model_.familyInfo();
@@ -150,7 +143,7 @@ public:
             cellRates
             (
                 i, batch.time, y.cdata(), rates.data(), batch.inputs[k],
-                batch.signals[k], batch.links, batch.gates ? gates.data() : nullptr
+                batch.signals[k], batch.exchanges, batch.gates ? gates.data() : nullptr
             );
             forAll(y, j)
             {

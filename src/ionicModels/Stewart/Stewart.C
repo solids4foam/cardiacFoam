@@ -49,7 +49,8 @@ namespace Foam
             StewartCONSTANTS_NAMES,
             StewartSTATES_NAMES,
             StewartALGEBRAIC_NAMES,
-            membrane_V
+            membrane_V,
+            Ca_i
         };
         return info;
     }

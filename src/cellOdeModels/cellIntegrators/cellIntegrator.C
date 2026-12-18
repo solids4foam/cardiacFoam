@@ -175,7 +175,7 @@ void cellIntegrationPlan::configureNative(const dictionary& model, label size, b
 const dictionary& cellIntegrationPlan::configure
 (
     const std::vector<const cellOdeModel*>& models,
-    const std::vector<const dictionary*>& configs, unsigned links, bool batched
+    const std::vector<const dictionary*>& configs, unsigned exchanges, bool batched
 )
 {
     if (models.empty() || configs.size() != models.size() || !components.empty())
@@ -186,7 +186,7 @@ const dictionary& cellIntegrationPlan::configure
     for (size_t i=0; i<models.size(); ++i)
     {
         const auto& ode = batched ? settings(*configs[i]) : adaptiveSettings(*configs[i]);
-        const label n = models[i]->cellSize(links);
+        const label n = models[i]->cellSize(exchanges);
         components.push_back(component(ode, offset, n, models[i]->hasGates()));
         offset += n;
         if (i == 0) controller = ode;

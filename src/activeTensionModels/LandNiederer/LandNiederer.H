@@ -150,8 +150,16 @@ public:
         return view;
     }
     label cellSize(unsigned) const override { return NUM_STATES; }
-    unsigned requiredSignals(unsigned) const override { return cellOdeCoupling::calcium; }
-    unsigned rateSignals() const override { return cellOdeCoupling::tension; }
+    couplingSignalSet requiredSignals(unsigned) const override
+    {
+        return couplingSignalBit(CouplingSignal::CAI)
+             | couplingSignalBit(CouplingSignal::STRETCH)
+             | couplingSignalBit(CouplingSignal::STRETCH_RATE);
+    }
+    couplingSignalSet rateSignals() const override
+    {
+        return couplingSignalBit(CouplingSignal::ACTIVE_TENSION);
+    }
     void initialiseCell(label i, scalar* y, unsigned) const override
     {
         forAll(STATES_[i], j) y[j] = STATES_[i][j];
@@ -159,11 +167,11 @@ public:
     void cellRates
     (
         label, scalar, const scalar*, scalar*, const cellOdeInputs&,
-        cellOdeCoupling&, unsigned, cellGate*
+        cellSignals&, unsigned, cellGate*
     ) const override;
     void acceptReaction
     (
-        label, scalar, const cellOdeInputs&, const cellOdeCoupling&
+        label, scalar, const cellOdeInputs&, const cellSignals&
     ) override;
 
     LandNiederer(const dictionary& dict, const label nIntegrationPoints);

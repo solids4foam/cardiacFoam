@@ -2,13 +2,16 @@
 
 Local cell equations and their integration, shared by the ionic and the
 active-tension models. The library links only OpenFOAM's ODE and core
-libraries; neither model family includes the other.
+libraries and reads the signal list of
+[couplingModels](../couplingModels/README.md); neither model family
+includes the other.
 
 ## What's available
 
 | Class | What it is |
 |---|---|
 | [`cellOdeModel`](cellOdeSystem/cellOdeModel.H) | The interface a model implements to take part in a local system: state width, signals, initial state and rates. |
+| [`cellComponent`](cellOdeSystem/cellComponent.H) | What a model family exposes to be mounted: its `cellOdeModel`, its state storage, its `ODESolver` dictionary and whether it is batched. `ionicModel` and `activeTensionModel` both implement it. |
 | [`cellOdeSystem`](cellOdeSystem/cellOdeSystem.H) | The equations of one cell assembled from one or more components, evaluated in dependency order. |
 | [`cellIntegrationGroup`](cellOdeSystem/cellIntegrationGroup.H) | Advances a range of cells of one system, adaptively one cell at a time or in fixed steps over a range. |
 | [`cellIntegrator`](cellIntegrators/cellIntegrator.H) | The integration methods: OpenFOAM's adaptive solvers, explicit `euler` and `rushLarsen`. |
@@ -17,40 +20,43 @@ libraries; neither model family includes the other.
 ## Components
 
 A component declares the width of its state slice and three sets of
-signals, each a bit of `cellOdeCoupling`:
+signals. The signals are those of `CouplingSignal` in `couplingModels`,
+each with one unit; `cellOdeCoupling` holds one value per signal:
 
 - **state signals**, published from its own trial state before any rate
   is evaluated: voltage (mV) and calcium (mM) for an ionic model;
 - **rate signals**, produced while its rates are evaluated: tension (kPa)
-  and the troponin occupancy rate (1/ms) for a Land model;
-- **required signals**, which another component or an external provider
-  must supply.
+  and the troponin binding rate (1/ms) for a Land model;
+- **required signals**, which another component, the caller or an
+  external provider must supply: calcium, fibre stretch and its rate
+  (1/ms) for a Land model.
 
 Time inside a local system is in ms. Each component converts to its own
-clock and units. Inputs that stay constant over an interval (stretch,
-stretch rate, a prescribed voltage and its rate, a local pulse) arrive in
-`cellOdeInputs`.
+clock and units. The caller prescribes the signals no component provides,
+such as the fibre stretch, in `cellOdeInputs`, and names them when it
+builds the system. A prescribed voltage and its rate, and a local pulse,
+arrive there too. An error about signals names them.
 
 ## Assembly
 
 `cellOdeSystem` places the components one after another in the order
 given. At construction it rejects a missing provider, two providers of
-the same signal, a selected link that no component consumes and a cycle
+the same signal, a selected exchange that no component consumes and a cycle
 of rate signals. It then orders the components so that every rate input
 is computed before the component that reads it.
 
 At each trial stage every component first publishes its state signals
 from the trial state; the components then evaluate their rates in that
 order. Calcium is therefore known when Land evaluates, and T-World can
-use the occupancy rate Land returns in the same stage. An observation
+use the troponin binding rate Land returns in the same stage. An observation
 pass re-evaluates the rate providers on the accepted state, so tension
 and current never come from a rejected trial.
 
 ## Integration
 
 **Adaptive.** Any OpenFOAM `ODESolver` without a Jacobian (for example
-`RKF45`). Each cell is one solve with its own error test and step
-estimate; every component keeps its own `absTol` and `relTol` for its
+`RKF45`). Each cell is one solve with its own error test. The group
+keeps the step estimate of every cell from one interval to the next; every component keeps its own `absTol` and `relTol` for its
 slice of the state.
 
 **Fixed.** `euler` advances every state explicitly. `rushLarsen` uses the

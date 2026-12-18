@@ -54,7 +54,8 @@ namespace Foam
             ToRORd_dynClCONSTANTS_NAMES,
             ToRORd_dynClSTATES_NAMES,
             ToRORd_dynClALGEBRAIC_NAMES,
-            V
+            V,
+            Cai
         };
         return info;
     }

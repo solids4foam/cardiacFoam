@@ -104,12 +104,12 @@ public:
     scalar previousStretch(label i) const override { return prevLambda_[i]; }
     void evaluateReaction
     (
-        label, scalar, const cellOdeInputs&, const cellOdeCoupling&,
+        label, scalar, const cellOdeInputs&, const cellSignals&,
         const scalarUList&, scalarUList&, scalarUList&
     ) const override;
     void acceptReaction
     (
-        label, scalar, const cellOdeInputs&, const cellOdeCoupling&
+        label, scalar, const cellOdeInputs&, const cellSignals&
     ) override;
 
     LandNiedererBatched(const dictionary& dict, const label num);

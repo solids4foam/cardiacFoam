@@ -107,7 +107,7 @@ outputVariables
 Choose the same execution mode for ionic and active-tension models. For
 example, pair `TWorld` with `LandNiedererTWorld` or `TWorldcompactBatched`
 with `LandNiedererTWorldBatched`. The two models advance together on the
-CPU. Set `troponinFeedback yes;` in `constant/electroProperties` to feed
+CPU. Set `troponinFeedback yes;` in `constant/activeTensionProperties` to feed
 Land binding back to T-World. By default Land receives trial calcium
 and T-World uses its own isometric occupancy. Read mechanical state and
 tension from the tension model. The inactive native contraction slots

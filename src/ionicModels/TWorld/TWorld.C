@@ -53,7 +53,8 @@ namespace Foam
             TWorldCONSTANTS_NAMES,
             TWorldSTATES_NAMES,
             TWorldALGEBRAIC_NAMES,
-            v
+            v,
+            cai
         };
         return info;
     }
@@ -351,35 +352,35 @@ Foam::wordList Foam::TWorld::availableSweepCurrents() const
     return TWorldDependencyMap().toc();
 }
 
-Foam::label Foam::TWorldCell::cellSize(unsigned links) const
+Foam::label Foam::TWorldCell::cellSize(unsigned exchanges) const
 {
     static_assert(contraction_TmBlocked + 6 == NUM_STATES, "TWorld layout");
-    return contraction_TmBlocked + (requiredSignals(links) ? 0 : 1);
+    return contraction_TmBlocked + (requiredSignals(exchanges) ? 0 : 1);
 }
 
-void Foam::TWorldCell::initialiseCell(label point, scalar* y, unsigned links) const
+void Foam::TWorldCell::initialiseCell(label point, scalar* y, unsigned exchanges) const
 {
     for (label j=0; j<contraction_TmBlocked; ++j) y[j] = ionicInitial(point, j);
-    if (!requiredSignals(links))
+    if (!requiredSignals(exchanges))
     {
         y[contraction_TmBlocked] = ionicInitial(point, contraction_Ca_TRPN);
     }
 }
 
-void Foam::TWorldCell::publishCell(const scalar* y, cellOdeCoupling& stage) const
+void Foam::TWorldCell::publishCell(const scalar* y, cellSignals& stage) const
 {
-    stage.Cai = y[cai];
-    stage.Vm = y[v];
+    stage[CouplingSignal::CAI] = y[cai];
+    stage[CouplingSignal::VM] = y[v];
 }
 
 void Foam::TWorldCell::cellRates
 (
     label point, scalar t, const scalar* y, scalar* rates,
-    const cellOdeInputs& input, cellOdeCoupling& stage, unsigned links, cellGate* gates
+    const cellOdeInputs& input, cellSignals& stage, unsigned exchanges, cellGate* gates
 ) const
 {
     scalar a[NUM_ALGEBRAIC];
-    const bool feedback = requiredSignals(links);
+    const bool feedback = requiredSignals(exchanges);
     const scalar native = feedback ? 0 : y[contraction_TmBlocked];
     TWorldcomputeVariables
     (
@@ -387,12 +388,12 @@ void Foam::TWorldCell::cellRates
       ? t : stimulusIO::localPulseTime(cellPulse(), input.stimulated),
         ionicConstants(point).data(), rates,
         const_cast<scalar*>(y), a, !input.prescribedVoltage, cellPulse(),
-        &native, feedback ? &stage.binding : nullptr
+        &native, feedback ? &stage.value[int(CouplingSignal::TROPONIN_BINDING_RATE)] : nullptr
     );
     if (input.prescribedVoltage) rates[v] = input.voltageRate;
     if (gates)
     {
-        gateCoefficients(cellSize(links), ionicConstants(point).data(), a, gates);
+        gateCoefficients(cellSize(exchanges), ionicConstants(point).data(), a, gates);
         if (input.prescribedVoltage) gates[v] = {};
     }
     if (!feedback) rates[contraction_TmBlocked] = a[AV_d_contraction_Ca_TRPN];
@@ -410,7 +411,7 @@ void Foam::TWorld::prepareReaction(label i, scalar volts, cellOdeInputs& input)
 
 Foam::scalar Foam::TWorld::reactionCurrent
 (
-    label i, scalar t, const cellOdeCoupling& stage, unsigned links
+    label i, scalar t, const cellSignals& stage, unsigned exchanges
 )
 {
     auto* y = STATES_[i].data();
@@ -420,7 +421,7 @@ Foam::scalar Foam::TWorld::reactionCurrent
     (
         t, constants(i).data(), rates, y, a, solveVmWithinODESolver(),
         stimulusProtocol(), &y[contraction_Ca_TRPN],
-        requiredSignals(links) ? &stage.binding : nullptr
+        requiredSignals(exchanges) ? &stage.value[int(CouplingSignal::TROPONIN_BINDING_RATE)] : nullptr
     );
     return a[Iion_cm];
 }

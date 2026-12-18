@@ -485,12 +485,7 @@ public:
 
             if (s == CouplingSignal::CAI)
             {
-                const label caiIdx =
-                    ionicVariableCompatibility::findCaiStateIndex
-                    (
-                        ioStateNames(),
-                        ioNumStates()
-                    );
+                const label caiIdx = calciumStateIndex();
 
                 if (caiIdx >= 0 && caiIdx < ioNumStates())
                 {

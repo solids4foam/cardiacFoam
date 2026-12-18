@@ -73,7 +73,7 @@ class configuredIonicModel
         void cellRates
         (
             label i, scalar t, const scalar* y, scalar* rates,
-            const cellOdeInputs&, cellOdeCoupling&, unsigned, cellGate*
+            const cellOdeInputs&, cellSignals&, unsigned, cellGate*
         ) const override;
     };
 
@@ -96,6 +96,10 @@ protected:
     mutable PtrList<scalarField> HETEROGENEOUS_CONSTANTS_;
 
 public:
+    label calciumStateIndex() const override
+    {
+        return familyInfo().calciumStateI;
+    }
     const cellOdeModel* cellOde() const override { return &reaction_; }
     void prepareReaction(label i, scalar volts, cellOdeInputs& input) override
     {
@@ -109,7 +113,7 @@ public:
         view.rows = &STATES_;
         return view;
     }
-    scalar reactionCurrent(label i, scalar t, const cellOdeCoupling&, unsigned) override
+    scalar reactionCurrent(label i, scalar t, const cellSignals&, unsigned) override
     {
         return finishPoint(i, t/familyInfo().timeDivisor);
     }

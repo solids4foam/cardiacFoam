@@ -154,6 +154,10 @@ protected:
     }
 
 public:
+    label calciumStateIndex() const override
+    {
+        return familyInfo().calciumStateI;
+    }
     const cellOdeModel* cellOde() const override { return &reaction_; }
     void prepareReaction(label i, scalar volts, cellOdeInputs& input) override
     {
@@ -170,7 +174,7 @@ public:
         view.changed = [this]() { markIODirty(); };
         return view;
     }
-    scalar reactionCurrent(label, scalar, const cellOdeCoupling&, unsigned) override;
+    scalar reactionCurrent(label, scalar, const cellSignals&, unsigned) override;
 
 
     virtual void configureIonicHeterogeneity

@@ -66,11 +66,11 @@ protected:
 
     scalar reactionCurrent
     (
-        label i, scalar t, const cellOdeCoupling& stage, unsigned links
+        label i, scalar t, const cellSignals& stage, unsigned exchanges
     ) override
     {
         normalizeDynClIKr(statesSoAData()+i, nCells());
-        return configuredBatchedIonicModel::reactionCurrent(i, t, stage, links);
+        return configuredBatchedIonicModel::reactionCurrent(i, t, stage, exchanges);
     }
 
 

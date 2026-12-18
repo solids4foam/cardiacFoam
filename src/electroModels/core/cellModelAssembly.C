@@ -40,6 +40,14 @@ void checkRestart(bool ionicLoaded, bool tensionLoaded)
 }
 
 
+couplingSignalSet selectedExchanges(const activeTensionModel& tension)
+{
+    return
+        tension.dict().lookupOrDefault<Switch>("troponinFeedback", false)
+      ? couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE)
+      : couplingSignalSet(0);
+}
+
 void mountReaction
 (
     ionicModel& ionic, activeTensionModel& tension, const dictionary& dict,
@@ -49,26 +57,32 @@ void mountReaction
     if (!blocks.empty() || ionic.step().size() != tension.nIntegrationPoints())
         FatalIOErrorInFunction(dict) << "Invalid reaction population" << exit(FatalIOError);
 
+    // Stretch and its rate come from the domain at every step.
+    const couplingSignalSet stretch =
+        couplingSignalBit(CouplingSignal::STRETCH)
+      | couplingSignalBit(CouplingSignal::STRETCH_RATE);
+    const couplingSignalSet exchanges = selectedExchanges(tension);
+
     ionic.visitPopulations([&](ionicModel& member, const labelList* points)
     {
-        if (!member.cellOde() || !tension.cellOde())
-        {
-            FatalIOErrorInFunction(dict)
-                << "Cannot assemble shared reaction for " << member.type()
-                << " and " << tension.type() << ". Both must implement cellOdeModel."
-                << exit(FatalIOError);
-        }
         // Validate every member even when its region is empty on this rank.
         blocks.append(new reactionBlock(member, points));
         mount
         (
-            &member, &tension, member.step().size(), dict,
-            blocks.last().groups, nullptr, points
+            {{&member, nullptr}, {&tension, points}}, member.step().size(),
+            dict, blocks.last().groups, stretch, exchanges
         );
+        // The first adaptive step of every cell is the model's own.
+        for (auto& cells : blocks.last().groups)
+        {
+            for (label k=0; k<cells.groups()*cells.lanes(); ++k)
+            {
+                cells.stepEstimate(k, member.step()[cells.startPoint()+k]);
+            }
+        }
     });
     Info<< "Shared cellular reaction: " << ionic.type() << " + " << tension.type()
-        << ", troponin feedback " << dict.lookupOrDefault<Switch>("troponinFeedback", false)
-        << nl;
+        << ", troponin feedback " << Switch(exchanges != 0) << nl;
 }
 
 void advanceReaction
@@ -109,8 +123,8 @@ void advanceReaction
                     // Voltage ramps are in domain order (V/s equals mV/ms).
                     if (input.prescribedVoltage)
                         input.voltageRate = ionic.VmRateSI(i);
-                    input.stretch = stretch[i];
-                    input.stretchRate =
+                    input.prescribed[CouplingSignal::STRETCH] = stretch[i];
+                    input.prescribed[CouplingSignal::STRETCH_RATE] =
                         (stretch[i]-tension.previousStretch(i))/(1000*dt);
                 }
                 if (cells.fixedBatch())
@@ -121,9 +135,7 @@ void advanceReaction
                 {
                     for (label j=0; j<cells.lanes(); ++j)
                     {
-                        scalar& step = member.step()[cells.firstPoint()+j];
-                        step = min(step, 1000*dt);
-                        cells.advancePoint(j, from, to, step);
+                        cells.advancePoint(j, from, to);
                     }
                 }
                 for (label j=0; j<cells.lanes(); ++j)
@@ -131,9 +143,9 @@ void advanceReaction
                     const label local = cells.firstPoint()+j;
                     const label i = block.point(local);
                     const auto stage = cells.output(j, to);
-                    current[i] = member.reactionCurrent(local, to, stage, cells.links());
+                    current[i] = member.reactionCurrent(local, to, stage, cells.exchanges());
                     tension.acceptReaction(i, to, cells.inputs(j), stage);
-                    ta[i] = stage.Ta;
+                    ta[i] = stage[CouplingSignal::ACTIVE_TENSION];
                 }
             }
         }
@@ -142,111 +154,111 @@ void advanceReaction
 
 void mount
 (
-    ionicModel* ionic, activeTensionModel* tension,
-    label count, const dictionary& dict, PtrList<cellIntegrationGroup>& groups,
-    const ElectromechanicalSignalProvider* provider,
-    const labelList* tensionPoints
+    const std::vector<mountedModel>& members, label count, const dictionary& dict,
+    PtrList<cellIntegrationGroup>& groups, couplingSignalSet prescribed,
+    couplingSignalSet exchanges, const ElectromechanicalSignalProvider* provider
 )
 {
-    const bool batched = ionic ? ionic->isBatched() : tension && tension->isBatched();
-    const label width = dict.lookupOrDefault<label>("batchSize", batched ? 128 : 1);
-    const bool feedback = dict.lookupOrDefault<Switch>("troponinFeedback", false);
-    if (width < 1 || count < 0 || !groups.empty())
-    {
-        FatalIOErrorInFunction(dict)
-            << "Invalid population or batch size" << exit(FatalIOError);
-    }
-    if (!ionic && !tension)
+    if (members.empty())
     {
         FatalIOErrorInFunction(dict)
             << "Select at least one cell model" << exit(FatalIOError);
     }
-    if (feedback && !(ionic && tension))
-    {
-        FatalIOErrorInFunction(dict)
-            << "Troponin feedback requires both models" << exit(FatalIOError);
-    }
-    if (ionic && tension && !ionic->supportsCellExecution(tension->isBatched()))
-    {
-        FatalIOErrorInFunction(dict)
-            << "Select matching scalar or batched cell models, got "
-            << ionic->type() << " and " << tension->type() << exit(FatalIOError);
-    }
-
-    cellOdeLayout layout;
-    // Use the physical point index for per-cell parameters and initial states.
-    if (feedback) layout.links = cellOdeCoupling::occupancyRate;
 
     std::vector<const cellOdeModel*> components;
     std::vector<const dictionary*> settings;
-    if (ionic)
+    std::string names;
+    for (const mountedModel& m : members)
     {
-        components.push_back(ionic->cellOde());
-        settings.push_back(&ionic->dict());
-    }
-    if (tension)
-    {
-        components.push_back(tension->cellOde());
-        settings.push_back(&tension->dict());
-    }
-
-    unsigned needed = 0, supplied = 0;
-    for (const auto* model : components)
-    {
-        if (!model)
+        if (!m.model || !m.model->cellOde())
         {
             FatalIOErrorInFunction(dict)
-                << "Selected model does not implement cellOdeModel" << exit(FatalIOError);
+                << (m.model ? m.model->cellName() : word("A selected model"))
+                << " cannot be mounted in a shared cell system: it does not"
+                << " provide cellOde()" << exit(FatalIOError);
         }
-        needed |= model->requiredSignals(layout.links);
-        supplied |= model->stateSignals() | model->rateSignals();
+        if (m.model->isBatched() != members.front().model->isBatched())
+        {
+            FatalIOErrorInFunction(dict)
+                << "Select only scalar or only batched cell models, got "
+                << members.front().model->cellName() << " and "
+                << m.model->cellName() << exit(FatalIOError);
+        }
+        components.push_back(m.model->cellOde());
+        settings.push_back(&m.model->cellSettings());
+        names += (names.empty() ? "" : " + ") + m.model->cellName();
     }
-    if (feedback && !(needed & supplied & cellOdeCoupling::occupancyRate))
+
+    const bool batched = members.front().model->isBatched();
+    const label width = dict.lookupOrDefault<label>("batchSize", batched ? 128 : 1);
+    if (width < 1 || count < 0 || !groups.empty())
     {
         FatalIOErrorInFunction(dict)
-            << "Troponin feedback requires an occupancyRate producer and consumer"
-            << exit(FatalIOError);
+            << "batchSize must be positive, the population non-negative and"
+            << " the group list empty; got batchSize " << width
+            << " and " << count << " cells" << exit(FatalIOError);
     }
-    const unsigned missing = needed & ~supplied;
+
+    cellOdeLayout layout;
+    layout.prescribed = prescribed;
+    layout.exchanges = exchanges;
+
+    couplingSignalSet needed = 0, supplied = 0;
+    for (const auto* model : components)
+    {
+        needed |= model->requiredSignals(layout.exchanges);
+        supplied |= model->stateSignals() | model->rateSignals();
+    }
+    if (layout.exchanges & ~(needed & supplied))
+    {
+        FatalIOErrorInFunction(dict)
+            << "The selected exchange of "
+            << couplingSignalNames(layout.exchanges)
+            << " needs one model that provides it and one that consumes it"
+            << " in " << names << exit(FatalIOError);
+    }
+
+    // The provider supplies what neither a model nor the caller does.
+    const couplingSignalSet missing = needed & ~supplied & ~prescribed;
     if (provider && missing)
     {
         if (!provider->supportsCellExecution(batched))
         {
             FatalIOErrorInFunction(dict)
-                << "Provider execution mode mismatch" << exit(FatalIOError);
+                << "The signal provider and " << names
+                << " must both be scalar or both batched" << exit(FatalIOError);
         }
-        if ((missing & cellOdeCoupling::calcium) && provider->hasSignal(CouplingSignal::CAI))
-            layout.prescribed |= cellOdeCoupling::calcium;
-        if ((missing & cellOdeCoupling::voltage) && provider->hasSignal(CouplingSignal::VM))
-            layout.prescribed |= cellOdeCoupling::voltage;
-
-        const unsigned prescribed = layout.prescribed;
-        layout.sample = [provider, prescribed](label i, cellOdeCoupling& input)
+        couplingSignalSet sampled = 0;
+        for (int s=0; s<nCouplingSignals; ++s)
         {
-            if (prescribed & cellOdeCoupling::calcium)
-                input.Cai = provider->signal(i, CouplingSignal::CAI);
-            if (prescribed & cellOdeCoupling::voltage)
-                input.Vm = provider->signal(i, CouplingSignal::VM);
+            if ((missing & (1u << s)) && provider->hasSignal(CouplingSignal(s)))
+                sampled |= 1u << s;
+        }
+        layout.prescribed |= sampled;
+        layout.sample = [provider, sampled](label i, cellSignals& input)
+        {
+            for (int s=0; s<nCouplingSignals; ++s)
+            {
+                if (sampled & (1u << s))
+                    input.value[s] = provider->signal(i, CouplingSignal(s));
+            }
         };
     }
-    if (missing & ~layout.prescribed)
+    if (needed & ~supplied & ~layout.prescribed)
     {
         FatalIOErrorInFunction(dict)
-            << "Missing provider for required cell signals"
-            << ((missing & ~layout.prescribed & cellOdeCoupling::calcium) ? " Cai" : "")
-            << ((missing & ~layout.prescribed & cellOdeCoupling::voltage) ? " Vm" : "")
-            << ((missing & cellOdeCoupling::occupancyRate) ? " occupancyRate" : "")
-            << exit(FatalIOError);
+            << "No model, caller or provider supplies "
+            << couplingSignalNames(needed & ~supplied & ~layout.prescribed)
+            << " to " << names << exit(FatalIOError);
     }
 
     cellIntegrationPlan plan;
-    const auto& solver = plan.configure(components, settings, layout.links, batched);
+    const auto& solver = plan.configure(components, settings, layout.exchanges, batched);
 
-    if (ionic) layout.storage.push_back(ionic->cellStorage(layout.links));
-    if (tension)
+    for (const mountedModel& m : members)
     {
-        layout.storage.push_back(tension->cellStorage(layout.links));
-        layout.storage.back().pointMap = tensionPoints;
+        layout.storage.push_back(m.model->cellStorage(layout.exchanges));
+        layout.storage.back().pointMap = m.points;
     }
 
     // Reuse a solver across all full batches and one for the shorter tail.

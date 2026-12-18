@@ -260,9 +260,15 @@ sequentialElectroMechanical::sequentialElectroMechanical
         );
         sharedReaction_ = true;
     }
-    if (!sharedReaction_ && dict.lookupOrDefault<Switch>("troponinFeedback", false))
-        FatalIOErrorInFunction(dict)
-            << "troponinFeedback requires an assembled electro reaction"
+    if
+    (
+        !sharedReaction_ && !localCells_
+     && cellModelAssembly::selectedExchanges(activeTensionModel_())
+    )
+        FatalIOErrorInFunction(activeTensionModel_->dict())
+            << "troponinFeedback requires the ionic and tension models"
+            << " in one cell system (activeTensionSignal electro or"
+            << " localCells)"
             << exit(FatalIOError);
 
     Info<< "    Active tension model: "

@@ -175,8 +175,7 @@ bool Foam::ionicModel::hasSignal(const CouplingSignal s) const
 {
     const label vmIdx = ionicVariableCompatibility::findVmStateIndex(
         ioStateNames(), ioNumStates());
-    const label caiIdx = ionicVariableCompatibility::findCaiStateIndex(
-        ioStateNames(), ioNumStates());
+    const label caiIdx = calciumStateIndex();
 
     switch (s)
     {
@@ -238,8 +237,7 @@ Foam::scalar Foam::ionicModel::signal(const label i,
     }
     else if (s == CouplingSignal::CAI)
     {
-        const label caiIdx = ionicVariableCompatibility::findCaiStateIndex(
-            ioStateNames(), ioNumStates());
+        const label caiIdx = calciumStateIndex();
         if (caiIdx >= 0 && caiIdx < state.size())
         {
             return state[caiIdx];

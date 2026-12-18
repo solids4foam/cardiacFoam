@@ -106,6 +106,17 @@ publishes voltage in mV and exposes cytosolic calcium in mM when present.
 The PDE still supplies prescribed voltage in volts. T-World specializes
 the block for its active state subset and optional binding feedback.
 
+Each model names its calcium state in its family information, next to
+the voltage state (`Ca_i`, `Cai`, `cai` or `calcium_Cai`, depending on the
+model). A model that names none provides no `Cai`.
+
+A model takes a signal from another model only where its own equations
+have the switch for it. `TWorld` has one for the troponin binding rate
+of a tension model: with `troponinFeedback` on, that rate replaces the
+model's own troponin binding in the calcium balance. For any other ionic
+model `troponinFeedback` stops at set-up, because no model consumes the
+rate.
+
 For example, pair `TNNP` with `LandNiederer` for calcium drive or with
 `NashPanfilov` for voltage drive. The CPU batch equivalents use
 `TNNPcompactBatched` with `LandNiedererBatched` or `NashPanfilovBatched`.

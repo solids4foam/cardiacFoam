@@ -125,16 +125,16 @@ class TWorld
 
 public:
     void prepareReaction(label, scalar, cellOdeInputs&) override;
-    scalar reactionCurrent(label, scalar, const cellOdeCoupling&, unsigned) override;
-    cellStateView cellStorage(unsigned links) override
+    scalar reactionCurrent(label, scalar, const cellSignals&, unsigned) override;
+    cellStateView cellStorage(unsigned exchanges) override
     {
         cellStateView view;
         view.width = NUM_STATES;
         view.rows = &STATES_;
         view.points = STATES_.size();
-        view.active.setSize(cellSize(links));
+        view.active.setSize(cellSize(exchanges));
         forAll(view.active, j) view.active[j] = j;
-        if (!requiredSignals(links)) view.active.last() = contraction_Ca_TRPN;
+        if (!requiredSignals(exchanges)) view.active.last() = contraction_Ca_TRPN;
         return view;
     }
     const cellOdeModel* cellOde() const override { return this; }

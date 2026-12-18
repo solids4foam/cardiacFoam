@@ -187,24 +187,24 @@ void LandNiedererBatched::calculateTension
 
 void LandNiedererBatched::evaluateReaction
 (
-    label, scalar t, const cellOdeInputs& input, const cellOdeCoupling& stage,
+    label, scalar t, const cellOdeInputs& input, const cellSignals& stage,
     const scalarUList& y, scalarUList& rates, scalarUList& a
 ) const
 {
     LandNiederer2017evaluate
     (
         t, CONSTANTS_.data(), y.begin(), rates.begin(), a.begin(),
-        scaledDriveSignal(stage.Cai), input.stretch, input.stretchRate
+        scaledDriveSignal(stage[CouplingSignal::CAI]), stage[CouplingSignal::STRETCH], stage[CouplingSignal::STRETCH_RATE]
     );
 }
 
 void LandNiedererBatched::acceptReaction
 (
-    label i, scalar t, const cellOdeInputs& input, const cellOdeCoupling& stage
+    label i, scalar t, const cellOdeInputs& input, const cellSignals& stage
 )
 {
-    prevLambda_[i] = input.stretch;
-    lambdaRate_[i] = 1000*input.stretchRate;
+    prevLambda_[i] = stage[CouplingSignal::STRETCH];
+    lambdaRate_[i] = 1000*stage[CouplingSignal::STRETCH_RATE];
     batchedActiveTensionModel::acceptReaction(i, t, input, stage);
 }
 

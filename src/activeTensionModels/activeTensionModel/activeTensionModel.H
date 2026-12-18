@@ -43,7 +43,7 @@ SourceFiles
 #include "error.H"
 #include "label.H"
 #include "runTimeSelectionTables.H"
-#include "cellOdeModel.H"
+#include "cellComponent.H"
 #include "scalarField.H"
 #include "volFields.H"
 #include "wordList.H"
@@ -52,6 +52,8 @@ namespace Foam
 {
 
 class activeTensionModel
+:
+    public cellComponent
 {
 protected:
 
@@ -113,14 +115,13 @@ public:
         virtual scalar previousStretch(label) const { return 1; }
         virtual void acceptReaction
         (
-            label, scalar, const cellOdeInputs&, const cellOdeCoupling&
+            label, scalar, const cellOdeInputs&, const cellSignals&
         )
         {
             NotImplemented;
         }
-        virtual cellStateView cellStorage(unsigned) { return {}; }
-        virtual const cellOdeModel* cellOde() const { return nullptr; }
-        virtual bool isBatched() const { return false; }
+        const dictionary& cellSettings() const override { return dict_; }
+        word cellName() const override { return type(); }
 
 
     //- State vector of every integration point, or nullptr

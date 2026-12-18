@@ -69,6 +69,7 @@ stimulusLocationMax (1.5e-3 3e-3 7e-3);
              "LandNiedererTWorldBatched;")
     with tension.open("a") as out:
         out.write("""
+troponinFeedback """ + ("yes" if feedback else "no") + """;
 initialStates
 {
     Ca_TRPN 0.0319778784167468;
@@ -95,7 +96,6 @@ activeTensionSignal localCells;
 localCells
 {{
     batchSize {8 if batched else 1};
-    troponinFeedback {"yes" if feedback else "no"};
 }}
 """)
     f = target / "constant/solid/mechanicalProperties"

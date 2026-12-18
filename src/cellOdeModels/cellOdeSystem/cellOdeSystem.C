@@ -28,41 +28,54 @@ cellOdeSystem::cellOdeSystem
     const cellOdeLayout& layout
 )
 :
-    links_(layout.links)
+    exchanges_(layout.exchanges)
 {
     if (models.empty() || (!layout.storage.empty() && layout.storage.size() != models.size()))
     {
-        FatalErrorInFunction << "Invalid cell assembly" << exit(FatalError);
+        FatalErrorInFunction << "A cell system needs at least one model and"
+            << " one storage view per model; got " << label(models.size())
+            << " models and " << label(layout.storage.size()) << " views"
+            << exit(FatalError);
     }
-    unsigned available = layout.prescribed, provided = available, needed = 0;
+    couplingSignalSet available = layout.prescribed, provided = available, needed = 0;
     for (const auto* m : models)
     {
-        if (!m || m->cellSize(layout.links) < 1)
+        if (!m || m->cellSize(layout.exchanges) < 1)
         {
-            FatalErrorInFunction << "Unsupported cell component" << exit(FatalError);
+            FatalErrorInFunction << "Cell model " << label(blocks_.size())
+                << " is null or has no state for the selected exchanges"
+                << exit(FatalError);
         }
-        const unsigned signals = m->stateSignals() | m->rateSignals();
+        const couplingSignalSet signals = m->stateSignals() | m->rateSignals();
         if ((provided & signals) || (m->stateSignals() & m->rateSignals()))
         {
-            FatalErrorInFunction << "Duplicate cell signal" << exit(FatalError);
+            FatalErrorInFunction << "Cell model " << label(blocks_.size())
+                << " provides "
+                << couplingSignalNames
+                   (
+                       (provided & signals)
+                     | (m->stateSignals() & m->rateSignals())
+                   )
+                << ", which another model, the caller or the model itself"
+                << " already provides" << exit(FatalError);
         }
         provided |= signals;
         available |= m->stateSignals();
-        needed |= m->requiredSignals(layout.links);
+        needed |= m->requiredSignals(layout.exchanges);
         const auto* map = layout.storage.empty()
             ? nullptr : layout.storage[blocks_.size()].pointMap;
-        blocks_.push_back({m, width_, m->requiredSignals(layout.links), map});
-        width_ += m->cellSize(layout.links);
+        blocks_.push_back({m, width_, m->requiredSignals(layout.exchanges), map});
+        width_ += m->cellSize(layout.exchanges);
     }
-    if (layout.links & ~needed)
+    if (layout.exchanges & ~needed)
     {
-        FatalErrorInFunction << "No component consumes the selected exchange"
-            << exit(FatalError);
+        FatalErrorInFunction << "No cell model consumes the selected exchange "
+            << couplingSignalNames(layout.exchanges & ~needed) << exit(FatalError);
     }
     if (needed & ~provided)
     {
-        FatalErrorInFunction << "Missing cell signals " << label(needed & ~provided)
-            << exit(FatalError);
+        FatalErrorInFunction << "No cell model or caller provides "
+            << couplingSignalNames(needed & ~provided) << exit(FatalError);
     }
     auto pending = blocks_;
     while (!pending.empty())
@@ -75,7 +88,11 @@ cellOdeSystem::cellOdeSystem
         ) ++iter;
         if (iter == pending.end())
         {
-            FatalErrorInFunction << "Cyclic cell rate dependencies" << exit(FatalError);
+            couplingSignalSet waiting = 0;
+            for (const auto& b : pending) waiting |= b.required & ~available;
+            FatalErrorInFunction << "The cell models need each other's rate"
+                << " signals in a cycle: " << couplingSignalNames(waiting)
+                << exit(FatalError);
         }
         order_.push_back(*iter);
         available |= iter->model->rateSignals();
@@ -83,7 +100,7 @@ cellOdeSystem::cellOdeSystem
     }
 
     // Observations re-evaluate the rate providers and their dependencies.
-    unsigned wanted = provided;
+    couplingSignalSet wanted = provided;
     for (auto it=order_.rbegin(); it!=order_.rend(); ++it)
     {
         if (it->model->rateSignals() & wanted)
@@ -117,11 +134,11 @@ void cellOdeSystem::initialise(label point, scalarField& y) const
     y.setSize(width_);
     for (const auto& b : blocks_)
     {
-        b.model->initialiseCell(b.point(point), y.data()+b.offset, links_);
+        b.model->initialiseCell(b.point(point), y.data()+b.offset, exchanges_);
     }
 }
 
-cellOdeCoupling cellOdeSystem::evaluate
+cellSignals cellOdeSystem::evaluate
 (
     label point, scalar t, const scalarField& y, scalarField& rates,
     const cellOdeInputs& input, bool observeOnly, cellGate* gates
@@ -131,7 +148,7 @@ cellOdeCoupling cellOdeSystem::evaluate
     {
         FatalErrorInFunction << "Invalid cell state or rate size" << exit(FatalError);
     }
-    cellOdeCoupling stage = input.prescribed;
+    cellSignals stage = input.prescribed;
     for (const auto& b : blocks_)
     {
         b.model->publishCell(y.cdata()+b.offset, stage);
@@ -141,7 +158,7 @@ cellOdeCoupling cellOdeSystem::evaluate
         b.model->cellRates
         (
             b.point(point), t, y.cdata()+b.offset, rates.data()+b.offset,
-            input, stage, links_, gates ? gates+b.offset : nullptr
+            input, stage, exchanges_, gates ? gates+b.offset : nullptr
         );
     }
     return stage;

@@ -389,7 +389,10 @@ public:
     {
         return
             sig == CouplingSignal::VM
-         || !templates_[0].tpl->valuesCai.empty();
+         || (
+                sig == CouplingSignal::CAI
+             && !templates_[0].tpl->valuesCai.empty()
+            );
     }
 
     virtual scalar signal
@@ -398,6 +401,12 @@ public:
         const CouplingSignal sig
     ) const override
     {
+        if (!hasSignal(sig))
+        {
+            FatalErrorInFunction
+                << "The templates hold no " << couplingSignalName(sig)
+                << exit(FatalError);
+        }
         const ionicTemplates::DynamicTemplate& tpl = *templates_[i].tpl;
         const scalarField& values =
             sig == CouplingSignal::CAI ? tpl.valuesCai : tpl.valuesMv;

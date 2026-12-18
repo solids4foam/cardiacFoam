@@ -180,34 +180,34 @@ activeTensionModel::Requirements LandNiederer::requirements() const
 void LandNiederer::cellRates
 (
     label, scalar t, const scalar* y, scalar* rates, const cellOdeInputs& input,
-    cellOdeCoupling& stage, unsigned, cellGate*
+    cellSignals& stage, unsigned, cellGate*
 ) const
 {
     scalar a[NUM_ALGEBRAIC] = {};
     LandNiederer2017evaluate
     (
-        t, CONSTANTS_.data(), y, rates, a, scaledDriveSignal(stage.Cai),
-        input.stretch, input.stretchRate
+        t, CONSTANTS_.data(), y, rates, a, scaledDriveSignal(stage[CouplingSignal::CAI]),
+        stage[CouplingSignal::STRETCH], stage[CouplingSignal::STRETCH_RATE]
     );
-    stage.Ta = a[AV_Ta];
+    stage[CouplingSignal::ACTIVE_TENSION] = a[AV_Ta];
 }
 
 void LandNiederer::acceptReaction
 (
-    label i, scalar t, const cellOdeInputs& input, const cellOdeCoupling& stage
+    label i, scalar t, const cellOdeInputs& input, const cellSignals& stage
 )
 {
-    if (stage.Cai < 0)
+    if (stage[CouplingSignal::CAI] < 0)
     {
         FatalErrorInFunction
-            << "LandNiederer requires a non-negative Ca_i, got " << stage.Cai
+            << "LandNiederer requires a non-negative Ca_i, got " << stage[CouplingSignal::CAI]
             << " mM at integration point " << i << '.' << exit(FatalError);
     }
-    prevLambda_[i] = input.stretch;
+    prevLambda_[i] = stage[CouplingSignal::STRETCH];
     LandNiederer2017evaluate
     (
         t, CONSTANTS_.data(), STATES_[i].cdata(), RATES_[i].data(), ALGEBRAIC_[i].data(),
-        scaledDriveSignal(stage.Cai), input.stretch, input.stretchRate
+        scaledDriveSignal(stage[CouplingSignal::CAI]), stage[CouplingSignal::STRETCH], stage[CouplingSignal::STRETCH_RATE]
     );
 }
 

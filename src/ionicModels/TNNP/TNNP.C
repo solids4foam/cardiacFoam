@@ -54,7 +54,8 @@ namespace Foam
             TNNP_CONSTANTS_NAMES,
             TNNP_STATES_NAMES,
             TNNP_ALGEBRAIC_NAMES,
-            V
+            V,
+            Ca_i
         };
         return info;
     }

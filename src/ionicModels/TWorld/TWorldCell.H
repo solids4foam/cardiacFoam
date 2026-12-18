@@ -44,21 +44,21 @@ protected:
 
 public:
     bool hasGates() const override { return true; }
-    label cellSize(unsigned links) const override;
+    label cellSize(unsigned exchanges) const override;
     unsigned stateSignals() const override
     {
-        return cellOdeCoupling::voltage | cellOdeCoupling::calcium;
+        return couplingSignalBit(CouplingSignal::VM) | couplingSignalBit(CouplingSignal::CAI);
     }
-    unsigned requiredSignals(unsigned links) const override
+    unsigned requiredSignals(unsigned exchanges) const override
     {
-        return links & cellOdeCoupling::occupancyRate;
+        return exchanges & couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE);
     }
     void initialiseCell(label, scalar*, unsigned) const override;
-    void publishCell(const scalar*, cellOdeCoupling&) const override;
+    void publishCell(const scalar*, cellSignals&) const override;
     void cellRates
     (
         label, scalar, const scalar*, scalar*,
-        const cellOdeInputs&, cellOdeCoupling&, unsigned, cellGate*
+        const cellOdeInputs&, cellSignals&, unsigned, cellGate*
     ) const override;
 };
 

@@ -250,13 +250,13 @@ void Foam::NashPanfilov::derivatives
 void Foam::NashPanfilov::cellRates
 (
     label, scalar t, const scalar* y, scalar* rates, const cellOdeInputs&,
-    cellOdeCoupling& stage, unsigned, cellGate*
+    cellSignals& stage, unsigned, cellGate*
 ) const
 {
     scalar algebraic[NUM_ALGEBRAIC] = {};
     algebraic[::AV_u] = clamp
     (
-        (stage.Vm-CONSTANTS_[AC_Vr])/(CONSTANTS_[AC_Vp]-CONSTANTS_[AC_Vr]),
+        (stage[CouplingSignal::VM]-CONSTANTS_[AC_Vr])/(CONSTANTS_[AC_Vp]-CONSTANTS_[AC_Vr]),
         scalar(0), scalar(1)
     );
     const scalar nativePerMs = timeScaleFactor()/1000;
@@ -283,13 +283,13 @@ void Foam::NashPanfilov::jacobian
 
 void Foam::NashPanfilov::acceptReaction
 (
-    label i, scalar t, const cellOdeInputs&, const cellOdeCoupling& stage
+    label i, scalar t, const cellOdeInputs&, const cellSignals& stage
 )
 {
     auto& a = ALGEBRAIC_[i];
     a[::AV_u] = clamp
     (
-        (stage.Vm-CONSTANTS_[AC_Vr])/(CONSTANTS_[AC_Vp]-CONSTANTS_[AC_Vr]),
+        (stage[CouplingSignal::VM]-CONSTANTS_[AC_Vr])/(CONSTANTS_[AC_Vp]-CONSTANTS_[AC_Vr]),
         scalar(0), scalar(1)
     );
     NashPanfilovcomputeVariables

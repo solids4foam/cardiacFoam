@@ -16,7 +16,7 @@ breaks existing cases with **Breaking**.
   model advance as one system per cell, in the same stages, in the
   myocardium reaction step (monodomain, bidomain), the single-cell solver
   and tissue pre-pacing. `troponinFeedback yes` in
-  `electroMechanicalProperties` returns the troponin binding rate of
+  `activeTensionProperties` returns the troponin binding rate of
   `LandNiedererTWorld` to `TWorld` within each stage. `activeTensionSignal
   localCells` runs ionic and tension cells driven by an eikonal activation
   (#134).

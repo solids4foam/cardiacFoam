@@ -41,7 +41,7 @@ class localCellPopulation
 
     IOobject checkpoint(IOobject::readOption) const;
     label stride() const;
-    void publish(label, scalar, const cellOdeCoupling&, scalarField&);
+    void publish(label, scalar, const cellSignals&, scalarField&);
 
 public:
     localCellPopulation

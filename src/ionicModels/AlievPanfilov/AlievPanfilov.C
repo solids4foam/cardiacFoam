@@ -50,6 +50,7 @@ namespace Foam
             AlievPanfilovSTATES_NAMES,
             AlievPanfilovALGEBRAIC_NAMES,
             u,
+            -1,
             12.9, 100, 80,
             [](const scalarField& state)
             {

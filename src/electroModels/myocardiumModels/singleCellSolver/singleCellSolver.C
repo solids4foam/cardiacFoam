@@ -128,11 +128,6 @@ singleCellSolver::singleCellSolver
             ionicLoaded, activeTensionModelPtr_->readRestartState(mesh())
         );
     }
-    else if (dictionaries().root().lookupOrDefault<Switch>("troponinFeedback", false))
-    {
-        FatalIOErrorInFunction(dictionaries().root())
-            << "troponinFeedback requires active tension" << exit(FatalIOError);
-    }
     updateVmFromState();
 
     const fileName outputDir(runTime.path() / "postProcessing");

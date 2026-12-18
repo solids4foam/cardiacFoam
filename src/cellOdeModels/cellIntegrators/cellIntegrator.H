@@ -86,7 +86,7 @@ struct cellIntegrationPlan
     const dictionary& configure
     (
         const std::vector<const cellOdeModel*>& models,
-        const std::vector<const dictionary*>& settings, unsigned links, bool batched
+        const std::vector<const dictionary*>& settings, unsigned exchanges, bool batched
     );
 };
 

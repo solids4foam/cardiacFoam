@@ -50,7 +50,7 @@ Electrophysiology uses only the libraries in `src/`. Electromechanics adds solid
 No library depends on one built after it, and no two libraries depend on each other. Where two parts need to exchange data, they do it through a small interface instead of reaching into each other's code:
 
 - **`Vm` and `Cai`**, from the cell model to the active-tension model, through `ElectromechanicalSignalProvider` in `couplingModels`. `activeTensionModels` never includes or links `ionicModels`.
-- **Local cell equations**, through the `cellOdeModel` interface of [cellOdeModels](cellOdeModels/README.md). An ionic and a tension model each contribute their equations and the voltage, calcium, occupancy rate or tension they publish; the core assembles them into one system per cell. The caller supplies the points and the time interval.
+- **Local cell equations**, through the `cellOdeModel` interface of [cellOdeModels](cellOdeModels/README.md). An ionic and a tension model each contribute their equations and the voltage, calcium, troponin binding rate or tension they publish; the core assembles them into one system per cell. The caller supplies the points and the time interval.
 - **`Vm` and `activationTime`**, between the Purkinje network and the myocardium, through the coupling endpoints that the PVJ couplers use.
 - **`phiE`**, between the bath and a bidomain myocardium, through the myocardium's domain interface.
 - **`Ta`**, from the active-tension model to the solid, as a named field that the solid's constitutive law looks up.

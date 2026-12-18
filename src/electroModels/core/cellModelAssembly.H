@@ -21,6 +21,7 @@ License
 #define cellModelAssembly_H
 
 #include "cellIntegrationGroup.H"
+#include "cellComponent.H"
 #include "PtrList.H"
 
 namespace Foam
@@ -53,6 +54,10 @@ struct reactionBlock
 
 using reactionBlocks = PtrList<reactionBlock>;
 
+// The optional exchanges switched on by the tension model's dictionary:
+// troponinFeedback selects the troponin binding rate.
+couplingSignalSet selectedExchanges(const activeTensionModel& tension);
+
 void mountReaction
 (
     ionicModel& ionic, activeTensionModel& tension, const dictionary& dict,
@@ -69,16 +74,28 @@ void advanceReaction
     const scalarField& stretch, scalarField& ta
 );
 
-// Mount the selected components in one system per point. Each model must
-// have storage for the population. The models, their backing arrays
-// and any external provider must outlive the groups.
+// One model of a shared cell system. The optional point list maps the
+// population index to the model's own point index.
+struct mountedModel
+{
+    cellComponent* model;
+    const labelList* points;
+};
+
+// Mount the members in one system per point, in the order given. Each
+// model must have storage for the population. The caller names the
+// signals it prescribes in the inputs at every step and the optional
+// exchanges between the models that are switched on; a provider supplies
+// any signal still missing. The models, their backing arrays and the
+// provider must outlive the groups.
 void mount
 (
-    ionicModel* ionic, activeTensionModel* tension,
-    label count, const dictionary& dict, PtrList<cellIntegrationGroup>& groups,
-    const ElectromechanicalSignalProvider* provider = nullptr,
-    const labelList* tensionPoints = nullptr
+    const std::vector<mountedModel>& members, label count, const dictionary& dict,
+    PtrList<cellIntegrationGroup>& groups, couplingSignalSet prescribed = 0,
+    couplingSignalSet exchanges = 0,
+    const ElectromechanicalSignalProvider* provider = nullptr
 );
+
 
 }
 }

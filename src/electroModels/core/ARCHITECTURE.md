@@ -183,10 +183,12 @@ electrophysiology system.
 Mounts the selected models as one `cellOdeSystem` per point and advances
 them.
 
-- `mount(ionic, tension, count, dict, groups, provider, tensionPoints)`
-  checks that both models implement `cellOdeModel`, that both are scalar
-  or both batched, that every required signal has a provider, and that
-  `troponinFeedback` has a producer and a consumer. It reads the
+- `mount(models, count, dict, groups, prescribed, exchanges, provider)`
+  takes a list of models, each seen through `cellComponent`. It checks
+  that every model provides `cellOde()`, that all are scalar or all
+  batched, that a model, the caller or the provider supplies every
+  required signal, and that each selected exchange has a model that
+  provides it and one that consumes it. It reads the
   integration plan from the models' `ODESolver` blocks and builds
   `cellIntegrationGroup`s of `batchSize` cells plus one for the remainder.
 - `mountReaction(ionic, tension, dict, blocks)` mounts one block per

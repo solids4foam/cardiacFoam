@@ -261,21 +261,21 @@ void batchedActiveTensionModel::reactionBlock::initialiseCell
 
 void batchedActiveTensionModel::evaluateReaction
 (
-    label i, scalar t, const cellOdeInputs& input, const cellOdeCoupling& stage,
+    label i, scalar t, const cellOdeInputs& input, const cellSignals& stage,
     const scalarUList& y, scalarUList& rates, scalarUList& a
 ) const
 {
-    const scalar drive = driveSignal() == CouplingSignal::CAI ? stage.Cai : stage.Vm;
+    const scalar drive = stage[driveSignal()];
     evaluateHotPathStateForCell
     (
-        i, t, scaledDriveSignal(drive), input.stretch, y, rates, a
+        i, t, scaledDriveSignal(drive), stage[CouplingSignal::STRETCH], y, rates, a
     );
 }
 
 void batchedActiveTensionModel::reactionBlock::cellRates
 (
     label i, scalar t, const scalar* y, scalar* rates, const cellOdeInputs& input,
-    cellOdeCoupling& stage, unsigned, cellGate*
+    cellSignals& stage, unsigned, cellGate*
 ) const
 {
     const scalarUList values(const_cast<scalar*>(y), model_.nStates_);
@@ -285,7 +285,7 @@ void batchedActiveTensionModel::reactionBlock::cellRates
     a = Zero;
     const scalar scale = model_.timeScaleFactor()/1000;
     model_.evaluateReaction(i, t*scale, input, stage, values, r, a);
-    stage.Ta = model_.activeTensionFromHotPath(i, values, a);
+    stage[CouplingSignal::ACTIVE_TENSION] = model_.activeTensionFromHotPath(i, values, a);
     forAll(r, j) r[j] *= scale;
 }
 
@@ -295,16 +295,16 @@ void batchedActiveTensionModel::reactionBlock::batchRates(const cellBatch& batch
     for (label k=0; k<batch.count; ++k)
     {
         const label i = batch.point(k);
-        initialiseCell(i, y.data(), batch.links);
+        initialiseCell(i, y.data(), batch.exchanges);
         cellRates(i, batch.time, y.cdata(), r.data(), batch.inputs[k],
-                  batch.signals[k], batch.links, nullptr);
+                  batch.signals[k], batch.exchanges, nullptr);
         forAll(r, j) model_.rate(i,j) = r[j];
     }
 }
 
 void batchedActiveTensionModel::acceptReaction
 (
-    label i, scalar t, const cellOdeInputs& input, const cellOdeCoupling& stage
+    label i, scalar t, const cellOdeInputs& input, const cellSignals& stage
 )
 {
     CellScratch scratch(nStates_, nAlgebraics_);

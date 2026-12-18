@@ -71,9 +71,11 @@ class cellIntegrationGroup
     PtrList<scalarField> owned_;
     PtrList<scalarField>& states_;
     scalarField scratch_;
+    //- Next adaptive step of every point, in ms
+    scalarField steps_;
     mutable scalarField trial_;
     cellIntegrationPlan fixed_;
-    List<cellOdeCoupling> signals_;
+    List<cellSignals> signals_;
     List<cellGate> gates_;
 
     void scatter(label k, const UList<scalar>& y);
@@ -99,7 +101,7 @@ public:
     void operator=(const cellIntegrationGroup&) = delete;
 
     label nEqns() const { return system_.size(); }
-    unsigned links() const { return layout_.links; }
+    unsigned exchanges() const { return layout_.exchanges; }
     bool fixedBatch() const { return !fixed_.components.empty(); }
     label groups() const { return layout_.groups; }
     label lanes() const { return layout_.lanes; }
@@ -112,7 +114,16 @@ public:
     label startPoint() const { return layout_.first; }
     // A view-backed read borrows the gather buffer until the next read.
     const scalarField& acceptedPoint(label k) const;
-    void restorePoint(label k, const UList<scalar>& accepted);
+    //- Restore the accepted state of a point and its next adaptive step.
+    //  A restart that restores both continues exactly as the original run.
+    void restorePoint
+    (
+        label k, const UList<scalar>& accepted, scalar step = GREAT
+    );
+    //- Next adaptive step of a point, in ms
+    scalar stepEstimate(label k) const { return steps_[k]; }
+    //- Set the next adaptive step of a point, in ms
+    void stepEstimate(label k, scalar step) { steps_[k] = step; }
 
     void derivatives(scalar t, const scalarField& y, scalarField& r, label lane=0) const
     {
@@ -121,11 +132,13 @@ public:
         system_.evaluate(point(lane), t, y, r, trial);
     }
 
+    //- Advance one point with the step estimate kept for it
     void advancePoint(label lane, scalar from, scalar to);
+    //- Advance one point with a step estimate kept by the caller
     void advancePoint(label lane, scalar from, scalar to, scalar& step);
     void advanceRange(label lane, label count, scalar from, scalar to);
     void advance(scalar from, scalar to);
-    cellOdeCoupling output(label lane, scalar t);
+    cellSignals output(label lane, scalar t);
 };
 
 }
