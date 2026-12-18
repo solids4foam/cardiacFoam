@@ -18,7 +18,6 @@ License
 Description
     The signals that cell models exchange, with their units, names and
     sets. A model, a caller or a provider supplies some of them.
-
 \*---------------------------------------------------------------------------*/
 
 #ifndef couplingSignal_H
