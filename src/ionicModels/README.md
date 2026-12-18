@@ -93,6 +93,13 @@ and the IKr Markov chain of `TWorldcompactBatched` and
 about 12–35 µs; with the exponential update `RL2` runs these models at
 0.1 ms per step (`TWorldcompactBatched` at 0.05 ms).
 
+Fast states that exchange with each other faster than the step are advanced
+together: a model declares the pair (`coupledPairSupport`) and the 2x2
+Jacobian of their rates, and `RL1`/`RL2` take one linearly implicit step for
+the two (`coupledPairStep`), which keeps the exchange balanced.
+`TWorldcompactBatched` does this for SR calcium and calsequestrin. Check the
+step of a model with fast states against the scalar model before using it.
+
 Both schemes run on the host and on a CUDA device with the same update
 rules.
 

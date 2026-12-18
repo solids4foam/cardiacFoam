@@ -24,6 +24,13 @@ breaks existing cases with **Breaking**.
   ToR-ORd. These models failed with any `batchedSubsteps 1` step above about
   12–35 µs; `RL2` now runs them at 0.1 ms per step (TWorld at 0.05 ms).
   Host and CUDA device.
+- TWorld, batched `RL1` and `RL2`: SR calcium and calsequestrin are advanced
+  together by a linearly implicit step with their analytic 2x2 Jacobian.
+  Updated separately, the exchange between the two did not balance and the
+  calcium transient was too high at any step above about 1 µs (single cell,
+  `RL2`: peak Ca_i +15% at 10 µs and +225% at 50 µs against the scalar
+  model). With the pair step `RL2` is within 0.1% at 10 µs, 1.2% at 50 µs
+  and 3.2% at 0.1 ms; `RL1` within 0.8% at 10 µs and 4.5% at 50 µs.
 - Newton solver for the advection-diffusion eikonal: `eikonalNonlinearSolver
   newton` in `myocardiumProperties` solves the same discrete equation by PETSc
   SNES (Jacobian-free Newton-Krylov, or a coloured finite-difference Jacobian

@@ -29,6 +29,7 @@ Author
 #ifndef batchedIonicModel_H
 #define batchedIonicModel_H
 
+#include <array>
 #include <initializer_list>
 #include <utility>
 #include "rushLarsenUpdate.H"
@@ -563,10 +564,28 @@ protected:
             const bool useVmExtrapolant,
             std::initializer_list<std::pair<int, int>> fastStates,
             EvaluateMidpoint&& evaluateMidpoint,
-            Step&& step
+            Step&& step,
+            // (state, other state, support slot of d rate[state]/d other)
+            // of the states that are advanced together
+            std::initializer_list<std::array<int, 3>> coupledTerms = {}
         )
         {
             BatchedFastStateMap fast;
+            fast.nCoupled = 0;
+            for (const std::array<int, 3>& term : coupledTerms)
+            {
+                if (fast.nCoupled == maxBatchedCoupledTerms)
+                {
+                    FatalErrorInFunction
+                        << "More than " << maxBatchedCoupledTerms
+                        << " coupled terms in ionic model " << type()
+                        << exit(FatalError);
+                }
+                fast.coupledState[fast.nCoupled] = term[0];
+                fast.coupledOther[fast.nCoupled] = term[1];
+                fast.coupledSlot[fast.nCoupled] = term[2];
+                ++fast.nCoupled;
+            }
             fast.n = 0;
             for (const std::pair<int, int>& entry : fastStates)
             {
@@ -1197,6 +1216,30 @@ protected:
             (void)stateI;
             (void)supportValues;
             (void)selfDerivative;
+            return false;
+        }
+
+        //- Pair pairI of fast states that are advanced together in RL1 and
+        //  RL2 (coupledPairStep): the two states and the support slots of
+        //  the 2x2 Jacobian of their rates. false when there is no such pair.
+        virtual bool coupledPairSupport
+        (
+            const label pairI,
+            label& stateA,
+            label& stateB,
+            label& slotAA,
+            label& slotAB,
+            label& slotBA,
+            label& slotBB
+        ) const
+        {
+            (void)pairI;
+            (void)stateA;
+            (void)stateB;
+            (void)slotAA;
+            (void)slotAB;
+            (void)slotBA;
+            (void)slotBB;
             return false;
         }
 

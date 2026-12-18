@@ -239,6 +239,23 @@ public:
         );
     }
 
+    bool coupledPairSupport
+    (
+        const label pairI,
+        label& stateA,
+        label& stateB,
+        label& slotAA,
+        label& slotAB,
+        label& slotBA,
+        label& slotBB
+    ) const
+    {
+        return model_.coupledPairSupport
+        (
+            pairI, stateA, stateB, slotAA, slotAB, slotBA, slotBB
+        );
+    }
+
     bool selfDerivativeFromHotPathSupport
     (
         const label cellI,
@@ -455,6 +472,82 @@ public:
         }
     }
 
+    //- Coupled pair pairI of fast states, advanced together over dt from
+    //  (startA, startB); the result goes to result[], where the per-state
+    //  loop already wrote its own values for the two states.
+    //  fromMidpoint (RL2 full step): scratch.stateValues and
+    //  scratch.rateValues hold the midpoint, and the rates at the start
+    //  state come from the linearisation there.
+    template<class CellScratch, class KernelConfig, class Buffer>
+    void applyCoupledPair
+    (
+        const label pairI,
+        CellScratch& scratch,
+        const KernelConfig& kernel,
+        const scalar startA,
+        const scalar startB,
+        Buffer& result,
+        const scalar dt,
+        const bool fromMidpoint
+    ) const
+    {
+        label a = -1, b = -1, sAA = -1, sAB = -1, sBA = -1, sBB = -1;
+        if
+        (
+            !kernel.useRushLarsen
+         || !hooks_.coupledPairSupport(pairI, a, b, sAA, sAB, sBA, sBB)
+        )
+        {
+            return;
+        }
+
+        const scalar jaa = scratch.supportValues[sAA];
+        const scalar jab = scratch.supportValues[sAB];
+        const scalar jba = scratch.supportValues[sBA];
+        const scalar jbb = scratch.supportValues[sBB];
+
+        scalar ra = scratch.rateValues[a];
+        scalar rb = scratch.rateValues[b];
+        scalar ya = startA;
+        scalar yb = startB;
+
+        if (fromMidpoint)
+        {
+            // Same order as the device rate correction: the two
+            // self-derivatives, then the two cross terms
+            const scalar da = ya - scratch.stateValues[a];
+            const scalar db = yb - scratch.stateValues[b];
+            if (std::isfinite(jaa)) ra += jaa*da;
+            if (std::isfinite(jbb)) rb += jbb*db;
+            if (std::isfinite(jab)) ra += jab*db;
+            if (std::isfinite(jba)) rb += jba*da;
+        }
+
+        coupledPairStep(ya, yb, ra, rb, jaa, jab, jba, jbb, dt);
+        result[a] = ya;
+        result[b] = yb;
+    }
+
+    //- Start values of pair pairI in a buffer; false when there is no pair
+    template<class Buffer>
+    bool coupledPairStart
+    (
+        const label pairI,
+        const Buffer& values,
+        scalar& startA,
+        scalar& startB
+    ) const
+    {
+        label a = -1, b = -1, sAA = -1, sAB = -1, sBA = -1, sBB = -1;
+        if (!hooks_.coupledPairSupport(pairI, a, b, sAA, sAB, sBA, sBB))
+        {
+            return false;
+        }
+        startA = values[a];
+        startB = values[b];
+        return true;
+    }
+
     template<class CellScratch, class KernelConfig>
     void buildPredictorState
     (
@@ -528,6 +621,23 @@ public:
                     scratch.stateValues[stateI]
                   + kernel.dtSubstep*scratch.rateValues[stateI];
             }
+        }
+
+        // Coupled pairs leave from the start state, still in stateValues
+        scalar startA = 0.0, startB = 0.0;
+        for
+        (
+            label pairI = 0;
+            coupledPairStart(pairI, scratch.stateValues, startA, startB);
+            ++pairI
+        )
+        {
+            applyCoupledPair
+            (
+                pairI, scratch, kernel, startA, startB,
+                scratch.predictorStateValues,
+                scalar(kernel.dtSubstep), false
+            );
         }
     }
 
@@ -630,6 +740,21 @@ public:
             }
         }
 
+        scalar startA = 0.0, startB = 0.0;
+        for
+        (
+            label pairI = 0;
+            coupledPairStart(pairI, scratch.stateValues, startA, startB);
+            ++pairI
+        )
+        {
+            applyCoupledPair
+            (
+                pairI, scratch, kernel, startA, startB,
+                scratch.predictorStateValues, halfStep, false
+            );
+        }
+
         scratch.stateValues.swap(scratch.predictorStateValues);
     }
 
@@ -642,6 +767,25 @@ public:
         const KernelConfig& kernel
     ) const
     {
+        // Start values of the coupled pairs, before the loop overwrites them
+        constexpr label maxPairs = 4;
+        scalar pairStartA[maxPairs], pairStartB[maxPairs];
+        label nPairs = 0;
+        while
+        (
+            nPairs < maxPairs
+         && coupledPairStart
+            (
+                nPairs,
+                scratch.predictorStateValues,
+                pairStartA[nPairs],
+                pairStartB[nPairs]
+            )
+        )
+        {
+            ++nPairs;
+        }
+
         forAll(scratch.stateValues, stateI)
         {
             if (!kernel.solveVm && stateI == kernel.vmStateI)
@@ -708,6 +852,16 @@ public:
                 scratch.predictorStateValues[stateI] =
                     y0 + kernel.dtSubstep*scratch.rateValues[stateI];
             }
+        }
+
+        for (label pairI = 0; pairI < nPairs; ++pairI)
+        {
+            applyCoupledPair
+            (
+                pairI, scratch, kernel, pairStartA[pairI], pairStartB[pairI],
+                scratch.predictorStateValues,
+                scalar(kernel.dtSubstep), true
+            );
         }
 
         scratch.stateValues.swap(scratch.predictorStateValues);

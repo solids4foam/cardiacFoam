@@ -571,7 +571,11 @@ void Foam::TWorldcompactBatched::solveOnDevice
                             tMid, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N), cuda_.d_states, cuda_.d_rates, cuda_.d_support, tFlag, solveVm, stimulusPOD_
                         );
                     },
-                    rushLarsenStep
+                    rushLarsenStep,
+                    {
+                        {casr, buffers_Csqn, TWORLD_BATCH_SUPPORT_dfdy_casr_buffers_Csqn},
+                        {buffers_Csqn, casr, TWORLD_BATCH_SUPPORT_dfdy_buffers_Csqn_casr}
+                    }
                 );
             }
             else
@@ -756,6 +760,10 @@ namespace
         supportValues[TWORLD_BATCH_SUPPORT_dfdy_C2] = dfdy.C2;
         supportValues[TWORLD_BATCH_SUPPORT_dfdy_O] = dfdy.O;
         supportValues[TWORLD_BATCH_SUPPORT_dfdy_I] = dfdy.I;
+        supportValues[TWORLD_BATCH_SUPPORT_dfdy_casr_buffers_Csqn] =
+            dfdy.casr_buffers_Csqn;
+        supportValues[TWORLD_BATCH_SUPPORT_dfdy_buffers_Csqn_casr] =
+            dfdy.buffers_Csqn_casr;
     }
 }
 
@@ -811,6 +819,33 @@ Foam::scalar Foam::TWorldBatched::ionicCurrentFromHotPathSupport
 ) const
 {
     return supportValues[Foam::TWORLD_BATCH_SUPPORT_Iion_cm];
+}
+
+
+bool Foam::TWorldBatched::coupledPairSupport
+(
+    const label pairI,
+    label& stateA,
+    label& stateB,
+    label& slotAA,
+    label& slotAB,
+    label& slotBA,
+    label& slotBB
+) const
+{
+    // SR calcium and calsequestrin exchange calcium at more than 100 1/ms
+    if (pairI != 0)
+    {
+        return false;
+    }
+
+    stateA = casr;
+    stateB = buffers_Csqn;
+    slotAA = TWORLD_BATCH_SUPPORT_dfdy_casr;
+    slotAB = TWORLD_BATCH_SUPPORT_dfdy_casr_buffers_Csqn;
+    slotBA = TWORLD_BATCH_SUPPORT_dfdy_buffers_Csqn_casr;
+    slotBB = TWORLD_BATCH_SUPPORT_dfdy_buffers_Csqn;
+    return true;
 }
 
 

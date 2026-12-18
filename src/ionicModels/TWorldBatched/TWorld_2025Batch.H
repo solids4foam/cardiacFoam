@@ -155,11 +155,14 @@ enum TWORLD_BATCH_SUPPORT_INDEX
     TWORLD_BATCH_SUPPORT_dfdy_C2,
     TWORLD_BATCH_SUPPORT_dfdy_O,
     TWORLD_BATCH_SUPPORT_dfdy_I,
+    // Cross-derivatives of the casr / buffers_Csqn pair, advanced together
+    TWORLD_BATCH_SUPPORT_dfdy_casr_buffers_Csqn,
+    TWORLD_BATCH_SUPPORT_dfdy_buffers_Csqn_casr,
 
     NUM_TWORLD_BATCH_SUPPORT
 };
 
-static_assert(NUM_TWORLD_BATCH_SUPPORT == 98, "TWorld compact support layout drift");
+static_assert(NUM_TWORLD_BATCH_SUPPORT == 100, "TWorld compact support layout drift");
 
 template<bool writeGateSupport = true, bool reuseVoltageGateSupport = false>
 CARDIAC_HOST_DEVICE inline void TWorldComputeVariablesBatch
@@ -1009,6 +1012,10 @@ CARDIAC_HOST_DEVICE inline void TWorldComputeVariablesBatch
             SUP(TWORLD_BATCH_SUPPORT_dfdy_C2) = dfdy.C2;
             SUP(TWORLD_BATCH_SUPPORT_dfdy_O) = dfdy.O;
             SUP(TWORLD_BATCH_SUPPORT_dfdy_I) = dfdy.I;
+            SUP(TWORLD_BATCH_SUPPORT_dfdy_casr_buffers_Csqn) =
+                dfdy.casr_buffers_Csqn;
+            SUP(TWORLD_BATCH_SUPPORT_dfdy_buffers_Csqn_casr) =
+                dfdy.buffers_Csqn_casr;
         }
     }
 

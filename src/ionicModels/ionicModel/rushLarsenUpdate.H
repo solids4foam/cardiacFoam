@@ -95,6 +95,49 @@ CARDIAC_HOST_DEVICE inline Scalar exponentialStep
     return y + dt*rate*phi;
 }
 
+
+//- Linearly implicit Euler step of two coupled states a and b,
+//      (I - dt J) dy = dt r,
+//  with r their rates and J the 2x2 Jacobian of the rates with respect to
+//  the two states. The exchange between the two states stays balanced,
+//  which separate exponential updates do not keep. Forward Euler when the
+//  system cannot be solved.
+template<class Scalar>
+CARDIAC_HOST_DEVICE inline void coupledPairStep
+(
+    Scalar& ya,
+    Scalar& yb,
+    const Scalar ra,
+    const Scalar rb,
+    const Scalar jaa,
+    const Scalar jab,
+    const Scalar jba,
+    const Scalar jbb,
+    const Scalar dt
+)
+{
+    const Scalar A = Scalar(1) - dt*jaa;
+    const Scalar B = -dt*jab;
+    const Scalar C = -dt*jba;
+    const Scalar D = Scalar(1) - dt*jbb;
+    const Scalar det = A*D - B*C;
+#ifdef __CUDA_ARCH__
+    const bool solvable = ::isfinite(det) && det != Scalar(0);
+#else
+    const bool solvable = std::isfinite(det) && det != Scalar(0);
+#endif
+    if (solvable)
+    {
+        ya += dt*(D*ra - B*rb)/det;
+        yb += dt*(A*rb - C*ra)/det;
+    }
+    else
+    {
+        ya += dt*ra;
+        yb += dt*rb;
+    }
+}
+
 } // End namespace Foam
 
 #endif

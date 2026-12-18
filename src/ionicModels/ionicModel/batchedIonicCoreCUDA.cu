@@ -65,6 +65,30 @@ namespace
                     selfDerivative*(statesStart[idx] - statesMidpoint[idx]);
             }
         }
+
+        // Cross terms of the states that are advanced together
+        for (int i = 0; i < fastStates.nCoupled; ++i)
+        {
+            const std::size_t idx =
+                static_cast<std::size_t>(fastStates.coupledState[i])*nCells
+              + cellI;
+            const std::size_t other =
+                static_cast<std::size_t>(fastStates.coupledOther[i])*nCells
+              + cellI;
+            const double crossDerivative =
+                support
+                [
+                    static_cast<std::size_t>(fastStates.coupledSlot[i])*nCells
+                  + cellI
+                ];
+
+            if (::isfinite(crossDerivative))
+            {
+                rates[idx] +=
+                    crossDerivative
+                   *(statesStart[other] - statesMidpoint[other]);
+            }
+        }
     }
 }
 

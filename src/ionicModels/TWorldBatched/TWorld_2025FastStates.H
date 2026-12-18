@@ -39,6 +39,9 @@ struct TWorldFastStateDerivatives
     double casl;
     double casr;
     double buffers_Csqn;
+    // Cross-derivatives of the SR calcium / calsequestrin pair
+    double casr_buffers_Csqn;   // d(rate of casr)/d(buffers_Csqn)
+    double buffers_Csqn_casr;   // d(rate of buffers_Csqn)/d(casr)
     double C0;
     double C1;
     double C2;
@@ -118,6 +121,11 @@ TWorldFastStateSelfDerivatives
 
     d.buffers_Csqn =
       -(CONSTANTS[AC_kon_csqn]*s_casr + CONSTANTS[AC_koff_csqn]);
+
+    // The calsequestrin binding rate enters the casr rate with a minus sign
+    d.buffers_Csqn_casr =
+        CONSTANTS[AC_kon_csqn]*(CONSTANTS[AC_Bmax_Csqn] - s_buffers_Csqn);
+    d.casr_buffers_Csqn = -d.buffers_Csqn;
 
     d.casr =
         dSerca_dCasr

@@ -147,8 +147,6 @@ namespace
 
         TW_EXP(caj, TWORLD_BATCH_SUPPORT_dfdy_caj)
         TW_EXP(casl, TWORLD_BATCH_SUPPORT_dfdy_casl)
-        TW_EXP(casr, TWORLD_BATCH_SUPPORT_dfdy_casr)
-        TW_EXP(buffers_Csqn, TWORLD_BATCH_SUPPORT_dfdy_buffers_Csqn)
         TW_EXP(C0, TWORLD_BATCH_SUPPORT_dfdy_C0)
         TW_EXP(C1, TWORLD_BATCH_SUPPORT_dfdy_C1)
         TW_EXP(C2, TWORLD_BATCH_SUPPORT_dfdy_C2)
@@ -156,6 +154,25 @@ namespace
         TW_EXP(::I, TWORLD_BATCH_SUPPORT_dfdy_I)
 
         #undef TW_EXP
+
+        // SR calcium and calsequestrin exchange calcium at more than
+        // 100 1/ms: advanced together, as on the host
+        {
+            const int _ia = casr*N + cellI;
+            const int _ib = buffers_Csqn*N + cellI;
+            coupledPairStep
+            (
+                STATES[_ia],
+                STATES[_ib],
+                RATES[_ia],
+                RATES[_ib],
+                SUPPORT[TWORLD_BATCH_SUPPORT_dfdy_casr*N + cellI],
+                SUPPORT[TWORLD_BATCH_SUPPORT_dfdy_casr_buffers_Csqn*N + cellI],
+                SUPPORT[TWORLD_BATCH_SUPPORT_dfdy_buffers_Csqn_casr*N + cellI],
+                SUPPORT[TWORLD_BATCH_SUPPORT_dfdy_buffers_Csqn*N + cellI],
+                dt
+            );
+        }
 
         for (int si = 0; si < nStates; ++si)
         {

@@ -141,6 +141,17 @@ protected:
         scalar& selfDerivative
     ) const override final;
 
+    virtual bool coupledPairSupport
+    (
+        const label pairI,
+        label& stateA,
+        label& stateB,
+        label& slotAA,
+        label& slotAB,
+        label& slotBA,
+        label& slotBB
+    ) const override final;
+
     virtual bool rushLarsenParametersFromHotPathSupport
     (
         const label cellI,

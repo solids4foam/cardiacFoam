@@ -66,13 +66,20 @@ void launchBatchedVmExtrapolantKernel
 // start state from the midpoint linearisation,
 // rate += selfDerivative*(yStart - yMidpoint).
 // states/slots: state index and support slot of the self-derivative.
+// Coupled states add the cross terms,
+// rate[coupledState] += support[coupledSlot]*(yStart - yMidpoint)[coupledOther].
 constexpr int maxBatchedFastStates = 16;
+constexpr int maxBatchedCoupledTerms = 8;
 
 struct BatchedFastStateMap
 {
     int n;
     int state[maxBatchedFastStates];
     int slot[maxBatchedFastStates];
+    int nCoupled;
+    int coupledState[maxBatchedCoupledTerms];
+    int coupledOther[maxBatchedCoupledTerms];
+    int coupledSlot[maxBatchedCoupledTerms];
 };
 
 void launchBatchedMidpointRateCorrectionKernel

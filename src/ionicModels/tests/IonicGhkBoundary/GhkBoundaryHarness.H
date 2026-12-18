@@ -1,3 +1,4 @@
+#include <array>
 #include <utility>
 /*---------------------------------------------------------------------------*\
     Independent long-double GHK reference and complete RHS/RL path checks.
@@ -206,8 +207,12 @@ void run(int backend, const std::vector<double>& extraVoltages={})
 inline void advance(std::vector<double>& states, const std::vector<double>& rates,
     const std::vector<double>& support, double dt, int cells, bool solveVm,
     int voltage, const std::vector<int>& gates,
-    const std::vector<std::pair<int,int>>& fast={})
+    const std::vector<std::pair<int,int>>& fast={},
+    // {state a, state b, slots of d ra/d a, d ra/d b, d rb/d a, d rb/d b}:
+    // pairs advanced together by a linearly implicit Euler step
+    const std::vector<std::array<int,6>>& pairs={})
 {
+    const std::vector<double> start=states;
     for (std::size_t state=0; state<states.size()/cells; ++state)
     for (int cell=0; cell<cells; ++cell)
     {
@@ -231,6 +236,17 @@ inline void advance(std::vector<double>& states, const std::vector<double>& rate
             states[i]+=std::isfinite(dfdy) ? dt*rates[i]*phi : dt*rates[i];
         }
         else if (solveVm || static_cast<int>(state)!=voltage) states[i]+=dt*rates[i];
+    }
+    for (const auto& p : pairs)
+    for (int cell=0; cell<cells; ++cell)
+    {
+        const int ia=p[0]*cells+cell, ib=p[1]*cells+cell;
+        const double jaa=support[p[2]*cells+cell], jab=support[p[3]*cells+cell];
+        const double jba=support[p[4]*cells+cell], jbb=support[p[5]*cells+cell];
+        const double A=1-dt*jaa, B=-dt*jab, C=-dt*jba, D=1-dt*jbb, det=A*D-B*C;
+        const bool solvable=std::isfinite(det) && det!=0;
+        states[ia]=start[ia]+(solvable ? dt*(D*rates[ia]-B*rates[ib])/det : dt*rates[ia]);
+        states[ib]=start[ib]+(solvable ? dt*(A*rates[ib]-C*rates[ia])/det : dt*rates[ib]);
     }
 }
 }

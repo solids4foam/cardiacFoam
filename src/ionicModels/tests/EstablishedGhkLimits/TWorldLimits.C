@@ -43,7 +43,8 @@ struct Model
     static void cuda(const double*c,const double*cc,bool mixed,int n,double*s,double*r,double*a,bool solve,Foam::StimulusProtocolPOD p){Foam::launchTWorldBatchKernel(0,c,cc,mixed,n,s,r,a,0,solve,p);}
     static void advance(double*s,const double*r,const double*a,double dt,int n,bool solve){Foam::launchTWorldRushLarsenStepKernel(s,r,a,dt,n,nStates,solve,voltage);}
     static void hostAdvance(std::vector<double>&s,const std::vector<double>&r,const std::vector<double>&a,double dt,int n,bool solve){ghkBoundaryTest::advance(s,r,a,dt,n,solve,voltage,{camk_f_ICaL,camk_f_PLB,camk_f_RyR,m,m_P,h,h_P,hp,hp_P,j,j_P,jp,jp_P,mL,hL,hLp,d,ff,fs,fcaf,fcas,jca,ffp,fcafp,d_P,ff_P,fs_P,fcaf_P,fcas_P,fBPf,fcaBPf,xtos,xtos_p,xtof,xtof_p,ytos,ytos_p,ytof,ytof_p,xs_junc,xs_sl,jrel_icaldep_act,jrel_icaldep_f1,jrel_icaldep_f2},
-            {{caj,Foam::TWORLD_BATCH_SUPPORT_dfdy_caj},{casl,Foam::TWORLD_BATCH_SUPPORT_dfdy_casl},{casr,Foam::TWORLD_BATCH_SUPPORT_dfdy_casr},{buffers_Csqn,Foam::TWORLD_BATCH_SUPPORT_dfdy_buffers_Csqn},{C0,Foam::TWORLD_BATCH_SUPPORT_dfdy_C0},{C1,Foam::TWORLD_BATCH_SUPPORT_dfdy_C1},{C2,Foam::TWORLD_BATCH_SUPPORT_dfdy_C2},{::O,Foam::TWORLD_BATCH_SUPPORT_dfdy_O},{::I,Foam::TWORLD_BATCH_SUPPORT_dfdy_I}});}
+            {{caj,Foam::TWORLD_BATCH_SUPPORT_dfdy_caj},{casl,Foam::TWORLD_BATCH_SUPPORT_dfdy_casl},{casr,Foam::TWORLD_BATCH_SUPPORT_dfdy_casr},{buffers_Csqn,Foam::TWORLD_BATCH_SUPPORT_dfdy_buffers_Csqn},{C0,Foam::TWORLD_BATCH_SUPPORT_dfdy_C0},{C1,Foam::TWORLD_BATCH_SUPPORT_dfdy_C1},{C2,Foam::TWORLD_BATCH_SUPPORT_dfdy_C2},{::O,Foam::TWORLD_BATCH_SUPPORT_dfdy_O},{::I,Foam::TWORLD_BATCH_SUPPORT_dfdy_I}},
+            {{casr,buffers_Csqn,Foam::TWORLD_BATCH_SUPPORT_dfdy_casr,Foam::TWORLD_BATCH_SUPPORT_dfdy_casr_buffers_Csqn,Foam::TWORLD_BATCH_SUPPORT_dfdy_buffers_Csqn_casr,Foam::TWORLD_BATCH_SUPPORT_dfdy_buffers_Csqn}});}
 };
 }
 int checkTWorldGhkLimits()
