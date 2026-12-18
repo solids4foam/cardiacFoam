@@ -65,6 +65,10 @@ breaks existing cases with **Breaking**.
   meshes have the same number of cells but not the same cell centres, e.g.
   after `renumberMesh` on one region. Such a case ran before, with the active
   tension in the wrong cells.
+- **Breaking:** the Laplacian scheme `boundedCorrectionGauss` is renamed
+  `limitedCorrectionGauss`, and the `idealizedTorso` option
+  `-laplacian bounded` is `-laplacian limited`, so the scheme is not taken for
+  one of OpenFOAM's `bounded` convection schemes, which limit nothing (#123).
 - **Breaking:** the electro model reads one dictionary per topic:
   `electroProperties` (root), `myocardiumProperties`, `ionicProperties`,
   `conductionSystemProperties`, `torsoProperties`, `ecgProperties` and
