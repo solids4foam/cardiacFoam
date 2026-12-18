@@ -57,12 +57,10 @@ void mountReaction
     if (!blocks.empty() || ionic.step().size() != tension.nIntegrationPoints())
         FatalIOErrorInFunction(dict) << "Invalid reaction population" << exit(FatalIOError);
 
-    // Stretch and its rate, and the activation time when activated, come
-    // from the domain at every step.
+    // Stretch and its rate come from the domain at every step.
     const couplingSignalSet prescribed =
         couplingSignalBit(CouplingSignal::STRETCH)
-      | couplingSignalBit(CouplingSignal::STRETCH_RATE)
-      | (activated ? couplingSignalBit(CouplingSignal::ACTIVATION_TIME) : 0u);
+      | couplingSignalBit(CouplingSignal::STRETCH_RATE);
     const couplingSignalSet exchanges = selectedExchanges(tension);
 
     ionic.visitPopulations([&](ionicModel& member, const labelList* points)
@@ -196,8 +194,6 @@ void advanceActivatedReaction
                     const label i = block.point(cells.firstPoint()+j);
                     auto& input = cells.inputs(j);
                     input = cellOdeInputs();
-                    input.prescribed[CouplingSignal::ACTIVATION_TIME] =
-                        1000*activation[i];
                     input.prescribed[CouplingSignal::STRETCH] = stretch[i];
                     input.prescribed[CouplingSignal::STRETCH_RATE] =
                         (stretch[i]-tension.previousStretch(i))/(1000*dt);
@@ -210,8 +206,8 @@ void advanceActivatedReaction
                 {
                     auto& input = cells.inputs(j);
                     const scalar at =
-                        input.prescribed[CouplingSignal::ACTIVATION_TIME];
-                    const scalar on = at < 0 ? GREAT : at;
+                        activation[block.point(cells.firstPoint()+j)];
+                    const scalar on = at < 0 ? GREAT : 1000*at;
                     const scalar off = on + block.pulse;
                     input.stimulated = from >= on && from < off;
                     if (!((on > from && on < to) || (off > from && off < to)))

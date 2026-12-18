@@ -61,8 +61,8 @@ using reactionBlocks = PtrList<reactionBlock>;
 couplingSignalSet selectedExchanges(const activeTensionModel& tension);
 
 // Mount each ionic population with the tension model. With activated,
-// the caller prescribes the activation time instead of a voltage: every
-// member integrates its own voltage and fires its activation pulse.
+// the caller supplies activation times instead of a voltage: every member
+// integrates its own voltage and fires its activation pulse.
 void mountReaction
 (
     ionicModel& ionic, activeTensionModel& tension, const dictionary& dict,

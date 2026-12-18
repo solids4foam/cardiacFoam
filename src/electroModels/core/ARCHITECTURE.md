@@ -174,10 +174,10 @@ electrophysiology system.
 
 - `bindCellReaction(tension, options, stretch, Ta)` mounts the shared
   reaction on the myocardium: from then on its reaction step advances the
-  ionic and the tension model together. An eikonal myocardium with ionic
-  cells mounts them excited at the activation time; it solves its
-  activation once, and `advanceCellReaction()` advances its cells alone on
-  the later steps (`solvesActivationOnce()`).
+  ionic and the tension model together. `eikonalIonicMyocardiumDomain`
+  mounts its cells excited at the activation time; electromechanics solves
+  its activation once, and `advanceCellReaction()` advances its cells alone
+  on the later steps.
 - `prePace` finds the pre-pacing on the myocardium mesh; it seeds the
   myocardium `Vm` only where the domain has one.
 
@@ -199,7 +199,7 @@ them.
 - `mountReaction(ionic, tension, dict, blocks, activated)` mounts one
   block per population of the ionic model; a composite contributes one
   block per member with its point map. With `activated` the caller
-  prescribes `activationTime`; every member must integrate its own voltage
+  supplies activation times; every member must integrate its own voltage
   and its block keeps the duration of its activation pulse
   (`ionicModel::activationPulseDuration`).
 - `advanceReaction(blocks, ionic, tension, start, dt, Vm, Iion, stretch, Ta)`
@@ -210,8 +210,7 @@ them.
   accepted stretch.
 - `advanceActivatedReaction(blocks, tension, start, dt, activation,
   stretch, Ta, refresh)` advances blocks mounted with `activated`, without
-  a tissue equation. Per cell it sets the activation time, the stretch and
-  the stretch rate; a cell whose pulse starts or ends inside the step is
+  a tissue equation. Per cell it sets the stretch and the stretch rate; a cell whose pulse starts or ends inside the step is
   advanced alone over the parts between those instants, `stimulated` on
   inside the pulse, while the others advance together. It publishes the
   unscaled tension, no current; with `refresh` (write times) it also

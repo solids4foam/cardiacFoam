@@ -13,11 +13,9 @@ FoamFile
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
-myocardiumModel     eikonal;
-
 // Each myocardium cell integrates the ionic model of ionicProperties,
 // excited at its activation time
-ionicCells          yes;
+myocardiumModel     eikonalIonic;
 
 sealedHeartBoundary false;
 conductivitySource uniform;

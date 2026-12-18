@@ -12,7 +12,7 @@ pairs of checks.
 - **Exercises:** run-time selection and reading of the electro dictionaries
   for the monodomain, bidomain and eikonal myocardium models and the single
   cell, several ionic models in one myocardium (`ionicModels`), ionic cells
-  of an eikonal heart in electromechanics (`ionicCells`),
+  of an eikonal heart in electromechanics (`eikonalIonic`),
   electroporation, Purkinje networks, the bath and the ECG and lead-field options; the set of
   files each configuration writes; the fatal-error messages for unknown
   selector values, invalid combinations, missing declared files and
@@ -155,7 +155,7 @@ level, so they are compared within a tolerance.
 - The `eikonalECG` variant builds its transmural waveform templates from the
   `ionicHeterogeneity` region map in its `constant/myocardiumProperties`; the
   eikonal electrophysiology variants have no `ionicProperties`.
-- `electroMechanicalEikonalCells` runs an eikonal heart with `ionicCells yes`
+- `electroMechanicalEikonalCells` runs `myocardiumModel eikonalIonic`
   on `base/electroMechanical` (8 x 2 x 2 cells of 2.5 mm along x). Its
   `ionicModels` blocks split the slab at x = 10 mm by the field `0/electro/t`;
   the right block's `cellZoneRegions` heterogeneity uses the cellZones `mid`

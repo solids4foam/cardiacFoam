@@ -29,7 +29,7 @@ reads `Vm` or `Cai`:
 
 | `activeTensionSignal` | `Vm` and `Cai` come from | Ionic ODE in the tissue | Feedback to calcium |
 |---|---|---|---|
-| `electro` (default) | the ionic model of monodomain or bidomain, or the ionic cells of an eikonal heart (`ionicCells yes`), in the same cell system as the tension model | yes | with `troponinFeedback yes;` |
+| `electro` (default) | the ionic model of monodomain, bidomain or `eikonalIonic`, in the same cell system as the tension model | yes | with `troponinFeedback yes;` |
 | `templates` | a trace computed once per region, read at `t - activationTime` | no | no |
 
 `templates` is the cheap path. At set-up one single cell per
@@ -113,7 +113,7 @@ uses its backward difference and updates stretch history after acceptance.
 `LandNiedererTWorld` limits the stretch rate to ±20 per second. The coupling then applies `TaScale`
 once. The solid solve remains sequential.
 
-For a fresh monodomain, bidomain or eikonal (`ionicCells yes`) run,
+For a fresh monodomain, bidomain or `eikonalIonic` run,
 `prePacingProperties` on the electrical region selects which tissues to
 pace. Each enabled region
 paces one ionic cell with its tension model at unit stretch. Supported
@@ -139,10 +139,10 @@ independently of the integration error tolerances.
 
 ## Ionic cells of an eikonal heart
 
-An eikonal heart solves activation times only. With `ionicCells yes;` in
-`constant/electro/myocardiumProperties` it also owns one ionic cell per
-myocardium cell, read from `constant/electro/ionicProperties` exactly as
-for monodomain: one `ionicModel` or several `ionicModels` blocks, each with
+`myocardiumModel eikonal` solves activation times only.
+`myocardiumModel eikonalIonic` solves the same activation and also owns one
+ionic cell per myocardium cell, read from `constant/electro/ionicProperties`
+exactly as for monodomain: one `ionicModel` or several `ionicModels` blocks, each with
 its `ionicHeterogeneity`. With `activeTensionSignal electro;` these cells
 and the tension model advance as one cell system, as in the monodomain
 reaction, except that no tissue equation supplies the voltage: each cell
@@ -151,9 +151,8 @@ excited.
 
 ```foam
 // constant/electro/myocardiumProperties
-myocardiumModel  eikonal;
-ionicCells       yes;
-...
+myocardiumModel  eikonalIonic;
+...             // the entries of myocardiumModel eikonal
 
 // constant/electro/ionicProperties
 ionicModel  TWorld;
@@ -166,9 +165,8 @@ singleCellStimulus
 ODESolver { solver RKF45; absTol 1e-8; relTol 1e-6; }
 ```
 
-Each cell receives its activation time as an input, in the same way as the
-fibre stretch. An ionic model fires the first pulse of its
-`singleCellStimulus` (amplitude and duration) at that time; the start time,
+An ionic model fires the first pulse of its `singleCellStimulus` (amplitude
+and duration) at its cell's activation time; the start time,
 the period and the other pulses are not used, and a model without such a
 pulse stops at set-up. A step in which a cell's pulse starts or ends is
 split at those instants for that cell alone. A cell with a negative
@@ -185,5 +183,5 @@ written with the other electro fields. The adaptive step of each cell is not
 stored, so a restarted run matches a continuous one within the integration
 tolerance.
 
-`ionicCells` needs an electromechanics run with `activeTensionSignal
-electro`; an eikonal electrophysiology run with it stops at the first step.
+`eikonalIonic` needs an electromechanics run with `activeTensionSignal
+electro`; an electrophysiology run with it stops at the first step.

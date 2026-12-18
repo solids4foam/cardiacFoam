@@ -20,6 +20,7 @@ License
 #include "myocardiumDomainInterface.H"
 #include "myocardiumDomain.H"
 #include "eikonalMyocardiumDomain.H"
+#include "eikonalIonicMyocardiumDomain.H"
 #include "ionicModel.H"
 #include "compositeIonicModel.H"
 #include "ionicHeterogeneity.H"
@@ -486,47 +487,52 @@ autoPtr<myocardiumDomainInterface> myocardiumDomainInterface::New
 {
     if (model == eikonalMyocardiumDomain::modelName)
     {
-        autoPtr<eikonalMyocardiumDomain> eikonalPtr
+        return autoPtr<myocardiumDomainInterface>
         (
             new eikonalMyocardiumDomain(mesh, myocardium, conductionSystem)
         );
-
-        // ionicCells yes: ionicProperties is read, and each myocardium cell
-        // integrates its own voltage, excited at its activation time
-        if (cellModelPtr)
-        {
-            eikonalPtr->setIonicModel
-            (
-                newIonicModel
-                (
-                    mesh,
-                    *cellModelPtr,
-                    eikonalPtr->mesh().nCells(),
-                    initialDeltaT,
-                    true
-                )
-            );
-
-            // Restored cells never enter the single-cell pacing loop.
-            if (!eikonalPtr->readRestartState())
-            {
-                registerPrePacing
-                (
-                    mesh,
-                    eikonalPtr->mesh(),
-                    *cellModelPtr,
-                    initialDeltaT,
-                    *eikonalPtr->ionicModelPtr(),
-                    nullptr
-                );
-            }
-        }
-
-        return autoPtr<myocardiumDomainInterface>(eikonalPtr.ptr());
     }
 
     // ionicProperties with the entries of myocardiumProperties
     const dictionary& cellModel = *cellModelPtr;
+
+    if (model == eikonalIonicMyocardiumDomain::modelName)
+    {
+        // Each myocardium cell integrates its own voltage
+        autoPtr<eikonalIonicMyocardiumDomain> eikonalPtr
+        (
+            new eikonalIonicMyocardiumDomain
+            (
+                mesh,
+                myocardium,
+                conductionSystem,
+                newIonicModel
+                (
+                    mesh,
+                    cellModel,
+                    myocardiumDomain::configuredCellCount(mesh, myocardium),
+                    initialDeltaT,
+                    true
+                )
+            )
+        );
+
+        // Restored cells never enter the single-cell pacing loop.
+        if (!eikonalPtr->readRestartState())
+        {
+            registerPrePacing
+            (
+                mesh,
+                eikonalPtr->mesh(),
+                cellModel,
+                initialDeltaT,
+                *eikonalPtr->ionicModelPtr(),
+                nullptr
+            );
+        }
+
+        return autoPtr<myocardiumDomainInterface>(eikonalPtr.ptr());
+    }
 
     const bool composite = cellModel.found("ionicModels");
     const label nCells =

@@ -76,19 +76,13 @@ public:
             << "tissue equation." << exit(FatalError);
     }
 
-    //- Is the activation solved once, with the cells advanced alone after?
-    virtual bool solvesActivationOnce() const
-    {
-        return false;
-    }
-
     using electroDomainInterface::advance;
 
     //- The domain of myocardiumModel model: eikonalMyocardiumDomain, or a
-    //  myocardiumDomain with the kernel <model>Solver; cellModelPtr is
-    //  required unless eikonal, where it gives the ionic cells
-    //  (ionicCells yes); externalPhiE means the bath solves phiE
-    //  (torsoCoupling bath)
+    //  myocardiumDomain with the kernel <model>Solver, or
+    //  eikonalIonicMyocardiumDomain; cellModelPtr is required unless
+    //  eikonal, and externalPhiE means the bath solves phiE (torsoCoupling
+    //  bath)
     static autoPtr<myocardiumDomainInterface> New
     (
         const fvMesh& mesh,

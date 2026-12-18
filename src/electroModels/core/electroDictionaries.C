@@ -168,7 +168,7 @@ Foam::electroDictionaries::electroDictionaries
             myocardiumPtr_(),
             "myocardiumModel",
             myocardiumModel_,
-            wordList({"monodomain", "bidomain", "eikonal"})
+            wordList({"monodomain", "bidomain", "eikonal", "eikonalIonic"})
         );
     }
     else
@@ -233,9 +233,7 @@ bool Foam::electroDictionaries::tissue() const
 
 bool Foam::electroDictionaries::integratesCellModel() const
 {
-    return
-        myocardiumModel_ != "eikonal"
-     || myocardiumPtr_().lookupOrDefault<Switch>("ionicCells", false);
+    return myocardiumModel_ != "eikonal";
 }
 
 

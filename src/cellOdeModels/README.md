@@ -119,15 +119,12 @@ vector; copy it before the next read or advance.
 ## Activation pulses
 
 A caller that excites cells at their activation time (the ionic cells of
-an eikonal heart) prescribes `activationTime` and leaves `useProtocol` and
+`myocardiumModel eikonalIonic`) leaves `useProtocol` and
 `prescribedVoltage` off. It splits each cell's interval where the cell's
 pulse starts and ends, and sets `cellOdeInputs::stimulated` for each part.
 The ionic component then evaluates its own protocol at
 `ionicModel::trialTime`: inside the first pulse when stimulated and after it
-otherwise. A component that declares `activationTime` among its required
-signals reads it from the inputs, for instance to use the time since
-activation; mounting it where no caller prescribes the signal stops at
-set-up.
+otherwise.
 
 ## Verification
 

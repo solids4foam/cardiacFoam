@@ -24,6 +24,7 @@ License
 #include "primitiveMeshTools.H"
 #include "pointIOField.H"
 #include "cellModelAssembly.H"
+#include "eikonalIonicMyocardiumDomain.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -237,14 +238,17 @@ sequentialElectroMechanical::sequentialElectroMechanical
         dict, "activeTensionSignal", "electro",
         wordList({"electro", "templates"})
     );
-    if (electro().solvesActivationOnce())
+    if
+    (
+        electro().dictionaries().myocardiumModel()
+     == eikonalIonicMyocardiumDomain::modelName
+    )
     {
         if (signal != "electro")
         {
             FatalIOErrorInFunction(dict)
-                << "The eikonal ionic cells (ionicCells yes) drive the "
-                << "active tension with activeTensionSignal electro"
-                << exit(FatalIOError);
+                << "myocardiumModel eikonalIonic drives the active tension "
+                << "with activeTensionSignal electro" << exit(FatalIOError);
         }
         // A restart reads the activation written with the cell states
         staticActivation_ = true;

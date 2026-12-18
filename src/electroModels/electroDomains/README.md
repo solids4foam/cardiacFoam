@@ -6,7 +6,7 @@ The domains the core builds. Each one owns the state of one physical region and 
 
 | Domain | What it holds |
 |---|---|
-| `myocardiumDomain` | the heart tissue: `Vm`, its ionic model and a tissue solver (monodomain or bidomain). `eikonalMyocardiumDomain` is its eikonal form; with `ionicCells yes` it also owns ionic cells excited at their activation time, for electromechanics. |
+| `myocardiumDomain` | the heart tissue: `Vm`, its ionic model and a tissue solver (monodomain or bidomain). `eikonalMyocardiumDomain` is its eikonal form; `eikonalIonicMyocardiumDomain` (`myocardiumModel eikonalIonic`) adds ionic cells excited at their activation time, for electromechanics. |
 | `conductionSystemDomain` | the Purkinje network as a graph, with its ionic model and a Purkinje solver |
 | `ecgDomain` | electrodes and an ECG model; it reads the tissue state and never changes it |
 | `extracellularPotentialDomain` | the global extracellular potential `phiE` over heart and bath, shared with a bidomain myocardium (`torsoCoupling bath`). Its heart+torso operator, `passiveConductor` in [`torso/`](../torso), is also the conductor of the lead fields of `torsoECG`. |

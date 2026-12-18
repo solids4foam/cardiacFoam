@@ -271,7 +271,7 @@ electroMechanicalMeshRenumbered        electroMechanical  electroMechanicalRenum
 # The fibre field f0 is in 0 only; the solid writes its restart fields with
 # restart yes
 electroMechanicalRestart               electroMechanical  electroMechanical            pass  needs=solids4foam  post=restartLatestTime  solid/solidProperties:nonLinearGeometryTotalLagrangianTotalDisplacementCoeffs/restart=yes
-# An eikonal heart with ionic cells (ionicCells yes): two ionicModels blocks,
+# An eikonal heart with ionic cells (eikonalIonic): two ionicModels blocks,
 # heterogeneity in one, NashPanfilov in the same cell system. The seed box
 # activates the first column at 0, a held seed one cell at 0.37 ms (inside a
 # step), the others after the run; each 0.42 ms pulse ends inside a step.

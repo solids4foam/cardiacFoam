@@ -169,14 +169,6 @@ public:
   //- Advance the cell reaction bound by bindCellReaction over the current
   //  time step, with the activation held and no tissue equation
   void advanceCellReaction();
-  //- Does the myocardium solve its activation once and then advance its
-  //  cells alone (advanceCellReaction)?
-  bool solvesActivationOnce() const
-  {
-      return
-          domainSystem_.hasMyocardium()
-       && domainSystem_.myocardium().solvesActivationOnce();
-  }
   //- Return optional coupling signal provider (e.g. ionic model)
   virtual const ElectromechanicalSignalProvider *provider() const
   {

@@ -170,9 +170,9 @@ class ionicModel
         //  stimulus protocol is given
         virtual scalar protocolTimeUnit() const { return 1; }
 
-        //- Duration (ms) of the pulse a cell fires at its activation time
-        //  (CouplingSignal::ACTIVATION_TIME): the first pulse of
-        //  singleCellStimulus, with its amplitude. Fatal without one.
+        //- Duration (ms) of the pulse a cell fires at its activation time:
+        //  the first pulse of singleCellStimulus, with its amplitude. Fatal
+        //  without one.
         virtual scalar activationPulseDuration() const;
 
         //- Model time at which a mounted reaction evaluates the protocol

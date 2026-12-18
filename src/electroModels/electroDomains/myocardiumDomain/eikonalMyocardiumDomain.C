@@ -32,8 +32,6 @@ License
 #include "regionSplit.H"
 #include "stimulusIO.H"
 #include "eikonalSnes.H"
-#include "activeTensionModel.H"
-#include "ionicModelIO.H"
 
 #include <cmath>
 #include <limits>
@@ -502,14 +500,7 @@ eikonalMyocardiumDomain::eikonalMyocardiumDomain
     (
         myocardiumDict.get<Switch>("sealedHeartBoundary")
     ),
-    verificationModelPtr_(),
-    ionicModelPtr_(),
-    reactionBlocks_(),
-    ionicLoaded_(false),
-    tension_(nullptr),
-    stretch_(nullptr),
-    activeStress_(nullptr),
-    outFields_()
+    verificationModelPtr_()
 {
     sealedWallPolicy::publish(activationTime_, sealedHeartBoundary_);
 
@@ -686,125 +677,9 @@ void eikonalMyocardiumDomain::advance
     pimpleControl* pimplePtr
 )
 {
-    solveActivation(pimplePtr);
+    (void)t0;
+    (void)dt;
 
-    if (ionicModelPtr_)
-    {
-        advanceCellReaction(t0, dt);
-    }
-}
-
-
-void eikonalMyocardiumDomain::setIonicModel(autoPtr<ionicModel>&& model)
-{
-    if (ionicModelPtr_ || !model || model->step().size() != mesh().nCells())
-    {
-        FatalErrorInFunction
-            << "The eikonal ionic cells need one model with one point per "
-            << "myocardium cell" << exit(FatalError);
-    }
-
-    ionicModelPtr_ = std::move(model);
-
-    const wordList exportedNames = ionicModelPtr_->exportedFieldNames();
-    outFields_.setSize(exportedNames.size());
-    forAll(exportedNames, i)
-    {
-        outFields_.set
-        (
-            i,
-            new volScalarField
-            (
-                IOobject
-                (
-                    ionicModelIO::exportFieldName(exportedNames[i]),
-                    mesh().time().timeName(),
-                    mesh(),
-                    IOobject::NO_READ,
-                    IOobject::NO_WRITE
-                ),
-                mesh(),
-                dimless,
-                "zeroGradient"
-            )
-        );
-    }
-}
-
-
-void eikonalMyocardiumDomain::bindCellReaction
-(
-    activeTensionModel& tension, const dictionary& options,
-    const scalarField& stretch, scalarField& ta, bool tensionLoaded
-)
-{
-    if (!ionicModelPtr_)
-    {
-        FatalIOErrorInFunction(options)
-            << "The eikonal myocardium has no ionic cells: set ionicCells yes "
-            << "in myocardiumProperties, or select activeTensionSignal "
-            << "templates." << exit(FatalIOError);
-    }
-
-    cellModelAssembly::mountReaction
-    (
-        ionicModelPtr_(), tension, options, reactionBlocks_, true
-    );
-    cellModelAssembly::checkRestart(ionicLoaded_, tensionLoaded);
-    tension_ = &tension;
-    stretch_ = &stretch;
-    activeStress_ = &ta;
-}
-
-
-void eikonalMyocardiumDomain::advanceCellReaction(scalar t0, scalar dt)
-{
-    if (!ionicModelPtr_ || !tension_)
-    {
-        FatalErrorInFunction
-            << "The eikonal ionic cells (ionicCells yes) advance with an "
-            << "active tension model: run them in an electromechanics case "
-            << "with activeTensionSignal electro." << exit(FatalError);
-    }
-
-    cellModelAssembly::advanceActivatedReaction
-    (
-        reactionBlocks_, *tension_, t0, dt, activationTime_.primitiveField(),
-        *stretch_, *activeStress_, time().writeTime()
-    );
-}
-
-
-bool eikonalMyocardiumDomain::readRestartState()
-{
-    ionicLoaded_ =
-        ionicModelPtr_.valid()
-     && ionicModelPtr_->readRestartState(supportMesh_);
-
-    return ionicLoaded_;
-}
-
-
-void eikonalMyocardiumDomain::writeRestartState() const
-{
-    if (ionicModelPtr_)
-    {
-        ionicModelPtr_->writeRestartState(supportMesh_);
-    }
-}
-
-
-void eikonalMyocardiumDomain::exportStates()
-{
-    if (!outFields_.empty())
-    {
-        ionicModelPtr_->exportStates(outFields_);
-    }
-}
-
-
-void eikonalMyocardiumDomain::solveActivation(pimpleControl* pimplePtr)
-{
     scalarField& activationValues = activationTime_.primitiveFieldRef();
     forAll(stimulusCellIDs_, i)
     {
@@ -1103,24 +978,14 @@ void eikonalMyocardiumDomain::postProcess()
 
 void eikonalMyocardiumDomain::write()
 {
-    exportStates();
-
     if (meshSubsetPtr_.valid() && meshSubsetPtr_->hasSubMesh())
     {
         const labelUList& cellMap = meshSubsetPtr_->cellMap();
         writeMappedCellField(activationTime_, supportMesh_, cellMap);
-        forAll(outFields_, i)
-        {
-            writeMappedCellField(outFields_[i], supportMesh_, cellMap);
-        }
         return;
     }
 
     activationTime_.write();
-    forAll(outFields_, i)
-    {
-        outFields_[i].write();
-    }
 }
 
 } // End namespace Foam
