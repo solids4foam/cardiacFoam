@@ -1,7 +1,7 @@
 # Reference grammar: tutorials/regression/lib.sh.
 # probe <file> <time> <column> <expected> <tolerance>
 #
-# ./Allrun sealed parallel -endTime 0.03 -laplacian bounded
+# ./Allrun sealed parallel -endTime 0.03 -laplacian limited
 #
 # Lowest Vm of the myocardium (V), postProcessing/myocardiumVmMin.dat. At 25 ms
 # it lies inside a junction ball; with -laplacian corrected it is -0.1113 V,
