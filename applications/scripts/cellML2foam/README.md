@@ -71,5 +71,6 @@ This produces:
 
 ## Notes
 
-- The utility expects `state_map.txt` to be in the **current working directory**.
+- The utility expects `state_map.txt` to be in the **current working
+  directory**.
 - The `--model` value must be `ModelName_Year` and the year must be numeric.

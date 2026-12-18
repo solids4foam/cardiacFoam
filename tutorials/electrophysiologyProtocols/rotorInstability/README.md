@@ -103,7 +103,8 @@ tissue epicardialCells;
 1. runs `blockMesh`
 2. runs `cardiacFoam` (serial, or in parallel with `decomposePar`,
    `reconstructPar` and `redistributeRestartState`)
-3. runs OpenFOAM postProcess function objects for probe extraction using `rotorpoints`
+3. runs OpenFOAM postProcess function objects for probe extraction using
+   `rotorpoints`
 
 ## Run modes
 

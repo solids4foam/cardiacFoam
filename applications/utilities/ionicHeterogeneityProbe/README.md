@@ -18,7 +18,8 @@ across the transmural gradient.
 4. Runs a single-cell ODE simulation for `duration` ms at step size `dt` ms.
 5. Writes outputs to `postProcessing/ionicHeterogeneityProbe/`:
    - `Vm_traces.csv` — voltage traces for every sample point
-   - `AP_metrics.csv` — per-sample RMP, peak, amplitude, max dV/dt, APD30/50/70/90
+   - `AP_metrics.csv` — per-sample RMP, peak, amplitude, max dV/dt,
+     APD30/50/70/90
    - `smoothness_report.csv` — adjacent-sample APD jumps and waveform RMS
    - `APD_envelope_report.csv` — per-sample APD envelope check (optional)
 

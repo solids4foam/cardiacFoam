@@ -37,7 +37,7 @@ done
 python3 ../summarize.py results
 ```
 
-The omnidriver spec for this study is `sweep_tet_outer_tolerance.json`.
+The runs of this study are listed in `sweep_tet_outer_tolerance.json`.
 
 ## Measured behaviour
 

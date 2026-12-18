@@ -58,26 +58,26 @@ when checking existing outputs with `--check-only`.
 Origin: this work.
 
 The sealed shell field is defined in the construction document
-[eikonal_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/eikonal/eikonal_mms.pdf), section
-"Sealed spherical shell", with the generator
-[`shell_eikonal_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/shell_eikonal_mms.py) and the NumPy
-reference [`shell_eikonal.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/shell_eikonal.py); the
-conductivity is that of the
-[monodomain shell](../../monodomain/sphericalShell/README.md). The
-inner sphere is the patch `endocardium` and the outer sphere the patch
-`epicardium`. The sealed problem fixes `psi` up to a constant, so the verifier
-pins the cells whose centre lies within `0.15` of the stimulus point to the
-exact `psi` (the nearest cell when the mesh is too coarse to have a centre in
-that ball) and imposes no value on a patch. `python3 shell_eikonal_mms.py
---report`, in [the cardiac-mms repository](https://github.com/svcHeidi/cardiac-mms/blob/v1/README.md), lists the
-critical points of `psi` on the walls.
+[eikonal_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/eikonal/eikonal_mms.pdf),
+section "Sealed spherical shell", with the generator
+[`shell_eikonal_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/shell_eikonal_mms.py)
+and the NumPy reference `reference/shell_eikonal.py`; the conductivity is that
+of the [monodomain shell](../../monodomain/sphericalShell/README.md). The inner
+sphere is the patch `endocardium` and the outer sphere the patch `epicardium`.
+The sealed problem fixes `psi` up to a constant, so the verifier pins the cells
+whose centre lies within `0.15` of the stimulus point to the exact `psi` (the
+nearest cell when the mesh is too coarse to have a centre in that ball) and
+imposes no value on a patch. `python3 shell_eikonal_mms.py --report`, in [the
+cardiac-mms
+repository](https://github.com/svcHeidi/cardiac-mms/blob/v1/README.md), lists
+the critical points of `psi` on the walls.
 
 ### Stack
 
-- myocardium model: `myocardiumModel eikonal` with `useGraphPrePopulation true` and
-  `eikonalAdvectionDiffusionApproach true`: the metric term is the convection
-  term `u . grad psi`, `u = c0 M grad psi/|grad psi|_M`, discretised by
-  `div(phiU,activationTime) Gauss linearUpwind limitedGrad` with
+- myocardium model: `myocardiumModel eikonal` with `useGraphPrePopulation true`
+  and `eikonalAdvectionDiffusionApproach true`: the metric term is the
+  convection term `u . grad psi`, `u = c0 M grad psi/|grad psi|_M`, discretised
+  by `div(phiU,activationTime) Gauss linearUpwind limitedGrad` with
   `limitedGrad cellMDLimited leastSquares 1` (`system/fvSchemes`);
   `-formulation explicit` evaluates the metric from the cell gradient instead
 - verifier: `manufacturedShellEikonalVerifier`
@@ -94,10 +94,10 @@ critical points of `psi` on the walls.
   the manufactured field supplies the seeds
 - solver controls (`system/fvSolution`): those of
   [eikonal/cube](../cube/README.md) (`nOuterCorrectors 8000`, outer residual
-  tolerance `1e-8`, equation relaxation `0.9` on every outer iteration, `PBiCGStab`/`DILU` for the
-  advection-diffusion matrix), with `PCG`/`DIC` at tolerance `1e-11` for the
-  symmetric matrix of the explicit metric; see
-  [Outer iteration](#outer-iteration)
+  tolerance `1e-8`, equation relaxation `0.9` on every outer iteration,
+  `PBiCGStab`/`DILU` for the advection-diffusion matrix), with `PCG`/`DIC` at
+  tolerance `1e-11` for the symmetric matrix of the explicit metric; see [Outer
+  iteration](#outer-iteration)
 
 ## Mesh
 
@@ -156,29 +156,26 @@ with `run ./Allclean first` if a mesh log exists, and, for `-mesh tet`, when
 `postProcessing/3D_<hex|tet>_<N>_cells.dat` holds the error summary
 (`field L1 L2 Linf`), with the header lines `# h`, `# cellsPerDirection`,
 `# pinnedCells` and `# pinnedRadius` and the `activationTime`, bulk, boundary
-and gradient rows of
-[Bulk, boundary and gradient rows](../../README.md#bulk-boundary-and-gradient-rows).
-The outer residual history is the `Initial residual` of the
-`activationTime` solves in `log.cardiacFoam`.
+and gradient rows of [Bulk, boundary and gradient
+rows](../../README.md#bulk-boundary-and-gradient-rows). The outer residual
+history is the `Initial residual` of the `activationTime` solves in
+`log.cardiacFoam`.
 
 ## ECG (`-ecg`)
 
 The ECG domain is `constant/ecgProperties`; it is read only with the root
 `electroProperties.eikonalECG` (`ecg yes`), which `-ecg` selects, so without
-`-ecg` the case runs no ECG. `eikonalECG` reconstructs
-`Vm = U(t - psi)` from the computed activation time and sums
-`G grad Vm . (x - e)/|x - e|^3 V` over the cells, with
-`grad Vm = -U'(t - psi) grad psi` and `grad psi` the cell gradient of
-`fvSchemes` (so `-wallGradient` reaches the ECG). The verifier's reference at
-electrode `e` and sample time `t` is the same functional of the exact field
-(the ECG section of [eikonal_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/eikonal/eikonal_mms.pdf)),
-with `psi`, `grad psi`, `G`, `r1` and `r2` from
+`-ecg` the case runs no ECG. `eikonalECG` reconstructs `Vm = U(t - psi)` from
+the computed activation time and sums `G grad Vm . (x - e)/|x - e|^3 V` over the
+cells, with `grad Vm = -U'(t - psi) grad psi` and `grad psi` the cell gradient
+of `fvSchemes` (so `-wallGradient` reaches the ECG). The verifier's reference at
+electrode `e` and sample time `t` is the same functional of the exact field (the
+ECG section of eikonal_mms.pdf), with `psi`, `grad psi`, `G`, `r1` and `r2` from
 `manufacturedShellEikonalReference.H` and `c0` from `myocardiumProperties`
-(unscaled, as in the cube case). The integrand does not
-separate in space and time, so the verifier evaluates `psi` and the kernel
-once at the nodes of each order and forms every sample as the sum of the
-kernel times `U'(t - psi)`; in parallel the radial nodes are shared out among
-the ranks.
+(unscaled, as in the cube case). The integrand does not separate in space and
+time, so the verifier evaluates `psi` and the kernel once at the nodes of each
+order and forms every sample as the sum of the kernel times `U'(t - psi)`; in
+parallel the radial nodes are shared out among the ranks.
 
 Order `q` is a spherical tensor rule: `q` Gauss-Legendre nodes in `r`
 (Jacobian `r^2`), `q` in `mu = cos(theta)` and `2q` trapezoid nodes in `phi`.
@@ -204,7 +201,7 @@ The template, its parameters and the sampling are those of the
 [cube case](../cube/README.md#single-event-template): `templateDuration 64`,
 `templateRise 4`, sampled from `-6` to `92` by `0.25` (singleEvent), or
 `sin(2 pi s)` from `0` to `2` by `0.01` (sine). On the shell `psi` runs from
-0.05 to 28.07, so the single event no longer ends inside the window
+0.05 to 28.07, so the single event does not end inside the window
 everywhere: the last-activated points are still repolarising at `t = 92`.
 
 | electrode | position | `\|e\|` |
@@ -262,7 +259,7 @@ the activation time stops changing, but it shortens every outer step.
   `local/relaxation`. Do not use
   `foamDictionary -set` or `-remove` on `system/fvSolution` or
   `constant/myocardiumProperties`: it rewrites the file without its
-  `#includeIfPresent` lines, so `-iterations` and `-formulation` no longer
+  `#includeIfPresent` lines, so `-iterations` and `-formulation` do not
   reach the case. Then watch the residual in `log.cardiacFoam`: a residual
   that stops decreasing well above `1e-8` and keeps fluctuating, or rises, is
   the outer iteration failing to converge, and more iterations will not fix
@@ -278,31 +275,32 @@ the activation time stops changing, but it shortens every outer step.
   iteration does not reach `1e-8` on the tested meshes, with or without
   relaxation.
 
-The iterations each level needs, the levels where the unrelaxed iteration
-fails, and the larger-`c0` runs are in the study READMEs
+The iterations each level needs, the levels where the unrelaxed iteration fails,
+and the larger-`c0` runs are in the study READMEs
 ([hexConvergence](setup/studies/hexConvergence/README.md#outer-iterations-and-relaxation),
 [tetConvergence](setup/studies/tetConvergence/README.md#outer-iterations-and-relaxation)).
 
 ### Newton solver
 
 `eikonalNonlinearSolver newton` (in `constant/myocardiumProperties`;
-`-nonlinearSolver newton` here) replaces the outer fixed point with a Newton solve of the same
-discrete equation, through PETSc SNES. It needs `cardiacFoam` built with
-PETSc (`PETSC_DIR` set) and `eikonalAdvectionDiffusionApproach true`. After
-`eikonalNewtonPicardIterations` outer iterations (default 1), the residual
+`-nonlinearSolver newton` here) replaces the outer fixed point with a Newton
+solve of the same discrete equation, through PETSc SNES. It needs `cardiacFoam`
+built with PETSc (`PETSC_DIR` set) and `eikonalAdvectionDiffusionApproach true`.
+After `eikonalNewtonPicardIterations` outer iterations (default 1), the residual
 `R = (A(psi) psi - b(psi))/V` of the assembled advection-diffusion equation,
 with every coefficient, flux and explicit correction rebuilt from the current
-`psi`, is driven to zero; relaxation does not enter it. The converged solution is
-the same as for the outer iteration with the same held seeds.
+`psi`, is driven to zero; relaxation does not enter it. The converged solution
+is the same as for the outer iteration with the same held seeds.
 
 - `eikonalNewtonJacobian mf` (default): Jacobian-free Newton-Krylov. The
   Jacobian is applied by differencing the residual; the assembled outer
   iteration matrix is only the preconditioner.
 - `eikonalNewtonJacobian fdcolor` (serial only; parallel runs fall back to
-  `mf`): the Jacobian is assembled by coloured finite differences on the cell-point-cell stencils of each cell and its face
-  neighbours. It is exact for the gradient schemes with stencils inside that
-  pattern (Gauss, least squares, `sealedWallLeastSquares`), and takes fewer
-  Krylov iterations and more residual evaluations than `mf`.
+  `mf`): the Jacobian is assembled by coloured finite differences on the
+  cell-point-cell stencils of each cell and its face neighbours. It is exact for
+  the gradient schemes with stencils inside that pattern (Gauss, least squares,
+  `sealedWallLeastSquares`), and takes fewer Krylov iterations and more residual
+  evaluations than `mf`.
 - PETSc defaults: line-searched Newton, GMRES(200) with hypre BoomerAMG
   (ILU or block Jacobi without hypre), stopped when `|R|_2` falls below
   `1e-11 sqrt(nCells)` or by a factor `1e-12`. Options in

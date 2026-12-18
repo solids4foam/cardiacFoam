@@ -108,27 +108,14 @@ tissue epicardialCells;
 
 ## Run modes
 
-Manual:
-
 ```bash
 ./Allrun
 ./Allrun parallel
 ./regression/regressionTest.sh
 ```
 
-omnidriver-managed (from the repository root; a record stages into a scratch
-directory you supply, never into this tree):
-
-```bash
-omnidriver --plugin cardiacfoam --repo . plan --strict \
-    --entry niederer2011 --scratch-dir <scratch>
-```
-
-omnidriver reads this case as it is: `niederer2011` is a pointer at this
-directory, and each study under `setup/studies/` states only what it
-varies (`dx`/`tetDx`, `deltaT`, `endTime`). Each study's `base` names
-`cases_root` (`tutorials`, relative to the repository root), because an
-omnidriver sweep over a tutorial record has no cases root it could discover.
+Each study under `setup/studies/` lists its runs in a sweep file that states
+only what it varies (`dx`/`tetDx`, `deltaT`, `endTime`).
 
 `cartesianConvergence` and `tetConvergence` run Niederer et al. (2011)'s
 grid: Δx = 0.5, 0.2, 0.1 mm (`dx`/`tetDx` 5e-4, 2e-4, 1e-4 m) × Δt = 0.05,

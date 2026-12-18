@@ -38,7 +38,9 @@ python3 ../summarize.py results
 python3 ../summarize.py results --relative-to current_tet
 ```
 
-The omnidriver specs for this study are `sweep_current.json`, `sweep_gaussLinear.json`, `sweep_limitedCorrection.json` and `sweep_orthogonalControl.json`.
+The runs of this study are listed in `sweep_current.json`,
+`sweep_gaussLinear.json`, `sweep_limitedCorrection.json` and
+`sweep_orthogonalControl.json`.
 
 ## Measured behaviour
 

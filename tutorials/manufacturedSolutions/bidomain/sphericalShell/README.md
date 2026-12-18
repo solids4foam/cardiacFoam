@@ -55,19 +55,17 @@ div((Gi + Ge) grad phiE) = -div(Gi grad Vm) + s_e                in r1 < |x| < r
 n . Gi grad(phiI) = 0,  n . Ge grad(phiE) = 0                   on |x| = r1, |x| = r2
 ```
 
-with `phiI = Vm + phiE`. The shell has `r1 = 0.5` and `r2 = 1`; the inner
-sphere is the patch `endocardium` and the outer sphere the patch
-`epicardium`. The exact potentials are `phiI = sqrt(1 + t) Fi` and
-`phiE = sqrt(1 + t) Fe`, with `n . Gi grad(Fi) = 0` and
-`n . Ge grad(Fe) = 0` on each sphere; `Fi` is the field of
-[monodomain/sphericalShell](../../monodomain/sphericalShell/README.md)
-and `Gi`, `Ge` are full tensors with unequal eigenvalue ratios whose fibre
-and sheet rotate through the wall. The case shares its geometry, mesh
-generators and `N` convention with the monodomain shell.
-The ionic model closes the `Vm` equation with `I_s = sqrt(1 + t) (beta F -
-div(Gi grad Fi))`, `F = Fi - Fe`; the `phiE` equation takes
-`s_e = sqrt(1 + t) (div(Gi grad Fi) + div(Ge grad Fe))`, whose integral over the
-shell is zero. The generator is
+with `phiI = Vm + phiE`. The shell has `r1 = 0.5` and `r2 = 1`; the inner sphere
+is the patch `endocardium` and the outer sphere the patch `epicardium`. The
+exact potentials are `phiI = sqrt(1 + t) Fi` and `phiE = sqrt(1 + t) Fe`, with
+`n . Gi grad(Fi) = 0` and `n . Ge grad(Fe) = 0` on each sphere; `Fi` is the
+field of [monodomain/sphericalShell](../../monodomain/sphericalShell/README.md)
+and `Gi`, `Ge` are full tensors with unequal eigenvalue ratios whose fibre and
+sheet rotate through the wall. The case shares its geometry, mesh generators and
+`N` convention with the monodomain shell. The ionic model closes the `Vm`
+equation with `I_s = sqrt(1 + t) (beta F - div(Gi grad Fi))`, `F = Fi - Fe`; the
+`phiE` equation takes `s_e = sqrt(1 + t) (div(Gi grad Fi) + div(Ge grad Fe))`,
+whose integral over the shell is zero. The generator is
 [`shell_bidomain_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/shell_bidomain_mms.py).
 
 ### Stack
@@ -136,9 +134,9 @@ or `gmshToFoam` is missing or gmsh reports an error.
 
 `postProcessing/3D_<hex|tet>_<N>_cells.dat` holds the error summary
 (`field L1 L2 Linf`), with the header lines `# h`, `# time` and
-`# cellsPerDirection` and the `Vm`, `u1`, `u2`, `phiE_gauge`, bulk, boundary
-and gradient rows of
-[Bulk, boundary and gradient rows](../../README.md#bulk-boundary-and-gradient-rows).
+`# cellsPerDirection` and the `Vm`, `u1`, `u2`, `phiE_gauge`, bulk, boundary and
+gradient rows of [Bulk, boundary and gradient
+rows](../../README.md#bulk-boundary-and-gradient-rows).
 
 ## Studies
 

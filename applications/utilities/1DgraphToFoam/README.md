@@ -26,7 +26,8 @@ The output contains:
 - `rootNode`: from `POINT_DATA nodeRole == 1` (or `NodeType == 0`). If no root
   marker is found, node 0 is used and an Info message is printed — the
   dictionary always carries a `rootNode` entry.
-- `pvjNodes`: from `POINT_DATA nodeRole == 2`, or inferred as degree-one endpoints except the root.
+- `pvjNodes`: from `POINT_DATA nodeRole == 2`, or inferred as degree-one
+  endpoints except the root.
 - `pvjLocations`: coordinates of `pvjNodes`, used by the PVJ mapper.
 - `conductionEdges`: solver-ready `(nodeA nodeB length conductance)` entries.
 - `points`: VTK point coordinates.

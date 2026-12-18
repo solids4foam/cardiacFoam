@@ -1,6 +1,7 @@
 # Utilities
 
-Tools for preparing a case before `cardiacFoam` runs, and for inspecting it afterwards.
+Tools for preparing a case before `cardiacFoam` runs, and for inspecting it
+afterwards.
 
 ```mermaid
 flowchart TB
@@ -89,6 +90,9 @@ for the field-dimension catalogue, and
 
 ## Building
 
-`applications/Allwmake` runs `wmake all utilities`, so every directory here that has a `Make/` folder builds, in both full and lightweight mode. The executable name comes from `EXE` in that utility's `Make/files`.
+`applications/Allwmake` runs `wmake all utilities`, so every directory here that
+has a `Make/` folder builds, in both full and lightweight mode. The executable
+name comes from `EXE` in that utility's `Make/files`.
 
-When you add or rename a utility, update its `Make/files`, the table on this page, its README, and any command examples that name it.
+When you add or rename a utility, update its `Make/files`, the table on this
+page, its README, and any command examples that name it.

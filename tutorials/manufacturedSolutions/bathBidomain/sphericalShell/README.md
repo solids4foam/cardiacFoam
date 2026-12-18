@@ -2,8 +2,8 @@
 
 ## What it does
 
-The bath shell: a bidomain heart shell `0.5 < |x| < 1` coupled every step to
-the bath ball `bloodPool` (`|x| < 0.5`) and the outer bath `1 < |x| < 1.5`
+The bath shell: a bidomain heart shell `0.5 < |x| < 1` coupled every step to the
+bath ball `bloodPool` (`|x| < 0.5`) and the outer bath `1 < |x| < 1.5`
 (`torsoCoupling bath`), verified against the manufactured solution of
 [`bath_shell_bidomain_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/bath_shell_bidomain_mms.py)
 by `manufacturedShellBathBidomainVerifier`.
@@ -33,8 +33,9 @@ anisotropic interfaces, convex (`|x| = 1`) and concave (`|x| = 0.5`):
   `x` and checks none of these.
 - **Use it for:** verifying a change to the bath coupling, the heart-bath
   interface operator, the `phi_e` trace or the sealed-wall gradient on curved
-  walls; comparing the interface, trace, wall-gradient and coupling options
-  of the table below. [`leadFieldECG/sphericalShell`](../../leadFieldECG/sphericalShell/README.md)
+  walls; comparing the interface, trace, wall-gradient and coupling options of
+  the table below.
+  [`leadFieldECG/sphericalShell`](../../leadFieldECG/sphericalShell/README.md)
   `-solution bathShell` records the same exact fields through lead fields.
 
 ## Regression
@@ -77,12 +78,12 @@ heart   phi_e = f + omega g + T p,   phi_i = h + omega m + T p,
 bath    phi_e = f + T (f2 + beta_j r_j) + (outer closure, outer bath only)
 ```
 
-with `f = S fhat` and `h = S hhat` the shells' base fields, `omega` zero on
-both spheres, `g` the correction that makes the extracellular current
-continuous through `Ge`, `m` and `q` the corrections that seal `phi_i`, and
-`beta_j r_j` the bath part of the common mode. The construction and its
-self-checks are in the generator's docstring and in the "Bath shell" section of
-[the bath-bidomain document](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/bathBidomain/bathBidomain_mms.pdf).
+with `f = S fhat` and `h = S hhat` the shells' base fields, `omega` zero on both
+spheres, `g` the correction that makes the extracellular current continuous
+through `Ge`, `m` and `q` the corrections that seal `phi_i`, and `beta_j r_j`
+the bath part of the common mode. The construction and its self-checks are in
+the generator's docstring and in the "Bath shell" section of [the bath-bidomain
+document](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/bathBidomain/bathBidomain_mms.pdf).
 
 The ionic model is `monodomainFDAManufactured` (3D); the verifier adds the
 applied current `beta Vm - div(Gi grad phi_i)` to the `Vm` equation and the
@@ -100,7 +101,7 @@ when the outer sphere is insulated.
   `conormalHarmonic` (with `distanceWeightedHarmonic` the cross term of
   the interface faces uses a cell gradient fitted across the kink of
   `phi_e`, and the pool converges at first order in the maximum norm next
-  to the concave interface; see the P2 bath record);
+  to the concave interface);
 - schemes: `sealedWallLeastSquares` for `grad(Vm)` and `grad(phiE)`,
   `Gauss linear corrected`;
 - `phiE`: `PCG`/`DIC` to `1e-15`; PIMPLE with one outer corrector.

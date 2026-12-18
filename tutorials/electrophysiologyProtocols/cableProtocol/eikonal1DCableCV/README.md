@@ -21,11 +21,11 @@ conduction velocity (CV).
 
 Tier: `none`.
 
-None. The eikonal solver with the advection-diffusion form and a
-stimulus-box seed is checked by
+None. The eikonal solver with the advection-diffusion form and a stimulus-box
+seed is checked by
 [`manufacturedSolutions/eikonal/cube`](../../../manufacturedSolutions/eikonal/cube/README.md)
-(standard) against an exact solution. What this case adds is the CV
-measurement protocol.
+(standard) against an exact solution. What this case adds is the CV measurement
+protocol.
 
 ## Folder structure
 
@@ -102,16 +102,6 @@ The decomposition is defined in `system/decomposeParDict`.
 To extract CV from a manual run, call `python3 setup/extract_cv.py` separately.
 The script is under `setup/` for post-processing workflows.
 
-## omnidriver entry
-
-This case is the `cable1DEikonalCV` record; its `dx` axis (metres) rewrites the
-block mesh:
-
-```bash
-omnidriver --plugin cardiacfoam --repo . plan --strict \
-    --entry cable1DEikonalCV --scratch-dir <scratch>
-```
-
 ## Main calibration knob
 
 The calibration workflow is:
@@ -136,7 +126,8 @@ the solver sets `deltaT` and `endTime` to 1 and solves once.
 
 ## Outputs
 
-- `activationTime` in time directory `1` (the eikonal solver does not write `Vm`)
+- `activationTime` in time directory `1` (the eikonal solver does not write
+  `Vm`)
 - probe traces in `postProcessing/cableProbes/`
 - CV summary in `postProcessing/cv_summary.txt`
 - `setup/table_summary.py` walks a sweep's own `<output_dir>/cases/case_NNNN/

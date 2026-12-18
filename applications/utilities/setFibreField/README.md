@@ -14,7 +14,8 @@ at the epicardium (Land et al. 2015 benchmark defaults).
    from the endocardium (`t = 0`) to the epicardium (`t = 1`).
 3. Computes the orthonormal frame `(et, en, el)`:
    - `et` — transmural direction (`∇t / |∇t|`)
-   - `en` — normal direction (projection of `k = (0,0,1)` onto the plane ⊥ to `et`)
+   - `en` — normal direction (projection of `k = (0,0,1)` onto the plane ⊥ to
+     `et`)
    - `el` — longitudinal direction (`en × et`)
 4. Rotates `el` about `et` by the linearly varying helix angle `α(t)` to
    produce the fibre direction `f0`.

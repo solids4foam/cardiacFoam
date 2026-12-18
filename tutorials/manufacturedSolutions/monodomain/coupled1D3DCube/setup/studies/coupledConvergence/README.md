@@ -47,7 +47,8 @@ done
 python3 ../summarize.py results
 ```
 
-The omnidriver specs for this study are `sweep_active.json` and `sweep_bidirectional.json`.
+The runs of this study are listed in `sweep_active.json` and
+`sweep_bidirectional.json`.
 
 ## Measured behaviour
 

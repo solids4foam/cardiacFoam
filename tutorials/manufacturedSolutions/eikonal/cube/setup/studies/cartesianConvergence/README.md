@@ -18,7 +18,8 @@ single-event template (the default) and with `-template sine`.
 ## Execution
 
 Each run is a copy of the case in `results/` (ignored by git), named
-`hex_<d>D[_sine]_N<n>`, the names that `../summarize.py` reads. From this folder:
+`hex_<d>D[_sine]_N<n>`, the names that `../summarize.py` reads. From this
+folder:
 
 ```bash
 mkdir -p results
@@ -37,7 +38,9 @@ done
 python3 ../summarize.py results
 ```
 
-The closest omnidriver spec for this study is `sweep_hex_convergence.json`: the 1D and 2D runs have no ECG (`ecg no` in `constant/electroProperties` and no `constant/ecgProperties`).
+The runs of this study are listed in `sweep_hex_convergence.json`, except that
+the 1D and 2D runs have no ECG (`ecg no` in `constant/electroProperties` and no
+`constant/ecgProperties`).
 
 ## Measured behaviour
 

@@ -41,7 +41,7 @@ done
 python3 ../summarize.py results
 ```
 
-The omnidriver spec for this study is `sweep_tet_dt_half.json`.
+The runs of this study are listed in `sweep_tet_dt_half.json`.
 
 ## Measured behaviour
 

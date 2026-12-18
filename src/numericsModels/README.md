@@ -1,6 +1,9 @@
 # numericsModels
 
-The discretisation pieces the tissue solvers share: how a sealed heart wall and a heart-bath interface are treated on the mesh. They depend only on OpenFOAM's finite-volume library, so they carry no knowledge of monodomain, bidomain or bath; the solvers call them.
+The discretisation pieces the tissue solvers share: how a sealed heart wall and
+a heart-bath interface are treated on the mesh. They depend only on OpenFOAM's
+finite-volume library, so they carry no knowledge of monodomain, bidomain or
+bath; the solvers call them.
 
 ## What's available
 
@@ -37,4 +40,5 @@ src/numericsModels/
 
 ## What this does not own
 
-- The equations and their coupling: the solvers and domains in [electroModels](../electroModels/README.md).
+- The equations and their coupling: the solvers and domains in
+  [electroModels](../electroModels/README.md).

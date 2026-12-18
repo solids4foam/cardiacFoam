@@ -31,11 +31,12 @@ idealizedHeart/
 ```
 
 Every case directory (one holding `Allrun`) is self-contained: its electro
-dictionaries are plain files in its `constant/`, with no variant files or
-links, and everything its `Allrun` runs is inside it or in `mesh/` and
+dictionaries are plain files in its `constant/`, with no variant files or links,
+and everything its `Allrun` runs is inside it or in `mesh/` and
 `prepareHeartMesh` (the regression runner copies only those). The `setup/`
-plotting scripts of a parent directory are for finished runs only. Cases that run the same heart with another model are siblings under
-one directory, whose `README.md` describes what they share.
+plotting scripts of a parent directory are for finished runs only. Cases that
+run the same heart with another model are siblings under one directory, whose
+`README.md` describes what they share.
 
 ## `mesh/`
 
@@ -72,12 +73,11 @@ calls first, writes them from `heartTorso` into `mesh/constant/polyMesh` and
   copied as text, `zeroGradient` on every patch (`Conductivity`:
   `calculated`, the value of the face's cell).
 
-`heartTorso` stores the heart cells and points first, in the order of the
-heart mesh, so this is the heart mesh itself. Its points, faces, owner,
-neighbour and boundary are identical, byte for byte, to the heart mesh this
-directory used to commit, and so are the anatomy fields; `Conductivity`
-carries the 12 significant digits of `heartTorso`. The only cell zone is
-`myocardium` (with the empty torso zones and the four face zones). Raw
+`heartTorso` stores the heart cells and points first, in the order of the heart
+mesh, so this is the heart mesh itself: its points, faces, owner, neighbour and
+boundary are those of the heart mesh, and so are the anatomy fields;
+`Conductivity` carries the 12 significant digits of `heartTorso`. The only cell
+zone is `myocardium` (with the empty torso zones and the four face zones). Raw
 bounding box x:[0.0, 4.0] y:[-2.0, 3.0] z:[-2.0, 2.0], scaled uniformly by
 `0.02` to adult-heart-scale SI metres.
 

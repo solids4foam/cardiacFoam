@@ -55,17 +55,17 @@ compares only the seed profile of the existing run.
 Origin: this work.
 
 With isotropic `M = m I` and a field of the radius alone, the eikonal equation
-becomes `-m (psi'' + 2 psi'/r) + V psi' = 1`, `V = c0 sqrt(m)`, with `psi(R) = Tk`
-and `psi'(Ro) = 0`. The closed form is in
-[`radial_eikonal_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/radial_eikonal_mms.py), and
-`manufacturedRadialEikonalVerifier` evaluates it inside the solver with no manufactured
-source. The surface condition follows the seed profile: `psi(R) = Tk` for `flat`,
-`psi(R) = Tk + R/V` for `front`, and for `curvedFront` the same solution measured from
-the critical radius `r_c = 2 sqrt(m)/c0`, where `psi(r_c) = Tk`. A time at a fixed point
-depends on `R` through `R/L` for `flat`, through a term `(2/Pe_L) ln(R/L)` for `front`,
-and only through the far wall for `curvedFront`. The parameters of
-the problem are `Pe_L = c0 L/sqrt(m)`, with `L = Ro - R`, and `R/L`; the mesh adds
-`h/L`.
+becomes `-m (psi'' + 2 psi'/r) + V psi' = 1`, `V = c0 sqrt(m)`, with
+`psi(R) = Tk` and `psi'(Ro) = 0`. The closed form is in
+[`radial_eikonal_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/radial_eikonal_mms.py),
+and `manufacturedRadialEikonalVerifier` evaluates it inside the solver with no
+manufactured source. The surface condition follows the seed profile:
+`psi(R) = Tk` for `flat`, `psi(R) = Tk + R/V` for `front`, and for `curvedFront`
+the same solution measured from the critical radius `r_c = 2 sqrt(m)/c0`, where
+`psi(r_c) = Tk`. A time at a fixed point depends on `R` through `R/L` for
+`flat`, through a term `(2/Pe_L) ln(R/L)` for `front`, and only through the far
+wall for `curvedFront`. The parameters of the problem are `Pe_L = c0 L/sqrt(m)`,
+with `L = Ro - R`, and `R/L`; the mesh adds `h/L`.
 
 ## Running
 

@@ -3,14 +3,14 @@
 ## What it does
 
 Integrates one ionic model at a single integration point (0-D,
-`electroModel singleCell`), with the membrane voltage solved inside the ionic ODE
-system (`solveVmWithinODESolver` true). The committed case paces a TWorld
+`electroModel singleCell`), with the membrane voltage solved inside the ionic
+ODE system (`solveVmWithinODESolver` true). The committed case paces a TWorld
 endocardial cell twice at a 1000 ms cycle length, integrates the
 `LandNiedererTWorld` active tension, and writes Vm, `cai` and `AV_Ta` traces to
 `postProcessing/` over 2 s.
 
-- **Exercises:** `electroModel singleCell`, the TWorld ionic model with the RKF45
-  integrator, the `LandNiedererTWorld` active-tension model and the
+- **Exercises:** `electroModel singleCell`, the TWorld ionic model with the
+  RKF45 integrator, the `LandNiedererTWorld` active-tension model and the
   single-cell trace writers. Only this case checks a calcium-handling ionic
   model and an active-tension model against reference values in
   `Alltest-regression`.
@@ -126,37 +126,19 @@ The single-cell model writes traces to:
 
 - `postProcessing/<ionicModel>_<tissue>_<stimulusSuffix>.txt`
 
-`./Allrun --plot` also runs `plotVoltage` after the solve; `./plotVoltage` plots an existing run.
+`./Allrun --plot` also runs `plotVoltage` after the solve; `./plotVoltage` plots
+an existing run.
 
 ## Run modes
-
-Manual:
 
 ```bash
 ./Allrun
 ./regression/regressionTest.sh
 ```
 
-omnidriver-managed sweeps (this case IS the default -- omnidriver's `singleCell`
-tutorial record points at this directory and stages a clone of it for every
-case; nothing here is ever written in place):
-
-```bash
-omnidriver --plugin cardiacfoam describe --entry singleCell --cases-root <path to tutorials>
-omnidriver --plugin cardiacfoam sweep-plan --spec setup/sweep_ionic_model_tissue.json --output-dir <scratch output dir>
-omnidriver --plugin cardiacfoam sweep-run  --spec setup/sweep_ionic_model_tissue.json --output-dir <scratch output dir>
-```
-
-`setup/sweep_ionic_model_tissue.json` is this tutorial's own study, in omnidriver's
-tutorial-record vocabulary: a study name is either a
-literal `document:dotted.path` dictionary key
-(`constant/ionicProperties:tissue`, set directly)
-or this record's one allowed axis, `ionicModel` (a bare model name; derives
-`constant/ionicProperties:ionicModel` and this model's catalogued single-cell
-`stim_amplitude`). The study does not vary S2 pacing, so there is no
-`s1s2Protocol`-style axis here; `stim_period_S1`
-(`constant/electroProperties:singleCellStimulus.stim_period_S1`) and
-`constant/ionicProperties:outputVariables.export` are set as direct keys.
+`setup/sweep_ionic_model_tissue.json` is this tutorial's study: 40 cases, each
+pairing an ionic model with a tissue type (`constant/ionicProperties:tissue`).
+It does not vary S2 pacing.
 
 ## Notes on dictionary entries
 

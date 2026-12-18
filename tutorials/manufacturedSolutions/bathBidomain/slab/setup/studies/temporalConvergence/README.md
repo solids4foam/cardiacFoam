@@ -34,7 +34,7 @@ done
 python3 ../summarize.py results
 ```
 
-The omnidriver spec for this study is `sweep_hex_temporal_godunov.json`.
+The runs of this study are listed in `sweep_hex_temporal_godunov.json`.
 
 ## Measured behaviour
 

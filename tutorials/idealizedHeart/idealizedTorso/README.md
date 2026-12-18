@@ -29,16 +29,16 @@ described in "Torso defibrillation" below.
 
 `leadField/regression/regressionTest.sh`, tier `full` (expected skip in
 lightweight mode; needs solids4foam and PETSc). It runs
-`./Allrun sealed parallel -endTime 0.03 -laplacian limited` (6
-subdomains, `scotch`; about 16 min on 6 cores): by 30 ms the Purkinje network
-has excited the endocardium and the front is in the wall. It compares
-`leadField/regression/idealizedTorso.reference` (4 rows, values frozen from an earlier
-run of the code): the lowest `Vm` of the myocardium at 25 and 30 ms
+`./Allrun sealed parallel -endTime 0.03 -laplacian limited` (6 subdomains,
+`scotch`; about 16 min on 6 cores): by 30 ms the Purkinje network has excited
+the endocardium and the front is in the wall. It compares
+`leadField/regression/idealizedTorso.reference` (4 rows, values frozen from an
+earlier run of the code): the lowest `Vm` of the myocardium at 25 and 30 ms
 (`postProcessing/myocardiumVmMin.dat`, tolerance 1e-4 V), which with
 `-laplacian corrected` are about 12 and 14 mV lower, and the electrode
-potentials E5 and LL at 30 ms (`postProcessing/torsoECG.dat`, tolerance
-2e-5 V). `bath` has no regression; its heart-bath interface is
-checked by `manufacturedSolutions/bathBidomain/slab`.
+potentials E5 and LL at 30 ms (`postProcessing/torsoECG.dat`, tolerance 2e-5 V).
+`bath` has no regression; its heart-bath interface is checked by
+`manufacturedSolutions/bathBidomain/slab`.
 
 `torsoDefibrillation/regression/regressionTest.sh`, tier `full`, in either
 build mode. It runs `./Allrun parallel` from 1.4 to 1.43 s (4 subdomains,
@@ -58,10 +58,10 @@ action-potential range; tolerance 1e-4 V).
 
 ## Geometry
 
-`../mesh/heartTorso` (Git LFS) holds the mesh and its `0/` fields. The
-heart cells are those of the idealized ventricles of `../mesh`; the heart/torso
-interface is conformal. Its faces use `conormalHarmonic`, the jump-aware interface gradient in
-the cross term, in both couplings: on the bath shell
+`../mesh/heartTorso` (Git LFS) holds the mesh and its `0/` fields. The heart
+cells are those of the idealized ventricles of `../mesh`; the heart/torso
+interface is conformal. Its faces use `conormalHarmonic`, the jump-aware
+interface gradient in the cross term, in both couplings: on the bath shell
 (`manufacturedSolutions/bathBidomain/sphericalShell`) `distanceWeightedHarmonic`
 loses second order in the blood pool next to the concave interface.
 
@@ -86,12 +86,13 @@ orthonormal). Membrane: `chi` 1400 cm^-1, `cm` 1 µF/cm^2.
 
 ## Model
 
-- Myocardium: `myocardiumModel bidomain` on the `myocardium` zone, `implicit`, Godunov
-  coupling, `backward` in time, `deltaT` 2e-5 s.
+- Myocardium: `myocardiumModel bidomain` on the `myocardium` zone, `implicit`,
+  Godunov coupling, `backward` in time, `deltaT` 2e-5 s.
   - Bueno-Orovio with two transmural regions of `t` (`t` = 0 at the
     endocardium): endocardial on `[0, 0.6]`, epicardial on `[0.6, 1]`, blended
     over a width of 0.1.
-  - The apicobasal scaling of `tauSi` (0.97 to 1.04), as in `../electroHeart/monodomain`.
+  - The apicobasal scaling of `tauSi` (0.97 to 1.04), as in
+    `../electroHeart/monodomain`.
   - `constant/prePacingProperties` starts each region from its single-cell
     state paced to steady state at 1000 ms.
 - Purkinje network: `monodomain1DSolver`, `purkinjeGraph`, paced at its root
@@ -178,8 +179,8 @@ With `leadField` and the sealed wall on this mesh:
 | activated cells, 30 ms | 6610 | 6293 |
 
 Inside the junction balls the dip comes from the explicit junction current,
-which the scheme does not limit. The electrode potentials early in the QRS differ
-between the two schemes on this mesh, through the ECG source.
+which the scheme does not limit. The electrode potentials early in the QRS
+differ between the two schemes on this mesh, through the ECG source.
 
 After the solve, `Allrun` writes the lowest `Vm` of the myocardium at each
 written time to `postProcessing/myocardiumVmMin.dat` (`postProcess -dict

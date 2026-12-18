@@ -2,12 +2,12 @@
 
 ## What it does
 
-The 1D-3D junction of [monodomain/coupled1D3DCube](../coupled1D3DCube/README.md) on
-tetrahedra, with the supports cut by a sealed curved wall, inside the wall, or
-overlapping. The myocardium is the sealed-shell monodomain problem of
-[monodomain/sphericalShell](../sphericalShell/README.md) on gmsh tetrahedra,
-and the junction forcing is the continuum one; the case writes the shell and
-graph errors and the junction errors of each terminal against that reference.
+The 1D-3D junction of [monodomain/coupled1D3DCube](../coupled1D3DCube/README.md)
+on tetrahedra, with the supports cut by a sealed curved wall, inside the wall,
+or overlapping. The myocardium is the sealed-shell monodomain problem of
+[monodomain/sphericalShell](../sphericalShell/README.md) on gmsh tetrahedra, and
+the junction forcing is the continuum one; the case writes the shell and graph
+errors and the junction errors of each terminal against that reference.
 
 - **Exercises:** the Purkinje graph to tissue junction where the support is
   cut by the sealed curved wall (the default, terminals on the endocardium),
@@ -17,8 +17,8 @@ graph errors and the junction errors of each terminal against that reference.
   tetrahedra. Only this case's regression checks the junction against its
   continuum definition, including the charge balance across the junctions.
 - **Use it for:** verifying a change to the PVJ coupler, its kernels or its
-  normalisation where a support meets a wall or another support; measuring
-  the junction error against the continuum definition (the
+  normalisation where a support meets a wall or another support; measuring the
+  junction error against the continuum definition (the
   [continuumCoupling](../coupled1D3DCube/setup/studies/continuumCoupling/README.md)
   study runs here and on the cube).
 
@@ -52,13 +52,13 @@ exits 77, an expected skip.
 
 ## Problem
 
-By default a Purkinje graph crosses the cavity on the `x` axis and ends at
-two terminals on the endocardium, `(-0.5, 0, 0)` and `(0.5, 0, 0)`; `-graphY`
-and `-graphY2` move them (below). The junction forcing is the continuum one
+By default a Purkinje graph crosses the cavity on the `x` axis and ends at two
+terminals on the endocardium, `(-0.5, 0, 0)` and `(0.5, 0, 0)`; `-graphY` and
+`-graphY2` move them (below). The junction forcing is the continuum one
 (`reference continuum`, see
-[monodomain/coupled1D3DCube](../coupled1D3DCube/README.md#continuum-reference)), with the
-continuum normalisation taken over the part of the support ball outside the
-inner sphere, `mu >= -r/(2 r1)` about the outward radius at the terminal.
+[monodomain/coupled1D3DCube](../coupled1D3DCube/README.md#continuum-reference)),
+with the continuum normalisation taken over the part of the support ball outside
+the inner sphere, `mu >= -r/(2 r1)` about the outward radius at the terminal.
 
 ```text
 chi Cm dVm/dt = div(G grad Vm) - chi Cm Iion + I_s + S_pvj      r1 < |x| < r2
@@ -69,10 +69,10 @@ chi Cm dV1D/dt = d/ds(g dV1D/ds) - chi Cm Iion1D + I_s1D + I_app1D  on the graph
 `Vm = sqrt(1 + t) F(x)` is the sealed-shell field of
 `manufacturedShellMonodomainReference.H` (`r1 = 0.5`, `r2 = 1`, rotating full
 conductivity tensor `G`, written cell-wise by `setManufacturedFields`).
-`V1D = sqrt(1 + t) cos(pi (x + 0.5))` (`xOrigin -0.5` in both the graph and
-the coupled verifier), whose slope vanishes at both terminals, so the free
-graph ends need no boundary forcing. `G1D`, `g`, `chi`, `Cm`, the FDA ionic
-closure and `purkinjeFibreRadius 1/sqrt(pi)` are those of `monodomain/coupled1D3DCube`.
+`V1D = sqrt(1 + t) cos(pi (x + 0.5))` (`xOrigin -0.5` in both the graph and the
+coupled verifier), whose slope vanishes at both terminals, so the free graph
+ends need no boundary forcing. `G1D`, `g`, `chi`, `Cm`, the FDA ionic closure
+and `purkinjeFibreRadius 1/sqrt(pi)` are those of `monodomain/coupled1D3DCube`.
 
 The graph has its root at the centre and `ceil(N/2)` equal edges per branch
 (edge length `1/(2 ceil(N/2))`), written to `constant/purkinjeGraph` by

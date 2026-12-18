@@ -3,10 +3,10 @@
 ## What it does
 
 Sequential electromechanics on the idealized biventricular heart: a
-`myocardiumModel monodomain` tissue with TNNP cells in the `electro` region, paced in an
-apical box at 2 ms; the `LandNiedererTWorld` active tension reads `Cai` from
-each cell's ionic model and drives a total-Lagrangian neo-Hookean solid in
-the `solid` region. 20 ms.
+`myocardiumModel monodomain` tissue with TNNP cells in the `electro` region,
+paced in an apical box at 2 ms; the `LandNiedererTWorld` active tension reads
+`Cai` from each cell's ionic model and drives a total-Lagrangian neo-Hookean
+solid in the `solid` region. 20 ms.
 
 The mesh, the fibre field, the boundary conditions and the solver settings
 are shared with `../eikonal` and described in [`../README.md`](../README.md).

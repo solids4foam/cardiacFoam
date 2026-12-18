@@ -27,9 +27,8 @@ diff -r monodomain/constant eikonal/constant
   (`prePacingProperties`), and Purkinje-to-myocardium injection at a junction.
   `eikonal` is the only regression that checks values of the all-eikonal
   combination (`myocardiumModel eikonal`, `eikonalSolver1D`,
-  `eikonalPvjCoupler`).
-  `hybrid` is the only regression of the monodomain tissue with the
-  restitution eikonal network on a 3D anatomy; that combination on a 2D
+  `eikonalPvjCoupler`). `hybrid` is the only regression of the monodomain tissue
+  with the restitution eikonal network on a 3D anatomy; that combination on a 2D
   sheet is also checked by
   [`../../electrophysiologyProtocols/purkinjeRestitution2D`](../../electrophysiologyProtocols/purkinjeRestitution2D/README.md).
 - **Use it for:** the healthy baseline of the ventricular cases
@@ -187,16 +186,16 @@ RV terminals leave the mesh. 46 PVJs on the basal rim sit up to 0.5 mm past
 the open base plane. On the pig tree the probe activates at 32.5 ms
 (`monodomain`) and 34.5 ms (`hybrid`).
 
-Each junction's current is spread over the tissue within `pvjRadius` of it,
-so the radius is the smallest the mesh allows at every junction of both
-trees (`1.65e-3`; the coarsest junction cell, mid-wall on the pig tree, is
-1.60 mm across). A junction is physiologically a point contact, and a larger
-sphere dilutes the current: at `2.5e-3` only 26% of the pig
-tree's intramural junctions captured the tissue within 40 ms under
-`hybrid`. At `1.65e-3` every junction of both trees captures; at `rPvj 1000`
-intramural junctions capture after ~11 ms against ~5 ms at the surface, so
-the pig tree activates slightly more slowly than the human tree, and faster below `rPvj` 300.
-"Inside the wall" counts PVJs deeper than 0.15 of the wall thickness.
+Each junction's current is spread over the tissue within `pvjRadius` of it, so
+the radius is the smallest the mesh allows at every junction of both trees
+(`1.65e-3`; the coarsest junction cell, mid-wall on the pig tree, is 1.60 mm
+across). A junction is physiologically a point contact, and a larger sphere
+dilutes the current: at `2.5e-3` only 26% of the pig tree's intramural junctions
+captured the tissue within 40 ms under `hybrid`. At `1.65e-3` every junction of
+both trees captures; at `rPvj 1000` intramural junctions capture after ~11 ms
+against ~5 ms at the surface, so the pig tree activates slightly more slowly
+than the human tree, and faster below `rPvj` 300. "Inside the wall" counts PVJs
+deeper than 0.15 of the wall thickness.
 
 ## ECG electrodes
 
@@ -229,10 +228,10 @@ logs the face Péclet number (`src/numericsModels/advection/facePeclet.H`).
 `c0 29.7` gives 0.56 m/s along the fibre and 0.25 m/s across
 ($c_0\sqrt{\sigma/(\chi C_m)}$), within measured human ventricular values.
 
-The Purkinje junction radius (`pvjRadius`) seeds a ball of activation, each cell at
-the terminal time plus its metric distance over `c0` (`seedProfile front`), and
-the curvature of the front leaving it delays activation, so the radius acts weakly
-as the junction delay. Keep it fixed when comparing meshes.
+The Purkinje junction radius (`pvjRadius`) seeds a ball of activation, each cell
+at the terminal time plus its metric distance over `c0` (`seedProfile front`),
+and the curvature of the front leaving it delays activation, so the radius acts
+weakly as the junction delay. Keep it fixed when comparing meshes.
 
 ## Notes on dictionary entries
 
@@ -252,12 +251,13 @@ APD-determining time constant of the Bueno-Orovio-Cherry-Fenton model;
 single-cell APD90 measurements (RKF45, S1 pacing) rather than the library's
 generic wide-range defaults.
 
-**Schemes.** The three cases have identical copies of `system/`. The `fvSchemes` entries for the
-advection direction, the bounded `div(phiU,activationTime)` reconstruction and
-the `c0 |grad psi|_M` convection term, and the eikonal entries of
-`fvSolution`, apply to `eikonal` only; the other two cases do not read them. `system/setExprFieldsDict` preloads `tm` so that the expression
-reads it as an owned, mutable field instead of triggering the auto-fetch
-path of `setExprFields`. `system/controlDict` sets `endTime 0.04`; the eikonal
+**Schemes.** The three cases have identical copies of `system/`. The `fvSchemes`
+entries for the advection direction, the bounded `div(phiU,activationTime)`
+reconstruction and the `c0 |grad psi|_M` convection term, and the eikonal
+entries of `fvSolution`, apply to `eikonal` only; the other two cases do not
+read them. `system/setExprFieldsDict` preloads `tm` so that the expression reads
+it as an owned, mutable field instead of triggering the auto-fetch path of
+`setExprFields`. `system/controlDict` sets `endTime 0.04`; the eikonal
 myocardium overrides its own time control internally regardless of
 `controlDict`, per `eikonalMyocardiumDomain::applyModelTimeControls`.
 

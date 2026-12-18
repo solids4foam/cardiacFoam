@@ -47,7 +47,9 @@ done
 python3 ../summarize.py results
 ```
 
-The closest omnidriver spec for this study is `sweep_temporal_convergence.json`: these 1D and 2D runs have no ECG (`ecg no` in `constant/electroProperties` and no `constant/ecgProperties`).
+The runs of this study are listed in `sweep_temporal_convergence.json`, except
+that the 1D and 2D runs have no ECG (`ecg no` in `constant/electroProperties`
+and no `constant/ecgProperties`).
 
 The extended `sbdf2`/`backward` ladders add `-dt 0.00078125` and
 `-dt 0.000390625`, `-dim 1 -N 1280` and `-dim 3 -N 80` with the same command.

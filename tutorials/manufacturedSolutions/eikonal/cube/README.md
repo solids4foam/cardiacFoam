@@ -9,10 +9,10 @@ centre has the smallest x, y or z (on hexahedra the first cell layer). The
 case writes the activation-time errors against the exact solution and, in 3D,
 the eikonal-driven ECG errors against its reference integral.
 
-- **Exercises:** the interior discretisation of the eikonal myocardium (the metric
-  term, the corrected Laplacian, the cell-gradient reconstruction, the outer
-  fixed point) and `eikonalECG` with its template. It does not check a wall
-  treatment, the zero-gradient outer boundary of ordinary runs or the
+- **Exercises:** the interior discretisation of the eikonal myocardium (the
+  metric term, the corrected Laplacian, the cell-gradient reconstruction, the
+  outer fixed point) and `eikonalECG` with its template. It does not check a
+  wall treatment, the zero-gradient outer boundary of ordinary runs or the
   placement of internal seeds; sealed curved walls are checked by
   [sphericalShell](../sphericalShell/README.md). Only this case's regression
   checks `eikonalECG` against an exact reference.
@@ -49,18 +49,18 @@ does not check that the outer iteration converged, so a run that stops at
 Origin: this work, for both the activation-time and the eikonal-driven ECG
 problems.
 
-The activation-time field (`-conductivity rotated`, default, or `axis`; 1D/2D/3D)
-and the eikonal-driven ECG are defined in the construction document
-[eikonal_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/eikonal/eikonal_mms.pdf), sections
-"Cartesian eikonal field" and "Eikonal-driven ECG", with the generators
-[`cartesian_eikonal_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/cartesian_eikonal_mms.py) and
-[`eikonal_ecg_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/eikonal_ecg_mms.py) and the NumPy
-references [`cartesian_eikonal.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/cartesian_eikonal.py)
-and [`eikonal_ecg.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/reference/eikonal_ecg.py). The exact
-activation time is imposed on every face and on the cells of smallest centre
-`x`, `y` or `z`. The solver evaluates the ECG with the reconstructed `grad psi`
-of the computed field; the reference is a Gauss-Legendre order-48 quadrature of
-the exact integrand.
+The activation-time field (`-conductivity rotated`, default, or `axis`;
+1D/2D/3D) and the eikonal-driven ECG are defined in the construction document
+[eikonal_mms.pdf](https://github.com/svcHeidi/cardiac-mms/blob/v1/docs/eikonal/eikonal_mms.pdf),
+sections "Cartesian eikonal field" and "Eikonal-driven ECG", with the generators
+[`cartesian_eikonal_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/cartesian_eikonal_mms.py)
+and
+[`eikonal_ecg_mms.py`](https://github.com/svcHeidi/cardiac-mms/blob/v1/eikonal_ecg_mms.py)
+and the NumPy references `reference/cartesian_eikonal.py` and
+`reference/eikonal_ecg.py`. The exact activation time is imposed on every face
+and on the cells of smallest centre `x`, `y` or `z`. The solver evaluates the
+ECG with the reconstructed `grad psi` of the computed field; the reference is a
+Gauss-Legendre order-48 quadrature of the exact integrand.
 
 ### Single-event template
 
@@ -68,12 +68,12 @@ the exact integrand.
 action-potential-like event. `templateDuration` and `templateRise`, defaults
 `64` and `4`, are set from the activation range `e^3 - 1 = 19.1`:
 
-- `templateDuration` (about the range over 0.3) exceeds the range, so upstroke and
-  repolarisation never meet in one sample and `U'(t - psi)` keeps one sign
+- `templateDuration` (about the range over 0.3) exceeds the range, so upstroke
+  and repolarisation never meet in one sample and `U'(t - psi)` keeps one sign
   across the cube;
-- `templateRise` (about 0.2 times the range) keeps the upstroke near one cell wide at
-  `x = y = z = 1`, where `|grad psi|` is twenty times its value at the origin,
-  on the coarsest mesh.
+- `templateRise` (about 0.2 times the range) keeps the upstroke near one cell
+  wide at `x = y = z = 1`, where `|grad psi|` is twenty times its value at the
+  origin, on the coarsest mesh.
 
 The sampling window, `-6` to `92` by `0.25`, covers the whole event at every
 point. `sigmaExtracellular` is `1/(4 pi)` = `0.07957747154594767`, for which
@@ -95,9 +95,10 @@ templates.
 
 ### Stack
 
-- myocardium model: `myocardiumModel eikonal`, the metric term `c0 |grad psi|_M` as
-  the bounded convection term `u . grad psi` (`div(phiU,activationTime) Gauss
-  linearUpwind limitedGrad`) or evaluated explicitly (`-formulation`)
+- myocardium model: `myocardiumModel eikonal`, the metric term `c0 |grad psi|_M`
+  as the bounded convection term `u . grad psi`
+  (`div(phiU,activationTime) Gauss linearUpwind limitedGrad`) or evaluated
+  explicitly (`-formulation`)
 - outer fixed point: `nOuterCorrectors 8000`, relaxation 0.9, residual
   tolerance `1e-8` (`-tolerance`)
 - field verifier: `manufacturedEikonalVerifier`
@@ -158,10 +159,10 @@ E1-E5 lie outside the cube; R1-R156 are the electrodes of
 [monodomain/cube](../../monodomain/cube/README.md). The ECG runs in 3D
 only.
 
-`postProcessing/manufacturedEikonalActivationTime.dat` holds the
-activation-time errors and the bulk, boundary and gradient rows of
-[Bulk, boundary and gradient rows](../../README.md#bulk-boundary-and-gradient-rows);
-in 3D, `postProcessing/eikonalECG.dat` holds the electrode traces,
+`postProcessing/manufacturedEikonalActivationTime.dat` holds the activation-time
+errors and the bulk, boundary and gradient rows of [Bulk, boundary and gradient
+rows](../../README.md#bulk-boundary-and-gradient-rows); in 3D,
+`postProcessing/eikonalECG.dat` holds the electrode traces,
 `postProcessing/manufacturedEikonalECG_ECG.dat` the traces with their
 references, and `postProcessing/manufacturedEikonalECGSummary_ECG.dat` the L1,
 L2 and Linf error over time of every electrode.
@@ -181,8 +182,8 @@ tables.
 
 ## Variants
 
-- [sphericalShell](../sphericalShell/README.md): sealed curved walls crossed by a
-  rotated conductivity, with a pinned stimulus ball; `-ecg` adds the ECG of
+- [sphericalShell](../sphericalShell/README.md): sealed curved walls crossed by
+  a rotated conductivity, with a pinned stimulus ball; `-ecg` adds the ECG of
   the shell field.
 
 ## Notes on dictionary entries
@@ -231,10 +232,10 @@ uniform in `[0.05, 1.0]`. The spherical shell uses five directions with
 `|e| = 1.2, 1.4, 1.6, 1.8, 2.0`, as in `monodomain/sphericalShell`.
 
 **Spherical shell.** The mesh is the cubed-sphere shell described in
-[sphericalShell](../sphericalShell/README.md#mesh). The eikonal-driven ECG of the shell field is off
-unless `Allrun -ecg` selects `electroProperties.eikonalECG` (`ecg yes`), which
-reads that case's `ecgProperties`; the template, its parameters and its sampling are
-those of the cube case, and `-template sine` writes `local/ecgSampling` and
-`local/ecgTemplate`. The reference integrates the same kernel over the
-shell with a spherical Gauss rule; electrodes lie outside the outer sphere
-`|x| = 1`.
+[sphericalShell](../sphericalShell/README.md#mesh). The eikonal-driven ECG of
+the shell field is off unless `Allrun -ecg` selects
+`electroProperties.eikonalECG` (`ecg yes`), which reads that case's
+`ecgProperties`; the template, its parameters and its sampling are those of the
+cube case, and `-template sine` writes `local/ecgSampling` and
+`local/ecgTemplate`. The reference integrates the same kernel over the shell
+with a spherical Gauss rule; electrodes lie outside the outer sphere `|x| = 1`.

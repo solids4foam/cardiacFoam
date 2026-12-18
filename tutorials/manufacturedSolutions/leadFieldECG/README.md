@@ -210,23 +210,21 @@ and leaves the outer boundary insulated: the torso
 potential is then constant in each torso slab, and the exact ECG is the
 slab's `2 k S` for any `sigma_1`, `sigma_2`.
 
-The verifier (`reference layered`, `layerInterfaces (-0.5 1.5)`) takes
-`alpha` from the surface currents and the layer conductivities from the
-torso cells. It stops with a fatal error when a torso cell crosses a layer
-interface, when a layer has more than one conductivity, when the surface
-currents are not along `x` or carry a net current. With a current the
-heart slope is `alpha/(Gi + Ge)_xx`: the lead-field conductor is the
-passive bulk conductor of reciprocity for either myocardium, with
-`Gi + Ge` on the heart side of the walls and no wall current (`Vm'` = 0 at the walls),
-so the current part of the solution is exact on the hex mesh for the
-monodomain and the bidomain myocardium alike. The pin and the
-electrodes are those of the slab: `surface1`, `surface2`, `surface6` and
-`torsoLeftFar` lie in the pinned outer layer, `surface5`, `torsoLeft` and
-`nearLeft` in the inner left layer, `surface7` and `nearRight` in the inner
-right layer and `surface3`, `surface4`, `surface8` and `torsoRight` in the
-outer right layer. With
-`alpha != 0` the exact potential varies in the torso, so the point and the
-centroid values differ.
+The verifier (`reference layered`, `layerInterfaces (-0.5 1.5)`) takes `alpha`
+from the surface currents and the layer conductivities from the torso cells. It
+stops with a fatal error when a torso cell crosses a layer interface, when a
+layer has more than one conductivity, when the surface currents are not along
+`x` or carry a net current. With a current the heart slope is
+`alpha/(Gi + Ge)_xx`: the lead-field conductor is the passive bulk conductor of
+reciprocity for either myocardium, with `Gi + Ge` on the heart side of the walls
+and no wall current (`Vm'` = 0 at the walls), so the current part of the
+solution is exact on the hex mesh for the monodomain and the bidomain myocardium
+alike. The pin and the electrodes are those of the slab: `surface1`, `surface2`,
+`surface6` and `torsoLeftFar` lie in the pinned outer layer, `surface5`,
+`torsoLeft` and `nearLeft` in the inner left layer, `surface7` and `nearRight`
+in the inner right layer and `surface3`, `surface4`, `surface8` and `torsoRight`
+in the outer right layer. With `alpha != 0` the exact potential varies in the
+torso, so the point and the centroid values differ.
 
 ### `-problem wallCurrent`: the slab with a wall current
 
