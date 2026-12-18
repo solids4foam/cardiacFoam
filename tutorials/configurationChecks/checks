@@ -59,6 +59,14 @@ monodomainExplicitBatchedHost          slab  monodomainExplicit                 
 monodomainExplicitBatchedCuda          slab  monodomainExplicit                     pass  ionicProperties:ionicModel=BuenoOroviocompactBatched  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedSubsteps=10  ionicProperties:batchedBackend=cuda  needs=cuda
 monodomainStewartBatchedHost           slab  monodomainExplicit                     pass  ionicProperties:ionicModel=StewartcompactBatched  ionicProperties:tissue=myocyte  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedSubsteps=10  ionicProperties:batchedBackend=host
 monodomainStewartBatchedCuda           slab  monodomainExplicit                     pass  ionicProperties:ionicModel=StewartcompactBatched  ionicProperties:tissue=myocyte  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedSubsteps=10  ionicProperties:batchedBackend=cuda  needs=cuda
+# Two ionic models (TNNP and Gaur), each with ionicHeterogeneity and
+# ionicConstantOverrides: scalar, and batched on the host and on a CUDA device,
+# with RL1 and RL2
+monodomainIonicModelsHeterogeneity             slab  monodomainIonicModelsHeterogeneity  pass
+monodomainIonicModelsHeterogeneityBatchedHost  slab  monodomainIonicModelsHeterogeneity  pass  ionicProperties:ionicModels/left/ionicModel=TNNPcompactBatched  ionicProperties:ionicModels/right/ionicModel=GaurcompactBatched  ionicProperties:batchedSubsteps=50  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedBackend=host
+monodomainIonicModelsHeterogeneityBatchedCuda  slab  monodomainIonicModelsHeterogeneity  pass  ionicProperties:ionicModels/left/ionicModel=TNNPcompactBatched  ionicProperties:ionicModels/right/ionicModel=GaurcompactBatched  ionicProperties:batchedSubsteps=50  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedBackend=cuda  needs=cuda
+monodomainIonicModelsHeterogeneityBatchedRL2Host  slab  monodomainIonicModelsHeterogeneity  pass  ionicProperties:ionicModels/left/ionicModel=TNNPcompactBatched  ionicProperties:ionicModels/right/ionicModel=GaurcompactBatched  ionicProperties:batchedSubsteps=50  ionicProperties:batchedIntegrator=RL2  ionicProperties:batchedBackend=host
+monodomainIonicModelsHeterogeneityBatchedRL2Cuda  slab  monodomainIonicModelsHeterogeneity  pass  ionicProperties:ionicModels/left/ionicModel=TNNPcompactBatched  ionicProperties:ionicModels/right/ionicModel=GaurcompactBatched  ionicProperties:batchedSubsteps=50  ionicProperties:batchedIntegrator=RL2  ionicProperties:batchedBackend=cuda  needs=cuda
 # A keyword starting with '_' is a case variable; it changes nothing
 monodomainCaseVariable                 slab  monodomainExplicit                     pass  myocardiumProperties:_caseVariable=1
 bidomain                               slab  bidomain                               pass

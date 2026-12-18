@@ -73,6 +73,13 @@ close:1e-8:1e-10  monodomainExplicitBatchedHost        monodomainExplicitBatched
 close:1e-8:1e-10  monodomainExplicitBatchedHost        monodomainExplicitBatchedCuda                    0.005/ionicCurrent
 close:1e-8:1e-10  monodomainStewartBatchedHost         monodomainStewartBatchedCuda                     0.005/Vm
 close:1e-8:1e-10  monodomainStewartBatchedHost         monodomainStewartBatchedCuda                     0.005/ionicCurrent
+# Two ionic models with heterogeneity and overrides: batched as scalar, and
+# CUDA as host, for RL1 and RL2
+close:0:1e-3      monodomainIonicModelsHeterogeneity  monodomainIonicModelsHeterogeneityBatchedHost  0.005/Vm
+close:0:1e-3      monodomainIonicModelsHeterogeneity  monodomainIonicModelsHeterogeneityBatchedRL2Host  0.005/Vm
+close:1e-8:1e-10  monodomainIonicModelsHeterogeneityBatchedHost  monodomainIonicModelsHeterogeneityBatchedCuda  0.005/Vm
+close:1e-8:1e-10  monodomainIonicModelsHeterogeneityBatchedRL2Host  monodomainIonicModelsHeterogeneityBatchedRL2Cuda  0.005/Vm
+differ            monodomainIonicModelsHeterogeneityBatchedHost  monodomainIonicModelsHeterogeneityBatchedRL2Host  0.005/Vm
 
 # Parallel runs must reproduce the serial ones up to round-off: rtol covers
 # the 8 significant digits written, atol the round-off in values near zero
