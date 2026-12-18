@@ -1,0 +1,102 @@
+/*---------------------------------------------------------------------------*\
+License
+    This file is part of cardiacFoam.
+
+    cardiacFoam is free software: you can redistribute it and/or modify it
+    under the terms of the GNU General Public License as published by the
+    Free Software Foundation, either version 3 of the License, or (at your
+    option) any later version.
+
+    cardiacFoam is distributed in the hope that it will be useful, but
+    WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+    General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with cardiacFoam.  If not, see <http://www.gnu.org/licenses/>.
+
+Description
+    Rush-Larsen and exponential state updates shared by host and device code.
+
+Author
+    Simao Nieto de Castro, UCD.
+\*---------------------------------------------------------------------------*/
+
+#ifndef rushLarsenUpdate_H
+#define rushLarsenUpdate_H
+
+#include "StimulusProtocolPOD.H"
+
+#include <cmath>
+
+namespace Foam
+{
+
+//- Whether (tau, steadyState) define a Rush-Larsen update
+template<class Scalar>
+CARDIAC_HOST_DEVICE inline bool validRushLarsenParameters
+(
+    const Scalar tau,
+    const Scalar steadyState
+)
+{
+#ifdef __CUDA_ARCH__
+    return tau >= Scalar(0) && ::isfinite(steadyState);
+#else
+    return tau >= Scalar(0) && std::isfinite(steadyState);
+#endif
+}
+
+
+//- Exact gate update over dt; the steady state when tau = 0
+template<class Scalar>
+CARDIAC_HOST_DEVICE inline Scalar rushLarsenStep
+(
+    const Scalar y,
+    const Scalar steadyState,
+    const Scalar tau,
+    const Scalar dt
+)
+{
+#ifdef __CUDA_ARCH__
+    return
+        (tau > Scalar(0))
+      ? steadyState + (y - steadyState)*::exp(-dt/tau)
+      : steadyState;
+#else
+    return
+        (tau > Scalar(0))
+      ? steadyState + (y - steadyState)*std::exp(-dt/tau)
+      : steadyState;
+#endif
+}
+
+
+//- Exponential update of a state from its rate and self-derivative
+template<class Scalar>
+CARDIAC_HOST_DEVICE inline Scalar exponentialStep
+(
+    const Scalar y,
+    const Scalar rate,
+    const Scalar selfDerivative,
+    const Scalar dt
+)
+{
+    const Scalar z = selfDerivative*dt;
+#ifdef __CUDA_ARCH__
+    const Scalar phi =
+        (::fabs(z) < Scalar(1e-8)) ? Scalar(1) + Scalar(0.5)*z : ::expm1(z)/z;
+#else
+    const Scalar phi =
+        (std::fabs(z) < Scalar(1e-8))
+      ? Scalar(1) + Scalar(0.5)*z
+      : std::expm1(z)/z;
+#endif
+    return y + dt*rate*phi;
+}
+
+} // End namespace Foam
+
+#endif
+
+// ************************************************************************* //

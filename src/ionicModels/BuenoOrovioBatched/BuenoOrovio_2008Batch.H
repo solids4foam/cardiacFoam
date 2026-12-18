@@ -151,8 +151,10 @@ CARDIAC_HOST_DEVICE inline void BuenoOrovioComputeVariablesBatch
 
         const double vInftyLocal = bo_heaviside(c_thetaVm - Su);
 
+        // wInfty is held at its u = 0 value below rest
+        const double SuNonNegative = (Su > 0.0) ? Su : 0.0;
         const double wInftyLocal =
-            (1.0 - hO) * (1.0 - Su / c_tauWInfty)
+            (1.0 - hO) * (1.0 - SuNonNegative / c_tauWInfty)
           + hO * c_wInftyStar;
 
         const double invTauV =

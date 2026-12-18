@@ -34,7 +34,7 @@ Select a batched model by its `<Model>compactBatched` name in
 ```foam
 ionicModel          TNNPcompactBatched;
 tissue              epicardialCells;
-batchedIntegrator   rushLarsen;   // or euler (default)
+batchedIntegrator   RL1;          // euler (default) | RL1 | RL2
 batchedSubsteps     5;            // ionic substeps in one time step
 batchedBackend      auto;         // auto (default) | host | cuda
 ```

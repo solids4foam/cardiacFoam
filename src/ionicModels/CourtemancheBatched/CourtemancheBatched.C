@@ -329,9 +329,7 @@ bool Foam::CourtemancheBatched::rushLarsenParametersFromHotPathSupport
     {
         tau = supportValues[COURTEMANCHE_BATCH_SUPPORT_tau_cajsr_v];
         steadyState = supportValues[COURTEMANCHE_BATCH_SUPPORT_gInf_cajsr_v];
-        return tau > VSMALL
-            && std::isfinite(tau)
-            && std::isfinite(steadyState);
+        return validRushLarsenParameters(tau, steadyState);
     }
 
     const auto& entry = CourtemancheRushLarsenDispatch[stateI];
@@ -369,6 +367,7 @@ void Foam::CourtemanchecompactBatched::solveODE
 #ifdef HAS_CUDA
     if (useDevice_ && !utilitiesMode())
     {
+        checkDeviceIntegrator();
         solveOnDevice(stepStartTime, deltaT, Vm, Im);
         return;
     }

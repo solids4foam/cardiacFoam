@@ -12,6 +12,18 @@ breaks existing cases with **Breaking**.
 
 ### Added
 
+- `batchedIntegrator RL2` for batched ionic models: second-order
+  Rush–Larsen. A half step gives the midpoint state; the full step uses the
+  rates, gate steady states and time constants evaluated there, with the
+  exact exponential update for the gates each model marks as Rush–Larsen and
+  the explicit midpoint rule for the other states. Two model evaluations per
+  step; host path only (a CUDA device stops with an error).
+- Batched `RL1` and `RL2` advance the fast non-gate states with an
+  exponential update from analytic self-derivatives: calcium and buffers of
+  Grandi, TWorld and Fabbri, and the IKr Markov chain of TWorld and
+  ToR-ORd. These models failed with any `batchedSubsteps 1` step above about
+  12–35 µs; `RL2` now runs them at 0.1 ms per step (TWorld at 0.05 ms).
+  Host path only.
 - Newton solver for the advection-diffusion eikonal: `eikonalNonlinearSolver
   newton` in `myocardiumProperties` solves the same discrete equation by PETSc
   SNES (Jacobian-free Newton-Krylov, or a coloured finite-difference Jacobian
@@ -42,6 +54,10 @@ breaks existing cases with **Breaking**.
 
 ### Changed
 
+- **Breaking:** `batchedIntegrator rushLarsen` is now `batchedIntegrator
+  RL1` (first-order Rush–Larsen), alongside the new `RL2`. Cases that select
+  `rushLarsen` stop with "Unknown batchedIntegrator" and list the valid
+  values. The tutorials and pre-pacing examples use `RL1`.
 - **Breaking:** the electro model reads one dictionary per topic:
   `electroProperties` (root), `myocardiumProperties`, `ionicProperties`,
   `conductionSystemProperties`, `torsoProperties`, `ecgProperties` and
@@ -63,6 +79,14 @@ breaks existing cases with **Breaking**.
 
 ### Fixed
 
+- Bueno–Orovio (`BuenoOrovio`, `BuenoOrovioBatched`): below rest (u < 0) the
+  slow gate's steady state `wInfty` is held at 1, its value at u = 0. Before,
+  `1 - u/tauWInfty` rose above 1 there, and after an undershoot the next
+  action potential could grow without bound. Results change only where u
+  goes below 0.
+- Batched `RL1`: a gate whose time constant underflows to 0 now takes
+  its steady state, the limit of the exact update, instead of a forward
+  Euler step with an infinite rate.
 - Bath bidomain cases with a myocardium `cellZone` no longer stop at start-up
   ("no fvMeshSubset mapping was supplied") or read `phiI` at the wrong size
   on restart when cardiacFoam is built with GCC 13, as on the OpenCFD

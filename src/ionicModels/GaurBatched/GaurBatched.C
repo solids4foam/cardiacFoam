@@ -232,6 +232,7 @@ void Foam::GaurcompactBatched::solveODE
 #ifdef HAS_CUDA
     if (useDevice_ && !utilitiesMode())
     {
+        checkDeviceIntegrator();
         solveOnDevice(stepStartTime, deltaT, Vm, Im);
         return;
     }
@@ -492,9 +493,7 @@ bool Foam::GaurBatched::rushLarsenParametersFromHotPathSupport
     {
         tau = supportValues[GAUR_BATCH_SUPPORT_tau_aa];
         steadyState = supportValues[GAUR_BATCH_SUPPORT_gInf_aa];
-        return tau > VSMALL
-            && std::isfinite(tau)
-            && std::isfinite(steadyState);
+        return validRushLarsenParameters(tau, steadyState);
     }
 
     const auto& entry = GaurRushLarsenDispatch[stateI];

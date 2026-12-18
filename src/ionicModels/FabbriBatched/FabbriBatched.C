@@ -265,6 +265,41 @@ void Foam::FabbriBatched::evaluateHotPathState
     }
 
     supportValues[FABBRI_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
+
+    const FabbriFastStateDerivatives dfdy =
+        FabbriFastStateSelfDerivatives
+        (
+            CONSTANTS_.cdata(),
+            stateValues[Ca_i],
+            stateValues[Buffer_fCMi],
+            stateValues[Buffer_fCMs],
+            stateValues[Buffer_fTC],
+            stateValues[Buffer_fTMC],
+            stateValues[Buffer_fTMM],
+            stateValues[SR_O]
+        );
+    supportValues[FABBRI_BATCH_SUPPORT_dfdy_Ca_i] = dfdy.Ca_i;
+    supportValues[FABBRI_BATCH_SUPPORT_dfdy_Ca_sub] = dfdy.Ca_sub;
+}
+
+bool Foam::FabbriBatched::selfDerivativeFromHotPathSupport
+(
+    const label stateI,
+    const scalarUList& supportValues,
+    scalar& selfDerivative
+) const
+{
+    switch (stateI)
+    {
+        case Ca_i:
+            selfDerivative = supportValues[FABBRI_BATCH_SUPPORT_dfdy_Ca_i];
+            return true;
+        case Ca_sub:
+            selfDerivative = supportValues[FABBRI_BATCH_SUPPORT_dfdy_Ca_sub];
+            return true;
+        default:
+            return false;
+    }
 }
 
 bool Foam::FabbriBatched::rushLarsenParametersFromHotPathSupport
@@ -314,6 +349,7 @@ void Foam::FabbricompactBatched::solveODE
 #ifdef HAS_CUDA
     if (useDevice_ && !utilitiesMode())
     {
+        checkDeviceIntegrator();
         solveOnDevice(stepStartTime, deltaT, Vm, Im);
         return;
     }

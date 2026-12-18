@@ -29,6 +29,7 @@ Author
 #ifndef batchedIonicModel_H
 #define batchedIonicModel_H
 
+#include "rushLarsenUpdate.H"
 #include "ionicModelGPU.H"
 #include "../ionicModel/batchedIonicCore.H"
 #include "../ionicModel/batchedKernelExecution.H"
@@ -327,11 +328,16 @@ protected:
             const word backend =
                 dict.lookupOrDefault<word>("batchedBackend", "auto");
 
-            if (integratorName_ != "euler" && integratorName_ != "rushLarsen")
+            if
+            (
+                integratorName_ != "euler"
+             && integratorName_ != "RL1"
+             && integratorName_ != "RL2"
+            )
             {
                 FatalIOErrorInFunction(dict)
                     << "Unknown batchedIntegrator '" << integratorName_
-                    << "'. Valid values are euler, rushLarsen."
+                    << "'. Valid values are: euler, RL1, RL2."
                     << exit(FatalIOError);
             }
             if (backend != "auto" && backend != "host" && backend != "cuda")
@@ -393,7 +399,7 @@ protected:
                 return true;
             }
 
-            if (integratorName_ == "rushLarsen")
+            if (integratorName_ == "RL1" || integratorName_ == "RL2")
             {
                 return false;
             }
@@ -401,7 +407,7 @@ protected:
             FatalIOErrorInFunction(dict())
                 << "Unknown batchedIntegrator '" << integratorName_
                 << "' for ionic model " << type()
-                << ". Valid values are: euler, rushLarsen."
+                << ". Valid values are: euler, RL1, RL2."
                 << exit(FatalIOError);
             return false;
         }
@@ -531,6 +537,20 @@ protected:
         inline label nSubsteps() const
         {
             return nSubsteps_;
+        }
+
+        //- Stop when the selected batchedIntegrator has no CUDA kernel
+        void checkDeviceIntegrator() const
+        {
+            if (integratorName_ == "RL2")
+            {
+                FatalIOErrorInFunction(dict())
+                    << "batchedIntegrator RL2 of ionic model "
+                    << type() << " runs on the host path only: the CUDA "
+                    << "kernels advance the gates with first-order "
+                    << "Rush-Larsen. Select RL1, or run without a "
+                    << "CUDA device." << exit(FatalIOError);
+            }
         }
 
         inline label nHotPathSupport() const
@@ -796,9 +816,7 @@ protected:
                 );
 
             return hasParameters
-                && tau > VSMALL
-                && std::isfinite(steadyState)
-                && std::isfinite(tau);
+                && validRushLarsenParameters(tau, steadyState);
         }
 
         void buildPredictorState
@@ -831,9 +849,13 @@ protected:
                 if (useRLForState)
                 {
                     scratch.predictorStateValues[stateI] =
-                        steadyState
-                      + (scratch.stateValues[stateI] - steadyState)
-                       * std::exp(-kernel.dtSubstep/tau);
+                        rushLarsenStep
+                        (
+                            scalar(scratch.stateValues[stateI]),
+                            steadyState,
+                            tau,
+                            scalar(kernel.dtSubstep)
+                        );
                 }
                 else
                 {
@@ -1105,6 +1127,37 @@ protected:
             );
         }
 
+        //- Self-derivative of a fast non-gate state; false if it has none
+        virtual bool selfDerivativeFromHotPathSupport
+        (
+            const label stateI,
+            const scalarUList& supportValues,
+            scalar& selfDerivative
+        ) const
+        {
+            (void)stateI;
+            (void)supportValues;
+            (void)selfDerivative;
+            return false;
+        }
+
+        bool selfDerivativeFromHotPathSupportForCell
+        (
+            const label cellI,
+            const label stateI,
+            const scalarUList& supportValues,
+            scalar& selfDerivative
+        ) const
+        {
+            (void)cellI;
+            return selfDerivativeFromHotPathSupport
+            (
+                stateI,
+                supportValues,
+                selfDerivative
+            );
+        }
+
         virtual void stabilizeStateValues(scalarUList& stateValues) const
         {}
 
@@ -1259,7 +1312,9 @@ protected:
             kernel.vmStateI = vmStateI;
             kernel.solveVm = solveVmWithinODESolver();
             kernel.useExplicitEuler = integratorName_ == "euler";
-            kernel.useRushLarsen = integratorName_ == "rushLarsen";
+            kernel.useRushLarsen2 = integratorName_ == "RL2";
+            kernel.useRushLarsen =
+                integratorName_ == "RL1" || kernel.useRushLarsen2;
 
             if (hasVmRate() && !kernel.solveVm)
             {
@@ -1278,7 +1333,7 @@ protected:
                 FatalIOErrorInFunction(dict())
                     << "Unknown batchedIntegrator '" << integratorName_
                     << "' for ionic model " << type() << ". "
-                    << "Valid values are: euler, rushLarsen."
+                    << "Valid values are: euler, RL1, RL2."
                     << exit(FatalIOError);
             }
             const label sampleCell =

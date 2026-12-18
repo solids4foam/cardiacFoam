@@ -41,7 +41,7 @@ int main(int argc,char** argv)
         require(raw.uploadCellConstants(first,2,2,1),"raw upload did not invalidate revision");
         CARDIAC_CUDA_CHECK(cudaMemcpy(actual,raw.d_cellConstants,sizeof(actual),cudaMemcpyDeviceToHost));
         require(std::memcmp(actual,first,sizeof(actual))==0,"raw/cached upload contents");
-        for (const word& method:wordList({"euler","rushLarsen"}))
+        for (const word& method:wordList({"euler","RL1"}))
         for (bool solveVm:{false,true})
         for (label cells:{label(2),mesh.nCells()})
         {
