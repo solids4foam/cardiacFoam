@@ -31,6 +31,9 @@ breaks existing cases with **Breaking**.
 - Boundary non-orthogonal correction for prescribed (fixed-value) walls, a
   consistent corrected Gauss gradient scheme, and options of the eikonal
   cube tutorial that use them (#111).
+- Before each release, CI builds cardiacFoam and runs the tutorial
+  regressions and smoke test on OpenFOAM v2406 and v2506 too, in the
+  lightweight build mode (`preReleaseVersions` workflow, #107).
 - `redistributeRestartState` moves the ionic states of a myocardium
   `cellZone` (`cellZone` in `myocardiumProperties`), so a heart inside a torso
   can be decomposed from and reconstructed to a restart state; a state file
