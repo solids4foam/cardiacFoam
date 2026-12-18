@@ -23,7 +23,9 @@ breaks existing cases with **Breaking**.
   blocks, `ionicHeterogeneity`, pre-pacing, restart). In electromechanics
   with `activeTensionSignal electro` the cells and the active tension
   advance as one cell system; each cell integrates its own voltage and
-  fires the first `singleCellStimulus` pulse at its activation time.
+  fires the first `singleCellStimulus` pulse at its activation time. The
+  `electromechanicsProtocols/eikonalIonicSlab` tutorial runs it with two cell
+  types.
 
 - Newton solver for the advection-diffusion eikonal: `eikonalNonlinearSolver
   newton` in `myocardiumProperties` solves the same discrete equation by PETSc

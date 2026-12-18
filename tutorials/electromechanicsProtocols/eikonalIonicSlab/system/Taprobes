@@ -1,0 +1,34 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2412                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+
+type            probes;
+region          solid;
+libs            ("libsampling.so");
+enabled         true;
+
+writeControl    timeStep;
+writeInterval   10;
+
+fields
+(
+    Ta
+);
+
+// Pairs at three positions along the fibres: endocardial block (z = 1.25 mm)
+// then epicardial block (z = 5.75 mm)
+probeLocations
+(
+    (0.00075 0.00125 0.00125)
+    (0.00075 0.00125 0.00575)
+    (0.01025 0.00125 0.00125)
+    (0.01025 0.00125 0.00575)
+    (0.01925 0.00125 0.00125)
+    (0.01925 0.00125 0.00575)
+);
+
+// ************************************************************************* //

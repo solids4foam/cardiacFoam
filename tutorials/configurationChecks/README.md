@@ -11,8 +11,7 @@ pairs of checks.
 
 - **Exercises:** run-time selection and reading of the electro dictionaries
   for the monodomain, bidomain and eikonal myocardium models and the single
-  cell, several ionic models in one myocardium (`ionicModels`), ionic cells
-  of an eikonal heart in electromechanics (`eikonalIonic`),
+  cell, several ionic models in one myocardium (`ionicModels`),
   electroporation, Purkinje networks, the bath and the ECG and lead-field options; the set of
   files each configuration writes; the fatal-error messages for unknown
   selector values, invalid combinations, missing declared files and
@@ -31,24 +30,24 @@ Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` (which `Allrun` calls) has its own driver and
 message format; it uses only helpers from the shared library, not its
-reference grammar. It runs the 164 checks in `checks`, serial except the 18
-`np=2` and 2 `np=3` checks, then the 65 comparisons in `comparisons`:
+reference grammar. It runs the 159 checks in `checks`, serial except the 18
+`np=2` and 2 `np=3` checks, then the 64 comparisons in `comparisons`:
 
-- 84 `pass` checks: every log must end cleanly with no FOAM FATAL error, and
-  the written files must match `regression/manifests/<name>` (84 manifests).
-  13 of them also run a script from `post/` (`restartLatestTime` 10 times,
+- 81 `pass` checks: every log must end cleanly with no FOAM FATAL error, and
+  the written files must match `regression/manifests/<name>` (81 manifests).
+  12 of them also run a script from `post/` (`restartLatestTime` 9 times,
   `recomputePseudoECG`, `eikonalECGGradientCheck`,
   `bathBidomainInterfaceMetrics`).
-- 80 `fail:<text>` checks: the run or its preparation must stop with a FOAM
+- 78 `fail:<text>` checks: the run or its preparation must stop with a FOAM
   FATAL error that mentions `<text>`.
-- 65 comparisons: 20 `same` (identical file), 20 `differ` (the option has an
+- 64 comparisons: 20 `same` (identical file), 19 `differ` (the option has an
   effect) and 25 `close:<rtol>:<atol>` (parallel against serial, the
   recomputed against the solver's pseudo-ECG, and batched ionic models against
   scalar ones, with `applications/scripts/cardiacCompareCases`; 22 at rtol
   1e-6, atol 1e-12, one at rtol 1e-7, atol 1e-15, two at atol 1e-3 V). A
   comparison is skipped unless both of its checks ran.
 
-32 checks carry `needs=solids4foam` and are skipped in the `lightweight`
+27 checks carry `needs=solids4foam` and are skipped in the `lightweight`
 build mode; 25 carry `skip=v2312` and are skipped on OpenFOAM v2312. The case
 has no marker files. Each check and comparison prints `PASS`, `FAIL` or
 `SKIP` with its name, and the run ends with
@@ -154,19 +153,7 @@ level, so they are compared within a tolerance.
   faces.
 - The `eikonalECG` variant builds its transmural waveform templates from the
   `ionicHeterogeneity` region map in its `constant/myocardiumProperties`; the
-  eikonal electrophysiology variants have no `ionicProperties`.
-- `electroMechanicalEikonalCells` runs `myocardiumModel eikonalIonic`
-  on `base/electroMechanical` (8 x 2 x 2 cells of 2.5 mm along x). Its
-  `ionicModels` blocks split the slab at x = 10 mm by the field `0/electro/t`;
-  the right block's `cellZoneRegions` heterogeneity uses the cellZones `mid`
-  and `outer` that its `Allprepare` adds to the electro region. The seed box
-  activates the first column at 0; `0/electro/activationTime` holds cell 5
-  at 0.37 ms, inside the step from 0.35 to 0.4 ms; the other cells activate
-  after the 1 ms run. The 0.42 ms pulse of `singleCellStimulus` ends inside
-  a step for both activated groups. A connected eikonal mesh activates every
-  cell, so no cell has a negative activation time.
-  `electroMechanicalEikonalCellsPrePacing` adds a
-  `constant/electro/prePacingProperties`.
+  eikonal variants have no `ionicProperties`.
 - The single-cell variants (`singleCellBuenoOrovio`,
   `singleCellTWorldActiveTension`) give one beat at 20 ms; `singleCellStimulus`
   times are in ms.

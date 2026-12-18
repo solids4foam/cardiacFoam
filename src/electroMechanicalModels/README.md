@@ -185,3 +185,5 @@ tolerance.
 
 `eikonalIonic` needs an electromechanics run with `activeTensionSignal
 electro`; an electrophysiology run with it stops at the first step.
+The [eikonalIonicSlab](../../tutorials/electromechanicsProtocols/eikonalIonicSlab/README.md)
+tutorial runs it in the Niederer slab with two cell types.

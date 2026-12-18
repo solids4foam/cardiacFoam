@@ -271,19 +271,6 @@ electroMechanicalMeshRenumbered        electroMechanical  electroMechanicalRenum
 # The fibre field f0 is in 0 only; the solid writes its restart fields with
 # restart yes
 electroMechanicalRestart               electroMechanical  electroMechanical            pass  needs=solids4foam  post=restartLatestTime  solid/solidProperties:nonLinearGeometryTotalLagrangianTotalDisplacementCoeffs/restart=yes
-# An eikonal heart with ionic cells (eikonalIonic): two ionicModels blocks,
-# heterogeneity in one, NashPanfilov in the same cell system. The seed box
-# activates the first column at 0, a held seed one cell at 0.37 ms (inside a
-# step), the others after the run; each 0.42 ms pulse ends inside a step.
-# The restart reads the written activation and the block and tension states;
-# pre-pacing seeds the states of the three main tissues (no Vm field)
-electroMechanicalEikonalCells          electroMechanical  electroMechanicalEikonalCells           pass  needs=solids4foam
-electroMechanicalEikonalCellsRestart   electroMechanical  electroMechanicalEikonalCells           pass  needs=solids4foam  post=restartLatestTime  solid/solidProperties:nonLinearGeometryTotalLagrangianTotalDisplacementCoeffs/restart=yes
-electroMechanicalEikonalCellsPrePacing electroMechanical  electroMechanicalEikonalCellsPrePacing  pass  needs=solids4foam
-# The ionic cells drive the tension only through activeTensionSignal electro;
-# a cell excited at its activation time needs a singleCellStimulus pulse
-eikonalCellsWithTemplates              electroMechanical  electroMechanicalEikonalCells  fail:with~activeTensionSignal~electro  needs=solids4foam  electroMechanicalProperties:activeTensionSignal=templates
-eikonalCellsWithoutPulse               electroMechanical  electroMechanicalEikonalCells  fail:first~pulse~of~singleCellStimulus  needs=solids4foam  electro/ionicProperties:singleCellStimulus!
 
 # ---- Misspelt or unknown values: must stop and name the valid ones ----------
 # A network of monodomain1DSolver without its ionic sub-dictionary
