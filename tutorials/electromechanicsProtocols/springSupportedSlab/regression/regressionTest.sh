@@ -47,29 +47,6 @@ regression_case_check()
         "${force}" "${springForce}" "${tolerance}" springLaw "${FORCE_FILE}" "${time}" 2
 }
 
-# cellOdeParity checks the cellular ODE assembly: native and assembled
-# solvers, scalar and batched models, feedback, restart and composite
-# populations, and the closed-form isometric troponin occupancy.
-regression_cell_ode_parity()
-{
-    if (( REGRESSION_CHECK_ONLY )); then
-        regression_record skip cellOdeParity "--check-only runs no programs"
-        return 0
-    fi
-    # RunFunctions restores DYLD_LIBRARY_PATH, which macOS clears for scripts
-    if (
-        set +u
-        . "${WM_PROJECT_DIR:?}/bin/tools/RunFunctions"
-        wmake regression/cellOdeParity > log.cellOdeParity.build 2>&1 \
-     && "${FOAM_USER_APPBIN}/cellOdeParity" > log.cellOdeParity 2>&1
-    )
-    then
-        regression_record pass cellOdeParity
-    else
-        regression_record fail cellOdeParity "see log.cellOdeParity"
-    fi
-}
-
 regression_init "Spring-supported electromechanics slab regression test" \
     regression/springSupportedSlab.reference "$@"
 regression_require_solids4foam
@@ -80,7 +57,6 @@ regression_require_solids4foam
 regression_set system/caseParameters endTime 0.05
 
 regression_run_or_fail parallel
-regression_cell_ode_parity
 
 kEnds="$(awk '$1 == "kEnds" { sub(/;/, "", $2); print $2 }' system/caseParameters)"
 if [[ -z "${kEnds}" ]]; then

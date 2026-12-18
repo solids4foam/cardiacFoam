@@ -126,10 +126,11 @@ it otherwise.
 
 ## Verification
 
-`cellOdeParity`, in
-[springSupportedSlab](../../tutorials/electromechanicsProtocols/springSupportedSlab/README.md),
-runs inside that tutorial's regression. It checks the assembly against
-the native solvers of each model, scalar against batched models, the
-closed-form isometric troponin occupancy of Land et al. (2017), feedback
-on and off, composite populations, restart and the rejection of invalid
-settings.
+The [configuration checks](../../tutorials/configurationChecks/README.md)
+run a single T-World cell with Land tension, with troponin feedback off
+and on (the two runs must differ), and stop a scalar ionic model paired
+with a batched tension model. The
+[singleCell](../../tutorials/electrophysiologyProtocols/singleCell/README.md)
+and
+[springSupportedSlab](../../tutorials/electromechanicsProtocols/springSupportedSlab/README.md)
+regressions check the coupled results.

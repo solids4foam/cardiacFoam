@@ -183,8 +183,7 @@ The T-World block keeps 87 ionic states. With feedback enabled, the six
 external Land states supply the troponin binding rate in the native low-affinity
 buffer term. With feedback disabled, an additional native occupancy at
 unit stretch supplies that rate. Set the Land initial states explicitly
-when comparing matched beats. The [slab generator](../../tutorials/electromechanicsProtocols/springSupportedSlab/setup/local_cells.py)
-sets them from the endocardial T-World initial condition.
+when comparing matched beats.
 
 For CPU batches select `TWorldcompactBatched` and
 `LandNiedererTWorldBatched` and set `batchSize` (for example 8). Adaptive solves

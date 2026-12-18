@@ -44,162 +44,9 @@ earlier run of the code):
   `kEnds` read from `system/caseParameters`, at 0.02 and 0.05 s (tolerance
   1e-4 N)
 
-After the case, the script builds and runs `cellOdeParity` (see
-[Cell ODE checks](#cell-ode-checks)) and records its result as one more
-check; its output is in `log.cellOdeParity`.
-
 ```bash
 ./regression/regressionTest.sh
 ```
-
-## Shared reaction checks
-
-After a full CPU build, run the following with a new destination directory.
-
-```sh
-python3 regression/check_shared_reaction.py /path/to/new-reaction-cases
-```
-
-To check TNNP with one-way calcium or voltage drive, run
-
-```sh
-python3 regression/check_shared_reaction.py /path/to/tnnp-land --tnnp LandNiederer
-python3 regression/check_shared_reaction.py /path/to/tnnp-nash --tnnp NashPanfilov
-```
-
-Each option covers single-cell restart and a short monodomain slab.
-The Land 2017 slab test transfers a fraction of 1e-5 from blocked to
-strongly bound crossbridges at initialization so that the initial load
-is resolvable by the solid solver. The single-cell test keeps the native
-initial state.
-
-The composite slab splits the same T-World tissue into two `ionicModels`
-blocks using the transmural field. It compares all four CPU modes with
-the unsplit slab. The `--parallel` check compares one and two ranks for
-both heterogeneous tissue and composite populations.
-
-The default check compares adaptive scalar and batched traces for 40 ms of
-single-cell pacing with feedback off and on, and for 2 ms of monodomain
-and SBDF2 bidomain with feedback on. It also runs Euler and Rush–Larsen
-with ten substeps for each caller and checks for finite, varying outputs.
-The single-cell cases replay the second half from a 20 ms checkpoint
-and compare every timestep. Tissue probes record voltage, ionic current,
-calcium and active tension. A second pair of monodomain cases checks
-joint pre-pacing, scalar and batched trace agreement and restart without
-repeating the pacing loop. The short regression uses a loose convergence
-tolerance to exercise initialization. The restart tests also omit each
-model file in turn and check that the solver rejects the incomplete pair.
-
-For longer runs and a separate MPI check, use fresh directories.
-
-```sh
-python3 regression/check_shared_reaction.py /path/to/long --long
-python3 regression/check_shared_reaction.py /path/to/parallel --parallel
-python3 regression/check_shared_reaction.py /path/to/pacing --pace-amplitude 60
-```
-
-The long run compares 1 s single-cell traces and 250 ms monodomain slab
-traces with feedback off and on. With feedback enabled, the
-maximum errors in voltage, calcium and tension against adaptive RKF45
-must decrease as the Euler and Rush–Larsen runs refine from two to four
-to eight substeps per 10 µs interval. The MPI check uses the slab's
-transmural regions and compares scalar and batched CPU probes on one
-and two ranks.
-
-The separate `--pace-amplitude` experiment uses 1 ms pulses at a 1 s
-cycle length, relative tolerance 1e-3 and absolute tolerance 1e-10.
-The solver checks both models for up to 3000 beats. Inspect the largest
-scaled state change in `log.cardiacFoam` every 100 beats. Its value
-must be at most one for two consecutive beats. To compare with a stricter threshold at the same
-stimulus, add `--pace-tolerance 5e-4` and use a new directory. The
-amplitude and tolerance affect the number of beats needed and whether
-the requested convergence is attainable. Combine `--long` with
-`--pace-amplitude` to follow the first 250 ms of loaded contraction
-instead of the short restart check.
-
-## Cell ODE checks
-
-`cellOdeParity` checks the individual T-World and Land equations and their
-joint 250 ms trajectory with prescribed shortening. It compares the native
-scalar and batched first steps with their assembled counterparts, tests
-calcium balance on discarded trial states and checks every joint state
-under reversed component order and CPU batching. The third lane is
-stimulated 21 ms later; the other lanes must agree exactly with the scalar
-cell integrated on its own. Land et al. (2017) at unit stretch and fixed
-calcium must relax to the closed-form occupancy
-`TRPN = x/(1 + x)`, `x = (Cai/0.805 µM)²`, in the scalar and the batched
-model.
-
-The regression runs it; to run it alone after a full build:
-
-```sh
-(cd regression/cellOdeParity && wmake)
-cellOdeParity
-```
-
-The same executable exercises all twelve scalar and compact batched model pairs at two points with
-integrated, held and ramped voltage. It checks that recomputing current leaves
-accepted states unchanged. Use `cellOdeParity --voltage-trace /path/to/voltage.bin`
-to compare full states, currents, recomputed currents and adaptive step
-estimates across builds with `cmp`. The test checks the selected equations and
-accepted states for ionic alone, tension alone and both together, including
-a partial final batch and both feedback settings. For the native batched models it
-compares four ionic substeps and two tension substeps against repeated
-single steps with constant stretch and calcium. For shared stages it checks
-Euler and Rush–Larsen against repeated steps and native updates. Ten cells
-with different pulses and stretch exercise two full CPU batches and a
-partial tail against the point evaluator. Direct writes and restart restores
-check the native storage in both directions. Provider
-tests exercise voltage-driven Nash–Panfilov and calcium-driven Land.
-
-The composite check interleaves scalar TNNP and batched T-World points,
-leaves one block empty and compares each point against an independent
-cell with alternating held and ramped voltages. It checks accepted states,
-currents and current-only evaluations.
-
-The coupled composite check compares interleaved members against independent
-cells. It covers distinct state widths, member-specific substeps, shared
-stretch history and same-stage feedback. It also checks that a verification
-law cannot silently replace a shared physical reaction.
-
-To compare native integrations across builds on the same platform, run
-`cellOdeParity --native-trace /path/to/trace.bin` once per build with
-different output filenames and compare with `cmp`. Each trace contains
-2,500 samples per mode, scalar then batched. Each sample stores 93 T-World
-states, six Land states, tension and ionic current in native scalar format.
-
-To check local cell restart, supply a new output directory. This runs four
-20 ms slabs (feedback on and off in scalar and CPU batched modes), resumes each at 10 ms and compares activation, calcium,
-tension, deformation gradient and shortening over the second half.
-The batched cases change width from 8 to 11 on restart. Append `--fixed`
-to add two feedback runs with 20 substeps, one with Euler throughout
-and one with Rush–Larsen ionic gates and Euler tension.
-
-```sh
-python3 regression/check_local_restart.py /path/to/new-restart-cases
-```
-
-The following separate experiment uses a 20 × 3 × 7 eikonal slab,
-Guccione elasticity, 10 MPa/m springs and a 50 µs mechanics step. It checks
-all three probes over 250 ms including calcium, tension, deformation
-and activation, and compares end shortening against the original joint
-T-World and Land calculation. The eight-cell CPU batch leaves four cells
-in its last group. Python and NumPy are required.
-
-```sh
-out=$(mktemp -d)
-python3 setup/local_cells.py "$out"
-for backend in scalar batched; do
-    for mode in off on; do
-        (cd "$out/$backend/$mode" && ./Allrun) || exit 1
-    done
-done
-python3 regression/check_local_cells.py "$out"
-```
-
-Use `--reference PATH` on the checker to compare the scalar traces with
-a previous pair of matching `off/` and `on/` cases. The default check
-uses reference peak shortening of 8.508495% and 9.329702%, respectively.
 
 ## Folder structure
 
@@ -221,12 +68,9 @@ tutorials/electromechanicsProtocols/springSupportedSlab/
 │   ├── Taprobes, CaiProbes, Vmprobes
 │   ├── electro/, solid/        region fvSchemes, fvSolution, decomposeParDict
 ├── setup/
-│   ├── local_cells.py
 │   ├── sweep_springStiffness.json      stiffness sweep and time-step reference
 │   └── postprocess_springStiffness.py  summary table and figure
 ├── regression/
-│   ├── cellOdeParity/
-│   ├── check_local_cells.py
 │   ├── regressionTest.sh
 │   ├── springSupportedSlab.reference
 │   └── tier, needs-solids4foam

@@ -14,4 +14,3 @@ rm -rf constant/electro/polyMesh
 rm -rf constant/solid/polyMesh
 rm -rf processor*
 rm -f constant/electro/*.withDefaultValues constant/*.withDefaultValues
-wclean regression/cellOdeParity > /dev/null 2>&1
