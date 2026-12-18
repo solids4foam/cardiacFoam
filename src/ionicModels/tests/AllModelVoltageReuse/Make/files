@@ -1,0 +1,11 @@
+AllModelVoltageReuse.C
+CourtemancheReuse.C
+PerisYagueReuse.C
+StewartReuse.C
+GaurReuse.C
+GrandiReuse.C
+FabbriReuse.C
+BuenoOrovioReuse.C
+AlievPanfilovReuse.C
+
+EXE = $(FOAM_USER_APPBIN)/testAllModelVoltageReuse

@@ -1,0 +1,5 @@
+RemainingIonicBoundaries.C
+StewartBoundary.C
+GaurBoundary.C
+
+EXE = $(FOAM_USER_APPBIN)/testRemainingIonicBoundaries

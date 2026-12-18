@@ -1,0 +1,7 @@
+HeterogeneousConstants.C
+BuenoOrovioConstants.C
+TNNPConstants.C
+TWorldConstants.C
+ToRORd_dynClConstants.C
+
+EXE = $(FOAM_USER_APPBIN)/testHeterogeneousConstants

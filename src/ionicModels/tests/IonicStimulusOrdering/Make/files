@@ -1,0 +1,6 @@
+IonicStimulusOrdering.C
+CourtemancheStimulus.C
+ToRORdStimulus.C
+TrovatoStimulus.C
+
+EXE = $(FOAM_USER_APPBIN)/testIonicStimulusOrdering

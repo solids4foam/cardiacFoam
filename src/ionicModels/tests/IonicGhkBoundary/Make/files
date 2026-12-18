@@ -1,0 +1,5 @@
+IonicGhkBoundary.C
+TnnpGhk.C
+TrovatoGhk.C
+
+EXE = $(FOAM_USER_APPBIN)/testIonicGhkBoundary
