@@ -1,3 +1,4 @@
+#include <utility>
 /*---------------------------------------------------------------------------*\
     Independent long-double GHK reference and complete RHS/RL path checks.
 \*---------------------------------------------------------------------------*/
@@ -200,21 +201,34 @@ void run(int backend, const std::vector<double>& extraVoltages={})
 }
 
 // Gate slots are contiguous tau/steady-state pairs in both compact layouts.
+// fast: (state, support slot of its self-derivative) of the non-gate states
+// that take the exponential update.
 inline void advance(std::vector<double>& states, const std::vector<double>& rates,
     const std::vector<double>& support, double dt, int cells, bool solveVm,
-    int voltage, const std::vector<int>& gates)
+    int voltage, const std::vector<int>& gates,
+    const std::vector<std::pair<int,int>>& fast={})
 {
     for (std::size_t state=0; state<states.size()/cells; ++state)
     for (int cell=0; cell<cells; ++cell)
     {
         const int i=state*cells+cell;
         const auto found=std::find(gates.begin(),gates.end(),state);
+        const auto exponential=std::find_if(fast.begin(),fast.end(),
+            [&](const std::pair<int,int>& f){ return f.first==static_cast<int>(state); });
         if (found!=gates.end())
         {
             const int slot=2*std::distance(gates.begin(),found);
             const double tau=support[slot*cells+cell], inf=support[(slot+1)*cells+cell];
-            states[i]=tau>1e-300 && std::isfinite(tau) && std::isfinite(inf)
-                ? inf+(states[i]-inf)*std::exp(-dt/tau) : states[i]+dt*rates[i];
+            if (tau>=0 && std::isfinite(inf))
+                states[i]=tau>0 ? inf+(states[i]-inf)*std::exp(-dt/tau) : inf;
+            else states[i]+=dt*rates[i];
+        }
+        else if (exponential!=fast.end())
+        {
+            const double dfdy=support[exponential->second*cells+cell];
+            const double z=dfdy*dt;
+            const double phi=std::fabs(z)<1e-8 ? 1+0.5*z : std::expm1(z)/z;
+            states[i]+=std::isfinite(dfdy) ? dt*rates[i]*phi : dt*rates[i];
         }
         else if (solveVm || static_cast<int>(state)!=voltage) states[i]+=dt*rates[i];
     }
