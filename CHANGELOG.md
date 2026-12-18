@@ -42,6 +42,10 @@ breaks existing cases with **Breaking**.
 
 ### Changed
 
+- **Breaking:** the Laplacian scheme `boundedCorrectionGauss` is renamed
+  `limitedCorrectionGauss`, and the `idealizedTorso` option
+  `-laplacian bounded` is `-laplacian limited`, so the scheme is not taken for
+  one of OpenFOAM's `bounded` convection schemes, which limit nothing (#123).
 - **Breaking:** the electro model reads one dictionary per topic:
   `electroProperties` (root), `myocardiumProperties`, `ionicProperties`,
   `conductionSystemProperties`, `torsoProperties`, `ecgProperties` and
