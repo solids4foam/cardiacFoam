@@ -27,6 +27,7 @@ Author
 #include "ToRORd_dynCl_2020Names.H"
 #include "StimulusProtocolPOD.H"
 #include "safeSigmoid.H"
+#include "ToRORd_dynCl_2020FastStates.H"
 #include <cmath>
 
 namespace Foam
@@ -88,10 +89,16 @@ enum TORORD_DYNCL_BATCH_SUPPORT_INDEX
     TORORD_DYNCL_BATCH_SUPPORT_gInf_Jrel_p,
     TORORD_DYNCL_BATCH_SUPPORT_Iion_cm,
 
+    TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_C1,
+    TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_C2,
+    TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_C3,
+    TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_O,
+    TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_I,
+
     NUM_TORORD_DYNCL_BATCH_SUPPORT
 };
 
-static_assert(NUM_TORORD_DYNCL_BATCH_SUPPORT == 53, "ToRORd_dynCl compact support layout drift");
+static_assert(NUM_TORORD_DYNCL_BATCH_SUPPORT == 58, "ToRORd_dynCl compact support layout drift");
 
 CARDIAC_HOST_DEVICE inline void ToRORd_dynClComputeVariablesBatch
 (
@@ -757,6 +764,22 @@ CARDIAC_HOST_DEVICE inline void ToRORd_dynClComputeVariablesBatch
             SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_tau_Jrel_p * N + cellI] = a_tau_relp;
             SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_gInf_Jrel_p * N + cellI] = a_Jrel_infp;
             SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_Iion_cm * N + cellI] = a_Iion_cm;
+
+            const ToRORdIKrChainDerivatives dfdy =
+                ToRORdIKrChainSelfDerivatives
+                (
+                    CONSTANTS,
+                    ToRORdIKrRates
+                    {
+                        a_alpha, a_beta, a_alpha_2, a_beta_2,
+                        a_alpha_i, a_beta_i, a_alpha_C2ToI, a_beta_ItoC2
+                    }
+                );
+            SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_C1 * N + cellI] = dfdy.C1;
+            SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_C2 * N + cellI] = dfdy.C2;
+            SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_C3 * N + cellI] = dfdy.C3;
+            SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_O * N + cellI] = dfdy.O;
+            SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_I * N + cellI] = dfdy.I;
         }
     }
 }

@@ -140,8 +140,7 @@ inline constexpr batchedRushLarsenEntry rlScalarLitTauAlgInfAndSupport
     return e;
 }
 
-//- Read tau and the steady state of one dispatch entry. A tau below
-//  minTau and not negative is returned as 0, the instantaneous limit.
+//- Read tau and steady state of a dispatch entry; tau below minTau becomes 0
 template<class Constants, class SupportValues, class Scalar>
 inline bool resolveSupportRushLarsenEntry
 (

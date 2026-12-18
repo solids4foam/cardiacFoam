@@ -26,6 +26,7 @@ Author
 #include "Fabbri_2017Names.H"
 #include "StimulusProtocolPOD.H"
 #include "safeSigmoid.H"
+#include "Fabbri_2017FastStates.H"
 #include <cmath>
 
 namespace Foam
@@ -69,10 +70,13 @@ enum FABBRI_BATCH_SUPPORT_INDEX
     FABBRI_BATCH_SUPPORT_gInf_a,
     FABBRI_BATCH_SUPPORT_Iion_cm,
 
+    FABBRI_BATCH_SUPPORT_dfdy_Ca_i,
+    FABBRI_BATCH_SUPPORT_dfdy_Ca_sub,
+
     NUM_FABBRI_BATCH_SUPPORT
 };
 
-static_assert(NUM_FABBRI_BATCH_SUPPORT == 35, "Fabbri compact support layout drift");
+static_assert(NUM_FABBRI_BATCH_SUPPORT == 37, "Fabbri compact support layout drift");
 
 CARDIAC_HOST_DEVICE inline void FabbriComputeVariablesBatch
 (
@@ -500,6 +504,21 @@ CARDIAC_HOST_DEVICE inline void FabbriComputeVariablesBatch
             SUPPORT_SoA[FABBRI_BATCH_SUPPORT_gInf_n * N + cellI] = alg_AV_n_infinity;
             SUPPORT_SoA[FABBRI_BATCH_SUPPORT_gInf_a * N + cellI] = alg_AV_a_infinity;
             SUPPORT_SoA[FABBRI_BATCH_SUPPORT_Iion_cm * N + cellI] = alg_Iion_cm;
+
+            const FabbriFastStateDerivatives dfdy =
+                FabbriFastStateSelfDerivatives
+                (
+                    CONSTANTS,
+                    state_Ca_i,
+                    state_Buffer_fCMi,
+                    state_Buffer_fCMs,
+                    state_Buffer_fTC,
+                    state_Buffer_fTMC,
+                    state_Buffer_fTMM,
+                    state_SR_O
+                );
+            SUPPORT_SoA[FABBRI_BATCH_SUPPORT_dfdy_Ca_i * N + cellI] = dfdy.Ca_i;
+            SUPPORT_SoA[FABBRI_BATCH_SUPPORT_dfdy_Ca_sub * N + cellI] = dfdy.Ca_sub;
         }
     }
 }

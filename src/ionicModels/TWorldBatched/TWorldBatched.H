@@ -133,6 +133,13 @@ protected:
         scalar& tau
     ) const override final;
 
+    virtual bool selfDerivativeFromHotPathSupport
+    (
+        const label stateI,
+        const scalarUList& supportValues,
+        scalar& selfDerivative
+    ) const override final;
+
     virtual bool rushLarsenParametersFromHotPathSupport
     (
         const label cellI,

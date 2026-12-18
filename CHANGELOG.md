@@ -18,6 +18,12 @@ breaks existing cases with **Breaking**.
   exact exponential update for the gates each model marks as Rush–Larsen and
   the explicit midpoint rule for the other states. Two model evaluations per
   step; host path only (a CUDA device stops with an error).
+- Batched `RL1` and `RL2` advance the fast non-gate states with an
+  exponential update from analytic self-derivatives: calcium and buffers of
+  Grandi, TWorld and Fabbri, and the IKr Markov chain of TWorld and
+  ToR-ORd. These models failed with any `batchedSubsteps 1` step above about
+  12–35 µs; `RL2` now runs them at 0.1 ms per step (TWorld at 0.05 ms).
+  Host path only.
 - Newton solver for the advection-diffusion eikonal: `eikonalNonlinearSolver
   newton` in `myocardiumProperties` solves the same discrete equation by PETSc
   SNES (Jacobian-free Newton-Krylov, or a coloured finite-difference Jacobian

@@ -26,6 +26,7 @@ Author
 #include "Grandi_2011Names.H"
 #include "StimulusProtocolPOD.H"
 #include "safeSigmoid.H"
+#include "Grandi_2011FastStates.H"
 #include <cmath>
 
 namespace Foam
@@ -65,10 +66,15 @@ enum GRANDI_BATCH_SUPPORT_INDEX
     GRANDI_BATCH_SUPPORT_gInf_Ito_y,
     GRANDI_BATCH_SUPPORT_Iion_cm,
 
+    GRANDI_BATCH_SUPPORT_dfdy_Ca_jn,
+    GRANDI_BATCH_SUPPORT_dfdy_Ca_sl,
+    GRANDI_BATCH_SUPPORT_dfdy_Ca_sr,
+    GRANDI_BATCH_SUPPORT_dfdy_Csqn,
+
     NUM_GRANDI_BATCH_SUPPORT
 };
 
-static_assert(NUM_GRANDI_BATCH_SUPPORT == 31, "Grandi compact support layout drift");
+static_assert(NUM_GRANDI_BATCH_SUPPORT == 35, "Grandi compact support layout drift");
 
 CARDIAC_HOST_DEVICE inline void GrandiComputeVariablesBatch
 (
@@ -626,6 +632,24 @@ CARDIAC_HOST_DEVICE inline void GrandiComputeVariablesBatch
             SUPPORT_SoA[GRANDI_BATCH_SUPPORT_gInf_Ito_x * N + cellI] = alg_AV_ito_x_inf;
             SUPPORT_SoA[GRANDI_BATCH_SUPPORT_gInf_Ito_y * N + cellI] = alg_AV_ito_y_inf;
             SUPPORT_SoA[GRANDI_BATCH_SUPPORT_Iion_cm * N + cellI] = alg_Iion_cm;
+
+            const GrandiFastStateDerivatives dfdy =
+                GrandiFastStateSelfDerivatives
+                (
+                    CONSTANTS,
+                    state_Ca_i,
+                    state_Ca_sr,
+                    state_Csqn,
+                    state_buffCa_SLL_jn,
+                    state_buffCa_SLH_jn,
+                    state_buffCa_SLL_sl,
+                    state_buffCa_SLH_sl,
+                    state_ryr_o
+                );
+            SUPPORT_SoA[GRANDI_BATCH_SUPPORT_dfdy_Ca_jn * N + cellI] = dfdy.Ca_jn;
+            SUPPORT_SoA[GRANDI_BATCH_SUPPORT_dfdy_Ca_sl * N + cellI] = dfdy.Ca_sl;
+            SUPPORT_SoA[GRANDI_BATCH_SUPPORT_dfdy_Ca_sr * N + cellI] = dfdy.Ca_sr;
+            SUPPORT_SoA[GRANDI_BATCH_SUPPORT_dfdy_Csqn * N + cellI] = dfdy.Csqn;
         }
     }
 }

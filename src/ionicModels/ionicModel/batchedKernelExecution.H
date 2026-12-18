@@ -47,7 +47,7 @@ struct BatchedKernelConfig
     bool useExplicitEuler;
     bool useRushLarsen;
 
-    //- Second-order Rush-Larsen (RL2): midpoint rates, gates and tau
+    //- Second-order Rush-Larsen (RL2)
     bool useRushLarsen2;
 
     //- Linear Vm extrapolant across the step; null holds Vm frozen
@@ -239,6 +239,23 @@ public:
         );
     }
 
+    bool selfDerivativeFromHotPathSupport
+    (
+        const label cellI,
+        const label stateI,
+        const scalarUList& supportValues,
+        scalar& selfDerivative
+    ) const
+    {
+        return model_.selfDerivativeFromHotPathSupportForCell
+        (
+            cellI,
+            stateI,
+            supportValues,
+            selfDerivative
+        );
+    }
+
     void scatterCellRates
     (
         const label cellI,
@@ -361,6 +378,33 @@ public:
         return hooks_.vmInputToState(vm);
     }
 
+    //- Whether a non-gate state takes the exponential update
+    template<class CellScratch, class KernelConfig>
+    bool exponentialEnabledForState
+    (
+        const label cellI,
+        const label stateI,
+        const CellScratch& scratch,
+        const KernelConfig& kernel,
+        scalar& selfDerivative
+    ) const
+    {
+        if (!kernel.useRushLarsen)
+        {
+            return false;
+        }
+
+        return
+            hooks_.selfDerivativeFromHotPathSupport
+            (
+                cellI,
+                stateI,
+                scratch.supportValues,
+                selfDerivative
+            )
+         && std::isfinite(selfDerivative);
+    }
+
     template<class CellScratch, class KernelConfig>
     void evaluateScratchAtTime
     (
@@ -444,6 +488,8 @@ public:
 
             scratch.predictorRLApplies[stateI] = useRLForState ? 1.0 : 0.0;
 
+            scalar selfDerivative = 0.0;
+
             if (useRLForState)
             {
                 scratch.predictorStateValues[stateI] =
@@ -452,6 +498,27 @@ public:
                         scalar(scratch.stateValues[stateI]),
                         steadyState,
                         tau,
+                        scalar(kernel.dtSubstep)
+                    );
+            }
+            else if
+            (
+                exponentialEnabledForState
+                (
+                    cellI,
+                    stateI,
+                    scratch,
+                    kernel,
+                    selfDerivative
+                )
+            )
+            {
+                scratch.predictorStateValues[stateI] =
+                    exponentialStep
+                    (
+                        scalar(scratch.stateValues[stateI]),
+                        scalar(scratch.rateValues[stateI]),
+                        selfDerivative,
                         scalar(kernel.dtSubstep)
                     );
             }
@@ -494,9 +561,7 @@ public:
         }
     }
 
-    //- RL2 half step from the evaluated start state to the midpoint.
-    //  On return stateValues holds the midpoint state and
-    //  predictorStateValues the start state.
+    //- RL2 half step to the midpoint; the start state moves to the predictor
     template<class CellScratch, class KernelConfig>
     void buildRushLarsen2Midpoint
     (
@@ -530,19 +595,45 @@ public:
                     tau
                 );
 
-            scratch.predictorStateValues[stateI] =
-                useRLForState
-              ? rushLarsenStep(y0, steadyState, tau, halfStep)
-              : y0 + halfStep*scratch.rateValues[stateI];
+            scalar selfDerivative = 0.0;
+
+            if (useRLForState)
+            {
+                scratch.predictorStateValues[stateI] =
+                    rushLarsenStep(y0, steadyState, tau, halfStep);
+            }
+            else if
+            (
+                exponentialEnabledForState
+                (
+                    cellI,
+                    stateI,
+                    scratch,
+                    kernel,
+                    selfDerivative
+                )
+            )
+            {
+                scratch.predictorStateValues[stateI] =
+                    exponentialStep
+                    (
+                        y0,
+                        scalar(scratch.rateValues[stateI]),
+                        selfDerivative,
+                        halfStep
+                    );
+            }
+            else
+            {
+                scratch.predictorStateValues[stateI] =
+                    y0 + halfStep*scratch.rateValues[stateI];
+            }
         }
 
         scratch.stateValues.swap(scratch.predictorStateValues);
     }
 
-    //- RL2 full step from the start state with the rates, gate steady
-    //  states and time constants evaluated at the midpoint: the exact gate
-    //  update for Rush-Larsen states, the explicit midpoint rule for the
-    //  others. On return stateValues holds the end state.
+    //- RL2 full step from the start state with the midpoint values
     template<class CellScratch, class KernelConfig>
     void applyRushLarsen2Step
     (
@@ -573,10 +664,50 @@ public:
                     tau
                 );
 
-            scratch.predictorStateValues[stateI] =
-                useRLForState
-              ? rushLarsenStep(y0, steadyState, tau, scalar(kernel.dtSubstep))
-              : y0 + kernel.dtSubstep*scratch.rateValues[stateI];
+            scalar selfDerivative = 0.0;
+
+            if (useRLForState)
+            {
+                scratch.predictorStateValues[stateI] =
+                    rushLarsenStep
+                    (
+                        y0,
+                        steadyState,
+                        tau,
+                        scalar(kernel.dtSubstep)
+                    );
+            }
+            else if
+            (
+                exponentialEnabledForState
+                (
+                    cellI,
+                    stateI,
+                    scratch,
+                    kernel,
+                    selfDerivative
+                )
+            )
+            {
+                // Rate at the start state from the midpoint linearisation
+                const scalar startRate =
+                    scratch.rateValues[stateI]
+                  + selfDerivative*(y0 - scratch.stateValues[stateI]);
+
+                scratch.predictorStateValues[stateI] =
+                    exponentialStep
+                    (
+                        y0,
+                        startRate,
+                        selfDerivative,
+                        scalar(kernel.dtSubstep)
+                    );
+            }
+            else
+            {
+                scratch.predictorStateValues[stateI] =
+                    y0 + kernel.dtSubstep*scratch.rateValues[stateI];
+            }
         }
 
         scratch.stateValues.swap(scratch.predictorStateValues);

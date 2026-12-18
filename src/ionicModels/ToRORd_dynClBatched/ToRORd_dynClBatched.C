@@ -94,9 +94,7 @@ namespace
         t[Jrel_np] = Foam::rlScalarAlgAndSupport(AV_tau_rel,  AV_Jrel_inf,  Foam::TORORD_DYNCL_BATCH_SUPPORT_tau_Jrel_np, Foam::TORORD_DYNCL_BATCH_SUPPORT_gInf_Jrel_np);
         t[Jrel_p]  = Foam::rlScalarAlgAndSupport(AV_tau_relp, AV_Jrel_infp, Foam::TORORD_DYNCL_BATCH_SUPPORT_tau_Jrel_p,  Foam::TORORD_DYNCL_BATCH_SUPPORT_gInf_Jrel_p);
 
-        // All remaining states (V, CaMKt, concentrations, IKr Markov, ICaL nca)
-        // intentionally left at rlNone() => integrated by the executor's
-        // explicit-Euler fallback, preserving prior behavior bit-for-bit.
+        // The IKr Markov states take the exponential update, the rest Euler
 
         return t;
     }();
@@ -539,6 +537,44 @@ void Foam::ToRORd_dynClBatched::evaluateState
 }
 
 
+namespace
+{
+    //- Write the IKr self-derivatives into the hot-path support
+    void writeToRORdIKrChainDerivatives
+    (
+        const double* constants,
+        const Foam::scalarField& algebraics,
+        Foam::scalarUList& supportValues
+    )
+    {
+        using namespace Foam;
+
+        const ToRORdIKrChainDerivatives dfdy =
+            ToRORdIKrChainSelfDerivatives
+            (
+                constants,
+                ToRORdIKrRates
+                {
+                    algebraics[AV_alpha],
+                    algebraics[AV_beta],
+                    algebraics[AV_alpha_2],
+                    algebraics[AV_beta_2],
+                    algebraics[AV_alpha_i],
+                    algebraics[AV_beta_i],
+                    algebraics[AV_alpha_C2ToI],
+                    algebraics[AV_beta_ItoC2]
+                }
+            );
+
+        supportValues[TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_C1] = dfdy.C1;
+        supportValues[TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_C2] = dfdy.C2;
+        supportValues[TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_C3] = dfdy.C3;
+        supportValues[TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_O] = dfdy.O;
+        supportValues[TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_I] = dfdy.I;
+    }
+}
+
+
 Foam::scalar Foam::ToRORd_dynClBatched::ionicCurrentFromHotPathSupport
 (
     const scalarUList& supportValues
@@ -571,6 +607,7 @@ void Foam::ToRORd_dynClBatched::evaluateHotPathState
     }
     supportValues[Foam::TORORD_DYNCL_BATCH_SUPPORT_Iion_cm] =
         algebraics[Iion_cm];
+    writeToRORdIKrChainDerivatives(CONSTANTS_.cdata(), algebraics, supportValues);
 }
 
 
@@ -599,6 +636,12 @@ void Foam::ToRORd_dynClBatched::evaluateHotPathState
     }
     supportValues[Foam::TORORD_DYNCL_BATCH_SUPPORT_Iion_cm] =
         algebraics[Iion_cm];
+    writeToRORdIKrChainDerivatives
+    (
+        cellConstants.cdata(),
+        algebraics,
+        supportValues
+    );
 }
 
 
@@ -614,6 +657,41 @@ void Foam::ToRORd_dynClBatched::derivatives
 }
 
 
+
+
+bool Foam::ToRORd_dynClBatched::selfDerivativeFromHotPathSupport
+(
+    const label stateI,
+    const scalarUList& supportValues,
+    scalar& selfDerivative
+) const
+{
+    switch (stateI)
+    {
+        case IKr_C1:
+            selfDerivative =
+                supportValues[TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_C1];
+            return true;
+        case IKr_C2:
+            selfDerivative =
+                supportValues[TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_C2];
+            return true;
+        case IKr_C3:
+            selfDerivative =
+                supportValues[TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_C3];
+            return true;
+        case IKr_O:
+            selfDerivative =
+                supportValues[TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_O];
+            return true;
+        case IKr_I:
+            selfDerivative =
+                supportValues[TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_I];
+            return true;
+        default:
+            return false;
+    }
+}
 
 
 bool Foam::ToRORd_dynClBatched::rushLarsenParametersFromHotPathSupport

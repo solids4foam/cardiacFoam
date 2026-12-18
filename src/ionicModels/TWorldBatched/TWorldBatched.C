@@ -542,6 +542,62 @@ Foam::scalarField Foam::TWorldBatched::initialStatesForTissue
 }
 
 
+namespace
+{
+    //- Write the fast-state self-derivatives into the hot-path support
+    void writeTWorldFastStateDerivatives
+    (
+        const double* constants,
+        const Foam::scalarUList& stateValues,
+        const Foam::scalarField& algebraics,
+        Foam::scalarUList& supportValues
+    )
+    {
+        using namespace Foam;
+
+        const TWorldFastStateDerivatives dfdy =
+            TWorldFastStateSelfDerivatives
+            (
+                constants,
+                stateValues[cai],
+                stateValues[casr],
+                stateValues[caj],
+                stateValues[buffers_Csqn],
+                stateValues[buffers_SLLj],
+                stateValues[buffers_SLHj],
+                stateValues[buffers_SLLsl],
+                stateValues[buffers_SLHsl],
+                stateValues[ryr_O],
+                stateValues[ryr_O_p],
+                stateValues[camk_f_RyR],
+                algebraics[AV_Vmax_mult],
+                algebraics[AV_phosphorylationTotal],
+                TWorldIKrRates
+                {
+                    algebraics[AV_IKr_alpha],
+                    algebraics[AV_IKr_beta],
+                    algebraics[AV_alpha_2],
+                    algebraics[AV_beta_2],
+                    algebraics[AV_alpha_i],
+                    algebraics[AV_beta_i],
+                    algebraics[AV_alpha_C2ToI],
+                    algebraics[AV_beta_ItoC2]
+                }
+            );
+
+        supportValues[TWORLD_BATCH_SUPPORT_dfdy_caj] = dfdy.caj;
+        supportValues[TWORLD_BATCH_SUPPORT_dfdy_casl] = dfdy.casl;
+        supportValues[TWORLD_BATCH_SUPPORT_dfdy_casr] = dfdy.casr;
+        supportValues[TWORLD_BATCH_SUPPORT_dfdy_buffers_Csqn] = dfdy.buffers_Csqn;
+        supportValues[TWORLD_BATCH_SUPPORT_dfdy_C0] = dfdy.C0;
+        supportValues[TWORLD_BATCH_SUPPORT_dfdy_C1] = dfdy.C1;
+        supportValues[TWORLD_BATCH_SUPPORT_dfdy_C2] = dfdy.C2;
+        supportValues[TWORLD_BATCH_SUPPORT_dfdy_O] = dfdy.O;
+        supportValues[TWORLD_BATCH_SUPPORT_dfdy_I] = dfdy.I;
+    }
+}
+
+
 void Foam::TWorldBatched::evaluateState
 (
     const scalar modelTime,
@@ -596,6 +652,48 @@ Foam::scalar Foam::TWorldBatched::ionicCurrentFromHotPathSupport
 }
 
 
+bool Foam::TWorldBatched::selfDerivativeFromHotPathSupport
+(
+    const label stateI,
+    const scalarUList& supportValues,
+    scalar& selfDerivative
+) const
+{
+    switch (stateI)
+    {
+        case caj:
+            selfDerivative = supportValues[TWORLD_BATCH_SUPPORT_dfdy_caj];
+            return true;
+        case casl:
+            selfDerivative = supportValues[TWORLD_BATCH_SUPPORT_dfdy_casl];
+            return true;
+        case casr:
+            selfDerivative = supportValues[TWORLD_BATCH_SUPPORT_dfdy_casr];
+            return true;
+        case buffers_Csqn:
+            selfDerivative = supportValues[TWORLD_BATCH_SUPPORT_dfdy_buffers_Csqn];
+            return true;
+        case C0:
+            selfDerivative = supportValues[TWORLD_BATCH_SUPPORT_dfdy_C0];
+            return true;
+        case C1:
+            selfDerivative = supportValues[TWORLD_BATCH_SUPPORT_dfdy_C1];
+            return true;
+        case C2:
+            selfDerivative = supportValues[TWORLD_BATCH_SUPPORT_dfdy_C2];
+            return true;
+        case ::O:
+            selfDerivative = supportValues[TWORLD_BATCH_SUPPORT_dfdy_O];
+            return true;
+        case ::I:
+            selfDerivative = supportValues[TWORLD_BATCH_SUPPORT_dfdy_I];
+            return true;
+        default:
+            return false;
+    }
+}
+
+
 void Foam::TWorldBatched::evaluateHotPathState
 (
     const scalar modelTime,
@@ -618,6 +716,13 @@ void Foam::TWorldBatched::evaluateHotPathState
         );
     }
     supportValues[Foam::TWORLD_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
+    writeTWorldFastStateDerivatives
+    (
+        CONSTANTS_.cdata(),
+        stateValues,
+        algebraics,
+        supportValues
+    );
 }
 
 
@@ -645,6 +750,13 @@ void Foam::TWorldBatched::evaluateHotPathState
         );
     }
     supportValues[Foam::TWORLD_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
+    writeTWorldFastStateDerivatives
+    (
+        cellConstants.cdata(),
+        stateValues,
+        algebraics,
+        supportValues
+    );
 }
 
 

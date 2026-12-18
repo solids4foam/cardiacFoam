@@ -54,6 +54,16 @@ steps per time step (default 1):
   explicit midpoint rule for the other states. Two model evaluations per
   step. Host path only; with a CUDA device it stops with an error.
 
+In `RL1` and `RL2`, fast states that are not gates take an exponential
+update from their rate and self-derivative (∂rate/∂state, computed with the
+model's equations) instead of the explicit one: the calcium and buffer states
+of `GrandicompactBatched`, `TWorldcompactBatched` and `FabbricompactBatched`,
+and the IKr Markov chain of `TWorldcompactBatched` and
+`ToRORd_dynClcompactBatched`. Forward Euler limits these states to steps of
+about 12–35 µs; with the exponential update `RL2` runs these models at
+0.1 ms per step (`TWorldcompactBatched` at 0.05 ms). Host path only; the CUDA
+kernels still use forward Euler for them.
+
 Second order carries through to the coupled solution when the ionic step sees
 `Vm` varying within the step (the `sbdf2` scheme with its `Vm` rate); with
 `Vm` held over the step the splitting stays first order.

@@ -26,6 +26,7 @@ Author
 #include "TWorld_2025Names.H"
 #include "StimulusProtocolPOD.H"
 #include "safeSigmoid.H"
+#include "TWorld_2025FastStates.H"
 #include <cmath>
 
 namespace Foam
@@ -131,11 +132,21 @@ enum TWORLD_BATCH_SUPPORT_INDEX
     TWORLD_BATCH_SUPPORT_gInf_jrel_f2,
     // Iion
     TWORLD_BATCH_SUPPORT_Iion_cm,
+    // Self-derivatives of the fast non-gate states
+    TWORLD_BATCH_SUPPORT_dfdy_caj,
+    TWORLD_BATCH_SUPPORT_dfdy_casl,
+    TWORLD_BATCH_SUPPORT_dfdy_casr,
+    TWORLD_BATCH_SUPPORT_dfdy_buffers_Csqn,
+    TWORLD_BATCH_SUPPORT_dfdy_C0,
+    TWORLD_BATCH_SUPPORT_dfdy_C1,
+    TWORLD_BATCH_SUPPORT_dfdy_C2,
+    TWORLD_BATCH_SUPPORT_dfdy_O,
+    TWORLD_BATCH_SUPPORT_dfdy_I,
 
     NUM_TWORLD_BATCH_SUPPORT
 };
 
-static_assert(NUM_TWORLD_BATCH_SUPPORT == 89, "TWorld compact support layout drift");
+static_assert(NUM_TWORLD_BATCH_SUPPORT == 98, "TWorld compact support layout drift");
 
 CARDIAC_HOST_DEVICE inline void TWorldComputeVariablesBatch
 (
@@ -874,6 +885,39 @@ CARDIAC_HOST_DEVICE inline void TWorldComputeVariablesBatch
         SUP(TWORLD_BATCH_SUPPORT_tau_jrel_f2)     = CONSTANTS[AC_tauInact2];
         SUP(TWORLD_BATCH_SUPPORT_gInf_jrel_f2)    = a_Jrel_inact_inf2;
         SUP(TWORLD_BATCH_SUPPORT_Iion_cm)         = a_Iion_cm;
+
+        const TWorldFastStateDerivatives dfdy =
+            TWorldFastStateSelfDerivatives
+            (
+                CONSTANTS,
+                s_cai,
+                s_casr,
+                s_caj,
+                s_buffers_Csqn,
+                s_buffers_SLLj,
+                s_buffers_SLHj,
+                s_buffers_SLLsl,
+                s_buffers_SLHsl,
+                s_ryr_O,
+                s_ryr_O_p,
+                s_camk_f_RyR,
+                a_Vmax_mult,
+                a_phosphorylationTotal,
+                TWorldIKrRates
+                {
+                    a_IKr_alpha, a_IKr_beta, a_alpha_2, a_beta_2,
+                    a_alpha_i, a_beta_i, a_alpha_C2ToI, a_beta_ItoC2
+                }
+            );
+        SUP(TWORLD_BATCH_SUPPORT_dfdy_caj) = dfdy.caj;
+        SUP(TWORLD_BATCH_SUPPORT_dfdy_casl) = dfdy.casl;
+        SUP(TWORLD_BATCH_SUPPORT_dfdy_casr) = dfdy.casr;
+        SUP(TWORLD_BATCH_SUPPORT_dfdy_buffers_Csqn) = dfdy.buffers_Csqn;
+        SUP(TWORLD_BATCH_SUPPORT_dfdy_C0) = dfdy.C0;
+        SUP(TWORLD_BATCH_SUPPORT_dfdy_C1) = dfdy.C1;
+        SUP(TWORLD_BATCH_SUPPORT_dfdy_C2) = dfdy.C2;
+        SUP(TWORLD_BATCH_SUPPORT_dfdy_O) = dfdy.O;
+        SUP(TWORLD_BATCH_SUPPORT_dfdy_I) = dfdy.I;
     }
 
     #undef S

@@ -958,6 +958,37 @@ protected:
             );
         }
 
+        //- Self-derivative of a fast non-gate state; false if it has none
+        virtual bool selfDerivativeFromHotPathSupport
+        (
+            const label stateI,
+            const scalarUList& supportValues,
+            scalar& selfDerivative
+        ) const
+        {
+            (void)stateI;
+            (void)supportValues;
+            (void)selfDerivative;
+            return false;
+        }
+
+        bool selfDerivativeFromHotPathSupportForCell
+        (
+            const label cellI,
+            const label stateI,
+            const scalarUList& supportValues,
+            scalar& selfDerivative
+        ) const
+        {
+            (void)cellI;
+            return selfDerivativeFromHotPathSupport
+            (
+                stateI,
+                supportValues,
+                selfDerivative
+            );
+        }
+
         virtual void stabilizeStateValues(scalarUList& stateValues) const
         {}
 

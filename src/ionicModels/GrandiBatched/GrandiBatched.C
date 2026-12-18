@@ -281,6 +281,50 @@ void Foam::GrandiBatched::evaluateHotPathState
     }
 
     supportValues[GRANDI_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
+
+    const GrandiFastStateDerivatives dfdy =
+        GrandiFastStateSelfDerivatives
+        (
+            CONSTANTS_.cdata(),
+            stateValues[Ca_i],
+            stateValues[Ca_sr],
+            stateValues[Csqn],
+            stateValues[buffCa_SLL_jn],
+            stateValues[buffCa_SLH_jn],
+            stateValues[buffCa_SLL_sl],
+            stateValues[buffCa_SLH_sl],
+            stateValues[ryr_o]
+        );
+    supportValues[GRANDI_BATCH_SUPPORT_dfdy_Ca_jn] = dfdy.Ca_jn;
+    supportValues[GRANDI_BATCH_SUPPORT_dfdy_Ca_sl] = dfdy.Ca_sl;
+    supportValues[GRANDI_BATCH_SUPPORT_dfdy_Ca_sr] = dfdy.Ca_sr;
+    supportValues[GRANDI_BATCH_SUPPORT_dfdy_Csqn] = dfdy.Csqn;
+}
+
+bool Foam::GrandiBatched::selfDerivativeFromHotPathSupport
+(
+    const label stateI,
+    const scalarUList& supportValues,
+    scalar& selfDerivative
+) const
+{
+    switch (stateI)
+    {
+        case Ca_jn:
+            selfDerivative = supportValues[GRANDI_BATCH_SUPPORT_dfdy_Ca_jn];
+            return true;
+        case Ca_sl:
+            selfDerivative = supportValues[GRANDI_BATCH_SUPPORT_dfdy_Ca_sl];
+            return true;
+        case Ca_sr:
+            selfDerivative = supportValues[GRANDI_BATCH_SUPPORT_dfdy_Ca_sr];
+            return true;
+        case Csqn:
+            selfDerivative = supportValues[GRANDI_BATCH_SUPPORT_dfdy_Csqn];
+            return true;
+        default:
+            return false;
+    }
 }
 
 bool Foam::GrandiBatched::rushLarsenParametersFromHotPathSupport

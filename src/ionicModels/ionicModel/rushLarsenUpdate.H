@@ -16,15 +16,7 @@ License
     along with cardiacFoam.  If not, see <http://www.gnu.org/licenses/>.
 
 Description
-    Rush-Larsen update of one gate, shared by host and device code.
-
-    With the voltage frozen over a step, a gate obeys
-        dy/dt = (steadyState - y)/tau,
-    whose exact solution over dt is
-        y + (steadyState - y)*(1 - exp(-dt/tau)).
-    tau = 0 is the instantaneous limit: the gate takes its steady state.
-    tau = +inf leaves the gate unchanged. A negative or NaN tau, or a
-    non-finite steady state, does not define this update.
+    Rush-Larsen and exponential state updates shared by host and device code.
 
 Author
     Simao Nieto de Castro, UCD.
@@ -56,8 +48,7 @@ CARDIAC_HOST_DEVICE inline bool validRushLarsenParameters
 }
 
 
-//- Exact solution of dy/dt = (steadyState - y)/tau over dt;
-//  steadyState when tau = 0
+//- Exact gate update over dt; the steady state when tau = 0
 template<class Scalar>
 CARDIAC_HOST_DEVICE inline Scalar rushLarsenStep
 (
@@ -78,6 +69,30 @@ CARDIAC_HOST_DEVICE inline Scalar rushLarsenStep
       ? steadyState + (y - steadyState)*std::exp(-dt/tau)
       : steadyState;
 #endif
+}
+
+
+//- Exponential update of a state from its rate and self-derivative
+template<class Scalar>
+CARDIAC_HOST_DEVICE inline Scalar exponentialStep
+(
+    const Scalar y,
+    const Scalar rate,
+    const Scalar selfDerivative,
+    const Scalar dt
+)
+{
+    const Scalar z = selfDerivative*dt;
+#ifdef __CUDA_ARCH__
+    const Scalar phi =
+        (::fabs(z) < Scalar(1e-8)) ? Scalar(1) + Scalar(0.5)*z : ::expm1(z)/z;
+#else
+    const Scalar phi =
+        (std::fabs(z) < Scalar(1e-8))
+      ? Scalar(1) + Scalar(0.5)*z
+      : std::expm1(z)/z;
+#endif
+    return y + dt*rate*phi;
 }
 
 } // End namespace Foam
