@@ -14,7 +14,7 @@ Grouped by the tissue each model represents. "Biophysical" models describe the i
 | `BuenoOrovio` | human | phenomenological, four variables | Bueno-Orovio, Cherry and Fenton (2008), Journal of Theoretical Biology, [doi:10.1016/j.jtbi.2008.03.029](https://doi.org/10.1016/j.jtbi.2008.03.029) |
 | `ToRORd_dynCl` | human | biophysical, with dynamic intracellular chloride | Tomek et al. (2020), bioRxiv, [doi:10.1101/2020.06.01.127043](https://doi.org/10.1101/2020.06.01.127043) |
 | `TWorld` | human | biophysical, with calcium handling, contraction and β-adrenergic signalling | Tomek et al. (2025), bioRxiv, [doi:10.1101/2025.03.24.645031](https://doi.org/10.1101/2025.03.24.645031) |
-| `Gaur` | pig | biophysical | Gaur et al. (2021), PLOS Computational Biology, [doi:10.1371/journal.pcbi.1009137](https://doi.org/10.1371/journal.pcbi.1009137) |
+| `Gaur` | pig | biophysical, two cytosolic calcium regions ([differences from the publication](Gaur/README.md)) | Gaur et al. (2021), PLOS Computational Biology, [doi:10.1371/journal.pcbi.1009137](https://doi.org/10.1371/journal.pcbi.1009137) |
 | `AlievPanfilov` | dog | phenomenological, two variables | Aliev and Panfilov (1996), Chaos, Solitons & Fractals, [doi:10.1016/0960-0779(95)00089-5](https://doi.org/10.1016/0960-0779(95)00089-5) |
 
 ### Atrial
@@ -63,6 +63,15 @@ ionicModels
 ```
 
 Each block writes its restart state to `<Model>State.<block>`, and beside it `ionicModelCells.<block>`, the cell of each of its rows; `redistributeRestartState` moves both, and a restart stops if the two do not match the block's cells. With a myocardium `cellZone`, `redistributeRestartState` does not yet move block states and warns that a restart from that time lacks them. Exported variables are written per cell from that cell's model, and are zero where the model has no such variable. Pre-pacing, verification models and `eikonalMonodomainPvjCoupler` stop with an error when `ionicModels` is set. [purkinjeRestitution2D](../../tutorials/electrophysiologyProtocols/purkinjeRestitution2D/README.md) (`monodomain` variant) runs a Courtemanche half and a BuenoOrovio half.
+
+### Differences from the published models
+
+Every equation, constant or signal that differs from a model's publication
+is listed here, with the reason in the model's own README.
+
+| Model | Difference | Why |
+| --- | --- | --- |
+| `Gaur` | the gap flux enters `cai2` scaled by `vmyo1/vmyo2` (published: `vmyo2/vmyo1`) | the published scaling creates calcium whenever `cai` exceeds `cai2`; see [Gaur](Gaur/README.md#gap-flux-into-cai2) |
 
 ### Extreme potentials
 
