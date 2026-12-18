@@ -16,7 +16,7 @@ License
     along with cardiacFoam.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::fv::boundedCorrectionGaussLaplacianScheme
+    Foam::fv::limitedCorrectionGaussLaplacianScheme
 
 Description
     Gauss Laplacian of a scalar with a tensor (or scalar) face conductivity
@@ -74,22 +74,27 @@ Description
 
     laplacianSchemes
     {
-        default         boundedCorrectionGauss linear corrected MC 0.25;
+        default         limitedCorrectionGauss linear corrected MC 0.25;
     }
 
     The last number is the band, in [0, 0.5]; it may be left out (0).
 
     The snGrad scheme must be corrected or uncorrected.
 
+    Like the snGrad scheme limited corrected, it limits only the explicit
+    correction; unlike it, the limit depends on the field's local extrema.
+    It is unrelated to the bounded convection schemes (bounded Gauss), which
+    subtract the continuity error and limit nothing.
+
 SourceFiles
-    boundedCorrectionGaussLaplacianScheme.C
+    limitedCorrectionGaussLaplacianScheme.C
 
 Author
     Simao Nieto de Castro, UCD.
 \*---------------------------------------------------------------------------*/
 
-#ifndef boundedCorrectionGaussLaplacianScheme_H
-#define boundedCorrectionGaussLaplacianScheme_H
+#ifndef limitedCorrectionGaussLaplacianScheme_H
+#define limitedCorrectionGaussLaplacianScheme_H
 
 #include "gaussLaplacianScheme.H"
 #include "Enum.H"
@@ -100,11 +105,11 @@ namespace fv
 {
 
 /*---------------------------------------------------------------------------*\
-            Class boundedCorrectionGaussLaplacianScheme Declaration
+            Class limitedCorrectionGaussLaplacianScheme Declaration
 \*---------------------------------------------------------------------------*/
 
 template<class GType>
-class boundedCorrectionGaussLaplacianScheme
+class limitedCorrectionGaussLaplacianScheme
 :
     public gaussLaplacianScheme<scalar, GType>
 {
@@ -147,25 +152,25 @@ private:
         const volScalarField& vf
     ) const;
 
-    boundedCorrectionGaussLaplacianScheme
+    limitedCorrectionGaussLaplacianScheme
     (
-        const boundedCorrectionGaussLaplacianScheme&
+        const limitedCorrectionGaussLaplacianScheme&
     ) = delete;
 
-    void operator=(const boundedCorrectionGaussLaplacianScheme&) = delete;
+    void operator=(const limitedCorrectionGaussLaplacianScheme&) = delete;
 
 
 public:
 
-    TypeName("boundedCorrectionGauss");
+    TypeName("limitedCorrectionGauss");
 
 
     // Constructors
 
-        boundedCorrectionGaussLaplacianScheme(const fvMesh& mesh, Istream& is);
+        limitedCorrectionGaussLaplacianScheme(const fvMesh& mesh, Istream& is);
 
 
-    virtual ~boundedCorrectionGaussLaplacianScheme() = default;
+    virtual ~limitedCorrectionGaussLaplacianScheme() = default;
 
 
     // Member Functions
