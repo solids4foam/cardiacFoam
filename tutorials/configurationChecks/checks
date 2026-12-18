@@ -39,6 +39,10 @@ monodomainCellZone                     slab  monodomainCellZone                 
 # monodomainExplicit's ionic model in two ionicModels blocks, one per half of
 # the slab (cellZones left and right of the variant's topoSetDict)
 monodomainIonicModels                  slab  monodomainIonicModels                  pass
+# Pre-pacing of monodomainExplicit's ionic model, and of the same model in
+# the two ionicModels blocks: one single cell per block
+monodomainPrePacing                    slab  monodomainPrePacing                    pass
+monodomainIonicModelsPrePacing         slab  monodomainIonicModelsPrePacing         pass
 monodomainVerificationNone             slab  monodomainVerificationNone             pass
 # Batched ionic models: BuenoOrovioBatched overrides the per-cell hot path,
 # StewartBatched uses the batchedIonicModel default
@@ -249,7 +253,7 @@ mixedScalarBatchedTension              singleCell singleCellTWorldActiveTension 
 # ionicModels: an ionic key beside the blocks; two
 # blocks claiming the same cells; cells in no block; an unknown cellZone; a
 # block with neither cellZone nor field; a range with min > max; no blocks;
-# pre-pacing (constant/prePacingProperties); a verification model
+# a verification model
 ionicModelsWithTopLevelIonicModel      slab  monodomainIonicModels       fail:'ionicModel'~belongs~inside~an~ionicModels~block  ionicProperties:ionicModel=BuenoOrovio
 ionicModelsOverlappingBlocks           slab  monodomainIonicModels       fail:belongs~to~blocks~'left'~and~'right'  ionicProperties:ionicModels/right/cellZone=left
 ionicModelsCellsInNoBlock              slab  monodomainIonicModels       fail:myocardium~cells~belong~to~no~block  ionicProperties:ionicModels/right!
@@ -257,7 +261,6 @@ ionicModelsUnknownCellZone             slab  monodomainIonicModels       fail:ce
 ionicModelsBlockWithoutCells           slab  monodomainIonicModels       fail:needs~either~'cellZone'~or~'field'  ionicProperties:ionicModels/right/cellZone!
 ionicModelsReversedRange               slab  monodomainIonicModels       fail:with~min~<=~max  ionicProperties:ionicModels/right={field~t;range~(1~0);ionicModel~BuenoOrovio;tissue~epicardialCells;}
 ionicModelsWithoutBlocks               slab  monodomainIonicModels       fail:ionicModels~has~no~blocks  ionicProperties:ionicModels={}
-ionicModelsPrePacing                   slab  monodomainIonicModelsPrePacing fail:prePacing~is~not~available~with~ionicModels
 ionicModelsVerificationModel           slab  monodomainIonicModels       fail:verification~model~is~not~available~with~ionicModels  myocardiumProperties:verificationModel={type~manufacturedFDAMonodomainVerifier;}
 
 # ---- Electromechanics ---------------------------------------------------

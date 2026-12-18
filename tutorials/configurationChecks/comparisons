@@ -45,6 +45,11 @@ same    monodomainExplicit                   monodomainCaseVariable             
 same    monodomainExplicit                   monodomainIonicModels                            0.005/Vm
 same    monodomainExplicit                   monodomainIonicModels                            0.005/ionicCurrent
 same    monodomainExplicitRestart            monodomainIonicModelsRestart                     0.01/Vm
+# Pre-pacing seeds each ionicModels block from its own single cell, the same
+# state as for one model; and it changes the solution
+same    monodomainPrePacing                  monodomainIonicModelsPrePacing                   0.005/Vm
+same    monodomainPrePacing                  monodomainIonicModelsPrePacing                   0.005/ionicCurrent
+differ  monodomainExplicit                   monodomainPrePacing                              0.005/Vm
 same    monodomainPurkinjeReactionDiffusion  monodomainPurkinjeIonicExport                    0.005/Vm
 same    monodomainExplicit                   monodomainPseudoECG                              0.005/Vm
 same    bidomain                             bidomainPseudoECG                                0.005/Vm

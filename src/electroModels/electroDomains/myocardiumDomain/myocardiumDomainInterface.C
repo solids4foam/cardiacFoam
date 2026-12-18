@@ -411,13 +411,6 @@ autoPtr<myocardiumDomainInterface> myocardiumDomainInterface::New
 
     if (composite)
     {
-        if (prePacingIO::configFor(mesh, word::null).enabled)
-        {
-            FatalErrorInFunction
-                << "prePacing is not available with ionicModels. Remove "
-                << "constant/prePacingProperties." << exit(FatalError);
-        }
-
         ionicModelPtr =
             newCompositeIonicModel
             (
@@ -465,30 +458,42 @@ autoPtr<myocardiumDomainInterface> myocardiumDomainInterface::New
     )
     {
         volScalarField& Vm = tissuePtr->VmRef();
+        ionicModel& tissueModel = *tissuePtr->ionicModelPtr();
 
-        scalarField heterogeneityFieldValues;
-        if (cellModel.found("ionicHeterogeneity"))
-        {
-            heterogeneityFieldValues =
-                readTransmuralDistance
+        // The heterogeneity field of each ionic population, at its points
+        List<scalarField> heterogeneityFieldValues;
+        tissueModel.visitPopulations
+        (
+            [&](ionicModel& member, const labelList* points)
+            {
+                const dictionary& memberDict = member.dict();
+                heterogeneityFieldValues.append
                 (
-                    mesh,
-                    cellModel,
-                    cellModel.subDict("ionicHeterogeneity")
+                    memberDict.found("ionicHeterogeneity")
+                  ? pointValues
+                    (
+                        readTransmuralDistance
+                        (
+                            mesh,
+                            cellModel,
+                            memberDict.subDict("ionicHeterogeneity")
+                        ),
+                        points
+                    )
+                  : scalarField()
                 );
-        }
+            }
+        );
 
         // Owned by Vm's mesh registry, where coupled models look it up.
         myocardiumPrePacing* prePacingPtr =
             new myocardiumPrePacing
             (
                 Vm.mesh(),
-                cellModel,
                 initialDeltaT,
-                cellModel.found("ionicHeterogeneity")
-              ? &heterogeneityFieldValues
-              : nullptr,
-                *tissuePtr->ionicModelPtr(), Vm
+                tissueModel,
+                heterogeneityFieldValues,
+                Vm
             );
         prePacingPtr->store();
     }

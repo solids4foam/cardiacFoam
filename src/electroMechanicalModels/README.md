@@ -99,7 +99,8 @@ manufactured verification remain explicit alternatives.
 With `ionicModels`, each member advances with the tension states belonging
 to its own cells. All members must support the selected drive, feedback and
 execution mode. A single tension model retains its mesh-order state and
-restart files. Composite pre-pacing remains unavailable.
+restart files. Pre-pacing paces one single cell per member and main
+tissue, and seeds each member's cells and their tension states.
 
 Set `troponinFeedback yes;` in `constant/activeTensionProperties`
 for same-stage binding feedback from `LandNiedererTWorld` to `TWorld`.

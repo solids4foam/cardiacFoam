@@ -75,6 +75,9 @@ breaks existing cases with **Breaking**.
   `limitedCorrectionGauss`, and the `idealizedTorso` option
   `-laplacian bounded` is `-laplacian limited`, so the scheme is not taken for
   one of OpenFOAM's `bounded` convection schemes, which limit nothing (#123).
+- Pre-pacing paces one single cell per `ionicModels` block and main tissue,
+  so `prePacingProperties` works with several ionic models in one myocardium
+  (#134).
 - **Breaking:** the electro model reads one dictionary per topic:
   `electroProperties` (root), `myocardiumProperties`, `ionicProperties`,
   `conductionSystemProperties`, `torsoProperties`, `ecgProperties` and

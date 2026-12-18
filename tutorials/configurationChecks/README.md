@@ -30,17 +30,17 @@ Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` (which `Allrun` calls) has its own driver and
 message format; it uses only helpers from the shared library, not its
-reference grammar. It runs the 158 checks in `checks`, serial except the 18
-`np=2` and 2 `np=3` checks, then the 61 comparisons in `comparisons`:
+reference grammar. It runs the 159 checks in `checks`, serial except the 18
+`np=2` and 2 `np=3` checks, then the 64 comparisons in `comparisons`:
 
-- 79 `pass` checks: every log must end cleanly with no FOAM FATAL error, and
-  the written files must match `regression/manifests/<name>` (79 manifests).
+- 81 `pass` checks: every log must end cleanly with no FOAM FATAL error, and
+  the written files must match `regression/manifests/<name>` (81 manifests).
   12 of them also run a script from `post/` (`restartLatestTime` 9 times,
   `recomputePseudoECG`, `eikonalECGGradientCheck`,
   `bathBidomainInterfaceMetrics`).
-- 79 `fail:<text>` checks: the run or its preparation must stop with a FOAM
+- 78 `fail:<text>` checks: the run or its preparation must stop with a FOAM
   FATAL error that mentions `<text>`.
-- 61 comparisons: 18 `same` (identical file), 18 `differ` (the option has an
+- 64 comparisons: 20 `same` (identical file), 19 `differ` (the option has an
   effect) and 25 `close:<rtol>:<atol>` (parallel against serial, the
   recomputed against the solver's pseudo-ECG, and batched ionic models against
   scalar ones, with `applications/scripts/cardiacCompareCases`; 22 at rtol
@@ -166,8 +166,10 @@ level, so they are compared within a tolerance.
   `system/topoSetDict`, and writes the restart states
   `BuenoOrovioState.left` and `BuenoOrovioState.right` with their cell lists
   `ionicModelCells.left` and `ionicModelCells.right`; its results are
-  identical to those of `monodomainExplicit`. `monodomainIonicModelsPrePacing`
-  adds a `constant/prePacingProperties`, which `ionicModels` refuses.
+  identical to those of `monodomainExplicit`. `monodomainPrePacing` adds a
+  `constant/prePacingProperties` to `monodomainExplicit`, and
+  `monodomainIonicModelsPrePacing` the same file to `monodomainIonicModels`:
+  pre-pacing paces one single cell per block, so both runs are identical.
   `monodomainIonicModelsParallel` and `monodomainIonicModelsRestartParallel`
   run it on 3 processors, the middle one holding cells of both blocks; the
   block states and cell lists that `redistributeRestartState` gathers match
