@@ -162,6 +162,9 @@ monodomainSbdf2Restart                 slab  monodomainSbdf2                    
 # Each ionicModels block reads back its own <Model>State.<block>
 monodomainIonicModelsRestart           slab  monodomainIonicModels                  pass  post=restartLatestTime
 monodomainIonicModelsRestartParallel   slab  monodomainIonicModels                  pass  np=3  post=restartLatestTime
+# The ionicHeterogeneity field (0/t, regions and a gradient axis) is static:
+# the restart reads it from 0, where it is, not from the restart time
+monodomainHeterogeneityRestart         slab  monodomainHeterogeneity                pass  post=restartLatestTime
 
 # ---- Declared dictionaries ---------------------------------------------------
 # electroProperties declares the optional files with its switches: a declared

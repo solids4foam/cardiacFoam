@@ -30,12 +30,12 @@ Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` (which `Allrun` calls) has its own driver and
 message format; it uses only helpers from the shared library, not its
-reference grammar. It runs the 156 checks in `checks`, serial except the 18
+reference grammar. It runs the 157 checks in `checks`, serial except the 18
 `np=2` and 2 `np=3` checks, then the 60 comparisons in `comparisons`:
 
-- 78 `pass` checks: every log must end cleanly with no FOAM FATAL error, and
-  the written files must match `regression/manifests/<name>` (78 manifests).
-  12 of them also run a script from `post/` (`restartLatestTime` 9 times,
+- 79 `pass` checks: every log must end cleanly with no FOAM FATAL error, and
+  the written files must match `regression/manifests/<name>` (79 manifests).
+  13 of them also run a script from `post/` (`restartLatestTime` 10 times,
   `recomputePseudoECG`, `eikonalECGGradientCheck`,
   `bathBidomainInterfaceMetrics`).
 - 78 `fail:<text>` checks: the run or its preparation must stop with a FOAM
@@ -146,7 +146,10 @@ level, so they are compared within a tolerance.
 - `0/activationTime` holds `-1` for "not yet activated"; only the eikonal
   myocardium reads it.
 - `0/t` is the transmural coordinate for `ionicHeterogeneity` (0 endocardium,
-  1 epicardium).
+  1 epicardium). `monodomainHeterogeneity` reads it in
+  `constant/ionicProperties` for both a region map and a `gradientAxes` axis;
+  its restart check reads it from `0`, as nothing writes it into the time
+  directories.
 - `0/Conductivity` is read only when `conductivitySource` is `field`. In
   `monodomainPeriodicFieldConductivity` the fibre conductivity rises from 0.02
   to 0.06 across the 20 columns of cells, so it jumps across the periodic

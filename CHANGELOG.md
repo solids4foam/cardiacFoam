@@ -89,6 +89,11 @@ breaks existing cases with **Breaking**.
   forms (#114).
 - Coupled electromechanical runs write the electro model's own output: the
   verification fields and the potential-domain fields (#101).
+- Monodomain, bidomain and eikonal runs whose `ionicHeterogeneity` reads a
+  field (the `field` of `namedRegions`, or of a `gradientAxes` axis) can be
+  restarted from a later time: the field is read from the latest time
+  directory that holds it, usually `0`, instead of the start time, where
+  nothing writes it. Pre-pacing reads its region map the same way.
 
 ### Removed
 
