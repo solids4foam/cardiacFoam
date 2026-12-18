@@ -29,7 +29,9 @@ void configuredBatchedIonicModel::trialRates
     const scalarUList stateValues(const_cast<scalar*>(y), metadata_.nStates);
     scalarUList rateValues(rates, metadata_.nStates);
     rateValues = 0.0;
-    scalarField support(max(activeHotPathSupportSize(!gates), label(1)), Zero);
+    scalarField& support = trialSupport_;
+    support.setSize(max(activeHotPathSupportSize(!gates), label(1)));
+    support = Zero;
     evaluateHotPathStateForCell(i, t, stateValues, rateValues, support);
     if (gates)
     {
@@ -51,8 +53,14 @@ scalar configuredBatchedIonicModel::reactionCurrent
 )
 {
     const scalar nativeTime = t/metadata_.timeDivisor;
-    scalarField y(metadata_.nStates), rates(metadata_.nStates, Zero);
-    scalarField a(metadata_.nAlgebraics, Zero);
+    scalarField& y = reactionStates_;
+    scalarField& rates = reactionRates_;
+    scalarField& a = reactionAlgebraics_;
+    y.setSize(metadata_.nStates);
+    rates.setSize(metadata_.nStates);
+    a.setSize(metadata_.nAlgebraics);
+    rates = Zero;
+    a = Zero;
     gatherCellState(i, y);
     evaluateState(i, nativeTime, y, rates, a);
     scatterCellRatesAndAlgebraics(i, rates, a);

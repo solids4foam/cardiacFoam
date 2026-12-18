@@ -109,13 +109,19 @@ void Foam::TWorldBatched::publishBatch(const cellBatch& batch) const
 {
     for (label k=0; k<batch.count; ++k)
     {
-        batch.signals[k].Cai = state(batch.first+k, cai);
-        batch.signals[k].Vm = state(batch.first+k, v);
+        batch.signals[k].Cai = state(batch.point(k), cai);
+        batch.signals[k].Vm = state(batch.point(k), v);
     }
 }
 
 void Foam::TWorldBatched::batchRates(const cellBatch& batch) const
 {
+    if (batch.pointMap)
+    {
+        FatalErrorInFunction
+            << "TWorldBatched evaluates contiguous native ranges only"
+            << exit(FatalError);
+    }
     const bool feedback = requiredSignals(batch.links);
     if (feedback)
     {
@@ -124,7 +130,6 @@ void Foam::TWorldBatched::batchRates(const cellBatch& batch) const
             bindingRates_[k] = batch.signals[k].binding;
     }
     const auto pulse = stimulusIO::toPOD(stimulusProtocol());
-    const auto rest = stimulusIO::toPOD(StimulusProtocol());
     // Each run shares a pulse status. The native kernel retains the
     // population stride even when the range covers a partial batch.
     for (label begin=0; begin<batch.count;)
@@ -140,10 +145,13 @@ void Foam::TWorldBatched::batchRates(const cellBatch& batch) const
         ) ++end;
         TWorldComputeVariablesBatch
         (
-            input.useProtocol ? batch.time : 0, constants(batch.first+begin).cdata(),
+            (input.useProtocol || input.prescribedVoltage)
+          ? batch.time
+          : stimulusIO::localPulseTime(stimulusProtocol(), input.stimulated),
+            constants(batch.first+begin).cdata(),
             nCells(), batch.first+begin, batch.first+end,
             statesSoAData(), ratesSoAData(), supportSoAData(), !input.prescribedVoltage,
-            (input.useProtocol || input.stimulated) ? pulse : rest,
+            pulse,
             feedback ? bindingRates_.cdata()+begin : nullptr
         );
         if (input.prescribedVoltage)
@@ -161,10 +169,16 @@ void Foam::TWorldBatched::batchRates(const cellBatch& batch) const
             for (label j=0; j<cellSize(batch.links); ++j)
             {
                 auto& gate = batch.gates[j*batch.count+k];
-                if (!resolveSupportRushLarsenEntry
-                    (TWorldRushLarsenDispatch[j], constants(batch.first+k).cdata(),
-                     supportValues, VSMALL, gate.steady, gate.tau))
-                    gate.tau = 0;
+                if
+                (
+                    (j == v && batch.inputs[k].prescribedVoltage)
+                 || !resolveSupportRushLarsenEntry
+                    (
+                        TWorldRushLarsenDispatch[j], constants(batch.first+k).cdata(),
+                        supportValues, VSMALL, gate.steady, gate.tau
+                    )
+                )
+                    gate = {};
             }
         }
     }

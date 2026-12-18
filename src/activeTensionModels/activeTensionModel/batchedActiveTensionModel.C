@@ -280,7 +280,9 @@ void batchedActiveTensionModel::reactionBlock::cellRates
 {
     const scalarUList values(const_cast<scalar*>(y), model_.nStates_);
     scalarUList r(rates, model_.nStates_);
-    scalarField a(model_.nAlgebraics_, Zero);
+    scalarField& a = algebraics_;
+    a.setSize(model_.nAlgebraics_);
+    a = Zero;
     const scalar scale = model_.timeScaleFactor()/1000;
     model_.evaluateReaction(i, t*scale, input, stage, values, r, a);
     stage.Ta = model_.activeTensionFromHotPath(i, values, a);

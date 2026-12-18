@@ -108,7 +108,7 @@ cellIntegrationGroup::cellIntegrationGroup
         if (!accepted)
         {
             owned_.set(i, new scalarField);
-            system_.initialise(layout.uniform ? 0 : layout.first+i, owned_[i]);
+            system_.initialise(layout.first+i, owned_[i]);
         }
         else if (!states_.set(i) || states_[i].size() != nEqns())
         {

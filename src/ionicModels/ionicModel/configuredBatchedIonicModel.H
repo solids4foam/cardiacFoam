@@ -46,8 +46,12 @@ class configuredBatchedIonicModel
     friend class ionicReactionBlock<configuredBatchedIonicModel>;
     ionicReactionBlock<configuredBatchedIonicModel> reaction_{*this};
 
+    mutable scalarField trialSupport_;
+    scalarField reactionStates_, reactionRates_, reactionAlgebraics_;
+
     const ionicModelFamilyInfo& familyInfo() const { return metadata_; }
     void trialRates(label, scalar, const scalar*, scalar*, cellGate*) const;
+    scalar& nativeState(label i, label j) { return state(i, j); }
 
     template<class Model>
     friend class BatchedKernelModelHooksView;

@@ -378,21 +378,23 @@ void Foam::TWorldCell::cellRates
     const cellOdeInputs& input, cellOdeCoupling& stage, unsigned links, cellGate* gates
 ) const
 {
-    // The local driver splits at stimulus edges. The native kernel uses
-    // time only for the stimulus, evaluated here inside its first pulse.
-    static const StimulusProtocol rest;
     scalar a[NUM_ALGEBRAIC];
     const bool feedback = requiredSignals(links);
     const scalar native = feedback ? 0 : y[contraction_TmBlocked];
     TWorldcomputeVariables
     (
-        input.useProtocol ? t : 0, ionicConstants(point).data(), rates,
-        const_cast<scalar*>(y), a, !input.prescribedVoltage,
-        (input.useProtocol || input.stimulated) ? cellPulse() : rest,
+        (input.useProtocol || input.prescribedVoltage)
+      ? t : stimulusIO::localPulseTime(cellPulse(), input.stimulated),
+        ionicConstants(point).data(), rates,
+        const_cast<scalar*>(y), a, !input.prescribedVoltage, cellPulse(),
         &native, feedback ? &stage.binding : nullptr
     );
     if (input.prescribedVoltage) rates[v] = input.voltageRate;
-    if (gates) gateCoefficients(cellSize(links), ionicConstants(point).data(), a, gates);
+    if (gates)
+    {
+        gateCoefficients(cellSize(links), ionicConstants(point).data(), a, gates);
+        if (input.prescribedVoltage) gates[v] = {};
+    }
     if (!feedback) rates[contraction_TmBlocked] = a[AV_d_contraction_Ca_TRPN];
 }
 

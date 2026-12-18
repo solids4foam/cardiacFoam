@@ -32,11 +32,9 @@ struct cellOdeLayout
     unsigned links = 0;       // selected optional exchanges
     unsigned prescribed = 0;  // external signal providers
     std::function<void(label, cellOdeCoupling&)> sample;
-    unsigned outputs = 0;     // requested observations
     label first = 0;
     label lanes = 1;
     label groups = 1;
-    bool uniform = false;     // broadcast model parameters from point zero
 };
 
 // Local mathematical evaluator. Components outlive this non-owning assembly.

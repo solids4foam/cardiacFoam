@@ -58,7 +58,6 @@ cellOdeSystem::cellOdeSystem
         FatalErrorInFunction << "No component consumes the selected exchange"
             << exit(FatalError);
     }
-    needed |= layout.outputs;
     if (needed & ~provided)
     {
         FatalErrorInFunction << "Missing cell signals " << label(needed & ~provided)
@@ -82,9 +81,8 @@ cellOdeSystem::cellOdeSystem
         pending.erase(iter);
     }
 
-    // Re-evaluate only the rate providers needed by requested observations
-    // and their dependencies. Never reuse the last trial stage as output.
-    unsigned wanted = layout.outputs ? layout.outputs : provided;
+    // Observations re-evaluate the rate providers and their dependencies.
+    unsigned wanted = provided;
     for (auto it=order_.rbegin(); it!=order_.rend(); ++it)
     {
         if (it->model->rateSignals() & wanted)

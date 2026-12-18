@@ -49,6 +49,8 @@ struct cellIntegrationPlan
 {
     std::vector<cellComponentIntegrator> components;
     label substeps = 1;
+    //- Shared ODESolver controls of a multi-model plan
+    dictionary shared;
 
     // Model dictionaries have exactly one numerical configuration.
     static const dictionary& settings(const dictionary& model);
@@ -138,8 +140,10 @@ private:
 public:
     cellPointEquations(label size, evaluator rates, const dictionary& ode)
     :
-        size_(size), rates_(rates), solver_(cellIntegrator::New(*this, ode))
-    {}
+        size_(size), rates_(rates)
+    {
+        solver_ = cellIntegrator::New(*this, ode);
+    }
 
     label nEqns() const override { return size_; }
     void derivatives(scalar t, const scalarField& y, scalarField& r) const override

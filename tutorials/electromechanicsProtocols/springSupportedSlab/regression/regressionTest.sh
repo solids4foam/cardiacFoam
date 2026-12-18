@@ -47,9 +47,28 @@ regression_case_check()
         "${force}" "${springForce}" "${tolerance}" springLaw "${FORCE_FILE}" "${time}" 2
 }
 
+# cellOdeParity checks the cellular ODE assembly: native and assembled
+# solvers, scalar and batched models, feedback, restart and composite
+# populations, and the closed-form isometric troponin occupancy.
+regression_cell_ode_parity()
+{
+    if (( REGRESSION_CHECK_ONLY )); then
+        regression_record skip cellOdeParity "--check-only runs no programs"
+        return 0
+    fi
+    if wmake regression/cellOdeParity > log.cellOdeParity.build 2>&1 \
+     && "${FOAM_USER_APPBIN}/cellOdeParity" > log.cellOdeParity 2>&1
+    then
+        regression_record pass cellOdeParity
+    else
+        regression_record fail cellOdeParity "see log.cellOdeParity"
+    fi
+}
+
 regression_init "Spring-supported electromechanics slab regression test" \
     regression/springSupportedSlab.reference "$@"
 regression_require_solids4foam
+regression_cell_ode_parity
 
 # The tutorial runs the twitch to 0.25 s. The regression stops at 0.05 s, once
 # activation has crossed the slab, Ta has risen in its middle and both

@@ -82,7 +82,7 @@ class cellIntegrationGroup
     autoPtr<cellIntegrator> solver_;
 
     label index(label lane) const { return group_*lanes()+lane; }
-    label point(label lane) const { return layout_.uniform ? 0 : firstPoint()+lane; }
+    label point(label lane) const { return firstPoint()+lane; }
 
 public:
     cellIntegrationGroup

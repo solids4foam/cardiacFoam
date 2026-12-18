@@ -76,12 +76,9 @@ void configuredIonicModel::solveODE
         {
             STATES_[i][u.voltageStateI] = u.prescribedVm(Vm[i]);
         }
-        // Keep the native rate conversion independent of the model clock.
-        if (u.spanMv == 1) setActiveVmRate(i);
-        else setActiveVmRate(i, u.vmInputScale(), 1000);
+        setActiveVmRate(i, u.vmInputScale(), u.timeScale());
         scalar& h = step()[i];
         h = min(h, interval);
-        if (i == sample && u.spanMv != 1) debugPrintFields(i, from, to, h);
         group_->advancePoint(0, from, to, h);
         Im[i] = finishPoint(i, to);
         if (i == sample) debugPrintFields(i, from, to, h);

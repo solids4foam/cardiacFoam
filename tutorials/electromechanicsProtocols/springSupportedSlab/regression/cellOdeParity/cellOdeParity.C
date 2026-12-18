@@ -39,6 +39,21 @@ void check(scalar a, scalar b, scalar tol, const char* what)
     }
 }
 
+void finite(scalar a, const char* what)
+{
+    if (!std::isfinite(a))
+    {
+        FatalErrorInFunction << what << " is not finite" << exit(FatalError);
+    }
+}
+
+scalar acceptedTension(const activeTensionModel& model, label i)
+{
+    const label j = model.algebraicVariableNames().find("AV_Ta");
+    if (j < 0) FatalErrorInFunction << "No AV_Ta in " << model.type() << exit(FatalError);
+    return model.algebraicVariableValues(i)[j];
+}
+
 struct driver : ElectromechanicalSignalProvider
 {
     bool hasSignal(CouplingSignal s) const override { return s == CouplingSignal::CAI; }
@@ -128,6 +143,22 @@ void integrationSettings()
     }
     FatalIOError.throwExceptions(previous);
     if (!failed) FatalErrorInFunction << "Conflicting maxSteps accepted" << exit(FatalError);
+
+    dictionary scaled(tension);
+    scaled.subDict("ODESolver").set("safeScale", 0.8);
+    FatalIOError.throwExceptions();
+    failed = false;
+    try
+    {
+        cellIntegrationPlan plan;
+        plan.configure(models, {&tension, &scaled}, 0, true);
+    }
+    catch (const Foam::error& e)
+    {
+        failed = e.message().find("same safeScale") != string::npos;
+    }
+    FatalIOError.throwExceptions(previous);
+    if (!failed) FatalErrorInFunction << "Conflicting safeScale accepted" << exit(FatalError);
 }
 
 void standaloneAdaptive()
@@ -687,7 +718,7 @@ void reactionBoundary(bool batched, bool fixed, bool feedback)
         {
             check(actual[i], vm[i]+(k%2 ? dt*ramp[i] : 0), 1e-13, "shared ramp");
             check(land->previousStretch(i), stretch[i], 0, "accepted stretch");
-            check(ta[i], ta[i], 0, "accepted tension");
+            check(ta[i], acceptedTension(land(), i), 1e-12, "accepted tension");
         }
         const scalarField before(groups[0].groups[1].states());
         ion->evaluateIonicCurrent((k+1)*dt, actual, observed);
@@ -1024,12 +1055,9 @@ void voltagePolicies(bool batched, std::ostream* trace = nullptr)
                     {
                         FatalErrorInFunction << name << " missing Vm" << exit(FatalError);
                     }
-                    // Aliev-Panfilov historically scales the clock by 12.9
-                    // without compensating the imposed voltage derivative.
-                    const scalar clock = !batched && name == "AlievPanfilov" ? 12.9 : 1;
                     forAll(actual, i)
                     {
-                        const scalar delta = k%2 ? rate[i]*dt/clock : 0;
+                        const scalar delta = k%2 ? rate[i]*dt : 0;
                         check(actual[i], vm[i]+delta, 1e-13, "prescribed voltage");
                     }
                 }
@@ -1043,8 +1071,8 @@ void voltagePolicies(bool batched, std::ostream* trace = nullptr)
                     {
                         check(states[i][j], before[j], 0, "current-only evaluation");
                     }
-                    check(im[i], im[i], 0, "ionic current");
-                    check(observed[i], observed[i], 0, "recomputed current");
+                    finite(im[i], "ionic current");
+                    finite(observed[i], "recomputed current");
                     if (trace)
                     {
                         trace->write
@@ -1113,7 +1141,7 @@ void nativeTrace(const char* path)
     if (!out) FatalErrorInFunction << "Cannot write " << path << exit(FatalError);
 }
 
-// Independent reference: invoke both native solvers on prescribed inputs.
+// Native solvers against the assembled blocks on prescribed inputs.
 // Native batched Euler gives the exact stage increment at the first step.
 void standalone(bool batch)
 {
@@ -1157,6 +1185,26 @@ void standalone(bool batch)
     tm.initialiseCell(0, actualT.data(), 0);
     forAll(actualI, i) check(actualI[i], expectedI[i], 1e-10, "native ionic");
     forAll(actualT, i) check(actualT[i], expectedT[i], 1e-10, "native tension");
+}
+
+// Land et al. (2017) at unit stretch and fixed calcium relaxes to
+// TRPN = x/(1 + x) with x = (Cai/0.805 uM)^2.
+void troponinSteadyState(bool batch)
+{
+    dictionary d = settings(batch, false);
+    d.remove("initialStates");
+    d.set("activeTensionModel", word(batch ? "LandNiedererBatched" : "LandNiederer"));
+    auto land = activeTensionModel::New(d, 1);
+    cellOdeLayout layout;
+    layout.prescribed = cellOdeCoupling::calcium;
+    cellIntegrationGroup g({land->cellOde()}, d.subDict("ODESolver"), layout);
+    const scalar cai = 0.0007;
+    g.inputs(0).prescribed.Cai = cai;
+    g.advance(0, 200);
+    const label j = land->stateVariableNames().find("TRPN");
+    if (j < 0) FatalErrorInFunction << "No TRPN state" << exit(FatalError);
+    const scalar x = sqr(1000*cai/0.805);
+    check(g.states()[j], x/(1 + x), 1e-7, "isometric troponin occupancy");
 }
 
 // Compare paired derivatives on an identical trial state. The independently
@@ -1318,6 +1366,8 @@ int main(int argc, char** argv)
     standalone(true);
     balance(false);
     balance(true);
+    troponinSteadyState(false);
+    troponinSteadyState(true);
     const scalar off = coupled(false);
     const scalar on = coupled(true);
     if (off <= 0 || on <= 0 || mag(off-on) < 1e-4) return 1;

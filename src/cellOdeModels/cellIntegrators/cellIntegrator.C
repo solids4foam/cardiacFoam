@@ -181,7 +181,7 @@ const dictionary& cellIntegrationPlan::configure
     if (models.empty() || configs.size() != models.size() || !components.empty())
         FatalErrorInFunction << "Invalid component settings" << exit(FatalError);
 
-    const dictionary* controller = nullptr;
+    dictionary& controller = shared;
     label offset = 0;
     for (size_t i=0; i<models.size(); ++i)
     {
@@ -189,27 +189,38 @@ const dictionary& cellIntegrationPlan::configure
         const label n = models[i]->cellSize(links);
         components.push_back(component(ode, offset, n, models[i]->hasGates()));
         offset += n;
-        if (!controller) controller = &ode;
+        if (i == 0) controller = ode;
         if (adaptive() != (scheme(ode) == cellComponentIntegrator::adaptive))
             FatalIOErrorInFunction(ode)
                 << "Cannot mix fixed and adaptive stages" << exit(FatalIOError);
-        if (adaptive() && ode.get<word>("solver") != controller->get<word>("solver"))
+        if (adaptive() && ode.get<word>("solver") != controller.get<word>("solver"))
             FatalIOErrorInFunction(ode)
                 << "Shared adaptive stages require matching ODE methods" << exit(FatalIOError);
 
-        // A single declaration supplies the common limit in either order.
+        // Methods and tolerances are per block; every other control is shared.
         const word key = adaptive() ? "maxSteps" : "substeps";
+        for (const entry& e : ode)
+        {
+            const word& name = e.keyword();
+            if (name == "solver" || name == "absTol" || name == "relTol" || name == key)
+                continue;
+            const entry* match = controller.findEntry(name, keyType::LITERAL);
+            if (!match || !(*match == e))
+                FatalIOErrorInFunction(ode)
+                    << "Shared stages require the same " << name
+                    << " in every model" << exit(FatalIOError);
+        }
         if (ode.found(key))
         {
             const label value = ode.get<label>(key);
-            if (controller->found(key) && controller->get<label>(key) != value)
+            if (controller.found(key) && controller.get<label>(key) != value)
                 FatalIOErrorInFunction(ode)
                     << "Shared stages require matching " << key << exit(FatalIOError);
-            if (!controller->found(key)) controller = &ode;
+            controller.set(key, value);
             if (!adaptive()) substeps = value;
         }
     }
-    return *controller;
+    return controller;
 }
 
 static inline void advanceState
@@ -217,7 +228,11 @@ static inline void advanceState
     scalar& y, scalar rate, scalar dt, const cellGate* gate
 )
 {
-    if (gate && gate->tau > 0)
+    if
+    (
+        gate && gate->tau > VSMALL
+     && std::isfinite(gate->tau) && std::isfinite(gate->steady)
+    )
         y = gate->steady + (y-gate->steady)*std::exp(-dt/gate->tau);
     else y += dt*rate;
 }

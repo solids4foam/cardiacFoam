@@ -344,16 +344,13 @@ bool sequentialElectroMechanical::evolve()
         );
     }
 
-    if (sharedReaction_) updateLambda();
+    // Fibre stretch from the lagged solid deformation
+    updateLambda();
     if (!staticActivation_ || !activationSolved_)
     {
         electro().evolve();
         activationSolved_ = true;
     }
-
-    // Update the fibre stretch from the (lagged) solid deformation before
-    // evaluating the active tension.
-    if (!sharedReaction_) updateLambda();
 
     const scalar t  = runTime().value();
     const scalar dt = runTime().deltaT().value();

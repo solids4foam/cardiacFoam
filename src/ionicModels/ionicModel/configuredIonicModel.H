@@ -57,6 +57,7 @@ class configuredIonicModel
     {
         nativeRates(i, t, y, r);
     }
+    scalar& nativeState(label i, label j) { return STATES_[i][j]; }
 
     // Full native state layout for standalone solves, including restart
     // and writer fields. Coupled models can expose a reduced layout separately.

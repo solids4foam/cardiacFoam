@@ -22,6 +22,7 @@ License
 #include "cellOdeModel.H"
 #include "ionicModelFamilyInfo.H"
 #include "ionicVariableCompatibility.H"
+#include "stimulusIO.H"
 
 namespace Foam
 {
@@ -33,6 +34,8 @@ class ionicReactionBlock final : public cellOdeModel
 {
     Model& model_;
     mutable label calcium_ = -2;
+    mutable scalarField y_, rates_;
+    mutable List<cellGate> gates_;
 
     label calcium() const
     {
@@ -83,7 +86,8 @@ public:
         const auto view = model_.cellStorage(0);
         for (label k=0; k<batch.count; ++k)
         {
-            publish([&](label j) { return view.value(batch.first+k, j); }, batch.signals[k]);
+            const label i = batch.point(k);
+            publish([&](label j) { return view.value(i, j); }, batch.signals[k]);
         }
     }
 
@@ -94,7 +98,7 @@ public:
         input.useProtocol = !input.prescribedVoltage;
         if (input.prescribedVoltage)
         {
-            model_.cellStorage(0).value(i, u.voltageStateI) = u.prescribedVm(volts);
+            model_.nativeState(i, u.voltageStateI) = u.prescribedVm(volts);
         }
     }
 
@@ -108,9 +112,10 @@ public:
         scalar nativeTime = t/u.timeDivisor;
         if (!input.prescribedVoltage && !input.useProtocol)
         {
-            // Local activation splits the interval at both pulse edges.
-            const auto& pulse = model_.stimulusProtocol();
-            nativeTime = pulse.stimStart + (input.stimulated ? 0.5 : 1.5)*pulse.stimDuration;
+            nativeTime = stimulusIO::localPulseTime
+            (
+                model_.stimulusProtocol(), input.stimulated
+            );
         }
         model_.trialRates(i, nativeTime, y, rates, gates);
         if (u.timeDivisor != 1)
@@ -131,11 +136,15 @@ public:
     void batchRates(const cellBatch& batch) const override
     {
         const auto view = model_.cellStorage(0);
-        scalarField y(view.width), rates(view.width);
-        List<cellGate> gates(batch.gates ? view.width : 0);
+        scalarField& y = y_;
+        scalarField& rates = rates_;
+        List<cellGate>& gates = gates_;
+        y.setSize(view.width);
+        rates.setSize(view.width);
+        gates.setSize(batch.gates ? view.width : 0);
         for (label k=0; k<batch.count; ++k)
         {
-            const label i = batch.first+k;
+            const label i = batch.point(k);
             forAll(y, j) y[j] = view.value(i, j);
             cellRates
             (

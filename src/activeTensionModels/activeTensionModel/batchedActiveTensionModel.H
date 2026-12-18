@@ -45,6 +45,7 @@ class batchedActiveTensionModel
     class reactionBlock final : public cellOdeModel
     {
         const batchedActiveTensionModel& model_;
+        mutable scalarField algebraics_;
 
     public:
         explicit reactionBlock(const batchedActiveTensionModel& m) : model_(m) {}

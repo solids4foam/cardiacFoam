@@ -197,6 +197,12 @@ void LandNiederer::acceptReaction
     label i, scalar t, const cellOdeInputs& input, const cellOdeCoupling& stage
 )
 {
+    if (stage.Cai < 0)
+    {
+        FatalErrorInFunction
+            << "LandNiederer requires a non-negative Ca_i, got " << stage.Cai
+            << " mM at integration point " << i << '.' << exit(FatalError);
+    }
     prevLambda_[i] = input.stretch;
     LandNiederer2017evaluate
     (
