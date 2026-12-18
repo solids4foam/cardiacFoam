@@ -108,7 +108,6 @@ batchedActiveTensionModel::batchedActiveTensionModel
 #ifdef HAS_CUDA
     ,
     cuda_(),
-    useCUDA_(dict.lookupOrDefault<Switch>("batchedUseCUDA", true)),
     cudaProfile_(dict.lookupOrDefault<Switch>("batchedCUDAProfile", false)),
     cudaEnabled_(false),
     cudaAnnounced_(false),
@@ -137,6 +136,31 @@ batchedActiveTensionModel::batchedActiveTensionModel
 
     core_.setAlgebraicsStorageEnabled(persistAlgebraics_);
 
+    // Same keyword and rules as the batched ionic models
+    const word backend = dict.lookupOrDefault<word>("batchedBackend", "auto");
+    if (backend != "auto" && backend != "host" && backend != "cuda")
+    {
+        FatalIOErrorInFunction(dict)
+            << "Unknown batchedBackend '" << backend
+            << "'. Valid values are auto, host, cuda."
+            << exit(FatalIOError);
+    }
+    if (dict.found("batchedUseCUDA"))
+    {
+        FatalIOErrorInFunction(dict)
+            << "batchedUseCUDA is replaced by batchedBackend "
+            << "(auto, host or cuda)."
+            << exit(FatalIOError);
+    }
+#ifndef HAS_CUDA
+    if (backend == "cuda")
+    {
+        FatalIOErrorInFunction(dict)
+            << "batchedBackend cuda requires a CUDA-enabled build"
+            << exit(FatalIOError);
+    }
+#endif
+
 #ifdef HAS_CUDA
     // CUDA evaluation needs an algebraic mirror even when callers elect not
     // to expose/store algebraics through the restart/output API.
@@ -145,13 +169,22 @@ batchedActiveTensionModel::batchedActiveTensionModel
         core_.setAlgebraicsStorageEnabled(true);
     }
 
-    int nDevices = 0;
-    const cudaError_t cudaStatus = cudaGetDeviceCount(&nDevices);
-    if (useCUDA_ && cudaStatus == cudaSuccess && nDevices > 0)
+    if (backend != "host")
     {
-        const int device = Pstream::myProcNo() % nDevices;
-        CARDIAC_ACTIVE_TENSION_CUDA_CHECK(cudaSetDevice(device));
-        cudaEnabled_ = true;
+        int nDevices = 0;
+        const cudaError_t cudaStatus = cudaGetDeviceCount(&nDevices);
+        if (cudaStatus == cudaSuccess && nDevices > 0)
+        {
+            const int device = Pstream::myProcNo() % nDevices;
+            CARDIAC_ACTIVE_TENSION_CUDA_CHECK(cudaSetDevice(device));
+            cudaEnabled_ = true;
+        }
+        else if (backend == "cuda")
+        {
+            FatalIOErrorInFunction(dict)
+                << "batchedBackend cuda requires an available CUDA device"
+                << exit(FatalIOError);
+        }
     }
 #endif
 

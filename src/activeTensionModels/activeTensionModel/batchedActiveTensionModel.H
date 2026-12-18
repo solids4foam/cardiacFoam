@@ -76,10 +76,9 @@ protected:
         bool couplingCheckpointOnDevice_ = false;
 
 #ifdef HAS_CUDA
-        // Device execution is optional at runtime: a CUDA-built library still
-        // falls back to the host path when no usable device is visible.
+        // batchedBackend selects the execution, as for the batched ionic
+        // models: auto uses a visible device, host never, cuda requires one
         mutable batchedActiveTensionCoreCUDA cuda_;
-        Switch useCUDA_;
         Switch cudaProfile_;
         bool cudaEnabled_;
         mutable bool cudaAnnounced_;

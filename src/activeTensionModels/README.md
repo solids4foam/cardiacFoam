@@ -18,8 +18,9 @@ Scalar and batched Land-2017 also support checkpoint/restore of their state
 repeats a tension update within a time step. CUDA rollback keeps the checkpoint
 on the device.
 
-`batchedUseCUDA` defaults to `true` when a CUDA-enabled build sees a device;
-set it to `false` to force the host-batched path for parity checks.
+`batchedBackend` selects the execution, as for the batched ionic models:
+`auto` (default) uses a CUDA device when the build has one visible, `host`
+keeps the host-batched path, `cuda` stops when no device is available.
 `batchedSubsteps` controls explicit-Euler substeps in model time. Land-based
 batched models precondition at the coupled resting calcium; use the positive
 `batchedPreconditioningMaxStep` (default `0.1` ms) to bound that Euler step.

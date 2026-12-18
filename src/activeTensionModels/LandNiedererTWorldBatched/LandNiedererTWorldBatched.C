@@ -194,8 +194,16 @@ Foam::LandNiedererTWorldBatched::LandNiedererTWorldBatched
     CONSTANTS_(NUM_CONSTANTS, 0.0),
     prevLambda_(num, 1.0),
     lambdaRate_(num, 0.0),
+    maxLambdaRate_(dict.lookupOrDefault<scalar>("maxLambdaRate", 20.0)),
     restartTa_(num, 0.0)
 {
+    if (maxLambdaRate_ <= 0.0)
+    {
+        FatalErrorInFunction
+            << "LandNiedererTWorldBatched maxLambdaRate must be positive, got "
+            << maxLambdaRate_ << exit(FatalError);
+    }
+
     const word requestedSignal = dict_.lookupOrDefault<word>("couplingSignal", "Cai");
 
     if (!(requestedSignal == "Cai" || requestedSignal == "cai"))
@@ -388,8 +396,8 @@ void Foam::LandNiedererTWorldBatched::calculateTension
             // coupled solid solve on the following time step.
             lambdaRate_[i] = max
             (
-                min(lambdaRate_[i], scalar(20.0)),
-                scalar(-20.0)
+                min(lambdaRate_[i], maxLambdaRate_),
+                -maxLambdaRate_
             );
         }
         else

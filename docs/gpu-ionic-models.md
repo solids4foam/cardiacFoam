@@ -54,8 +54,9 @@ Rank `r` takes device `r % n`. Several ranks can share one device; start the
 CUDA MPS daemon for that, otherwise the ranks' kernels take turns.
 
 The batched active tension models (`NashPanfilovBatched`,
-`LandNiedererBatched`, `LandNiedererTWorldBatched`) use the device when the
-build and a device allow it; `batchedUseCUDA false` keeps them on the host, and
+`LandNiedererBatched`, `LandNiedererTWorldBatched`) read the same
+`batchedBackend` keyword from `activeTensionProperties`, with the same rules
+(`auto`, `host`, `cuda`);
 `batchedCUDAProfile true` prints their transfer and kernel times at the end of
 the run.
 

@@ -1273,6 +1273,14 @@ protected:
             return &ioAlgebraics_;
         }
 
+#ifdef HAS_CUDA
+        virtual void prepareSignalAccess() const override
+        {
+            // States only: the rates stay on the device
+            synchronizeCudaStatesAndSupport();
+        }
+#endif
+
         virtual void prepareIOAccess
         (
             const wordList& requestedNames,

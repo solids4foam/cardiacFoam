@@ -46,6 +46,9 @@ class LandNiedererTWorldBatched
     mutable scalarField CONSTANTS_;
     mutable scalarField prevLambda_;
     mutable scalarField lambdaRate_;
+
+    //- Cap of the stretch rate passed to the model
+    scalar maxLambdaRate_;
     mutable scalarField restartTa_;
 
 protected:
@@ -122,6 +125,7 @@ public:
         Requirements r;
         r.needCai = true;
         r.needVm = false;
+        r.needsLambda = true;
         return r;
     }
 

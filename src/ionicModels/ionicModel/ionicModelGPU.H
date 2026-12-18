@@ -498,6 +498,13 @@ public:
             Info<< nl;
         }
 
+        //- Host states current for signal(); called for every cell, so a
+        //  device model only copies what the signals read (the states)
+        virtual void prepareSignalAccess() const
+        {
+            prepareIOAccess(wordList(), false);
+        }
+
         virtual scalar signal
         (
             const label i,
@@ -513,7 +520,7 @@ public:
                     << abort(FatalError);
             }
 
-            prepareIOAccess(wordList(), false);
+            prepareSignalAccess();
 
             if (s == CouplingSignal::VM)
             {
