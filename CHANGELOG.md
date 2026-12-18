@@ -90,6 +90,10 @@ breaks existing cases with **Breaking**.
 
 - **Breaking:** key-level checks of the electro dictionaries in C++. A
   misspelled optional key is not reported by the solver (#117).
+- **Breaking:** the face fibre field `f0f`, which nothing reads:
+  `setFibreField` no longer writes it, the utility `interpolateFibreField`,
+  which only made it from `f0`, is removed, and the tutorials no longer ship
+  or make it (#129).
 
 ## [0.1] - 2026-12-10
 

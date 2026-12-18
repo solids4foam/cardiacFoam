@@ -159,32 +159,6 @@ int main(int argc, char *argv[])
     Info<< "Writing alphaRadiansf" << endl;
     alphaRadiansf.write();
 
-    // Rotate el about et by alphaRadians to get f
-    surfaceVectorField f0f("f0f", elf);
-    forAll(etf, faceI)
-    {
-        const tensor rotT = Ra(etf[faceI], alphaRadiansf[faceI]);
-        f0f[faceI] = transform(-rotT, f0f[faceI]);
-    }
-    forAll(etf.boundaryField(), patchI)
-    {
-        forAll(etf.boundaryField()[patchI], faceI)
-        {
-            const tensor rotT = Ra
-            (
-                etf.boundaryField()[patchI][faceI],
-                alphaRadiansf.boundaryField()[patchI][faceI]
-            );
-            f0f.boundaryFieldRef()[patchI][faceI] = transform
-            (
-                -rotT,
-                f0f.boundaryField()[patchI][faceI]
-            );
-        }
-    }
-
-    f0f.write();
-
     Info<< "\nEnd\n" << endl;
 
     return 0;

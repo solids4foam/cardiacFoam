@@ -158,18 +158,17 @@ tutorials/idealizedHeart/mesh/.heartMesh.*
 # initial active tension, not anatomy data.
 !tutorials/idealizedHeart/electroMechHeart/*/0/solid/
 tutorials/idealizedHeart/electroMechHeart/*/0/solid/f0
-tutorials/idealizedHeart/electroMechHeart/*/0/solid/f0f
 tutorials/idealizedHeart/electroMechHeart/*/0/solid/sheet
 tutorials/idealizedHeart/electroMechHeart/*/0/solid/tm
 # ...and electroHeart/eikonal's own 0/activationTime: hand-authored initial
 # condition (MUST_READ), not anatomy data.
 !tutorials/idealizedHeart/electroHeart/eikonal/0/activationTime
 # ...and the electromechanics manufactured solution's 0/solid fields: uniform
-# fibres f0/f0f (MUST_READ by electroMechanicalLaw) and D carrying the
+# fibres f0 (MUST_READ by electroMechanicalLaw) and D carrying the
 # manufactured displacement condition. Small, hand-authored, not anatomy data.
 !tutorials/manufacturedSolutions/electromechanics/totalLagrangianEM/0/solid/
-# ...and the spring-supported electromechanics slab's 0/solid fields (D, f0,
-# f0f): the same kind of small hand-authored case data. They were committed
+# ...and the spring-supported electromechanics slab's 0/solid fields (D and
+# f0): the same kind of small hand-authored case data. They were committed
 # before the rule above applied; the exception keeps a re-created file visible.
 !tutorials/electromechanicsProtocols/springSupportedSlab/0/solid/
 
