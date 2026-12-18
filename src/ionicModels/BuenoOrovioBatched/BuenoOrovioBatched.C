@@ -20,7 +20,6 @@ License
 #include "BuenoOrovioBatched.H"
 #include "BuenoOrovio_2008.H"
 #include "BuenoOrovio_2008Batch.H"
-#include "gpuMath.H"
 #include "batchedRushLarsenEntry.H"
 #include <array>
 
