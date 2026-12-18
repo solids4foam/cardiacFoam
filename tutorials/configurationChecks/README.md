@@ -30,15 +30,15 @@ Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` (which `Allrun` calls) has its own driver and
 message format; it uses only helpers from the shared library, not its
-reference grammar. It runs the 157 checks in `checks`, serial except the 18
+reference grammar. It runs the 160 checks in `checks`, serial except the 18
 `np=2` and 2 `np=3` checks, then the 64 comparisons in `comparisons`:
 
-- 80 `pass` checks: every log must end cleanly with no FOAM FATAL error, and
-  the written files must match `regression/manifests/<name>` (80 manifests).
-  11 of them also run a script from `post/` (`restartLatestTime` 8 times,
+- 82 `pass` checks: every log must end cleanly with no FOAM FATAL error, and
+  the written files must match `regression/manifests/<name>` (82 manifests).
+  12 of them also run a script from `post/` (`restartLatestTime` 9 times,
   `recomputePseudoECG`, `eikonalECGGradientCheck`,
   `bathBidomainInterfaceMetrics`).
-- 77 `fail:<text>` checks: the run or its preparation must stop with a FOAM
+- 78 `fail:<text>` checks: the run or its preparation must stop with a FOAM
   FATAL error that mentions `<text>`.
 - 64 comparisons: 18 `same` (identical file), 17 `differ` (the option has an
   effect) and 29 `close:<rtol>:<atol>` (parallel against serial, the
@@ -48,7 +48,7 @@ reference grammar. It runs the 157 checks in `checks`, serial except the 18
   atol 1e-10 for the CUDA against the host backend of a batched model). A
   comparison is skipped unless both of its checks ran.
 
-24 checks carry `needs=solids4foam` and are skipped in the `lightweight`
+27 checks carry `needs=solids4foam` and are skipped in the `lightweight`
 build mode; 25 carry `skip=v2312` and are skipped on OpenFOAM v2312; 2 carry
 `needs=cuda` and run only when `libionicModels` was built with
 `CARDIAC_ENABLE_CUDA` and `nvidia-smi` lists a device. The case
@@ -103,6 +103,7 @@ reproduces the pseudo-ECG written by the solver; these use
 | `base/slab` | 10 mm x 10 mm 2-D slab (20 x 20 cells) with a small Purkinje graph; monodomain, bidomain and eikonal |
 | `base/bath` | 1-D bath-myocardium-bath column (60 cells); bidomain with the extracellular potential domain |
 | `base/leadFieldBox` | 3-D heart+torso box (16 x 5 x 5 cells) sheared in y and z, so that every face is non-orthogonal; the heart touches outer patches and its wall is the processor boundary of a 2-subdomain simple decomposition. Its `Allprepare` builds the lead fields; the variants exercise the discrete adjoint with rotated conductivities |
+| `base/electroMechanical` | 20 mm x 3 mm x 7 mm slab (8 x 2 x 2 cells) with the same mesh in the `electro` and the `solid` region; monodomain with active tension in a neo-Hookean solid |
 | `base/singleCell` | one cell; `electroModel singleCell` |
 | `variants/<name>` | files copied over a base: `constant/electroProperties`, for a tissue variant `constant/myocardiumProperties`, and the other electro dictionaries the variant's root reads, and any other file the variant changes |
 | `post/<script>` | post-processing run after the solver by `post=<script>` checks |

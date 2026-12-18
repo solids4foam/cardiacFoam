@@ -9,7 +9,7 @@ usage()
 {
     cat <<USAGE 1>&2
 Usage: ./Allrun [sealed|stock] [parallel] [-endTime t]
-                [-laplacian corrected|bounded]
+                [-laplacian corrected|limited]
 
 Bidomain idealized ventricles inside the idealized torso, with the
 body-surface ECG at nine electrodes from lead fields: heart-only bidomain;
@@ -23,9 +23,9 @@ two-way.
                 system/decomposeParDict, reconstructPar
   -endTime t    end time in seconds (default 0.6, the QRS and the T wave;
                 system/controlDict)
-  -laplacian corrected|bounded
+  -laplacian corrected|limited
                 Laplacian of Vm in the heart, laplacian(Gi,Vm): Gauss linear
-                corrected (default), or boundedCorrectionGauss with the MC
+                corrected (default), or limitedCorrectionGauss with the MC
                 limiter and band 0.1, which limits the explicit correction so
                 that it does not deepen a minimum of Vm (../README.md)
 
@@ -54,8 +54,8 @@ do
         -laplacian)
             [ "$#" -ge 2 ] || usage
             case "$2" in
-                corrected|bounded) laplacian="$2" ;;
-                *) echo "-laplacian takes corrected or bounded, not '$2'." 1>&2; exit 2 ;;
+                corrected|limited) laplacian="$2" ;;
+                *) echo "-laplacian takes corrected or limited, not '$2'." 1>&2; exit 2 ;;
             esac
             shift
             ;;
@@ -99,9 +99,9 @@ else
     : > local/gradSchemes
 fi
 [ -z "$endTime" ] || echo "endTime $endTime;" > local/time
-if [ "$laplacian" = bounded ]
+if [ "$laplacian" = limited ]
 then
-    echo "laplacian(interpolate(conductivityIntracellular),Vm) boundedCorrectionGauss linear corrected MC 0.1;" \
+    echo "laplacian(interpolate(conductivityIntracellular),Vm) limitedCorrectionGauss linear corrected MC 0.1;" \
         > local/laplacianSchemes
 else
     : > local/laplacianSchemes
