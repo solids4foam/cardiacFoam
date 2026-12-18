@@ -26,7 +26,9 @@
 #            run directory (a post-processing utility);
 #            skip=<version>[,...] skips the check on those OpenFOAM versions;
 #            needs=solids4foam skips it in lightweight mode (the lead-field
-#            checks: buildLeadFields solves through solids4foam's PETSc layer)
+#            checks: buildLeadFields solves through solids4foam's PETSc layer);
+#            needs=cuda skips it unless libionicModels has the CUDA kernels
+#            and nvidia-smi lists a device
 
 # ---- Myocardium models and options --------------------------------------
 monodomainExplicit                     slab  monodomainExplicit                     pass
@@ -45,6 +47,13 @@ monodomainVerificationNone             slab  monodomainVerificationNone         
 monodomainExplicitBatched              slab  monodomainExplicit                     pass  ionicProperties:ionicModel=BuenoOroviocompactBatched  ionicProperties:batchedIntegrator=rushLarsen  ionicProperties:batchedSubsteps=10
 monodomainStewart                      slab  monodomainExplicit                     pass  ionicProperties:ionicModel=Stewart  ionicProperties:tissue=myocyte
 monodomainStewartBatched               slab  monodomainExplicit                     pass  ionicProperties:ionicModel=StewartcompactBatched  ionicProperties:tissue=myocyte  ionicProperties:batchedIntegrator=rushLarsen  ionicProperties:batchedSubsteps=10
+# The same batched models on a fixed backend: batchedBackend host runs
+# everywhere, cuda needs libionicModels built with CARDIAC_ENABLE_CUDA and an
+# NVIDIA device (skipped otherwise); the default, auto, picks cuda when it can
+monodomainExplicitBatchedHost          slab  monodomainExplicit                     pass  ionicProperties:ionicModel=BuenoOroviocompactBatched  ionicProperties:batchedIntegrator=rushLarsen  ionicProperties:batchedSubsteps=10  ionicProperties:batchedBackend=host
+monodomainExplicitBatchedCuda          slab  monodomainExplicit                     pass  ionicProperties:ionicModel=BuenoOroviocompactBatched  ionicProperties:batchedIntegrator=rushLarsen  ionicProperties:batchedSubsteps=10  ionicProperties:batchedBackend=cuda  needs=cuda
+monodomainStewartBatchedHost           slab  monodomainExplicit                     pass  ionicProperties:ionicModel=StewartcompactBatched  ionicProperties:tissue=myocyte  ionicProperties:batchedIntegrator=rushLarsen  ionicProperties:batchedSubsteps=10  ionicProperties:batchedBackend=host
+monodomainStewartBatchedCuda           slab  monodomainExplicit                     pass  ionicProperties:ionicModel=StewartcompactBatched  ionicProperties:tissue=myocyte  ionicProperties:batchedIntegrator=rushLarsen  ionicProperties:batchedSubsteps=10  ionicProperties:batchedBackend=cuda  needs=cuda
 # A keyword starting with '_' is a case variable; it changes nothing
 monodomainCaseVariable                 slab  monodomainExplicit                     pass  myocardiumProperties:_caseVariable=1
 bidomain                               slab  bidomain                               pass
