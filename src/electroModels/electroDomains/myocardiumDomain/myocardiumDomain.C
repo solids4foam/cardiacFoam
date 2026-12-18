@@ -684,19 +684,17 @@ void myocardiumDomain::prepareTimeStep(scalar t0, scalar dt)
 }
 
 
-bool myocardiumDomain::bindCellReaction
+void myocardiumDomain::bindCellReaction
 (
     activeTensionModel& tension, const dictionary& options,
     const scalarField& stretch, scalarField& ta, bool tensionLoaded
 )
 {
-    if (!cellModelAssembly::mountReaction(ionicModel_, tension, options, reactionGroups_))
-        return false;
+    cellModelAssembly::mountReaction(ionicModel_, tension, options, reactionBlocks_);
     cellModelAssembly::checkRestart(ionicLoaded_, tensionLoaded);
     tension_ = &tension;
     stretch_ = &stretch;
     activeStress_ = &ta;
-    return true;
 }
 
 void myocardiumDomain::solveIonicCurrent(scalar t0, scalar dt)
@@ -705,7 +703,7 @@ void myocardiumDomain::solveIonicCurrent(scalar t0, scalar dt)
     {
         cellModelAssembly::advanceReaction
         (
-            reactionGroups_, ionicModel_, *tension_, t0, dt, Vm_.primitiveField(),
+            reactionBlocks_, ionicModel_, *tension_, t0, dt, Vm_.primitiveField(),
             Iion_.primitiveFieldRef(), *stretch_, *activeStress_
         );
     }

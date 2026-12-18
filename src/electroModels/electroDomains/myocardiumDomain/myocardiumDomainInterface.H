@@ -53,12 +53,15 @@ class myocardiumDomainInterface
 {
 public:
 
-    virtual bool bindCellReaction
+    virtual void bindCellReaction
     (
-        activeTensionModel&, const dictionary&, const scalarField&, scalarField&, bool
+        activeTensionModel&, const dictionary& options, const scalarField&, scalarField&, bool
     )
     {
-        return false;
+        FatalIOErrorInFunction(options)
+            << "This domain cannot assemble an electro reaction. "
+            << "For eikonal activation select templates or localCells."
+            << exit(FatalIOError);
     }
 
     using electroDomainInterface::advance;

@@ -72,6 +72,9 @@ struct cellStateView
     label width = 0;
     label pointStride = 1;
     label stateStride = 0;
+    // Optional member-local to native point mapping, owned by the population.
+    const labelList* pointMap = nullptr;
+    label point(label i) const { return pointMap ? (*pointMap)[i] : i; }
     labelList active;
     std::function<void()> changed;
 
@@ -79,16 +82,16 @@ struct cellStateView
     label slot(label j) const { return active.empty() ? j : active[j]; }
     label offset(label i, label j) const
     {
-        return slot(j)*stateStride + i*pointStride;
+        return slot(j)*stateStride + point(i)*pointStride;
     }
     scalar& value(label i, label j) const
     {
-        return rows ? (*rows)[i][slot(j)] : states[offset(i, j)];
+        return rows ? (*rows)[point(i)][slot(j)] : states[offset(i, j)];
     }
     scalar rate(label i, label j) const { return rates[offset(i, j)]; }
 };
 
-// Per-lane inputs and outputs for a contiguous range in native SoA storage.
+// Per-lane inputs and outputs for a contiguous range of population indices.
 struct cellBatch
 {
     label first, count;
@@ -97,6 +100,11 @@ struct cellBatch
     cellGate* gates;   // state-major, local to the range
     unsigned links;
     scalar time;
+    const labelList* pointMap = nullptr;
+    label point(label lane) const
+    {
+        return pointMap ? (*pointMap)[first+lane] : first+lane;
+    }
 };
 
 // Components expose state signals before any rates are evaluated.

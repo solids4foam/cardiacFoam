@@ -74,7 +74,7 @@ protected:
     wordList postProcessFieldNames_;
     PtrList<volScalarField> postProcessFields_;
     ionicModel& ionicModel_;
-    PtrList<cellIntegrationGroup> reactionGroups_;
+    cellModelAssembly::reactionBlocks reactionBlocks_;
     bool ionicLoaded_ = false;
     activeTensionModel* tension_ = nullptr;
     const scalarField* stretch_ = nullptr;
@@ -278,7 +278,7 @@ public:
         return sourceField_;
     }
 
-    bool bindCellReaction
+    void bindCellReaction
     (
         activeTensionModel& tension, const dictionary& options,
         const scalarField& stretch, scalarField& ta, bool tensionLoaded

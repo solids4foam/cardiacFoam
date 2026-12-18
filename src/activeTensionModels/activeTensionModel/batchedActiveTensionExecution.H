@@ -28,6 +28,8 @@ Author
 #ifndef batchedActiveTensionExecution_H
 #define batchedActiveTensionExecution_H
 
+#include "cellIntegrator.H"
+
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -97,10 +99,12 @@ public:
         const scalar dt,
         const DriveSignalBuffer& driveSignal,
         const LambdaBuffer& lambda,
-        TaBuffer& Ta
+        TaBuffer& Ta,
+        const cellIntegrationPlan& plan
     ) const
     {
-        const label nSubsteps = backend_.nSubsteps();
+        const List<cellGate> noGates;
+        const label nSubsteps = plan.substeps;
         const scalar timeScale = backend_.timeScaleFactor();
         const scalar tModel = t*timeScale;
         const scalar dtSubstep = (dt / scalar(nSubsteps)) * timeScale;
@@ -116,23 +120,22 @@ public:
             const scalar cellDrive = driveSignal[cellI];
             const scalar cellLambda = lambda[cellI];
 
-            for (label substep = 0; substep < nSubsteps; ++substep)
-            {
-                const scalar substepTime = tModel + substep * dtSubstep;
-
-                scratch.resetPrimary();
-
-                backend_.evaluateScratchAtTime
-                (
-                    cellI,
-                    substepTime,
-                    cellDrive,
-                    cellLambda,
-                    scratch
-                );
-
-                backend_.advanceSubstep(cellI, dtSubstep, scratch);
-            }
+            plan.advanceSubsteps
+            (
+                tModel, dtSubstep,
+                [&](scalar time)
+                {
+                    scratch.resetPrimary();
+                    backend_.evaluateScratchAtTime
+                    (
+                        cellI, time, cellDrive, cellLambda, scratch
+                    );
+                },
+                [&](size_t, const cellComponentIntegrator& block, scalar h)
+                {
+                    block.advance(h, scratch.stateValues, scratch.rateValues, noGates);
+                }
+            );
 
             scratch.resetPrimary();
 

@@ -95,7 +95,6 @@ public:
         if (input.prescribedVoltage)
         {
             model_.cellStorage(0).value(i, u.voltageStateI) = u.prescribedVm(volts);
-            input.voltageRate = model_.VmRateSI(i);
         }
     }
 

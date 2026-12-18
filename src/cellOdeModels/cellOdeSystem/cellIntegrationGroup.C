@@ -57,7 +57,7 @@ cellIntegrationGroup::cellIntegrationGroup
             const label n = models[b]->cellSize(layout.links);
             if
             (
-                v.points < layout.first+lanes()*groups()
+                (v.pointMap ? v.pointMap->size() : v.points) < layout.first+lanes()*groups()
              || (v.rows ? v.rows->size()!=v.points : !v.states)
              || (fixed && (!v.rates || v.rows))
              || (!v.rows && (v.pointStride < 1 || v.stateStride < 1))
@@ -72,11 +72,16 @@ cellIntegrationGroup::cellIntegrationGroup
                     FatalErrorInFunction << "Invalid fixed state slice" << exit(FatalError);
             }
             offset += n;
-            if (v.rows)
+            if (v.rows || v.pointMap)
             {
                 for (label i=layout.first; i<layout.first+lanes()*groups(); ++i)
-                    if (!v.rows->set(i) || (*v.rows)[i].size() != v.width)
+                {
+                    const label p = v.point(i);
+                    if (p < 0 || p >= v.points)
+                        FatalErrorInFunction << "Invalid mapped point" << exit(FatalError);
+                    if (v.rows && (!v.rows->set(p) || (*v.rows)[p].size() != v.width))
                         FatalErrorInFunction << "Invalid state row" << exit(FatalError);
+                }
             }
             for (label j=0; j<n; ++j)
                 if (v.slot(j)<0 || v.slot(j)>=v.width)

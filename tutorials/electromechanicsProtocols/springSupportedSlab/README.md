@@ -69,6 +69,11 @@ strongly bound crossbridges at initialization so that the initial load
 is resolvable by the solid solver. The single-cell test keeps the native
 initial state.
 
+The composite slab splits the same T-World tissue into two `ionicModels`
+blocks using the transmural field. It compares all four CPU modes with
+the unsplit slab. The `--parallel` check compares one and two ranks for
+both heterogeneous tissue and composite populations.
+
 The default check compares adaptive scalar and batched traces for 40 ms of
 single-cell pacing with feedback off and on, and for 2 ms of monodomain
 and SBDF2 bidomain with feedback on. It also runs Euler and Rush–Larsen
@@ -142,6 +147,11 @@ The composite check interleaves scalar TNNP and batched T-World points,
 leaves one block empty and compares each point against an independent
 cell with alternating held and ramped voltages. It checks accepted states,
 currents and current-only evaluations.
+
+The coupled composite check compares interleaved members against independent
+cells. It covers distinct state widths, member-specific substeps, shared
+stretch history and same-stage feedback. It also checks that a verification
+law cannot silently replace a shared physical reaction.
 
 To compare native integrations across builds on the same platform, run
 `cellOdeParity --native-trace /path/to/trace.bin` once per build with

@@ -67,11 +67,22 @@ absTol 1e-8;
 relTol 1e-6;
 outputVariables {{ export (Vm {calcium}); }}
 """)
+    if kind in ("composite", "compositeParallel"):
+        # Identical member properties make the unsplit slab a direct reference.
+        model = family + ("compactBatched" if batch else "")
+        edit(ionic.relative_to(case),
+             f"ionicModel {model};\ntissue endocardialCells;\nsex neutral;",
+             f"""ionicModels
+{{
+    inner {{ field t; range (0 0.49); ionicModel {model}; tissue endocardialCells; sex neutral; }}
+    outer {{ field t; range (0.50 1); ionicModel {model}; tissue endocardialCells; sex neutral; }}
+}}""")
     if kind in ("heterogeneous", "parallel"):
         source_dict = (source / "constant/electro/ionicProperties").read_text()
         with ionic.open("a") as out:
             out.write(source_dict[source_dict.index("ionicHeterogeneity"):
                                   source_dict.index("outputVariables")])
+    if kind in ("parallel", "compositeParallel"):
         for region in ("", "electro/", "solid/"):
             decomp = f"system/{region}decomposeParDict"
             edit(decomp, "numberOfSubdomains  6;", "numberOfSubdomains  2;")
@@ -156,7 +167,8 @@ phiEReferenceValue 0;""")
             edit("system/electro/fvSolution", "psi|psiFinal", "phiE|phiEFinal")
             edit("system/electro/fvSolution", "Vm|psi", "Vm|phiE")
     with (case / "run.log").open("w") as log:
-        command = ["./Allrun"] + (["parallel"] if kind == "parallel" else [])
+        parallel = kind in ("parallel", "compositeParallel")
+        command = ["./Allrun"] + (["parallel"] if parallel else [])
         subprocess.run(command, cwd=case, stdout=log, stderr=subprocess.STDOUT, check=True)
     text = (case / "log.cardiacFoam").read_text()
     if (text.count("Shared cellular reaction:") != 1 + int(paced)
@@ -265,17 +277,18 @@ if __name__ == "__main__":
     root = args.destination.resolve()
     root.mkdir(parents=True)
     if args.parallel:
-        reference = None
-        for kind in ("heterogeneous", "parallel"):
-            for backend in ("scalar", "batch"):
-                traces = run(root, kind, backend, True)
-                if reference is None:
-                    reference = traces
-                for actual, expected in zip(traces, reference):
-                    np.testing.assert_allclose(actual, expected, rtol=1e-5, atol=1e-7)
-                print(kind, backend, "parity passed")
+        for pair in (("heterogeneous", "parallel"), ("composite", "compositeParallel")):
+            reference = None
+            for kind in pair:
+                for backend in ("scalar", "batch"):
+                    traces = run(root, kind, backend, True)
+                    if reference is None:
+                        reference = traces
+                    for actual, expected in zip(traces, reference):
+                        np.testing.assert_allclose(actual, expected, rtol=1e-5, atol=1e-7)
+                    print(kind, backend, "parity passed")
         raise SystemExit(0)
-    kinds = ("single", "monodomain", "bidomain")
+    kinds = ("single", "monodomain", "bidomain", "composite")
     cases = [(kind, backend, feedback) for kind in kinds
              for backend in ("scalar", "batch")
              for feedback in ((False, True) if kind == "single" else (True,))]
@@ -298,6 +311,10 @@ if __name__ == "__main__":
     with ThreadPoolExecutor(max_workers=4) as pool:
         results = dict(zip(cases, pool.map(execute, cases)))
     for (kind, backend, feedback), traces in results.items():
+        if kind == "composite":
+            for a, b in zip(traces, results["monodomain", backend, feedback]):
+                np.testing.assert_allclose(a, b, atol=1e-7, rtol=1e-6)
+            print(kind, backend, "split/unsplit parity passed")
         if backend == "batch":
             for a, b in zip(traces, results[kind, "scalar", feedback]):
                 np.testing.assert_allclose(a, b, atol=1e-7, rtol=1e-6)

@@ -250,13 +250,15 @@ sequentialElectroMechanical::sequentialElectroMechanical
         );
     }
 
-    if (signal == "electro")
+    // Manufactured verification supplies its own prescribed tension law.
+    if (signal == "electro" && !(verificationModelPtr_ && !activeTensionModel_->cellOde()))
     {
-        sharedReaction_ = electro().bindCellReaction
+        electro().bindCellReaction
         (
             activeTensionModel_(), dict, lambdaField_, Ta_.primitiveFieldRef(),
             activeTensionRestarted
         );
+        sharedReaction_ = true;
     }
     if (!sharedReaction_ && dict.lookupOrDefault<Switch>("troponinFeedback", false))
         FatalIOErrorInFunction(dict)
@@ -362,7 +364,7 @@ bool sequentialElectroMechanical::evolve()
     {
         localCells_->advance(t, dt, lambdaField_, TaI);
     }
-    else if (!sharedReaction_)
+    else if (templateProviderPtr_ || (verificationModelPtr_ && !sharedReaction_))
     {
         activeTensionModel_->calculateTension(t, dt, lambdaField_, TaI);
     }

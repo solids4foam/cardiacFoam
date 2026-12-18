@@ -118,20 +118,15 @@ singleCellSolver::singleCellSolver
         );
         activeTensionModelPtr_->setElectromechanicalSignalProvider(*ionicModelPtr_);
         activeTensionModelPtr_->validateProvider();
-        if
+        cellModelAssembly::mountReaction
         (
-            cellModelAssembly::mountReaction
-            (
-                ionicModelPtr_(), activeTensionModelPtr_(),
-                dictionaries().root(), reactionGroups_
-            )
-        )
-        {
-            cellModelAssembly::checkRestart
-            (
-                ionicLoaded, activeTensionModelPtr_->readRestartState(mesh())
-            );
-        }
+            ionicModelPtr_(), activeTensionModelPtr_(),
+            dictionaries().root(), reactionBlocks_
+        );
+        cellModelAssembly::checkRestart
+        (
+            ionicLoaded, activeTensionModelPtr_->readRestartState(mesh())
+        );
     }
     else if (dictionaries().root().lookupOrDefault<Switch>("troponinFeedback", false))
     {
@@ -270,11 +265,11 @@ bool singleCellSolver::evolve()
     const scalar t1 = runTime().value();
 
     dummyIonicCurrentField_ = 0.0;
-    if (!reactionGroups_.empty())
+    if (activeTensionModelPtr_)
     {
         cellModelAssembly::advanceReaction
         (
-            reactionGroups_, ionicModelPtr_(), activeTensionModelPtr_(), t0, dt,
+            reactionBlocks_, ionicModelPtr_(), activeTensionModelPtr_(), t0, dt,
             Vm_.primitiveField(), dummyIonicCurrentField_, lambdaField_, TaField_
         );
     }
@@ -287,11 +282,6 @@ bool singleCellSolver::evolve()
     }
 
     updateVmFromState();
-
-    if (activeTensionModelPtr_ && reactionGroups_.empty())
-    {
-        activeTensionModelPtr_->calculateTension(runTime().value(), dt, lambdaField_, TaField_);
-    }
 
     const bool shouldPostProcess =
         verificationModelPtr_
@@ -344,7 +334,7 @@ bool singleCellSolver::evolve()
 void singleCellSolver::writeRestartState() const
 {
     ionicModelPtr_->writeRestartState(mesh());
-    if (!reactionGroups_.empty()) activeTensionModelPtr_->writeRestartState(mesh());
+    if (activeTensionModelPtr_) activeTensionModelPtr_->writeRestartState(mesh());
 }
 
 

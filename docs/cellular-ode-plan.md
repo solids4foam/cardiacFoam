@@ -14,6 +14,18 @@ driver also uses the assembly. Each caller retains its integration
 groups. The two fixed-step storage paths use the same substep loop.
 Each adaptive point has its own error test.
 
+An electro-driven pair must assemble. Single-cell, tissue and joint pacing
+reject unsupported pairs at construction. Prescribed templates, local
+eikonal cells and manufactured verification select their own execution
+paths explicitly.
+
+A composite exposes its native member populations and their mesh indices
+through `visitPopulations`. Each member mounts against a mapped view of
+the same tension population. Model state widths, trial stages and solver
+settings belong to the member pair. Voltage, ramp, stretch, accepted
+current and tension remain in mesh order. The existing restriction on
+composite pre-pacing still applies.
+
 The myocardial domain supplies voltage and the optional SBDF2 ramp.
 The ionic component converts the external voltage to native units and
 publishes current after acceptance. The diffusion step can refresh
@@ -37,7 +49,7 @@ models, templates and pre-pacing that use the same dispatch. Standalone
 T-World keeps all 93 states for output and restart compatibility. Coupled
 T-World integrates only the active slots in that allocation.
 
-Standalone CPU batches use the same `cellIntegrationPlan` substep loop and
+Standalone ionic and tension CPU batches use the same `cellIntegrationPlan` substep loop and
 `cellComponentIntegrator` Euler and Rush–Larsen updates as assembled cells.
 The host kernel gathers one cell per worker and evaluates all gate parameters
 before updating its state. It preserves native time, voltage extrapolation,

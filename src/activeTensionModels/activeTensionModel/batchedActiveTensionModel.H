@@ -78,7 +78,7 @@ protected:
         label nCells_;
         label nStates_;
         label nAlgebraics_;
-        label nSubsteps_;
+        cellIntegrationPlan nativePlan_;
         bool persistAlgebraics_;
         Switch parallelCellUpdates_;
         label parallelMinCells_;
@@ -181,7 +181,6 @@ protected:
             BatchedTensionBackend(const batchedActiveTensionModel& model) : model_(model) {}
 
             label nCells() const { return model_.nCells_; }
-            label nSubsteps() const { return model_.nSubsteps_; }
             scalar timeScaleFactor() const { return model_.timeScaleFactor(); }
 
             void gatherCellState(const label cellI, scalarField& stateValues) const
@@ -208,21 +207,6 @@ protected:
                     cellI, modelTime, driveSignal, lambda,
                     scratch.stateValues, scratch.rateValues, scratch.algebraicValues
                 );
-            }
-
-            void advanceSubstep(const label cellI, const scalar dtSubstep, CellScratch& scratch) const
-            {
-                // Explicit Euler. Active-tension states are not stiff: the
-                // fastest Land time constant is ~0.7 ms against a 0.01 ms
-                // timestep, so the Rush-Larsen machinery the ionic models
-                // need buys nothing here. batchedIntegrator is deliberately
-                // not read: it is an ionic-model key, and singleCellSolver
-                // hands both families the same dictionary.
-                forAll(scratch.stateValues, stateI)
-                {
-                    scratch.stateValues[stateI] +=
-                        dtSubstep*scratch.rateValues[stateI];
-                }
             }
 
             void syncEvaluatedOutputs(const label cellI, const CellScratch& scratch) const

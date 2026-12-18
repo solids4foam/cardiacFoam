@@ -65,7 +65,7 @@ class singleCellSolver
     //- Run-time selectable active tension model
     autoPtr<activeTensionModel> activeTensionModelPtr_;
 
-    PtrList<cellIntegrationGroup> reactionGroups_;
+    cellModelAssembly::reactionBlocks reactionBlocks_;
 
     //- Output file pointer for active tension
     autoPtr<OFstream> outputTaPtr_;

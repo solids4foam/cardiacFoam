@@ -32,6 +32,7 @@ Authors
 #ifndef ionicModel_H
 #define ionicModel_H
 
+#include <functional>
 #include "runTimeSelectionTables.H"
 #include "cellOdeModel.H"
 #include "ODESystem.H"
@@ -141,6 +142,14 @@ class ionicModel
         mutable ionicModelIO::ExportedNamesCache debugNamesCache_;
 
     public:
+        // Visit native populations once at assembly. A null point map
+        // means that the model already uses domain order.
+        using populationVisitor = std::function<void(ionicModel&, const labelList*)>;
+        virtual void visitPopulations(const populationVisitor& visit)
+        {
+            visit(*this, nullptr);
+        }
+
         // Optional capability for local ODE assembly.
         // Boundary hooks for mounted reactions. PDE voltages are in V.
         virtual void prepareReaction(label, scalar, cellOdeInputs&)

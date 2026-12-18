@@ -125,6 +125,11 @@ public:
 
     // Member Functions
 
+        void visitPopulations(const populationVisitor& visit) override
+        {
+            forAll(models_, k) visit(models_[k], &points_[k]);
+        }
+
         bool supportsCellExecution(bool batch) const override
         {
             for (const auto& model : models_)

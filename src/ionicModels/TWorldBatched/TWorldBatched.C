@@ -771,7 +771,6 @@ void Foam::TWorldBatched::prepareReaction(label i, scalar volts, cellOdeInputs& 
     if (input.prescribedVoltage)
     {
         state(i, v) = vmToState(volts);
-        input.voltageRate = VmRateSI(i); // V/s and mV/ms have equal values
     }
 }
 

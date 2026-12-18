@@ -40,29 +40,40 @@ void checkRestart(bool ionicLoaded, bool tensionLoaded)
 }
 
 
-bool mountReaction
+void mountReaction
 (
     ionicModel& ionic, activeTensionModel& tension, const dictionary& dict,
-    PtrList<cellIntegrationGroup>& groups
+    reactionBlocks& blocks
 )
 {
-    if (!ionic.cellOde() || !tension.cellOde())
+    if (!blocks.empty() || ionic.step().size() != tension.nIntegrationPoints())
+        FatalIOErrorInFunction(dict) << "Invalid reaction population" << exit(FatalIOError);
+
+    ionic.visitPopulations([&](ionicModel& member, const labelList* points)
     {
-        if (dict.lookupOrDefault<Switch>("troponinFeedback", false))
+        if (!member.cellOde() || !tension.cellOde())
+        {
             FatalIOErrorInFunction(dict)
-                << "Feedback requires two assembly-capable models" << exit(FatalIOError);
-        return false;
-    }
-    mount(&ionic, &tension, tension.nIntegrationPoints(), dict, groups);
+                << "Cannot assemble shared reaction for " << member.type()
+                << " and " << tension.type() << ". Both must implement cellOdeModel."
+                << exit(FatalIOError);
+        }
+        // Validate every member even when its region is empty on this rank.
+        blocks.append(new reactionBlock(member, points));
+        mount
+        (
+            &member, &tension, member.step().size(), dict,
+            blocks.last().groups, nullptr, points
+        );
+    });
     Info<< "Shared cellular reaction: " << ionic.type() << " + " << tension.type()
         << ", troponin feedback " << dict.lookupOrDefault<Switch>("troponinFeedback", false)
         << nl;
-    return true;
 }
 
 void advanceReaction
 (
-    PtrList<cellIntegrationGroup>& groups, ionicModel& ionic,
+    reactionBlocks& blocks, ionicModel& ionic,
     activeTensionModel& tension, scalar start, scalar dt,
     const scalarField& voltage, scalarField& current,
     const scalarField& stretch, scalarField& ta
@@ -73,48 +84,57 @@ void advanceReaction
     (
         voltage.size() != n || current.size() != n || stretch.size() != n
      || ta.size() != n || ionic.step().size() != n || dt <= 0
-     || (n && groups.empty())
+     || blocks.empty()
     )
     {
         FatalErrorInFunction << "Invalid reaction fields or interval" << exit(FatalError);
     }
 
     const scalar from = 1000*start, to = 1000*(start+dt);
-    for (auto& cells : groups)
+    for (auto& block : blocks)
     {
-        for (label group=0; group<cells.groups(); ++group)
+        auto& member = block.member;
+        for (auto& cells : block.groups)
         {
-            cells.selectGroup(group);
-            for (label j=0; j<cells.lanes(); ++j)
+            for (label group=0; group<cells.groups(); ++group)
             {
-                const label i = cells.firstPoint()+j;
-                auto& input = cells.inputs(j);
-                input = cellOdeInputs();
-                ionic.prepareReaction(i, voltage[i], input);
-                input.stretch = stretch[i];
-                input.stretchRate =
-                    (stretch[i]-tension.previousStretch(i))/(1000*dt);
-            }
-            if (cells.fixedBatch())
-            {
-                cells.advance(from, to);
-            }
-            else
-            {
+                cells.selectGroup(group);
                 for (label j=0; j<cells.lanes(); ++j)
                 {
-                    scalar& step = ionic.step()[cells.firstPoint()+j];
-                    step = min(step, 1000*dt);
-                    cells.advancePoint(j, from, to, step);
+                    const label local = cells.firstPoint()+j;
+                    const label i = block.point(local);
+                    auto& input = cells.inputs(j);
+                    input = cellOdeInputs();
+                    member.prepareReaction(local, voltage[i], input);
+                    // Voltage ramps are in domain order (V/s equals mV/ms).
+                    if (input.prescribedVoltage)
+                        input.voltageRate = ionic.VmRateSI(i);
+                    input.stretch = stretch[i];
+                    input.stretchRate =
+                        (stretch[i]-tension.previousStretch(i))/(1000*dt);
                 }
-            }
-            for (label j=0; j<cells.lanes(); ++j)
-            {
-                const label i = cells.firstPoint()+j;
-                const auto stage = cells.output(j, to);
-                current[i] = ionic.reactionCurrent(i, to, stage, cells.links());
-                tension.acceptReaction(i, to, cells.inputs(j), stage);
-                ta[i] = stage.Ta;
+                if (cells.fixedBatch())
+                {
+                    cells.advance(from, to);
+                }
+                else
+                {
+                    for (label j=0; j<cells.lanes(); ++j)
+                    {
+                        scalar& step = member.step()[cells.firstPoint()+j];
+                        step = min(step, 1000*dt);
+                        cells.advancePoint(j, from, to, step);
+                    }
+                }
+                for (label j=0; j<cells.lanes(); ++j)
+                {
+                    const label local = cells.firstPoint()+j;
+                    const label i = block.point(local);
+                    const auto stage = cells.output(j, to);
+                    current[i] = member.reactionCurrent(local, to, stage, cells.links());
+                    tension.acceptReaction(i, to, cells.inputs(j), stage);
+                    ta[i] = stage.Ta;
+                }
             }
         }
     }
@@ -124,7 +144,8 @@ void mount
 (
     ionicModel* ionic, activeTensionModel* tension,
     label count, const dictionary& dict, PtrList<cellIntegrationGroup>& groups,
-    const ElectromechanicalSignalProvider* provider
+    const ElectromechanicalSignalProvider* provider,
+    const labelList* tensionPoints
 )
 {
     const bool batched = ionic ? ionic->isBatched() : tension && tension->isBatched();
@@ -222,7 +243,11 @@ void mount
     const auto& solver = plan.configure(components, settings, layout.links, batched);
 
     if (ionic) layout.storage.push_back(ionic->cellStorage(layout.links));
-    if (tension) layout.storage.push_back(tension->cellStorage(layout.links));
+    if (tension)
+    {
+        layout.storage.push_back(tension->cellStorage(layout.links));
+        layout.storage.back().pointMap = tensionPoints;
+    }
 
     // Reuse a solver across all full batches and one for the shorter tail.
     while (layout.first < count)

@@ -62,6 +62,14 @@ ionic families supply trial voltage to `NashPanfilov`. Families that expose
 cytosolic calcium can also drive `LandNiederer` or `LandNiedererTWorld`.
 Choose two scalar models or two batched models. The log identifies the
 mounted models. The assembled batched reaction runs on the CPU.
+A physical pair that cannot assemble fails during setup, including when
+feedback is off. Template-driven tension, local eikonal cells and
+manufactured verification remain explicit alternatives.
+
+With `ionicModels`, each member advances with the tension states belonging
+to its own cells. All members must support the selected drive, feedback and
+execution mode. A single tension model retains its mesh-order state and
+restart files. Composite pre-pacing remains unavailable.
 
 Set `troponinFeedback yes;` in `constant/electroMechanicalProperties`
 for same-stage binding feedback from `LandNiedererTWorld` to `TWorld`.

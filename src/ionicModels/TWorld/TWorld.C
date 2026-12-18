@@ -403,7 +403,6 @@ void Foam::TWorld::prepareReaction(label i, scalar volts, cellOdeInputs& input)
     if (input.prescribedVoltage)
     {
         STATES_[i][v] = familyInfo().prescribedVm(volts);
-        input.voltageRate = VmRateSI(i); // V/s and mV/ms have equal values
     }
 }
 

@@ -230,6 +230,10 @@ members can be combined.
 - `advanceReaction` gathers `Vm` and any SBDF2 ramp into each member and
   scatters `Iion` back. `evaluateIonicCurrent` uses the same point mapping
   for a current refresh at prescribed `Vm`.
+- `visitPopulations` exposes the members and their point maps at assembly.
+  In coupled tissue, each member advances directly against a mapped view
+  of the mesh-order tension states. The composite owns the maps for the
+  lifetime of all mounted groups.
 - `signal(i, s)` asks the member that owns point `i`.
 - Restart: each member reads and writes `<Model>State.<block>`;
   `VmFromState` and `refreshRestartState` go through each member's points.

@@ -369,6 +369,26 @@ void providerChecks()
             FatalErrorInFunction << "Expected " << message << exit(FatalError);
         }
     };
+    // A verification law has no reaction block. Selecting it as a
+    // physical pair must fail even without troponin feedback.
+    dictionary verification(d);
+    verification.set("activeTensionModel", word("ManufacturedElectromechanics"));
+    auto law = activeTensionModel::New(verification, 1);
+    const bool throwing = FatalIOError.throwExceptions();
+    bool rejected = false;
+    try
+    {
+        cellModelAssembly::reactionBlocks invalid;
+        cellModelAssembly::mountReaction(ion(), law(), coupling, invalid);
+    }
+    catch (const Foam::error& e)
+    {
+        rejected = e.message().find("Cannot assemble shared reaction") != string::npos;
+    }
+    FatalIOError.throwExceptions(throwing);
+    if (!rejected)
+        FatalErrorInFunction << "Sequential fallback accepted" << exit(FatalError);
+
     reject(nullptr, &land(), nullptr, "Cai");
     reject(nullptr, &land(), &vm, "Cai");
     reject(nullptr, &nash(), &ca, "Vm");
@@ -527,9 +547,8 @@ void reactionBoundary(bool batched, bool fixed, bool feedback)
     const scalar dt = 1e-5;
     auto ion = ionicModel::New(d, 3, dt, false);
     auto land = activeTensionModel::New(d, 3);
-    PtrList<cellIntegrationGroup> groups;
-    if (!cellModelAssembly::mountReaction(ion(), land(), coupling, groups))
-        FatalErrorInFunction << "Missing shared reaction" << exit(FatalError);
+    cellModelAssembly::reactionBlocks groups;
+    cellModelAssembly::mountReaction(ion(), land(), coupling, groups);
 
     scalarField vm(3, -0.080), ramp(3, 0), current(3), observed(3), actual(3);
     scalarField stretch(3, 1), ta(3, 0);
@@ -555,11 +574,11 @@ void reactionBoundary(bool batched, bool fixed, bool feedback)
             check(land->previousStretch(i), stretch[i], 0, "accepted stretch");
             check(ta[i], ta[i], 0, "accepted tension");
         }
-        const scalarField before(groups[1].states());
+        const scalarField before(groups[0].groups[1].states());
         ion->evaluateIonicCurrent((k+1)*dt, actual, observed);
         forAll(current, i) check(current[i], observed[i], 1e-10, "shared current");
         ion->evaluateIonicCurrent((k+1)*dt, vm, observed);
-        const auto& after = groups[1].states();
+        const auto& after = groups[0].groups[1].states();
         forAll(before, i) check(after[i], before[i], 0, "shared refresh changed state");
     }
 }
@@ -613,9 +632,8 @@ List<scalarField> assembledTrace
     auto tension = activeTensionModel::New(mech, 3);
     tension->setElectromechanicalSignalProvider(ion());
     tension->validateProvider();
-    PtrList<cellIntegrationGroup> groups;
-    if (!cellModelAssembly::mountReaction(ion(), tension(), options, groups))
-        FatalErrorInFunction << "Unassembled pair" << exit(FatalError);
+    cellModelAssembly::reactionBlocks groups;
+    cellModelAssembly::mountReaction(ion(), tension(), options, groups);
 
     scalarField vm({-0.08,-0.062,-0.055}), ramp({2,-3,1});
     scalarField stretch(3, 1), ta(3, Zero), current(3), observed(3), actual(3);
@@ -750,6 +768,101 @@ void compositeReaction()
             const auto& expected = (*ref.ioStatesPtr())[0];
             forAll(expected, j)
                 check(actual[j], expected[j], 1e-12, "composite accepted state");
+        }
+    }
+}
+
+// A single tension population remains in mesh order even when each
+// electrical member has its own state width, local index and substeps.
+void compositeCoupling(bool batched, bool fixed, bool feedback)
+{
+    dictionary a = settings(batched), options;
+    a.remove("singleCellStimulus");
+    a.remove("batchedIntegrator");
+    dictionary b(a);
+    if (!feedback)
+    {
+        b.set("ionicModel", word(batched ? "TNNPcompactBatched" : "TNNP"));
+        b.remove("initialStates");
+    }
+    else b.set("tissue", word("epicardialCells"));
+    if (fixed)
+    {
+        a.set("batchedIntegrator", word("rushLarsen"));
+        a.set("batchedSubsteps", label(3));
+        b.set("batchedIntegrator", word("euler"));
+        b.set("batchedSubsteps", label(2));
+    }
+    dictionary mech = settings(batched);
+    mech.remove("batchedIntegrator");
+    if (!feedback)
+    {
+        mech.remove("initialStates");
+        mech.set("activeTensionModel", word(batched ? "LandNiedererBatched" : "LandNiederer"));
+    }
+    options.set("batchSize", label(2));
+    options.set("troponinFeedback", Switch(feedback));
+    UPtrList<const dictionary> members(3);
+    members.set(0, &a);
+    members.set(1, &b);
+    members.set(2, &a);
+    const labelList block({1, 0, 1, 0, 1});
+    const scalar dt = 1e-5;
+    compositeIonicModel population
+    (
+        a, wordList({"first", "second", "absent"}), members, block, dt
+    );
+    auto tension = activeTensionModel::New(mech, block.size());
+    tension->setElectromechanicalSignalProvider(population);
+    tension->validateProvider();
+    cellModelAssembly::reactionBlocks assembled;
+    cellModelAssembly::mountReaction(population, tension(), options, assembled);
+    check(assembled[2].groups.size(), 0, 0, "empty local member");
+
+    PtrList<ionicModel> ions(block.size());
+    PtrList<activeTensionModel> muscles(block.size());
+    PtrList<cellModelAssembly::reactionBlocks> references(block.size());
+    forAll(block, i)
+    {
+        ions.set(i, ionicModel::New(members[block[i]], 1, dt).ptr());
+        muscles.set(i, activeTensionModel::New(mech, 1).ptr());
+        muscles[i].setElectromechanicalSignalProvider(ions[i]);
+        references.set(i, new cellModelAssembly::reactionBlocks);
+        cellModelAssembly::mountReaction(ions[i], muscles[i], options, references[i]);
+    }
+
+    scalarField vm({-0.08, -0.07, -0.075, -0.066, -0.062});
+    scalarField ramp({1, -3, 2, 4, -2}), current(block.size());
+    scalarField stretch(block.size(), 1), ta(block.size());
+    for (label k=0; k<10; ++k)
+    {
+        forAll(stretch, i) stretch[i] += (i-2)*0.00002;
+        if (k%2) population.setVmRate(ramp);
+        cellModelAssembly::advanceReaction
+        (
+            assembled, population, tension(), k*dt, dt, vm, current, stretch, ta
+        );
+        population.clearVmRate();
+        label local[2] = {};
+        forAll(block, i)
+        {
+            scalarField v(1, vm[i]), rate(1, ramp[i]), im(1), lambda(1, stretch[i]), force(1);
+            if (k%2) ions[i].setVmRate(rate);
+            cellModelAssembly::advanceReaction
+            (
+                references[i], ions[i], muscles[i], k*dt, dt, v, im, lambda, force
+            );
+            ions[i].clearVmRate();
+            check(current[i], im[0], 1e-12, "mapped ionic current");
+            check(ta[i], force[0], 1e-12, "mapped tension");
+            check(tension->previousStretch(i), stretch[i], 0, "mapped stretch");
+            const auto& member = population.member(block[i]);
+            const auto& y = (*member.ioStatesPtr())[local[block[i]]++];
+            const auto& z = (*tension->states())[i];
+            forAll(y, j)
+                check(y[j], (*ions[i].ioStatesPtr())[0][j], 1e-12, "mapped ionic state");
+            forAll(z, j)
+                check(z[j], (*muscles[i].states())[0][j], 1e-12, "mapped tension state");
         }
     }
 }
@@ -1073,6 +1186,9 @@ int main(int argc, char** argv)
     providerChecks();
     for (bool feedback : {false, true})
     {
+        compositeCoupling(false, false, feedback);
+        compositeCoupling(true, false, feedback);
+        compositeCoupling(true, true, feedback);
         reactionBoundary(false, false, feedback);
         reactionBoundary(true, false, feedback);
         reactionBoundary(true, true, feedback);

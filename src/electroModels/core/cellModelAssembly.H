@@ -35,18 +35,35 @@ namespace cellModelAssembly
 // Both parts of a shared reaction must come from the same restart time.
 void checkRestart(bool ionicLoaded, bool tensionLoaded);
 
-// False keeps the existing sequential path for models without cell blocks.
-bool mountReaction
+// One native ionic population per block. The optional point list maps
+// member-local indices to the mesh-order tension model and domain fields.
+struct reactionBlock
+{
+    ionicModel& member;
+    const labelList* points;
+    PtrList<cellIntegrationGroup> groups;
+
+    reactionBlock(ionicModel& model, const labelList* map)
+    :
+        member(model), points(map)
+    {}
+
+    label point(label i) const { return points ? (*points)[i] : i; }
+};
+
+using reactionBlocks = PtrList<reactionBlock>;
+
+void mountReaction
 (
     ionicModel& ionic, activeTensionModel& tension, const dictionary& dict,
-    PtrList<cellIntegrationGroup>& groups
+    reactionBlocks& blocks
 );
 
 // Domain time is in seconds and voltage in V. Advance the pair once,
 // then publish current and unscaled tension from the accepted state.
 void advanceReaction
 (
-    PtrList<cellIntegrationGroup>& groups, ionicModel& ionic,
+    reactionBlocks& blocks, ionicModel& ionic,
     activeTensionModel& tension, scalar start, scalar dt,
     const scalarField& voltage, scalarField& current,
     const scalarField& stretch, scalarField& ta
@@ -59,7 +76,8 @@ void mount
 (
     ionicModel* ionic, activeTensionModel* tension,
     label count, const dictionary& dict, PtrList<cellIntegrationGroup>& groups,
-    const ElectromechanicalSignalProvider* provider = nullptr
+    const ElectromechanicalSignalProvider* provider = nullptr,
+    const labelList* tensionPoints = nullptr
 );
 
 }

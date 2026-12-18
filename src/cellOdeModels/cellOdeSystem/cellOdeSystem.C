@@ -29,7 +29,7 @@ cellOdeSystem::cellOdeSystem
 :
     links_(layout.links)
 {
-    if (models.empty())
+    if (models.empty() || (!layout.storage.empty() && layout.storage.size() != models.size()))
     {
         FatalErrorInFunction << "Invalid cell assembly" << exit(FatalError);
     }
@@ -48,7 +48,9 @@ cellOdeSystem::cellOdeSystem
         provided |= signals;
         available |= m->stateSignals();
         needed |= m->requiredSignals(layout.links);
-        blocks_.push_back({m, width_, m->requiredSignals(layout.links)});
+        const auto* map = layout.storage.empty()
+            ? nullptr : layout.storage[blocks_.size()].pointMap;
+        blocks_.push_back({m, width_, m->requiredSignals(layout.links), map});
         width_ += m->cellSize(layout.links);
     }
     if (layout.links & ~needed)
@@ -97,11 +99,16 @@ void cellOdeSystem::evaluateBatch(cellBatch batch) const
 {
     for (label j=0; j<batch.count; ++j)
         batch.signals[j] = batch.inputs[j].prescribed;
-    for (const auto& b : blocks_) b.model->publishBatch(batch);
+    for (const auto& b : blocks_)
+    {
+        batch.pointMap = b.pointMap;
+        b.model->publishBatch(batch);
+    }
     auto* gates = batch.gates;
     for (const auto& b : order_)
     {
         if (gates) batch.gates = gates+b.offset*batch.count;
+        batch.pointMap = b.pointMap;
         b.model->batchRates(batch);
     }
 }
@@ -111,7 +118,7 @@ void cellOdeSystem::initialise(label point, scalarField& y) const
     y.setSize(width_);
     for (const auto& b : blocks_)
     {
-        b.model->initialiseCell(point, y.data()+b.offset, links_);
+        b.model->initialiseCell(b.point(point), y.data()+b.offset, links_);
     }
 }
 
@@ -134,7 +141,7 @@ cellOdeCoupling cellOdeSystem::evaluate
     {
         b.model->cellRates
         (
-            point, t, y.cdata()+b.offset, rates.data()+b.offset,
+            b.point(point), t, y.cdata()+b.offset, rates.data()+b.offset,
             input, stage, links_, gates ? gates+b.offset : nullptr
         );
     }

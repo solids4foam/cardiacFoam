@@ -288,7 +288,7 @@ void Foam::LandNiedererTWorldBatched::batchRates(const cellBatch& batch) const
     scalar y[NUM_STATES], r[NUM_STATES];
     for (label k=0; k<batch.count; ++k)
     {
-        const label i = batch.first+k;
+        const label i = batch.point(k);
         for (label j=0; j<NUM_STATES; ++j) y[j] = state(i, j);
         cellRates(i, batch.time, y, r, batch.inputs[k], batch.signals[k],
                   batch.links, nullptr);

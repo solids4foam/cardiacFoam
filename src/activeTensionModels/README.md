@@ -11,7 +11,11 @@ Cell-level models of the mechanical response: the same kind of model as the ioni
 | `LandNiedererTWorld` / `LandNiedererTWorldBatched` | the six-state contraction subsystem of T-World, driven by `Cai` | Tomek et al. (2025), bioRxiv, [doi:10.1101/2025.03.24.645031](https://doi.org/10.1101/2025.03.24.645031) |
 | `ManufacturedElectromechanics` | manufactured-solution model for verification, driven by `Vm` | — |
 
-Each model reads its one signal through `ElectromechanicalSignalProvider` in [couplingModels](../couplingModels/README.md). The batched versions run on the CPU, with an optional CUDA path.
+In an assembled reaction, tension reads trial voltage or calcium at each
+stage. For prescribed signals, the model reads its drive through
+`ElectromechanicalSignalProvider` in [couplingModels](../couplingModels/README.md).
+Standalone batched tension uses the shared CPU substep loop and Euler update.
+The tension model owns the native clock, rate evaluations and tension output.
 
 ## Initial states in tissue
 

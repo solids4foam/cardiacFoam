@@ -317,10 +317,9 @@ void Foam::myocardiumPrePacing::pace
     {
         ionicModel& ionic_;
         autoPtr<activeTensionModel> tension_;
-        PtrList<cellIntegrationGroup> groups_;
+        cellModelAssembly::reactionBlocks blocks_;
         const scalarField lambda_;
         scalarField ta_;
-        bool assembled_;
 
     public:
         isometricCell
@@ -340,26 +339,18 @@ void Foam::myocardiumPrePacing::pace
                 FatalErrorInFunction << "Missing tension states for pre-pacing"
                     << exit(FatalError);
             }
-            assembled_ = cellModelAssembly::mountReaction
+            cellModelAssembly::mountReaction
             (
-                ionic_, tension_(), settings, groups_
+                ionic_, tension_(), settings, blocks_
             );
         }
 
         void advance(scalar t, scalar dt, scalarField& Vm, scalarField& Im) override
         {
-            if (assembled_)
-            {
-                cellModelAssembly::advanceReaction
-                (
-                    groups_, ionic_, tension_(), t, dt, Vm, Im, lambda_, ta_
-                );
-            }
-            else
-            {
-                ionic_.advanceReaction(t, dt, Vm, Im);
-                tension_->calculateTension(t + dt, dt, lambda_, ta_);
-            }
+            cellModelAssembly::advanceReaction
+            (
+                blocks_, ionic_, tension_(), t, dt, Vm, Im, lambda_, ta_
+            );
         }
 
         scalarField state() const override

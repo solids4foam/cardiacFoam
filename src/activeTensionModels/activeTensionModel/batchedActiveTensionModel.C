@@ -44,7 +44,6 @@ batchedActiveTensionModel::batchedActiveTensionModel
     nCells_(nIntegrationPoints),
     nStates_(nStates),
     nAlgebraics_(nAlgebraics),
-    nSubsteps_(dict.lookupOrDefault<label>("batchedSubsteps", 1)),
     persistAlgebraics_(dict.lookupOrDefault<Switch>("storeBatchedAlgebraics", true)),
     parallelCellUpdates_(dict.lookupOrDefault<Switch>("batchedParallelCells", false)),
     parallelMinCells_(dict.lookupOrDefault<label>("batchedParallelMinCells", 256)),
@@ -56,7 +55,9 @@ batchedActiveTensionModel::batchedActiveTensionModel
     solveScratch_(),
     solveScratchThreads_(-1)
 {
-    if (nSubsteps_ < 1) nSubsteps_ = 1;
+    // A prescribed drive retains the standalone Euler scheme.
+    nativePlan_.substeps = max(label(1), dict.lookupOrDefault<label>("batchedSubsteps", 1));
+    nativePlan_.components.push_back({cellComponentIntegrator::euler, 0, nStates_, 0, 0});
     if (parallelMinCells_ < 1) parallelMinCells_ = 1;
 
 #ifndef _OPENMP
@@ -293,7 +294,7 @@ void batchedActiveTensionModel::reactionBlock::batchRates(const cellBatch& batch
     scalarField y(model_.nStates_), r(model_.nStates_);
     for (label k=0; k<batch.count; ++k)
     {
-        const label i = batch.first+k;
+        const label i = batch.point(k);
         initialiseCell(i, y.data(), batch.links);
         cellRates(i, batch.time, y.cdata(), r.data(), batch.inputs[k],
                   batch.signals[k], batch.links, nullptr);
@@ -370,7 +371,7 @@ void batchedActiveTensionModel::calculateTension
         solveScratch_
     );
 
-    executor.solveCells(t, dt, driveSignals_, lambda, Ta);
+    executor.solveCells(t, dt, driveSignals_, lambda, Ta, nativePlan_);
 
     ioSynchronized_ = false;
 }
