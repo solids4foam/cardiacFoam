@@ -133,6 +133,13 @@ TWorldFastStateSelfDerivatives
       - release
       - CONSTANTS[AC_kon_csqn]*(CONSTANTS[AC_Bmax_Csqn] - s_buffers_Csqn);
 
+    // Approximation: the self-derivatives of caj and casl leave out the
+    // dependence of the sarcolemmal calcium currents (ICaL, NCX, pump and
+    // background, through ICa_tot_junc and ICa_tot_sl) on the state. They
+    // are up to 40% (caj) and 4% (casl) from the full derivative. The
+    // update stays consistent with any value here, and with the full
+    // derivative peak Ca_i, and so the tension, changes by less than 0.03%
+    // of its value up to 50 us steps (README.md).
     d.caj =
       - CONSTANTS[AC_J_ca_juncsl]/CONSTANTS[AC_vjunc]
       - CONSTANTS[AC_kon_sll]*(CONSTANTS[AC_Bmax_SLlowj] - s_buffers_SLLj)
