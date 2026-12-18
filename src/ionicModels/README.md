@@ -68,7 +68,9 @@ Rush--Larsen is applied only to states with a mapped gate form; remaining
 states use Euler. `batchedSubsteps` subdivides the ionic update interval within
 each tissue advance.
 
-GPU execution should be calibrated for the selected model, mesh and machine.
+Build, keywords, limits and a reference measurement are in
+[docs/gpu-ionic-models.md](../../docs/gpu-ionic-models.md); the programs that
+compare the three forms of each model are in [tests](tests/README.md).
 
 ### Cell types
 
