@@ -26,7 +26,6 @@ Description
 
 SourceFiles
     eikonalIonicMyocardiumDomain.C
-
 \*---------------------------------------------------------------------------*/
 
 #ifndef eikonalIonicMyocardiumDomain_H
