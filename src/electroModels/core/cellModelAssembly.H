@@ -32,6 +32,9 @@ class activeTensionModel;
 namespace cellModelAssembly
 {
 
+// Both parts of a shared reaction must come from the same restart time.
+void checkRestart(bool ionicLoaded, bool tensionLoaded);
+
 // False keeps the existing sequential path for models without cell blocks.
 bool mountReaction
 (

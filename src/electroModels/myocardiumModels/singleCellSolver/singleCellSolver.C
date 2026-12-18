@@ -108,7 +108,36 @@ singleCellSolver::singleCellSolver
     outFields_(),
     dummyIonicCurrentField_(1, 0.0)
 {
-    ionicModelPtr_->readRestartState(mesh());
+    const bool ionicLoaded = ionicModelPtr_->readRestartState(mesh());
+    if (const dictionary* activeTensionPtr = dictionaries().activeTensionPtr())
+    {
+        activeTensionModelPtr_ = activeTensionModel::New
+        (
+            *activeTensionPtr,
+            1
+        );
+        activeTensionModelPtr_->setElectromechanicalSignalProvider(*ionicModelPtr_);
+        activeTensionModelPtr_->validateProvider();
+        if
+        (
+            cellModelAssembly::mountReaction
+            (
+                ionicModelPtr_(), activeTensionModelPtr_(),
+                dictionaries().root(), reactionGroups_
+            )
+        )
+        {
+            cellModelAssembly::checkRestart
+            (
+                ionicLoaded, activeTensionModelPtr_->readRestartState(mesh())
+            );
+        }
+    }
+    else if (dictionaries().root().lookupOrDefault<Switch>("troponinFeedback", false))
+    {
+        FatalIOErrorInFunction(dictionaries().root())
+            << "troponinFeedback requires active tension" << exit(FatalIOError);
+    }
     updateVmFromState();
 
     const fileName outputDir(runTime.path() / "postProcessing");
@@ -203,27 +232,8 @@ singleCellSolver::singleCellSolver
     }
     ionicModelPtr_->writeHeader(output);
 
-    if (const dictionary* activeTensionPtr = dictionaries().activeTensionPtr())
+    if (activeTensionModelPtr_)
     {
-        activeTensionModelPtr_ = activeTensionModel::New
-        (
-            *activeTensionPtr,
-            1
-        );
-        activeTensionModelPtr_->setElectromechanicalSignalProvider(*ionicModelPtr_);
-        activeTensionModelPtr_->validateProvider();
-        if
-        (
-            cellModelAssembly::mountReaction
-            (
-                ionicModelPtr_(), activeTensionModelPtr_(),
-                dictionaries().root(), reactionGroups_
-            )
-        )
-        {
-            activeTensionModelPtr_->readRestartState(mesh());
-        }
-
         const fileName outFileTa
         (
             outputDir
@@ -234,11 +244,6 @@ singleCellSolver::singleCellSolver
         outputTaPtr_->precision(7);
 
         activeTensionModelPtr_->writeHeader(outputTaPtr_.ref());
-    }
-    else if (dictionaries().root().lookupOrDefault<Switch>("troponinFeedback", false))
-    {
-        FatalIOErrorInFunction(dictionaries().root())
-            << "troponinFeedback requires active tension" << exit(FatalIOError);
     }
 }
 

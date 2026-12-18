@@ -108,7 +108,11 @@ a CUDA machine is available for development and testing.
    Build on a CUDA machine and verify GPU execution, single-cell and slab
    parity, feedback and restart against the CPU reference.
 4. **In progress.** Single-cell, monodomain and bidomain use the shared
-   reaction for supported pairs. Parameter lookup uses the physical cell
+   reaction for supported pairs. All twelve configured families expose
+   voltage and ten expose calcium. The generic CPU adapters use native
+   per-cell rate evaluations and batched gate coefficients. Only T-World
+   consumes the occupancy rate from LandNiedererTWorld.
+   Parameter lookup uses the physical cell
    index. Regional pre-pacing uses the same reaction for supported
    pairs at unit stretch. Composite populations, templates and Purkinje still
    use their existing entry points. Verify each before extending assembly.

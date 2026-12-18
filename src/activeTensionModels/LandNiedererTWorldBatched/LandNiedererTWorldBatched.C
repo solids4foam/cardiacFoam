@@ -331,12 +331,12 @@ void Foam::LandNiedererTWorldBatched::acceptReaction
 )
 {
     prevLambda_[i] = input.stretch;
-    lambdaRate_[i] = 1000*input.stretchRate;
+    lambdaRate_[i] = 1000*limitedStretchRate(input);
     scalar y[NUM_STATES], rates[NUM_STATES], a[NUM_ALGEBRAIC] = {};
     for (label j=0; j<NUM_STATES; ++j) y[j] = state(i, j);
     a[AV_Cai] = stage.Cai;
     a[AV_lambda] = input.stretch;
-    a[AV_lambda_rate] = input.stretchRate;
+    a[AV_lambda_rate] = limitedStretchRate(input);
     LandNiedererTWorld2025computeVariables(t, CONSTANTS_.data(), rates, y, a);
     for (label j=0; j<NUM_STATES; ++j) rate(i, j) = rates[j];
     if (persistAlgebraics_)

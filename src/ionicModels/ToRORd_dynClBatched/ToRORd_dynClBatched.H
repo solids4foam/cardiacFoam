@@ -64,6 +64,16 @@ class ToRORd_dynClBatched
 
 protected:
 
+    scalar reactionCurrent
+    (
+        label i, scalar t, const cellOdeCoupling& stage, unsigned links
+    ) override
+    {
+        normalizeDynClIKr(statesSoAData()+i, nCells());
+        return configuredBatchedIonicModel::reactionCurrent(i, t, stage, links);
+    }
+
+
     mutable StimulusProtocolPOD stimulusPOD_;
 
 #ifdef HAS_CUDA

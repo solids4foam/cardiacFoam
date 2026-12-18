@@ -219,17 +219,7 @@ Foam::scalar Foam::ToRORd_dynCl::finishPoint(label i, scalar tEnd)
     scalarField& ALGEBRAICI = ALGEBRAIC_[i];
     scalarField& RATESI = RATES_[i];
 
-    {
-        const scalar sum =
-            STATESI[IKr_C1] + STATESI[IKr_C2] + STATESI[IKr_C3]
-          + STATESI[IKr_I]  + STATESI[IKr_O];
-        const scalar inv = 1.0/sum;
-        STATESI[IKr_C1] *= inv;
-        STATESI[IKr_C2] *= inv;
-        STATESI[IKr_C3] *= inv;
-        STATESI[IKr_I]  *= inv;
-        STATESI[IKr_O]  *= inv;
-    }
+    normalizeDynClIKr(STATESI.data(), 1);
 
     ::ToRORd_dynClcomputeVariables
     (

@@ -37,7 +37,7 @@ class localCellPopulation
     PtrList<cellIntegrationGroup> batches_;
     const word checkpointName_;
     scalarField previous_;
-    volScalarField calcium_;
+    autoPtr<volScalarField> calcium_;
 
     IOobject checkpoint(IOobject::readOption) const;
     label stride() const;

@@ -75,6 +75,7 @@ protected:
     PtrList<volScalarField> postProcessFields_;
     ionicModel& ionicModel_;
     PtrList<cellIntegrationGroup> reactionGroups_;
+    bool ionicLoaded_ = false;
     activeTensionModel* tension_ = nullptr;
     const scalarField* stretch_ = nullptr;
     scalarField* activeStress_ = nullptr;
@@ -280,7 +281,7 @@ public:
     bool bindCellReaction
     (
         activeTensionModel& tension, const dictionary& options,
-        const scalarField& stretch, scalarField& ta
+        const scalarField& stretch, scalarField& ta, bool tensionLoaded
     ) override;
 
     virtual ionicModel* ionicModelPtr() override

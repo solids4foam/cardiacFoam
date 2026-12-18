@@ -56,7 +56,20 @@ After a full CPU build, run the following with a new destination directory.
 python3 regression/check_shared_reaction.py /path/to/new-reaction-cases
 ```
 
-The check compares adaptive scalar and batched traces for 40 ms of
+To check TNNP with one-way calcium or voltage drive, run
+
+```sh
+python3 regression/check_shared_reaction.py /path/to/tnnp-land --tnnp LandNiederer
+python3 regression/check_shared_reaction.py /path/to/tnnp-nash --tnnp NashPanfilov
+```
+
+Each option covers single-cell restart and a short monodomain slab.
+The Land 2017 slab test transfers a fraction of 1e-5 from blocked to
+strongly bound crossbridges at initialization so that the initial load
+is resolvable by the solid solver. The single-cell test keeps the native
+initial state.
+
+The default check compares adaptive scalar and batched traces for 40 ms of
 single-cell pacing with feedback off and on, and for 2 ms of monodomain
 and SBDF2 bidomain with feedback on. It also runs Euler and Rush–Larsen
 with ten substeps for each caller and checks for finite, varying outputs.
@@ -65,7 +78,35 @@ and compare every timestep. Tissue probes record voltage, ionic current,
 calcium and active tension. A second pair of monodomain cases checks
 joint pre-pacing, scalar and batched trace agreement and restart without
 repeating the pacing loop. The short regression uses a loose convergence
-tolerance to exercise initialization.
+tolerance to exercise initialization. The restart tests also omit each
+model file in turn and check that the solver rejects the incomplete pair.
+
+For longer runs and a separate MPI check, use fresh directories.
+
+```sh
+python3 regression/check_shared_reaction.py /path/to/long --long
+python3 regression/check_shared_reaction.py /path/to/parallel --parallel
+python3 regression/check_shared_reaction.py /path/to/pacing --pace-amplitude 60
+```
+
+The long run compares 1 s single-cell traces and 250 ms monodomain slab
+traces with feedback off and on. With feedback enabled, the
+maximum errors in voltage, calcium and tension against adaptive RKF45
+must decrease as the Euler and Rush–Larsen runs refine from two to four
+to eight substeps per 10 µs interval. The MPI check uses the slab's
+transmural regions and compares scalar and batched CPU probes on one
+and two ranks.
+
+The separate `--pace-amplitude` experiment uses 1 ms pulses at a 1 s
+cycle length, relative tolerance 1e-3 and absolute tolerance 1e-10.
+The solver checks both models for up to 3000 beats. Inspect the largest
+scaled state change in `log.cardiacFoam` every 100 beats. Its value
+must be at most one for two consecutive beats. To compare with a stricter threshold at the same
+stimulus, add `--pace-tolerance 5e-4` and use a new directory. The
+amplitude and tolerance affect the number of beats needed and whether
+the requested convergence is attainable. Combine `--long` with
+`--pace-amplitude` to follow the first 250 ms of loaded contraction
+instead of the short restart check.
 
 ## Optional local-cell parity checks
 

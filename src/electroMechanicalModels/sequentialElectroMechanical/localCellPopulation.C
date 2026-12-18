@@ -56,17 +56,23 @@ localCellPopulation::localCellPopulation
         "localCellState_v1_" + ionic_->type() + "_" + tension.type()
       + (dict.lookupOrDefault<Switch>("troponinFeedback", false) ? "_feedback" : "_oneWay")
     ),
-    previous_(mesh.nCells(), 1),
-    calcium_
-    (
-        IOobject
-        (
-            "localCai", mesh.time().timeName(), mesh,
-            IOobject::NO_READ, IOobject::AUTO_WRITE
-        ),
-        mesh, dimensionedScalar("zero", dimMoles/dimVolume, 0)
-    )
+    previous_(mesh.nCells(), 1)
 {
+    if (ionic_->hasSignal(CouplingSignal::CAI))
+    {
+        calcium_.reset
+        (
+            new volScalarField
+            (
+                IOobject
+                (
+                    "localCai", mesh.time().timeName(), mesh,
+                    IOobject::NO_READ, IOobject::AUTO_WRITE
+                ),
+                mesh, dimensionedScalar("zero", dimMoles/dimVolume, 0)
+            )
+        );
+    }
     if (ionic_->dict().found("ionicHeterogeneity"))
     {
         FatalIOErrorInFunction(dict)
@@ -179,15 +185,15 @@ void localCellPopulation::publish
 {
     if
     (
-        !std::isfinite(result.Ta) || !std::isfinite(result.Cai)
-     || result.Cai <= 0
+        !std::isfinite(result.Ta)
+     || (calcium_ && (!std::isfinite(result.Cai) || result.Cai <= 0))
     )
     {
         FatalErrorInFunction << "Invalid cell " << i << " at " << timeMs << " ms"
             << exit(FatalError);
     }
     ta[i] = result.Ta;
-    calcium_[i] = result.Cai;
+    if (calcium_) calcium_()[i] = result.Cai;
 }
 
 void localCellPopulation::advance
@@ -209,10 +215,8 @@ void localCellPopulation::advance
                 const label i = first+j;
                 auto& input = cells.inputs(j);
                 input.stretch = lambda[i];
-                input.stretchRate = clamp
-                (
-                    (lambda[i]-previous_[i])/(1000*dt), -0.02, 0.02
-                );
+                input.stretchRate =
+                    (lambda[i]-previous_[i])/(1000*dt);
 
                 // A neighbour's stimulus must not split this cell's steps.
                 const scalar at = activation_[i];

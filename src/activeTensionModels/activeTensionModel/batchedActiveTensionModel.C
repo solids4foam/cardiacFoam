@@ -252,6 +252,75 @@ bool batchedActiveTensionModel::restartTension(scalarField& Ta) const
 }
 
 
+void batchedActiveTensionModel::reactionBlock::initialiseCell
+(
+    label i, scalar* y, unsigned
+) const
+{
+    for (label j=0; j<model_.nStates_; ++j) y[j] = model_.state(i,j);
+}
+
+void batchedActiveTensionModel::evaluateReaction
+(
+    label i, scalar t, const cellOdeInputs& input, const cellOdeCoupling& stage,
+    const scalarUList& y, scalarUList& rates, scalarUList& a
+) const
+{
+    const scalar drive = driveSignal() == CouplingSignal::CAI ? stage.Cai : stage.Vm;
+    evaluateHotPathStateForCell
+    (
+        i, t, scaledDriveSignal(drive), input.stretch, y, rates, a
+    );
+}
+
+void batchedActiveTensionModel::reactionBlock::cellRates
+(
+    label i, scalar t, const scalar* y, scalar* rates, const cellOdeInputs& input,
+    cellOdeCoupling& stage, unsigned, cellGate*
+) const
+{
+    const scalarUList values(const_cast<scalar*>(y), model_.nStates_);
+    scalarUList r(rates, model_.nStates_);
+    scalarField a(model_.nAlgebraics_, Zero);
+    const scalar scale = model_.timeScaleFactor()/1000;
+    model_.evaluateReaction(i, t*scale, input, stage, values, r, a);
+    stage.Ta = model_.activeTensionFromHotPath(i, values, a);
+    forAll(r, j) r[j] *= scale;
+}
+
+void batchedActiveTensionModel::reactionBlock::batchRates(const cellBatch& batch) const
+{
+    scalarField y(model_.nStates_), r(model_.nStates_);
+    for (label k=0; k<batch.count; ++k)
+    {
+        const label i = batch.first+k;
+        initialiseCell(i, y.data(), batch.links);
+        cellRates(i, batch.time, y.cdata(), r.data(), batch.inputs[k],
+                  batch.signals[k], batch.links, nullptr);
+        forAll(r, j) model_.rate(i,j) = r[j];
+    }
+}
+
+void batchedActiveTensionModel::acceptReaction
+(
+    label i, scalar t, const cellOdeInputs& input, const cellOdeCoupling& stage
+)
+{
+    CellScratch scratch(nStates_, nAlgebraics_);
+    core_.gatherCellState(i, scratch.stateValues);
+    evaluateReaction
+    (
+        i, t*timeScaleFactor()/1000, input, stage, scratch.stateValues,
+        scratch.rateValues, scratch.algebraicValues
+    );
+    core_.scatterCellRatesAndAlgebraics
+    (
+        i, scratch.rateValues, scratch.algebraicValues, persistAlgebraics_
+    );
+    ioSynchronized_ = false;
+}
+
+
 void batchedActiveTensionModel::calculateTension
 (
     const scalar t,

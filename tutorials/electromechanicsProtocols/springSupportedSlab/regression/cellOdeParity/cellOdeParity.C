@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "ionicModel.H"
+#include "prePacingIO.H"
 #include "activeTensionModel.H"
 #include "cellModelAssembly.H"
 #include "IStringStream.H"
@@ -58,6 +59,68 @@ dictionary settings(bool batch)
     dict.add("ionicModel", word(batch ? "TWorldcompactBatched" : "TWorld"));
     dict.add("activeTensionModel", word(batch ? "LandNiedererTWorldBatched" : "LandNiedererTWorld"));
     return dict;
+}
+
+// A large change resets the streak. Subsequent changes around zero
+// must pass only with the absolute allowance. Hold ionic states fixed.
+void pacingTolerance()
+{
+    prePacingIO::PrePacingConfig cfg;
+    check(cfg.relativeTolerance(false), 1e-4, 0, "ionic pacing default");
+    check(cfg.relativeTolerance(true), 1e-3, 0, "coupled pacing default");
+    dictionary options;
+    options.set("tolerance", 5e-4);
+    prePacingIO::readEntries(options, cfg);
+    prePacingIO::readEntries(dictionary::null, cfg);
+    check(cfg.relativeTolerance(true), 5e-4, 0, "inherited pacing tolerance");
+    check(cfg.relativeTolerance(false), 5e-4, 0, "explicit ionic tolerance");
+
+    struct probe : prePacingCoupling
+    {
+        label beat = 0;
+        void advance(scalar, scalar, scalarField&, scalarField&) override { ++beat; }
+        scalarField state() const override
+        {
+            const scalar values[] = {0, 0, 1, 0, 4e-11, -4e-11};
+            return scalarField(1, values[beat]);
+        }
+    } coupled;
+    auto ionic = ionicModel::New(settings(false), 1, 1e-5, true);
+    check
+    (
+        ionic->prePaceToConvergence(1, 1e-4, 1e-10, 1, 5, 1000, &coupled),
+        5, 0, "pre-pacing near zero and consecutive beats"
+    );
+}
+
+// Read through the IO view before the first reaction, as the PDE does.
+void regionalInitialStates(bool batch)
+{
+    IStringStream stream
+    (
+        "mode namedRegions; transitionMode blend; transitionWidth 0.1; "
+        "smoothing smoothstep; field t; regions { "
+        "endocardialCells { range (0 0.3); } mCells { range (0.3 0.7); } "
+        "epicardialCells { range (0.7 1); } }"
+    );
+    dictionary regions(stream);
+    dictionary d = settings(batch);
+    d.remove("initialStates");
+    d.remove("singleCellStimulus");
+    auto cells = ionicModel::New(d, 3, 1e-5, false);
+    const wordList names({"epicardialCells", "endocardialCells", "mCells"});
+    const scalarField positions({0.9, 0.1, 0.5});
+    cells->configureIonicHeterogeneity(positions, regions);
+    const auto& rows = *cells->ioStatesPtr();
+    forAll(names, i)
+    {
+        d.set("tissue", names[i]);
+        auto isolated = ionicModel::New(d, 1, 1e-5, false);
+        const auto& expected = (*isolated->ioStatesPtr())[0];
+        check(rows[i].size(), expected.size(), 0, "regional state width");
+        forAll(expected, j)
+            check(rows[i][j], expected[j], 0, "regional initial state");
+    }
 }
 
 // A minimal third component lets the test exercise scheduling independently
@@ -327,6 +390,10 @@ void providerChecks()
     coupling.set("troponinFeedback", Switch(true));
     reject(nullptr, &land(), &ca, "both models");
     reject(&ion(), &nash(), nullptr, "occupancyRate");
+    dictionary tnnpSettings(d);
+    tnnpSettings.set("ionicModel", word("TNNP"));
+    auto tnnp = ionicModel::New(tnnpSettings, 1, 1e-6, true);
+    reject(&tnnp(), &land(), nullptr, "occupancyRate");
     coupling.set("troponinFeedback", Switch(false));
     dictionary other(d);
     other.set("solver", word("RKDP45"));
@@ -519,6 +586,114 @@ void executionCompatibility()
         if (!rejected)
         {
             FatalErrorInFunction << "Mixed execution accepted" << exit(FatalError);
+        }
+    }
+}
+
+// Compare all accepted states, signals and current across both layouts.
+// A partial final group checks the physical point index and the SBDF2 ramp.
+List<scalarField> assembledTrace
+(
+    dictionary d, const word& tensionName, bool batched, bool internal,
+    const word& method = word::null
+)
+{
+    dictionary options, mech;
+    options.set("batchSize", label(2));
+    mech.set("activeTensionModel", batched ? word(tensionName + "Batched") : tensionName);
+    mech.set("solver", word("RKF45"));
+    mech.set("absTol", 1e-10);
+    mech.set("relTol", 1e-8);
+    if (!internal) d.remove("singleCellStimulus");
+    if (method.empty()) d.remove("batchedIntegrator");
+    else d.set("batchedIntegrator", method);
+    const scalar dt = 1e-6;
+    auto ion = ionicModel::New(d, 3, dt, internal);
+    auto tension = activeTensionModel::New(mech, 3);
+    tension->setElectromechanicalSignalProvider(ion());
+    tension->validateProvider();
+    PtrList<cellIntegrationGroup> groups;
+    if (!cellModelAssembly::mountReaction(ion(), tension(), options, groups))
+        FatalErrorInFunction << "Unassembled pair" << exit(FatalError);
+
+    scalarField vm({-0.08,-0.062,-0.055}), ramp({2,-3,1});
+    scalarField stretch(3, 1), ta(3, Zero), current(3), observed(3), actual(3);
+    List<scalarField> trace(12);
+    forAll(trace, k)
+    {
+        if (!internal) ion->setVmRate(ramp);
+        stretch[2] -= 0.00001;
+        cellModelAssembly::advanceReaction
+        (
+            groups, ion(), tension(), k*dt, dt, vm, current, stretch, ta
+        );
+        ion->clearVmRate();
+        if (!ion->VmFromState(actual))
+            FatalErrorInFunction << "Missing Vm" << exit(FatalError);
+        ion->evaluateIonicCurrent((k+1)*dt, actual, observed);
+        const auto& y = *ion->ioStatesPtr();
+        const auto& z = *tension->states();
+        auto& row = trace[k];
+        row.setSize(3*(y[0].size()+z[0].size()+2));
+        label n = 0;
+        forAll(actual, i)
+        {
+            if (!internal) check(actual[i], vm[i]+dt*ramp[i], 1e-12, "assembled ramp");
+            check(observed[i], current[i], 1e-8, "accepted ionic current");
+            row[n++] = ta[i];
+            row[n++] = current[i];
+            for (scalar v : y[i]) row[n++] = v;
+            for (scalar v : z[i]) row[n++] = v;
+        }
+    }
+    return trace;
+}
+
+void assembledFamilies()
+{
+    for (const word& name : wordList
+        ({
+            "AlievPanfilov", "BuenoOrovio", "Courtemanche", "Fabbri",
+            "Gaur", "Grandi", "PerisYague", "Stewart", "TNNP",
+            "ToRORd_dynCl", "Trovato", "TWorld"
+        }))
+    {
+        dictionary d = settings(false);
+        d.remove("initialStates");
+        d.set("ionicModel", name);
+        if
+        (
+            name != "BuenoOrovio" && name != "TNNP"
+         && name != "ToRORd_dynCl" && name != "TWorld"
+        )
+        {
+            d.set("tissue", word("myocyte"));
+        }
+        dictionary batch(d);
+        batch.set("ionicModel", word(name + "compactBatched"));
+        auto ion = ionicModel::New(d, 1, 1e-6, true);
+        for (const word& tension : wordList({"NashPanfilov", "LandNiederer"}))
+        {
+            if (tension == "LandNiederer" && !ion->hasSignal(CouplingSignal::CAI)) continue;
+            for (bool internal : {false,true})
+            {
+                Info<< "Checking " << name << " + " << tension << " internal=" << internal << endl;
+                const auto ref = assembledTrace(d, tension, false, internal);
+                const auto test = assembledTrace(batch, tension, true, internal);
+                forAll(ref, k)
+                    forAll(ref[k], j)
+                        check(test[k][j], ref[k][j], 1e-8, "assembled scalar/batch");
+                if (name == "TNNP")
+                {
+                    for (const word& method : wordList({"euler","rushLarsen"}))
+                    {
+                        const auto fixed = assembledTrace(batch, tension, true, internal, method);
+                        forAll(ref, k)
+                            forAll(ref[k], j)
+                                check(fixed[k][j], ref[k][j], 1e-3, "assembled fixed step");
+                    }
+                }
+            }
         }
     }
 }
@@ -827,6 +1002,10 @@ int main(int argc, char** argv)
     if (argc != 1) return 2;
     voltagePolicies(false);
     voltagePolicies(true);
+    assembledFamilies();
+    regionalInitialStates(false);
+    regionalInitialStates(true);
+    pacingTolerance();
     invalidAssemblies();
     executionCompatibility();
     batchedSubsteps("euler");

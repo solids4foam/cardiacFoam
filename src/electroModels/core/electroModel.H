@@ -153,11 +153,14 @@ public:
   bool bindCellReaction
     (
         activeTensionModel& tension, const dictionary& options,
-        const scalarField& stretch, scalarField& ta
+        const scalarField& stretch, scalarField& ta, bool tensionLoaded
     )
     {
         return domainSystem_.hasMyocardium()
-            && domainSystem_.myocardium().bindCellReaction(tension, options, stretch, ta);
+            && domainSystem_.myocardium().bindCellReaction
+            (
+                tension, options, stretch, ta, tensionLoaded
+            );
     }
 
   //- Return optional coupling signal provider (e.g. ionic model)

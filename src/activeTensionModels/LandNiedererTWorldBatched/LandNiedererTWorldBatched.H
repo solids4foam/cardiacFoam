@@ -102,17 +102,6 @@ public:
     (
         label, scalar, const cellOdeInputs&, const cellOdeCoupling&
     ) override;
-    cellStateView cellStorage(unsigned) override
-    {
-        cellStateView view;
-        view.width = NUM_STATES;
-        view.points = nCells_;
-        view.stateStride = view.points;
-        view.changed = [this]() { ioSynchronized_ = false; };
-        view.states = core_.statesSoAData();
-        view.rates = core_.ratesSoAData();
-        return view;
-    }
     const cellOdeModel* cellOde() const override { return this; }
 
     OverrideTypeName("LandNiedererTWorldBatched");

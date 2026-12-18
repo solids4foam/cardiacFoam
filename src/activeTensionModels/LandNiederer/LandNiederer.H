@@ -48,6 +48,7 @@ namespace Foam
 class LandNiederer
 :
     public activeTensionModel,
+    public cellOdeModel,
     public ODESystem
 {
     LandNiederer(const LandNiederer&) = delete;
@@ -137,6 +138,33 @@ protected:
 public:
 
     OverrideTypeName("LandNiederer");
+
+    scalar previousStretch(label i) const override { return prevLambda_[i]; }
+    const cellOdeModel* cellOde() const override { return this; }
+    cellStateView cellStorage(unsigned) override
+    {
+        cellStateView view;
+        view.rows = &STATES_;
+        view.width = NUM_STATES;
+        view.points = STATES_.size();
+        return view;
+    }
+    label cellSize(unsigned) const override { return NUM_STATES; }
+    unsigned requiredSignals(unsigned) const override { return cellOdeCoupling::calcium; }
+    unsigned rateSignals() const override { return cellOdeCoupling::tension; }
+    void initialiseCell(label i, scalar* y, unsigned) const override
+    {
+        forAll(STATES_[i], j) y[j] = STATES_[i][j];
+    }
+    void cellRates
+    (
+        label, scalar, const scalar*, scalar*, const cellOdeInputs&,
+        cellOdeCoupling&, unsigned, cellGate*
+    ) const override;
+    void acceptReaction
+    (
+        label, scalar, const cellOdeInputs&, const cellOdeCoupling&
+    ) override;
 
     LandNiederer(const dictionary& dict, const label nIntegrationPoints);
 

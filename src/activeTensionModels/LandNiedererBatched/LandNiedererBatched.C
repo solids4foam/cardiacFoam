@@ -185,6 +185,29 @@ void LandNiedererBatched::calculateTension
 }
 
 
+void LandNiedererBatched::evaluateReaction
+(
+    label, scalar t, const cellOdeInputs& input, const cellOdeCoupling& stage,
+    const scalarUList& y, scalarUList& rates, scalarUList& a
+) const
+{
+    LandNiederer2017evaluate
+    (
+        t, CONSTANTS_.data(), y.begin(), rates.begin(), a.begin(),
+        scaledDriveSignal(stage.Cai), input.stretch, input.stretchRate
+    );
+}
+
+void LandNiedererBatched::acceptReaction
+(
+    label i, scalar t, const cellOdeInputs& input, const cellOdeCoupling& stage
+)
+{
+    prevLambda_[i] = input.stretch;
+    lambdaRate_[i] = 1000*input.stretchRate;
+    batchedActiveTensionModel::acceptReaction(i, t, input, stage);
+}
+
 void LandNiedererBatched::evaluateHotPathStateForCell
 (
     const label cellI,

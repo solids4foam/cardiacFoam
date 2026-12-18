@@ -402,7 +402,8 @@ void Foam::myocardiumPrePacing::pace
             cellPtr->prePaceToConvergence
             (
                 singleCellDt(regionI),
-                cfg.tolerance,
+                cfg.relativeTolerance(coupled.valid()),
+                cfg.absoluteTolerance,
                 cfg.minBeats,
                 cfg.maxBeats,
                 cfg.beatComparisonInterval,

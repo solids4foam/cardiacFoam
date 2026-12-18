@@ -439,6 +439,7 @@ Foam::label Foam::ionicModel::prePaceToConvergence
 (
     const scalar dt,
     const scalar tolerance,
+    const scalar absoluteTolerance,
     const label minBeats,
     const label maxBeats,
     const scalar beatComparisonInterval,
@@ -465,6 +466,21 @@ Foam::label Foam::ionicModel::prePaceToConvergence
           ? stimulusProtocol().stimPeriodS1
           : beatComparisonInterval
         )*1e-3;
+
+    if
+    (
+        !std::isfinite(dt) || dt <= 0 || !std::isfinite(checkpoint) || checkpoint <= 0
+     || !std::isfinite(tolerance) || tolerance <= 0
+     || !std::isfinite(absoluteTolerance) || absoluteTolerance < 0
+     || minBeats < 1 || maxBeats <= minBeats
+    )
+    {
+        FatalErrorInFunction
+            << "Invalid pre-pacing interval, tolerance or beat limits. Require "
+            << "positive dt, period and tolerance, absoluteTolerance >= 0 "
+            << "and 1 <= minBeats < maxBeats for two consecutive checks."
+            << exit(FatalError);
+    }
 
     scalarField dummyVm(1, 0.0);
     scalarField dummyIm(1, 0.0);
@@ -531,36 +547,58 @@ Foam::label Foam::ionicModel::prePaceToConvergence
 
         const scalarField current(fullState());
 
-        scalar maxRelDelta = 0.0;
+        scalar maxError = 0;
+        label worst = 0;
         forAll(current, stateI)
         {
-            const scalar denom = Foam::max(mag(previous[stateI]), SMALL);
-            maxRelDelta =
-                Foam::max
-                (
-                    maxRelDelta,
-                    mag(current[stateI] - previous[stateI])/denom
-                );
+            const scalar a = previous[stateI];
+            const scalar b = current[stateI];
+            if (!std::isfinite(a) || !std::isfinite(b))
+            {
+                FatalErrorInFunction << "Non-finite pre-pacing state "
+                    << stateI << " at beat " << beat + 1 << exit(FatalError);
+            }
+
+            const scalar scale = absoluteTolerance + tolerance*max(mag(a), mag(b));
+            const scalar change = mag(b - a);
+            // With a zero absolute tolerance, two exact zeros still agree.
+            if (change > 0)
+            {
+                const scalar error = scale > 0 ? change/scale : GREAT;
+                if (error > maxError)
+                {
+                    maxError = error;
+                    worst = stateI;
+                }
+            }
         }
 
-        previous = current;
-
-        if ((beat + 1) % 100 == 0)
+        if ((beat + 1) % 100 == 0 || beat + 1 == maxBeats)
         {
             os  << "prePaceToConvergence: " << type() << " beat "
-                << (beat + 1) << ", max relative state change "
-                << maxRelDelta << endl;
+                << (beat + 1) << ", maximum scaled state change "
+                << maxError << " at ";
+            if (worst < ioNumStates() && ioStateNames())
+            {
+                os << ioStateNames()[worst];
+            }
+            else
+            {
+                os << "state " << worst;
+            }
+            os << " (" << previous[worst] << " to " << current[worst] << ")" << endl;
         }
+        previous = current;
 
-        if (beat + 1 >= minBeats && maxRelDelta < tolerance)
+        if (beat + 1 >= minBeats && maxError <= 1)
         {
             ++consecutiveConverged;
             if (consecutiveConverged >= 2)
             {
                 os  << "prePaceToConvergence: " << type()
                     << " converged after " << (beat + 1)
-                    << " beats (max relative state change "
-                    << maxRelDelta << " < tolerance " << tolerance << ")"
+                    << " beats (maximum scaled state change "
+                    << maxError << " <= 1)"
                     << endl;
                 return beat + 1;
             }

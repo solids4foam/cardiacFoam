@@ -40,7 +40,38 @@ class batchedActiveTensionModel
 :
     public activeTensionModel
 {
+    // Ordinary one-way tension models reuse their native point evaluator.
+    // Components publishing extra signals can supply a specialised block.
+    class reactionBlock final : public cellOdeModel
+    {
+        const batchedActiveTensionModel& model_;
+
+    public:
+        explicit reactionBlock(const batchedActiveTensionModel& m) : model_(m) {}
+        label cellSize(unsigned) const override { return model_.nStates_; }
+        unsigned requiredSignals(unsigned) const override
+        {
+            return model_.driveSignal() == CouplingSignal::CAI
+                 ? cellOdeCoupling::calcium : cellOdeCoupling::voltage;
+        }
+        unsigned rateSignals() const override { return cellOdeCoupling::tension; }
+        void initialiseCell(label, scalar*, unsigned) const override;
+        void cellRates
+        (
+            label, scalar, const scalar*, scalar*, const cellOdeInputs&,
+            cellOdeCoupling&, unsigned, cellGate*
+        ) const override;
+        void batchRates(const cellBatch&) const override;
+    };
+    reactionBlock reaction_{*this};
+
 protected:
+
+    virtual void evaluateReaction
+    (
+        label, scalar, const cellOdeInputs&, const cellOdeCoupling&,
+        const scalarUList&, scalarUList&, scalarUList&
+    ) const;
 
     // Protected Data
 
@@ -210,6 +241,23 @@ protected:
 
 public:
     bool isBatched() const override { return true; }
+    const cellOdeModel* cellOde() const override { return &reaction_; }
+    void acceptReaction
+    (
+        label, scalar, const cellOdeInputs&, const cellOdeCoupling&
+    ) override;
+    cellStateView cellStorage(unsigned) override
+    {
+        cellStateView view;
+        view.width = nStates_;
+        view.points = nCells_;
+        view.stateStride = view.points;
+        view.changed = [this]() { ioSynchronized_ = false; };
+        view.states = core_.statesSoAData();
+        view.rates = core_.ratesSoAData();
+        return view;
+    }
+
 
     virtual ~batchedActiveTensionModel() = default;
 

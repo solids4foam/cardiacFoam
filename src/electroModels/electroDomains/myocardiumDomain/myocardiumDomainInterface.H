@@ -55,7 +55,7 @@ public:
 
     virtual bool bindCellReaction
     (
-        activeTensionModel&, const dictionary&, const scalarField&, scalarField&
+        activeTensionModel&, const dictionary&, const scalarField&, scalarField&, bool
     )
     {
         return false;

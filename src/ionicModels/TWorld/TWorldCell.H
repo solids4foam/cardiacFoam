@@ -38,6 +38,9 @@ class TWorldCell : public cellOdeModel
         label size, const scalar* constants, const scalar* algebraic, cellGate* gates
     );
 
+protected:
+    static scalarField tissueStates(label tissue, label sex, const dictionary& dict);
+
 public:
     bool hasGates() const override { return true; }
     label cellSize(unsigned links) const override;

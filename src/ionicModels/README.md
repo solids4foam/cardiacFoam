@@ -48,6 +48,10 @@ Every model also comes as a GPU-ready batched version: `AlievPanfilovcompactBatc
 
 ### Starting state
 
+Scalar and batched T-World use each region's tissue type for both the
+initial state and the constants. The configured transition weights
+apply to both. The initial voltage is read after this mapping.
+
 Each myocardium cell and Purkinje node starts from its ionic model's initial state, `Vm` included; with `ionicModels`, each block from its own model. A `Vm` file at the start time replaces that `Vm`, a restart state replaces the states (and `Vm`, without a `Vm` file), and pre-pacing seeds the paced states. A `restitutionEikonalSolver1D` network starts at its template's resting potential. An eikonal myocardium and an `eikonalSolver1D` network solve activation times only: exporting or coupling their `Vm` stops with an error.
 
 ### Several models in one myocardium
@@ -90,3 +94,18 @@ src/ionicModels/
 - The domains that run these models: [electroModels](../electroModels/README.md).
 - Active tension: [activeTensionModels](../activeTensionModels/README.md), which reads `Vm` or `Cai` through `ElectromechanicalSignalProvider`, implemented by `ionicModel`.
 - The verifiers: [verificationModels](../verificationModels/README.md).
+
+## Shared cellular reaction
+
+`configuredIonicModel` and `configuredBatchedIonicModel` expose the same
+`ionicReactionBlock` interface to the cellular integrator. Each family
+retains its native equations, constants and state layout. The adapter
+converts trial times and rates between the native clock and milliseconds,
+publishes voltage in mV and exposes cytosolic calcium in mM when present.
+The PDE still supplies prescribed voltage in volts. T-World specializes
+the block for its active state subset and optional binding feedback.
+
+For example, pair `TNNP` with `LandNiederer` for calcium drive or with
+`NashPanfilov` for voltage drive. The CPU batch equivalents use
+`TNNPcompactBatched` with `LandNiedererBatched` or `NashPanfilovBatched`.
+See [shared reaction settings](../electroMechanicalModels/README.md#shared-reaction-in-monodomain-and-bidomain).

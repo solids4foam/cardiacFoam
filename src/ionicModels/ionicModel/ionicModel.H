@@ -500,8 +500,8 @@ public:
 
         //- Pace this ionic model (nIntegrationPoints == 1,
         //  solveVmWithinODESolver == true) until its full state vector
-        //  reaches a periodic limit cycle: the normalized max-component
-        //  relative change between successive beats falls below tolerance
+        //  reaches a periodic limit cycle. Every state change must be
+        //  within the absolute plus relative tolerance
         //  for two consecutive beats. Beats are compared every
         //  stimulusProtocol().stimPeriodS1, or every beatComparisonInterval
         //  when stimPeriodS1 <= SMALL (unpaced, self-beating models).
@@ -513,6 +513,7 @@ public:
         (
             const scalar dt,
             const scalar tolerance,
+            const scalar absoluteTolerance,
             const label minBeats,
             const label maxBeats,
             const scalar beatComparisonInterval,

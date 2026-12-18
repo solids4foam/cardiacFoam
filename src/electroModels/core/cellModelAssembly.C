@@ -27,6 +27,19 @@ namespace Foam
 namespace cellModelAssembly
 {
 
+void checkRestart(bool ionicLoaded, bool tensionLoaded)
+{
+    if (ionicLoaded != tensionLoaded)
+    {
+        FatalErrorInFunction
+            << "Incomplete coupled restart. Missing "
+            << (ionicLoaded ? "active tension" : "ionic")
+            << " state. Restore both model files from the same time."
+            << exit(FatalError);
+    }
+}
+
+
 bool mountReaction
 (
     ionicModel& ionic, activeTensionModel& tension, const dictionary& dict,
@@ -79,10 +92,8 @@ void advanceReaction
                 input = cellOdeInputs();
                 ionic.prepareReaction(i, voltage[i], input);
                 input.stretch = stretch[i];
-                input.stretchRate = clamp
-                (
-                    (stretch[i]-tension.previousStretch(i))/(1000*dt), -0.02, 0.02
-                );
+                input.stretchRate =
+                    (stretch[i]-tension.previousStretch(i))/(1000*dt);
             }
             if (cells.fixedBatch())
             {
@@ -168,6 +179,12 @@ void mount
         }
         needed |= model->requiredSignals(layout.links);
         supplied |= model->stateSignals() | model->rateSignals();
+    }
+    if (feedback && !(needed & supplied & cellOdeCoupling::occupancyRate))
+    {
+        FatalIOErrorInFunction(dict)
+            << "Troponin feedback requires an occupancyRate producer and consumer"
+            << exit(FatalIOError);
     }
     const unsigned missing = needed & ~supplied;
     if (provider && missing)

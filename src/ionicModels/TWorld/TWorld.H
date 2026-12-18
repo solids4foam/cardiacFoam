@@ -157,6 +157,22 @@ public:
         const label tissueFlag
     ) const override;
 
+    scalarField initialStatesForTissue(label tissueFlag) const override
+    {
+        return tissueStates(tissueFlag, sex(), dict());
+    }
+
+    void configureIonicHeterogeneity
+    (
+        const scalarField& field, const dictionary& regions
+    ) override
+    {
+        ionicHeterogeneityOrchestrator::configureRegionHeterogeneity
+        (
+            *this, field, regions, HETEROGENEOUS_CONSTANTS_, &STATES_
+        );
+    }
+
     virtual List<word> supportedDimensions() const override
     {
         return {}; //No dimensions flag

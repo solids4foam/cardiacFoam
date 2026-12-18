@@ -32,6 +32,7 @@ Author
 
 #include "ionicModel.H"
 #include "ionicModelFamilyInfo.H"
+#include "ionicReactionBlock.H"
 #include "cellIntegrationGroup.H"
 #include "ionicHeterogeneityOrchestrator.H"
 #include "restartStateIO.H"
@@ -49,6 +50,14 @@ class configuredIonicModel
 :
     public ionicModel
 {
+    friend class ionicReactionBlock<configuredIonicModel>;
+    ionicReactionBlock<configuredIonicModel> reaction_{*this};
+
+    void trialRates(label i, scalar t, const scalar* y, scalar* r, cellGate*) const
+    {
+        nativeRates(i, t, y, r);
+    }
+
     // Full native state layout for standalone solves, including restart
     // and writer fields. Coupled models can expose a reduced layout separately.
     class standaloneBlock final : public cellOdeModel
@@ -86,6 +95,24 @@ protected:
     mutable PtrList<scalarField> HETEROGENEOUS_CONSTANTS_;
 
 public:
+    const cellOdeModel* cellOde() const override { return &reaction_; }
+    void prepareReaction(label i, scalar volts, cellOdeInputs& input) override
+    {
+        reaction_.prepare(i, volts, input);
+    }
+    cellStateView cellStorage(unsigned) override
+    {
+        cellStateView view;
+        view.width = familyInfo().nStates;
+        view.points = STATES_.size();
+        view.rows = &STATES_;
+        return view;
+    }
+    scalar reactionCurrent(label i, scalar t, const cellOdeCoupling&, unsigned) override
+    {
+        return finishPoint(i, t/familyInfo().timeDivisor);
+    }
+
 
     configuredIonicModel
     (

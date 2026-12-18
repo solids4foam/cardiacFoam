@@ -29,6 +29,12 @@ class LandTWorldCell : public cellOdeModel
     virtual scalar tensionInitial(label, label) const = 0;
     virtual scalarField& tensionConstants() const = 0;
 
+protected:
+    static scalar limitedStretchRate(const cellOdeInputs& input)
+    {
+        return clamp(input.stretchRate, -0.02, 0.02);
+    }
+
 public:
     label cellSize(unsigned) const override;
     unsigned rateSignals() const override

@@ -26,7 +26,8 @@ Description
     overrides them for one region, where <name> is an ionicHeterogeneity
     region name, or the 'tissue' entry when there is no heterogeneity.
 
-        tolerance               1e-4;
+        tolerance               1e-3;    // default with tension, 1e-4 ionic only
+        absoluteTolerance       1e-10;
         minBeats                10;
         maxBeats                3000;
         singleCellStimulus      { stim_start ...; stim_period_S1 ...; ... }
@@ -52,7 +53,15 @@ namespace prePacingIO
 struct PrePacingConfig
 {
     bool enabled = false;
-    scalar tolerance = 1e-4;
+    bool toleranceSet = false;
+    scalar tolerance = 0;
+
+    scalar relativeTolerance(bool coupled) const
+    {
+        return toleranceSet ? tolerance : (coupled ? 1e-3 : 1e-4);
+    }
+
+    scalar absoluteTolerance = 1e-10;
     label minBeats = 10;
     label maxBeats = 3000;
 
@@ -74,7 +83,13 @@ struct PrePacingConfig
 inline void readEntries(const dictionary& dict, PrePacingConfig& cfg)
 {
     cfg.enabled = dict.lookupOrDefault<bool>("enabled", cfg.enabled);
-    cfg.tolerance = dict.lookupOrDefault<scalar>("tolerance", cfg.tolerance);
+    if (dict.found("tolerance"))
+    {
+        cfg.tolerance = dict.get<scalar>("tolerance");
+        cfg.toleranceSet = true;
+    }
+    cfg.absoluteTolerance =
+        dict.lookupOrDefault<scalar>("absoluteTolerance", cfg.absoluteTolerance);
     cfg.minBeats = dict.lookupOrDefault<label>("minBeats", cfg.minBeats);
     cfg.maxBeats = dict.lookupOrDefault<label>("maxBeats", cfg.maxBeats);
 

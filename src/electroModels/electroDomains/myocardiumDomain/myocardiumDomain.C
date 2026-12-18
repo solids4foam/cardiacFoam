@@ -687,11 +687,12 @@ void myocardiumDomain::prepareTimeStep(scalar t0, scalar dt)
 bool myocardiumDomain::bindCellReaction
 (
     activeTensionModel& tension, const dictionary& options,
-    const scalarField& stretch, scalarField& ta
+    const scalarField& stretch, scalarField& ta, bool tensionLoaded
 )
 {
     if (!cellModelAssembly::mountReaction(ionicModel_, tension, options, reactionGroups_))
         return false;
+    cellModelAssembly::checkRestart(ionicLoaded_, tensionLoaded);
     tension_ = &tension;
     stretch_ = &stretch;
     activeStress_ = &ta;
@@ -1011,9 +1012,9 @@ void myocardiumDomain::exportPostProcessFields()
 
 bool myocardiumDomain::readRestartState()
 {
-    const bool loaded = ionicModel_.readRestartState(supportMesh_);
+    ionicLoaded_ = ionicModel_.readRestartState(supportMesh_);
 
-    if (loaded)
+    if (ionicLoaded_)
     {
         setVmFromRestartState();
         ionicModel_.refreshRestartState
@@ -1023,7 +1024,7 @@ bool myocardiumDomain::readRestartState()
         );
     }
 
-    return loaded;
+    return ionicLoaded_;
 }
 
 

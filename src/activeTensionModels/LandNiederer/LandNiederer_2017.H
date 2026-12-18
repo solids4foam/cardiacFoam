@@ -455,4 +455,17 @@ CARDIAC_HOST_DEVICE inline void LandNiederer2017computeVariables
       + ALGEBRAIC[AV_Tp];
 }
 
+// Inputs are in the native Land units (ms, micromolar and inverse ms).
+inline void LandNiederer2017evaluate
+(
+    double t, double* constants, const double* y, double* rates, double* a,
+    double calcium, double stretch, double stretchRate
+)
+{
+    a[AV_Cai] = calcium;
+    a[AV_lambda] = stretch;
+    a[AV_lambda_rate] = stretchRate;
+    LandNiederer2017computeVariables(t, constants, rates, const_cast<double*>(y), a);
+}
+
 #endif

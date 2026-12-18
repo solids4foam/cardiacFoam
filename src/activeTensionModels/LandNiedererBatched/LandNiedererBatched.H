@@ -101,6 +101,17 @@ public:
 
     OverrideTypeName("LandNiedererBatched");
 
+    scalar previousStretch(label i) const override { return prevLambda_[i]; }
+    void evaluateReaction
+    (
+        label, scalar, const cellOdeInputs&, const cellOdeCoupling&,
+        const scalarUList&, scalarUList&, scalarUList&
+    ) const override;
+    void acceptReaction
+    (
+        label, scalar, const cellOdeInputs&, const cellOdeCoupling&
+    ) override;
+
     LandNiedererBatched(const dictionary& dict, const label num);
 
     virtual ~LandNiedererBatched() = default;

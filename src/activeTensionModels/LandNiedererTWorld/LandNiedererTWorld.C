@@ -474,7 +474,7 @@ void Foam::LandTWorldCell::cellRates
     scalar a[NUM_ALGEBRAIC] = {};
     a[AV_Cai] = stage.Cai;
     a[AV_lambda] = input.stretch;
-    a[AV_lambda_rate] = input.stretchRate;
+    a[AV_lambda_rate] = limitedStretchRate(input);
     LandNiedererTWorld2025computeVariables
     (
         t, tensionConstants().data(), rates, const_cast<scalar*>(y), a
@@ -494,6 +494,6 @@ void Foam::LandNiedererTWorld::acceptReaction
     auto* y = STATES_[i].data();
     a[AV_Cai] = stage.Cai;
     a[AV_lambda] = input.stretch;
-    a[AV_lambda_rate] = input.stretchRate;
+    a[AV_lambda_rate] = limitedStretchRate(input);
     LandNiedererTWorld2025computeVariables(t, CONSTANTS_.data(), rates, y, a);
 }

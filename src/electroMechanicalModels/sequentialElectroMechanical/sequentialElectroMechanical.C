@@ -254,7 +254,8 @@ sequentialElectroMechanical::sequentialElectroMechanical
     {
         sharedReaction_ = electro().bindCellReaction
         (
-            activeTensionModel_(), dict, lambdaField_, Ta_.primitiveFieldRef()
+            activeTensionModel_(), dict, lambdaField_, Ta_.primitiveFieldRef(),
+            activeTensionRestarted
         );
     }
     if (!sharedReaction_ && dict.lookupOrDefault<Switch>("troponinFeedback", false))

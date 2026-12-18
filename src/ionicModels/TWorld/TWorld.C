@@ -134,6 +134,29 @@ Foam::scalarField& Foam::TWorld::constants(const label integrationPtI) const
 }
 
 
+Foam::scalarField Foam::TWorldCell::tissueStates
+(
+    label tissueFlag, label sex, const dictionary& dict
+)
+{
+    scalarField constants(NUM_CONSTANTS, 0.0);
+    scalarField rates(NUM_STATES, 0.0);
+    scalarField states(NUM_STATES, 0.0);
+
+    TWorldinitConsts
+    (
+        constants.data(),
+        rates.data(),
+        states.data(),
+        tissueFlag,
+        sex,
+        dict
+    );
+
+    return states;
+}
+
+
 Foam::scalarField Foam::TWorld::constantsForTissue
 (
     const label tissueFlag

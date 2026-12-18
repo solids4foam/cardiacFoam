@@ -57,19 +57,22 @@ src/electroMechanicalModels/
 ## Shared reaction in monodomain and bidomain
 
 With `activeTensionSignal electro;` (the default), a compatible pair
-advances together during the myocardial reaction. T-World and
-LandNiedererTWorld support scalar and batched CPU execution. Scalar
-T-World can also drive NashPanfilov through voltage. Other pairs retain
-sequential execution. The log identifies the mounted models.
+advances together during the myocardial reaction. All twelve configured
+ionic families supply trial voltage to `NashPanfilov`. Families that expose
+cytosolic calcium can also drive `LandNiederer` or `LandNiedererTWorld`.
+Choose two scalar models or two batched models. The log identifies the
+mounted models. The assembled batched reaction runs on the CPU.
 
 Set `troponinFeedback yes;` in `constant/electroMechanicalProperties`
-for same-stage binding feedback from Land. The default is off.
+for same-stage binding feedback from `LandNiedererTWorld` to `TWorld`.
+The default is off. TNNP drives tension one way, even with the same
+integration stages.
 An incompatible feedback request fails at setup. `batchSize` sets the
 CPU traversal width. Each model retains its integration settings.
 
 Stretch comes from the previous converged deformation. The reaction
-uses its backward difference capped at ±20 per second and updates
-stretch history after acceptance. The coupling then applies `TaScale`
+uses its backward difference and updates stretch history after acceptance.
+`LandNiedererTWorld` limits the stretch rate to ±20 per second. The coupling then applies `TaScale`
 once. The solid solve remains sequential.
 
 For a fresh monodomain or bidomain run, `prePacingProperties` on the
@@ -79,7 +82,20 @@ pairs use the same assembled reaction and feedback setting as the slab.
 The convergence test includes both state vectors. The final beat supplies
 the tissue voltage, ionic states and tension states together. Unpaced
 cells retain their configured initial states. A restart restores saved
-states and skips pre-pacing.
+states and skips pre-pacing. An assembled reaction rejects a checkpoint
+that contains only one of the two model states.
+
+The pre-pacing test compares each state at the same phase of consecutive
+beats. For previous value `a` and current value `b`, the criterion is
+`abs(b - a) <= absoluteTolerance + tolerance * max(abs(a), abs(b))`.
+It must hold for every state on two consecutive checks beginning at
+`minBeats`. Coupled pre-pacing defaults to `tolerance 1e-3` (0.1%).
+Ionic-only pre-pacing retains `tolerance 1e-4`. Both default to
+`absoluteTolerance 1e-10`. An explicit regional or global tolerance
+overrides the default.
+The absolute allowance uses the native units of each state. Both entries
+can be set per region in `prePacingProperties`. They govern beat convergence
+independently of the integration error tolerances.
 
 ## Local cells driven by eikonal activation
 

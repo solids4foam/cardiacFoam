@@ -32,6 +32,7 @@ Author
 
 #include "batchedIonicModel.H"
 #include "ionicModelFamilyInfo.H"
+#include "ionicReactionBlock.H"
 #include "ionicHeterogeneityOrchestrator.H"
 #include "error.H"
 
@@ -42,6 +43,12 @@ class configuredBatchedIonicModel
 :
     public batchedIonicModel
 {
+    friend class ionicReactionBlock<configuredBatchedIonicModel>;
+    ionicReactionBlock<configuredBatchedIonicModel> reaction_{*this};
+
+    const ionicModelFamilyInfo& familyInfo() const { return metadata_; }
+    void trialRates(label, scalar, const scalar*, scalar*, cellGate*) const;
+
     template<class Model>
     friend class BatchedKernelModelHooksView;
 
@@ -143,6 +150,24 @@ protected:
     }
 
 public:
+    const cellOdeModel* cellOde() const override { return &reaction_; }
+    void prepareReaction(label i, scalar volts, cellOdeInputs& input) override
+    {
+        reaction_.prepare(i, volts, input);
+    }
+    cellStateView cellStorage(unsigned) override
+    {
+        cellStateView view;
+        view.width = familyInfo().nStates;
+        view.points = nCells();
+        view.stateStride = view.points;
+        view.states = statesSoAData();
+        view.rates = ratesSoAData();
+        view.changed = [this]() { markIODirty(); };
+        return view;
+    }
+    scalar reactionCurrent(label, scalar, const cellOdeCoupling&, unsigned) override;
+
 
     virtual void configureIonicHeterogeneity
     (
@@ -188,6 +213,9 @@ public:
                     state(cellI, stateI) = st[stateI];
                 }
             }
+            // The region mapper inspected the old IO rows before assigning
+            // native states. Rebuild them before VmFromState or output.
+            markIODirty();
         }
     }
 
