@@ -56,8 +56,13 @@ regression_cell_ode_parity()
         regression_record skip cellOdeParity "--check-only runs no programs"
         return 0
     fi
-    if wmake regression/cellOdeParity > log.cellOdeParity.build 2>&1 \
+    # RunFunctions restores DYLD_LIBRARY_PATH, which macOS clears for scripts
+    if (
+        set +u
+        . "${WM_PROJECT_DIR:?}/bin/tools/RunFunctions"
+        wmake regression/cellOdeParity > log.cellOdeParity.build 2>&1 \
      && "${FOAM_USER_APPBIN}/cellOdeParity" > log.cellOdeParity 2>&1
+    )
     then
         regression_record pass cellOdeParity
     else
@@ -68,7 +73,6 @@ regression_cell_ode_parity()
 regression_init "Spring-supported electromechanics slab regression test" \
     regression/springSupportedSlab.reference "$@"
 regression_require_solids4foam
-regression_cell_ode_parity
 
 # The tutorial runs the twitch to 0.25 s. The regression stops at 0.05 s, once
 # activation has crossed the slab, Ta has risen in its middle and both
@@ -76,6 +80,7 @@ regression_cell_ode_parity
 regression_set system/caseParameters endTime 0.05
 
 regression_run_or_fail parallel
+regression_cell_ode_parity
 
 kEnds="$(awk '$1 == "kEnds" { sub(/;/, "", $2); print $2 }' system/caseParameters)"
 if [[ -z "${kEnds}" ]]; then

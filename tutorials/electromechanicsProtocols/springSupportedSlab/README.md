@@ -44,7 +44,7 @@ earlier run of the code):
   `kEnds` read from `system/caseParameters`, at 0.02 and 0.05 s (tolerance
   1e-4 N)
 
-Before the case, the script builds and runs `cellOdeParity` (see
+After the case, the script builds and runs `cellOdeParity` (see
 [Cell ODE checks](#cell-ode-checks)) and records its result as one more
 check; its output is in `log.cellOdeParity`.
 
