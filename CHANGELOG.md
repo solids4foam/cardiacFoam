@@ -78,6 +78,11 @@ breaks existing cases with **Breaking**.
 - Pre-pacing paces one single cell per `ionicModels` block and main tissue,
   so `prePacingProperties` works with several ionic models in one myocardium
   (#134).
+- **Breaking:** an active-tension model driven by `Cai` starts from its own
+  initial states, or from the pre-paced or restart states, and is no longer
+  relaxed at the ionic model's initial `Cai`. `springSupportedSlab` and
+  `electroMechHeart/monodomain` pre-pace at 1 Hz, which lowers their initial
+  `Ta` from about 5 kPa to about 0.2 kPa; their references changed (#134).
 - **Breaking:** the electro model reads one dictionary per topic:
   `electroProperties` (root), `myocardiumProperties`, `ionicProperties`,
   `conductionSystemProperties`, `torsoProperties`, `ecgProperties` and
