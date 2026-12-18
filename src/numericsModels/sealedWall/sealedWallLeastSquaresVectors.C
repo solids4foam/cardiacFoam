@@ -103,11 +103,15 @@ Foam::sealedWallLeastSquaresVectors::sealedWallLeastSquaresVectors
 (
     const word& name,
     const fvMesh& mesh,
-    const labelUList& states
+    const labelUList& states,
+    const scalar maxCondition,
+    const word& conormalsKey
 )
 :
     MeshObject_type(name, mesh),
-    states_(states)
+    states_(states),
+    maxCondition_(maxCondition),
+    conormalsKey_(conormalsKey)
 {
     calcVectors();
 }
@@ -150,12 +154,86 @@ void Foam::sealedWallLeastSquaresVectors::calcVectors()
             isWall.set(patches[patchi].faceCells());
         }
     }
+
+    // Hybrid: tet cells and cells whose face-neighbour fit (the normal
+    // matrix of OpenFOAM's leastSquares) is poorly conditioned switch to the
+    // point-neighbour fit, with the sealed condition as a row of the fit
+    const bool hybrid = maxCondition_ > 0;
+    bitSet isSwitched(mesh.nCells());
+    label nTet = 0;
+    label nIllConditioned = 0;
+    scalar maxFaceCondition = 0;
+    if (hybrid)
+    {
+        const symmTensor ddE(sqr((Vector<label>::one - mesh.geometricD())/2));
+        symmTensorField ddF(mesh.nCells(), ddE);
+        const volVectorField& C = mesh.C();
+        const labelUList& own = mesh.owner();
+        const labelUList& nei = mesh.neighbour();
+        forAll(own, facei)
+        {
+            const vector d(C[nei[facei]] - C[own[facei]]);
+            const symmTensor wdd(sqr(d)/magSqr(d));
+            ddF[own[facei]] += wdd;
+            ddF[nei[facei]] += wdd;
+        }
+        forAll(mesh.boundary(), patchi)
+        {
+            const vectorField pd(mesh.boundary()[patchi].delta());
+            const labelUList& faceCells = mesh.boundary()[patchi].faceCells();
+            forAll(faceCells, facei)
+            {
+                ddF[faceCells[facei]] += sqr(pd[facei])/magSqr(pd[facei]);
+            }
+        }
+
+        const cellList& cells = mesh.cells();
+        forAll(cells, celli)
+        {
+            const vector eVals(symmEigenValues(ddF[celli]));
+            const scalar cond = eVals.z()/max(eVals.x(), VSMALL);
+            maxFaceCondition = max(maxFaceCondition, cond);
+            if (cells[celli].size() == 4)
+            {
+                isSwitched.set(celli);
+                ++nTet;
+            }
+            else if (cond > maxCondition_)
+            {
+                isSwitched.set(celli);
+                ++nIllConditioned;
+            }
+        }
+        isWall |= isSwitched;
+    }
+
     wallCells_ = isWall.sortedToc();
 
     List<List<scalar>> flagData;
     stencil.collectData(sealedFlag, flagData);
     List<List<point>> posData;
     stencil.collectData(mesh.C(), posData);
+
+    // Unit conormals of the sealed faces, for the rows of switched cells
+    List<List<vector>> conormalData;
+    if (hybrid && returnReduceOr(isSwitched.any()))
+    {
+        const volVectorField* conormalsPtr =
+            sealedWallPolicy::conormals(mesh, conormalsKey_);
+        if (!conormalsPtr && states_.found(label(sealedWallPolicy::sealed)))
+        {
+            FatalErrorInFunction
+                << "The hybrid option of sealedWallLeastSquares needs the"
+                << " wall conormals of " << conormalsKey_ << " on mesh "
+                << mesh.name() << ", which the owner of the field has not"
+                << " published (sealedWallPolicy::publishConormals)"
+                << exit(FatalError);
+        }
+        if (conormalsPtr)
+        {
+            stencil.collectData(*conormalsPtr, conormalData);
+        }
+    }
 
     // Unit weight in the empty directions of a 1-D or 2-D mesh
     const symmTensor dd0(sqr((Vector<label>::one - mesh.geometricD())/2));
@@ -176,11 +254,20 @@ void Foam::sealedWallLeastSquaresVectors::calcVectors()
         List<vector>& lsv = vectors_[i];
         lsv.setSize(pos.size(), Zero);
 
+        // A switched cell imposes the sealed condition m.g = 0 of each sealed
+        // face as a row of unit weight, the weight of a neighbour's row
+        const bool imposeSealed =
+            hybrid && isSwitched.test(celli) && conormalData.size();
+
         symmTensor dd(dd0);
         for (label j = 1; j < pos.size(); ++j)
         {
             if (flag[j] > 0.5)
             {
+                if (imposeSealed)
+                {
+                    dd += sqr(conormalData[celli][j]);
+                }
                 continue;
             }
             const vector d(pos[j] - pos[0]);
@@ -231,13 +318,23 @@ void Foam::sealedWallLeastSquaresVectors::calcVectors()
     reduce(minRatioCentre, sumOp<point>());
 
     Info<< "sealedWallLeastSquares: " << name() << " on mesh " << mesh.name()
-        << ", " << nWallCells << " wall cells";
+        << ", " << nWallCells << " wall or switched cells";
     if (nWallCells)
     {
         Info<< ", smallest eigenvalue ratio " << globalMinRatio
             << " at cell centre " << minRatioCentre;
     }
     Info<< endl;
+    if (hybrid)
+    {
+        Info<< "    hybrid: " << returnReduce(nTet, sumOp<label>())
+            << " tet cells and "
+            << returnReduce(nIllConditioned, sumOp<label>())
+            << " cells with a face-neighbour condition number above "
+            << maxCondition_ << " use point neighbours; largest face-neighbour"
+            << " condition number "
+            << returnReduce(maxFaceCondition, maxOp<scalar>()) << endl;
+    }
 }
 
 

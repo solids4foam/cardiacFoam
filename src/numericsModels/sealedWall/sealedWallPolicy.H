@@ -32,6 +32,10 @@ Description
     The gradient scheme finds the states from its gradient name:
     grad(<field>) and grad(<field>.component(N)) both give <field>.
 
+    The owner may also publish the unit conormals sigma n/|sigma n| of the
+    sealed patches, as the volVectorField wallConormals_<field>; the hybrid
+    option of sealedWallLeastSquares imposes the sealed condition with them.
+
 SourceFiles
     sealedWallPolicy.C
 
@@ -86,6 +90,24 @@ void publish(const volScalarField& psi, const bool seal);
 
 //- Published states of field key on mesh; fatal if absent or malformed
 const labelList& states(const fvMesh& mesh, const word& key);
+
+//- Registry name of the wall conormals of field key
+word conormalsName(const word& key);
+
+//- Store, for psi on its mesh, the unit conormal sigma n/|sigma n| on each
+//- patch where psi is sealed (zero elsewhere), replacing earlier ones.
+//- sigma is the tensor of the flux -sigma grad(psi) whose normal component
+//- vanishes on a sealed wall; only its direction matters, so any positive
+//- multiple of it will do. Republish if sigma or the mesh changes.
+void publishConormals(const volScalarField& psi, const volTensorField& sigma);
+void publishConormals
+(
+    const volScalarField& psi,
+    const volSymmTensorField& sigma
+);
+
+//- Published wall conormals of field key on mesh, or nullptr
+const volVectorField* conormals(const fvMesh& mesh, const word& key);
 
 } // End namespace sealedWallPolicy
 } // End namespace Foam

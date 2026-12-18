@@ -503,6 +503,11 @@ eikonalMyocardiumDomain::eikonalMyocardiumDomain
     verificationModelPtr_()
 {
     sealedWallPolicy::publish(activationTime_, sealedHeartBoundary_);
+    if (sealedHeartBoundary_)
+    {
+        // The sealed walls are conormal: n.M grad(activationTime) = 0
+        sealedWallPolicy::publishConormals(activationTime_, M_);
+    }
 
     // Optional seed boxes: one (stimulusLocationMin/Max) or several
     // (stimulusLocationMinList/MaxList), read as for the external stimulus.

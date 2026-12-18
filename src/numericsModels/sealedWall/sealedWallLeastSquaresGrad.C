@@ -25,6 +25,7 @@ Author
 #include "centredCPCCellToCellStencilObject.H"
 #include "leastSquaresGrad.H"
 #include "gaussGrad.H"
+#include "correctBoundaryGradient.H"
 
 // * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
 
@@ -38,6 +39,45 @@ namespace fv
         <sealedWallLeastSquaresGrad>
         addSealedWallLeastSquaresGradScalarIstreamConstructorToTable_;
 }
+}
+
+
+// * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
+
+Foam::fv::sealedWallLeastSquaresGrad::sealedWallLeastSquaresGrad
+(
+    const fvMesh& mesh,
+    Istream& is
+)
+:
+    gradScheme<scalar>(mesh),
+    maxCondition_(0)
+{
+    if (is.eof())
+    {
+        return;
+    }
+
+    const word option(is);
+    if (option != "hybrid")
+    {
+        FatalIOErrorInFunction(is)
+            << "Unknown option " << option << " of " << typeName
+            << "; valid: hybrid [maxCondition]" << exit(FatalIOError);
+    }
+
+    maxCondition_ = 100;
+    if (!is.eof())
+    {
+        maxCondition_ = readScalar(is);
+        if (maxCondition_ < 1)
+        {
+            FatalIOErrorInFunction(is)
+                << "maxCondition " << maxCondition_ << " of " << typeName
+                << " hybrid is below 1, the smallest condition number"
+                << exit(FatalIOError);
+        }
+    }
 }
 
 
@@ -59,17 +99,23 @@ Foam::fv::sealedWallLeastSquaresGrad::calcGrad
         leastSquaresGrad<scalar>(mesh).calcGrad(vsf, name)
     );
 
-    if (!sealedWallPolicy::anyWall(states))
+    if (!maxCondition_ && !sealedWallPolicy::anyWall(states))
     {
+        // leastSquares set the wall values of nonOrthogonalFixedValue
+        // patches with the registered gradient
+        correctBoundaryGradient(vsf, tGrad.ref(), true);
         return tGrad;
     }
 
     const sealedWallLeastSquaresVectors& lsv =
         sealedWallLeastSquaresVectors::New
         (
-            sealedWallLeastSquaresVectors::typeName + '_' + key,
+            sealedWallLeastSquaresVectors::typeName + '_' + key
+          + (maxCondition_ ? "_hybrid" + Foam::name(maxCondition_) : word()),
             mesh,
-            states
+            states,
+            maxCondition_,
+            key
         );
     if (lsv.states() != states)
     {
@@ -120,7 +166,7 @@ Foam::fv::sealedWallLeastSquaresGrad::calcGrad
     }
 
     grad.correctBoundaryConditions();
-    gaussGrad<scalar>::correctBoundaryConditions(vsf, grad);
+    correctBoundaryGradient(vsf, grad);
 
     return tGrad;
 }

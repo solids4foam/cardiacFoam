@@ -7,7 +7,10 @@
 # steady boundary-value problem, so the run writes exactly one time
 # directory, 1/, whatever endTime says. Sample that.
 #
+# The tet mesh uses grad(activationTime) sealedWallLeastSquares hybrid; the
+# face-neighbour fit gives an ECG up to 24% different at these probes.
+#
 probe  postProcessing/injectionProbe/0/activationTime  1      2  0.00736077     1e-4
-probe  postProcessing/eikonalECG.dat                   0.025  5  0.00183078517   2e-4
-probe  postProcessing/eikonalECG.dat                   0.035  3  0.0016902986  2e-4
-probe  postProcessing/eikonalECG.dat                   0.04   7  0.00337891019   2e-4
+probe  postProcessing/eikonalECG.dat                   0.025  5  0.00138869185   2e-4
+probe  postProcessing/eikonalECG.dat                   0.035  3  0.00178869732  2e-4
+probe  postProcessing/eikonalECG.dat                   0.04   7  0.00358773072   2e-4
