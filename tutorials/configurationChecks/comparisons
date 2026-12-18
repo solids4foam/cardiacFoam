@@ -80,6 +80,17 @@ close:0:1e-3      monodomainIonicModelsHeterogeneity  monodomainIonicModelsHeter
 close:1e-8:1e-10  monodomainIonicModelsHeterogeneityBatchedHost  monodomainIonicModelsHeterogeneityBatchedCuda  0.005/Vm
 close:1e-8:1e-10  monodomainIonicModelsHeterogeneityBatchedRL2Host  monodomainIonicModelsHeterogeneityBatchedRL2Cuda  0.005/Vm
 differ            monodomainIonicModelsHeterogeneityBatchedHost  monodomainIonicModelsHeterogeneityBatchedRL2Host  0.005/Vm
+# Per-cell constants on the device, a myocyte region map, TWorld, and
+# electromechanics with batched ionic and tension models
+close:1e-8:1e-10  monodomainGaurGradientBatched  monodomainGaurGradientBatchedCuda  0.005/Vm
+close:0:1e-3      monodomainStewartRegions  monodomainStewartRegionsBatched  0.005/Vm
+differ            monodomainStewartBatched  monodomainStewartRegionsBatched  0.005/Vm
+close:0:1e-3      monodomainTWorld  monodomainTWorldBatchedHost  0.005/Vm
+close:1e-8:1e-10  monodomainTWorldBatchedHost  monodomainTWorldBatchedCuda  0.005/Vm
+close:0:1e-3      electroMechanical  electroMechanicalBatchedHost  0.001/electro/Vm
+close:1e-8:1e-10  electroMechanicalBatchedHost  electroMechanicalBatchedCuda  0.001/electro/Vm
+close:1e-8:1e-10  electroMechanicalBatchedHost  electroMechanicalBatchedCuda  0.001/solid/Ta
+close:1e-8:1e-10  electroMechanicalBatchedHost  electroMechanicalBatchedCuda  0.001/solid/D
 
 # Parallel runs must reproduce the serial ones up to round-off: rtol covers
 # the 8 significant digits written, atol the round-off in values near zero

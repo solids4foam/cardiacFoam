@@ -67,6 +67,17 @@ monodomainIonicModelsHeterogeneityBatchedHost  slab  monodomainIonicModelsHetero
 monodomainIonicModelsHeterogeneityBatchedCuda  slab  monodomainIonicModelsHeterogeneity  pass  ionicProperties:ionicModels/left/ionicModel=TNNPcompactBatched  ionicProperties:ionicModels/right/ionicModel=GaurcompactBatched  ionicProperties:batchedSubsteps=50  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedBackend=cuda  needs=cuda
 monodomainIonicModelsHeterogeneityBatchedRL2Host  slab  monodomainIonicModelsHeterogeneity  pass  ionicProperties:ionicModels/left/ionicModel=TNNPcompactBatched  ionicProperties:ionicModels/right/ionicModel=GaurcompactBatched  ionicProperties:batchedSubsteps=50  ionicProperties:batchedIntegrator=RL2  ionicProperties:batchedBackend=host
 monodomainIonicModelsHeterogeneityBatchedRL2Cuda  slab  monodomainIonicModelsHeterogeneity  pass  ionicProperties:ionicModels/left/ionicModel=TNNPcompactBatched  ionicProperties:ionicModels/right/ionicModel=GaurcompactBatched  ionicProperties:batchedSubsteps=50  ionicProperties:batchedIntegrator=RL2  ionicProperties:batchedBackend=cuda  needs=cuda
+# Per-cell constants on the device: the Gaur gradient check on CUDA
+monodomainGaurGradientBatchedCuda              slab  monodomainGaurGradient  pass  ionicProperties:ionicModel=GaurcompactBatched  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedSubsteps=50  ionicProperties:batchedBackend=cuda  needs=cuda
+# Region map on a single-cell-type model: two myocyte regions with an override,
+# scalar and batched; a region of a cell type the model lacks must stop
+monodomainStewartRegions                       slab  monodomainStewartRegions  pass
+monodomainStewartRegionsBatched                slab  monodomainStewartRegions  pass  ionicProperties:ionicModel=StewartcompactBatched  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedSubsteps=10  ionicProperties:batchedBackend=host
+monodomainStewartRegionsUnsupportedBaseline    slab  monodomainStewartRegions  fail:does~not~support  ionicProperties:ionicModel=StewartcompactBatched  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedSubsteps=10  ionicProperties:batchedBackend=host  ionicProperties:ionicHeterogeneity/regions/slow/baseline=epicardialCells
+# TWorld: the batched model advances SR calcium and calsequestrin together
+monodomainTWorld                               slab  monodomainExplicit  pass  ionicProperties:ionicModel=TWorld
+monodomainTWorldBatchedHost                    slab  monodomainExplicit  pass  ionicProperties:ionicModel=TWorldcompactBatched  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedSubsteps=50  ionicProperties:batchedBackend=host
+monodomainTWorldBatchedCuda                    slab  monodomainExplicit  pass  ionicProperties:ionicModel=TWorldcompactBatched  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedSubsteps=50  ionicProperties:batchedBackend=cuda  needs=cuda
 # A keyword starting with '_' is a case variable; it changes nothing
 monodomainCaseVariable                 slab  monodomainExplicit                     pass  myocardiumProperties:_caseVariable=1
 bidomain                               slab  bidomain                               pass
@@ -263,6 +274,10 @@ leadFieldGradientCache                 leadFieldBox  leadFieldBoxGradientCache  
 leadFieldSchemesStale                  leadFieldBox  leadFieldBoxStaleSchemes   fail:Gauss~linear~uncorrected  skip=v2312  needs=solids4foam
 leadFieldMeshRenumbered                leadFieldBox  leadFieldBoxRenumbered     fail:does~not~belong~to~the~cells  skip=v2312  needs=solids4foam
 unknownActiveTensionModel              singleCell singleCellTWorldActiveTension fail:bogusTension     activeTensionProperties:activeTensionModel=bogusTension
+# Batched ionic and active tension models in one cell; the former CUDA keyword
+# of the batched tension models is refused
+singleCellBatchedActiveTension                 singleCell  singleCellTWorldActiveTension  pass  ionicProperties:ionicModel=TWorldcompactBatched  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedSubsteps=10  ionicProperties:batchedBackend=host  activeTensionProperties:activeTensionModel=LandNiedererTWorldBatched  activeTensionProperties:batchedBackend=host
+activeTensionBatchedUseCUDA                    singleCell  singleCellTWorldActiveTension  fail:batchedUseCUDA  ionicProperties:ionicModel=TWorldcompactBatched  ionicProperties:batchedBackend=host  activeTensionProperties:activeTensionModel=LandNiedererTWorldBatched  activeTensionProperties:batchedUseCUDA=true
 # ionicModels: an ionic key beside the blocks; two
 # blocks claiming the same cells; cells in no block; an unknown cellZone; a
 # block with neither cellZone nor field; a range with min > max; no blocks;
@@ -281,6 +296,9 @@ ionicModelsVerificationModel           slab  monodomainIonicModels       fail:ve
 # The coupling passes values by cell index: the same mesh in both regions runs;
 # the solid mesh renumbered on its own must stop
 electroMechanical                      electroMechanical  electroMechanical            pass  needs=solids4foam
+# Batched ionic and active tension models, on the host and on a CUDA device
+electroMechanicalBatchedHost                   electroMechanical  electroMechanical  pass  electro/ionicProperties:ionicModel=BuenoOroviocompactBatched  electro/ionicProperties:batchedIntegrator=RL1  electro/ionicProperties:batchedSubsteps=10  electro/ionicProperties:batchedBackend=host  activeTensionProperties:activeTensionModel=NashPanfilovBatched  activeTensionProperties:batchedBackend=host  needs=solids4foam
+electroMechanicalBatchedCuda                   electroMechanical  electroMechanical  pass  electro/ionicProperties:ionicModel=BuenoOroviocompactBatched  electro/ionicProperties:batchedIntegrator=RL1  electro/ionicProperties:batchedSubsteps=10  electro/ionicProperties:batchedBackend=cuda  activeTensionProperties:activeTensionModel=NashPanfilovBatched  activeTensionProperties:batchedBackend=cuda  needs=solids4foam  needs=cuda
 electroMechanicalMeshRenumbered        electroMechanical  electroMechanicalRenumbered  fail:same~cell~order  needs=solids4foam
 # The fibre field f0 is in 0 only; the solid writes its restart fields with
 # restart yes

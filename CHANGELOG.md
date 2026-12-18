@@ -12,6 +12,13 @@ breaks existing cases with **Breaking**.
 
 ### Added
 
+- Tutorial `electrophysiologyProtocols/batchedBackends`: one slab run with the
+  scalar ionic model, the batched model on the CPU and the batched model on a
+  CUDA device, with a comparison of results and times.
+- Configuration checks for the batched models: two ionic models with
+  heterogeneity and overrides, a region map on a single-cell-type model, a
+  gradient axis on a CUDA device, `TWorld`, `RL2`, and electromechanics with
+  batched ionic and active tension models.
 - `batchedIntegrator RL2` for batched ionic models: second-order
   Rush–Larsen. A half step gives the midpoint state; the full step uses the
   rates, gate steady states and time constants evaluated there, with the
