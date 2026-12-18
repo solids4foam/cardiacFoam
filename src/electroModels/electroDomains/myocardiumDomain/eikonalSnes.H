@@ -442,7 +442,12 @@ public:
             MatFDColoringSetFunction
             (
                 fdc,
+                // PETSc 3.24 introduced MatFDColoringFn
+#if PETSC_VERSION_LT(3, 24, 0)
+                reinterpret_cast<PetscErrorCode (*)(void)>
+#else
                 reinterpret_cast<MatFDColoringFn*>
+#endif
                 (
                     +[](SNES, Vec xv, Vec fv, void* ctx) -> PetscErrorCode
                     {

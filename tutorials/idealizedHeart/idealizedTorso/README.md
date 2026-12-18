@@ -29,7 +29,7 @@ described in "Torso defibrillation" below.
 
 `leadField/regression/regressionTest.sh`, tier `full` (expected skip in
 lightweight mode; needs solids4foam and PETSc). It runs
-`./Allrun sealed parallel -endTime 0.03 -laplacian bounded` (6 subdomains,
+`./Allrun sealed parallel -endTime 0.03 -laplacian limited` (6 subdomains,
 `scotch`; about 16 min on 6 cores): by 30 ms the Purkinje network has excited
 the endocardium and the front is in the wall. It compares
 `leadField/regression/idealizedTorso.reference` (4 rows, values frozen from an
@@ -153,7 +153,7 @@ builds its own.
 | Option | `laplacian(interpolate(conductivityIntracellular),Vm)` |
 |---|---|
 | `-laplacian corrected` (default) | `Gauss linear corrected` |
-| `-laplacian bounded` | `boundedCorrectionGauss linear corrected MC 0.1` |
+| `-laplacian limited` | `limitedCorrectionGauss linear corrected MC 0.1` |
 
 `Allrun` writes the choice to `local/laplacianSchemes`. The one entry is used
 by the intracellular term of the `Vm` equation, by the source of the heart
@@ -164,14 +164,14 @@ limited one.
 
 On these tetrahedra, with fibres oblique to the faces, the explicit correction
 of `Gauss linear corrected` draws current out of resting cells just ahead of
-the front, and `Vm` there goes below rest. `boundedCorrectionGauss` keeps the
+the front, and `Vm` there goes below rest. `limitedCorrectionGauss` keeps the
 implicit two-point flux and limits only that correction, so the correction
 does not deepen a minimum of `Vm` (`src/numericsModels/README.md`). The
 explicit `phiE` term of the `Vm` equation is not limited.
 
 With `leadField` and the sealed wall on this mesh:
 
-| | `corrected` | `bounded` |
+| | `corrected` | `limited` |
 |---|---|---|
 | lowest `Vm` farther than `pvjRadius` from every junction, 25 ms | -111.3 mV | -88.9 mV |
 | cells below -85 mV farther than `pvjRadius` from every junction, 30 ms | 2161 | 16 |
@@ -255,7 +255,7 @@ cd leadField                      # or bath
 | `sealed`, `stock` | wall treatment | `sealed` |
 | `parallel` | `decomposePar`, `buildLeadFields` (`leadField`), `cardiacFoam`, `reconstructPar`, `redistributeRestartState` on the ranks of `system/decomposeParDict` (6, scotch) | serial |
 | `-endTime t` | end time (s) | 0.6 |
-| `-laplacian corrected\|bounded` | Laplacian of `Vm` in the heart (see "Laplacian of Vm") | `corrected` |
+| `-laplacian corrected\|limited` | Laplacian of `Vm` in the heart (see "Laplacian of Vm") | `corrected` |
 
 The electro dictionaries in each case's `constant/`:
 

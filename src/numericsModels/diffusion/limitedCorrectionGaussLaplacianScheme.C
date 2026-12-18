@@ -19,7 +19,7 @@ Author
     Simao Nieto de Castro, UCD.
 \*---------------------------------------------------------------------------*/
 
-#include "boundedCorrectionGaussLaplacianScheme.H"
+#include "limitedCorrectionGaussLaplacianScheme.H"
 #include "centredCPCCellToCellStencilObject.H"
 #include "fvcDiv.H"
 #include "fvcGrad.H"
@@ -30,9 +30,9 @@ Author
 template<class GType>
 const Foam::Enum
 <
-    typename Foam::fv::boundedCorrectionGaussLaplacianScheme<GType>::limiterType
+    typename Foam::fv::limitedCorrectionGaussLaplacianScheme<GType>::limiterType
 >
-Foam::fv::boundedCorrectionGaussLaplacianScheme<GType>::limiterTypeNames
+Foam::fv::limitedCorrectionGaussLaplacianScheme<GType>::limiterTypeNames
 ({
     { limiterType::MC, "MC" },
     { limiterType::vanLeer, "vanLeer" },
@@ -44,7 +44,7 @@ Foam::fv::boundedCorrectionGaussLaplacianScheme<GType>::limiterTypeNames
 // * * * * * * * * * * * * * Private Member Functions  * * * * * * * * * * * //
 
 template<class GType>
-inline Foam::scalar Foam::fv::boundedCorrectionGaussLaplacianScheme<GType>::limit
+inline Foam::scalar Foam::fv::limitedCorrectionGaussLaplacianScheme<GType>::limit
 (
     const scalar a,
     const scalar b,
@@ -88,7 +88,7 @@ namespace fv
 {
 
 template<>
-tmp<surfaceVectorField> boundedCorrectionGaussLaplacianScheme<scalar>::SfGamma
+tmp<surfaceVectorField> limitedCorrectionGaussLaplacianScheme<scalar>::SfGamma
 (
     const surfaceScalarField& gamma
 )
@@ -102,7 +102,7 @@ tmp<surfaceVectorField> boundedCorrectionGaussLaplacianScheme<scalar>::SfGamma
 
 template<class GType>
 Foam::tmp<Foam::surfaceVectorField>
-Foam::fv::boundedCorrectionGaussLaplacianScheme<GType>::SfGamma
+Foam::fv::limitedCorrectionGaussLaplacianScheme<GType>::SfGamma
 (
     const GeometricField<GType, fvsPatchField, surfaceMesh>& gamma
 )
@@ -113,7 +113,7 @@ Foam::fv::boundedCorrectionGaussLaplacianScheme<GType>::SfGamma
 
 template<class GType>
 Foam::tmp<Foam::surfaceVectorField>
-Foam::fv::boundedCorrectionGaussLaplacianScheme<GType>::correctionVector
+Foam::fv::limitedCorrectionGaussLaplacianScheme<GType>::correctionVector
 (
     const surfaceVectorField& SfG,
     const surfaceScalarField& SfGammaSn
@@ -126,7 +126,7 @@ Foam::fv::boundedCorrectionGaussLaplacianScheme<GType>::correctionVector
     (
         new surfaceVectorField
         (
-            "boundedCorrectionVector",
+            "limitedCorrectionVector",
             SfG - SfGammaSn*mesh.Sf()/mesh.magSf()
         )
     );
@@ -143,7 +143,7 @@ Foam::fv::boundedCorrectionGaussLaplacianScheme<GType>::correctionVector
 
 template<class GType>
 Foam::tmp<Foam::surfaceScalarField>
-Foam::fv::boundedCorrectionGaussLaplacianScheme<GType>::limitedCorrection
+Foam::fv::limitedCorrectionGaussLaplacianScheme<GType>::limitedCorrection
 (
     const surfaceVectorField& c,
     const volScalarField& vf
@@ -153,7 +153,7 @@ Foam::fv::boundedCorrectionGaussLaplacianScheme<GType>::limitedCorrection
 
     volVectorField g
     (
-        "boundedCorrectionGrad(" + vf.name() + ')',
+        "limitedCorrectionGrad(" + vf.name() + ')',
         fvc::grad(vf)
     );
     vectorField& gi = g.primitiveFieldRef();
@@ -219,7 +219,7 @@ Foam::fv::boundedCorrectionGaussLaplacianScheme<GType>::limitedCorrection
         (
             IOobject
             (
-                "boundedCorrection(" + vf.name() + ')',
+                "limitedCorrection(" + vf.name() + ')',
                 vf.instance(),
                 mesh,
                 IOobject::NO_READ,
@@ -294,8 +294,8 @@ Foam::fv::boundedCorrectionGaussLaplacianScheme<GType>::limitedCorrection
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
 template<class GType>
-Foam::fv::boundedCorrectionGaussLaplacianScheme<GType>::
-boundedCorrectionGaussLaplacianScheme
+Foam::fv::limitedCorrectionGaussLaplacianScheme<GType>::
+limitedCorrectionGaussLaplacianScheme
 (
     const fvMesh& mesh,
     Istream& is
@@ -331,7 +331,7 @@ boundedCorrectionGaussLaplacianScheme
 
 template<class GType>
 Foam::tmp<Foam::fvScalarMatrix>
-Foam::fv::boundedCorrectionGaussLaplacianScheme<GType>::fvmLaplacian
+Foam::fv::limitedCorrectionGaussLaplacianScheme<GType>::fvmLaplacian
 (
     const GeometricField<GType, fvsPatchField, surfaceMesh>& gamma,
     const volScalarField& vf
@@ -370,7 +370,7 @@ Foam::fv::boundedCorrectionGaussLaplacianScheme<GType>::fvmLaplacian
 
 template<class GType>
 Foam::tmp<Foam::volScalarField>
-Foam::fv::boundedCorrectionGaussLaplacianScheme<GType>::fvcLaplacian
+Foam::fv::limitedCorrectionGaussLaplacianScheme<GType>::fvcLaplacian
 (
     const GeometricField<GType, fvsPatchField, surfaceMesh>& gamma,
     const volScalarField& vf
@@ -405,12 +405,12 @@ Foam::fv::boundedCorrectionGaussLaplacianScheme<GType>::fvcLaplacian
 
 // * * * * * * * * * * * * * * * * Selection * * * * * * * * * * * * * * * * //
 
-#define makeBoundedCorrectionGaussLaplacianScheme(GType)                       \
-    typedef Foam::fv::boundedCorrectionGaussLaplacianScheme<Foam::GType>       \
-        boundedCorrectionGaussLaplacianScheme##GType;                          \
+#define makeLimitedCorrectionGaussLaplacianScheme(GType)                       \
+    typedef Foam::fv::limitedCorrectionGaussLaplacianScheme<Foam::GType>       \
+        limitedCorrectionGaussLaplacianScheme##GType;                          \
     defineNamedTemplateTypeNameAndDebug                                        \
     (                                                                          \
-        boundedCorrectionGaussLaplacianScheme##GType, 0                        \
+        limitedCorrectionGaussLaplacianScheme##GType, 0                        \
     );                                                                         \
                                                                                \
     namespace Foam                                                             \
@@ -419,14 +419,14 @@ Foam::fv::boundedCorrectionGaussLaplacianScheme<GType>::fvcLaplacian
         {                                                                      \
             laplacianScheme<scalar, GType>::addIstreamConstructorToTable       \
             <                                                                  \
-                boundedCorrectionGaussLaplacianScheme<GType>                   \
-            > addBoundedCorrectionGauss##GType##IstreamConstructorToTable_;    \
+                limitedCorrectionGaussLaplacianScheme<GType>                   \
+            > addLimitedCorrectionGauss##GType##IstreamConstructorToTable_;    \
         }                                                                      \
     }
 
-makeBoundedCorrectionGaussLaplacianScheme(scalar)
-makeBoundedCorrectionGaussLaplacianScheme(symmTensor)
-makeBoundedCorrectionGaussLaplacianScheme(tensor)
+makeLimitedCorrectionGaussLaplacianScheme(scalar)
+makeLimitedCorrectionGaussLaplacianScheme(symmTensor)
+makeLimitedCorrectionGaussLaplacianScheme(tensor)
 
 
 // ************************************************************************* //

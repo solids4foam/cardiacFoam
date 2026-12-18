@@ -31,6 +31,9 @@ breaks existing cases with **Breaking**.
 - Boundary non-orthogonal correction for prescribed (fixed-value) walls, a
   consistent corrected Gauss gradient scheme, and options of the eikonal
   cube tutorial that use them (#111).
+- Before each release, CI builds cardiacFoam and runs the tutorial
+  regressions and smoke test on OpenFOAM v2406 and v2506 too, in the
+  lightweight build mode (`preReleaseVersions` workflow, #107).
 - `redistributeRestartState` moves the ionic states of a myocardium
   `cellZone` (`cellZone` in `myocardiumProperties`), so a heart inside a torso
   can be decomposed from and reconstructed to a restart state; a state file
@@ -42,6 +45,14 @@ breaks existing cases with **Breaking**.
 
 ### Changed
 
+- `sequentialElectroMechanical` stops at start-up when the electro and solid
+  meshes have the same number of cells but not the same cell centres, e.g.
+  after `renumberMesh` on one region. Such a case ran before, with the active
+  tension in the wrong cells.
+- **Breaking:** the Laplacian scheme `boundedCorrectionGauss` is renamed
+  `limitedCorrectionGauss`, and the `idealizedTorso` option
+  `-laplacian bounded` is `-laplacian limited`, so the scheme is not taken for
+  one of OpenFOAM's `bounded` convection schemes, which limit nothing (#123).
 - **Breaking:** the electro model reads one dictionary per topic:
   `electroProperties` (root), `myocardiumProperties`, `ionicProperties`,
   `conductionSystemProperties`, `torsoProperties`, `ecgProperties` and
@@ -63,6 +74,10 @@ breaks existing cases with **Breaking**.
 
 ### Fixed
 
+- Electromechanics runs can be restarted without copying `f0` by hand:
+  `sequentialElectroMechanical` reads `f0` from `0` when it is not in the
+  start time, as solids4foam does. The solid still needs `restart yes;` from
+  the first run on (#129).
 - Bath bidomain cases with a myocardium `cellZone` no longer stop at start-up
   ("no fvMeshSubset mapping was supplied") or read `phiI` at the wrong size
   on restart when cardiacFoam is built with GCC 13, as on the OpenCFD
