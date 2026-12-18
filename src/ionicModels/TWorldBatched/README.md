@@ -50,7 +50,8 @@ model before using it for another tissue or protocol.
 
 ## Approximation in the self-derivatives
 
-The self-derivatives of `caj` and `casl` leave out the dependence of the
+In `TWorld_2025FastStates.H` (`TWorldFastStateSelfDerivatives`, `d.caj` and
+`d.casl`), the self-derivatives of `caj` and `casl` leave out the dependence of the
 sarcolemmal calcium currents (ICaL, NCX, pump, background) on the state, and
 are up to 40% (`caj`) and 4% (`casl`) from the full derivative. The update is
 consistent for any value of the self-derivative, and the result does not
