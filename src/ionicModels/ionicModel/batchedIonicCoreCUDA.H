@@ -62,6 +62,29 @@ void launchBatchedVmExtrapolantKernel
     double modelStartTime
 );
 
+// Second-order Rush-Larsen: the fast non-gate states take their rate at the
+// start state from the midpoint linearisation,
+// rate += selfDerivative*(yStart - yMidpoint).
+// states/slots: state index and support slot of the self-derivative.
+constexpr int maxBatchedFastStates = 16;
+
+struct BatchedFastStateMap
+{
+    int n;
+    int state[maxBatchedFastStates];
+    int slot[maxBatchedFastStates];
+};
+
+void launchBatchedMidpointRateCorrectionKernel
+(
+    double* d_rates,
+    const double* d_support,
+    const double* d_statesStart,
+    const double* d_statesMidpoint,
+    std::size_t nCells,
+    BatchedFastStateMap fastStates
+);
+
 #define CARDIAC_CUDA_CHECK(expr)                                               \
     do {                                                                       \
         cudaError_t _err = (expr);                                             \
@@ -92,6 +115,9 @@ public:
     double* d_Im        = nullptr;
     double* d_vmStateStart = nullptr;
     double* d_vmStateRate = nullptr;
+    // Start state of an RL2 substep; allocated on first use
+    double* d_statesStart = nullptr;
+    std::size_t statesBytes = 0;
 
     bool hostDirty   = true;
     bool deviceDirty = false;
@@ -134,6 +160,7 @@ public:
         CARDIAC_CUDA_CHECK(cudaMalloc(&d_support,   supportBytes));
         CARDIAC_CUDA_CHECK(cudaMalloc(&d_constants, constsBytes));
         CARDIAC_CUDA_CHECK(cudaMalloc(&d_Im,        imBytes));
+        statesBytes = Nbytes;
         nConstants_ = nConstants;
         nCells_ = nCells;
         allocated = true;
@@ -254,6 +281,43 @@ public:
         ));
     }
 
+    //- Keep the device states as the start state of an RL2 substep
+    void saveStartStates()
+    {
+        if (!d_statesStart)
+        {
+            CARDIAC_CUDA_CHECK(cudaMalloc(&d_statesStart, statesBytes));
+        }
+        CARDIAC_CUDA_CHECK(cudaMemcpy
+        (
+            d_statesStart, d_states, statesBytes, cudaMemcpyDeviceToDevice
+        ));
+    }
+
+    //- Return to the start state kept by saveStartStates
+    void restoreStartStates()
+    {
+        CARDIAC_CUDA_CHECK(cudaMemcpy
+        (
+            d_states, d_statesStart, statesBytes, cudaMemcpyDeviceToDevice
+        ));
+    }
+
+    //- Rates of the fast states at the start state; d_states holds the
+    //  midpoint state, d_rates and d_support its evaluation
+    void correctMidpointRates
+    (
+        const BatchedFastStateMap& fastStates,
+        const std::size_t nCells
+    )
+    {
+        if (fastStates.n == 0) return;
+        launchBatchedMidpointRateCorrectionKernel
+        (
+            d_rates, d_support, d_statesStart, d_states, nCells, fastStates
+        );
+    }
+
     void applyVmExtrapolant
     (
         const double modelTime,
@@ -359,6 +423,8 @@ public:
         safeFree(d_Im);
         safeFree(d_vmStateStart);
         safeFree(d_vmStateRate);
+        safeFree(d_statesStart);
+        statesBytes = 0;
         uploadedConstants_.clear();
         cellConstantsRevisionValid_ = false;
         nConstants_ = 0;

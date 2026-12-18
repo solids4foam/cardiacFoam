@@ -29,6 +29,8 @@ Author
 #ifndef batchedIonicModel_H
 #define batchedIonicModel_H
 
+#include <initializer_list>
+#include <utility>
 #include "rushLarsenUpdate.H"
 #include "ionicModelGPU.H"
 #include "../ionicModel/batchedIonicCore.H"
@@ -539,19 +541,76 @@ protected:
             return nSubsteps_;
         }
 
-        //- Stop when the selected batchedIntegrator has no CUDA kernel
-        void checkDeviceIntegrator() const
+        //- Second-order Rush-Larsen (RL2)
+        bool useRushLarsen2() const
         {
-            if (integratorName_ == "RL2")
-            {
-                FatalIOErrorInFunction(dict())
-                    << "batchedIntegrator RL2 of ionic model "
-                    << type() << " runs on the host path only: the CUDA "
-                    << "kernels advance the gates with first-order "
-                    << "Rush-Larsen. Select RL1, or run without a "
-                    << "CUDA device." << exit(FatalIOError);
-            }
+            return integratorName_ == "RL2";
         }
+
+#ifdef HAS_CUDA
+        //- One RL2 substep on the device, from the kernels of RL1.
+        //  On entry d_states holds the start state and d_rates, d_support
+        //  its evaluation at tSub. step(dt) advances d_states in place with
+        //  the current rates and support; evaluateMidpoint(t) evaluates
+        //  d_states at time t. fastStates: (state, support slot of its
+        //  self-derivative) of the states with the exponential update.
+        template<class EvaluateMidpoint, class Step>
+        void rushLarsen2SubstepOnDevice
+        (
+            const scalar tSub,
+            const scalar dtSubstep,
+            const scalar tStart,
+            const bool useVmExtrapolant,
+            std::initializer_list<std::pair<int, int>> fastStates,
+            EvaluateMidpoint&& evaluateMidpoint,
+            Step&& step
+        )
+        {
+            BatchedFastStateMap fast;
+            fast.n = 0;
+            for (const std::pair<int, int>& entry : fastStates)
+            {
+                if (fast.n == maxBatchedFastStates)
+                {
+                    FatalErrorInFunction
+                        << "More than " << maxBatchedFastStates
+                        << " fast states in ionic model " << type()
+                        << exit(FatalError);
+                }
+                fast.state[fast.n] = entry.first;
+                fast.slot[fast.n] = entry.second;
+                ++fast.n;
+            }
+
+            const scalar tMid = tSub + 0.5*dtSubstep;
+
+            // Half step to the midpoint
+            cuda_.saveStartStates();
+            step(0.5*dtSubstep);
+
+            // Rates, gate steady states and time constants at the midpoint
+            if (useVmExtrapolant)
+            {
+                cuda_.applyVmExtrapolant
+                (
+                    static_cast<double>(tMid),
+                    static_cast<double>(tStart),
+                    static_cast<std::size_t>(voltageStateIndex()),
+                    static_cast<std::size_t>(nCells_)
+                );
+            }
+            evaluateMidpoint(tMid);
+            cuda_.correctMidpointRates
+            (
+                fast,
+                static_cast<std::size_t>(nCells_)
+            );
+
+            // Full step from the start state
+            cuda_.restoreStartStates();
+            step(dtSubstep);
+        }
+#endif
 
         inline label nHotPathSupport() const
         {

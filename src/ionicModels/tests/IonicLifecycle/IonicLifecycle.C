@@ -120,7 +120,7 @@ int main(int argc, char** argv)
                 ? wordList({"neutral","male","female"}) : wordList({"neutral"});
             for (const word& tissue:tissues)
             for (const word& sex:sexes)
-            for (const word& method:wordList({"euler","RL1"}))
+            for (const word& method:wordList({"euler","RL1","RL2"}))
             for (bool solveVm:{false,true})
             for (label cells:{label(0),label(1),mesh.nCells()})
             {

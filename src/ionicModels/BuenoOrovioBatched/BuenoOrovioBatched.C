@@ -253,7 +253,6 @@ void Foam::BuenoOroviocompactBatched::solveODE
 #ifdef HAS_CUDA
     if (useDevice_ && !utilitiesMode())
     {
-        checkDeviceIntegrator();
         solveOnDevice(stepStartTime, deltaT, Vm, Im);
         return;
     }
@@ -398,12 +397,35 @@ void Foam::BuenoOroviocompactBatched::solveOnDevice
             }
             else
             {
-                launchBuenoRushLarsenStepKernel
-                (
-                    cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-                    static_cast<double>(dtSubstep), static_cast<int>(N),
-                    static_cast<int>(NUM_STATES), solveVm, static_cast<int>(u)
-                );
+                const auto rushLarsenStep = [&](const scalar dtStage)
+                {
+                    launchBuenoRushLarsenStepKernel
+                    (
+                        cuda_.d_states, cuda_.d_rates, cuda_.d_support,
+                        static_cast<double>(dtStage), static_cast<int>(N), static_cast<int>(NUM_STATES), solveVm, static_cast<int>(u)
+                    );
+                };
+                if (useRushLarsen2())
+                {
+                    // Half step, rates at the midpoint, full step from the start state
+                    rushLarsen2SubstepOnDevice
+                    (
+                        tSub, dtSubstep, tStart, useVmExtrapolant,
+                        {},
+                        [&](const scalar tMid)
+                        {
+                            (fixedVoltageRushLarsen ? launchBuenoFixedVoltageBatchKernel : launchBuenoBatchKernel)
+                            (
+                                tMid, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N), cuda_.d_states, cuda_.d_rates, cuda_.d_support, tFlag, solveVm, stimulusPOD_
+                            );
+                        },
+                        rushLarsenStep
+                    );
+                }
+                else
+                {
+                    rushLarsenStep(dtSubstep);
+                }
             }
         }
     }

@@ -42,7 +42,7 @@ batchedBackend      auto;         // auto (default) | host | cuda
 | Keyword | Default | Meaning |
 | --- | --- | --- |
 | `batchedBackend` | `auto` | `host`: CPU. `cuda`: device, and a fatal error without a CUDA build or a device. `auto`: device when there is one, otherwise CPU without a message |
-| `batchedIntegrator` | `euler` | `rushLarsen` integrates the gates exponentially and the other states by Euler |
+| `batchedIntegrator` | `euler` | `RL1` and `RL2` are the first- and second-order Rush–Larsen schemes; both run on the device |
 | `batchedSubsteps` | `1` | substeps of the ionic update inside one time step |
 | `batchedEulerFusion` | `false` | Bueno-Orovio: one kernel for rates and update (TNNP and TWorld always fuse) |
 | `batchedRushLarsenFusion` | `false` | TWorld: one kernel for rates and Rush-Larsen update |

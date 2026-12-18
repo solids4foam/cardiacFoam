@@ -367,7 +367,6 @@ void Foam::CourtemanchecompactBatched::solveODE
 #ifdef HAS_CUDA
     if (useDevice_ && !utilitiesMode())
     {
-        checkDeviceIntegrator();
         solveOnDevice(stepStartTime, deltaT, Vm, Im);
         return;
     }
@@ -498,15 +497,35 @@ void Foam::CourtemanchecompactBatched::solveOnDevice
         }
         else
         {
-            launchCourtemancheRushLarsenStepKernel
-            (
-                cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-                static_cast<double>(dtSubstep),
-                static_cast<int>(N),
-                static_cast<int>(NUM_STATES),
-                solveVm,
-                static_cast<int>(membrane_V)
-            );
+            const auto rushLarsenStep = [&](const scalar dtStage)
+            {
+                launchCourtemancheRushLarsenStepKernel
+                (
+                    cuda_.d_states, cuda_.d_rates, cuda_.d_support,
+                    static_cast<double>(dtStage), static_cast<int>(N), static_cast<int>(NUM_STATES), solveVm, static_cast<int>(membrane_V)
+                );
+            };
+            if (useRushLarsen2())
+            {
+                // Half step, rates at the midpoint, full step from the start state
+                rushLarsen2SubstepOnDevice
+                (
+                    tSub, dtSubstep, tStart, useVmExtrapolant,
+                    {},
+                    [&](const scalar tMid)
+                    {
+                        (fixedVoltageRushLarsen ? launchCourtemancheFixedVoltageBatchKernel : launchCourtemancheBatchKernel)
+                        (
+                            tMid, cuda_.d_constants, static_cast<int>(N), cuda_.d_states, cuda_.d_rates, cuda_.d_support, solveVm, stimulusPOD_
+                        );
+                    },
+                    rushLarsenStep
+                );
+            }
+            else
+            {
+                rushLarsenStep(dtSubstep);
+            }
         }
     }
 

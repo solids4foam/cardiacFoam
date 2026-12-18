@@ -32,6 +32,67 @@ namespace
     }
 }
 
+namespace
+{
+    __global__ void batchedMidpointRateCorrectionKernel
+    (
+        double* rates,
+        const double* support,
+        const double* statesStart,
+        const double* statesMidpoint,
+        const int nCells,
+        const BatchedFastStateMap fastStates
+    )
+    {
+        const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
+        if (cellI >= nCells) return;
+
+        for (int i = 0; i < fastStates.n; ++i)
+        {
+            const std::size_t idx =
+                static_cast<std::size_t>(fastStates.state[i])*nCells + cellI;
+            const double selfDerivative =
+                support
+                [
+                    static_cast<std::size_t>(fastStates.slot[i])*nCells + cellI
+                ];
+
+            // Without a finite self-derivative the state takes an Euler
+            // step with the midpoint rate, as on the host
+            if (::isfinite(selfDerivative))
+            {
+                rates[idx] +=
+                    selfDerivative*(statesStart[idx] - statesMidpoint[idx]);
+            }
+        }
+    }
+}
+
+void launchBatchedMidpointRateCorrectionKernel
+(
+    double* d_rates,
+    const double* d_support,
+    const double* d_statesStart,
+    const double* d_statesMidpoint,
+    const std::size_t nCells,
+    const BatchedFastStateMap fastStates
+)
+{
+    batchedMidpointRateCorrectionKernel<<<
+        (static_cast<int>(nCells) + blockSize - 1)/blockSize,
+        blockSize
+    >>>
+    (
+        d_rates,
+        d_support,
+        d_statesStart,
+        d_statesMidpoint,
+        static_cast<int>(nCells),
+        fastStates
+    );
+    CARDIAC_CUDA_CHECK(cudaGetLastError());
+}
+
 void launchBatchedVmExtrapolantKernel
 (
     double* d_states,

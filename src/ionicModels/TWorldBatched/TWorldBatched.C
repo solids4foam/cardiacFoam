@@ -385,7 +385,6 @@ void Foam::TWorldcompactBatched::solveODE
 #ifdef HAS_CUDA
     if (useDevice_ && !utilitiesMode())
     {
-        checkDeviceIntegrator();
         solveOnDevice(stepStartTime, deltaT, Vm, Im);
         return;
     }
@@ -520,7 +519,7 @@ void Foam::TWorldcompactBatched::solveOnDevice
                 true, solveVm, stimulusPOD_
             );
         }
-        else if (useRushLarsenFusion_)
+        else if (useRushLarsenFusion_ && !useRushLarsen2())
         {
             TWorldCudaPhase fused(profileCudaPhases_, "cardiac::ionic.cuda.fusedRushLarsenSubmit");
             const auto launch = fixedVoltageRushLarsen && sub > 0
@@ -550,15 +549,35 @@ void Foam::TWorldcompactBatched::solveOnDevice
             );
             rhs.stop();
             TWorldCudaPhase advance(profileCudaPhases_, "cardiac::ionic.cuda.rushLarsenStepSubmit");
-            launchTWorldRushLarsenStepKernel
-            (
-                cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-                static_cast<double>(dtSubstep),
-                static_cast<int>(N),
-                static_cast<int>(NUM_STATES),
-                solveVm,
-                static_cast<int>(v)
-            );
+            const auto rushLarsenStep = [&](const scalar dtStage)
+            {
+                launchTWorldRushLarsenStepKernel
+                (
+                    cuda_.d_states, cuda_.d_rates, cuda_.d_support,
+                    static_cast<double>(dtStage), static_cast<int>(N), static_cast<int>(NUM_STATES), solveVm, static_cast<int>(v)
+                );
+            };
+            if (useRushLarsen2())
+            {
+                // Half step, rates at the midpoint, full step from the start state
+                rushLarsen2SubstepOnDevice
+                (
+                    tSub, dtSubstep, tStart, useVmExtrapolant,
+                    {{caj, TWORLD_BATCH_SUPPORT_dfdy_caj}, {casl, TWORLD_BATCH_SUPPORT_dfdy_casl}, {casr, TWORLD_BATCH_SUPPORT_dfdy_casr}, {buffers_Csqn, TWORLD_BATCH_SUPPORT_dfdy_buffers_Csqn}, {C0, TWORLD_BATCH_SUPPORT_dfdy_C0}, {C1, TWORLD_BATCH_SUPPORT_dfdy_C1}, {C2, TWORLD_BATCH_SUPPORT_dfdy_C2}, {::O, TWORLD_BATCH_SUPPORT_dfdy_O}, {::I, TWORLD_BATCH_SUPPORT_dfdy_I}},
+                    [&](const scalar tMid)
+                    {
+                        (fixedVoltageRushLarsen ? launchTWorldFixedVoltageBatchKernel : launchTWorldBatchKernel)
+                        (
+                            tMid, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N), cuda_.d_states, cuda_.d_rates, cuda_.d_support, tFlag, solveVm, stimulusPOD_
+                        );
+                    },
+                    rushLarsenStep
+                );
+            }
+            else
+            {
+                rushLarsenStep(dtSubstep);
+            }
         }
     }
 
