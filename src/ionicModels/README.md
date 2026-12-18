@@ -38,13 +38,58 @@ Grouped by the tissue each model represents. "Biophysical" models describe the i
 | `Stewart` | human | biophysical | Stewart et al. (2009), Philosophical Transactions of the Royal Society A, [doi:10.1098/rsta.2008.0283](https://doi.org/10.1098/rsta.2008.0283) |
 | `Trovato` | human | biophysical, automaticity | Trovato et al. (2020), Journal of Molecular and Cellular Cardiology, [doi:10.1016/j.yjmcc.2020.04.001](https://doi.org/10.1016/j.yjmcc.2020.04.001) |
 
-### Batched versions
+### Batched and CUDA implementations
 
-Every model also comes as a GPU-ready batched version: `AlievPanfilovcompactBatched`, `BuenoOroviocompactBatched`, `CourtemanchecompactBatched`, `FabbricompactBatched`, `GaurcompactBatched`, `GrandicompactBatched`, `PerisYaguecompactBatched`, `StewartcompactBatched`, `TNNPcompactBatched`, `TWorldcompactBatched`, `ToRORd_dynClcompactBatched` and `TrovatocompactBatched`. Batched models run on the CPU; building with `CARDIAC_ENABLE_CUDA` set adds a CUDA path.
+Each of the 12 physiological models has a batched implementation in addition
+to its scalar implementation. Select the registered `<Model>compactBatched`
+runtime name, for example `TWorldcompactBatched`. The `<Model>Batched` classes
+provide internal implementation support and are not registered runtime choices.
+
+The batched implementation stores cell variables in Structure-of-Arrays (SoA)
+layout. Each model's `.Batch.H` contains the host/device equation evaluator,
+shared by the batched CPU loop and CUDA kernels. The model's `.cu` file defines
+CUDA launches and device updates. Shared allocation, integration dispatch,
+transfers, and current coupling live in `ionicModel/` and the batched model
+support layer. This keeps the CPU-batched and CUDA paths on the same batched
+equations; scalar generated CellML equations remain in the scalar model folder
+as the independent reference.
+
+Build with `CARDIAC_ENABLE_CUDA=1` to include the model CUDA sources from
+`Make/files-gpu` and link them into `libionicModels`. A batched runtime model
+can then use CUDA when a device is visible, or its host implementation when no
+device is available. The case chooses the scalar or batched model through
+`ionicModel`. Set `batchedBackend auto` (default), `host`, or `cuda` in the ionic
+dictionary. `host` selects CPU execution even in a CUDA build. `cuda` requires
+a CUDA build and visible device and fails instead of falling back. The
+`using CUDA device` log is emitted when a nonempty device solve is dispatched.
+
+The batched integrator is configured separately from the scalar ODE solver.
+Rush--Larsen is applied only to states with a mapped gate form; remaining
+states use Euler. `batchedSubsteps` subdivides the ionic update interval within
+each tissue advance.
+
+GPU execution should be calibrated for the selected model, mesh and machine.
 
 ### Cell types
 
-`TNNP`, `BuenoOrovio`, `ToRORd_dynCl` and `TWorld` carry their own endocardial, mid-myocardial and epicardial constants. The other eight hold one cell type and support only `myocyte`, scalar and batched alike: heterogeneity there means regions with `baseline myocyte;` plus per-region `ionicConstantOverrides`, since without overrides every region gets identical cells. Cell types can vary across the tissue by named regions (`namedRegions`, from a scalar field) or mesh cell zones (`cellZoneRegions`), with an optional gradient on top.
+`TNNP`, `BuenoOrovio`, `ToRORd_dynCl` and `TWorld` carry endocardial,
+mid-myocardial and epicardial presets and support region-based heterogeneity
+through `namedRegions` or `cellZoneRegions`. The other eight expose `myocyte`
+and uniform constant overrides; region-based heterogeneity is outside those
+wrappers' model contract. Per-cell gradient configurations also require one
+of the four supported wrappers; unsupported configurations fail explicitly.
+An optional gradient can compose with supported heterogeneous configurations.
+All twelve wrappers share the batched base's backend selection, CUDA mirror,
+constant residency, state invalidation and IO synchronization. Model classes
+retain their equations, kernel launches and execution options. The manufactured
+batched verification wrapper uses the same lifecycle. Heterogeneity exists only
+for the four models listed above; the others keep their uniform parameter
+contract.
+
+Heterogeneity and sex are fixed during a run. CUDA flattens and uploads per-cell
+constants once, then reuses them until an explicit region or gradient
+configuration call invalidates the table. Ordinary solves do no per-cell
+constant packing or comparison.
 
 ### Starting state
 
@@ -90,3 +135,21 @@ src/ionicModels/
 - The domains that run these models: [electroModels](../electroModels/README.md).
 - Active tension: [activeTensionModels](../activeTensionModels/README.md), which reads `Vm` or `Cai` through `ElectromechanicalSignalProvider`, implemented by `ionicModel`.
 - The verifiers: [verificationModels](../verificationModels/README.md).
+
+## TWorld CUDA execution controls
+
+`TWorldcompactBatched` uses fused Euler execution. Rush–Larsen also has an
+opt-in fused path that retains the established gate exponential updates and
+Euler fallbacks. Set these entries inside the ionic-model dictionary:
+
+```foam
+batchedRushLarsenFusion true;       // Default false: validate the workload benefit.
+batchedCudaDetailedProfiling true;  // Default false: diagnostic runs only.
+```
+
+For four Godunov ionic substeps, RL fusion reduces ten launches to five.
+OpenFOAM profiling records detailed `cardiac::ionic.cuda.*` host scopes when
+the diagnostic switch is enabled. Submission time excludes asynchronous kernel
+execution; `waitAndCurrentDownload` includes waiting for GPU work. Nested
+profile sections are not additive. Keep instrumented runs separate from
+unprofiled benchmarks.

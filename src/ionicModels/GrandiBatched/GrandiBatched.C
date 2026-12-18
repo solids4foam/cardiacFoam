@@ -77,6 +77,18 @@ namespace Foam
         StimulusProtocolPOD stimulus
     );
 
+    void launchGrandiFixedVoltageBatchKernel
+    (
+        double t,
+        const double* d_CONSTANTS,
+        int N,
+        const double* d_STATES,
+        double* d_RATES,
+        double* d_SUPPORT,
+        bool solveVm,
+        StimulusProtocolPOD stimulus
+    );
+
     void launchGrandiEulerStepKernel
     (
         double* d_STATES,
@@ -142,29 +154,9 @@ Foam::GrandiBatched::GrandiBatched
         NUM_ALGEBRAIC,
         GrandiFamilyInfo()
     ),
-#ifdef HAS_CUDA
-    useDevice_(false),
-#endif
     stimulusPOD_()
 {
     ionicModel::setTissueFromDict();
-
-#ifdef HAS_CUDA
-    {
-        int nDevices = 0;
-        cudaError_t err = cudaGetDeviceCount(&nDevices);
-        if (err == cudaSuccess && nDevices > 0)
-        {
-            const int rank = Pstream::myProcNo();
-            const int devId = rank % nDevices;
-            CARDIAC_CUDA_CHECK(cudaSetDevice(devId));
-            useDevice_ = true;
-            Info<< "GrandiBatched: rank " << rank
-                << " using CUDA device " << devId
-                << " of " << nDevices << nl;
-        }
-    }
-#endif
 
     double initialRates[NUM_STATES] = {0.0};
     double initialStates[NUM_STATES] = {0.0};
@@ -211,17 +203,7 @@ Foam::GrandicompactBatched::GrandicompactBatched
     GrandiBatched(dict, num, initialDeltaT, solveVmWithinODESolver)
 {}
 
-Foam::GrandiBatched::~GrandiBatched()
-{
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        cuda_.free();
-    }
-#endif
-}
-
-
+Foam::GrandiBatched::~GrandiBatched() = default;
 
 
 Foam::List<Foam::word> Foam::GrandiBatched::supportedTissueTypes() const
@@ -307,55 +289,6 @@ bool Foam::GrandiBatched::rushLarsenParametersFromHotPathSupport
     );
 }
 
-void Foam::GrandiBatched::prepareIOAccess
-(
-    const wordList& requestedNames,
-    const bool needsAlgebraics
-) const
-{
-#ifdef HAS_CUDA
-    if (useDevice_ && cuda_.deviceDirty)
-    {
-        cuda_.syncStatesDeviceToHost
-        (
-            statesSoAData(),
-            static_cast<std::size_t>(NUM_STATES),
-            static_cast<std::size_t>(nCells())
-        );
-        cuda_.syncSupportDeviceToHost
-        (
-            supportSoAData(),
-            static_cast<std::size_t>(NUM_GRANDI_BATCH_SUPPORT),
-            static_cast<std::size_t>(nCells())
-        );
-    }
-#endif
-
-    configuredBatchedIonicModel::prepareIOAccess
-    (
-        requestedNames,
-        needsAlgebraics
-    );
-}
-
-
-void Foam::GrandiBatched::importFields
-(
-    const volScalarField& Vm,
-    const wordList& fieldNames,
-    const PtrList<volScalarField>& inFields
-)
-{
-    configuredBatchedIonicModel::importFields(Vm, fieldNames, inFields);
-
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        cuda_.hostDirty = true;
-    }
-#endif
-}
-
 
 void Foam::GrandiBatched::solveODE
 (
@@ -396,11 +329,38 @@ void Foam::GrandicompactBatched::solveOnDevice
 )
 {
     const label N = nCells();
+    if (N == 0)
+    {
+        clearVmRate();
+        return;
+    }
+    announceCudaExecution();
     const label nSub = nSubsteps();
     const scalar dtModel = deltaT*timeScaleFactor();
     const scalar dtSubstep = dtModel/scalar(nSub);
     const scalar tStart = stepStartTime*timeScaleFactor();
     const bool solveVm = solveVmWithinODESolver();
+    const bool useVmExtrapolant = hasVmRate() && !solveVm;
+    const bool fixedVoltageRushLarsen = canReuseVoltageGateSupport();
+    scalarField vmStateStart;
+    scalarField vmStateRate;
+
+    if (useVmExtrapolant)
+    {
+        vmStateStart.setSize(N);
+        vmStateRate.setSize(N);
+        for (label cellI = 0; cellI < N; ++cellI)
+        {
+            const scalar vmStart = vmToState(Vm[cellI]);
+            const scalar vmEnd =
+                vmToState(Vm[cellI] + VmRateSI(cellI)*deltaT);
+            vmStateStart[cellI] = vmStart;
+            vmStateRate[cellI] =
+                (mag(dtModel) > VSMALL)
+              ? (vmEnd - vmStart)/dtModel
+              : 0.0;
+        }
+    }
 
     stimulusPOD_ = stimulusIO::toPOD(stimulusProtocol());
 
@@ -415,14 +375,16 @@ void Foam::GrandicompactBatched::solveOnDevice
     markIODirty();
     setIOEvaluationModelTime(tStart);
 
-    cuda_.allocate
-    (
-        static_cast<std::size_t>(N),
-        static_cast<std::size_t>(NUM_STATES),
-        static_cast<std::size_t>(nHotPathSupport()),
-        static_cast<std::size_t>(CONSTANTS_.size())
-    );
-    cuda_.uploadConstants(CONSTANTS_.cdata(), CONSTANTS_.size());
+    prepareCudaStorage(CONSTANTS_);
+    if (useVmExtrapolant)
+    {
+        cuda_.uploadVmExtrapolant
+        (
+            vmStateStart.cdata(),
+            vmStateRate.cdata(),
+            static_cast<std::size_t>(N)
+        );
+    }
 
     if (cuda_.hostDirty)
     {
@@ -433,28 +395,78 @@ void Foam::GrandicompactBatched::solveOnDevice
             static_cast<std::size_t>(N)
         );
     }
+    else if (!solveVm)
+    {
+        const std::size_t vmStateI =
+            static_cast<std::size_t>(voltageStateIndex());
+        cuda_.syncStateSliceHostToDevice
+        (
+            statesSoAData() + vmStateI*static_cast<std::size_t>(N),
+            vmStateI,
+            static_cast<std::size_t>(N)
+        );
+    }
 
     for (label sub = 0; sub < nSub; ++sub)
     {
         const scalar tSub = tStart + scalar(sub)*dtSubstep;
-        launchGrandiBatchKernel
+        if (useVmExtrapolant)
+        {
+            cuda_.applyVmExtrapolant
+            (
+                static_cast<double>(tSub),
+                static_cast<double>(tStart),
+                static_cast<std::size_t>(voltageStateIndex()),
+                static_cast<std::size_t>(N)
+            );
+        }
+        const auto launch = fixedVoltageRushLarsen && sub > 0
+            ? launchGrandiFixedVoltageBatchKernel : launchGrandiBatchKernel;
+        launch
         (
             tSub, cuda_.d_constants, static_cast<int>(N),
             cuda_.d_states, cuda_.d_rates, cuda_.d_support,
             solveVm, stimulusPOD_
         );
-        launchGrandiRushLarsenStepKernel
-        (
-            cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-            static_cast<double>(dtSubstep),
-            static_cast<int>(N),
-            static_cast<int>(NUM_STATES),
-            solveVm,
-            static_cast<int>(membrane_V)
-        );
+        if (useEulerIntegrator())
+        {
+            launchGrandiEulerStepKernel
+            (
+                cuda_.d_states, cuda_.d_rates,
+                static_cast<double>(dtSubstep),
+                static_cast<int>(N),
+                static_cast<int>(NUM_STATES),
+                solveVm,
+                static_cast<int>(membrane_V)
+            );
+        }
+        else
+        {
+            launchGrandiRushLarsenStepKernel
+            (
+                cuda_.d_states, cuda_.d_rates, cuda_.d_support,
+                static_cast<double>(dtSubstep),
+                static_cast<int>(N),
+                static_cast<int>(NUM_STATES),
+                solveVm,
+                static_cast<int>(membrane_V)
+            );
+        }
     }
 
-    launchGrandiBatchKernel
+    if (useVmExtrapolant)
+    {
+        cuda_.applyVmExtrapolant
+        (
+            static_cast<double>(tStart + dtModel),
+            static_cast<double>(tStart),
+            static_cast<std::size_t>(voltageStateIndex()),
+            static_cast<std::size_t>(N)
+        );
+    }
+    const auto launchEndpoint = fixedVoltageRushLarsen
+        ? launchGrandiFixedVoltageBatchKernel : launchGrandiBatchKernel;
+    launchEndpoint
     (
         tStart + dtModel, cuda_.d_constants, static_cast<int>(N),
         cuda_.d_states, cuda_.d_rates, cuda_.d_support,
@@ -469,6 +481,7 @@ void Foam::GrandicompactBatched::solveOnDevice
     cuda_.downloadIm(Im.data(), static_cast<std::size_t>(N));
     cuda_.deviceDirty = true;
     setIOEvaluationModelTime(tStart + dtModel);
+    clearVmRate();
 }
 #endif // HAS_CUDA
 

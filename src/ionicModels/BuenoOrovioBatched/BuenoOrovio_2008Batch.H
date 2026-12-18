@@ -28,13 +28,10 @@ Author
 #include "StimulusProtocolPOD.H"
 #include <cmath>
 
-CARDIAC_HOST_DEVICE inline double bo_smoothHeaviside
-(
-    const double x,
-    const double width = 1.0e-4
-)
+// Match the original scalar model, including H(0) = H(-0) = 0.
+CARDIAC_HOST_DEVICE inline double bo_heaviside(const double x)
 {
-    return 0.5 * (1.0 + std::tanh(x / width));
+    return static_cast<double>(x > 0.0);
 }
 
 
@@ -57,6 +54,7 @@ enum BO_BATCH_SUPPORT_INDEX
 static_assert(NUM_BO_BATCH_SUPPORT == 7, "BuenoOrovio compact support layout drift");
 
 
+template<bool reuseVoltageGateSupport = false>
 CARDIAC_HOST_DEVICE inline void BuenoOrovioComputeVariablesBatch
 (
     const double t,
@@ -71,6 +69,8 @@ CARDIAC_HOST_DEVICE inline void BuenoOrovioComputeVariablesBatch
     const StimulusProtocolPOD& stimulus
 )
 {
+    // First-full evaluation and fixed effective voltage/constants are required.
+
     const double Istim = computeStimulusPOD(t, stimulus);
 
     const double c_uO         = CONSTANTS[uO];
@@ -117,10 +117,10 @@ CARDIAC_HOST_DEVICE inline void BuenoOrovioComputeVariablesBatch
         const double Sw = STATES_SoA[W_BASE + cellI];
         const double Ss = STATES_SoA[S_BASE + cellI];
 
-        const double hV  = bo_smoothHeaviside(Su - c_thetaV);
-        const double hW  = bo_smoothHeaviside(Su - c_thetaW);
-        const double hVm = bo_smoothHeaviside(Su - c_thetaVm);
-        const double hO  = bo_smoothHeaviside(Su - c_thetaO);
+        const double hV  = bo_heaviside(Su - c_thetaV);
+        const double hW  = bo_heaviside(Su - c_thetaW);
+        const double hVm = bo_heaviside(Su - c_thetaVm);
+        const double hO  = bo_heaviside(Su - c_thetaO);
 
         const double tauSoLocal =
             c_tauSo1 + (c_tauSo2 - c_tauSo1)
@@ -134,7 +134,9 @@ CARDIAC_HOST_DEVICE inline void BuenoOrovioComputeVariablesBatch
             c_tauW1m + (c_tauW2m - c_tauW1m)
             * (1.0 + std::tanh(c_kWm * (Su - c_uWm))) * 0.5;
 
-        const double tauSLocal = (1.0 - hW) * c_tauS1 + hW * c_tauS2;
+        const double tauSLocal = reuseVoltageGateSupport
+            ? SUPPORT_SoA[BO_BATCH_SUPPORT_tau_s*N + cellI]
+            : (1.0 - hW) * c_tauS1 + hW * c_tauS2;
 
         const double Jfi =
             -Sv * hV * (Su - c_thetaV) * (c_uU - Su) / c_tauFi;
@@ -147,7 +149,7 @@ CARDIAC_HOST_DEVICE inline void BuenoOrovioComputeVariablesBatch
 
         const double Jion = Jfi + Jso + Jsi;
 
-        const double vInftyLocal = bo_smoothHeaviside(c_thetaVm - Su);
+        const double vInftyLocal = bo_heaviside(c_thetaVm - Su);
 
         const double wInftyLocal =
             (1.0 - hO) * (1.0 - Su / c_tauWInfty)
@@ -155,23 +157,31 @@ CARDIAC_HOST_DEVICE inline void BuenoOrovioComputeVariablesBatch
 
         const double invTauV =
             (1.0 - hV)/tauVMinusLocal + hV/c_tauVPlus;
-        const double tauVEffective = 1.0/invTauV;
-        const double vSteady =
-            (1.0 - hV)*vInftyLocal/(tauVMinusLocal*invTauV);
+        const double tauVEffective = reuseVoltageGateSupport
+            ? SUPPORT_SoA[BO_BATCH_SUPPORT_tau_v*N + cellI]
+            : 1.0/invTauV;
+        const double vSteady =reuseVoltageGateSupport
+            ? SUPPORT_SoA[BO_BATCH_SUPPORT_gInf_v*N + cellI]
+            : (1.0 - hV)*vInftyLocal/(tauVMinusLocal*invTauV);
 
         const double invTauW =
             (1.0 - hW)/tauWMinusLocal + hW/c_tauWPlus;
-        const double tauWEffective = 1.0/invTauW;
-        const double wSteady =
-            (1.0 - hW)*wInftyLocal/(tauWMinusLocal*invTauW);
+        const double tauWEffective = reuseVoltageGateSupport
+            ? SUPPORT_SoA[BO_BATCH_SUPPORT_tau_w*N + cellI]
+            : 1.0/invTauW;
+        const double wSteady =reuseVoltageGateSupport
+            ? SUPPORT_SoA[BO_BATCH_SUPPORT_gInf_w*N + cellI]
+            : (1.0 - hW)*wInftyLocal/(tauWMinusLocal*invTauW);
 
-        const double sSteady =
-            (1.0 + std::tanh(c_kS * (Su - c_uS))) * 0.5;
+        const double sSteady =reuseVoltageGateSupport
+            ? SUPPORT_SoA[BO_BATCH_SUPPORT_gInf_s*N + cellI]
+            : (1.0 + std::tanh(c_kS * (Su - c_uS))) * 0.5;
 
         RATES_SoA[V_BASE + cellI] = (vSteady - Sv)/tauVEffective;
         RATES_SoA[W_BASE + cellI] = (wSteady - Sw)/tauWEffective;
         RATES_SoA[S_BASE + cellI] = (sSteady - Ss)/tauSLocal;
 
+        RATES_SoA[U_BASE + cellI] = 0.0;
         if (solveVm)
         {
             RATES_SoA[U_BASE + cellI] = -Jion - Istim;

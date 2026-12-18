@@ -5,6 +5,7 @@ License
 
 #include <cuda_runtime.h>
 #include <cstdio>
+#include <cstdlib>
 
 #include "BuenoOrovio_2008Batch.H"
 
@@ -20,7 +21,7 @@ License
                 "[cardiacFoam CUDA] kernel error at %s:%d — %s\n",            \
                 __FILE__, __LINE__, cudaGetErrorString(_err)                   \
             );                                                                 \
-            abort();                                                           \
+            std::abort();                                                      \
         }                                                                      \
     } while (0)
 // ---------------------------------------------------------------------------
@@ -31,6 +32,7 @@ namespace
 {
     constexpr int blockSize = 256;
 
+    template<bool reuseVoltageGateSupport = false>
     __global__ void buenoBatchKernel
     (
         const double t,
@@ -54,7 +56,7 @@ namespace
         const double* cellConstants =
             useCellConstants ? CELL_CONSTANTS + cellI*NUM_CONSTANTS : CONSTANTS;
 
-        BuenoOrovioComputeVariablesBatch
+        BuenoOrovioComputeVariablesBatch<reuseVoltageGateSupport>
         (
             t, cellConstants, N, cellI, cellI + 1,
             STATES, RATES, SUPPORT,
@@ -89,6 +91,56 @@ namespace
 
             const int idx = stateI*N + cellI;
             STATES[idx] += dt*RATES[idx];
+        }
+    }
+
+
+    template<bool advanceEuler>
+    __global__ void buenoFusedEulerKernel
+    (
+        const double t,
+        const double dt,
+        const double* __restrict__ CONSTANTS,
+        const double* __restrict__ CELL_CONSTANTS,
+        const bool useCellConstants,
+        const int N,
+        double* __restrict__ STATES,
+        double* __restrict__ RATES,
+        double* __restrict__ SUPPORT,
+        double* __restrict__ Im,
+        const bool solveVm,
+        const StimulusProtocolPOD stimulus
+    )
+    {
+        const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
+        if (cellI >= N)
+        {
+            return;
+        }
+
+        const double* cellConstants =
+            useCellConstants ? CELL_CONSTANTS + cellI*NUM_CONSTANTS : CONSTANTS;
+        BuenoOrovioComputeVariablesBatch
+        (
+            t, cellConstants, N, cellI, cellI + 1,
+            STATES, RATES, SUPPORT, solveVm, stimulus
+        );
+
+        if (advanceEuler)
+        {
+            for (int stateI = 0; stateI < NUM_STATES; ++stateI)
+            {
+                if (!solveVm && stateI == u)
+                {
+                    continue;
+                }
+                const int idx = stateI*N + cellI;
+                STATES[idx] += dt*RATES[idx];
+            }
+        }
+        else
+        {
+            Im[cellI] = 85.7*SUPPORT[BO_BATCH_SUPPORT_Iion*N + cellI];
         }
     }
 
@@ -135,7 +187,32 @@ void launchBuenoBatchKernel
 )
 {
     (void)tissueFlag;
-    buenoBatchKernel<<<nBlocks(N), blockSize>>>
+    buenoBatchKernel<false><<<nBlocks(N), blockSize>>>
+    (
+        t, d_CONSTANTS, d_CELL_CONSTANTS, useCellConstants, N,
+        d_STATES, d_RATES, d_SUPPORT,
+        solveVm, stimulus
+    );
+    CUDA_LAUNCH_CHECK();
+}
+
+void launchBuenoFixedVoltageBatchKernel
+(
+    double t,
+    const double* d_CONSTANTS,
+    const double* d_CELL_CONSTANTS,
+    bool useCellConstants,
+    int N,
+    const double* d_STATES,
+    double* d_RATES,
+    double* d_SUPPORT,
+    int tissueFlag,
+    bool solveVm,
+    StimulusProtocolPOD stimulus
+)
+{
+    (void)tissueFlag;
+    buenoBatchKernel<true><<<nBlocks(N), blockSize>>>
     (
         t, d_CONSTANTS, d_CELL_CONSTANTS, useCellConstants, N,
         d_STATES, d_RATES, d_SUPPORT,
@@ -161,6 +238,43 @@ void launchBuenoEulerStepKernel
         d_STATES, d_RATES, dt,
         N, nStates, solveVm, vmStateI
     );
+    CUDA_LAUNCH_CHECK();
+}
+
+
+void launchBuenoFusedEulerKernel
+(
+    double t,
+    double dt,
+    const double* d_CONSTANTS,
+    const double* d_CELL_CONSTANTS,
+    bool useCellConstants,
+    int N,
+    double* d_STATES,
+    double* d_RATES,
+    double* d_SUPPORT,
+    double* d_Im,
+    bool advanceEuler,
+    bool solveVm,
+    StimulusProtocolPOD stimulus
+)
+{
+    if (advanceEuler)
+    {
+        buenoFusedEulerKernel<true><<<nBlocks(N), blockSize>>>
+        (
+            t, dt, d_CONSTANTS, d_CELL_CONSTANTS, useCellConstants, N,
+            d_STATES, d_RATES, d_SUPPORT, d_Im, solveVm, stimulus
+        );
+    }
+    else
+    {
+        buenoFusedEulerKernel<false><<<nBlocks(N), blockSize>>>
+        (
+            t, dt, d_CONSTANTS, d_CELL_CONSTANTS, useCellConstants, N,
+            d_STATES, d_RATES, d_SUPPORT, d_Im, solveVm, stimulus
+        );
+    }
     CUDA_LAUNCH_CHECK();
 }
 
@@ -207,7 +321,15 @@ namespace
             const double _x   = STATES[(si)*N + cellI];                      \
             const double _inf = SUPPORT[(iSlot)*N + cellI];                  \
             const double _tau = SUPPORT[(tSlot)*N + cellI];                  \
-            STATES[(si)*N + cellI] = _inf + (_x - _inf)*exp(-dt/_tau);       \
+            const int _idx = (si)*N + cellI;                                      \
+            if (_tau > 1.0e-300 && ::isfinite(_tau) && ::isfinite(_inf))       \
+            {                                                                     \
+                STATES[_idx] = _inf + (_x - _inf)*::exp(-dt/_tau);                \
+            }                                                                     \
+            else                                                                  \
+            {                                                                     \
+                STATES[_idx] = _x + dt*RATES[_idx];                               \
+            }                                                                     \
         }
 
         BUENO_RL(v, BO_BATCH_SUPPORT_tau_v, BO_BATCH_SUPPORT_gInf_v)

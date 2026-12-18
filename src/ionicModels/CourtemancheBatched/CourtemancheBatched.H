@@ -59,11 +59,6 @@ protected:
 
     mutable StimulusProtocolPOD stimulusPOD_;
 
-#ifdef HAS_CUDA
-    bool useDevice_;
-    mutable batchedIonicCoreCUDA cuda_;
-#endif
-
     virtual scalar ionicCurrentFromEvaluation
     (
         const scalarUList& algebraicValues
@@ -92,6 +87,15 @@ protected:
 
     virtual void evaluateHotPathState
     (
+        const scalar modelTime,
+        const scalarUList& stateValues,
+        scalarUList& rateValues,
+        scalarUList& supportValues
+    ) const override final;
+
+    virtual void evaluateHotPathState
+    (
+        const label cellI,
         const scalar modelTime,
         const scalarUList& stateValues,
         scalarUList& rateValues,
@@ -135,19 +139,6 @@ public:
         const scalarField& Vm,
         scalarField& Im
     ) override;
-
-    virtual void prepareIOAccess
-    (
-        const wordList& requestedNames,
-        const bool needsAlgebraics
-    ) const override final;
-
-    virtual void importFields
-    (
-        const volScalarField& Vm,
-        const wordList& fieldNames,
-        const PtrList<volScalarField>& inFields
-    ) override final;
 
     virtual void derivatives
     (

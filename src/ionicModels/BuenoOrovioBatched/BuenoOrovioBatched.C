@@ -19,6 +19,7 @@ License
 
 #include "BuenoOrovioBatched.H"
 #include "BuenoOrovio_2008.H"
+#include "BuenoOrovio_2008Batch.H"
 #include "gpuMath.H"
 #include "batchedRushLarsenEntry.H"
 #include <array>
@@ -103,6 +104,27 @@ namespace Foam
         StimulusProtocolPOD stimulus
     );
 
+    void launchBuenoFixedVoltageBatchKernel
+    (
+        double t,
+        const double* d_CONSTANTS,
+        const double* d_CELL_CONSTANTS,
+        bool useCellConstants,
+        int N,
+        const double* d_STATES,
+        double* d_RATES,
+        double* d_SUPPORT,
+        int tissueFlag,
+        bool solveVm,
+        StimulusProtocolPOD stimulus
+    );
+
+    void launchBuenoFusedEulerKernel
+    (
+        double, double, const double*, const double*, bool, int,
+        double*, double*, double*, double*, bool, bool, StimulusProtocolPOD
+    );
+
     void launchBuenoEulerStepKernel
     (
         double* d_STATES,
@@ -169,30 +191,14 @@ Foam::BuenoOrovioBatched::BuenoOrovioBatched
         NUM_ALGEBRAIC,
         BuenoOrovioFamilyInfo()
     ),
-#ifdef HAS_CUDA
-    useDevice_(false),
-#endif
     stimulusPOD_()
+#ifdef HAS_CUDA
+  , useEulerFusion_(dict.lookupOrDefault<Switch>("batchedEulerFusion", false))
+#endif
 {
     ionicModel::setTissueFromDict();
 
     setHotPathSupportSize(NUM_BO_BATCH_SUPPORT);
-
-#ifdef HAS_CUDA
-    {
-        int nDevices = 0;
-        cudaError_t err = cudaGetDeviceCount(&nDevices);
-        if (err == cudaSuccess && nDevices > 0)
-        {
-            const int rank = Pstream::myProcNo();
-            const int devId = rank % nDevices;
-            CARDIAC_CUDA_CHECK(cudaSetDevice(devId));
-            useDevice_ = true;
-            Info<< "BuenoOrovioBatched: rank " << rank << " using CUDA device "
-                << devId << " of " << nDevices << nl;
-        }
-    }
-#endif
 
     double initialRates[NUM_STATES] = {0.0};
     double initialStates[NUM_STATES] = {0.0};
@@ -252,6 +258,7 @@ void Foam::BuenoOroviocompactBatched::solveODE
         return;
     }
 #endif
+    stimulusPOD_ = stimulusIO::toPOD(stimulusProtocol());
     solveODEImpl(*this, stepStartTime, deltaT, Vm, Im);
 }
 
@@ -265,11 +272,38 @@ void Foam::BuenoOroviocompactBatched::solveOnDevice
 )
 {
     const label N = nCells();
+    if (N == 0)
+    {
+        clearVmRate();
+        return;
+    }
+    announceCudaExecution();
     const label nSub = nSubsteps();
     const scalar dtModel = deltaT*timeScaleFactor();
     const scalar dtSubstep = dtModel/scalar(nSub);
     const scalar tStart = stepStartTime*timeScaleFactor();
     const bool solveVm = solveVmWithinODESolver();
+    const bool useVmExtrapolant = hasVmRate() && !solveVm;
+    const bool fixedVoltageRushLarsen = canReuseVoltageGateSupport();
+    scalarField vmStateStart;
+    scalarField vmStateRate;
+
+    if (useVmExtrapolant)
+    {
+        vmStateStart.setSize(N);
+        vmStateRate.setSize(N);
+        for (label cellI = 0; cellI < N; ++cellI)
+        {
+            const scalar vmStart = vmToState(Vm[cellI]);
+            const scalar vmEnd =
+                vmToState(Vm[cellI] + VmRateSI(cellI)*deltaT);
+            vmStateStart[cellI] = vmStart;
+            vmStateRate[cellI] =
+                (mag(dtModel) > VSMALL)
+              ? (vmEnd - vmStart)/dtModel
+              : 0.0;
+        }
+    }
     const int tFlag = static_cast<int>(tissue());
 
     stimulusPOD_ = stimulusIO::toPOD(stimulusProtocol());
@@ -285,25 +319,17 @@ void Foam::BuenoOroviocompactBatched::solveOnDevice
     markIODirty();
     setIOEvaluationModelTime(tStart);
 
-    cuda_.allocate
-    (
-        static_cast<std::size_t>(N),
-        static_cast<std::size_t>(NUM_STATES),
-        static_cast<std::size_t>(nHotPathSupport()),
-        static_cast<std::size_t>(CONSTANTS_.size())
-    );
-    cuda_.uploadConstants(CONSTANTS_.cdata(), CONSTANTS_.size());
-    scalarField flattenedCellConstants;
-    if (hasHeterogeneousConstants())
+    prepareCudaStorage(CONSTANTS_);
+    if (useVmExtrapolant)
     {
-        flattenHeterogeneousConstants(flattenedCellConstants);
-        cuda_.uploadCellConstants
+        cuda_.uploadVmExtrapolant
         (
-            flattenedCellConstants.cdata(),
-            static_cast<std::size_t>(N),
-            static_cast<std::size_t>(CONSTANTS_.size())
+            vmStateStart.cdata(),
+            vmStateRate.cdata(),
+            static_cast<std::size_t>(N)
         );
     }
+    uploadHeterogeneousConstants(cuda_);
 
     if (cuda_.hostDirty)
     {
@@ -314,13 +340,102 @@ void Foam::BuenoOroviocompactBatched::solveOnDevice
             static_cast<std::size_t>(N)
         );
     }
+    else if (!solveVm)
+    {
+        const std::size_t vmStateI =
+            static_cast<std::size_t>(voltageStateIndex());
+        cuda_.syncStateSliceHostToDevice
+        (
+            statesSoAData() + vmStateI*static_cast<std::size_t>(N),
+            vmStateI,
+            static_cast<std::size_t>(N)
+        );
+    }
 
     for (label sub = 0; sub < nSub; ++sub)
     {
         const scalar tSub = tStart + scalar(sub)*dtSubstep;
-        launchBuenoBatchKernel
+        if (useVmExtrapolant)
+        {
+            cuda_.applyVmExtrapolant
+            (
+                static_cast<double>(tSub),
+                static_cast<double>(tStart),
+                static_cast<std::size_t>(voltageStateIndex()),
+                static_cast<std::size_t>(N)
+            );
+        }
+        if (useEulerIntegrator() && useEulerFusion_)
+        {
+            launchBuenoFusedEulerKernel
+            (
+                tSub, static_cast<double>(dtSubstep),
+                cuda_.d_constants, cuda_.d_cellConstants,
+                hasHeterogeneousConstants(), static_cast<int>(N),
+                cuda_.d_states, cuda_.d_rates, cuda_.d_support, cuda_.d_Im,
+                true, solveVm, stimulusPOD_
+            );
+        }
+        else
+        {
+            const auto launch = fixedVoltageRushLarsen && sub > 0
+                ? launchBuenoFixedVoltageBatchKernel : launchBuenoBatchKernel;
+            launch
+            (
+                tSub, cuda_.d_constants, cuda_.d_cellConstants,
+                hasHeterogeneousConstants(), static_cast<int>(N),
+                cuda_.d_states, cuda_.d_rates, cuda_.d_support,
+                tFlag, solveVm, stimulusPOD_
+            );
+            if (useEulerIntegrator())
+            {
+                launchBuenoEulerStepKernel
+                (
+                    cuda_.d_states, cuda_.d_rates,
+                    static_cast<double>(dtSubstep), static_cast<int>(N),
+                    static_cast<int>(NUM_STATES), solveVm, static_cast<int>(u)
+                );
+            }
+            else
+            {
+                launchBuenoRushLarsenStepKernel
+                (
+                    cuda_.d_states, cuda_.d_rates, cuda_.d_support,
+                    static_cast<double>(dtSubstep), static_cast<int>(N),
+                    static_cast<int>(NUM_STATES), solveVm, static_cast<int>(u)
+                );
+            }
+        }
+    }
+
+    if (useVmExtrapolant)
+    {
+        cuda_.applyVmExtrapolant
         (
-            tSub,
+            static_cast<double>(tStart + dtModel),
+            static_cast<double>(tStart),
+            static_cast<std::size_t>(voltageStateIndex()),
+            static_cast<std::size_t>(N)
+        );
+    }
+    if (useEulerIntegrator() && useEulerFusion_)
+    {
+        launchBuenoFusedEulerKernel
+        (
+            tStart + dtModel, 0.0,
+            cuda_.d_constants, cuda_.d_cellConstants,
+            hasHeterogeneousConstants(), static_cast<int>(N),
+            cuda_.d_states, cuda_.d_rates, cuda_.d_support, cuda_.d_Im,
+            false, solveVm, stimulusPOD_
+        );
+    }
+    else
+    {
+        const auto launchEndpoint = fixedVoltageRushLarsen
+            ? launchBuenoFixedVoltageBatchKernel : launchBuenoBatchKernel;
+        launchEndpoint
+        (
+            tStart + dtModel,
             cuda_.d_constants,
             cuda_.d_cellConstants,
             hasHeterogeneousConstants(),
@@ -328,95 +443,21 @@ void Foam::BuenoOroviocompactBatched::solveOnDevice
             cuda_.d_states, cuda_.d_rates, cuda_.d_support,
             tFlag, solveVm, stimulusPOD_
         );
-        launchBuenoRushLarsenStepKernel
+        launchBuenoScaleIonKernel
         (
-            cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-            static_cast<double>(dtSubstep),
+            cuda_.d_support, cuda_.d_Im, 85.7,
             static_cast<int>(N),
-            static_cast<int>(NUM_STATES),
-            solveVm,
-            static_cast<int>(u)
+            static_cast<int>(BO_BATCH_SUPPORT_Iion)
         );
     }
-
-    launchBuenoBatchKernel
-    (
-        tStart + dtModel,
-        cuda_.d_constants,
-        cuda_.d_cellConstants,
-        hasHeterogeneousConstants(),
-        static_cast<int>(N),
-        cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-        tFlag, solveVm, stimulusPOD_
-    );
-    launchBuenoScaleIonKernel
-    (
-        cuda_.d_support, cuda_.d_Im, 85.7,
-        static_cast<int>(N),
-        static_cast<int>(BO_BATCH_SUPPORT_Iion)
-    );
     cuda_.downloadIm(Im.data(), static_cast<std::size_t>(N));
     cuda_.deviceDirty = true;
     setIOEvaluationModelTime(tStart + dtModel);
+    clearVmRate();
 }
 #endif // HAS_CUDA
 
-Foam::BuenoOrovioBatched::~BuenoOrovioBatched()
-{
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        cuda_.free();
-    }
-#endif
-}
-
-
-
-
-void Foam::BuenoOrovioBatched::prepareIOAccess
-(
-    const wordList& requestedNames,
-    const bool needsAlgebraics
-) const
-{
-#ifdef HAS_CUDA
-    if (useDevice_ && cuda_.deviceDirty)
-    {
-        cuda_.syncStatesDeviceToHost
-        (
-            statesSoAData(),
-            static_cast<std::size_t>(NUM_STATES),
-            static_cast<std::size_t>(nCells())
-        );
-        cuda_.syncSupportDeviceToHost
-        (
-            supportSoAData(),
-            static_cast<std::size_t>(NUM_BO_BATCH_SUPPORT),
-            static_cast<std::size_t>(nCells())
-        );
-    }
-#endif
-    configuredBatchedIonicModel::prepareIOAccess(requestedNames, needsAlgebraics);
-}
-
-
-void Foam::BuenoOrovioBatched::importFields
-(
-    const volScalarField& Vm,
-    const wordList& fieldNames,
-    const PtrList<volScalarField>& inFields
-)
-{
-    configuredBatchedIonicModel::importFields(Vm, fieldNames, inFields);
-
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        cuda_.hostDirty = true;
-    }
-#endif
-}
+Foam::BuenoOrovioBatched::~BuenoOrovioBatched() = default;
 
 
 void Foam::BuenoOrovioBatched::solveODE
@@ -427,6 +468,7 @@ void Foam::BuenoOrovioBatched::solveODE
     scalarField& Im
 )
 {
+    stimulusPOD_ = stimulusIO::toPOD(stimulusProtocol());
     solveODEImpl(*this, stepStartTime, deltaT, Vm, Im);
 }
 
@@ -540,7 +582,8 @@ Foam::scalar Foam::BuenoOrovioBatched::ionicCurrentFromHotPathSupport
     const scalarUList& supportValues
 ) const
 {
-    return supportValues[BO_BATCH_SUPPORT_Iion] * 85.7;
+    // The scalar model converts reduced Jion to tissue current as 85.7*Jion.
+    return 85.7*supportValues[BO_BATCH_SUPPORT_Iion];
 }
 
 void Foam::BuenoOrovioBatched::evaluateHotPathState
@@ -551,33 +594,19 @@ void Foam::BuenoOrovioBatched::evaluateHotPathState
     scalarUList& supportValues
 ) const
 {
-    using Foam::smoothHeaviside;
-
-    scalarField algebraics(NUM_ALGEBRAIC, 0.0);
-    evaluateState(modelTime, stateValues, rateValues, algebraics);
-
-    const scalar cellV = stateValues[u];
-
-    const scalar hV = smoothHeaviside(cellV - CONSTANTS_[thetaV]);
-    const scalar invTauV =
-        (1.0 - hV)/algebraics[tauVMinus]
-      + hV/CONSTANTS_[tauVPlus];
-    supportValues[BO_BATCH_SUPPORT_tau_v] = 1.0/invTauV;
-    supportValues[BO_BATCH_SUPPORT_gInf_v] =
-        (1.0 - hV)*algebraics[vInfty]/(algebraics[tauVMinus]*invTauV);
-
-    const scalar hW = smoothHeaviside(cellV - CONSTANTS_[thetaW]);
-    const scalar invTauW =
-        (1.0 - hW)/algebraics[tauWMinus]
-      + hW/CONSTANTS_[tauWPlus];
-    supportValues[BO_BATCH_SUPPORT_tau_w] = 1.0/invTauW;
-    supportValues[BO_BATCH_SUPPORT_gInf_w] =
-        (1.0 - hW)*algebraics[wInfty]/(algebraics[tauWMinus]*invTauW);
-
-    supportValues[BO_BATCH_SUPPORT_tau_s] = algebraics[tauS];
-    supportValues[BO_BATCH_SUPPORT_gInf_s] =
-        0.5*(1.0 + std::tanh(CONSTANTS_[kS]*(cellV - CONSTANTS_[uS])));
-    supportValues[BO_BATCH_SUPPORT_Iion] = algebraics[Jion];
+    BuenoOrovioComputeVariablesBatch
+    (
+        modelTime,
+        CONSTANTS_.data(),
+        1,
+        0,
+        1,
+        const_cast<scalarUList&>(stateValues).data(),
+        rateValues.data(),
+        supportValues.data(),
+        solveVmWithinODESolver(),
+        stimulusPOD_
+    );
 }
 
 
@@ -590,34 +619,20 @@ void Foam::BuenoOrovioBatched::evaluateHotPathState
     scalarUList& supportValues
 ) const
 {
-    using Foam::smoothHeaviside;
-
     scalarField& cellConstants = constants(cellI);
-    scalarField algebraics(NUM_ALGEBRAIC, 0.0);
-    evaluateState(cellI, modelTime, stateValues, rateValues, algebraics);
-
-    const scalar cellV = stateValues[u];
-
-    const scalar hV = smoothHeaviside(cellV - cellConstants[thetaV]);
-    const scalar invTauV =
-        (1.0 - hV)/algebraics[tauVMinus]
-      + hV/cellConstants[tauVPlus];
-    supportValues[BO_BATCH_SUPPORT_tau_v] = 1.0/invTauV;
-    supportValues[BO_BATCH_SUPPORT_gInf_v] =
-        (1.0 - hV)*algebraics[vInfty]/(algebraics[tauVMinus]*invTauV);
-
-    const scalar hW = smoothHeaviside(cellV - cellConstants[thetaW]);
-    const scalar invTauW =
-        (1.0 - hW)/algebraics[tauWMinus]
-      + hW/cellConstants[tauWPlus];
-    supportValues[BO_BATCH_SUPPORT_tau_w] = 1.0/invTauW;
-    supportValues[BO_BATCH_SUPPORT_gInf_w] =
-        (1.0 - hW)*algebraics[wInfty]/(algebraics[tauWMinus]*invTauW);
-
-    supportValues[BO_BATCH_SUPPORT_tau_s] = algebraics[tauS];
-    supportValues[BO_BATCH_SUPPORT_gInf_s] =
-        0.5*(1.0 + std::tanh(cellConstants[kS]*(cellV - cellConstants[uS])));
-    supportValues[BO_BATCH_SUPPORT_Iion] = algebraics[Jion];
+    BuenoOrovioComputeVariablesBatch
+    (
+        modelTime,
+        cellConstants.data(),
+        1,
+        0,
+        1,
+        const_cast<scalarUList&>(stateValues).data(),
+        rateValues.data(),
+        supportValues.data(),
+        solveVmWithinODESolver(),
+        stimulusPOD_
+    );
 }
 
 

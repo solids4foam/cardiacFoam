@@ -61,22 +61,42 @@ namespace Foam
         const double* d_CELL_CONSTANTS,
         bool useCellConstants,
         int N,
-        const double* d_STATES,
+        double* d_STATES,
         double* d_RATES,
         double* d_SUPPORT,
         int tissueFlag,
         bool solveVm,
         StimulusProtocolPOD stimulus
     );
-    void launchTnnpEulerStepKernel
+    void launchTnnpFixedVoltageBatchKernel
     (
-        double* d_STATES,
-        const double* d_RATES,
-        double dt,
+        double t,
+        const double* d_CONSTANTS,
+        const double* d_CELL_CONSTANTS,
+        bool useCellConstants,
         int N,
-        int nStates,
+        double* d_STATES,
+        double* d_RATES,
+        double* d_SUPPORT,
+        int tissueFlag,
         bool solveVm,
-        int vmStateI
+        StimulusProtocolPOD stimulus
+    );
+    void launchTnnpFusedEulerKernel
+    (
+        double t,
+        double dt,
+        const double* d_CONSTANTS,
+        const double* d_CELL_CONSTANTS,
+        bool useCellConstants,
+        int N,
+        double* d_STATES,
+        double* d_RATES,
+        double* d_SUPPORT,
+        double* d_Im,
+        bool advanceEuler,
+        bool solveVm,
+        StimulusProtocolPOD stimulus
     );
     void launchTnnpRushLarsenStepKernel
     (
@@ -157,34 +177,9 @@ Foam::TNNPBatched::TNNPBatched
         TNNPFamilyInfo()
     ),
     stimulusPOD_()
-#ifdef HAS_CUDA
-  , useDevice_(false)
-#endif
 {
     ionicModel::setTissueFromDict();
     setHotPathSupportSize(NUM_TNNP_BATCH_SUPPORT);
-
-#ifdef HAS_CUDA
-    {
-        int nDevices = 0;
-        cudaError_t err = cudaGetDeviceCount(&nDevices);
-        if (err == cudaSuccess && nDevices > 0)
-        {
-            const int rank = Pstream::myProcNo();
-            CARDIAC_CUDA_CHECK(cudaSetDevice(rank % nDevices));
-            useDevice_ = true;
-            Info<< "TNNPBatched: rank " << rank << " using CUDA device "
-                << (rank % nDevices) << " of " << nDevices << nl;
-        }
-        else
-        {
-            WarningInFunction
-                << "TNNPBatched: no CUDA device visible ("
-                << cudaGetErrorString(err)
-                << "); falling back to host path." << nl;
-        }
-    }
-#endif
 
     double initialRates[NUM_STATES] = {0.0};
     double initialStates[NUM_STATES] = {0.0};
@@ -218,15 +213,7 @@ Foam::TNNPBatched::TNNPBatched
     }
 }
 
-Foam::TNNPBatched::~TNNPBatched()
-{
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        cuda_.free();
-    }
-#endif
-}
+Foam::TNNPBatched::~TNNPBatched() = default;
 
 
 Foam::TNNPcompactBatched::TNNPcompactBatched
@@ -270,12 +257,40 @@ void Foam::TNNPcompactBatched::solveOnDevice
 )
 {
     const label N = nCells();
+    if (N == 0)
+    {
+        clearVmRate();
+        return;
+    }
+    announceCudaExecution();
     const label nSub = nSubsteps();
     const scalar dtModel = deltaT*timeScaleFactor();
     const scalar dtSubstep = dtModel/scalar(nSub);
     const scalar tStart = stepStartTime*timeScaleFactor();
     const bool solveVm = solveVmWithinODESolver();
     const int tFlag = static_cast<int>(tissue());
+    const bool useVmExtrapolant = hasVmRate() && !solveVm;
+    const bool fixedVoltageRushLarsen =
+        canReuseVoltageGateSupport();
+    scalarField vmStateStart;
+    scalarField vmStateRate;
+
+    if (useVmExtrapolant)
+    {
+        vmStateStart.setSize(N);
+        vmStateRate.setSize(N);
+        for (label cellI = 0; cellI < N; ++cellI)
+        {
+            const scalar vmStart = vmToState(Vm[cellI]);
+            const scalar vmEnd =
+                vmToState(Vm[cellI] + VmRateSI(cellI)*deltaT);
+            vmStateStart[cellI] = vmStart;
+            vmStateRate[cellI] =
+                (mag(dtModel) > VSMALL)
+              ? (vmEnd - vmStart)/dtModel
+              : 0.0;
+        }
+    }
 
     stimulusPOD_ = stimulusIO::toPOD(stimulusProtocol());
 
@@ -290,25 +305,17 @@ void Foam::TNNPcompactBatched::solveOnDevice
     markIODirty();
     setIOEvaluationModelTime(tStart);
 
-    cuda_.allocate
-    (
-        static_cast<std::size_t>(N),
-        static_cast<std::size_t>(NUM_STATES),
-        static_cast<std::size_t>(nHotPathSupport()),
-        static_cast<std::size_t>(CONSTANTS_.size())
-    );
-    cuda_.uploadConstants(CONSTANTS_.cdata(), CONSTANTS_.size());
-    scalarField flattenedCellConstants;
-    if (hasHeterogeneousConstants())
+    prepareCudaStorage(CONSTANTS_);
+    if (useVmExtrapolant)
     {
-        flattenHeterogeneousConstants(flattenedCellConstants);
-        cuda_.uploadCellConstants
+        cuda_.uploadVmExtrapolant
         (
-            flattenedCellConstants.cdata(),
-            static_cast<std::size_t>(N),
-            static_cast<std::size_t>(CONSTANTS_.size())
+            vmStateStart.cdata(),
+            vmStateRate.cdata(),
+            static_cast<std::size_t>(N)
         );
     }
+    uploadHeterogeneousConstants(cuda_);
 
     if (cuda_.hostDirty)
     {
@@ -319,13 +326,97 @@ void Foam::TNNPcompactBatched::solveOnDevice
             static_cast<std::size_t>(N)
         );
     }
+    else if (!solveVm)
+    {
+        const std::size_t vmStateI =
+            static_cast<std::size_t>(voltageStateIndex());
+        cuda_.syncStateSliceHostToDevice
+        (
+            statesSoAData() + vmStateI*static_cast<std::size_t>(N),
+            vmStateI,
+            static_cast<std::size_t>(N)
+        );
+    }
 
     for (label sub = 0; sub < nSub; ++sub)
     {
         const scalar tSub = tStart + scalar(sub)*dtSubstep;
-        launchTnnpBatchKernel
+        if (useVmExtrapolant)
+        {
+            cuda_.applyVmExtrapolant
+            (
+                static_cast<double>(tSub),
+                static_cast<double>(tStart),
+                static_cast<std::size_t>(voltageStateIndex()),
+                static_cast<std::size_t>(N)
+            );
+        }
+        if (useEulerIntegrator())
+        {
+            launchTnnpFusedEulerKernel
+            (
+                tSub,
+                static_cast<double>(dtSubstep),
+                cuda_.d_constants, cuda_.d_cellConstants,
+                hasHeterogeneousConstants(),
+                static_cast<int>(N),
+                cuda_.d_states, cuda_.d_rates, cuda_.d_support, cuda_.d_Im,
+                true, solveVm, stimulusPOD_
+            );
+        }
+        else
+        {
+            const auto launch = fixedVoltageRushLarsen && sub > 0
+                ? launchTnnpFixedVoltageBatchKernel
+                : launchTnnpBatchKernel;
+            launch
+            (
+                tSub, cuda_.d_constants, cuda_.d_cellConstants,
+                hasHeterogeneousConstants(), static_cast<int>(N),
+                cuda_.d_states, cuda_.d_rates, cuda_.d_support,
+                tFlag, solveVm, stimulusPOD_
+            );
+            launchTnnpRushLarsenStepKernel
+            (
+                cuda_.d_states, cuda_.d_rates, cuda_.d_support,
+                static_cast<double>(dtSubstep),
+                static_cast<int>(N),
+                static_cast<int>(NUM_STATES),
+                solveVm,
+                static_cast<int>(V)
+            );
+        }
+    }
+
+    if (useVmExtrapolant)
+    {
+        cuda_.applyVmExtrapolant
         (
-            tSub,
+            static_cast<double>(tStart + dtModel),
+            static_cast<double>(tStart),
+            static_cast<std::size_t>(voltageStateIndex()),
+            static_cast<std::size_t>(N)
+        );
+    }
+    if (useEulerIntegrator())
+    {
+        launchTnnpFusedEulerKernel
+        (
+            tStart + dtModel, 0.0,
+            cuda_.d_constants, cuda_.d_cellConstants,
+            hasHeterogeneousConstants(), static_cast<int>(N),
+            cuda_.d_states, cuda_.d_rates, cuda_.d_support, cuda_.d_Im,
+            false, solveVm, stimulusPOD_
+        );
+    }
+    else
+    {
+        const auto launchEndpoint = fixedVoltageRushLarsen
+            ? launchTnnpFixedVoltageBatchKernel
+            : launchTnnpBatchKernel;
+        launchEndpoint
+        (
+            tStart + dtModel,
             cuda_.d_constants,
             cuda_.d_cellConstants,
             hasHeterogeneousConstants(),
@@ -333,82 +424,19 @@ void Foam::TNNPcompactBatched::solveOnDevice
             cuda_.d_states, cuda_.d_rates, cuda_.d_support,
             tFlag, solveVm, stimulusPOD_
         );
-        launchTnnpRushLarsenStepKernel
+        launchTnnpScaleIonKernel
         (
-            cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-            static_cast<double>(dtSubstep),
+            cuda_.d_support, cuda_.d_Im, 1.0,
             static_cast<int>(N),
-            static_cast<int>(NUM_STATES),
-            solveVm,
-            static_cast<int>(V)
+            static_cast<int>(TNNP_BATCH_SUPPORT_Iion_cm)
         );
     }
-
-    launchTnnpBatchKernel
-    (
-        tStart + dtModel,
-        cuda_.d_constants,
-        cuda_.d_cellConstants,
-        hasHeterogeneousConstants(),
-        static_cast<int>(N),
-        cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-        tFlag, solveVm, stimulusPOD_
-    );
-    launchTnnpScaleIonKernel
-    (
-        cuda_.d_support, cuda_.d_Im, 1.0,
-        static_cast<int>(N),
-        static_cast<int>(TNNP_BATCH_SUPPORT_Iion_cm)
-    );
     cuda_.downloadIm(Im.data(), static_cast<std::size_t>(N));
     cuda_.deviceDirty = true;
     setIOEvaluationModelTime(tStart + dtModel);
+    clearVmRate();
 }
 #endif // HAS_CUDA
-
-
-void Foam::TNNPBatched::prepareIOAccess
-(
-    const wordList& requestedNames,
-    const bool needsAlgebraics
-) const
-{
-#ifdef HAS_CUDA
-    if (useDevice_ && cuda_.deviceDirty)
-    {
-        cuda_.syncStatesDeviceToHost
-        (
-            statesSoAData(),
-            static_cast<std::size_t>(NUM_STATES),
-            static_cast<std::size_t>(nCells())
-        );
-        cuda_.syncSupportDeviceToHost
-        (
-            supportSoAData(),
-            static_cast<std::size_t>(nHotPathSupport()),
-            static_cast<std::size_t>(nCells())
-        );
-    }
-#endif
-    configuredBatchedIonicModel::prepareIOAccess(requestedNames, needsAlgebraics);
-}
-
-
-void Foam::TNNPBatched::importFields
-(
-    const volScalarField& Vm,
-    const wordList& fieldNames,
-    const PtrList<volScalarField>& inFields
-)
-{
-    configuredBatchedIonicModel::importFields(Vm, fieldNames, inFields);
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        cuda_.hostDirty = true;
-    }
-#endif
-}
 
 
 Foam::List<Foam::word> Foam::TNNPBatched::supportedTissueTypes() const
@@ -479,7 +507,6 @@ void Foam::TNNPBatched::solveODE
 {
     solveODEImpl(*this, stepStartTime, deltaT, Vm, Im);
 }
-
 
 
 Foam::scalar Foam::TNNPBatched::ionicCurrentFromHotPathSupport
@@ -647,7 +674,6 @@ void Foam::TNNPBatched::derivatives
 
     evaluateState(t, y, dydt, algebraics);
 }
-
 
 
 // ************************************************************************* //

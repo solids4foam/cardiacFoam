@@ -61,8 +61,9 @@ protected:
     mutable StimulusProtocolPOD stimulusPOD_;
 
 #ifdef HAS_CUDA
-    bool useDevice_;
-    mutable batchedIonicCoreCUDA cuda_;
+    // Keep the separate path as the default until workload-specific validation.
+    bool useRushLarsenFusion_;
+    bool profileCudaPhases_;
 #endif
 
     virtual scalar ionicCurrentFromEvaluation
@@ -178,13 +179,6 @@ public:
         const wordList& requestedNames,
         const bool needsAlgebraics
     ) const override final;
-
-    virtual void importFields
-    (
-        const volScalarField& Vm,
-        const wordList& fieldNames,
-        const PtrList<volScalarField>& inFields
-    ) override final;
 
     virtual void derivatives
     (

@@ -5,6 +5,7 @@ License
 
 #include <cuda_runtime.h>
 #include <cstdio>
+#include <cstdlib>
 
 #include "Grandi_2011Batch.H"
 
@@ -20,7 +21,7 @@ License
                 "[cardiacFoam CUDA] kernel error at %s:%d — %s\n",            \
                 __FILE__, __LINE__, cudaGetErrorString(_err)                   \
             );                                                                 \
-            abort();                                                           \
+            std::abort();                                                      \
         }                                                                      \
     } while (0)
 // ---------------------------------------------------------------------------
@@ -31,6 +32,7 @@ namespace
 {
     constexpr int blockSize = 256;
 
+    template<bool reuseVoltageGateSupport = false>
     __global__ void grandiBatchKernel
     (
         const double t,
@@ -49,7 +51,7 @@ namespace
             return;
         }
 
-        GrandiComputeVariablesBatch
+        GrandiComputeVariablesBatch<reuseVoltageGateSupport>
         (
             t, CONSTANTS, N, cellI, cellI + 1,
             STATES, RATES, SUPPORT,
@@ -126,7 +128,28 @@ void launchGrandiBatchKernel
     StimulusProtocolPOD stimulus
 )
 {
-    grandiBatchKernel<<<nBlocks(N), blockSize>>>
+    grandiBatchKernel<false><<<nBlocks(N), blockSize>>>
+    (
+        t, d_CONSTANTS, N,
+        d_STATES, d_RATES, d_SUPPORT,
+        solveVm, stimulus
+    );
+    CUDA_LAUNCH_CHECK();
+}
+
+void launchGrandiFixedVoltageBatchKernel
+(
+    double t,
+    const double* d_CONSTANTS,
+    int N,
+    const double* d_STATES,
+    double* d_RATES,
+    double* d_SUPPORT,
+    bool solveVm,
+    StimulusProtocolPOD stimulus
+)
+{
+    grandiBatchKernel<true><<<nBlocks(N), blockSize>>>
     (
         t, d_CONSTANTS, N,
         d_STATES, d_RATES, d_SUPPORT,
@@ -195,7 +218,15 @@ namespace
             const double _x   = STATES[(si)*N + cellI];                      \
             const double _inf = SUPPORT[(iSlot)*N + cellI];                  \
             const double _tau = SUPPORT[(tSlot)*N + cellI];                  \
-            STATES[(si)*N + cellI] = _inf + (_x - _inf)*exp(-dt/_tau);       \
+            const int _idx = (si)*N + cellI;                                      \
+            if (_tau > 1.0e-300 && ::isfinite(_tau) && ::isfinite(_inf))       \
+            {                                                                     \
+                STATES[_idx] = _inf + (_x - _inf)*::exp(-dt/_tau);                \
+            }                                                                     \
+            else                                                                  \
+            {                                                                     \
+                STATES[_idx] = _x + dt*RATES[_idx];                               \
+            }                                                                     \
         }
 
         GRANDI_RL(Ikr_xr,        GRANDI_BATCH_SUPPORT_tau_Ikr_xr,        GRANDI_BATCH_SUPPORT_gInf_Ikr_xr)

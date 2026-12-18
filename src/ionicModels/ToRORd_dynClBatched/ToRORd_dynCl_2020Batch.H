@@ -26,6 +26,7 @@ Author
 #include "ToRORd_dynCl_2020.H"
 #include "ToRORd_dynCl_2020Names.H"
 #include "StimulusProtocolPOD.H"
+#include "ionicNumerics.H"
 #include "safeSigmoid.H"
 #include <cmath>
 
@@ -93,6 +94,7 @@ enum TORORD_DYNCL_BATCH_SUPPORT_INDEX
 
 static_assert(NUM_TORORD_DYNCL_BATCH_SUPPORT == 53, "ToRORd_dynCl compact support layout drift");
 
+template<bool reuseVoltageGateSupport = false>
 CARDIAC_HOST_DEVICE inline void ToRORd_dynClComputeVariablesBatch
 (
     const double t,
@@ -107,6 +109,9 @@ CARDIAC_HOST_DEVICE inline void ToRORd_dynClComputeVariablesBatch
     const StimulusProtocolPOD& stimulus
 )
 {
+    // Reuse requires support from a full evaluation at unchanged prescribed
+    // voltage and cell constants. The CUDA caller refreshes it every outer step.
+    // Concentrations, CaMK, release, Markov rates and current always remain fresh.
     const double Istim = computeStimulusPOD(t, stimulus);
 
     const double c_CaMKo = CONSTANTS[AC_CaMKo];
@@ -388,9 +393,15 @@ CARDIAC_HOST_DEVICE inline void ToRORd_dynClComputeVariablesBatch
 
         /* IKs */
         const double a_KsCa = 1.0 + 0.6 / (1.0 + std::pow(3.8e-05 / s_Cai, 1.4));
-        const double a_txs1 = 817.3 + 1.0 / (0.0002326 * std::exp((s_V + 48.28) / 17.8) + 0.001292 * std::exp(-(s_V + 210.0) / 230.0));
-        const double a_txs2 = 1.0 / (0.01 * std::exp((s_V - 50.0) / 20.0) + 0.0193 * std::exp(-(s_V + 66.54) / 31.0));
-        const double a_xs1ss = divOnePlusExp(1.0, -(s_V + 11.6) / 8.932);
+        const double a_txs1 = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_tau_IKs_xs1 * N + cellI]
+            : (817.3 + 1.0 / (0.0002326 * std::exp((s_V + 48.28) / 17.8) + 0.001292 * std::exp(-(s_V + 210.0) / 230.0)));
+        const double a_txs2 = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_tau_IKs_xs2 * N + cellI]
+            : (1.0 / (0.01 * std::exp((s_V - 50.0) / 20.0) + 0.0193 * std::exp(-(s_V + 66.54) / 31.0)));
+        const double a_xs1ss = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_gInf_IKs_xs1 * N + cellI]
+            : (divOnePlusExp(1.0, -(s_V + 11.6) / 8.932));
         const double a_xs2ss = a_xs1ss;
         const double r_IKs_xs1 = (a_xs1ss - s_IKs_xs1) / a_txs1;
         const double a_IKs_IKs = c_GKs * a_KsCa * s_IKs_xs1 * s_IKs_xs2 * (s_V - a_EKs);
@@ -402,14 +413,26 @@ CARDIAC_HOST_DEVICE inline void ToRORd_dynClComputeVariablesBatch
         const double a_bh = ((s_V >= -40.0) ? 0.77 / (0.13 * (1.0 + std::exp(-(s_V + 10.66) / 11.1))) : 2.7 * std::exp(0.079 * s_V) + 310000.0 * std::exp(0.3485 * s_V));
         const double a_bj = ((s_V >= -40.0) ? 0.6 * std::exp(0.057 * s_V) / (1.0 + std::exp(-0.1 * (s_V + 32.0))) : divOnePlusExp(0.02424 * std::exp(-0.01052 * s_V), -0.1378 * (s_V + 40.14)));
         const double a_fINap = 1.0 / (1.0 + c_KmCaMK / a_CaMKa);
-        const double a_hss = invSqOnePlusExp((s_V + 71.55) / 7.43);
-        const double a_hssp = invSqOnePlusExp((s_V + 77.55) / 7.43);
-        const double a_mss = invSqOnePlusExp(-(s_V + 56.86) / 9.03);
-        const double a_tm = 0.1292 * std::exp(-std::pow((s_V + 45.79) / 15.54, 2.0)) + 0.06487 * std::exp(-std::pow((s_V - 4.823) / 51.12, 2.0));
+        const double a_hss = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_gInf_INa_h * N + cellI]
+            : (invSqOnePlusExp((s_V + 71.55) / 7.43));
+        const double a_hssp = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_gInf_INa_hp * N + cellI]
+            : (invSqOnePlusExp((s_V + 77.55) / 7.43));
+        const double a_mss = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_gInf_INa_m * N + cellI]
+            : (invSqOnePlusExp(-(s_V + 56.86) / 9.03));
+        const double a_tm = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_tau_INa_m * N + cellI]
+            : (0.1292 * std::exp(-std::pow((s_V + 45.79) / 15.54, 2.0)) + 0.06487 * std::exp(-std::pow((s_V - 4.823) / 51.12, 2.0)));
         const double a_INa_INa = c_GNa * (s_V - a_ENa) * std::pow(s_INa_m, 3.0) * ((1.0 - a_fINap) * s_INa_h * s_INa_j + a_fINap * s_INa_hp * s_INa_jp);
         const double a_jss = a_hss;
-        const double a_th = 1.0 / (a_ah + a_bh);
-        const double a_tj = 1.0 / (a_aj + a_bj);
+        const double a_th = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_tau_INa_h * N + cellI]
+            : (1.0 / (a_ah + a_bh));
+        const double a_tj = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_tau_INa_j * N + cellI]
+            : (1.0 / (a_aj + a_bj));
         const double r_INa_m = (a_mss - s_INa_m) / a_tm;
         const double a_tjp = 1.46 * a_tj;
         const double r_INa_h = (a_hss - s_INa_h) / a_th;
@@ -419,10 +442,18 @@ CARDIAC_HOST_DEVICE inline void ToRORd_dynClComputeVariablesBatch
 
         /* INaL */
         const double a_fINaLp = 1.0 / (1.0 + c_KmCaMK / a_CaMKa);
-        const double a_hLss = divOnePlusExp(1.0, (s_V + 87.61) / 7.488);
-        const double a_hLssp = divOnePlusExp(1.0, (s_V + 93.81) / 7.488);
-        const double a_mLss = divOnePlusExp(1.0, -(s_V + 42.85) / 5.264);
-        const double a_tmL = 0.1292 * std::exp(-std::pow((s_V + 45.79) / 15.54, 2.0)) + 0.06487 * std::exp(-std::pow((s_V - 4.823) / 51.12, 2.0));
+        const double a_hLss = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_gInf_INaL_hL * N + cellI]
+            : (divOnePlusExp(1.0, (s_V + 87.61) / 7.488));
+        const double a_hLssp = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_gInf_INaL_hLp * N + cellI]
+            : (divOnePlusExp(1.0, (s_V + 93.81) / 7.488));
+        const double a_mLss = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_gInf_INaL_mL * N + cellI]
+            : (divOnePlusExp(1.0, -(s_V + 42.85) / 5.264));
+        const double a_tmL = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_tau_INaL_mL * N + cellI]
+            : (0.1292 * std::exp(-std::pow((s_V + 45.79) / 15.54, 2.0)) + 0.06487 * std::exp(-std::pow((s_V - 4.823) / 51.12, 2.0)));
         const double r_INaL_hL = (a_hLss - s_INaL_hL) / c_thL;
         const double r_INaL_mL = (a_mLss - s_INaL_mL) / a_tmL;
         const double a_INaL_INaL = c_GNaL * (s_V - a_ENa) * s_INaL_mL * ((1.0 - a_fINaLp) * s_INaL_hL + a_fINaLp * s_INaL_hLp);
@@ -434,24 +465,40 @@ CARDIAC_HOST_DEVICE inline void ToRORd_dynClComputeVariablesBatch
         /* Ito */
         const double a_fItop = 1.0 / (1.0 + c_KmCaMK / a_CaMKa);
         const double a_AiF = 1.0 / (1.0 + std::exp((s_V + c_EKshift - 213.6) / 151.2));
-        const double a_ass = 1.0 / (1.0 + std::exp(-(s_V + c_EKshift - 14.34) / 14.82));
-        const double a_assp = 1.0 / (1.0 + std::exp(-(s_V + c_EKshift - 24.34) / 14.82));
+        const double a_ass = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_gInf_Ito_a * N + cellI]
+            : (1.0 / (1.0 + std::exp(-(s_V + c_EKshift - 14.34) / 14.82)));
+        const double a_assp = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_gInf_Ito_ap * N + cellI]
+            : (1.0 / (1.0 + std::exp(-(s_V + c_EKshift - 24.34) / 14.82)));
         const double a_delta_epi = 1.0 - divOnePlusExp(c_deltaEpiAmp, (s_V + c_EKshift + c_deltaEpiShift) / c_deltaEpiScale);
         const double a_dti_develop = 1.354 + divExpSum(0.0001, 1.0, (s_V + c_EKshift - 167.4) / 15.89, 1.0, -(s_V + c_EKshift - 12.23) / 0.2154);
         const double a_dti_recover = 1.0 - 0.5 / (1.0 + std::exp((s_V + c_EKshift + 70.0) / 20.0));
-        const double a_iss = divOnePlusExp(1.0, (s_V + c_EKshift + 43.94) / 5.711);
-        const double a_ta = 1.0515 / (1.0 / (1.2089 * (1.0 + std::exp(-(s_V + c_EKshift - 18.4099) / 29.3814))) + 3.5 / (1.0 + std::exp((s_V + c_EKshift + 100.0) / 29.3814)));
+        const double a_iss = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_gInf_Ito_iF * N + cellI]
+            : (divOnePlusExp(1.0, (s_V + c_EKshift + 43.94) / 5.711));
+        const double a_ta = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_tau_Ito_a * N + cellI]
+            : (1.0515 / (1.0 / (1.2089 * (1.0 + std::exp(-(s_V + c_EKshift - 18.4099) / 29.3814))) + 3.5 / (1.0 + std::exp((s_V + c_EKshift + 100.0) / 29.3814))));
         const double a_tiF_b = 4.562 + 1.0 / (0.3933 * std::exp(-(s_V + c_EKshift + 100.0) / 100.0) + 0.08004 * std::exp((s_V + c_EKshift + 50.0) / 16.59));
         const double a_tiS_b = 23.62 + divExpSum(1.0, 0.001416, -(s_V + c_EKshift + 96.52) / 59.05, 1.78e-08, (s_V + c_EKshift + 114.1) / 8.079);
         const double a_AiS = 1.0 - a_AiF;
-        const double a_tiF = a_tiF_b * a_delta_epi;
-        const double a_tiS = a_tiS_b * a_delta_epi;
+        const double a_tiF = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_tau_Ito_iF * N + cellI]
+            : (a_tiF_b * a_delta_epi);
+        const double a_tiS = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_tau_Ito_iS * N + cellI]
+            : (a_tiS_b * a_delta_epi);
         const double r_Ito_a = (a_ass - s_Ito_a) / a_ta;
         const double r_Ito_ap = (a_assp - s_Ito_ap) / a_ta;
         const double a_i = a_AiF * s_Ito_iF + a_AiS * s_Ito_iS;
         const double a_ip = a_AiF * s_Ito_iFp + a_AiS * s_Ito_iSp;
-        const double a_tiFp = a_dti_develop * a_dti_recover * a_tiF;
-        const double a_tiSp = a_dti_develop * a_dti_recover * a_tiS;
+        const double a_tiFp = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_tau_Ito_iFp * N + cellI]
+            : (a_dti_develop * a_dti_recover * a_tiF);
+        const double a_tiSp = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_tau_Ito_iSp * N + cellI]
+            : (a_dti_develop * a_dti_recover * a_tiS);
         const double r_Ito_iF = (a_iss - s_Ito_iF) / a_tiF;
         const double r_Ito_iS = (a_iss - s_Ito_iS) / a_tiS;
         const double a_Ito_Ito = c_Gto * (s_V - a_EK) * ((1.0 - a_fItop) * s_Ito_a * a_i + a_fItop * s_Ito_ap * a_ip);
@@ -462,20 +509,36 @@ CARDIAC_HOST_DEVICE inline void ToRORd_dynClComputeVariablesBatch
         const double a_Afcaf = 0.3 + divOnePlusExp(0.6, (s_V - 10.0) / 10.0);
         const double a_Ii = 0.5 * (s_Nai + s_Ki + s_Cli + 4.0 * s_Cai) / 1000.0;
         const double a_Iss = 0.5 * (s_Nass + s_Kss + s_Clss + 4.0 * s_Cass) / 1000.0;
-        const double a_dss = ((s_V >= 31.4978) ? 1.0 : 1.0763 * std::exp(-1.007 * std::exp(-0.0829 * s_V)));
+        const double a_dss = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_gInf_ICaL_d * N + cellI]
+            : (((s_V >= 31.4978) ? 1.0 : 1.0763 * std::exp(-1.007 * std::exp(-0.0829 * s_V))));
         const double a_fICaLp = 1.0 / (1.0 + c_KmCaMK / a_CaMKa);
-        const double a_fss = divOnePlusExp(1.0, (s_V + 19.58) / 3.696);
-        const double a_jcass = divOnePlusExp(1.0, (s_V + 18.08) / 2.7916);
+        const double a_fss = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_gInf_ICaL_ff * N + cellI]
+            : (divOnePlusExp(1.0, (s_V + 19.58) / 3.696));
+        const double a_jcass = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_gInf_ICaL_jca * N + cellI]
+            : (divOnePlusExp(1.0, (s_V + 18.08) / 2.7916));
         const double a_km2n = s_ICaL_jca * 1.0;
-        const double a_tfcaf = 7.0 + divExpSum(1.0, 0.04, -(s_V - 4.0) / 7.0, 0.04, (s_V - 4.0) / 7.0);
-        const double a_tfcas = 100.0 + divExpSum(1.0, 0.00012, -s_V / 3.0, 0.00012, s_V / 7.0);
-        const double a_tff = 7.0 + divExpSum(1.0, 0.0045, -(s_V + 20.0) / 10.0, 0.0045, (s_V + 20.0) / 10.0);
-        const double a_tfs = 1000.0 + divExpSum(1.0, 3.5e-05, -(s_V + 5.0) / 4.0, 3.5e-05, (s_V + 5.0) / 6.0);
+        const double a_tfcaf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_tau_ICaL_fcaf * N + cellI]
+            : (7.0 + divExpSum(1.0, 0.04, -(s_V - 4.0) / 7.0, 0.04, (s_V - 4.0) / 7.0));
+        const double a_tfcas = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_tau_ICaL_fcas * N + cellI]
+            : (100.0 + divExpSum(1.0, 0.00012, -s_V / 3.0, 0.00012, s_V / 7.0));
+        const double a_tff = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_tau_ICaL_ff * N + cellI]
+            : (7.0 + divExpSum(1.0, 0.0045, -(s_V + 20.0) / 10.0, 0.0045, (s_V + 20.0) / 10.0));
+        const double a_tfs = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_tau_ICaL_fs * N + cellI]
+            : (1000.0 + divExpSum(1.0, 3.5e-05, -(s_V + 5.0) / 4.0, 3.5e-05, (s_V + 5.0) / 6.0));
         const double a_Afcas = 1.0 - a_Afcaf;
         const double a_anca_i = 1.0 / (c_k2n / a_km2n + std::pow(1.0 + c_Kmn / s_Cai, 4.0));
         const double a_anca_ss = 1.0 / (c_k2n / a_km2n + std::pow(1.0 + c_Kmn / s_Cass, 4.0));
         const double a_fcass = a_fss;
-        const double a_td = c_offset + 0.6 + divExpSum(1.0, 1.0, -0.05 * (s_V + c_vShift + 6.0), 1.0, 0.09 * (s_V + c_vShift + 14.0));
+        const double a_td = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TORORD_DYNCL_BATCH_SUPPORT_tau_ICaL_d * N + cellI]
+            : (c_offset + 0.6 + divExpSum(1.0, 1.0, -0.05 * (s_V + c_vShift + 6.0), 1.0, 0.09 * (s_V + c_vShift + 14.0)));
         const double a_tfcafp = 2.5 * a_tfcaf;
         const double a_tffp = 2.5 * a_tff;
         const double r_ICaL_ff = (a_fss - s_ICaL_ff) / a_tff;
@@ -539,13 +602,13 @@ CARDIAC_HOST_DEVICE inline void ToRORd_dynClComputeVariablesBatch
         const double a_tau_relp = ((a_tau_relp_b < 0.001) ? 0.001 : a_tau_relp_b);
 
         /* *remaining* */
-        const double a_PhiCaK_i = 1.0 * a_vffrt * (a_gamma_ki * s_Ki * std::exp(1.0 * a_vfrt) - c_gamma_ko * c_ko) / (std::exp(1.0 * a_vfrt) - 1.0);
-        const double a_PhiCaK_ss = 1.0 * a_vffrt * (a_gamma_kss * s_Kss * std::exp(1.0 * a_vfrt) - c_gamma_ko * c_ko) / (std::exp(1.0 * a_vfrt) - 1.0);
-        const double a_PhiCaL_i = 4.0 * a_vffrt * (a_gamma_cai * s_Cai * std::exp(2.0 * a_vfrt) - c_gamma_cao * c_cao) / (std::exp(2.0 * a_vfrt) - 1.0);
-        const double a_PhiCaL_ss = 4.0 * a_vffrt * (a_gamma_cass * s_Cass * std::exp(2.0 * a_vfrt) - c_gamma_cao * c_cao) / (std::exp(2.0 * a_vfrt) - 1.0);
-        const double a_PhiCaNa_i = 1.0 * a_vffrt * (a_gamma_nai * s_Nai * std::exp(1.0 * a_vfrt) - c_gamma_nao * c_nao) / (std::exp(1.0 * a_vfrt) - 1.0);
-        const double a_PhiCaNa_ss = 1.0 * a_vffrt * (a_gamma_nass * s_Nass * std::exp(1.0 * a_vfrt) - c_gamma_nao * c_nao) / (std::exp(1.0 * a_vfrt) - 1.0);
-        const double a_ICab_ICab = c_PCab * 4.0 * a_vffrt * (a_gamma_cai * s_Cai * std::exp(2.0 * a_vfrt) - c_gamma_cao * c_cao) / (std::exp(2.0 * a_vfrt) - 1.0);
+        const double a_PhiCaK_i = Foam::ghkDrivingForce(a_vfrt, a_vffrt, 1.0, c_F, a_gamma_ki * s_Ki, c_gamma_ko * c_ko);
+        const double a_PhiCaK_ss = Foam::ghkDrivingForce(a_vfrt, a_vffrt, 1.0, c_F, a_gamma_kss * s_Kss, c_gamma_ko * c_ko);
+        const double a_PhiCaL_i = Foam::ghkDrivingForce(a_vfrt, a_vffrt, 2.0, c_F, a_gamma_cai * s_Cai, c_gamma_cao * c_cao);
+        const double a_PhiCaL_ss = Foam::ghkDrivingForce(a_vfrt, a_vffrt, 2.0, c_F, a_gamma_cass * s_Cass, c_gamma_cao * c_cao);
+        const double a_PhiCaNa_i = Foam::ghkDrivingForce(a_vfrt, a_vffrt, 1.0, c_F, a_gamma_nai * s_Nai, c_gamma_nao * c_nao);
+        const double a_PhiCaNa_ss = Foam::ghkDrivingForce(a_vfrt, a_vffrt, 1.0, c_F, a_gamma_nass * s_Nass, c_gamma_nao * c_nao);
+        const double a_ICab_ICab = c_PCab * Foam::ghkDrivingForce(a_vfrt, a_vffrt, 2.0, c_F, a_gamma_cai * s_Cai, c_gamma_cao * c_cao);
         const double a_alpha = 0.1161 * std::exp(0.299 * a_vfrt);
         const double a_alpha_2 = 0.0578 * std::exp(0.971 * a_vfrt);
         const double a_alpha_C2ToI = 5.2e-05 * std::exp(1.525 * a_vfrt);
@@ -557,7 +620,7 @@ CARDIAC_HOST_DEVICE inline void ToRORd_dynClComputeVariablesBatch
         const double a_hna = std::exp(c_qna * a_vfrt);
         const double a_Knai = c_Knai0 * std::exp(c_delta * a_vfrt / 3.0);
         const double a_Knao = c_Knao0 * std::exp((1.0 - c_delta) * a_vfrt / 3.0);
-        const double a_INab_INab = c_PNab * a_vffrt * (s_Nai * std::exp(a_vfrt) - c_nao) / (std::exp(a_vfrt) - 1.0);
+        const double a_INab_INab = c_PNab * Foam::ghkDrivingForce(a_vfrt, a_vffrt, 1.0, c_F, s_Nai, c_nao);
         const double r_Cajsr = a_Bcajsr * (a_Jtr - a_Jrel);
         const double a_ICaK_i = (1.0 - c_ICaL_fractionSS) * ((1.0 - a_fICaLp) * c_PCaK * a_PhiCaK_i * s_ICaL_d * (a_f * (1.0 - s_ICaL_nca_i) + s_ICaL_jca * a_fca * s_ICaL_nca_i) + a_fICaLp * c_PCaKp * a_PhiCaK_i * s_ICaL_d * (a_fp * (1.0 - s_ICaL_nca_i) + s_ICaL_jca * a_fcap * s_ICaL_nca_i));
         const double a_ICaK_ss = c_ICaL_fractionSS * ((1.0 - a_fICaLp) * c_PCaK * a_PhiCaK_ss * s_ICaL_d * (a_f * (1.0 - s_ICaL_nca_ss) + s_ICaL_jca * a_fca * s_ICaL_nca_ss) + a_fICaLp * c_PCaKp * a_PhiCaK_ss * s_ICaL_d * (a_fp * (1.0 - s_ICaL_nca_ss) + s_ICaL_jca * a_fcap * s_ICaL_nca_ss));
@@ -574,7 +637,7 @@ CARDIAC_HOST_DEVICE inline void ToRORd_dynClComputeVariablesBatch
         const double a_h7_i = 1.0 + c_nao / c_kna3 * (1.0 + 1.0 / a_hna);
         const double a_h7_ss = 1.0 + c_nao / c_kna3 * (1.0 + 1.0 / a_hna);
         const double a_a1 = c_k1p * std::pow(s_Nai / a_Knai, 3.0) / (std::pow(1.0 + s_Nai / a_Knai, 3.0) + std::pow(1.0 + s_Ki / c_Kki, 2.0) - 1.0);
-        const double a_a3 = c_k3p * std::pow(c_nao / a_Knao, 2.0) / (std::pow(1.0 + c_nao / a_Knao, 3.0) + std::pow(1.0 + c_ko / c_Kko, 2.0) - 1.0);
+        const double a_a3 = c_k3p * std::pow(c_ko / c_Kko, 2.0) / (std::pow(1.0 + c_nao / a_Knao, 3.0) + std::pow(1.0 + c_ko / c_Kko, 2.0) - 1.0);
         const double a_b2 = c_k2m * std::pow(c_nao / a_Knao, 3.0) / (std::pow(1.0 + c_nao / a_Knao, 3.0) + std::pow(1.0 + c_ko / c_Kko, 2.0) - 1.0);
         const double a_b4 = c_k4m * std::pow(s_Ki / c_Kki, 2.0) / (std::pow(1.0 + s_Nai / a_Knai, 3.0) + std::pow(1.0 + s_Ki / c_Kki, 2.0) - 1.0);
         const double a_ICaK = a_ICaK_ss + a_ICaK_i;

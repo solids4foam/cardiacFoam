@@ -75,6 +75,18 @@ namespace Foam
         StimulusProtocolPOD stimulus
     );
 
+    void launchPerisYagueFixedVoltageBatchKernel
+    (
+        double t,
+        const double* d_CONSTANTS,
+        int N,
+        const double* d_STATES,
+        double* d_RATES,
+        double* d_SUPPORT,
+        bool solveVm,
+        StimulusProtocolPOD stimulus
+    );
+
     void launchPerisYagueEulerStepKernel
     (
         double* d_STATES,
@@ -140,31 +152,11 @@ Foam::PerisYagueBatched::PerisYagueBatched
         NUM_ALGEBRAIC,
         PerisYagueFamilyInfo()
     ),
-#ifdef HAS_CUDA
-    useDevice_(false),
-#endif
     stimulusPOD_()
 {
     ionicModel::setTissueFromDict();
 
     setHotPathSupportSize(NUM_PERISYAGUE_BATCH_SUPPORT);
-
-#ifdef HAS_CUDA
-    {
-        int nDevices = 0;
-        cudaError_t err = cudaGetDeviceCount(&nDevices);
-        if (err == cudaSuccess && nDevices > 0)
-        {
-            const int rank = Pstream::myProcNo();
-            const int devId = rank % nDevices;
-            CARDIAC_CUDA_CHECK(cudaSetDevice(devId));
-            useDevice_ = true;
-            Info<< "PerisYagueBatched: rank " << rank
-                << " using CUDA device " << devId
-                << " of " << nDevices << nl;
-        }
-    }
-#endif
 
     double initialRates[NUM_STATES] = {0.0};
     double initialStates[NUM_STATES] = {0.0};
@@ -209,17 +201,7 @@ Foam::PerisYaguecompactBatched::PerisYaguecompactBatched
     PerisYagueBatched(dict, num, initialDeltaT, solveVmWithinODESolver)
 {}
 
-Foam::PerisYagueBatched::~PerisYagueBatched()
-{
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        cuda_.free();
-    }
-#endif
-}
-
-
+Foam::PerisYagueBatched::~PerisYagueBatched() = default;
 
 
 Foam::List<Foam::word> Foam::PerisYagueBatched::supportedTissueTypes() const
@@ -291,13 +273,13 @@ void Foam::PerisYagueBatched::evaluateHotPathState
        *(0.5*algebraics[AV_ICaL] - 0.2*algebraics[AV_INaCa])
        *CONSTANTS_[AC_Cm];
 
+    // Same expressions as PerisYague_2022Batch.H (v_inf_ryr, v_tau_ryr)
     supportValues[PERISYAGUE_BATCH_SUPPORT_gInf_ryr_v] =
-        1.0 - 1.0
-       /(1.0 + std::exp(-(Fn - 0.2*CONSTANTS_[AC_c1])/CONSTANTS_[AC_c2]));
+        1.0 - divOnePlusExp(1.0, -(Fn - 6.835e-14)/CONSTANTS_[AC_c2]);
 
     supportValues[PERISYAGUE_BATCH_SUPPORT_tau_ryr_v] =
-        1.91 + 2.09
-       /(1.0 + std::exp(-(Fn - CONSTANTS_[AC_c1])/CONSTANTS_[AC_c2]));
+        1.91
+      + divOnePlusExp(2.09, -(Fn - CONSTANTS_[AC_c1])/CONSTANTS_[AC_c2]);
 
     supportValues[PERISYAGUE_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
 }
@@ -333,55 +315,6 @@ bool Foam::PerisYagueBatched::rushLarsenParametersFromHotPathSupport
         steadyState,
         tau
     );
-}
-
-void Foam::PerisYagueBatched::prepareIOAccess
-(
-    const wordList& requestedNames,
-    const bool needsAlgebraics
-) const
-{
-#ifdef HAS_CUDA
-    if (useDevice_ && cuda_.deviceDirty)
-    {
-        cuda_.syncStatesDeviceToHost
-        (
-            statesSoAData(),
-            static_cast<std::size_t>(NUM_STATES),
-            static_cast<std::size_t>(nCells())
-        );
-        cuda_.syncSupportDeviceToHost
-        (
-            supportSoAData(),
-            static_cast<std::size_t>(NUM_PERISYAGUE_BATCH_SUPPORT),
-            static_cast<std::size_t>(nCells())
-        );
-    }
-#endif
-
-    configuredBatchedIonicModel::prepareIOAccess
-    (
-        requestedNames,
-        needsAlgebraics
-    );
-}
-
-
-void Foam::PerisYagueBatched::importFields
-(
-    const volScalarField& Vm,
-    const wordList& fieldNames,
-    const PtrList<volScalarField>& inFields
-)
-{
-    configuredBatchedIonicModel::importFields(Vm, fieldNames, inFields);
-
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        cuda_.hostDirty = true;
-    }
-#endif
 }
 
 
@@ -424,11 +357,38 @@ void Foam::PerisYaguecompactBatched::solveOnDevice
 )
 {
     const label N = nCells();
+    if (N == 0)
+    {
+        clearVmRate();
+        return;
+    }
+    announceCudaExecution();
     const label nSub = nSubsteps();
     const scalar dtModel = deltaT*timeScaleFactor();
     const scalar dtSubstep = dtModel/scalar(nSub);
     const scalar tStart = stepStartTime*timeScaleFactor();
     const bool solveVm = solveVmWithinODESolver();
+    const bool useVmExtrapolant = hasVmRate() && !solveVm;
+    const bool fixedVoltageRushLarsen = canReuseVoltageGateSupport();
+    scalarField vmStateStart;
+    scalarField vmStateRate;
+
+    if (useVmExtrapolant)
+    {
+        vmStateStart.setSize(N);
+        vmStateRate.setSize(N);
+        for (label cellI = 0; cellI < N; ++cellI)
+        {
+            const scalar vmStart = vmToState(Vm[cellI]);
+            const scalar vmEnd =
+                vmToState(Vm[cellI] + VmRateSI(cellI)*deltaT);
+            vmStateStart[cellI] = vmStart;
+            vmStateRate[cellI] =
+                (mag(dtModel) > VSMALL)
+              ? (vmEnd - vmStart)/dtModel
+              : 0.0;
+        }
+    }
 
     stimulusPOD_ = stimulusIO::toPOD(stimulusProtocol());
 
@@ -443,14 +403,16 @@ void Foam::PerisYaguecompactBatched::solveOnDevice
     markIODirty();
     setIOEvaluationModelTime(tStart);
 
-    cuda_.allocate
-    (
-        static_cast<std::size_t>(N),
-        static_cast<std::size_t>(NUM_STATES),
-        static_cast<std::size_t>(nHotPathSupport()),
-        static_cast<std::size_t>(CONSTANTS_.size())
-    );
-    cuda_.uploadConstants(CONSTANTS_.cdata(), CONSTANTS_.size());
+    prepareCudaStorage(CONSTANTS_);
+    if (useVmExtrapolant)
+    {
+        cuda_.uploadVmExtrapolant
+        (
+            vmStateStart.cdata(),
+            vmStateRate.cdata(),
+            static_cast<std::size_t>(N)
+        );
+    }
 
     if (cuda_.hostDirty)
     {
@@ -461,28 +423,78 @@ void Foam::PerisYaguecompactBatched::solveOnDevice
             static_cast<std::size_t>(N)
         );
     }
+    else if (!solveVm)
+    {
+        const std::size_t vmStateI =
+            static_cast<std::size_t>(voltageStateIndex());
+        cuda_.syncStateSliceHostToDevice
+        (
+            statesSoAData() + vmStateI*static_cast<std::size_t>(N),
+            vmStateI,
+            static_cast<std::size_t>(N)
+        );
+    }
 
     for (label sub = 0; sub < nSub; ++sub)
     {
         const scalar tSub = tStart + scalar(sub)*dtSubstep;
-        launchPerisYagueBatchKernel
+        if (useVmExtrapolant)
+        {
+            cuda_.applyVmExtrapolant
+            (
+                static_cast<double>(tSub),
+                static_cast<double>(tStart),
+                static_cast<std::size_t>(voltageStateIndex()),
+                static_cast<std::size_t>(N)
+            );
+        }
+        const auto launch = fixedVoltageRushLarsen && sub > 0
+            ? launchPerisYagueFixedVoltageBatchKernel : launchPerisYagueBatchKernel;
+        launch
         (
             tSub, cuda_.d_constants, static_cast<int>(N),
             cuda_.d_states, cuda_.d_rates, cuda_.d_support,
             solveVm, stimulusPOD_
         );
-        launchPerisYagueRushLarsenStepKernel
-        (
-            cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-            static_cast<double>(dtSubstep),
-            static_cast<int>(N),
-            static_cast<int>(NUM_STATES),
-            solveVm,
-            static_cast<int>(membrane_V)
-        );
+        if (useEulerIntegrator())
+        {
+            launchPerisYagueEulerStepKernel
+            (
+                cuda_.d_states, cuda_.d_rates,
+                static_cast<double>(dtSubstep),
+                static_cast<int>(N),
+                static_cast<int>(NUM_STATES),
+                solveVm,
+                static_cast<int>(membrane_V)
+            );
+        }
+        else
+        {
+            launchPerisYagueRushLarsenStepKernel
+            (
+                cuda_.d_states, cuda_.d_rates, cuda_.d_support,
+                static_cast<double>(dtSubstep),
+                static_cast<int>(N),
+                static_cast<int>(NUM_STATES),
+                solveVm,
+                static_cast<int>(membrane_V)
+            );
+        }
     }
 
-    launchPerisYagueBatchKernel
+    if (useVmExtrapolant)
+    {
+        cuda_.applyVmExtrapolant
+        (
+            static_cast<double>(tStart + dtModel),
+            static_cast<double>(tStart),
+            static_cast<std::size_t>(voltageStateIndex()),
+            static_cast<std::size_t>(N)
+        );
+    }
+    const auto launchEndpoint = fixedVoltageRushLarsen
+        ? launchPerisYagueFixedVoltageBatchKernel : launchPerisYagueBatchKernel;
+    launchEndpoint
     (
         tStart + dtModel, cuda_.d_constants, static_cast<int>(N),
         cuda_.d_states, cuda_.d_rates, cuda_.d_support,
@@ -497,6 +509,7 @@ void Foam::PerisYaguecompactBatched::solveOnDevice
     cuda_.downloadIm(Im.data(), static_cast<std::size_t>(N));
     cuda_.deviceDirty = true;
     setIOEvaluationModelTime(tStart + dtModel);
+    clearVmRate();
 }
 #endif // HAS_CUDA
 

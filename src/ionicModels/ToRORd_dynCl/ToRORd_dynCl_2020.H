@@ -28,6 +28,7 @@ Author
 #include "ToRORd_dynCl_2020Names.H"
 #include <cmath>
 #include "stimulusIO.H"
+#include "ionicNumerics.H"
 #include "safeSigmoid.H"
 
 static const char* ToRORd_dynClSTATES_NAMES[NUM_STATES] = {
@@ -872,6 +873,9 @@ ToRORd_dynClinitConsts(double* CONSTANTS, double* RATES, double* STATES, int tis
 inline void
 ToRORd_dynClcomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STATES, double* ALGEBRAIC, bool solveVmWithinODESolver, const Foam::StimulusProtocol& stimulus)
 {
+    // Populate stimulus before concentration rates consume it.
+    ALGEBRAIC[Istim] = computeIstim(VOI, stimulus);
+
 /* CaMK */
     ALGEBRAIC[AV_CaMKb] = CONSTANTS[AC_CaMKo] * (1.0 - STATES[CaMKt]) / (1.0 + CONSTANTS[AC_KmCaM] / STATES[Cass]);
     ALGEBRAIC[AV_CaMKa] = ALGEBRAIC[AV_CaMKb] + STATES[CaMKt];
@@ -1074,13 +1078,13 @@ ToRORd_dynClcomputeVariables(double VOI, double* CONSTANTS, double* RATES, doubl
     ALGEBRAIC[AV_tau_relp] = ((ALGEBRAIC[AV_tau_relp_b] < 0.001) ? 0.001 : ALGEBRAIC[AV_tau_relp_b]);
 
     /* *remaining* */
-    ALGEBRAIC[AV_PhiCaK_i] = 1.0 * ALGEBRAIC[AV_vffrt] * (ALGEBRAIC[AV_gamma_ki] * STATES[Ki] * exp(1.0 * ALGEBRAIC[AV_vfrt]) - CONSTANTS[AC_gamma_ko] * CONSTANTS[AC_ko]) / (exp(1.0 * ALGEBRAIC[AV_vfrt]) - 1.0);
-    ALGEBRAIC[AV_PhiCaK_ss] = 1.0 * ALGEBRAIC[AV_vffrt] * (ALGEBRAIC[AV_gamma_kss] * STATES[Kss] * exp(1.0 * ALGEBRAIC[AV_vfrt]) - CONSTANTS[AC_gamma_ko] * CONSTANTS[AC_ko]) / (exp(1.0 * ALGEBRAIC[AV_vfrt]) - 1.0);
-    ALGEBRAIC[AV_PhiCaL_i] = 4.0 * ALGEBRAIC[AV_vffrt] * (ALGEBRAIC[AV_gamma_cai] * STATES[Cai] * exp(2.0 * ALGEBRAIC[AV_vfrt]) - CONSTANTS[AC_gamma_cao] * CONSTANTS[AC_cao]) / (exp(2.0 * ALGEBRAIC[AV_vfrt]) - 1.0);
-    ALGEBRAIC[AV_PhiCaL_ss] = 4.0 * ALGEBRAIC[AV_vffrt] * (ALGEBRAIC[AV_gamma_cass] * STATES[Cass] * exp(2.0 * ALGEBRAIC[AV_vfrt]) - CONSTANTS[AC_gamma_cao] * CONSTANTS[AC_cao]) / (exp(2.0 * ALGEBRAIC[AV_vfrt]) - 1.0);
-    ALGEBRAIC[AV_PhiCaNa_i] = 1.0 * ALGEBRAIC[AV_vffrt] * (ALGEBRAIC[AV_gamma_nai] * STATES[Nai] * exp(1.0 * ALGEBRAIC[AV_vfrt]) - CONSTANTS[AC_gamma_nao] * CONSTANTS[AC_nao]) / (exp(1.0 * ALGEBRAIC[AV_vfrt]) - 1.0);
-    ALGEBRAIC[AV_PhiCaNa_ss] = 1.0 * ALGEBRAIC[AV_vffrt] * (ALGEBRAIC[AV_gamma_nass] * STATES[Nass] * exp(1.0 * ALGEBRAIC[AV_vfrt]) - CONSTANTS[AC_gamma_nao] * CONSTANTS[AC_nao]) / (exp(1.0 * ALGEBRAIC[AV_vfrt]) - 1.0);
-    ALGEBRAIC[AV_ICab_ICab] = CONSTANTS[AC_PCab] * 4.0 * ALGEBRAIC[AV_vffrt] * (ALGEBRAIC[AV_gamma_cai] * STATES[Cai] * exp(2.0 * ALGEBRAIC[AV_vfrt]) - CONSTANTS[AC_gamma_cao] * CONSTANTS[AC_cao]) / (exp(2.0 * ALGEBRAIC[AV_vfrt]) - 1.0);
+    ALGEBRAIC[AV_PhiCaK_i] = Foam::ghkDrivingForce(ALGEBRAIC[AV_vfrt], ALGEBRAIC[AV_vffrt], 1.0, CONSTANTS[AC_F], ALGEBRAIC[AV_gamma_ki] * STATES[Ki], CONSTANTS[AC_gamma_ko] * CONSTANTS[AC_ko]);
+    ALGEBRAIC[AV_PhiCaK_ss] = Foam::ghkDrivingForce(ALGEBRAIC[AV_vfrt], ALGEBRAIC[AV_vffrt], 1.0, CONSTANTS[AC_F], ALGEBRAIC[AV_gamma_kss] * STATES[Kss], CONSTANTS[AC_gamma_ko] * CONSTANTS[AC_ko]);
+    ALGEBRAIC[AV_PhiCaL_i] = Foam::ghkDrivingForce(ALGEBRAIC[AV_vfrt], ALGEBRAIC[AV_vffrt], 2.0, CONSTANTS[AC_F], ALGEBRAIC[AV_gamma_cai] * STATES[Cai], CONSTANTS[AC_gamma_cao] * CONSTANTS[AC_cao]);
+    ALGEBRAIC[AV_PhiCaL_ss] = Foam::ghkDrivingForce(ALGEBRAIC[AV_vfrt], ALGEBRAIC[AV_vffrt], 2.0, CONSTANTS[AC_F], ALGEBRAIC[AV_gamma_cass] * STATES[Cass], CONSTANTS[AC_gamma_cao] * CONSTANTS[AC_cao]);
+    ALGEBRAIC[AV_PhiCaNa_i] = Foam::ghkDrivingForce(ALGEBRAIC[AV_vfrt], ALGEBRAIC[AV_vffrt], 1.0, CONSTANTS[AC_F], ALGEBRAIC[AV_gamma_nai] * STATES[Nai], CONSTANTS[AC_gamma_nao] * CONSTANTS[AC_nao]);
+    ALGEBRAIC[AV_PhiCaNa_ss] = Foam::ghkDrivingForce(ALGEBRAIC[AV_vfrt], ALGEBRAIC[AV_vffrt], 1.0, CONSTANTS[AC_F], ALGEBRAIC[AV_gamma_nass] * STATES[Nass], CONSTANTS[AC_gamma_nao] * CONSTANTS[AC_nao]);
+    ALGEBRAIC[AV_ICab_ICab] = CONSTANTS[AC_PCab] * Foam::ghkDrivingForce(ALGEBRAIC[AV_vfrt], ALGEBRAIC[AV_vffrt], 2.0, CONSTANTS[AC_F], ALGEBRAIC[AV_gamma_cai] * STATES[Cai], CONSTANTS[AC_gamma_cao] * CONSTANTS[AC_cao]);
     ALGEBRAIC[AV_alpha] = 0.1161 * exp(0.299 * ALGEBRAIC[AV_vfrt]);
     ALGEBRAIC[AV_alpha_2] = 0.0578 * exp(0.971 * ALGEBRAIC[AV_vfrt]);
     ALGEBRAIC[AV_alpha_C2ToI] = 5.2e-05 * exp(1.525 * ALGEBRAIC[AV_vfrt]);
@@ -1092,7 +1096,7 @@ ToRORd_dynClcomputeVariables(double VOI, double* CONSTANTS, double* RATES, doubl
     ALGEBRAIC[AV_hna] = exp(CONSTANTS[AC_qna] * ALGEBRAIC[AV_vfrt]);
     ALGEBRAIC[AV_Knai] = CONSTANTS[AC_Knai0] * exp(CONSTANTS[AC_delta] * ALGEBRAIC[AV_vfrt] / 3.0);
     ALGEBRAIC[AV_Knao] = CONSTANTS[AC_Knao0] * exp((1.0 - CONSTANTS[AC_delta]) * ALGEBRAIC[AV_vfrt] / 3.0);
-    ALGEBRAIC[AV_INab_INab] = CONSTANTS[AC_PNab] * ALGEBRAIC[AV_vffrt] * (STATES[Nai] * exp(ALGEBRAIC[AV_vfrt]) - CONSTANTS[AC_nao]) / (exp(ALGEBRAIC[AV_vfrt]) - 1.0);
+    ALGEBRAIC[AV_INab_INab] = CONSTANTS[AC_PNab] * Foam::ghkDrivingForce(ALGEBRAIC[AV_vfrt], ALGEBRAIC[AV_vffrt], 1.0, CONSTANTS[AC_F], STATES[Nai], CONSTANTS[AC_nao]);
     RATES[Cajsr] = ALGEBRAIC[AV_Bcajsr] * (ALGEBRAIC[AV_Jtr] - ALGEBRAIC[AV_Jrel]);
     ALGEBRAIC[AV_ICaK_i] = (1.0 - CONSTANTS[AC_ICaL_fractionSS]) * ((1.0 - ALGEBRAIC[AV_fICaLp]) * CONSTANTS[AC_PCaK] * ALGEBRAIC[AV_PhiCaK_i] * STATES[ICaL_d] * (ALGEBRAIC[AV_f] * (1.0 - STATES[ICaL_nca_i]) + STATES[ICaL_jca] * ALGEBRAIC[AV_fca] * STATES[ICaL_nca_i]) + ALGEBRAIC[AV_fICaLp] * CONSTANTS[AC_PCaKp] * ALGEBRAIC[AV_PhiCaK_i] * STATES[ICaL_d] * (ALGEBRAIC[AV_fp] * (1.0 - STATES[ICaL_nca_i]) + STATES[ICaL_jca] * ALGEBRAIC[AV_fcap] * STATES[ICaL_nca_i]));
     ALGEBRAIC[AV_ICaK_ss] = CONSTANTS[AC_ICaL_fractionSS] * ((1.0 - ALGEBRAIC[AV_fICaLp]) * CONSTANTS[AC_PCaK] * ALGEBRAIC[AV_PhiCaK_ss] * STATES[ICaL_d] * (ALGEBRAIC[AV_f] * (1.0 - STATES[ICaL_nca_ss]) + STATES[ICaL_jca] * ALGEBRAIC[AV_fca] * STATES[ICaL_nca_ss]) + ALGEBRAIC[AV_fICaLp] * CONSTANTS[AC_PCaKp] * ALGEBRAIC[AV_PhiCaK_ss] * STATES[ICaL_d] * (ALGEBRAIC[AV_fp] * (1.0 - STATES[ICaL_nca_ss]) + STATES[ICaL_jca] * ALGEBRAIC[AV_fcap] * STATES[ICaL_nca_ss]));
@@ -1192,7 +1196,6 @@ ToRORd_dynClcomputeVariables(double VOI, double* CONSTANTS, double* RATES, doubl
 
     ALGEBRAIC[Iion_cm]= (ALGEBRAIC[AV_INa_INa] + ALGEBRAIC[AV_INaL_INaL] + ALGEBRAIC[AV_Ito_Ito] + ALGEBRAIC[AV_ICaL_ICaL] + ALGEBRAIC[AV_ICaNa] + ALGEBRAIC[AV_ICaK] + ALGEBRAIC[AV_IKr_IKr] + ALGEBRAIC[AV_IKs_IKs] + ALGEBRAIC[AV_IK1_IK1] + ALGEBRAIC[AV_INaCa_i] + ALGEBRAIC[AV_INaCa_ss] + ALGEBRAIC[AV_INaK_INaK] + ALGEBRAIC[AV_INab_INab] + ALGEBRAIC[AV_IKb_IKb] + ALGEBRAIC[AV_IpCa_IpCa] + ALGEBRAIC[AV_ICab_ICab] + ALGEBRAIC[AV_IClCa] + ALGEBRAIC[AV_IClb] + ALGEBRAIC[AV_I_katp_I_katp]);
 
-    ALGEBRAIC[Istim] = computeIstim(VOI, stimulus);
 
     if (solveVmWithinODESolver)
     {

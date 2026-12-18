@@ -5,6 +5,7 @@ License
 
 #include <cuda_runtime.h>
 #include <cstdio>
+#include <cstdlib>
 
 #include "Gaur_2021Batch.H"
 
@@ -20,7 +21,7 @@ License
                 "[cardiacFoam CUDA] kernel error at %s:%d — %s\n",            \
                 __FILE__, __LINE__, cudaGetErrorString(_err)                   \
             );                                                                 \
-            abort();                                                           \
+            std::abort();                                                      \
         }                                                                      \
     } while (0)
 // ---------------------------------------------------------------------------
@@ -31,6 +32,7 @@ namespace
 {
     constexpr int blockSize = 256;
 
+    template<bool reuseVoltageGateSupport = false>
     __global__ void gaurBatchKernel
     (
         const double t,
@@ -49,7 +51,7 @@ namespace
             return;
         }
 
-        GaurComputeVariablesBatch
+        GaurComputeVariablesBatch<reuseVoltageGateSupport>
         (
             t, CONSTANTS, N, cellI, cellI + 1,
             STATES, RATES, SUPPORT,
@@ -130,7 +132,32 @@ void launchGaurBatchKernel
     // GPU path requires homogeneous single-tissue mesh.
     // Per-cell tissue heterogeneity is not yet implemented on GPU.
     (void)tissueFlag;
-    gaurBatchKernel<<<nBlocks(N), blockSize>>>
+    gaurBatchKernel<false><<<nBlocks(N), blockSize>>>
+    (
+        t, d_CONSTANTS, N,
+        d_STATES, d_RATES, d_SUPPORT,
+        solveVm, stimulus
+    );
+    CUDA_LAUNCH_CHECK();
+}
+
+void launchGaurFixedVoltageBatchKernel
+(
+    double t,
+    const double* d_CONSTANTS,
+    int N,
+    const double* d_STATES,
+    double* d_RATES,
+    double* d_SUPPORT,
+    int tissueFlag,
+    bool solveVm,
+    StimulusProtocolPOD stimulus
+)
+{
+    // GPU path requires homogeneous single-tissue mesh.
+    // Per-cell tissue heterogeneity is not yet implemented on GPU.
+    (void)tissueFlag;
+    gaurBatchKernel<true><<<nBlocks(N), blockSize>>>
     (
         t, d_CONSTANTS, N,
         d_STATES, d_RATES, d_SUPPORT,
@@ -202,7 +229,15 @@ namespace
             const double _x   = STATES[(si)*N + cellI];                      \
             const double _inf = SUPPORT[(iSlot)*N + cellI];                  \
             const double _tau = SUPPORT[(tSlot)*N + cellI];                  \
-            STATES[(si)*N + cellI] = _inf + (_x - _inf)*exp(-dt/_tau);       \
+            const int _idx = (si)*N + cellI;                                      \
+            if (_tau > 1.0e-300 && ::isfinite(_tau) && ::isfinite(_inf))       \
+            {                                                                     \
+                STATES[_idx] = _inf + (_x - _inf)*::exp(-dt/_tau);                \
+            }                                                                     \
+            else                                                                  \
+            {                                                                     \
+                STATES[_idx] = _x + dt*RATES[_idx];                               \
+            }                                                                     \
         }
 
         GAUR_RL(I_Na_m,     GAUR_BATCH_SUPPORT_tau_m,      GAUR_BATCH_SUPPORT_gInf_m)
@@ -219,6 +254,7 @@ namespace
         GAUR_RL(IKs_xs2,    GAUR_BATCH_SUPPORT_tau_xs2,    GAUR_BATCH_SUPPORT_gInf_xs2)
         GAUR_RL(CICR_Jrel1, GAUR_BATCH_SUPPORT_tau_Jrel1,  GAUR_BATCH_SUPPORT_gInf_Jrel1)
         GAUR_RL(CICR_Jrel2, GAUR_BATCH_SUPPORT_tau_Jrel2,  GAUR_BATCH_SUPPORT_gInf_Jrel2)
+        GAUR_RL(ITo_aa,     GAUR_BATCH_SUPPORT_tau_aa,     GAUR_BATCH_SUPPORT_gInf_aa)
 
         #undef GAUR_RL
 
@@ -228,7 +264,7 @@ namespace
                 si == INaL_ml  || si == INaL_hl  || si == ICaL_d   ||
                 si == ICaL_fca || si == ICaL_ff  || si == ICaL_fs  ||
                 si == IKr_xr   || si == IKs_xs1  || si == IKs_xs2  ||
-                si == CICR_Jrel1 || si == CICR_Jrel2) continue;
+                si == CICR_Jrel1 || si == CICR_Jrel2 || si == ITo_aa) continue;
             if (!solveVm && si == vmStateI) continue;
             const int idx = si*N + cellI;
             STATES[idx] += dt*RATES[idx];

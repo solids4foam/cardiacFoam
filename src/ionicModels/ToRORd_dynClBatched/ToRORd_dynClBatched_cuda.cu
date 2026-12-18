@@ -5,6 +5,7 @@ License
 
 #include <cuda_runtime.h>
 #include <cstdio>
+#include <cstdlib>
 
 #include "ToRORd_dynCl_2020Batch.H"
 
@@ -20,7 +21,7 @@ License
                 "[cardiacFoam CUDA] kernel error at %s:%d — %s\n",            \
                 __FILE__, __LINE__, cudaGetErrorString(_err)                   \
             );                                                                 \
-            abort();                                                           \
+            std::abort();                                                      \
         }                                                                      \
     } while (0)
 // ---------------------------------------------------------------------------
@@ -31,6 +32,7 @@ namespace
 {
     constexpr int blockSize = 256;
 
+    template<bool reuseVoltageGateSupport = false>
     __global__ void toRORd_dynClBatchKernel
     (
         const double t,
@@ -54,7 +56,7 @@ namespace
         const double* cellConstants =
             useCellConstants ? CELL_CONSTANTS + cellI*NUM_CONSTANTS : CONSTANTS;
 
-        ToRORd_dynClComputeVariablesBatch
+        ToRORd_dynClComputeVariablesBatch<reuseVoltageGateSupport>
         (
             t, cellConstants, N, cellI, cellI + 1,
             STATES, RATES, SUPPORT,
@@ -135,7 +137,33 @@ void launchToRORd_dynClBatchKernel
 )
 {
     (void)tissueFlag;
-    toRORd_dynClBatchKernel<<<nBlocks(N), blockSize>>>
+    toRORd_dynClBatchKernel<false><<<nBlocks(N), blockSize>>>
+    (
+        t, d_CONSTANTS, d_CELL_CONSTANTS, useCellConstants, N,
+        d_STATES, d_RATES, d_SUPPORT,
+        solveVm, stimulus
+    );
+    CUDA_LAUNCH_CHECK();
+}
+
+
+void launchToRORd_dynClFixedVoltageBatchKernel
+(
+    double t,
+    const double* d_CONSTANTS,
+    const double* d_CELL_CONSTANTS,
+    bool useCellConstants,
+    int N,
+    const double* d_STATES,
+    double* d_RATES,
+    double* d_SUPPORT,
+    int tissueFlag,
+    bool solveVm,
+    StimulusProtocolPOD stimulus
+)
+{
+    (void)tissueFlag;
+    toRORd_dynClBatchKernel<true><<<nBlocks(N), blockSize>>>
     (
         t, d_CONSTANTS, d_CELL_CONSTANTS, useCellConstants, N,
         d_STATES, d_RATES, d_SUPPORT,
@@ -207,7 +235,15 @@ namespace
             const double _x   = STATES[(si)*N + cellI];                      \
             const double _inf = SUPPORT[(iSlot)*N + cellI];                  \
             const double _tau = SUPPORT[(tSlot)*N + cellI];                  \
-            STATES[(si)*N + cellI] = _inf + (_x - _inf)*exp(-dt/_tau);       \
+            const int _idx = (si)*N + cellI;                                      \
+            if (_tau > 1.0e-300 && ::isfinite(_tau) && ::isfinite(_inf))       \
+            {                                                                     \
+                STATES[_idx] = _inf + (_x - _inf)*::exp(-dt/_tau);                \
+            }                                                                     \
+            else                                                                  \
+            {                                                                     \
+                STATES[_idx] = _x + dt*RATES[_idx];                               \
+            }                                                                     \
         }
 
         TORORD_RL(INa_m,      TORORD_DYNCL_BATCH_SUPPORT_tau_INa_m,      TORORD_DYNCL_BATCH_SUPPORT_gInf_INa_m)

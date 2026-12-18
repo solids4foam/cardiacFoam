@@ -19,6 +19,7 @@ License
 
 #include <cuda_runtime.h>
 #include <cstdio>
+#include <cstdlib>
 
 #include "TWorld_2025Batch.H"
 
@@ -34,7 +35,7 @@ License
                 "[cardiacFoam CUDA] kernel error at %s:%d — %s\n",            \
                 __FILE__, __LINE__, cudaGetErrorString(_err)                   \
             );                                                                 \
-            abort();                                                           \
+            std::abort();                                                      \
         }                                                                      \
     } while (0)
 // ---------------------------------------------------------------------------
@@ -43,185 +44,40 @@ namespace Foam
 {
 namespace
 {
-    constexpr int blockSize = 256;
-
-    __global__ void tWorldBatchKernel
+    // Build-time tuning for controlled one-GPU MPI benchmarks.
+    // Keep the established default until repeated measurements justify it.
+#ifndef CARDIAC_TWORLD_CUDA_BLOCK_SIZE
+#define CARDIAC_TWORLD_CUDA_BLOCK_SIZE 256
+#endif
+    constexpr int blockSize = CARDIAC_TWORLD_CUDA_BLOCK_SIZE;
+    static_assert
     (
-        const double t,
-        const double* __restrict__ CONSTANTS,
-        const double* __restrict__ CELL_CONSTANTS,
-        const bool useCellConstants,
-        const int N,
-        const double* __restrict__ STATES,
-        double* __restrict__ RATES,
-        double* __restrict__ SUPPORT,
-        const bool solveVm,
-        const StimulusProtocolPOD stimulus
-    )
-    {
-        const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
-        if (cellI >= N)
-        {
-            return;
-        }
-
-        const double* cellConstants =
-            useCellConstants ? CELL_CONSTANTS + cellI*NUM_CONSTANTS : CONSTANTS;
-
-        TWorldComputeVariablesBatch
-        (
-            t, cellConstants, N, cellI, cellI + 1,
-            STATES, RATES, SUPPORT,
-            solveVm, stimulus
-        );
-    }
-
-
-    __global__ void tWorldEulerStepKernel
-    (
-        double* __restrict__ STATES,
-        const double* __restrict__ RATES,
-        const double dt,
-        const int N,
-        const int nStates,
-        const bool solveVm,
-        const int vmStateI
-    )
-    {
-        const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
-        if (cellI >= N)
-        {
-            return;
-        }
-
-        for (int stateI = 0; stateI < nStates; ++stateI)
-        {
-            if (!solveVm && stateI == vmStateI)
-            {
-                continue;
-            }
-
-            const int idx = stateI*N + cellI;
-            STATES[idx] += dt*RATES[idx];
-        }
-    }
-
-
-    __global__ void tWorldScaleIonKernel
-    (
-        const double* __restrict__ SUPPORT,
-        double* __restrict__ Im,
-        const double scale,
-        const int N,
-        const int IionSlot
-    )
-    {
-        const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
-        if (cellI >= N)
-        {
-            return;
-        }
-
-        Im[cellI] = scale*SUPPORT[IionSlot*N + cellI];
-    }
-
-
-    inline int nBlocks(const int N)
-    {
-        return (N + blockSize - 1)/blockSize;
-    }
-}
-
-
-void launchTWorldBatchKernel
-(
-    double t,
-    const double* d_CONSTANTS,
-    const double* d_CELL_CONSTANTS,
-    bool useCellConstants,
-    int N,
-    const double* d_STATES,
-    double* d_RATES,
-    double* d_SUPPORT,
-    int tissueFlag,
-    bool solveVm,
-    StimulusProtocolPOD stimulus
-)
-{
-    (void)tissueFlag;
-    tWorldBatchKernel<<<nBlocks(N), blockSize>>>
-    (
-        t, d_CONSTANTS, d_CELL_CONSTANTS, useCellConstants, N,
-        d_STATES, d_RATES, d_SUPPORT,
-        solveVm, stimulus
+        blockSize >= 32 && blockSize <= 1024 && blockSize%32 == 0,
+        "TWorld CUDA block size must be a warp multiple between 32 and 1024"
     );
-    CUDA_LAUNCH_CHECK();
-}
 
-
-void launchTWorldEulerStepKernel
-(
-    double* d_STATES,
-    const double* d_RATES,
-    double dt,
-    int N,
-    int nStates,
-    bool solveVm,
-    int vmStateI
-)
-{
-    tWorldEulerStepKernel<<<nBlocks(N), blockSize>>>
+    // Shared update preserves the established gate map, fallback and operation order.
+    // All RHS/support values must be evaluated before any state is advanced.
+    __device__ __forceinline__ void tWorldRushLarsenAdvanceCell
     (
-        d_STATES, d_RATES, dt,
-        N, nStates, solveVm, vmStateI
-    );
-    CUDA_LAUNCH_CHECK();
-}
-
-
-void launchTWorldScaleIonKernel
-(
-    const double* d_SUPPORT,
-    double* d_Im,
-    double scale,
-    int N,
-    int IionSlot
-)
-{
-    tWorldScaleIonKernel<<<nBlocks(N), blockSize>>>
-    (
-        d_SUPPORT, d_Im, scale, N, IionSlot
-    );
-    CUDA_LAUNCH_CHECK();
-}
-
-
-namespace
-{
-    __global__ void tWorldRushLarsenStepKernel
-    (
-        double* __restrict__ STATES,
-        const double* __restrict__ RATES,
-        const double* __restrict__ SUPPORT,
-        const double dt,
-        const int N,
-        const int nStates,
-        const bool solveVm,
-        const int vmStateI
+        double* STATES, const double* RATES, const double* SUPPORT,
+        double dt, int N, int nStates, bool solveVm, int vmStateI, int cellI
     )
     {
-        const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
-        if (cellI >= N)
-        {
-            return;
-        }
-
         #define TW_RL(si, tSlot, iSlot)                                       \
         {                                                                      \
             const double _x   = STATES[(si)*N + cellI];                       \
             const double _inf = SUPPORT[(iSlot)*N + cellI];                   \
             const double _tau = SUPPORT[(tSlot)*N + cellI];                   \
-            STATES[(si)*N + cellI] = _inf + (_x - _inf)*exp(-dt/_tau);        \
+            const int _idx = (si)*N + cellI;                                      \
+            if (_tau > 1.0e-300 && ::isfinite(_tau) && ::isfinite(_inf))       \
+            {                                                                     \
+                STATES[_idx] = _inf + (_x - _inf)*::exp(-dt/_tau);                \
+            }                                                                     \
+            else                                                                  \
+            {                                                                     \
+                STATES[_idx] = _x + dt*RATES[_idx];                               \
+            }                                                                     \
         }
 
         TW_RL(camk_f_ICaL, TWORLD_BATCH_SUPPORT_tau_camk_ICaL, TWORLD_BATCH_SUPPORT_gInf_camk_ICaL)
@@ -295,6 +151,350 @@ namespace
             const int idx = si*N + cellI;
             STATES[idx] += dt*RATES[idx];
         }
+    }
+
+    template<bool writeGateSupport, bool reuseVoltageGateSupport = false>
+    __global__ void tWorldBatchKernel
+    (
+        const double t,
+        const double* __restrict__ CONSTANTS,
+        const double* __restrict__ CELL_CONSTANTS,
+        const bool useCellConstants,
+        const int N,
+        double* __restrict__ STATES,
+        double* __restrict__ RATES,
+        double* __restrict__ SUPPORT,
+        const bool solveVm,
+        const StimulusProtocolPOD stimulus
+    )
+    {
+        const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
+        if (cellI >= N)
+        {
+            return;
+        }
+
+        const double* cellConstants =
+            useCellConstants ? CELL_CONSTANTS + cellI*NUM_CONSTANTS : CONSTANTS;
+
+        TWorldComputeVariablesBatch<writeGateSupport, reuseVoltageGateSupport>
+        (
+            t, cellConstants, N, cellI, cellI + 1,
+            STATES, RATES, SUPPORT,
+            solveVm, stimulus
+        );
+    }
+
+
+    // Compute every derivative before advancing any state. Cells are independent.
+    template<bool advanceEuler, bool reuseVoltageGateSupport = false>
+    __global__ void tWorldFusedEulerKernel
+    (
+        double t, double dt, const double* __restrict__ CONSTANTS,
+        const double* __restrict__ CELL_CONSTANTS, bool useCellConstants,
+        int N, double* __restrict__ STATES, double* __restrict__ RATES,
+        double* __restrict__ SUPPORT, double* __restrict__ Im,
+        bool solveVm, StimulusProtocolPOD stimulus
+    )
+    {
+        const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
+        if (cellI >= N) return;
+        const double* constants = useCellConstants
+            ? CELL_CONSTANTS + cellI*NUM_CONSTANTS : CONSTANTS;
+        TWorldComputeVariablesBatch<!advanceEuler, reuseVoltageGateSupport>
+        (
+            t, constants, N, cellI, cellI + 1,
+            STATES, RATES, SUPPORT, solveVm, stimulus
+        );
+        if (advanceEuler)
+        {
+            for (int stateI = 0; stateI < NUM_STATES; ++stateI)
+            {
+                if (!solveVm && stateI == v) continue;
+                const int idx = stateI*N + cellI;
+                STATES[idx] += dt*RATES[idx];
+            }
+        }
+        else
+        {
+            Im[cellI] = SUPPORT[TWORLD_BATCH_SUPPORT_Iion_cm*N + cellI];
+        }
+    }
+
+
+    template<bool reuseVoltageGateSupport = false>
+    __global__ void tWorldFusedRushLarsenKernel
+    (
+        double t, double dt, const double* __restrict__ CONSTANTS,
+        const double* __restrict__ CELL_CONSTANTS, bool useCellConstants,
+        int N, double* __restrict__ STATES, double* __restrict__ RATES,
+        double* __restrict__ SUPPORT, bool solveVm, StimulusProtocolPOD stimulus
+    )
+    {
+        const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
+        if (cellI >= N) return;
+        const double* constants = useCellConstants
+            ? CELL_CONSTANTS + cellI*NUM_CONSTANTS : CONSTANTS;
+        // Unlike Euler, Rush–Larsen needs gate steady states and time constants.
+        TWorldComputeVariablesBatch<true, reuseVoltageGateSupport>
+        (t, constants, N, cellI, cellI + 1, STATES, RATES, SUPPORT, solveVm, stimulus);
+        tWorldRushLarsenAdvanceCell
+        (STATES, RATES, SUPPORT, dt, N, NUM_STATES, solveVm, v, cellI);
+    }
+
+
+    __global__ void tWorldEulerStepKernel
+    (
+        double* __restrict__ STATES,
+        const double* __restrict__ RATES,
+        const double dt,
+        const int N,
+        const int nStates,
+        const bool solveVm,
+        const int vmStateI
+    )
+    {
+        const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
+        if (cellI >= N)
+        {
+            return;
+        }
+
+        for (int stateI = 0; stateI < nStates; ++stateI)
+        {
+            if (!solveVm && stateI == vmStateI)
+            {
+                continue;
+            }
+
+            const int idx = stateI*N + cellI;
+            STATES[idx] += dt*RATES[idx];
+        }
+    }
+
+
+    __global__ void tWorldScaleIonKernel
+    (
+        const double* __restrict__ SUPPORT,
+        double* __restrict__ Im,
+        const double scale,
+        const int N,
+        const int IionSlot
+    )
+    {
+        const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
+        if (cellI >= N)
+        {
+            return;
+        }
+
+        Im[cellI] = scale*SUPPORT[IionSlot*N + cellI];
+    }
+
+
+    inline int nBlocks(const int N)
+    {
+        return (N + blockSize - 1)/blockSize;
+    }
+}
+
+
+void launchTWorldBatchKernel
+(
+    double t,
+    const double* d_CONSTANTS,
+    const double* d_CELL_CONSTANTS,
+    bool useCellConstants,
+    int N,
+    double* d_STATES,
+    double* d_RATES,
+    double* d_SUPPORT,
+    int tissueFlag,
+    bool solveVm,
+    StimulusProtocolPOD stimulus
+)
+{
+    (void)tissueFlag;
+    tWorldBatchKernel<true><<<nBlocks(N), blockSize>>>
+    (
+        t, d_CONSTANTS, d_CELL_CONSTANTS, useCellConstants, N,
+        d_STATES, d_RATES, d_SUPPORT,
+        solveVm, stimulus
+    );
+    CUDA_LAUNCH_CHECK();
+}
+
+
+void launchTWorldEulerRhsKernel
+(
+    double t,
+    const double* d_CONSTANTS,
+    const double* d_CELL_CONSTANTS,
+    bool useCellConstants,
+    int N,
+    double* d_STATES,
+    double* d_RATES,
+    double* d_SUPPORT,
+    int tissueFlag,
+    bool solveVm,
+    StimulusProtocolPOD stimulus
+)
+{
+    (void)tissueFlag;
+    tWorldBatchKernel<false><<<nBlocks(N), blockSize>>>
+    (
+        t, d_CONSTANTS, d_CELL_CONSTANTS, useCellConstants, N,
+        d_STATES, d_RATES, d_SUPPORT,
+        solveVm, stimulus
+    );
+    CUDA_LAUNCH_CHECK();
+}
+
+
+// Later fixed-voltage evaluations reuse support populated by the first RHS.
+void launchTWorldFixedVoltageBatchKernel
+(
+    double t, const double* constants, const double* cellConstants,
+    bool useCellConstants, int N, double* states, double* rates,
+    double* support, int tissueFlag, bool solveVm, StimulusProtocolPOD stimulus
+)
+{
+    (void)tissueFlag;
+    tWorldBatchKernel<true, true><<<nBlocks(N), blockSize>>>
+    (t, constants, cellConstants, useCellConstants, N,
+     states, rates, support, solveVm, stimulus);
+    CUDA_LAUNCH_CHECK();
+}
+
+
+void launchTWorldFusedEulerKernel
+(
+    double t, double dt, const double* constants, const double* cellConstants,
+    bool useCellConstants, int N, double* states, double* rates,
+    double* support, double* Im, bool advanceEuler, bool solveVm,
+    StimulusProtocolPOD stimulus
+)
+{
+    if (advanceEuler)
+    {
+        tWorldFusedEulerKernel<true><<<nBlocks(N), blockSize>>>
+        (t, dt, constants, cellConstants, useCellConstants, N,
+         states, rates, support, Im, solveVm, stimulus);
+    }
+    else
+    {
+        tWorldFusedEulerKernel<false><<<nBlocks(N), blockSize>>>
+        (t, dt, constants, cellConstants, useCellConstants, N,
+         states, rates, support, Im, solveVm, stimulus);
+    }
+    CUDA_LAUNCH_CHECK();
+}
+
+
+void launchTWorldFusedRushLarsenKernel
+(
+    double t, double dt, const double* constants, const double* cellConstants,
+    bool useCellConstants, int N, double* states, double* rates,
+    double* support, bool solveVm, StimulusProtocolPOD stimulus
+)
+{
+    tWorldFusedRushLarsenKernel<><<<nBlocks(N), blockSize>>>
+    (t, dt, constants, cellConstants, useCellConstants, N,
+     states, rates, support, solveVm, stimulus);
+    CUDA_LAUNCH_CHECK();
+}
+
+
+void launchTWorldFixedVoltageRushLarsenKernel
+(
+    double t, double dt, const double* constants, const double* cellConstants,
+    bool useCellConstants, int N, double* states, double* rates,
+    double* support, bool solveVm, StimulusProtocolPOD stimulus
+)
+{
+    tWorldFusedRushLarsenKernel<true><<<nBlocks(N), blockSize>>>
+    (t, dt, constants, cellConstants, useCellConstants, N,
+     states, rates, support, solveVm, stimulus);
+    CUDA_LAUNCH_CHECK();
+}
+
+
+void launchTWorldFixedVoltageCurrentKernel
+(
+    double t, double dt, const double* constants, const double* cellConstants,
+    bool useCellConstants, int N, double* states, double* rates,
+    double* support, double* Im, bool advanceEuler, bool solveVm,
+    StimulusProtocolPOD stimulus
+)
+{
+    (void)dt;
+    (void)advanceEuler;
+    tWorldFusedEulerKernel<false, true><<<nBlocks(N), blockSize>>>
+    (t, 0.0, constants, cellConstants, useCellConstants, N,
+     states, rates, support, Im, solveVm, stimulus);
+    CUDA_LAUNCH_CHECK();
+}
+
+
+void launchTWorldEulerStepKernel
+(
+    double* d_STATES,
+    const double* d_RATES,
+    double dt,
+    int N,
+    int nStates,
+    bool solveVm,
+    int vmStateI
+)
+{
+    tWorldEulerStepKernel<<<nBlocks(N), blockSize>>>
+    (
+        d_STATES, d_RATES, dt,
+        N, nStates, solveVm, vmStateI
+    );
+    CUDA_LAUNCH_CHECK();
+}
+
+
+void launchTWorldScaleIonKernel
+(
+    const double* d_SUPPORT,
+    double* d_Im,
+    double scale,
+    int N,
+    int IionSlot
+)
+{
+    tWorldScaleIonKernel<<<nBlocks(N), blockSize>>>
+    (
+        d_SUPPORT, d_Im, scale, N, IionSlot
+    );
+    CUDA_LAUNCH_CHECK();
+}
+
+
+namespace
+{
+    __global__ void tWorldRushLarsenStepKernel
+    (
+        double* __restrict__ STATES,
+        const double* __restrict__ RATES,
+        const double* __restrict__ SUPPORT,
+        const double dt,
+        const int N,
+        const int nStates,
+        const bool solveVm,
+        const int vmStateI
+    )
+    {
+        const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
+        if (cellI >= N)
+        {
+            return;
+        }
+
+        tWorldRushLarsenAdvanceCell
+        (STATES, RATES, SUPPORT, dt, N, nStates, solveVm, vmStateI, cellI);
     }
 }
 
