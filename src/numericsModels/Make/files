@@ -10,7 +10,7 @@ interface/interfaceGradient.C
 pureNeumann/compatibilityImbalance.C
 pureNeumann/referenceCell.C
 diffusion/conormalStabilisation.C
-diffusion/boundedCorrectionGaussLaplacianScheme.C
+diffusion/limitedCorrectionGaussLaplacianScheme.C
 probedOperator/probedOperator.C
 advection/facePeclet.C
 

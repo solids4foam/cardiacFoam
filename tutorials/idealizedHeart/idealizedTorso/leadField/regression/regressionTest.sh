@@ -13,7 +13,7 @@ if [[ -z "${regressionLib}" ]]; then
 fi
 . "${regressionLib}"
 
-# The heart-only bidomain (leadField coupling, sealed wall) with the bounded
+# The heart-only bidomain (leadField coupling, sealed wall) with the limited
 # Laplacian of Vm, on 6 ranks, to 30 ms: the Purkinje network has excited the
 # endocardium and the front is in the wall. Checks the lowest Vm of the
 # myocardium (system/myocardiumVmMin) at 25 and 30 ms, which stays at the
@@ -26,7 +26,7 @@ regression_init "Idealized torso bidomain regression test" \
     regression/idealizedTorso.reference "$@"
 regression_require_solids4foam
 
-regression_run_or_fail sealed parallel -endTime 0.03 -laplacian bounded
+regression_run_or_fail sealed parallel -endTime 0.03 -laplacian limited
 
 regression_compare || true
 regression_finish
