@@ -29,7 +29,7 @@ Description
 #include <vector>
 namespace Foam
 {
-void launchGaurBatchKernel(double,const double*,int,const double*,double*,double*,int,bool,StimulusProtocolPOD);
+void launchGaurBatchKernel(double,const double*, const double*, bool,int,const double*,double*,double*,int,bool,StimulusProtocolPOD);
 void launchGaurEulerStepKernel(double*,const double*,double,int,int,bool,int);
 void launchGaurScaleIonKernel(const double*,double*,double,int,int);
 }
@@ -108,8 +108,8 @@ int main()
                 for(int cell=0;cell<cells;++cell)
                     for(int state=0;state<NUM_STATES;++state) soa[state*cells+cell]=scalarStates[cell*NUM_STATES+state];
                 Foam::GaurComputeVariablesBatch(step*dt,c.data(),cells,0,cells,soa.data(),cpuRates.data(),cpuSupport.data(),solveVm,pod);
-                Foam::launchGaurBatchKernel(step*dt,constants.data,cells,states.data,rates.data,support.data,0,solveVm,pod);
-                Foam::launchGaurBatchKernel(step*dt,constants.data,cells,states.data,nullRates.data,nullptr,0,solveVm,pod);
+                Foam::launchGaurBatchKernel(step*dt,constants.data,nullptr,false,cells,states.data,rates.data,support.data,0,solveVm,pod);
+                Foam::launchGaurBatchKernel(step*dt,constants.data,nullptr,false,cells,states.data,nullRates.data,nullptr,0,solveVm,pod);
                 Foam::launchGaurScaleIonKernel(support.data,current.data,1,cells,Foam::GAUR_BATCH_SUPPORT_Iion_cm);
                 const auto gr=rates.download(),nr=nullRates.download(),gs=support.download(),gi=current.download();
                 for(int cell=0;cell<cells;++cell)

@@ -67,6 +67,8 @@ namespace Foam
     (
         double t,
         const double* d_CONSTANTS,
+        const double* d_CELL_CONSTANTS,
+        bool useCellConstants,
         int N,
         const double* d_STATES,
         double* d_RATES,
@@ -79,6 +81,8 @@ namespace Foam
     (
         double t,
         const double* d_CONSTANTS,
+        const double* d_CELL_CONSTANTS,
+        bool useCellConstants,
         int N,
         const double* d_STATES,
         double* d_RATES,
@@ -209,6 +213,48 @@ Foam::List<Foam::word> Foam::PerisYagueBatched::supportedTissueTypes() const
     return {"myocyte"};
 }
 
+
+Foam::scalarField Foam::PerisYagueBatched::constantsForTissue
+(
+    const label tissueFlag
+) const
+{
+    scalarField constants(NUM_CONSTANTS, 0.0);
+    scalarField rates(NUM_STATES, 0.0);
+    scalarField states(NUM_STATES, 0.0);
+
+    PerisYagueinitConsts
+    (
+        constants.data(), rates.data(), states.data(), tissueFlag, dict()
+    );
+
+    ionicModelIO::applyConstantOverrides
+    (
+        constants, ioConstantNames(), NUM_CONSTANTS, dict(),
+        type(), tissueFlag
+    );
+
+    return constants;
+}
+
+
+Foam::scalarField Foam::PerisYagueBatched::initialStatesForTissue
+(
+    const label tissueFlag
+) const
+{
+    scalarField constants(NUM_CONSTANTS, 0.0);
+    scalarField rates(NUM_STATES, 0.0);
+    scalarField states(NUM_STATES, 0.0);
+
+    PerisYagueinitConsts
+    (
+        constants.data(), rates.data(), states.data(), tissueFlag, dict()
+    );
+
+    return states;
+}
+
 void Foam::PerisYagueBatched::evaluateState
 (
     const scalar modelTime,
@@ -221,6 +267,30 @@ void Foam::PerisYagueBatched::evaluateState
     (
         modelTime,
         CONSTANTS_.data(),
+        rateValues.data(),
+        const_cast<scalarUList&>(stateValues).data(),
+        algebraicValues.data(),
+        tissue(),
+        solveVmWithinODESolver(),
+        stimulusProtocol()
+    );
+}
+
+
+void Foam::PerisYagueBatched::evaluateState
+(
+    const label cellI,
+    const scalar modelTime,
+    const scalarUList& stateValues,
+    scalarUList& rateValues,
+    scalarUList& algebraicValues
+) const
+{
+    scalarField& cellConstants = constants(cellI);
+    PerisYaguecomputeVariables
+    (
+        modelTime,
+        cellConstants.data(),
         rateValues.data(),
         const_cast<scalarUList&>(stateValues).data(),
         algebraicValues.data(),
@@ -284,6 +354,55 @@ void Foam::PerisYagueBatched::evaluateHotPathState
     supportValues[PERISYAGUE_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
 }
 
+
+void Foam::PerisYagueBatched::evaluateHotPathState
+(
+    const label cellI,
+    const scalar modelTime,
+    const scalarUList& stateValues,
+    scalarUList& rateValues,
+    scalarUList& supportValues
+) const
+{
+    scalarField& cellConstants = constants(cellI);
+    scalarField algebraics(NUM_ALGEBRAIC, 0.0);
+    evaluateState(cellI, modelTime, stateValues, rateValues, algebraics);
+
+    for (const auto& entry : PerisYagueRushLarsenDispatch)
+    {
+        projectScalarRushLarsenEntryToSupport
+        (
+            entry,
+            cellConstants,
+            algebraics,
+            supportValues
+        );
+    }
+
+    const scalar Irel =
+        cellConstants[AC_krel]
+       *stateValues[ryr_u]*stateValues[ryr_u]
+       *stateValues[ryr_v]
+       *stateValues[ryr_w]
+       *(stateValues[calcium_CaRel] - stateValues[calcium_Cai]);
+
+    const scalar Fn =
+        1e-12*cellConstants[AC_V_rel]*Irel
+      - 5e-13/cellConstants[AC_F]
+       *(0.5*algebraics[AV_ICaL] - 0.2*algebraics[AV_INaCa])
+       *cellConstants[AC_Cm];
+
+    // Same expressions as PerisYague_2022Batch.H (v_inf_ryr, v_tau_ryr)
+    supportValues[PERISYAGUE_BATCH_SUPPORT_gInf_ryr_v] =
+        1.0 - divOnePlusExp(1.0, -(Fn - 6.835e-14)/cellConstants[AC_c2]);
+
+    supportValues[PERISYAGUE_BATCH_SUPPORT_tau_ryr_v] =
+        1.91
+      + divOnePlusExp(2.09, -(Fn - cellConstants[AC_c1])/cellConstants[AC_c2]);
+
+    supportValues[PERISYAGUE_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
+}
+
 bool Foam::PerisYagueBatched::rushLarsenParametersFromHotPathSupport
 (
     const label stateI,
@@ -308,6 +427,40 @@ bool Foam::PerisYagueBatched::rushLarsenParametersFromHotPathSupport
     (
         entry,
         CONSTANTS_,
+        supportValues,
+        VSMALL,
+        steadyState,
+        tau
+    );
+}
+
+
+bool Foam::PerisYagueBatched::rushLarsenParametersFromHotPathSupport
+(
+    const label cellI,
+    const label stateI,
+    const scalarUList& stateValues,
+    const scalarUList& rateValues,
+    const scalarUList& supportValues,
+    scalar& steadyState,
+    scalar& tau
+) const
+{
+    scalarField& cellConstants = constants(cellI);
+    if (stateI < 0 || stateI >= NUM_STATES) return false;
+
+    if (stateI == ryr_v)
+    {
+        tau = supportValues[PERISYAGUE_BATCH_SUPPORT_tau_ryr_v];
+        steadyState = supportValues[PERISYAGUE_BATCH_SUPPORT_gInf_ryr_v];
+        return validRushLarsenParameters(tau, steadyState);
+    }
+
+    const auto& entry = PerisYagueRushLarsenDispatch[stateI];
+    return resolveSupportRushLarsenEntry
+    (
+        entry,
+        cellConstants,
         supportValues,
         VSMALL,
         steadyState,
@@ -402,6 +555,7 @@ void Foam::PerisYaguecompactBatched::solveOnDevice
     setIOEvaluationModelTime(tStart);
 
     prepareCudaStorage(CONSTANTS_);
+    uploadHeterogeneousConstants(cuda_);
     if (useVmExtrapolant)
     {
         cuda_.uploadVmExtrapolant
@@ -450,7 +604,7 @@ void Foam::PerisYaguecompactBatched::solveOnDevice
             ? launchPerisYagueFixedVoltageBatchKernel : launchPerisYagueBatchKernel;
         launch
         (
-            tSub, cuda_.d_constants, static_cast<int>(N),
+            tSub, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N),
             cuda_.d_states, cuda_.d_rates, cuda_.d_support,
             solveVm, stimulusPOD_
         );
@@ -487,7 +641,7 @@ void Foam::PerisYaguecompactBatched::solveOnDevice
                     {
                         (fixedVoltageRushLarsen ? launchPerisYagueFixedVoltageBatchKernel : launchPerisYagueBatchKernel)
                         (
-                            tMid, cuda_.d_constants, static_cast<int>(N), cuda_.d_states, cuda_.d_rates, cuda_.d_support, solveVm, stimulusPOD_
+                            tMid, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N), cuda_.d_states, cuda_.d_rates, cuda_.d_support, solveVm, stimulusPOD_
                         );
                     },
                     rushLarsenStep
@@ -514,7 +668,7 @@ void Foam::PerisYaguecompactBatched::solveOnDevice
         ? launchPerisYagueFixedVoltageBatchKernel : launchPerisYagueBatchKernel;
     launchEndpoint
     (
-        tStart + dtModel, cuda_.d_constants, static_cast<int>(N),
+        tStart + dtModel, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N),
         cuda_.d_states, cuda_.d_rates, cuda_.d_support,
         solveVm, stimulusPOD_
     );

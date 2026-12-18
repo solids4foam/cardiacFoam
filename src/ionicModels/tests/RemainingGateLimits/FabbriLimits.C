@@ -1,7 +1,7 @@
 #include "Fabbri_2017Batch.H"
 #include "Reference.H"
 namespace Foam {
-void launchFabbriBatchKernel(double,const double*,int,const double*,double*,double*,bool,StimulusProtocolPOD);
+void launchFabbriBatchKernel(double,const double*, const double*, bool,int,const double*,double*,double*,bool,StimulusProtocolPOD);
 void launchFabbriRushLarsenStepKernel(double*,const double*,const double*,double,int,int,bool,int);
 }
 namespace {
@@ -39,7 +39,7 @@ struct Model
     }
     static void extraScalar(double*,const std::vector<double>&,std::vector<double>&,const std::vector<double>&,bool,const Foam::StimulusProtocol&,const std::string&){}
     static void batch(const double*c,int n,int cell,const double*s,double*r,double*a,bool solve,const Foam::StimulusProtocolPOD&p){Foam::FabbriComputeVariablesBatch(0,c,n,cell,cell+1,s,r,a,solve,p);}
-    static void cuda(const double*c,const double*,bool,int n,double*s,double*r,double*a,bool solve,Foam::StimulusProtocolPOD p){Foam::launchFabbriBatchKernel(0,c,n,s,r,a,solve,p);}
+    static void cuda(const double*c,const double*,bool,int n,double*s,double*r,double*a,bool solve,Foam::StimulusProtocolPOD p){Foam::launchFabbriBatchKernel(0,c,nullptr,false,n,s,r,a,solve,p);}
     static void advance(double*s,const double*r,const double*a,double dt,int n,bool solve){Foam::launchFabbriRushLarsenStepKernel(s,r,a,dt,n,nStates,solve,voltage);}
     static void hostAdvance(std::vector<double>&s,const std::vector<double>&r,const std::vector<double>&a,double dt,int n,bool solve){ghkBoundaryTest::advance(s,r,a,dt,n,solve,voltage,{If_y_gate_y,INa_m_gate_m,INa_h_gate_h,ICaL_dL_gate_dL,ICaL_fL_gate_fL,ICaL_fCa_gate_fCa,ICaT_dT_gate_dT,ICaT_fT_gate_fT,IKur_rKur_gate_r_Kur,IKur_sKur_gate_s_Kur,Ito_q_gate_q,Ito_r_gate_r,IKr_pa_gate_paS,IKr_pa_gate_paF,IKr_pi_gate_piy,IKs_n_gate_n,IKACh_a_gate_a},
             {{Ca_i,Foam::FABBRI_BATCH_SUPPORT_dfdy_Ca_i},{Ca_sub,Foam::FABBRI_BATCH_SUPPORT_dfdy_Ca_sub}});}

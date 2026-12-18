@@ -61,6 +61,10 @@ same    monodomainImplicit                   monodomainElectroporation          
 # A batched ionic model must reproduce the scalar one: Vm within 1 mV
 close:0:1e-3      monodomainExplicit                   monodomainExplicitBatched                        0.005/Vm
 close:0:1e-3      monodomainStewart                    monodomainStewartBatched                         0.005/Vm
+# The batched model must use the per-cell constants of a gradient axis: as
+# the scalar model with it, and not as the batched model without it
+close:0:1e-3      monodomainGaurGradient               monodomainGaurGradientBatched                    0.005/Vm
+differ            monodomainGaurGradientBatched        monodomainGaurBatched                            0.005/Vm
 
 # The CUDA backend must reproduce the host one: the two run the same
 # equations and differ only by round-off (skipped without a CUDA build and

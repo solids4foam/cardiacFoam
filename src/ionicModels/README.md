@@ -110,18 +110,20 @@ Second order carries through to the coupled solution when the ionic step sees
 ### Cell types
 
 `TNNP`, `BuenoOrovio`, `ToRORd_dynCl` and `TWorld` carry endocardial,
-mid-myocardial and epicardial presets and support region-based heterogeneity
-through `namedRegions` or `cellZoneRegions`. The other eight expose `myocyte`
-and uniform constant overrides; region-based heterogeneity is outside those
-wrappers' model contract. Per-cell gradient configurations also require one
-of the four supported wrappers; unsupported configurations fail explicitly.
-An optional gradient can compose with supported heterogeneous configurations.
-All twelve wrappers share the batched base's backend selection, CUDA mirror,
-constant residency, state invalidation and IO synchronization. Model classes
-retain their equations, kernel launches and execution options. The manufactured
-batched verification wrapper uses the same lifecycle. Heterogeneity exists only
-for the four models listed above; the others keep their uniform parameter
-contract.
+mid-myocardial and epicardial presets; the other eight expose `myocyte`.
+Every model, scalar and batched alike, takes per-cell constants from region
+heterogeneity (`namedRegions` or `cellZoneRegions`, with per-region
+`ionicConstantOverrides`) and from gradient axes, and the two can be combined.
+A region may only name a cell type the model has: a `myocyte` model accepts
+`myocyte` regions with overrides, and stops for any other baseline.
+
+A batched model uses the per-cell constants in its host evaluation, its
+Rush–Larsen support and its CUDA kernels; without heterogeneity it keeps the
+single set of constants. All twelve wrappers share the batched base's backend
+selection, CUDA mirror, constant residency, state invalidation and IO
+synchronization. Model classes retain their equations, kernel launches and
+execution options. The manufactured batched verification wrapper uses the same
+lifecycle.
 
 Heterogeneity and sex are fixed during a run. CUDA flattens and uploads per-cell
 constants once, then reuses them until an explicit region or gradient

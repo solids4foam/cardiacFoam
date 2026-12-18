@@ -151,28 +151,6 @@ protected:
         }
     }
 
-    void requireHeterogeneitySupport() const
-    {
-        const wordList tissues = supportedTissueTypes();
-        const bool supportsEndoMCellEpi =
-            tissues.found("endocardialCells")
-         && tissues.found("mCells")
-         && tissues.found("epicardialCells");
-
-        if (!supportsEndoMCellEpi)
-        {
-            FatalErrorInFunction
-                << "Per-cell constant heterogeneity was requested for batched ionic model "
-                << type()
-                << ", but this model does not support per-cell constant "
-                << "heterogeneity. Supported batched heterogeneous "
-                << "models are BuenoOroviocompactBatched, TNNPcompactBatched, "
-                << "ToRORd_dynClcompactBatched, and TWorldcompactBatched. "
-                << type() << " supports tissue types " << tissues << "."
-                << exit(FatalError);
-        }
-    }
-
 #ifdef HAS_CUDA
     // Tissue, sex and gradient parameters are fixed during a run. Only an
     // explicit configuration call rebuilds this table; ordinary solves do no
@@ -214,8 +192,6 @@ public:
         const dictionary& heterogeneityDict
     ) override
     {
-        requireHeterogeneitySupport();
-
         ionicHeterogeneityOrchestrator::configureRegionHeterogeneity
         (
             *this,
@@ -251,8 +227,6 @@ public:
         const dictionary& dict
     ) override
     {
-        requireHeterogeneitySupport();
-
         ionicHeterogeneityOrchestrator::configureGradientAxisHeterogeneity
         (
             *this, fieldValues, dict, HETEROGENEOUS_CONSTANTS_

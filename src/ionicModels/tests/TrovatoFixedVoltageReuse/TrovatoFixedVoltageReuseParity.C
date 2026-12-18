@@ -19,9 +19,9 @@ Description
 
 namespace Foam
 {
-void launchTrovatoBatchKernel(double, const double*, int,
+void launchTrovatoBatchKernel(double, const double*, const double*, bool, int,
     const double*, double*, double*, bool, StimulusProtocolPOD);
-void launchTrovatoFixedVoltageBatchKernel(double, const double*, int,
+void launchTrovatoFixedVoltageBatchKernel(double, const double*, const double*, bool, int,
     const double*, double*, double*, bool, StimulusProtocolPOD);
 void launchTrovatoRushLarsenStepKernel(double*, const double*, const double*,
     double, int, int, bool, int);
@@ -224,16 +224,16 @@ int main()
                 for (int sub = 0; sub < substeps; ++sub)
                 {
                     const double t = (outer*substeps+sub)*dt;
-                    Foam::launchTrovatoBatchKernel(t,c.data,cells,
+                    Foam::launchTrovatoBatchKernel(t,c.data,nullptr,false,cells,
                         sa.data,ra.data,aa.data,false,stimulus);
                     const auto launch = sub == 0 ? Foam::launchTrovatoBatchKernel
                         : Foam::launchTrovatoFixedVoltageBatchKernel;
-                    launch(t,c.data,cells,sb.data,rb.data,ab.data,false,stimulus);
+                    launch(t,c.data,nullptr,false,cells,sb.data,rb.data,ab.data,false,stimulus);
                     maxRate = std::max(maxRate,compare(ra,rb,"RHS rate",exact));
                     maxSupport = std::max(maxSupport,compare(aa,ab,"RHS support",exact));
                     if (sub == 0)
                     {
-                        Foam::launchTrovatoBatchKernel(t,c.data,cells,
+                        Foam::launchTrovatoBatchKernel(t,c.data,nullptr,false,cells,
                             sa.data,rn.data,nullptr,false,stimulus);
                         compare(ra,rn,"null-support rate",exact);
                         checkHostReference(t,cells,constants,
@@ -246,9 +246,9 @@ int main()
                     maxState = std::max(maxState,compare(sa,sb,"RL state",exact));
                 }
                 const double endpoint = (outer+1)*substeps*dt;
-                Foam::launchTrovatoBatchKernel(endpoint,c.data,cells,
+                Foam::launchTrovatoBatchKernel(endpoint,c.data,nullptr,false,cells,
                     sa.data,ra.data,aa.data,false,stimulus);
-                Foam::launchTrovatoFixedVoltageBatchKernel(endpoint,c.data,cells,
+                Foam::launchTrovatoFixedVoltageBatchKernel(endpoint,c.data,nullptr,false,cells,
                     sb.data,rb.data,ab.data,false,stimulus);
                 maxRate = std::max(maxRate,compare(ra,rb,"endpoint rate",exact));
                 maxSupport = std::max(maxSupport,compare(aa,ab,"endpoint support",exact));

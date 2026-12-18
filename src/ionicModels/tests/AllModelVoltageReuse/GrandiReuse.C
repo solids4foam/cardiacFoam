@@ -3,8 +3,8 @@
 #include "FixedVoltageReuseHarness.H"
 namespace Foam
 {
-void launchGrandiBatchKernel(double, const double*, int, const double*, double*, double*, bool, StimulusProtocolPOD);
-void launchGrandiFixedVoltageBatchKernel(double, const double*, int, const double*, double*, double*, bool, StimulusProtocolPOD);
+void launchGrandiBatchKernel(double, const double*, const double*, bool, int, const double*, double*, double*, bool, StimulusProtocolPOD);
+void launchGrandiFixedVoltageBatchKernel(double, const double*, const double*, bool, int, const double*, double*, double*, bool, StimulusProtocolPOD);
 void launchGrandiRushLarsenStepKernel(double*,const double*,const double*,double,int,int,bool,int);
 }
 namespace
@@ -42,7 +42,7 @@ struct Model
     {
         (void)cc;(void)fixture;
         const auto launch=reuse ? Foam::launchGrandiFixedVoltageBatchKernel : Foam::launchGrandiBatchKernel;
-        launch(t,c,n,s,r,a,false,p);
+        launch(t,c,nullptr,false,n,s,r,a,false,p);
     }
     static void batch(bool reuse,double t,const double* c,int n,int cell,const double* s,
         double* r,double* a,const Foam::StimulusProtocolPOD& p)

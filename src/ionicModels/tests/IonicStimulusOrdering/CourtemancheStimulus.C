@@ -7,7 +7,7 @@ License
 
 namespace Foam
 {
-void launchCourtemancheBatchKernel(double, const double*, int,
+void launchCourtemancheBatchKernel(double, const double*, const double*, bool, int,
     const double*, double*, double*, bool, StimulusProtocolPOD);
 }
 
@@ -46,7 +46,7 @@ struct Model
     static void cuda(double t, const double* c, int n, const double* s,
         double* r, double* a, bool solveVm, Foam::StimulusProtocolPOD stimulus)
     {
-        Foam::launchCourtemancheBatchKernel(t,c,n,s,r,a,solveVm,stimulus);
+        Foam::launchCourtemancheBatchKernel(t,c,nullptr,false,n,s,r,a,solveVm,stimulus);
     }
 };
 }

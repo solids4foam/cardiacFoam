@@ -1,7 +1,7 @@
 #include "Courtemanche_1998Batch.H"
 #include "Reference.H"
 namespace Foam {
-void launchCourtemancheBatchKernel(double,const double*,int,const double*,double*,double*,bool,StimulusProtocolPOD);
+void launchCourtemancheBatchKernel(double,const double*, const double*, bool,int,const double*,double*,double*,bool,StimulusProtocolPOD);
 void launchCourtemancheRushLarsenStepKernel(double*,const double*,const double*,double,int,int,bool,int);
 }
 namespace {
@@ -46,7 +46,7 @@ struct Model
     static void batch(const double*c,int n,int cell,const double*s,double*r,double*a,bool solve,const Foam::StimulusProtocolPOD&p)
     { Foam::CourtemancheComputeVariablesBatch(0,c,n,cell,cell+1,s,r,a,solve,p); }
     static void cuda(const double*c,const double*,bool,int n,double*s,double*r,double*a,bool solve,Foam::StimulusProtocolPOD p)
-    { Foam::launchCourtemancheBatchKernel(0,c,n,s,r,a,solve,p); }
+    { Foam::launchCourtemancheBatchKernel(0,c,nullptr,false,n,s,r,a,solve,p); }
     static void advance(double*s,const double*r,const double*a,double dt,int n,bool solve)
     { Foam::launchCourtemancheRushLarsenStepKernel(s,r,a,dt,n,nStates,solve,voltage); }
     static void hostAdvance(std::vector<double>&s,const std::vector<double>&r,const std::vector<double>&a,double dt,int n,bool solve)

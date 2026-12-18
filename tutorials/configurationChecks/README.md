@@ -30,21 +30,21 @@ Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` (which `Allrun` calls) has its own driver and
 message format; it uses only helpers from the shared library, not its
-reference grammar. It runs the 160 checks in `checks`, serial except the 18
-`np=2` and 2 `np=3` checks, then the 64 comparisons in `comparisons`:
+reference grammar. It runs the 163 checks in `checks`, serial except the 18
+`np=2` and 2 `np=3` checks, then the 66 comparisons in `comparisons`:
 
-- 82 `pass` checks: every log must end cleanly with no FOAM FATAL error, and
-  the written files must match `regression/manifests/<name>` (82 manifests).
+- 85 `pass` checks: every log must end cleanly with no FOAM FATAL error, and
+  the written files must match `regression/manifests/<name>` (85 manifests).
   12 of them also run a script from `post/` (`restartLatestTime` 9 times,
   `recomputePseudoECG`, `eikonalECGGradientCheck`,
   `bathBidomainInterfaceMetrics`).
 - 78 `fail:<text>` checks: the run or its preparation must stop with a FOAM
   FATAL error that mentions `<text>`.
-- 64 comparisons: 18 `same` (identical file), 17 `differ` (the option has an
-  effect) and 29 `close:<rtol>:<atol>` (parallel against serial, the
+- 66 comparisons: 18 `same` (identical file), 18 `differ` (the option has an
+  effect) and 30 `close:<rtol>:<atol>` (parallel against serial, the
   recomputed against the solver's pseudo-ECG, and batched ionic models against
   scalar ones, with `applications/scripts/cardiacCompareCases`; 22 at rtol
-  1e-6, atol 1e-12, one at rtol 1e-7, atol 1e-15, two at atol 1e-3 V, and four at rtol 1e-8,
+  1e-6, atol 1e-12, one at rtol 1e-7, atol 1e-15, three at atol 1e-3 V, and four at rtol 1e-8,
   atol 1e-10 for the CUDA against the host backend of a batched model). A
   comparison is skipped unless both of its checks ran.
 

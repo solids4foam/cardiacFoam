@@ -67,6 +67,8 @@ namespace Foam
     (
         double t,
         const double* d_CONSTANTS,
+        const double* d_CELL_CONSTANTS,
+        bool useCellConstants,
         int N,
         const double* d_STATES,
         double* d_RATES,
@@ -79,6 +81,8 @@ namespace Foam
     (
         double t,
         const double* d_CONSTANTS,
+        const double* d_CELL_CONSTANTS,
+        bool useCellConstants,
         int N,
         const double* d_STATES,
         double* d_RATES,
@@ -209,6 +213,48 @@ Foam::List<Foam::word> Foam::CourtemancheBatched::supportedTissueTypes() const
     return {"myocyte"};
 }
 
+
+Foam::scalarField Foam::CourtemancheBatched::constantsForTissue
+(
+    const label tissueFlag
+) const
+{
+    scalarField constants(NUM_CONSTANTS, 0.0);
+    scalarField rates(NUM_STATES, 0.0);
+    scalarField states(NUM_STATES, 0.0);
+
+    CourtemancheinitConsts
+    (
+        constants.data(), rates.data(), states.data(), tissueFlag, dict()
+    );
+
+    ionicModelIO::applyConstantOverrides
+    (
+        constants, ioConstantNames(), NUM_CONSTANTS, dict(), type(),
+        tissueFlag
+    );
+
+    return constants;
+}
+
+
+Foam::scalarField Foam::CourtemancheBatched::initialStatesForTissue
+(
+    const label tissueFlag
+) const
+{
+    scalarField constants(NUM_CONSTANTS, 0.0);
+    scalarField rates(NUM_STATES, 0.0);
+    scalarField states(NUM_STATES, 0.0);
+
+    CourtemancheinitConsts
+    (
+        constants.data(), rates.data(), states.data(), tissueFlag, dict()
+    );
+
+    return states;
+}
+
 void Foam::CourtemancheBatched::evaluateState
 (
     const scalar modelTime,
@@ -221,6 +267,30 @@ void Foam::CourtemancheBatched::evaluateState
     (
         modelTime,
         CONSTANTS_.data(),
+        rateValues.data(),
+        const_cast<scalarUList&>(stateValues).data(),
+        algebraicValues.data(),
+        tissue(),
+        solveVmWithinODESolver(),
+        stimulusProtocol()
+    );
+}
+
+
+void Foam::CourtemancheBatched::evaluateState
+(
+    const label cellI,
+    const scalar modelTime,
+    const scalarUList& stateValues,
+    scalarUList& rateValues,
+    scalarUList& algebraicValues
+) const
+{
+    scalarField& cellConstants = constants(cellI);
+    CourtemanchecomputeVariables
+    (
+        modelTime,
+        cellConstants.data(),
         rateValues.data(),
         const_cast<scalarUList&>(stateValues).data(),
         algebraicValues.data(),
@@ -294,14 +364,13 @@ void Foam::CourtemancheBatched::evaluateHotPathState
     scalarUList& supportValues
 ) const
 {
-    (void)cellI;
     const StimulusProtocolPOD stimulus =
         stimulusIO::toPOD(stimulusProtocol());
 
     CourtemancheComputeVariablesBatch
     (
         modelTime,
-        CONSTANTS_.data(),
+        constants(cellI).data(),
         1,
         0,
         1,
@@ -337,6 +406,40 @@ bool Foam::CourtemancheBatched::rushLarsenParametersFromHotPathSupport
     (
         entry,
         CONSTANTS_,
+        supportValues,
+        VSMALL,
+        steadyState,
+        tau
+    );
+}
+
+
+bool Foam::CourtemancheBatched::rushLarsenParametersFromHotPathSupport
+(
+    const label cellI,
+    const label stateI,
+    const scalarUList& stateValues,
+    const scalarUList& rateValues,
+    const scalarUList& supportValues,
+    scalar& steadyState,
+    scalar& tau
+) const
+{
+    scalarField& cellConstants = constants(cellI);
+    if (stateI < 0 || stateI >= NUM_STATES) return false;
+
+    if (stateI == cajsr_v)
+    {
+        tau = supportValues[COURTEMANCHE_BATCH_SUPPORT_tau_cajsr_v];
+        steadyState = supportValues[COURTEMANCHE_BATCH_SUPPORT_gInf_cajsr_v];
+        return validRushLarsenParameters(tau, steadyState);
+    }
+
+    const auto& entry = CourtemancheRushLarsenDispatch[stateI];
+    return resolveSupportRushLarsenEntry
+    (
+        entry,
+        cellConstants,
         supportValues,
         VSMALL,
         steadyState,
@@ -431,6 +534,7 @@ void Foam::CourtemanchecompactBatched::solveOnDevice
     setIOEvaluationModelTime(tStart);
 
     prepareCudaStorage(CONSTANTS_);
+    uploadHeterogeneousConstants(cuda_);
     if (useVmExtrapolant)
     {
         cuda_.uploadVmExtrapolant
@@ -479,7 +583,7 @@ void Foam::CourtemanchecompactBatched::solveOnDevice
             ? launchCourtemancheFixedVoltageBatchKernel : launchCourtemancheBatchKernel;
         launch
         (
-            tSub, cuda_.d_constants, static_cast<int>(N),
+            tSub, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N),
             cuda_.d_states, cuda_.d_rates, cuda_.d_support,
             solveVm, stimulusPOD_
         );
@@ -516,7 +620,7 @@ void Foam::CourtemanchecompactBatched::solveOnDevice
                     {
                         (fixedVoltageRushLarsen ? launchCourtemancheFixedVoltageBatchKernel : launchCourtemancheBatchKernel)
                         (
-                            tMid, cuda_.d_constants, static_cast<int>(N), cuda_.d_states, cuda_.d_rates, cuda_.d_support, solveVm, stimulusPOD_
+                            tMid, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N), cuda_.d_states, cuda_.d_rates, cuda_.d_support, solveVm, stimulusPOD_
                         );
                     },
                     rushLarsenStep
@@ -543,7 +647,7 @@ void Foam::CourtemanchecompactBatched::solveOnDevice
         ? launchCourtemancheFixedVoltageBatchKernel : launchCourtemancheBatchKernel;
     launchEndpoint
     (
-        tStart + dtModel, cuda_.d_constants, static_cast<int>(N),
+        tStart + dtModel, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N),
         cuda_.d_states, cuda_.d_rates, cuda_.d_support,
         solveVm, stimulusPOD_
     );

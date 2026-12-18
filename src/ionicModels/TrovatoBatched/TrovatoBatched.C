@@ -93,6 +93,8 @@ namespace Foam
     (
         double t,
         const double* d_CONSTANTS,
+        const double* d_CELL_CONSTANTS,
+        bool useCellConstants,
         int N,
         const double* d_STATES,
         double* d_RATES,
@@ -105,6 +107,8 @@ namespace Foam
     (
         double t,
         const double* d_CONSTANTS,
+        const double* d_CELL_CONSTANTS,
+        bool useCellConstants,
         int N,
         const double* d_STATES,
         double* d_RATES,
@@ -235,6 +239,48 @@ Foam::List<Foam::word> Foam::TrovatoBatched::supportedTissueTypes() const
     return {"myocyte"};
 }
 
+
+Foam::scalarField Foam::TrovatoBatched::constantsForTissue
+(
+    const label tissueFlag
+) const
+{
+    scalarField constants(NUM_CONSTANTS, 0.0);
+    scalarField rates(NUM_STATES, 0.0);
+    scalarField states(NUM_STATES, 0.0);
+
+    TrovatoinitConsts
+    (
+        constants.data(), rates.data(), states.data(), tissueFlag, dict()
+    );
+
+    ionicModelIO::applyConstantOverrides
+    (
+        constants, ioConstantNames(), NUM_CONSTANTS, dict(), type(),
+        tissueFlag
+    );
+
+    return constants;
+}
+
+
+Foam::scalarField Foam::TrovatoBatched::initialStatesForTissue
+(
+    const label tissueFlag
+) const
+{
+    scalarField constants(NUM_CONSTANTS, 0.0);
+    scalarField rates(NUM_STATES, 0.0);
+    scalarField states(NUM_STATES, 0.0);
+
+    TrovatoinitConsts
+    (
+        constants.data(), rates.data(), states.data(), tissueFlag, dict()
+    );
+
+    return states;
+}
+
 void Foam::TrovatoBatched::evaluateState
 (
     const scalar modelTime,
@@ -247,6 +293,30 @@ void Foam::TrovatoBatched::evaluateState
     (
         modelTime,
         CONSTANTS_.data(),
+        rateValues.data(),
+        const_cast<scalarUList&>(stateValues).data(),
+        algebraicValues.data(),
+        tissue(),
+        solveVmWithinODESolver(),
+        stimulusProtocol()
+    );
+}
+
+
+void Foam::TrovatoBatched::evaluateState
+(
+    const label cellI,
+    const scalar modelTime,
+    const scalarUList& stateValues,
+    scalarUList& rateValues,
+    scalarUList& algebraicValues
+) const
+{
+    scalarField& cellConstants = constants(cellI);
+    TrovatocomputeVariables
+    (
+        modelTime,
+        cellConstants.data(),
         rateValues.data(),
         const_cast<scalarUList&>(stateValues).data(),
         algebraicValues.data(),
@@ -281,6 +351,33 @@ void Foam::TrovatoBatched::evaluateHotPathState
         (
             TrovatoRushLarsenDispatch[stateI],
             CONSTANTS_,
+            algebraics,
+            supportValues
+        );
+    }
+    supportValues[Foam::TROVATO_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
+}
+
+
+void Foam::TrovatoBatched::evaluateHotPathState
+(
+    const label cellI,
+    const scalar modelTime,
+    const scalarUList& stateValues,
+    scalarUList& rateValues,
+    scalarUList& supportValues
+) const
+{
+    scalarField& cellConstants = constants(cellI);
+    scalarField algebraics(NUM_ALGEBRAIC, 0.0);
+    evaluateState(cellI, modelTime, stateValues, rateValues, algebraics);
+
+    for (label stateI = 0; stateI < NUM_STATES; ++stateI)
+    {
+        projectScalarRushLarsenEntryToSupport
+        (
+            TrovatoRushLarsenDispatch[stateI],
+            cellConstants,
             algebraics,
             supportValues
         );
@@ -376,6 +473,7 @@ void Foam::TrovatocompactBatched::solveOnDevice
     setIOEvaluationModelTime(tStart);
 
     prepareCudaStorage(CONSTANTS_);
+    uploadHeterogeneousConstants(cuda_);
     if (useVmExtrapolant)
     {
         cuda_.uploadVmExtrapolant
@@ -425,7 +523,7 @@ void Foam::TrovatocompactBatched::solveOnDevice
             : launchTrovatoBatchKernel;
         launch
         (
-            tSub, cuda_.d_constants, static_cast<int>(N),
+            tSub, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N),
             cuda_.d_states, cuda_.d_rates, cuda_.d_support,
             solveVm, stimulusPOD_
         );
@@ -462,7 +560,7 @@ void Foam::TrovatocompactBatched::solveOnDevice
                     {
                         (fixedVoltageRushLarsen ? launchTrovatoFixedVoltageBatchKernel : launchTrovatoBatchKernel)
                         (
-                            tMid, cuda_.d_constants, static_cast<int>(N), cuda_.d_states, cuda_.d_rates, cuda_.d_support, solveVm, stimulusPOD_
+                            tMid, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N), cuda_.d_states, cuda_.d_rates, cuda_.d_support, solveVm, stimulusPOD_
                         );
                     },
                     rushLarsenStep
@@ -490,7 +588,7 @@ void Foam::TrovatocompactBatched::solveOnDevice
         : launchTrovatoBatchKernel;
     launchEndpoint
     (
-        tStart + dtModel, cuda_.d_constants, static_cast<int>(N),
+        tStart + dtModel, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N),
         cuda_.d_states, cuda_.d_rates, cuda_.d_support,
         solveVm, stimulusPOD_
     );
@@ -524,6 +622,32 @@ bool Foam::TrovatoBatched::rushLarsenParametersFromHotPathSupport
     (
         TrovatoRushLarsenDispatch[stateI],
         CONSTANTS_,
+        supportValues,
+        VSMALL,
+        steadyState,
+        tau
+    );
+}
+
+
+bool Foam::TrovatoBatched::rushLarsenParametersFromHotPathSupport
+(
+    const label cellI,
+    const label stateI,
+    const scalarUList& stateValues,
+    const scalarUList& rateValues,
+    const scalarUList& supportValues,
+    scalar& steadyState,
+    scalar& tau
+) const
+{
+    scalarField& cellConstants = constants(cellI);
+    if (stateI < 0 || stateI >= NUM_STATES) return false;
+
+    return resolveSupportRushLarsenEntry
+    (
+        TrovatoRushLarsenDispatch[stateI],
+        cellConstants,
         supportValues,
         VSMALL,
         steadyState,

@@ -2,7 +2,7 @@
 #include "FixedVoltageReuseHarness.H"
 namespace Foam
 {
-void launchAlievPanfilovBatchKernel(double,const double*,int,const double*,double*,double*,bool,StimulusProtocolPOD);
+void launchAlievPanfilovBatchKernel(double,const double*, const double*, bool,int,const double*,double*,double*,bool,StimulusProtocolPOD);
 }
 void checkAlievPanfilovReuse()
 {
@@ -26,7 +26,7 @@ void checkAlievPanfilovReuse()
                 soa[u*n+cell]=0.2;soa[recovery_r*n+cell]=recovery;
             }
             ds.upload(soa);
-            Foam::launchAlievPanfilovBatchKernel(0,dc.data,n,ds.data,dr.data,da.data,solve,pod);
+            Foam::launchAlievPanfilovBatchKernel(0,dc.data,nullptr,false,n,ds.data,dr.data,da.data,solve,pod);
             Foam::AlievPanfilovComputeVariablesBatch(0,c.data(),n,0,n,soa.data(),rates.data(),support.data(),solve,pod);
             bool exact=true;
             compare(rates,dr.download(),"Aliev host/CUDA rates",exact);

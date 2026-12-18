@@ -70,8 +70,8 @@ time in `cardiac::ionic.advance` (the ionic update, on either backend),
   host-batched and the CUDA form of a model share `<Model>Batch.H`. TNNP and
   TWorld evaluate the scalar header on the host, so for these two the tests
   below are what ties host to device.
-- Per-cell constants (tissue regions, gradients) exist for Bueno-Orovio, TNNP,
-  ToRORd and TWorld. They are uploaded once and stay on the device.
+- Per-cell constants (tissue regions, gradients) work for all twelve models.
+  They are uploaded once and stay on the device.
 - With a prescribed voltage and Rush-Larsen, the gate coefficients that depend
   on voltage alone are computed in the first substep and reused in the others.
   Aliev-Panfilov has no such coefficient.

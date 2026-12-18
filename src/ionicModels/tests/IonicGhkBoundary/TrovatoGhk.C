@@ -6,7 +6,7 @@
 
 namespace Foam
 {
-void launchTrovatoBatchKernel(double,const double*,int,const double*,double*,double*,bool,StimulusProtocolPOD);
+void launchTrovatoBatchKernel(double,const double*, const double*, bool,int,const double*,double*,double*,bool,StimulusProtocolPOD);
 void launchTrovatoRushLarsenStepKernel(double*,const double*,const double*,double,int,int,bool,int);
 }
 
@@ -50,7 +50,7 @@ struct Model
     { Foam::TrovatoComputeVariablesBatch(0,c,n,cell,cell+1,s,r,a,solve,stimulus); }
     static void cuda(const double* c,const double*,bool,int n,double* s,
         double* r,double* a,bool solve,Foam::StimulusProtocolPOD stimulus)
-    { Foam::launchTrovatoBatchKernel(0,c,n,s,r,a,solve,stimulus); }
+    { Foam::launchTrovatoBatchKernel(0,c,nullptr,false,n,s,r,a,solve,stimulus); }
     static void advance(double* s,const double* r,const double* a,double dt,int n,bool solve)
     { Foam::launchTrovatoRushLarsenStepKernel(s,r,a,dt,n,nStates,solve,membrane_v); }
     static void hostAdvance(std::vector<double>& s,const std::vector<double>& r,

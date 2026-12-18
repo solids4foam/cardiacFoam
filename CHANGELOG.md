@@ -97,6 +97,13 @@ breaks existing cases with **Breaking**.
 
 ### Fixed
 
+- Batched `AlievPanfilov`, `Courtemanche`, `Fabbri`, `Gaur`, `Grandi`,
+  `PerisYague`, `Stewart` and `Trovato` use per-cell constants. Before, every
+  cell ran with the default constants: a gradient axis was ignored without a
+  message, and a `myocyte` region map with per-region overrides stopped at
+  set-up. The per-cell constants now reach the host evaluation, the
+  Rush–Larsen support and the CUDA kernels, as in the scalar models. Results
+  without heterogeneity are unchanged.
 - Bueno–Orovio (`BuenoOrovio`, `BuenoOrovioBatched`): below rest (u < 0) the
   slow gate's steady state `wInfty` is held at 1, its value at u = 0. Before,
   `1 - u/tauWInfty` rose above 1 there, and after an undershoot the next

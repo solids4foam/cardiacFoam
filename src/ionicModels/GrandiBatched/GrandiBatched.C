@@ -69,6 +69,8 @@ namespace Foam
     (
         double t,
         const double* d_CONSTANTS,
+        const double* d_CELL_CONSTANTS,
+        bool useCellConstants,
         int N,
         const double* d_STATES,
         double* d_RATES,
@@ -81,6 +83,8 @@ namespace Foam
     (
         double t,
         const double* d_CONSTANTS,
+        const double* d_CELL_CONSTANTS,
+        bool useCellConstants,
         int N,
         const double* d_STATES,
         double* d_RATES,
@@ -211,6 +215,48 @@ Foam::List<Foam::word> Foam::GrandiBatched::supportedTissueTypes() const
     return {"myocyte"};
 }
 
+
+Foam::scalarField Foam::GrandiBatched::constantsForTissue
+(
+    const label tissueFlag
+) const
+{
+    scalarField constants(NUM_CONSTANTS, 0.0);
+    scalarField rates(NUM_STATES, 0.0);
+    scalarField states(NUM_STATES, 0.0);
+
+    GrandiinitConsts
+    (
+        constants.data(), rates.data(), states.data(), tissueFlag, dict()
+    );
+
+    ionicModelIO::applyConstantOverrides
+    (
+        constants, ioConstantNames(), NUM_CONSTANTS, dict(), type(),
+        tissueFlag
+    );
+
+    return constants;
+}
+
+
+Foam::scalarField Foam::GrandiBatched::initialStatesForTissue
+(
+    const label tissueFlag
+) const
+{
+    scalarField constants(NUM_CONSTANTS, 0.0);
+    scalarField rates(NUM_STATES, 0.0);
+    scalarField states(NUM_STATES, 0.0);
+
+    GrandiinitConsts
+    (
+        constants.data(), rates.data(), states.data(), tissueFlag, dict()
+    );
+
+    return states;
+}
+
 void Foam::GrandiBatched::evaluateState
 (
     const scalar modelTime,
@@ -223,6 +269,30 @@ void Foam::GrandiBatched::evaluateState
     (
         modelTime,
         CONSTANTS_.data(),
+        rateValues.data(),
+        const_cast<scalarUList&>(stateValues).data(),
+        algebraicValues.data(),
+        tissue(),
+        solveVmWithinODESolver(),
+        stimulusProtocol()
+    );
+}
+
+
+void Foam::GrandiBatched::evaluateState
+(
+    const label cellI,
+    const scalar modelTime,
+    const scalarUList& stateValues,
+    scalarUList& rateValues,
+    scalarUList& algebraicValues
+) const
+{
+    scalarField& cellConstants = constants(cellI);
+    GrandicomputeVariables
+    (
+        modelTime,
+        cellConstants.data(),
         rateValues.data(),
         const_cast<scalarUList&>(stateValues).data(),
         algebraicValues.data(),
@@ -283,6 +353,52 @@ void Foam::GrandiBatched::evaluateHotPathState
     supportValues[GRANDI_BATCH_SUPPORT_dfdy_Csqn] = dfdy.Csqn;
 }
 
+
+void Foam::GrandiBatched::evaluateHotPathState
+(
+    const label cellI,
+    const scalar modelTime,
+    const scalarUList& stateValues,
+    scalarUList& rateValues,
+    scalarUList& supportValues
+) const
+{
+    scalarField& cellConstants = constants(cellI);
+    scalarField algebraics(NUM_ALGEBRAIC, 0.0);
+    evaluateState(cellI, modelTime, stateValues, rateValues, algebraics);
+
+    for (const auto& entry : GrandiRushLarsenDispatch)
+    {
+        projectScalarRushLarsenEntryToSupport
+        (
+            entry,
+            cellConstants,
+            algebraics,
+            supportValues
+        );
+    }
+
+    supportValues[GRANDI_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
+
+    const GrandiFastStateDerivatives dfdy =
+        GrandiFastStateSelfDerivatives
+        (
+            cellConstants.cdata(),
+            stateValues[Ca_i],
+            stateValues[Ca_sr],
+            stateValues[Csqn],
+            stateValues[buffCa_SLL_jn],
+            stateValues[buffCa_SLH_jn],
+            stateValues[buffCa_SLL_sl],
+            stateValues[buffCa_SLH_sl],
+            stateValues[ryr_o]
+        );
+    supportValues[GRANDI_BATCH_SUPPORT_dfdy_Ca_jn] = dfdy.Ca_jn;
+    supportValues[GRANDI_BATCH_SUPPORT_dfdy_Ca_sl] = dfdy.Ca_sl;
+    supportValues[GRANDI_BATCH_SUPPORT_dfdy_Ca_sr] = dfdy.Ca_sr;
+    supportValues[GRANDI_BATCH_SUPPORT_dfdy_Csqn] = dfdy.Csqn;
+}
+
 bool Foam::GrandiBatched::selfDerivativeFromHotPathSupport
 (
     const label stateI,
@@ -326,6 +442,33 @@ bool Foam::GrandiBatched::rushLarsenParametersFromHotPathSupport
     (
         entry,
         CONSTANTS_,
+        supportValues,
+        VSMALL,
+        steadyState,
+        tau
+    );
+}
+
+
+bool Foam::GrandiBatched::rushLarsenParametersFromHotPathSupport
+(
+    const label cellI,
+    const label stateI,
+    const scalarUList& stateValues,
+    const scalarUList& rateValues,
+    const scalarUList& supportValues,
+    scalar& steadyState,
+    scalar& tau
+) const
+{
+    scalarField& cellConstants = constants(cellI);
+    if (stateI < 0 || stateI >= NUM_STATES) return false;
+
+    const auto& entry = GrandiRushLarsenDispatch[stateI];
+    return resolveSupportRushLarsenEntry
+    (
+        entry,
+        cellConstants,
         supportValues,
         VSMALL,
         steadyState,
@@ -420,6 +563,7 @@ void Foam::GrandicompactBatched::solveOnDevice
     setIOEvaluationModelTime(tStart);
 
     prepareCudaStorage(CONSTANTS_);
+    uploadHeterogeneousConstants(cuda_);
     if (useVmExtrapolant)
     {
         cuda_.uploadVmExtrapolant
@@ -468,7 +612,7 @@ void Foam::GrandicompactBatched::solveOnDevice
             ? launchGrandiFixedVoltageBatchKernel : launchGrandiBatchKernel;
         launch
         (
-            tSub, cuda_.d_constants, static_cast<int>(N),
+            tSub, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N),
             cuda_.d_states, cuda_.d_rates, cuda_.d_support,
             solveVm, stimulusPOD_
         );
@@ -505,7 +649,7 @@ void Foam::GrandicompactBatched::solveOnDevice
                     {
                         (fixedVoltageRushLarsen ? launchGrandiFixedVoltageBatchKernel : launchGrandiBatchKernel)
                         (
-                            tMid, cuda_.d_constants, static_cast<int>(N), cuda_.d_states, cuda_.d_rates, cuda_.d_support, solveVm, stimulusPOD_
+                            tMid, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N), cuda_.d_states, cuda_.d_rates, cuda_.d_support, solveVm, stimulusPOD_
                         );
                     },
                     rushLarsenStep
@@ -532,7 +676,7 @@ void Foam::GrandicompactBatched::solveOnDevice
         ? launchGrandiFixedVoltageBatchKernel : launchGrandiBatchKernel;
     launchEndpoint
     (
-        tStart + dtModel, cuda_.d_constants, static_cast<int>(N),
+        tStart + dtModel, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N),
         cuda_.d_states, cuda_.d_rates, cuda_.d_support,
         solveVm, stimulusPOD_
     );

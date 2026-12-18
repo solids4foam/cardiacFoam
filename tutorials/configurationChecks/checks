@@ -47,6 +47,11 @@ monodomainVerificationNone             slab  monodomainVerificationNone         
 monodomainExplicitBatched              slab  monodomainExplicit                     pass  ionicProperties:ionicModel=BuenoOroviocompactBatched  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedSubsteps=10
 monodomainStewart                      slab  monodomainExplicit                     pass  ionicProperties:ionicModel=Stewart  ionicProperties:tissue=myocyte
 monodomainStewartBatched               slab  monodomainExplicit                     pass  ionicProperties:ionicModel=StewartcompactBatched  ionicProperties:tissue=myocyte  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedSubsteps=10
+# Per-cell constants: Gaur with GNa and GKr scaled along x by a gradient axis
+# (0/apicobasal of the variant), scalar and batched, and batched without it
+monodomainGaurGradient                 slab  monodomainGaurGradient                 pass
+monodomainGaurGradientBatched          slab  monodomainGaurGradient                 pass  ionicProperties:ionicModel=GaurcompactBatched  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedSubsteps=50  ionicProperties:batchedBackend=host
+monodomainGaurBatched                  slab  monodomainGaurGradient                 pass  ionicProperties:ionicModel=GaurcompactBatched  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedSubsteps=50  ionicProperties:batchedBackend=host  ionicProperties:ionicHeterogeneity!
 # The same batched models on a fixed backend: batchedBackend host runs
 # everywhere, cuda needs libionicModels built with CARDIAC_ENABLE_CUDA and an
 # NVIDIA device (skipped otherwise); the default, auto, picks cuda when it can

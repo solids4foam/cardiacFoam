@@ -56,14 +56,14 @@ namespace Foam
 {
     void launchGaurBatchKernel
     (
-        double t, const double* d_CONSTANTS, int N,
+        double t, const double* d_CONSTANTS, const double* d_CELL_CONSTANTS, bool useCellConstants, int N,
         const double* d_STATES, double* d_RATES, double* d_SUPPORT,
         int tissueFlag, bool solveVm, StimulusProtocolPOD stimulus
     );
 
     void launchGaurFixedVoltageBatchKernel
     (
-        double t, const double* d_CONSTANTS, int N,
+        double t, const double* d_CONSTANTS, const double* d_CELL_CONSTANTS, bool useCellConstants, int N,
         const double* d_STATES, double* d_RATES, double* d_SUPPORT,
         int tissueFlag, bool solveVm, StimulusProtocolPOD stimulus
     );
@@ -298,6 +298,7 @@ void Foam::GaurcompactBatched::solveOnDevice
     setIOEvaluationModelTime(tStart);
 
     prepareCudaStorage(CONSTANTS_);
+    uploadHeterogeneousConstants(cuda_);
     if (useVmExtrapolant)
     {
         cuda_.uploadVmExtrapolant
@@ -346,7 +347,7 @@ void Foam::GaurcompactBatched::solveOnDevice
             ? launchGaurFixedVoltageBatchKernel : launchGaurBatchKernel;
         launch
         (
-            tSub, cuda_.d_constants, static_cast<int>(N),
+            tSub, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N),
             cuda_.d_states, cuda_.d_rates, cuda_.d_support,
             tFlag, solveVm, stimulusPOD_
         );
@@ -383,7 +384,7 @@ void Foam::GaurcompactBatched::solveOnDevice
                     {
                         (fixedVoltageRushLarsen ? launchGaurFixedVoltageBatchKernel : launchGaurBatchKernel)
                         (
-                            tMid, cuda_.d_constants, static_cast<int>(N), cuda_.d_states, cuda_.d_rates, cuda_.d_support, tFlag, solveVm, stimulusPOD_
+                            tMid, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N), cuda_.d_states, cuda_.d_rates, cuda_.d_support, tFlag, solveVm, stimulusPOD_
                         );
                     },
                     rushLarsenStep
@@ -410,7 +411,7 @@ void Foam::GaurcompactBatched::solveOnDevice
         ? launchGaurFixedVoltageBatchKernel : launchGaurBatchKernel;
     launchEndpoint
     (
-        tStart + dtModel, cuda_.d_constants, static_cast<int>(N),
+        tStart + dtModel, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N),
         cuda_.d_states, cuda_.d_rates, cuda_.d_support,
         tFlag, solveVm, stimulusPOD_
     );
@@ -434,6 +435,56 @@ Foam::List<Foam::word> Foam::GaurBatched::supportedTissueTypes() const
 }
 
 
+Foam::scalarField Foam::GaurBatched::constantsForTissue
+(
+    const label tissueFlag
+) const
+{
+    scalarField constants(NUM_CONSTANTS, 0.0);
+    scalarField rates(NUM_STATES, 0.0);
+    scalarField states(NUM_STATES, 0.0);
+
+    // Note: unlike ToRORd_dynCl, Gaur's CellML core (GaurinitConsts) does
+    // not branch on tissueFlag at all -- it always returns the same bulk
+    // porcine-fitted baseline. All endo/M/epi (or any namedRegions) tissue
+    // differentiation for Gaur comes entirely from ionicConstantOverrides,
+    // applied below.
+    GaurinitConsts
+    (
+        constants.data(), rates.data(), states.data(), tissueFlag, dict()
+    );
+
+    ionicModelIO::applyConstantOverrides
+    (
+        constants, GaurCONSTANTS_NAMES, NUM_CONSTANTS, dict(), type(),
+        tissueFlag
+    );
+
+    return constants;
+}
+
+
+Foam::scalarField Foam::GaurBatched::initialStatesForTissue
+(
+    const label tissueFlag
+) const
+{
+    scalarField constants(NUM_CONSTANTS, 0.0);
+    scalarField rates(NUM_STATES, 0.0);
+    scalarField states(NUM_STATES, 0.0);
+
+    // See the note in constantsForTissue() above: tissueFlag is unused by
+    // GaurinitConsts, so these initial states are identical regardless of
+    // tissueFlag.
+    GaurinitConsts
+    (
+        constants.data(), rates.data(), states.data(), tissueFlag, dict()
+    );
+
+    return states;
+}
+
+
 void Foam::GaurBatched::evaluateState
 (
     const scalar modelTime,
@@ -446,6 +497,29 @@ void Foam::GaurBatched::evaluateState
     (
         modelTime,
         CONSTANTS_.data(),
+        rateValues.data(),
+        const_cast<scalarUList&>(stateValues).data(),
+        algebraicValues.data(),
+        solveVmWithinODESolver(),
+        stimulusProtocol()
+    );
+}
+
+
+void Foam::GaurBatched::evaluateState
+(
+    const label cellI,
+    const scalar modelTime,
+    const scalarUList& stateValues,
+    scalarUList& rateValues,
+    scalarUList& algebraicValues
+) const
+{
+    scalarField& cellConstants = constants(cellI);
+    GaurcomputeVariables
+    (
+        modelTime,
+        cellConstants.data(),
         rateValues.data(),
         const_cast<scalarUList&>(stateValues).data(),
         algebraicValues.data(),
@@ -496,6 +570,43 @@ void Foam::GaurBatched::evaluateHotPathState
     supportValues[GAUR_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
 }
 
+
+void Foam::GaurBatched::evaluateHotPathState
+(
+    const label cellI,
+    const scalar modelTime,
+    const scalarUList& stateValues,
+    scalarUList& rateValues,
+    scalarUList& supportValues
+) const
+{
+    scalarField& cellConstants = constants(cellI);
+    scalarField algebraics(NUM_ALGEBRAIC, 0.0);
+    evaluateState(cellI, modelTime, stateValues, rateValues, algebraics);
+
+    for (const auto& entry : GaurRushLarsenDispatch)
+    {
+        projectScalarRushLarsenEntryToSupport
+        (
+            entry,
+            cellConstants,
+            algebraics,
+            supportValues
+        );
+    }
+
+    const scalar alpha = algebraics[AV_alpha_aa];
+    const scalar beta = algebraics[AV_beta_aa];
+    const scalar sum = alpha + beta;
+    if (sum > VSMALL && std::isfinite(sum))
+    {
+        supportValues[GAUR_BATCH_SUPPORT_tau_aa] = 1.0/sum;
+        supportValues[GAUR_BATCH_SUPPORT_gInf_aa] = alpha/sum;
+    }
+
+    supportValues[GAUR_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
+}
+
 bool Foam::GaurBatched::rushLarsenParametersFromHotPathSupport
 (
     const label stateI,
@@ -520,6 +631,40 @@ bool Foam::GaurBatched::rushLarsenParametersFromHotPathSupport
     (
         entry,
         CONSTANTS_,
+        supportValues,
+        VSMALL,
+        steadyState,
+        tau
+    );
+}
+
+
+bool Foam::GaurBatched::rushLarsenParametersFromHotPathSupport
+(
+    const label cellI,
+    const label stateI,
+    const scalarUList& stateValues,
+    const scalarUList& rateValues,
+    const scalarUList& supportValues,
+    scalar& steadyState,
+    scalar& tau
+) const
+{
+    scalarField& cellConstants = constants(cellI);
+    if (stateI < 0 || stateI >= NUM_STATES) return false;
+
+    if (stateI == ITo_aa)
+    {
+        tau = supportValues[GAUR_BATCH_SUPPORT_tau_aa];
+        steadyState = supportValues[GAUR_BATCH_SUPPORT_gInf_aa];
+        return validRushLarsenParameters(tau, steadyState);
+    }
+
+    const auto& entry = GaurRushLarsenDispatch[stateI];
+    return resolveSupportRushLarsenEntry
+    (
+        entry,
+        cellConstants,
         supportValues,
         VSMALL,
         steadyState,
