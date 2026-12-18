@@ -39,7 +39,10 @@ Description
     (default grad(<field>)), lagged to its last evaluation. The implicit
     coefficient is that of fixedValue; the correction is explicit. Until the
     gradient is registered (in the first evaluation of the gradient itself)
-    the correction is zero.
+    the correction is zero. A gradient scheme that sets the wall values of
+    the gradient from snGrad should use correctBoundaryGradient, which takes
+    the correction from the gradient it has just computed;
+    sealedWallLeastSquares and correctedGauss do.
 
     The correction is only as good as the wall-cell gradient: with
     leastSquares, which pairs the face-centre value with the normal vector
@@ -90,7 +93,11 @@ class nonOrthogonalFixedValueFvPatchScalarField
 
     // Private Member Functions
 
-        //- Explicit correction k.grad(q)_P on each face
+        //- Explicit correction k.grad(q)_P on each face, from the owner
+        //  cell gradients ownerGrad
+        tmp<scalarField> correction(const vectorField& ownerGrad) const;
+
+        //- Explicit correction with the registered cell gradient
         tmp<scalarField> correction() const;
 
 
@@ -165,6 +172,10 @@ public:
 
         //- Face normal gradient with the non-orthogonal correction
         virtual tmp<scalarField> snGrad() const;
+
+        //- Face normal gradient with the correction from the given owner
+        //  cell gradients, e.g. those a gradient scheme has just computed
+        tmp<scalarField> snGradFromGradient(const vectorField& ownerGrad) const;
 
         //- Boundary coefficients of the face normal gradient
         virtual tmp<scalarField> gradientBoundaryCoeffs() const;

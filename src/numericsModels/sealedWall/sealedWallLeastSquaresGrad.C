@@ -25,6 +25,7 @@ Author
 #include "centredCPCCellToCellStencilObject.H"
 #include "leastSquaresGrad.H"
 #include "gaussGrad.H"
+#include "correctBoundaryGradient.H"
 
 // * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
 
@@ -100,6 +101,9 @@ Foam::fv::sealedWallLeastSquaresGrad::calcGrad
 
     if (!maxCondition_ && !sealedWallPolicy::anyWall(states))
     {
+        // leastSquares set the wall values of nonOrthogonalFixedValue
+        // patches with the registered gradient
+        correctBoundaryGradient(vsf, tGrad.ref(), true);
         return tGrad;
     }
 
@@ -162,7 +166,7 @@ Foam::fv::sealedWallLeastSquaresGrad::calcGrad
     }
 
     grad.correctBoundaryConditions();
-    gaussGrad<scalar>::correctBoundaryConditions(vsf, grad);
+    correctBoundaryGradient(vsf, grad);
 
     return tGrad;
 }

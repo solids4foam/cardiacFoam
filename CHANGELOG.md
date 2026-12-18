@@ -79,6 +79,15 @@ breaks existing cases with **Breaking**.
 
 ### Fixed
 
+- The eikonal Newton solver (`eikonalNonlinearSolver newton`) converges with
+  `nonOrthogonalFixedValue` walls on non-orthogonal meshes and the
+  `sealedWallLeastSquares` gradient. The wall values of the gradient took the
+  wall correction from the previous gradient, so the residual depended on the
+  previous evaluation and Newton failed in its first step. `correctedGauss`
+  gets the same fix, but it starts from the previous gradient by default, so
+  Newton still fails with it; with `start gauss` it needs enough corrections
+  to converge the gradient in each evaluation. The outer iteration converges
+  to the same result as before (#126).
 - Bath bidomain cases with a myocardium `cellZone` no longer stop at start-up
   ("no fvMeshSubset mapping was supplied") or read `phiI` at the wrong size
   on restart when cardiacFoam is built with GCC 13, as on the OpenCFD
