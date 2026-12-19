@@ -81,7 +81,6 @@ addToRunTimeSelectionTable(ionicModel, MyModel, dictionary);
 ## `ionicModel/` support layers
 
 - `ionicSelector` — shared tissue/dimension selection logic
-- `ionicModelGPU` — GPU-oriented ionic-model layer
 - `ionicModelFamilyInfo` — state, voltage and clock metadata shared by the
   scalar and batched form of a model
 - `ionicReactionBlock` — the `cellOdeModel` of a configured scalar or
