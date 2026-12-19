@@ -124,11 +124,13 @@ public:
 
     virtual List<word> supportedTissueTypes() const override final;
 
-    //- Constants and initial states of a tissue, for region heterogeneity
-    virtual scalarField constantsForTissue(const label tissueFlag) const
-        override final;
-    virtual scalarField initialStatesForTissue(const label tissueFlag) const
-        override final;
+    virtual void initConsts
+    (
+        double* constants,
+        double* rates,
+        double* states,
+        const label tissueFlag
+    ) const override final;
     virtual List<word> supportedDimensions() const override final
     {
         return {};

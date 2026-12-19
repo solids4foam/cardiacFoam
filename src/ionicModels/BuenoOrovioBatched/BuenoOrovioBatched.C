@@ -170,40 +170,7 @@ Foam::BuenoOrovioBatched::BuenoOrovioBatched
   , useEulerFusion_(dict.lookupOrDefault<Switch>("batchedEulerFusion", false))
 #endif
 {
-    ionicModel::setTissueFromDict();
-
-    setHotPathSupportSize(NUM_BO_BATCH_SUPPORT);
-
-    double initialRates[NUM_STATES] = {0.0};
-    double initialStates[NUM_STATES] = {0.0};
-
-    BuenoOrovioinitConsts
-    (
-        CONSTANTS_.data(),
-        initialRates,
-        initialStates,
-        tissue(),
-        dict
-    );
-
-    applyIonicConstantOverrides();
-
-    for (label cellI = 0; cellI < nCells(); ++cellI)
-    {
-        for (label stateI = 0; stateI < NUM_STATES; ++stateI)
-        {
-            state(cellI, stateI) = initialStates[stateI];
-            rate(cellI, stateI) = initialRates[stateI];
-        }
-    }
-
-    configurePersistentAlgebraics();
-    syncAllToIO();
-
-    if (!utilitiesMode())
-    {
-        setStimulusProtocolFromDict(dict);
-    }
+    initialise(NUM_BO_BATCH_SUPPORT);
 }
 
 #ifdef HAS_CUDA
@@ -444,56 +411,18 @@ Foam::List<Foam::word> Foam::BuenoOrovioBatched::supportedTissueTypes() const
 }
 
 
-Foam::scalarField Foam::BuenoOrovioBatched::constantsForTissue
+void Foam::BuenoOrovioBatched::initConsts
 (
+    double* constants,
+    double* rates,
+    double* states,
     const label tissueFlag
 ) const
 {
-    scalarField constants(NUM_CONSTANTS, 0.0);
-    scalarField rates(NUM_STATES, 0.0);
-    scalarField states(NUM_STATES, 0.0);
-
     BuenoOrovioinitConsts
     (
-        constants.data(),
-        rates.data(),
-        states.data(),
-        tissueFlag,
-        dict()
+        constants, rates, states, tissueFlag, dict()
     );
-
-    ionicModelIO::applyConstantOverrides
-    (
-        constants,
-        BuenoOrovioCONSTANTS_NAMES,
-        NUM_CONSTANTS,
-        dict(),
-        type(),
-        tissueFlag
-    );
-
-    return constants;
-}
-
-Foam::scalarField Foam::BuenoOrovioBatched::initialStatesForTissue
-(
-    const label tissueFlag
-) const
-{
-    scalarField constants(NUM_CONSTANTS, 0.0);
-    scalarField rates(NUM_STATES, 0.0);
-    scalarField states(NUM_STATES, 0.0);
-
-    BuenoOrovioinitConsts
-    (
-        constants.data(),
-        rates.data(),
-        states.data(),
-        tissueFlag,
-        dict()
-    );
-
-    return states;
 }
 
 void Foam::BuenoOrovioBatched::evaluateState

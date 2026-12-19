@@ -89,8 +89,18 @@ protected:
         const scalarUList& supportValues
     ) const override final;
 
-    virtual scalarField constantsForTissue(const label tissueFlag) const
-        override final;
+    virtual void initConsts
+    (
+        double* constants,
+        double* rates,
+        double* states,
+        const label tissueFlag
+    ) const override final;
+
+    virtual scalarField initialStatesForTissue(const label) const override final
+    {
+        return scalarField();
+    }
 
     virtual void evaluateState
     (

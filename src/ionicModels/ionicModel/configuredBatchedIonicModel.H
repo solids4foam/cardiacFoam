@@ -98,6 +98,93 @@ protected:
         metadata_(metadata)
     {}
 
+    //- Constants, initial rates and initial states of the model for a
+    //  tissue
+    virtual void initConsts
+    (
+        double* constants,
+        double* rates,
+        double* states,
+        const label tissueFlag
+    ) const = 0;
+
+    //- Last step of a model constructor: tissue and sex, the constants and
+    //  initial states of every cell, the stimulus and the IO rows
+    void initialise(const label nHotPathSupport)
+    {
+        setTissueFromDict();
+        setSexFromDict();
+        setHotPathSupportSize(nHotPathSupport);
+
+        scalarField initialRates(metadata_.nStates, 0.0);
+        scalarField initialStates(metadata_.nStates, 0.0);
+
+        initConsts
+        (
+            CONSTANTS_.data(),
+            initialRates.data(),
+            initialStates.data(),
+            tissue()
+        );
+
+        applyIonicConstantOverrides();
+
+        for (label cellI = 0; cellI < nCells(); ++cellI)
+        {
+            for (label stateI = 0; stateI < metadata_.nStates; ++stateI)
+            {
+                state(cellI, stateI) = initialStates[stateI];
+                rate(cellI, stateI) = initialRates[stateI];
+            }
+        }
+
+        configurePersistentAlgebraics();
+        syncAllToIO();
+
+        if (!utilitiesMode())
+        {
+            setStimulusProtocolFromDict(dict());
+        }
+    }
+
+    virtual scalarField constantsForTissue
+    (
+        const label tissueFlag
+    ) const override
+    {
+        scalarField constants(metadata_.nConstants, 0.0);
+        scalarField rates(metadata_.nStates, 0.0);
+        scalarField states(metadata_.nStates, 0.0);
+
+        initConsts(constants.data(), rates.data(), states.data(), tissueFlag);
+
+        ionicModelIO::applyConstantOverrides
+        (
+            constants,
+            metadata_.constantNames,
+            metadata_.nConstants,
+            dict(),
+            type(),
+            tissueFlag
+        );
+
+        return constants;
+    }
+
+    virtual scalarField initialStatesForTissue
+    (
+        const label tissueFlag
+    ) const override
+    {
+        scalarField constants(metadata_.nConstants, 0.0);
+        scalarField rates(metadata_.nStates, 0.0);
+        scalarField states(metadata_.nStates, 0.0);
+
+        initConsts(constants.data(), rates.data(), states.data(), tissueFlag);
+
+        return states;
+    }
+
     bool hasHeterogeneousConstants() const
     {
         return !HETEROGENEOUS_CONSTANTS_.empty();

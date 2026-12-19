@@ -346,42 +346,7 @@ Foam::TWorldBatched::TWorldBatched
   , profileCudaPhases_(dict.lookupOrDefault<Switch>("batchedCudaDetailedProfiling", false))
 #endif
 {
-    ionicModel::setTissueFromDict();
-    ionicModel::setSexFromDict();
-
-    setHotPathSupportSize(NUM_TWORLD_BATCH_SUPPORT);
-
-    double initialRates[NUM_STATES] = {0.0};
-    double initialStates[NUM_STATES] = {0.0};
-
-    TWorldinitConsts
-    (
-        CONSTANTS_.data(),
-        initialRates,
-        initialStates,
-        tissue(),
-        sex(),
-        dict
-    );
-
-    applyIonicConstantOverrides();
-
-    for (label cellI = 0; cellI < nCells(); ++cellI)
-    {
-        for (label stateI = 0; stateI < NUM_STATES; ++stateI)
-        {
-            state(cellI, stateI) = initialStates[stateI];
-            rate(cellI, stateI)  = initialRates[stateI];
-        }
-    }
-
-    configurePersistentAlgebraics();
-    syncAllToIO();
-
-    if (!utilitiesMode())
-    {
-        setStimulusProtocolFromDict(dict);
-    }
+    initialise(NUM_TWORLD_BATCH_SUPPORT);
 }
 
 
@@ -676,36 +641,18 @@ Foam::List<Foam::word> Foam::TWorldBatched::supportedSexTypes() const
 }
 
 
-Foam::scalarField Foam::TWorldBatched::constantsForTissue
+void Foam::TWorldBatched::initConsts
 (
+    double* constants,
+    double* rates,
+    double* states,
     const label tissueFlag
 ) const
 {
-    scalarField constants(NUM_CONSTANTS, 0.0);
-    scalarField rates(NUM_STATES, 0.0);
-    scalarField states(NUM_STATES, 0.0);
-
     TWorldinitConsts
     (
-        constants.data(),
-        rates.data(),
-        states.data(),
-        tissueFlag,
-        sex(),
-        dict()
+        constants, rates, states, tissueFlag, sex(), dict()
     );
-
-    ionicModelIO::applyConstantOverrides
-    (
-        constants,
-        TWorldCONSTANTS_NAMES,
-        NUM_CONSTANTS,
-        dict(),
-        type(),
-        tissueFlag
-    );
-
-    return constants;
 }
 
 Foam::scalarField Foam::TWorldBatched::initialStatesForTissue
@@ -1005,3 +952,4 @@ Foam::scalar Foam::TWorldBatched::reactionCurrent
     markIODirty();
     return a[Iion_cm];
 }
+

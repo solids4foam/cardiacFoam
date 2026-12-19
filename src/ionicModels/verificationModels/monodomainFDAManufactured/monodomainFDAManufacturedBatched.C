@@ -184,9 +184,11 @@ Foam::monodomainFDAManufacturedBatched::~monodomainFDAManufacturedBatched()
 }
 
 
-Foam::scalarField
-Foam::monodomainFDAManufacturedBatched::constantsForTissue
+void Foam::monodomainFDAManufacturedBatched::initConsts
 (
+    double* constants,
+    double* rates,
+    double* states,
     const label dimension
 ) const
 {
@@ -197,11 +199,33 @@ Foam::monodomainFDAManufacturedBatched::constantsForTissue
             << exit(FatalError);
     }
 
-    scalarField values(NUM_CONSTANTS, 0.0);
-    values[Cm] = 2.0;
-    values[Chi] = 3.0;
-    values[Beta] = dimension == 1 ? -1.1 : dimension == 2 ? -5.9 : -8.6;
-    return values;
+    for (label i = 0; i < NUM_CONSTANTS; ++i)
+    {
+        constants[i] = 0.0;
+    }
+    for (label i = 0; i < NUM_STATES; ++i)
+    {
+        rates[i] = 0.0;
+        states[i] = 0.0;
+    }
+
+    constants[Cm] = 2.0;
+    constants[Chi] = 3.0;
+    constants[Beta] = dimension == 1 ? -1.1 : dimension == 2 ? -5.9 : -8.6;
+}
+
+
+Foam::scalarField
+Foam::monodomainFDAManufacturedBatched::constantsForTissue
+(
+    const label dimension
+) const
+{
+    scalarField constants(NUM_CONSTANTS, 0.0);
+    scalarField rates(NUM_STATES, 0.0);
+    scalarField states(NUM_STATES, 0.0);
+    initConsts(constants.data(), rates.data(), states.data(), dimension);
+    return constants;
 }
 
 
@@ -211,8 +235,11 @@ Foam::monodomainFDAManufacturedBatched::initialStatesForTissue
     const label dimension
 ) const
 {
-    (void)dimension;
-    return scalarField(NUM_STATES, 0.0);
+    scalarField constants(NUM_CONSTANTS, 0.0);
+    scalarField rates(NUM_STATES, 0.0);
+    scalarField states(NUM_STATES, 0.0);
+    initConsts(constants.data(), rates.data(), states.data(), dimension);
+    return states;
 }
 
 

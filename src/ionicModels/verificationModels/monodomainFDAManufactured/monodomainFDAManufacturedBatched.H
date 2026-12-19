@@ -91,6 +91,14 @@ protected:
         return {"1D", "2D", "3D"};
     }
 
+    virtual void initConsts
+    (
+        double* constants,
+        double* rates,
+        double* states,
+        const label dimension
+    ) const override final;
+
     virtual scalarField constantsForTissue(const label dimension) const
         override final;
 

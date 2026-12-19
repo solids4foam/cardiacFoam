@@ -140,40 +140,7 @@ Foam::GaurBatched::GaurBatched
     ),
     stimulusPOD_()
 {
-    ionicModel::setTissueFromDict();
-
-    setHotPathSupportSize(NUM_GAUR_BATCH_SUPPORT);
-
-    double initialRates[NUM_STATES] = {0.0};
-    double initialStates[NUM_STATES] = {0.0};
-
-    GaurinitConsts
-    (
-        CONSTANTS_.data(),
-        initialRates,
-        initialStates,
-        tissue(),
-        dict
-    );
-
-    applyIonicConstantOverrides();
-
-    for (label cellI = 0; cellI < nCells(); ++cellI)
-    {
-        for (label stateI = 0; stateI < NUM_STATES; ++stateI)
-        {
-            state(cellI, stateI) = initialStates[stateI];
-            rate(cellI, stateI) = initialRates[stateI];
-        }
-    }
-
-    configurePersistentAlgebraics();
-    syncAllToIO();
-
-    if (!utilitiesMode())
-    {
-        setStimulusProtocolFromDict(dict);
-    }
+    initialise(NUM_GAUR_BATCH_SUPPORT);
 }
 
 
@@ -386,55 +353,21 @@ Foam::List<Foam::word> Foam::GaurBatched::supportedTissueTypes() const
 }
 
 
-Foam::scalarField Foam::GaurBatched::constantsForTissue
+void Foam::GaurBatched::initConsts
 (
+    double* constants,
+    double* rates,
+    double* states,
     const label tissueFlag
 ) const
 {
-    scalarField constants(NUM_CONSTANTS, 0.0);
-    scalarField rates(NUM_STATES, 0.0);
-    scalarField states(NUM_STATES, 0.0);
-
-    // Note: unlike ToRORd_dynCl, Gaur's CellML core (GaurinitConsts) does
-    // not branch on tissueFlag at all -- it always returns the same bulk
-    // porcine-fitted baseline. All endo/M/epi (or any namedRegions) tissue
-    // differentiation for Gaur comes entirely from ionicConstantOverrides,
-    // applied below.
+    // GaurinitConsts does not branch on tissueFlag: endo, M and epi
+    // differ only through ionicConstantOverrides
     GaurinitConsts
     (
-        constants.data(), rates.data(), states.data(), tissueFlag, dict()
+        constants, rates, states, tissueFlag, dict()
     );
-
-    ionicModelIO::applyConstantOverrides
-    (
-        constants, GaurCONSTANTS_NAMES, NUM_CONSTANTS, dict(), type(),
-        tissueFlag
-    );
-
-    return constants;
 }
-
-
-Foam::scalarField Foam::GaurBatched::initialStatesForTissue
-(
-    const label tissueFlag
-) const
-{
-    scalarField constants(NUM_CONSTANTS, 0.0);
-    scalarField rates(NUM_STATES, 0.0);
-    scalarField states(NUM_STATES, 0.0);
-
-    // See the note in constantsForTissue() above: tissueFlag is unused by
-    // GaurinitConsts, so these initial states are identical regardless of
-    // tissueFlag.
-    GaurinitConsts
-    (
-        constants.data(), rates.data(), states.data(), tissueFlag, dict()
-    );
-
-    return states;
-}
-
 
 void Foam::GaurBatched::evaluateState
 (

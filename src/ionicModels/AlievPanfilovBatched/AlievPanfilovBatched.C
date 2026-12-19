@@ -115,40 +115,7 @@ Foam::AlievPanfilovBatched::AlievPanfilovBatched
     ),
     stimulusPOD_()
 {
-    ionicModel::setTissueFromDict();
-
-    double initialRates[NUM_STATES] = {0.0};
-    double initialStates[NUM_STATES] = {0.0};
-
-    AlievPanfilovinitConsts
-    (
-        CONSTANTS_.data(),
-        initialRates,
-        initialStates,
-        tissue(),
-        dict
-    );
-
-    applyIonicConstantOverrides();
-
-    for (label cellI = 0; cellI < nCells(); ++cellI)
-    {
-        for (label stateI = 0; stateI < NUM_STATES; ++stateI)
-        {
-            state(cellI, stateI) = initialStates[stateI];
-            rate(cellI, stateI) = initialRates[stateI];
-        }
-    }
-
-    configurePersistentAlgebraics();
-    syncAllToIO();
-
-    if (!utilitiesMode())
-    {
-        setStimulusProtocolFromDict(dict);
-    }
-
-    setHotPathSupportSize(NUM_ALIEVPANFILOV_BATCH_SUPPORT);
+    initialise(NUM_ALIEVPANFILOV_BATCH_SUPPORT);
 }
 
 Foam::AlievPanfilovBatched::~AlievPanfilovBatched() = default;
@@ -161,45 +128,18 @@ Foam::AlievPanfilovBatched::supportedTissueTypes() const
 }
 
 
-Foam::scalarField Foam::AlievPanfilovBatched::constantsForTissue
+void Foam::AlievPanfilovBatched::initConsts
 (
+    double* constants,
+    double* rates,
+    double* states,
     const label tissueFlag
 ) const
 {
-    scalarField constants(NUM_CONSTANTS, 0.0);
-    scalarField rates(NUM_STATES, 0.0);
-    scalarField states(NUM_STATES, 0.0);
-
     AlievPanfilovinitConsts
     (
-        constants.data(), rates.data(), states.data(), tissueFlag, dict()
+        constants, rates, states, tissueFlag, dict()
     );
-
-    ionicModelIO::applyConstantOverrides
-    (
-        constants, ioConstantNames(), NUM_CONSTANTS, dict(), type(),
-        tissueFlag
-    );
-
-    return constants;
-}
-
-
-Foam::scalarField Foam::AlievPanfilovBatched::initialStatesForTissue
-(
-    const label tissueFlag
-) const
-{
-    scalarField constants(NUM_CONSTANTS, 0.0);
-    scalarField rates(NUM_STATES, 0.0);
-    scalarField states(NUM_STATES, 0.0);
-
-    AlievPanfilovinitConsts
-    (
-        constants.data(), rates.data(), states.data(), tissueFlag, dict()
-    );
-
-    return states;
 }
 
 void Foam::AlievPanfilovBatched::evaluateState

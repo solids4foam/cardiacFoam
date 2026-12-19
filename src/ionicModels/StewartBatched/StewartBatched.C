@@ -157,40 +157,7 @@ Foam::StewartBatched::StewartBatched
     ),
     stimulusPOD_()
 {
-    ionicModel::setTissueFromDict();
-
-    setHotPathSupportSize(NUM_STEWART_BATCH_SUPPORT);
-
-    double initialRates[NUM_STATES] = {0.0};
-    double initialStates[NUM_STATES] = {0.0};
-
-    StewartinitConsts
-    (
-        CONSTANTS_.data(),
-        initialRates,
-        initialStates,
-        tissue(),
-        dict
-    );
-
-    applyIonicConstantOverrides();
-
-    for (label cellI = 0; cellI < nCells(); ++cellI)
-    {
-        for (label stateI = 0; stateI < NUM_STATES; ++stateI)
-        {
-            state(cellI, stateI) = initialStates[stateI];
-            rate(cellI, stateI) = initialRates[stateI];
-        }
-    }
-
-    configurePersistentAlgebraics();
-    syncAllToIO();
-
-    if (!utilitiesMode())
-    {
-        setStimulusProtocolFromDict(dict);
-    }
+    initialise(NUM_STEWART_BATCH_SUPPORT);
 }
 
 Foam::StewartBatched::~StewartBatched() = default;
@@ -202,45 +169,18 @@ Foam::List<Foam::word> Foam::StewartBatched::supportedTissueTypes() const
 }
 
 
-Foam::scalarField Foam::StewartBatched::constantsForTissue
+void Foam::StewartBatched::initConsts
 (
+    double* constants,
+    double* rates,
+    double* states,
     const label tissueFlag
 ) const
 {
-    scalarField constants(NUM_CONSTANTS, 0.0);
-    scalarField rates(NUM_STATES, 0.0);
-    scalarField states(NUM_STATES, 0.0);
-
     StewartinitConsts
     (
-        constants.data(), rates.data(), states.data(), tissueFlag, dict()
+        constants, rates, states, tissueFlag, dict()
     );
-
-    ionicModelIO::applyConstantOverrides
-    (
-        constants, ioConstantNames(), NUM_CONSTANTS, dict(), type(),
-        tissueFlag
-    );
-
-    return constants;
-}
-
-
-Foam::scalarField Foam::StewartBatched::initialStatesForTissue
-(
-    const label tissueFlag
-) const
-{
-    scalarField constants(NUM_CONSTANTS, 0.0);
-    scalarField rates(NUM_STATES, 0.0);
-    scalarField states(NUM_STATES, 0.0);
-
-    StewartinitConsts
-    (
-        constants.data(), rates.data(), states.data(), tissueFlag, dict()
-    );
-
-    return states;
 }
 
 void Foam::StewartBatched::evaluateState
