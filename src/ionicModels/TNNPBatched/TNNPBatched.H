@@ -60,11 +60,6 @@ protected:
 
     mutable StimulusProtocolPOD stimulusPOD_;
 
-    virtual bool usesCompactSupport() const override final
-    {
-        return true;
-    }
-
     virtual scalar ionicCurrentFromEvaluation
     (
         const scalarUList& algebraicValues

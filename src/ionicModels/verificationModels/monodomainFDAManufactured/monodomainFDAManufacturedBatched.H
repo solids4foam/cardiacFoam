@@ -65,11 +65,6 @@ class monodomainFDAManufacturedBatched
 
 protected:
 
-    virtual bool usesCompactSupport() const override final
-    {
-        return true;
-    }
-
     virtual scalar ionicCurrentFromEvaluation
     (
         const scalarUList& algebraicValues

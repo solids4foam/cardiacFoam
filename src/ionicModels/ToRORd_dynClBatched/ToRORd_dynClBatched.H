@@ -92,11 +92,6 @@ protected:
     virtual scalarField constantsForTissue(const label tissueFlag) const
         override final;
 
-    virtual bool usesCompactSupport() const override final
-    {
-        return true;
-    }
-
     virtual void evaluateState
     (
         const scalar modelTime,

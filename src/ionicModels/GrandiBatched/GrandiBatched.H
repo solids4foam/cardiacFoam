@@ -71,11 +71,6 @@ protected:
         const scalarUList& supportValues
     ) const override final;
 
-    virtual bool usesCompactSupport() const override final
-    {
-        return true;
-    }
-
     virtual void evaluateState
     (
         const scalar modelTime,
