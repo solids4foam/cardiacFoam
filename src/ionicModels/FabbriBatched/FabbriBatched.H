@@ -44,7 +44,7 @@ SourceFiles
 namespace Foam
 {
 
-class FabbriBatched
+class FabbriBatched final
 :
     public configuredBatchedIonicModel
 {
@@ -115,9 +115,19 @@ protected:
         scalar& tau
     ) const override final;
 
+#ifdef HAS_CUDA
+    virtual void solveOnDevice
+    (
+        const scalar stepStartTime,
+        const scalar deltaT,
+        const scalarField& Vm,
+        scalarField& Im
+    ) override;
+#endif
+
 public:
 
-    OverrideTypeName("FabbriBatched");
+    OverrideTypeName("FabbricompactBatched");
 
     virtual List<word> supportedTissueTypes() const override final;
 
@@ -141,7 +151,7 @@ public:
 
     virtual ~FabbriBatched();
 
-    virtual void solveODE
+    virtual void solveOnHost
     (
         const scalar stepStartTime,
         const scalar deltaT,
@@ -157,47 +167,6 @@ public:
     ) const override final;
 };
 
-class FabbricompactBatched final
-:
-    public FabbriBatched
-{
-    FabbricompactBatched(const FabbricompactBatched&) = delete;
-    void operator=(const FabbricompactBatched&) = delete;
-
-public:
-
-    OverrideTypeName("FabbricompactBatched");
-
-    FabbricompactBatched
-    (
-        const dictionary& dict,
-        const label nIntegrationPoints,
-        const scalar initialDeltaT,
-        const Switch solveVmWithinODESolver = false
-    );
-
-    virtual ~FabbricompactBatched() = default;
-
-    virtual void solveODE
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    ) override;
-
-protected:
-
-#ifdef HAS_CUDA
-    void solveOnDevice
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    );
-#endif
-};
 
 } // End namespace Foam
 

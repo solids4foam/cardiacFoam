@@ -44,7 +44,7 @@ SourceFiles
 namespace Foam
 {
 
-class StewartBatched
+class StewartBatched final
 :
     public configuredBatchedIonicModel
 {
@@ -108,9 +108,19 @@ protected:
         scalar& tau
     ) const override final;
 
+#ifdef HAS_CUDA
+    virtual void solveOnDevice
+    (
+        const scalar stepStartTime,
+        const scalar deltaT,
+        const scalarField& Vm,
+        scalarField& Im
+    ) override;
+#endif
+
 public:
 
-    OverrideTypeName("StewartBatched");
+    OverrideTypeName("StewartcompactBatched");
 
     virtual List<word> supportedTissueTypes() const override final;
 
@@ -134,7 +144,7 @@ public:
 
     virtual ~StewartBatched();
 
-    virtual void solveODE
+    virtual void solveOnHost
     (
         const scalar stepStartTime,
         const scalar deltaT,
@@ -150,47 +160,6 @@ public:
     ) const override final;
 };
 
-class StewartcompactBatched final
-:
-    public StewartBatched
-{
-    StewartcompactBatched(const StewartcompactBatched&) = delete;
-    void operator=(const StewartcompactBatched&) = delete;
-
-public:
-
-    OverrideTypeName("StewartcompactBatched");
-
-    StewartcompactBatched
-    (
-        const dictionary& dict,
-        const label nIntegrationPoints,
-        const scalar initialDeltaT,
-        const Switch solveVmWithinODESolver = false
-    );
-
-    virtual ~StewartcompactBatched() = default;
-
-    virtual void solveODE
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    ) override;
-
-protected:
-
-#ifdef HAS_CUDA
-    void solveOnDevice
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    );
-#endif
-};
 
 } // End namespace Foam
 

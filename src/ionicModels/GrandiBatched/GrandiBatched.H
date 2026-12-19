@@ -44,7 +44,7 @@ SourceFiles
 namespace Foam
 {
 
-class GrandiBatched
+class GrandiBatched final
 :
     public configuredBatchedIonicModel
 {
@@ -126,9 +126,19 @@ protected:
         scalar& selfDerivative
     ) const override final;
 
+#ifdef HAS_CUDA
+    virtual void solveOnDevice
+    (
+        const scalar stepStartTime,
+        const scalar deltaT,
+        const scalarField& Vm,
+        scalarField& Im
+    ) override;
+#endif
+
 public:
 
-    OverrideTypeName("GrandiBatched");
+    OverrideTypeName("GrandicompactBatched");
 
     virtual List<word> supportedTissueTypes() const override final;
 
@@ -152,7 +162,7 @@ public:
 
     virtual ~GrandiBatched();
 
-    virtual void solveODE
+    virtual void solveOnHost
     (
         const scalar stepStartTime,
         const scalar deltaT,
@@ -168,47 +178,6 @@ public:
     ) const override final;
 };
 
-class GrandicompactBatched final
-:
-    public GrandiBatched
-{
-    GrandicompactBatched(const GrandicompactBatched&) = delete;
-    void operator=(const GrandicompactBatched&) = delete;
-
-public:
-
-    OverrideTypeName("GrandicompactBatched");
-
-    GrandicompactBatched
-    (
-        const dictionary& dict,
-        const label nIntegrationPoints,
-        const scalar initialDeltaT,
-        const Switch solveVmWithinODESolver = false
-    );
-
-    virtual ~GrandicompactBatched() = default;
-
-    virtual void solveODE
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    ) override;
-
-protected:
-
-#ifdef HAS_CUDA
-    void solveOnDevice
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    );
-#endif
-};
 
 } // End namespace Foam
 

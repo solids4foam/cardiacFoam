@@ -46,7 +46,7 @@ SourceFiles
 namespace Foam
 {
 
-class BuenoOrovioBatched
+class BuenoOrovioBatched final
 :
     public configuredBatchedIonicModel
 {
@@ -123,9 +123,19 @@ protected:
         ) const override final;
 
 
+#ifdef HAS_CUDA
+    virtual void solveOnDevice
+    (
+        const scalar stepStartTime,
+        const scalar deltaT,
+        const scalarField& Vm,
+        scalarField& Im
+    ) override;
+#endif
+
 public:
 
-        OverrideTypeName("BuenoOrovioBatched");
+        OverrideTypeName("BuenoOroviocompactBatched");
 
         virtual List<word> supportedTissueTypes() const override final;
         virtual List<word> supportedDimensions() const override final
@@ -143,7 +153,7 @@ public:
 
         virtual ~BuenoOrovioBatched();
 
-        virtual void solveODE
+        virtual void solveOnHost
         (
             const scalar stepStartTime,
             const scalar deltaT,
@@ -159,47 +169,6 @@ public:
         ) const override final;
     };
 
-    class BuenoOroviocompactBatched final
-    :
-        public BuenoOrovioBatched
-    {
-        BuenoOroviocompactBatched(const BuenoOroviocompactBatched&) = delete;
-        void operator=(const BuenoOroviocompactBatched&) = delete;
-
-    public:
-
-        OverrideTypeName("BuenoOroviocompactBatched");
-
-        BuenoOroviocompactBatched
-        (
-            const dictionary& dict,
-            const label nIntegrationPoints,
-            const scalar initialDeltaT,
-            const Switch solveVmWithinODESolver = false
-        );
-
-        virtual ~BuenoOroviocompactBatched() = default;
-
-        virtual void solveODE
-        (
-            const scalar stepStartTime,
-            const scalar deltaT,
-            const scalarField& Vm,
-            scalarField& Im
-        ) override;
-
-    protected:
-
-#ifdef HAS_CUDA
-        void solveOnDevice
-        (
-            const scalar stepStartTime,
-            const scalar deltaT,
-            const scalarField& Vm,
-            scalarField& Im
-        );
-#endif
-    };
 
 } // End namespace Foam
 

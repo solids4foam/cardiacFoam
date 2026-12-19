@@ -313,23 +313,23 @@ void Foam::monodomainFDAManufacturedBatched::solveODE
     scalarField& Im
 )
 {
-#ifdef HAS_CUDA
-    if (useDevice_ && !utilitiesMode())
-    {
-        solveOnDevice(stepStartTime, deltaT, Vm, Im);
-        for (label cellI = 0; cellI < nCells(); ++cellI)
-        {
-            Im[cellI] += manufacturedSourceCorrection(cellI);
-        }
-        return;
-    }
-#endif
-
-    solveODEImpl(*this, stepStartTime, deltaT, Vm, Im);
+    batchedIonicModel::solveODE(stepStartTime, deltaT, Vm, Im);
     for (label cellI = 0; cellI < nCells(); ++cellI)
     {
         Im[cellI] += manufacturedSourceCorrection(cellI);
     }
+}
+
+
+void Foam::monodomainFDAManufacturedBatched::solveOnHost
+(
+    const scalar stepStartTime,
+    const scalar deltaT,
+    const scalarField& Vm,
+    scalarField& Im
+)
+{
+    solveODEImpl(*this, stepStartTime, deltaT, Vm, Im);
 }
 
 

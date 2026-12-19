@@ -155,11 +155,10 @@ namespace Foam
 namespace Foam
 {
     defineTypeNameAndDebug(TrovatoBatched, 0);
-    defineTypeNameAndDebug(TrovatocompactBatched, 0);
     addToRunTimeSelectionTable
     (
         ionicModel,
-        TrovatocompactBatched,
+        TrovatoBatched,
         dictionary
     );
 }
@@ -219,17 +218,6 @@ Foam::TrovatoBatched::TrovatoBatched
         setStimulusProtocolFromDict(dict);
     }
 }
-
-Foam::TrovatocompactBatched::TrovatocompactBatched
-(
-    const dictionary& dict,
-    const label num,
-    const scalar initialDeltaT,
-    const Switch solveVmWithinODESolver
-)
-:
-    TrovatoBatched(dict, num, initialDeltaT, solveVmWithinODESolver)
-{}
 
 Foam::TrovatoBatched::~TrovatoBatched() = default;
 
@@ -361,7 +349,7 @@ void Foam::TrovatoBatched::evaluateHotPathState
 }
 
 
-void Foam::TrovatoBatched::solveODE
+void Foam::TrovatoBatched::solveOnHost
 (
     const scalar stepStartTime,
     const scalar deltaT,
@@ -372,26 +360,8 @@ void Foam::TrovatoBatched::solveODE
     solveODEImpl(*this, stepStartTime, deltaT, Vm, Im);
 }
 
-void Foam::TrovatocompactBatched::solveODE
-(
-    const scalar stepStartTime,
-    const scalar deltaT,
-    const scalarField& Vm,
-    scalarField& Im
-)
-{
 #ifdef HAS_CUDA
-    if (useDevice_ && !utilitiesMode())
-    {
-        solveOnDevice(stepStartTime, deltaT, Vm, Im);
-        return;
-    }
-#endif
-    solveODEImpl(*this, stepStartTime, deltaT, Vm, Im);
-}
-
-#ifdef HAS_CUDA
-void Foam::TrovatocompactBatched::solveOnDevice
+void Foam::TrovatoBatched::solveOnDevice
 (
     const scalar stepStartTime,
     const scalar deltaT,

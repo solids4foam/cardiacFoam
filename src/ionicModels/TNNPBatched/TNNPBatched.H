@@ -46,7 +46,7 @@ SourceFiles
 namespace Foam
 {
 
-class TNNPBatched
+class TNNPBatched final
 :
     public configuredBatchedIonicModel
 {
@@ -116,9 +116,19 @@ protected:
         scalar& tau
     ) const override final;
 
+#ifdef HAS_CUDA
+    virtual void solveOnDevice
+    (
+        const scalar stepStartTime,
+        const scalar deltaT,
+        const scalarField& Vm,
+        scalarField& Im
+    ) override;
+#endif
+
 public:
 
-    OverrideTypeName("TNNPBatched");
+    OverrideTypeName("TNNPcompactBatched");
 
     virtual List<word> supportedTissueTypes() const override final;
     virtual List<word> supportedDimensions() const override final
@@ -136,7 +146,7 @@ public:
 
     virtual ~TNNPBatched();
 
-    virtual void solveODE
+    virtual void solveOnHost
     (
         const scalar stepStartTime,
         const scalar deltaT,
@@ -155,47 +165,6 @@ public:
 };
 
 
-class TNNPcompactBatched final
-:
-    public TNNPBatched
-{
-    TNNPcompactBatched(const TNNPcompactBatched&) = delete;
-    void operator=(const TNNPcompactBatched&) = delete;
-
-public:
-
-    OverrideTypeName("TNNPcompactBatched");
-
-    TNNPcompactBatched
-    (
-        const dictionary& dict,
-        const label nIntegrationPoints,
-        const scalar initialDeltaT,
-        const Switch solveVmWithinODESolver = false
-    );
-
-    virtual ~TNNPcompactBatched() = default;
-
-    virtual void solveODE
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    ) override;
-
-protected:
-
-#ifdef HAS_CUDA
-    void solveOnDevice
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    );
-#endif
-};
 
 } // End namespace Foam
 

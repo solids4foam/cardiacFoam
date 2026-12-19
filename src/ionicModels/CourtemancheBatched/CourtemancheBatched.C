@@ -129,11 +129,10 @@ namespace Foam
 namespace Foam
 {
     defineTypeNameAndDebug(CourtemancheBatched, 0);
-    defineTypeNameAndDebug(CourtemanchecompactBatched, 0);
     addToRunTimeSelectionTable
     (
         ionicModel,
-        CourtemanchecompactBatched,
+        CourtemancheBatched,
         dictionary
     );
 }
@@ -193,17 +192,6 @@ Foam::CourtemancheBatched::CourtemancheBatched
         setStimulusProtocolFromDict(dict);
     }
 }
-
-Foam::CourtemanchecompactBatched::CourtemanchecompactBatched
-(
-    const dictionary& dict,
-    const label num,
-    const scalar initialDeltaT,
-    const Switch solveVmWithinODESolver
-)
-:
-    CourtemancheBatched(dict, num, initialDeltaT, solveVmWithinODESolver)
-{}
 
 Foam::CourtemancheBatched::~CourtemancheBatched() = default;
 
@@ -369,7 +357,7 @@ bool Foam::CourtemancheBatched::rushLarsenParametersFromHotPathSupport
 }
 
 
-void Foam::CourtemancheBatched::solveODE
+void Foam::CourtemancheBatched::solveOnHost
 (
     const scalar stepStartTime,
     const scalar deltaT,
@@ -380,26 +368,8 @@ void Foam::CourtemancheBatched::solveODE
     solveODEImpl(*this, stepStartTime, deltaT, Vm, Im);
 }
 
-void Foam::CourtemanchecompactBatched::solveODE
-(
-    const scalar stepStartTime,
-    const scalar deltaT,
-    const scalarField& Vm,
-    scalarField& Im
-)
-{
 #ifdef HAS_CUDA
-    if (useDevice_ && !utilitiesMode())
-    {
-        solveOnDevice(stepStartTime, deltaT, Vm, Im);
-        return;
-    }
-#endif
-    solveODEImpl(*this, stepStartTime, deltaT, Vm, Im);
-}
-
-#ifdef HAS_CUDA
-void Foam::CourtemanchecompactBatched::solveOnDevice
+void Foam::CourtemancheBatched::solveOnDevice
 (
     const scalar stepStartTime,
     const scalar deltaT,

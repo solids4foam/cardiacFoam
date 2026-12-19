@@ -45,7 +45,7 @@ SourceFiles
 namespace Foam
 {
 
-class PerisYagueBatched
+class PerisYagueBatched final
 :
     public configuredBatchedIonicModel
 {
@@ -109,9 +109,19 @@ protected:
         scalar& tau
     ) const override final;
 
+#ifdef HAS_CUDA
+    virtual void solveOnDevice
+    (
+        const scalar stepStartTime,
+        const scalar deltaT,
+        const scalarField& Vm,
+        scalarField& Im
+    ) override;
+#endif
+
 public:
 
-    OverrideTypeName("PerisYagueBatched");
+    OverrideTypeName("PerisYaguecompactBatched");
 
     virtual List<word> supportedTissueTypes() const override final;
 
@@ -135,7 +145,7 @@ public:
 
     virtual ~PerisYagueBatched();
 
-    virtual void solveODE
+    virtual void solveOnHost
     (
         const scalar stepStartTime,
         const scalar deltaT,
@@ -151,47 +161,6 @@ public:
     ) const override final;
 };
 
-class PerisYaguecompactBatched final
-:
-    public PerisYagueBatched
-{
-    PerisYaguecompactBatched(const PerisYaguecompactBatched&) = delete;
-    void operator=(const PerisYaguecompactBatched&) = delete;
-
-public:
-
-    OverrideTypeName("PerisYaguecompactBatched");
-
-    PerisYaguecompactBatched
-    (
-        const dictionary& dict,
-        const label nIntegrationPoints,
-        const scalar initialDeltaT,
-        const Switch solveVmWithinODESolver = false
-    );
-
-    virtual ~PerisYaguecompactBatched() = default;
-
-    virtual void solveODE
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    ) override;
-
-protected:
-
-#ifdef HAS_CUDA
-    void solveOnDevice
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    );
-#endif
-};
 
 } // End namespace Foam
 

@@ -24,8 +24,8 @@ Description
 
     The class exposes the same compact-support architecture used by the
     other batched models: a cell-major scalar path, a state-major SoA path,
-    Rush-Larsen tau/steady-state dispatch, and a thin
-    ToRORd_dynClcompactBatched runtime alias that forces compact support.
+    Rush-Larsen tau/steady-state dispatch. It is selected at run time as
+    ToRORd_dynClcompactBatched.
 
 Author
     Simao Nieto de Castro, UCD.
@@ -52,7 +52,7 @@ SourceFiles
 namespace Foam
 {
 
-class ToRORd_dynClBatched
+class ToRORd_dynClBatched final
 :
     public configuredBatchedIonicModel
 {
@@ -136,9 +136,19 @@ protected:
         scalar& tau
     ) const override final;
 
+#ifdef HAS_CUDA
+    virtual void solveOnDevice
+    (
+        const scalar stepStartTime,
+        const scalar deltaT,
+        const scalarField& Vm,
+        scalarField& Im
+    ) override;
+#endif
+
 public:
 
-    OverrideTypeName("ToRORd_dynClBatched");
+    OverrideTypeName("ToRORd_dynClcompactBatched");
 
     virtual List<word> supportedTissueTypes() const override final;
     virtual List<word> supportedDimensions() const override final
@@ -156,7 +166,7 @@ public:
 
     virtual ~ToRORd_dynClBatched();
 
-    virtual void solveODE
+    virtual void solveOnHost
     (
         const scalar stepStartTime,
         const scalar deltaT,
@@ -174,47 +184,6 @@ public:
 
 };
 
-class ToRORd_dynClcompactBatched final
-:
-    public ToRORd_dynClBatched
-{
-    ToRORd_dynClcompactBatched(const ToRORd_dynClcompactBatched&) = delete;
-    void operator=(const ToRORd_dynClcompactBatched&) = delete;
-
-public:
-
-    OverrideTypeName("ToRORd_dynClcompactBatched");
-
-    ToRORd_dynClcompactBatched
-    (
-        const dictionary& dict,
-        const label nIntegrationPoints,
-        const scalar initialDeltaT,
-        const Switch solveVmWithinODESolver = false
-    );
-
-    virtual ~ToRORd_dynClcompactBatched() = default;
-
-    virtual void solveODE
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    ) override;
-
-protected:
-
-#ifdef HAS_CUDA
-    void solveOnDevice
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    );
-#endif
-};
 
 } // End namespace Foam
 

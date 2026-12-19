@@ -78,11 +78,10 @@ namespace Foam
 namespace Foam
 {
     defineTypeNameAndDebug(GaurBatched, 0);
-    defineTypeNameAndDebug(GaurcompactBatched, 0);
     addToRunTimeSelectionTable
     (
         ionicModel,
-        GaurcompactBatched,
+        GaurBatched,
         dictionary
     );
 }
@@ -178,21 +177,10 @@ Foam::GaurBatched::GaurBatched
 }
 
 
-Foam::GaurcompactBatched::GaurcompactBatched
-(
-    const dictionary& dict,
-    const label num,
-    const scalar initialDeltaT,
-    const Switch solveVmWithinODESolver
-)
-:
-    GaurBatched(dict, num, initialDeltaT, solveVmWithinODESolver)
-{}
-
 Foam::GaurBatched::~GaurBatched() = default;
 
 
-void Foam::GaurBatched::solveODE
+void Foam::GaurBatched::solveOnHost
 (
     const scalar stepStartTime,
     const scalar deltaT,
@@ -204,27 +192,8 @@ void Foam::GaurBatched::solveODE
 }
 
 
-void Foam::GaurcompactBatched::solveODE
-(
-    const scalar stepStartTime,
-    const scalar deltaT,
-    const scalarField& Vm,
-    scalarField& Im
-)
-{
 #ifdef HAS_CUDA
-    if (useDevice_ && !utilitiesMode())
-    {
-        solveOnDevice(stepStartTime, deltaT, Vm, Im);
-        return;
-    }
-#endif
-    solveODEImpl(*this, stepStartTime, deltaT, Vm, Im);
-}
-
-
-#ifdef HAS_CUDA
-void Foam::GaurcompactBatched::solveOnDevice
+void Foam::GaurBatched::solveOnDevice
 (
     const scalar stepStartTime,
     const scalar deltaT,

@@ -139,11 +139,10 @@ namespace Foam
 namespace Foam
 {
     defineTypeNameAndDebug(BuenoOrovioBatched, 0);
-    defineTypeNameAndDebug(BuenoOroviocompactBatched, 0);
     addToRunTimeSelectionTable
     (
         ionicModel,
-        BuenoOroviocompactBatched,
+        BuenoOrovioBatched,
         dictionary
     );
 }
@@ -207,38 +206,8 @@ Foam::BuenoOrovioBatched::BuenoOrovioBatched
     }
 }
 
-Foam::BuenoOroviocompactBatched::BuenoOroviocompactBatched
-(
-    const dictionary& dict,
-    const label num,
-    const scalar initialDeltaT,
-    const Switch solveVmWithinODESolver
-)
-:
-    BuenoOrovioBatched(dict, num, initialDeltaT, solveVmWithinODESolver)
-{}
-
-void Foam::BuenoOroviocompactBatched::solveODE
-(
-    const scalar stepStartTime,
-    const scalar deltaT,
-    const scalarField& Vm,
-    scalarField& Im
-)
-{
 #ifdef HAS_CUDA
-    if (useDevice_ && !utilitiesMode())
-    {
-        solveOnDevice(stepStartTime, deltaT, Vm, Im);
-        return;
-    }
-#endif
-    stimulusPOD_ = stimulusIO::toPOD(stimulusProtocol());
-    solveODEImpl(*this, stepStartTime, deltaT, Vm, Im);
-}
-
-#ifdef HAS_CUDA
-void Foam::BuenoOroviocompactBatched::solveOnDevice
+void Foam::BuenoOrovioBatched::solveOnDevice
 (
     const scalar stepStartTime,
     const scalar deltaT,
@@ -457,7 +426,7 @@ void Foam::BuenoOroviocompactBatched::solveOnDevice
 Foam::BuenoOrovioBatched::~BuenoOrovioBatched() = default;
 
 
-void Foam::BuenoOrovioBatched::solveODE
+void Foam::BuenoOrovioBatched::solveOnHost
 (
     const scalar stepStartTime,
     const scalar deltaT,

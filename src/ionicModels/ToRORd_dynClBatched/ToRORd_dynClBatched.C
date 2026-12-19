@@ -155,11 +155,10 @@ namespace Foam
 namespace Foam
 {
     defineTypeNameAndDebug(ToRORd_dynClBatched, 0);
-    defineTypeNameAndDebug(ToRORd_dynClcompactBatched, 0);
     addToRunTimeSelectionTable
     (
         ionicModel,
-        ToRORd_dynClcompactBatched,
+        ToRORd_dynClBatched,
         dictionary
     );
 }
@@ -222,22 +221,10 @@ Foam::ToRORd_dynClBatched::ToRORd_dynClBatched
 }
 
 
-Foam::ToRORd_dynClcompactBatched::ToRORd_dynClcompactBatched
-(
-    const dictionary& dict,
-    const label num,
-    const scalar initialDeltaT,
-    const Switch solveVmWithinODESolver
-)
-:
-    ToRORd_dynClBatched(dict, num, initialDeltaT, solveVmWithinODESolver)
-{}
-
-
 Foam::ToRORd_dynClBatched::~ToRORd_dynClBatched() = default;
 
 
-void Foam::ToRORd_dynClBatched::solveODE
+void Foam::ToRORd_dynClBatched::solveOnHost
 (
     const scalar stepStartTime,
     const scalar deltaT,
@@ -249,27 +236,8 @@ void Foam::ToRORd_dynClBatched::solveODE
 }
 
 
-void Foam::ToRORd_dynClcompactBatched::solveODE
-(
-    const scalar stepStartTime,
-    const scalar deltaT,
-    const scalarField& Vm,
-    scalarField& Im
-)
-{
 #ifdef HAS_CUDA
-    if (useDevice_ && !utilitiesMode())
-    {
-        solveOnDevice(stepStartTime, deltaT, Vm, Im);
-        return;
-    }
-#endif
-    solveODEImpl(*this, stepStartTime, deltaT, Vm, Im);
-}
-
-
-#ifdef HAS_CUDA
-void Foam::ToRORd_dynClcompactBatched::solveOnDevice
+void Foam::ToRORd_dynClBatched::solveOnDevice
 (
     const scalar stepStartTime,
     const scalar deltaT,

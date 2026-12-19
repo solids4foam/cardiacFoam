@@ -105,11 +105,10 @@ namespace Foam
 namespace Foam
 {
     defineTypeNameAndDebug(TNNPBatched, 0);
-    defineTypeNameAndDebug(TNNPcompactBatched, 0);
     addToRunTimeSelectionTable
     (
         ionicModel,
-        TNNPcompactBatched,
+        TNNPBatched,
         dictionary
     );
 }
@@ -197,39 +196,8 @@ Foam::TNNPBatched::TNNPBatched
 Foam::TNNPBatched::~TNNPBatched() = default;
 
 
-Foam::TNNPcompactBatched::TNNPcompactBatched
-(
-    const dictionary& dict,
-    const label num,
-    const scalar initialDeltaT,
-    const Switch solveVmWithinODESolver
-)
-:
-    TNNPBatched(dict, num, initialDeltaT, solveVmWithinODESolver)
-{}
-
-
-void Foam::TNNPcompactBatched::solveODE
-(
-    const scalar stepStartTime,
-    const scalar deltaT,
-    const scalarField& Vm,
-    scalarField& Im
-)
-{
 #ifdef HAS_CUDA
-    if (useDevice_ && !utilitiesMode())
-    {
-        solveOnDevice(stepStartTime, deltaT, Vm, Im);
-        return;
-    }
-#endif
-    solveODEImpl(*this, stepStartTime, deltaT, Vm, Im);
-}
-
-
-#ifdef HAS_CUDA
-void Foam::TNNPcompactBatched::solveOnDevice
+void Foam::TNNPBatched::solveOnDevice
 (
     const scalar stepStartTime,
     const scalar deltaT,
@@ -497,7 +465,7 @@ Foam::scalarField Foam::TNNPBatched::initialStatesForTissue
     return states;
 }
 
-void Foam::TNNPBatched::solveODE
+void Foam::TNNPBatched::solveOnHost
 (
     const scalar stepStartTime,
     const scalar deltaT,

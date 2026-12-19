@@ -307,6 +307,4 @@ vectorised and GPU execution:
 - Compact support — a `<MODEL>_BATCH_SUPPORT_INDEX` enum defining a tight
   per-cell buffer holding effective `tau`/`gInf` pairs plus `Iion_cm`.
 
-Runtime-selectable compact variants (`<Model>compactBatched`) are aliases that
-enable compact support through `useCompactSupport_` without changing the
-integration equations.
+Each batched model is registered as `<Model>compactBatched`.

@@ -313,11 +313,10 @@ namespace Foam
 namespace Foam
 {
     defineTypeNameAndDebug(TWorldBatched, 0);
-    defineTypeNameAndDebug(TWorldcompactBatched, 0);
     addToRunTimeSelectionTable
     (
         ionicModel,
-        TWorldcompactBatched,
+        TWorldBatched,
         dictionary
     );
 }
@@ -386,18 +385,6 @@ Foam::TWorldBatched::TWorldBatched
 }
 
 
-Foam::TWorldcompactBatched::TWorldcompactBatched
-(
-    const dictionary& dict,
-    const label num,
-    const scalar initialDeltaT,
-    const Switch solveVmWithinODESolver
-)
-:
-    TWorldBatched(dict, num, initialDeltaT, solveVmWithinODESolver)
-{}
-
-
 Foam::TWorldBatched::~TWorldBatched() = default;
 
 
@@ -418,7 +405,7 @@ void Foam::TWorldBatched::prepareIOAccess
 }
 
 
-void Foam::TWorldBatched::solveODE
+void Foam::TWorldBatched::solveOnHost
 (
     const scalar stepStartTime,
     const scalar deltaT,
@@ -430,27 +417,8 @@ void Foam::TWorldBatched::solveODE
 }
 
 
-void Foam::TWorldcompactBatched::solveODE
-(
-    const scalar stepStartTime,
-    const scalar deltaT,
-    const scalarField& Vm,
-    scalarField& Im
-)
-{
 #ifdef HAS_CUDA
-    if (useDevice_ && !utilitiesMode())
-    {
-        solveOnDevice(stepStartTime, deltaT, Vm, Im);
-        return;
-    }
-#endif
-    solveODEImpl(*this, stepStartTime, deltaT, Vm, Im);
-}
-
-
-#ifdef HAS_CUDA
-void Foam::TWorldcompactBatched::solveOnDevice
+void Foam::TWorldBatched::solveOnDevice
 (
     const scalar stepStartTime,
     const scalar deltaT,

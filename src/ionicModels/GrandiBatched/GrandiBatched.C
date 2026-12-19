@@ -131,11 +131,10 @@ namespace Foam
 namespace Foam
 {
     defineTypeNameAndDebug(GrandiBatched, 0);
-    defineTypeNameAndDebug(GrandicompactBatched, 0);
     addToRunTimeSelectionTable
     (
         ionicModel,
-        GrandicompactBatched,
+        GrandiBatched,
         dictionary
     );
 }
@@ -195,17 +194,6 @@ Foam::GrandiBatched::GrandiBatched
 
     setHotPathSupportSize(NUM_GRANDI_BATCH_SUPPORT);
 }
-
-Foam::GrandicompactBatched::GrandicompactBatched
-(
-    const dictionary& dict,
-    const label num,
-    const scalar initialDeltaT,
-    const Switch solveVmWithinODESolver
-)
-:
-    GrandiBatched(dict, num, initialDeltaT, solveVmWithinODESolver)
-{}
 
 Foam::GrandiBatched::~GrandiBatched() = default;
 
@@ -438,7 +426,7 @@ bool Foam::GrandiBatched::rushLarsenParametersFromHotPathSupport
 }
 
 
-void Foam::GrandiBatched::solveODE
+void Foam::GrandiBatched::solveOnHost
 (
     const scalar stepStartTime,
     const scalar deltaT,
@@ -449,26 +437,8 @@ void Foam::GrandiBatched::solveODE
     solveODEImpl(*this, stepStartTime, deltaT, Vm, Im);
 }
 
-void Foam::GrandicompactBatched::solveODE
-(
-    const scalar stepStartTime,
-    const scalar deltaT,
-    const scalarField& Vm,
-    scalarField& Im
-)
-{
 #ifdef HAS_CUDA
-    if (useDevice_ && !utilitiesMode())
-    {
-        solveOnDevice(stepStartTime, deltaT, Vm, Im);
-        return;
-    }
-#endif
-    solveODEImpl(*this, stepStartTime, deltaT, Vm, Im);
-}
-
-#ifdef HAS_CUDA
-void Foam::GrandicompactBatched::solveOnDevice
+void Foam::GrandiBatched::solveOnDevice
 (
     const scalar stepStartTime,
     const scalar deltaT,

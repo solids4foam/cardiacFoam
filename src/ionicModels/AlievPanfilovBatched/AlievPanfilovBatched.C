@@ -87,11 +87,10 @@ namespace Foam
 namespace Foam
 {
     defineTypeNameAndDebug(AlievPanfilovBatched, 0);
-    defineTypeNameAndDebug(AlievPanfilovcompactBatched, 0);
     addToRunTimeSelectionTable
     (
         ionicModel,
-        AlievPanfilovcompactBatched,
+        AlievPanfilovBatched,
         dictionary
     );
 }
@@ -151,17 +150,6 @@ Foam::AlievPanfilovBatched::AlievPanfilovBatched
 
     setHotPathSupportSize(NUM_ALIEVPANFILOV_BATCH_SUPPORT);
 }
-
-Foam::AlievPanfilovcompactBatched::AlievPanfilovcompactBatched
-(
-    const dictionary& dict,
-    const label num,
-    const scalar initialDeltaT,
-    const Switch solveVmWithinODESolver
-)
-:
-    AlievPanfilovBatched(dict, num, initialDeltaT, solveVmWithinODESolver)
-{}
 
 Foam::AlievPanfilovBatched::~AlievPanfilovBatched() = default;
 
@@ -290,7 +278,7 @@ void Foam::AlievPanfilovBatched::evaluateHotPathState
 }
 
 
-void Foam::AlievPanfilovBatched::solveODE
+void Foam::AlievPanfilovBatched::solveOnHost
 (
     const scalar stepStartTime,
     const scalar deltaT,
@@ -301,26 +289,8 @@ void Foam::AlievPanfilovBatched::solveODE
     solveODEImpl(*this, stepStartTime, deltaT, Vm, Im);
 }
 
-void Foam::AlievPanfilovcompactBatched::solveODE
-(
-    const scalar stepStartTime,
-    const scalar deltaT,
-    const scalarField& Vm,
-    scalarField& Im
-)
-{
 #ifdef HAS_CUDA
-    if (useDevice_ && !utilitiesMode())
-    {
-        solveOnDevice(stepStartTime, deltaT, Vm, Im);
-        return;
-    }
-#endif
-    solveODEImpl(*this, stepStartTime, deltaT, Vm, Im);
-}
-
-#ifdef HAS_CUDA
-void Foam::AlievPanfilovcompactBatched::solveOnDevice
+void Foam::AlievPanfilovBatched::solveOnDevice
 (
     const scalar stepStartTime,
     const scalar deltaT,

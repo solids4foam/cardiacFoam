@@ -1586,6 +1586,26 @@ protected:
             setIOEvaluationModelTime(to);
         }
 
+        //- Host step of the model: solveODEImpl(*this, ...) in the final
+        //  class, so that the model's overrides are called without dispatch
+        virtual void solveOnHost
+        (
+            const scalar stepStartTime,
+            const scalar deltaT,
+            const scalarField& Vm,
+            scalarField& Im
+        ) = 0;
+
+#ifdef HAS_CUDA
+        virtual void solveOnDevice
+        (
+            const scalar stepStartTime,
+            const scalar deltaT,
+            const scalarField& Vm,
+            scalarField& Im
+        ) = 0;
+#endif
+
         template<class Model>
         void solveODEImpl
         (
@@ -1778,7 +1798,14 @@ public:
             scalarField& Im
         ) override
         {
-            solveODEImpl(*this, stepStartTime, deltaT, Vm, Im);
+#ifdef HAS_CUDA
+            if (useDevice_ && !utilitiesMode())
+            {
+                solveOnDevice(stepStartTime, deltaT, Vm, Im);
+                return;
+            }
+#endif
+            solveOnHost(stepStartTime, deltaT, Vm, Im);
         }
 
         virtual void write(const scalar t, OFstream& os) const override

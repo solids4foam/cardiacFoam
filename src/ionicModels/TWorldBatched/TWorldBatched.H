@@ -47,7 +47,7 @@ SourceFiles
 namespace Foam
 {
 
-class TWorldBatched
+class TWorldBatched final
 :
     public TWorldCell,
     public configuredBatchedIonicModel
@@ -146,6 +146,16 @@ protected:
         scalar& tau
     ) const override final;
 
+#ifdef HAS_CUDA
+    virtual void solveOnDevice
+    (
+        const scalar stepStartTime,
+        const scalar deltaT,
+        const scalarField& Vm,
+        scalarField& Im
+    ) override;
+#endif
+
 public:
     void batchRates(const cellBatch&) const override;
     void publishBatch(const cellBatch&) const override;
@@ -168,7 +178,7 @@ public:
     }
     const cellOdeModel* cellOde() const override { return this; }
 
-    OverrideTypeName("TWorldBatched");
+    OverrideTypeName("TWorldcompactBatched");
 
     virtual List<word> supportedTissueTypes() const override final;
     virtual List<word> supportedSexTypes() const override final;
@@ -187,7 +197,7 @@ public:
 
     virtual ~TWorldBatched();
 
-    virtual void solveODE
+    virtual void solveOnHost
     (
         const scalar stepStartTime,
         const scalar deltaT,
@@ -210,47 +220,6 @@ public:
 };
 
 
-class TWorldcompactBatched final
-:
-    public TWorldBatched
-{
-    TWorldcompactBatched(const TWorldcompactBatched&) = delete;
-    void operator=(const TWorldcompactBatched&) = delete;
-
-public:
-
-    OverrideTypeName("TWorldcompactBatched");
-
-    TWorldcompactBatched
-    (
-        const dictionary& dict,
-        const label nIntegrationPoints,
-        const scalar initialDeltaT,
-        const Switch solveVmWithinODESolver = false
-    );
-
-    virtual ~TWorldcompactBatched() = default;
-
-    virtual void solveODE
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    ) override;
-
-protected:
-
-#ifdef HAS_CUDA
-    void solveOnDevice
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    );
-#endif
-};
 
 } // End namespace Foam
 

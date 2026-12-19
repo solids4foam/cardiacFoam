@@ -45,7 +45,7 @@ SourceFiles
 namespace Foam
 {
 
-class CourtemancheBatched
+class CourtemancheBatched final
 :
     public configuredBatchedIonicModel
 {
@@ -109,9 +109,19 @@ protected:
         scalar& tau
     ) const override final;
 
+#ifdef HAS_CUDA
+    virtual void solveOnDevice
+    (
+        const scalar stepStartTime,
+        const scalar deltaT,
+        const scalarField& Vm,
+        scalarField& Im
+    ) override;
+#endif
+
 public:
 
-    OverrideTypeName("CourtemancheBatched");
+    OverrideTypeName("CourtemanchecompactBatched");
 
     virtual List<word> supportedTissueTypes() const override final;
 
@@ -135,7 +145,7 @@ public:
 
     virtual ~CourtemancheBatched();
 
-    virtual void solveODE
+    virtual void solveOnHost
     (
         const scalar stepStartTime,
         const scalar deltaT,
@@ -151,47 +161,6 @@ public:
     ) const override final;
 };
 
-class CourtemanchecompactBatched final
-:
-    public CourtemancheBatched
-{
-    CourtemanchecompactBatched(const CourtemanchecompactBatched&) = delete;
-    void operator=(const CourtemanchecompactBatched&) = delete;
-
-public:
-
-    OverrideTypeName("CourtemanchecompactBatched");
-
-    CourtemanchecompactBatched
-    (
-        const dictionary& dict,
-        const label nIntegrationPoints,
-        const scalar initialDeltaT,
-        const Switch solveVmWithinODESolver = false
-    );
-
-    virtual ~CourtemanchecompactBatched() = default;
-
-    virtual void solveODE
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    ) override;
-
-protected:
-
-#ifdef HAS_CUDA
-    void solveOnDevice
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    );
-#endif
-};
 
 } // End namespace Foam
 

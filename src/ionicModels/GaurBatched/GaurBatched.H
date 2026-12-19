@@ -23,8 +23,8 @@ Description
 
     The class exposes the common batched-model architecture: cell-major
     scalar evaluation, optional state-major SoA/CUDA evaluation,
-    Rush-Larsen tau/steady-state dispatch, compact support slots, and a thin
-    GaurcompactBatched runtime alias that forces compact support.
+    Rush-Larsen tau/steady-state dispatch and compact support slots. It is
+    selected at run time as GaurcompactBatched.
 
 Author
     Simao Nieto de Castro, UCD.
@@ -51,7 +51,7 @@ SourceFiles
 namespace Foam
 {
 
-class GaurBatched
+class GaurBatched final
 :
     public configuredBatchedIonicModel
 {
@@ -115,9 +115,19 @@ protected:
         scalar& tau
     ) const override final;
 
+#ifdef HAS_CUDA
+    virtual void solveOnDevice
+    (
+        const scalar stepStartTime,
+        const scalar deltaT,
+        const scalarField& Vm,
+        scalarField& Im
+    ) override;
+#endif
+
 public:
 
-    OverrideTypeName("GaurBatched");
+    OverrideTypeName("GaurcompactBatched");
 
     virtual List<word> supportedTissueTypes() const override final;
 
@@ -141,7 +151,7 @@ public:
 
     virtual ~GaurBatched();
 
-    virtual void solveODE
+    virtual void solveOnHost
     (
         const scalar stepStartTime,
         const scalar deltaT,
@@ -159,47 +169,6 @@ public:
 
 };
 
-class GaurcompactBatched final
-:
-    public GaurBatched
-{
-    GaurcompactBatched(const GaurcompactBatched&) = delete;
-    void operator=(const GaurcompactBatched&) = delete;
-
-public:
-
-    OverrideTypeName("GaurcompactBatched");
-
-    GaurcompactBatched
-    (
-        const dictionary& dict,
-        const label nIntegrationPoints,
-        const scalar initialDeltaT,
-        const Switch solveVmWithinODESolver = false
-    );
-
-    virtual ~GaurcompactBatched() = default;
-
-    virtual void solveODE
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    ) override;
-
-protected:
-
-#ifdef HAS_CUDA
-    void solveOnDevice
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    );
-#endif
-};
 
 } // End namespace Foam
 

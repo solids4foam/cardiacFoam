@@ -129,11 +129,10 @@ namespace Foam
 namespace Foam
 {
     defineTypeNameAndDebug(PerisYagueBatched, 0);
-    defineTypeNameAndDebug(PerisYaguecompactBatched, 0);
     addToRunTimeSelectionTable
     (
         ionicModel,
-        PerisYaguecompactBatched,
+        PerisYagueBatched,
         dictionary
     );
 }
@@ -193,17 +192,6 @@ Foam::PerisYagueBatched::PerisYagueBatched
         setStimulusProtocolFromDict(dict);
     }
 }
-
-Foam::PerisYaguecompactBatched::PerisYaguecompactBatched
-(
-    const dictionary& dict,
-    const label num,
-    const scalar initialDeltaT,
-    const Switch solveVmWithinODESolver
-)
-:
-    PerisYagueBatched(dict, num, initialDeltaT, solveVmWithinODESolver)
-{}
 
 Foam::PerisYagueBatched::~PerisYagueBatched() = default;
 
@@ -390,7 +378,7 @@ bool Foam::PerisYagueBatched::rushLarsenParametersFromHotPathSupport
 }
 
 
-void Foam::PerisYagueBatched::solveODE
+void Foam::PerisYagueBatched::solveOnHost
 (
     const scalar stepStartTime,
     const scalar deltaT,
@@ -401,26 +389,8 @@ void Foam::PerisYagueBatched::solveODE
     solveODEImpl(*this, stepStartTime, deltaT, Vm, Im);
 }
 
-void Foam::PerisYaguecompactBatched::solveODE
-(
-    const scalar stepStartTime,
-    const scalar deltaT,
-    const scalarField& Vm,
-    scalarField& Im
-)
-{
 #ifdef HAS_CUDA
-    if (useDevice_ && !utilitiesMode())
-    {
-        solveOnDevice(stepStartTime, deltaT, Vm, Im);
-        return;
-    }
-#endif
-    solveODEImpl(*this, stepStartTime, deltaT, Vm, Im);
-}
-
-#ifdef HAS_CUDA
-void Foam::PerisYaguecompactBatched::solveOnDevice
+void Foam::PerisYagueBatched::solveOnDevice
 (
     const scalar stepStartTime,
     const scalar deltaT,
