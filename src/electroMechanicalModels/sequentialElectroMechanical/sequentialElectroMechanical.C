@@ -23,6 +23,8 @@ License
 #include "dictionaryKeyCheck.H"
 #include "primitiveMeshTools.H"
 #include "pointIOField.H"
+#include "cellModelAssembly.H"
+#include "eikonalIonicMyocardiumDomain.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -234,41 +236,23 @@ sequentialElectroMechanical::sequentialElectroMechanical
     const word signal = dictionaryKeyCheck::getWord
     (
         dict, "activeTensionSignal", "electro",
-        wordList({"electro", "templates", "localCells"})
+        wordList({"electro", "templates"})
     );
-    if (signal == "localCells")
+    if
+    (
+        electro().dictionaries().myocardiumModel()
+     == eikonalIonicMyocardiumDomain::modelName
+    )
     {
-        if
-        (
-            prov || electro().dictionaries().myocardiumModel() != "eikonal"
-         || electro().dictionaries().heterogeneityDict()
-         || electromechanicalVerificationModel::configured(dict)
-         || electro().mesh().foundObject<myocardiumPrePacing>
-            (
-                myocardiumPrePacing::typeName
-            )
-        )
+        if (signal != "electro")
         {
             FatalIOErrorInFunction(dict)
-                << "localCells requires a homogeneous eikonal run without pre-pacing "
-                << "or verification" << exit(FatalIOError);
+                << "myocardiumModel eikonalIonic drives the active tension "
+                << "with activeTensionSignal electro" << exit(FatalIOError);
         }
-        localCells_.reset
-        (
-            new localCellPopulation
-            (
-                electro().mesh(), dict.subDict("localCells"), activeTensionModel_()
-            )
-        );
-        activeTensionRequirements_.needsLambda = true;
+        // A restart reads the activation written with the cell states
         staticActivation_ = true;
         activationSolved_ = runTime.value() != 0;
-        if (activationSolved_)
-        {
-            localCells_->readRestartState(Ta_.primitiveFieldRef());
-            Ta_.primitiveFieldRef() *= TaScale_;
-            Ta_.correctBoundaryConditions();
-        }
     }
     else if (signal == "templates")
     {
@@ -290,7 +274,7 @@ sequentialElectroMechanical::sequentialElectroMechanical
         activeTensionModel_->setElectromechanicalSignalProvider(*prov);
     }
 
-    if (!localCells_) activeTensionModel_->validateProvider();
+    activeTensionModel_->validateProvider();
 
     checkConformingMeshes(electro().mesh(), solid().mesh());
 
@@ -299,7 +283,7 @@ sequentialElectroMechanical::sequentialElectroMechanical
         IOobject f0Header
         (
             "f0",
-            localCells_ ? word("0") : runTime.timeName(),
+            runTime.timeName(),
             solid().mesh(),
             IOobject::MUST_READ,
             IOobject::NO_WRITE
@@ -340,7 +324,7 @@ sequentialElectroMechanical::sequentialElectroMechanical
     }
 
     const bool activeTensionRestarted =
-        !localCells_ && activeTensionModel_->readRestartState(solid().mesh());
+        activeTensionModel_->readRestartState(solid().mesh());
 
     if (activeTensionRestarted)
     {
@@ -403,13 +387,12 @@ sequentialElectroMechanical::sequentialElectroMechanical
     }
     if
     (
-        !sharedReaction_ && !localCells_
+        !sharedReaction_
      && cellModelAssembly::selectedExchanges(activeTensionModel_())
     )
         FatalIOErrorInFunction(activeTensionModel_->dict())
             << "troponinFeedback requires the ionic and tension models"
-            << " in one cell system (activeTensionSignal electro or"
-            << " localCells)"
+            << " in one cell system (activeTensionSignal electro)"
             << exit(FatalIOError);
 
     Info<< "    Active tension model: "
@@ -423,8 +406,7 @@ sequentialElectroMechanical::sequentialElectroMechanical
 void sequentialElectroMechanical::writeFields(const Time& runTime)
 {
     electroMechanicalModel::writeFields(runTime);
-    if (localCells_) localCells_->writeRestartState();
-    else activeTensionModel_->writeRestartState(solid().mesh());
+    activeTensionModel_->writeRestartState(solid().mesh());
 }
 
 
@@ -498,17 +480,17 @@ bool sequentialElectroMechanical::evolve()
         electro().evolve();
         activationSolved_ = true;
     }
+    else if (sharedReaction_)
+    {
+        electro().advanceCellReaction();
+    }
 
     const scalar t  = runTime().value();
     const scalar dt = runTime().deltaT().value();
 
     scalarField& TaI = Ta_.primitiveFieldRef();
 
-    if (localCells_)
-    {
-        localCells_->advance(t, dt, lambdaField_, TaI);
-    }
-    else if (templateProviderPtr_ || (verificationModelPtr_ && !sharedReaction_))
+    if (templateProviderPtr_ || (verificationModelPtr_ && !sharedReaction_))
     {
         activeTensionModel_->calculateTension(t, dt, lambdaField_, TaI);
     }

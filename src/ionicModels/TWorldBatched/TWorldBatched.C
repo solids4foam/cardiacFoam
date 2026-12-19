@@ -176,9 +176,7 @@ void Foam::TWorldBatched::batchRates(const cellBatch& batch) const
         ) ++end;
         TWorldComputeVariablesBatch
         (
-            (input.useProtocol || input.prescribedVoltage)
-          ? batch.time
-          : stimulusIO::localPulseTime(stimulusProtocol(), input.stimulated),
+            trialTime(stimulusProtocol(), input, batch.time),
             constants(batch.first+begin).cdata(),
             nCells(), batch.first+begin, batch.first+end,
             statesSoAData(), ratesSoAData(), supportSoAData(), !input.prescribedVoltage,

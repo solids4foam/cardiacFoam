@@ -34,6 +34,7 @@ electroDomains/myocardiumDomain/myocardiumPrePacing.C
 electroDomains/myocardiumDomain/myocardiumDomain.C
 electroDomains/myocardiumDomain/electroporation/electroporation.C
 electroDomains/myocardiumDomain/eikonalMyocardiumDomain.C
+electroDomains/myocardiumDomain/eikonalIonicMyocardiumDomain.C
 electroDomains/myocardiumDomain/myocardiumSolver.C
 
 /* Myocardium models */

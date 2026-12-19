@@ -166,6 +166,32 @@ class ionicModel
         //  or -1 for a model without calcium
         virtual label calciumStateIndex() const { return -1; }
 
+        //- Milliseconds per unit of the model's own time, in which its
+        //  stimulus protocol is given
+        virtual scalar protocolTimeUnit() const { return 1; }
+
+        //- Duration (ms) of the pulse a cell fires at its activation time:
+        //  the first pulse of singleCellStimulus, with its amplitude. Fatal
+        //  without one.
+        virtual scalar activationPulseDuration() const;
+
+        //- Model time at which a mounted reaction evaluates the protocol
+        //  for a trial at model time t: t itself under the native protocol
+        //  or a prescribed voltage, otherwise a time inside the first pulse
+        //  when stimulated and after it when not
+        static scalar trialTime
+        (
+            const StimulusProtocol& protocol,
+            const cellOdeInputs& input,
+            const scalar t
+        )
+        {
+            return
+                (input.useProtocol || input.prescribedVoltage)
+              ? t
+              : stimulusIO::localPulseTime(protocol, input.stimulated);
+        }
+
         const dictionary& cellSettings() const override { return dict_; }
         word cellName() const override { return type(); }
         bool supportsCellExecution(bool batch) const override

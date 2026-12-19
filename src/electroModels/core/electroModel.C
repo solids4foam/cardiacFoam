@@ -148,14 +148,30 @@ Foam::autoPtr<Foam::electroModel> Foam::electroModel::New
 void Foam::electroModel::prePace(activeTensionModel* tension, const dictionary& options)
 {
     if (!domainSystem_.hasMyocardium()) return;
-    const auto* voltage = domainSystem_.myocardium().VmPtr();
-    if (!voltage) return;
-    const auto& mesh = voltage->mesh();
+    const fvMesh& mesh =
+        static_cast<const electroStateProvider&>
+        (
+            domainSystem_.myocardium()
+        ).mesh();
     const word& name = myocardiumPrePacing::typeName;
     if (mesh.foundObject<myocardiumPrePacing>(name))
     {
         mesh.lookupObjectRef<myocardiumPrePacing>(name).pace(tension, options);
     }
+}
+
+
+void Foam::electroModel::advanceCellReaction()
+{
+    if (!domainSystem_.hasMyocardium())
+    {
+        FatalErrorInFunction
+            << "A cell reaction requires a myocardium domain"
+            << exit(FatalError);
+    }
+
+    const scalar dt = runTime().deltaTValue();
+    domainSystem_.myocardium().advanceCellReaction(runTime().value() - dt, dt);
 }
 
 

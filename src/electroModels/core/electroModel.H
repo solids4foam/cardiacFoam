@@ -166,6 +166,9 @@ public:
         );
     }
 
+  //- Advance the cell reaction bound by bindCellReaction over the current
+  //  time step, with the activation held and no tissue equation
+  void advanceCellReaction();
   //- Return optional coupling signal provider (e.g. ionic model)
   virtual const ElectromechanicalSignalProvider *provider() const
   {

@@ -384,8 +384,7 @@ void Foam::TWorldCell::cellRates
     const scalar native = feedback ? 0 : y[contraction_TmBlocked];
     TWorldcomputeVariables
     (
-        (input.useProtocol || input.prescribedVoltage)
-      ? t : stimulusIO::localPulseTime(cellPulse(), input.stimulated),
+        ionicModel::trialTime(cellPulse(), input, t),
         ionicConstants(point).data(), rates,
         const_cast<scalar*>(y), a, !input.prescribedVoltage, cellPulse(),
         &native, feedback ? &stage.value[int(CouplingSignal::TROPONIN_BINDING_RATE)] : nullptr

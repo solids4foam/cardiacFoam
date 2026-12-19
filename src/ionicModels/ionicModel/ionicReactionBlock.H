@@ -103,14 +103,8 @@ public:
     ) const override
     {
         const auto& u = model_.familyInfo();
-        scalar nativeTime = t/u.timeDivisor;
-        if (!input.prescribedVoltage && !input.useProtocol)
-        {
-            nativeTime = stimulusIO::localPulseTime
-            (
-                model_.stimulusProtocol(), input.stimulated
-            );
-        }
+        const scalar nativeTime =
+            Model::trialTime(model_.stimulusProtocol(), input, t/u.timeDivisor);
         model_.trialRates(i, nativeTime, y, rates, gates);
         if (u.timeDivisor != 1)
         {
