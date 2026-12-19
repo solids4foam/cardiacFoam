@@ -14,11 +14,12 @@ fi
 . "${regressionLib}"
 
 # Single-cell traces: samples Vm, cai and the active tension at two times of
-# the paced TWorld endocardial cell.
+# the paced TWorld endocardial cell, for the scalar models and for the batched
+# ones (Allrun --batched), against the same reference values.
 
 regression_init "Single-cell regression test" regression/singleCell.reference "$@"
 REGRESSION_TIME_WINDOW=1e-4
 
-regression_run_or_fail
+regression_run_or_fail --batched
 regression_compare || true
 regression_finish

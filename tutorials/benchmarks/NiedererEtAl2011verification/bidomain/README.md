@@ -6,7 +6,7 @@ geometry, stimulus, ionic model, probe points and probe lines of the
 of `myocardiumModel monodomain`.
 
 - Myocardium model: `myocardiumModel bidomain`, `solutionAlgorithm implicit`
-- Ionic model: `TNNPcompactBatched` with `batchedIntegrator rushLarsen`,
+- Ionic model: `TNNPcompactBatched` with `batchedIntegrator RL1`,
   `tissue epicardialCells`
 - Outputs: `activationTime` at the nine `system/Niedererpoints` probes and along
   the `system/Niedererlines` diagonal

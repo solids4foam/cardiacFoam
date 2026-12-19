@@ -46,6 +46,9 @@ class LandNiedererTWorldBatched
     mutable scalarField CONSTANTS_;
     mutable scalarField prevLambda_;
     mutable scalarField lambdaRate_;
+
+    //- Cap of the stretch rate passed to the model
+    scalar maxLambdaRate_;
     mutable scalarField restartTa_;
 
 protected:
@@ -90,6 +93,20 @@ protected:
         return algebraicValues[AV_Ta];
     }
 
+#ifdef HAS_CUDA
+    virtual void prepareCUDAInputs
+    (
+        const scalarField& driveSignals,
+        const scalarField& lambda
+    ) const override;
+
+    virtual void uploadCUDAInputs() const override;
+
+    virtual void launchCUDAKernel() const override;
+
+    virtual void downloadCUDATension(scalarField& Ta) const override;
+#endif
+
 public:
 
     OverrideTypeName("LandNiedererTWorldBatched");
@@ -108,6 +125,7 @@ public:
         Requirements r;
         r.needCai = true;
         r.needVm = false;
+        r.needsLambda = true;
         return r;
     }
 

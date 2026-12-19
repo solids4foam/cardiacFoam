@@ -29,12 +29,19 @@ Author
 #ifndef batchedIonicModel_H
 #define batchedIonicModel_H
 
+#include <array>
+#include <initializer_list>
+#include <utility>
+#include "rushLarsenUpdate.H"
 #include "ionicModelGPU.H"
 #include "../ionicModel/batchedIonicCore.H"
 #include "../ionicModel/batchedKernelExecution.H"
 #include "restartStateIO.H"
 #include "PstreamReduceOps.H"
 #include <cmath>
+#ifdef HAS_CUDA
+#include "batchedIonicCoreCUDA.H"
+#endif
 #ifdef _OPENMP
 #include <omp.h>
 #endif
@@ -74,6 +81,8 @@ class batchedIonicModel
         mutable bool ioSynchronized_;
         mutable bool transientAlgebraicsSynchronized_;
         mutable scalar ioEvaluationModelTime_;
+
+        bool cudaExecutionLogged_ = false;
 
 
     // Private Member Functions
@@ -162,6 +171,116 @@ class batchedIonicModel
 
 protected:
 
+        // Common eligibility only; each model must prove its coefficient inputs
+        // are invariant and perform a full first evaluation every outer update.
+        bool canReuseVoltageGateSupport(const bool modelAllowsReuse=true) const
+        {
+            return modelAllowsReuse && !solveVmWithinODESolver()
+                && !hasVmRate() && !useEulerIntegrator();
+        }
+
+#ifdef HAS_CUDA
+        // One mirror and one backend decision per model instance. All CUDA
+        // wrappers share allocation, residency and host-state invalidation.
+        bool useDevice_ = false;
+        mutable batchedIonicCoreCUDA cuda_;
+
+        virtual void hostStatesModified() const final
+        {
+            cuda_.markHostStatesModified();
+        }
+
+        void prepareCudaStorage(const scalarField& constants) const
+        {
+            cuda_.allocate
+            (
+                static_cast<std::size_t>(nCells_),
+                static_cast<std::size_t>(nStates_),
+                static_cast<std::size_t>(nHotPathSupport_),
+                static_cast<std::size_t>(constants.size())
+            );
+            cuda_.uploadConstants(constants.cdata(), constants.size());
+        }
+
+        void synchronizeCudaStatesAndSupport() const
+        {
+            if (!useDevice_ || !cuda_.deviceDirty) return;
+            cuda_.syncStatesDeviceToHost
+            (
+                statesSoAData(), nStates_, nCells_
+            );
+            cuda_.syncSupportDeviceToHost
+            (
+                supportSoAData(), nHotPathSupport_, nCells_
+            );
+        }
+#else
+        virtual void hostStatesModified() const {}
+#endif
+
+        // Explicit CUDA requests must never silently become CPU runs. Auto
+        // retains the established behavior; host permits matched comparisons
+        // with the same CUDA-enabled library and runtime model.
+        bool selectCudaBackend() const
+        {
+            const word backend =
+                dict().lookupOrDefault<word>("batchedBackend", "auto");
+
+            if (backend == "host")
+            {
+                return false;
+            }
+            if (utilitiesMode())
+            {
+                if (backend == "cuda")
+                {
+                    FatalErrorInFunction
+                        << "batchedBackend cuda is not supported in utilities mode"
+                        << exit(FatalError);
+                }
+                return false;
+            }
+#ifdef HAS_CUDA
+            int devices = 0;
+            const cudaError_t status = cudaGetDeviceCount(&devices);
+            if (status == cudaSuccess && devices > 0)
+            {
+                if (cudaSetDevice(Pstream::myProcNo()%devices) != cudaSuccess)
+                {
+                    FatalErrorInFunction << "Cannot select CUDA device"
+                        << exit(FatalError);
+                }
+                return true;
+            }
+            if (backend == "cuda")
+            {
+                FatalErrorInFunction << "batchedBackend cuda requires an available CUDA device"
+                    << exit(FatalError);
+            }
+#endif
+            return false;
+        }
+
+        void announceCudaExecution()
+        {
+#ifdef HAS_CUDA
+            if (!cudaExecutionLogged_)
+            {
+                int device = 0;
+                int devices = 0;
+                if (cudaGetDevice(&device) != cudaSuccess
+                 || cudaGetDeviceCount(&devices) != cudaSuccess)
+                {
+                    FatalErrorInFunction << "Cannot identify CUDA execution device"
+                        << exit(FatalError);
+                }
+                Info<< type() << ": rank " << Pstream::myProcNo()
+                    << " using CUDA device " << device << " of " << devices << nl;
+                cudaExecutionLogged_ = true;
+            }
+#endif
+        }
+
         batchedIonicModel
         (
             const dictionary& dict,
@@ -209,6 +328,36 @@ protected:
             solveScratchSupportSize_(-1),
             solveScratchPredictorState_(false)
         {
+            const word backend =
+                dict.lookupOrDefault<word>("batchedBackend", "auto");
+
+            if
+            (
+                integratorName_ != "euler"
+             && integratorName_ != "RL1"
+             && integratorName_ != "RL2"
+            )
+            {
+                FatalIOErrorInFunction(dict)
+                    << "Unknown batchedIntegrator '" << integratorName_
+                    << "'. Valid values are: euler, RL1, RL2."
+                    << exit(FatalIOError);
+            }
+            if (backend != "auto" && backend != "host" && backend != "cuda")
+            {
+                FatalIOErrorInFunction(dict)
+                    << "Unknown batchedBackend '" << backend
+                    << "'. Valid values are auto, host, cuda."
+                    << exit(FatalIOError);
+            }
+#ifndef HAS_CUDA
+            if (backend == "cuda")
+            {
+                FatalIOErrorInFunction(dict)
+                    << "batchedBackend cuda requires a CUDA-enabled build"
+                    << exit(FatalIOError);
+            }
+#endif
             if (nSubsteps_ < 1)
             {
                 nSubsteps_ = 1;
@@ -241,6 +390,29 @@ protected:
                     ioAlgebraics_.set(cellI, new scalarField(nAlgebraics_, 0.0));
                 }
             }
+#ifdef HAS_CUDA
+            useDevice_ = selectCudaBackend();
+#endif
+        }
+
+        bool useEulerIntegrator() const
+        {
+            if (integratorName_ == "euler")
+            {
+                return true;
+            }
+
+            if (integratorName_ == "RL1" || integratorName_ == "RL2")
+            {
+                return false;
+            }
+
+            FatalIOErrorInFunction(dict())
+                << "Unknown batchedIntegrator '" << integratorName_
+                << "' for ionic model " << type()
+                << ". Valid values are: euler, RL1, RL2."
+                << exit(FatalIOError);
+            return false;
         }
 
         void configurePersistentAlgebraics()
@@ -369,6 +541,95 @@ protected:
         {
             return nSubsteps_;
         }
+
+        //- Second-order Rush-Larsen (RL2)
+        bool useRushLarsen2() const
+        {
+            return integratorName_ == "RL2";
+        }
+
+#ifdef HAS_CUDA
+        //- One RL2 substep on the device, from the kernels of RL1.
+        //  On entry d_states holds the start state and d_rates, d_support
+        //  its evaluation at tSub. step(dt) advances d_states in place with
+        //  the current rates and support; evaluateMidpoint(t) evaluates
+        //  d_states at time t. fastStates: (state, support slot of its
+        //  self-derivative) of the states with the exponential update.
+        template<class EvaluateMidpoint, class Step>
+        void rushLarsen2SubstepOnDevice
+        (
+            const scalar tSub,
+            const scalar dtSubstep,
+            const scalar tStart,
+            const bool useVmExtrapolant,
+            std::initializer_list<std::pair<int, int>> fastStates,
+            EvaluateMidpoint&& evaluateMidpoint,
+            Step&& step,
+            // (state, other state, support slot of d rate[state]/d other)
+            // of the states that are advanced together
+            std::initializer_list<std::array<int, 3>> coupledTerms = {}
+        )
+        {
+            BatchedFastStateMap fast;
+            fast.nCoupled = 0;
+            for (const std::array<int, 3>& term : coupledTerms)
+            {
+                if (fast.nCoupled == maxBatchedCoupledTerms)
+                {
+                    FatalErrorInFunction
+                        << "More than " << maxBatchedCoupledTerms
+                        << " coupled terms in ionic model " << type()
+                        << exit(FatalError);
+                }
+                fast.coupledState[fast.nCoupled] = term[0];
+                fast.coupledOther[fast.nCoupled] = term[1];
+                fast.coupledSlot[fast.nCoupled] = term[2];
+                ++fast.nCoupled;
+            }
+            fast.n = 0;
+            for (const std::pair<int, int>& entry : fastStates)
+            {
+                if (fast.n == maxBatchedFastStates)
+                {
+                    FatalErrorInFunction
+                        << "More than " << maxBatchedFastStates
+                        << " fast states in ionic model " << type()
+                        << exit(FatalError);
+                }
+                fast.state[fast.n] = entry.first;
+                fast.slot[fast.n] = entry.second;
+                ++fast.n;
+            }
+
+            const scalar tMid = tSub + 0.5*dtSubstep;
+
+            // Half step to the midpoint
+            cuda_.saveStartStates();
+            step(0.5*dtSubstep);
+
+            // Rates, gate steady states and time constants at the midpoint
+            if (useVmExtrapolant)
+            {
+                cuda_.applyVmExtrapolant
+                (
+                    static_cast<double>(tMid),
+                    static_cast<double>(tStart),
+                    static_cast<std::size_t>(voltageStateIndex()),
+                    static_cast<std::size_t>(nCells_)
+                );
+            }
+            evaluateMidpoint(tMid);
+            cuda_.correctMidpointRates
+            (
+                fast,
+                static_cast<std::size_t>(nCells_)
+            );
+
+            // Full step from the start state
+            cuda_.restoreStartStates();
+            step(dtSubstep);
+        }
+#endif
 
         inline label nHotPathSupport() const
         {
@@ -562,6 +823,7 @@ protected:
                     algebraic(cellI, algI) = algIO[algI];
                 }
             }
+            hostStatesModified();
         }
 
         void clearTransientIOData() const
@@ -632,9 +894,7 @@ protected:
                 );
 
             return hasParameters
-                && tau > VSMALL
-                && std::isfinite(steadyState)
-                && std::isfinite(tau);
+                && validRushLarsenParameters(tau, steadyState);
         }
 
         void buildPredictorState
@@ -667,9 +927,13 @@ protected:
                 if (useRLForState)
                 {
                     scratch.predictorStateValues[stateI] =
-                        steadyState
-                      + (scratch.stateValues[stateI] - steadyState)
-                       * std::exp(-kernel.dtSubstep/tau);
+                        rushLarsenStep
+                        (
+                            scalar(scratch.stateValues[stateI]),
+                            steadyState,
+                            tau,
+                            scalar(kernel.dtSubstep)
+                        );
                 }
                 else
                 {
@@ -941,6 +1205,61 @@ protected:
             );
         }
 
+        //- Self-derivative of a fast non-gate state; false if it has none
+        virtual bool selfDerivativeFromHotPathSupport
+        (
+            const label stateI,
+            const scalarUList& supportValues,
+            scalar& selfDerivative
+        ) const
+        {
+            (void)stateI;
+            (void)supportValues;
+            (void)selfDerivative;
+            return false;
+        }
+
+        //- Pair pairI of fast states that are advanced together in RL1 and
+        //  RL2 (coupledPairStep): the two states and the support slots of
+        //  the 2x2 Jacobian of their rates. false when there is no such pair.
+        virtual bool coupledPairSupport
+        (
+            const label pairI,
+            label& stateA,
+            label& stateB,
+            label& slotAA,
+            label& slotAB,
+            label& slotBA,
+            label& slotBB
+        ) const
+        {
+            (void)pairI;
+            (void)stateA;
+            (void)stateB;
+            (void)slotAA;
+            (void)slotAB;
+            (void)slotBA;
+            (void)slotBB;
+            return false;
+        }
+
+        bool selfDerivativeFromHotPathSupportForCell
+        (
+            const label cellI,
+            const label stateI,
+            const scalarUList& supportValues,
+            scalar& selfDerivative
+        ) const
+        {
+            (void)cellI;
+            return selfDerivativeFromHotPathSupport
+            (
+                stateI,
+                supportValues,
+                selfDerivative
+            );
+        }
+
         virtual void stabilizeStateValues(scalarUList& stateValues) const
         {}
 
@@ -949,18 +1268,31 @@ protected:
 
         virtual const PtrList<scalarField>* ioStatesPtr() const override
         {
+            if (!ioSynchronized_)
+            {
+                prepareIOAccess(wordList(), false);
+            }
             ensureIOSynchronized();
             return &ioStates_;
         }
 
         virtual bool setStates(const UList<scalarField>& states) override
         {
-            ensureIOSynchronized();
-
             if (ioStates_.size() != states.size())
             {
                 return false;
             }
+
+            forAll(states, cellI)
+            {
+                if (states[cellI].size() != nStates_)
+                {
+                    return false;
+                }
+            }
+
+            prepareIOAccess(wordList(), false);
+            ensureIOSynchronized();
 
             forAll(states, cellI)
             {
@@ -984,12 +1316,33 @@ protected:
             return &ioAlgebraics_;
         }
 
+#ifdef HAS_CUDA
+        virtual void prepareSignalAccess() const override
+        {
+            // States only: the rates stay on the device
+            synchronizeCudaStatesAndSupport();
+        }
+#endif
+
         virtual void prepareIOAccess
         (
-            const wordList&,
+            const wordList& requestedNames,
             const bool needsAlgebraics
         ) const override
         {
+#ifdef HAS_CUDA
+            synchronizeCudaStatesAndSupport();
+            if (useDevice_ && cuda_.allocated && !cuda_.hostDirty
+             && gpuSelectionNeedsRates(requestedNames))
+            {
+                cuda_.syncRatesDeviceToHost
+                (
+                    ratesSoAData(), nStates_, nCells_
+                );
+            }
+#else
+            (void)requestedNames;
+#endif
             if (needsAlgebraics)
             {
                 ensureTransientAlgebraicsSynchronized();
@@ -1069,7 +1422,9 @@ protected:
             kernel.vmStateI = vmStateI;
             kernel.solveVm = solveVmWithinODESolver();
             kernel.useExplicitEuler = integratorName_ == "euler";
-            kernel.useRushLarsen = integratorName_ == "rushLarsen";
+            kernel.useRushLarsen2 = integratorName_ == "RL2";
+            kernel.useRushLarsen =
+                integratorName_ == "RL1" || kernel.useRushLarsen2;
 
             if (hasVmRate() && !kernel.solveVm)
             {
@@ -1088,7 +1443,7 @@ protected:
                 FatalIOErrorInFunction(dict())
                     << "Unknown batchedIntegrator '" << integratorName_
                     << "' for ionic model " << type() << ". "
-                    << "Valid values are: euler, rushLarsen."
+                    << "Valid values are: euler, RL1, RL2."
                     << exit(FatalIOError);
             }
             const label sampleCell =
@@ -1148,6 +1503,7 @@ protected:
 
             executor.emitDebugSample(sampleCell, tStart, tEnd, dtModel);
             executor.advanceSubsteps(tStart, tEnd, Im);
+            hostStatesModified();
 
             setIOEvaluationModelTime(tEnd);
 
@@ -1206,6 +1562,7 @@ public:
             const scalarField& Vm
         ) override
         {
+            prepareIOAccess(wordList(), false);
             scalarField Im(Vm.size(), 0.0);
             const scalar modelTime = t*timeScaleFactor();
             const label vmStateI = voltageStateIndex();
@@ -1240,6 +1597,7 @@ public:
                     ionicCurrentFromHotPathSupportForCell(cellI, supportValues);
             }
 
+            hostStatesModified();
             markIODirty();
             setIOEvaluationModelTime(modelTime);
             prepareIOAccess(wordList(), true);
@@ -1265,6 +1623,11 @@ public:
             scalarField& Im
         ) override
         {
+            // SBDF2 asks for a current refresh after the tissue Vm solve.
+            // A CUDA solve leaves the authoritative ionic state on device;
+            // derived GPU models synchronize it to the host in this hook.
+            prepareIOAccess(wordList(), false);
+
             const scalar modelTime = t*timeScaleFactor();
             const label vmStateI = voltageStateIndex();
             const bool useExplicitEuler = integratorName_ == "euler";
@@ -1314,6 +1677,7 @@ public:
             const PtrList<volScalarField>& inFields
         ) override
         {
+            prepareIOAccess(wordList(), false);
             ensureIOSynchronized();
             ionicModel::importFields(Vm, fieldNames, inFields);
             clearTransientIOData();

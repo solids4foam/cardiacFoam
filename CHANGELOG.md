@@ -12,6 +12,39 @@ breaks existing cases with **Breaking**.
 
 ### Added
 
+- Tutorial `electrophysiologyProtocols/batchedBackends`: one slab run with the
+  scalar ionic model, the batched model on the CPU and the batched model on a
+  CUDA device, with a comparison of results and times.
+- Configuration checks for the batched models: two ionic models with
+  heterogeneity and overrides (scalar, host and CUDA, `RL1` and `RL2`), a
+  region map on a single-cell-type model, and electromechanics with batched
+  ionic and active tension models. The `singleCell` regression also runs the
+  batched TWorld and tension models (`Allrun --batched`).
+- `batchedIntegrator RL2` for batched ionic models: second-order
+  Rush–Larsen. A half step gives the midpoint state; the full step uses the
+  rates, gate steady states and time constants evaluated there, with the
+  exact exponential update for the gates each model marks as Rush–Larsen and
+  the explicit midpoint rule for the other states. Two model evaluations per
+  step, on the host and on a CUDA device.
+- Batched `RL1` and `RL2` advance the fast non-gate states with an
+  exponential update from analytic self-derivatives: calcium and buffers of
+  Grandi, TWorld and Fabbri, and the IKr Markov chain of TWorld and
+  ToR-ORd. These models failed with any `batchedSubsteps 1` step above about
+  12–35 µs; `RL2` now runs them at 0.1 ms per step (TWorld at 0.05 ms).
+  Host and CUDA device.
+- Grandi, batched `RL1` and `RL2`: SR calcium and calsequestrin are advanced
+  together, as in TWorld. With separate exponential updates the calcium
+  transient was too high (single cell, peak Ca_i against the scalar model:
+  `RL1` +21% at 10 µs and +84% at 50 µs, `RL2` +6.5% and +49%); now `RL1`
+  −0.2% and −1.4%, `RL2` −0.1% and −0.7%. ToR-ORd was measured and needs no
+  change (`RL2` within 0.4% up to 50 µs).
+- TWorld, batched `RL1` and `RL2`: SR calcium and calsequestrin are advanced
+  together by a linearly implicit step with their analytic 2x2 Jacobian.
+  Updated separately, the exchange between the two did not balance and the
+  calcium transient was too high at any step above about 1 µs (single cell,
+  `RL2`: peak Ca_i +15% at 10 µs and +225% at 50 µs against the scalar
+  model). With the pair step `RL2` is within 0.1% at 10 µs, 1.2% at 50 µs
+  and 3.2% at 0.1 ms; `RL1` within 0.8% at 10 µs and 4.5% at 50 µs.
 - Newton solver for the advection-diffusion eikonal: `eikonalNonlinearSolver
   newton` in `myocardiumProperties` solves the same discrete equation by PETSc
   SNES (Jacobian-free Newton-Krylov, or a coloured finite-difference Jacobian
@@ -45,6 +78,10 @@ breaks existing cases with **Breaking**.
 
 ### Changed
 
+- **Breaking:** `batchedIntegrator rushLarsen` is now `batchedIntegrator
+  RL1` (first-order Rush–Larsen), alongside the new `RL2`. Cases that select
+  `rushLarsen` stop with "Unknown batchedIntegrator" and list the valid
+  values. The tutorials and pre-pacing examples use `RL1`.
 - `sequentialElectroMechanical` stops at start-up when the electro and solid
   meshes have the same number of cells but not the same cell centres, e.g.
   after `renumberMesh` on one region. Such a case ran before, with the active
@@ -74,6 +111,21 @@ breaks existing cases with **Breaking**.
 
 ### Fixed
 
+- Batched `AlievPanfilov`, `Courtemanche`, `Fabbri`, `Gaur`, `Grandi`,
+  `PerisYague`, `Stewart` and `Trovato` use per-cell constants. Before, every
+  cell ran with the default constants: a gradient axis was ignored without a
+  message, and a `myocyte` region map with per-region overrides stopped at
+  set-up. The per-cell constants now reach the host evaluation, the
+  Rush–Larsen support and the CUDA kernels, as in the scalar models. Results
+  without heterogeneity are unchanged.
+- Bueno–Orovio (`BuenoOrovio`, `BuenoOrovioBatched`): below rest (u < 0) the
+  slow gate's steady state `wInfty` is held at 1, its value at u = 0. Before,
+  `1 - u/tauWInfty` rose above 1 there, and after an undershoot the next
+  action potential could grow without bound. Results change only where u
+  goes below 0.
+- Batched `RL1`: a gate whose time constant underflows to 0 now takes
+  its steady state, the limit of the exact update, instead of a forward
+  Euler step with an infinite rate.
 - `Gaur` conserves cytosolic calcium across the gap between its t-tubular
   (`cai`) and non-t-tubular (`cai2`) regions: the gap flux now enters `cai2`
   scaled by `vmyo1/vmyo2`. The published CellML scales it by `vmyo2/vmyo1`,

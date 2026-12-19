@@ -1,0 +1,92 @@
+#!/bin/bash
+cd "${0%/*}" || exit 1
+set -e
+
+# Runs the same slab with the scalar ionic model, the batched model on the
+# host and the batched model on a CUDA device, then compares them.
+#
+#   ./Allrun                 scalar, host and cuda
+#   ./Allrun host cuda       only the runs named (scalar, host, cuda, auto)
+#
+# Each run is a copy of this case in runs/<name>, with its log in
+# log.cardiacFoam.<name> here. A cuda run is skipped with a message when
+# cardiacFoam stops for lack of a CUDA build or device.
+
+. $WM_PROJECT_DIR/bin/tools/RunFunctions
+
+compareTool="$(cd ../../.. && pwd)/applications/scripts/cardiacCompareCases"
+
+runs=("$@")
+[ ${#runs[@]} -gt 0 ] || runs=(scalar host cuda)
+
+for run in "${runs[@]}"; do
+    case "$run" in
+        scalar|host|cuda|auto) ;;
+        *) echo "Unknown run '$run'. Use scalar, host, cuda or auto."; exit 1 ;;
+    esac
+done
+
+runApplication blockMesh
+
+mkdir -p runs
+for run in "${runs[@]}"; do
+    dir=runs/$run
+    rm -rf "$dir"
+    mkdir "$dir"
+    cp -r constant system "$dir"/
+
+    if [ "$run" = scalar ]; then
+        foamDictionary -entry ionicModel -set TNNP "$dir/constant/ionicProperties" > /dev/null 2>&1
+    else
+        foamDictionary -entry batchedBackend -set "$run" "$dir/constant/ionicProperties" > /dev/null 2>&1
+    fi
+
+    echo "Running cardiacFoam: $run"
+    log=log.cardiacFoam.$run
+    rm -f "$log"
+    if ! (cd "$dir" && cardiacFoam) > "$log" 2>&1; then
+        if [ "$run" = cuda ] && grep -q "batchedBackend cuda requires" "$log"; then
+            echo "  skipped: no CUDA build or no CUDA device"
+            rm -rf "$dir" "$log"
+            continue
+        fi
+        echo "  cardiacFoam failed: see $log"
+        exit 1
+    fi
+done
+
+# ---- Report ---------------------------------------------------------------
+
+echo
+printf '%-8s %-22s %s\n' run "ionic model runs on" "time [s]"
+for run in "${runs[@]}"; do
+    log=log.cardiacFoam.$run
+    [ -f "$log" ] || continue
+    if [ "$run" = scalar ]; then
+        where="CPU, scalar"
+    elif grep -q "using CUDA device" "$log"; then
+        where="CUDA device"
+    else
+        where="CPU, batched"
+    fi
+    seconds=$(grep ExecutionTime "$log" | tail -n 1 | awk '{print $3}')
+    printf '%-8s %-22s %s\n' "$run" "$where" "$seconds"
+done
+
+latest=$(foamListTimes -case "runs/${runs[0]}" -latestTime 2>/dev/null | tail -n 1)
+compare()
+{
+    # compare <runA> <runB> <rtol> <atol> <label>
+    [ -f "runs/$1/$latest/Vm" ] && [ -f "runs/$2/$latest/Vm" ] || return 0
+    if "$compareTool" --rtol "$3" --atol "$4" \
+        "runs/$1/$latest/Vm" "runs/$2/$latest/Vm" > /dev/null 2>&1; then
+        echo "Vm at t = $latest, $1 against $2: agree ($5)"
+    else
+        echo "Vm at t = $latest, $1 against $2: DIFFER (beyond $5)"
+    fi
+}
+
+echo
+compare scalar host 0 1e-3 "within 1 mV"
+compare scalar cuda 0 1e-3 "within 1 mV"
+compare host cuda 1e-8 1e-10 "to round-off"

@@ -27,6 +27,20 @@ License
 #include <cmath>
 #include <fstream>
 
+#ifdef HAS_CUDA
+namespace Foam
+{
+void launchLandNiedererBatchedKernel
+(
+    const double* constants,
+    int nCells,
+    const double* states,
+    double* rates,
+    double* algebraics
+);
+}
+#endif
+
 namespace Foam
 {
 
@@ -109,8 +123,16 @@ LandNiedererBatched::LandNiedererBatched
     CONSTANTS_(NUM_CONSTANTS, 0.0),
     prevLambda_(num, 1.0),
     lambdaRate_(num, 0.0),
+    maxLambdaRate_(dict.lookupOrDefault<scalar>("maxLambdaRate", 20.0)),
     restartTa_(num, 0.0)
 {
+    if (maxLambdaRate_ <= 0.0)
+    {
+        FatalErrorInFunction
+            << "LandNiedererBatched maxLambdaRate must be positive, got "
+            << maxLambdaRate_ << exit(FatalError);
+    }
+
     const word requestedSignal = dict_.lookupOrDefault<word>("couplingSignal", "Cai");
     if (!(requestedSignal == "Cai" || requestedSignal == "cai"))
     {
@@ -188,7 +210,21 @@ void LandNiedererBatched::preconditionToRestingState(const scalarField& restingC
         return;
     }
 
-    const label nSteps = 100;
+    const scalar maxPreconditioningStep = dict_.lookupOrDefault<scalar>
+    (
+        "batchedPreconditioningMaxStep", 0.1
+    );
+    if (maxPreconditioningStep <= SMALL)
+    {
+        FatalIOErrorInFunction(dict_)
+            << "batchedPreconditioningMaxStep must be positive, got "
+            << maxPreconditioningStep << exit(FatalIOError);
+    }
+    const label nSteps = max
+    (
+        label(1),
+        label(std::ceil(preconditioningTime/maxPreconditioningStep))
+    );
     const scalar dt = preconditioningTime / scalar(nSteps);
     const bool uniform = (max(restingCai) - min(restingCai)) <= SMALL;
     CellScratch scratch(nStates_, nAlgebraics_);
@@ -238,10 +274,26 @@ void LandNiedererBatched::calculateTension
     {
         lambdaRate_[cellI] =
             dt > SMALL ? (lambda[cellI] - prevLambda_[cellI])/dt : 0.0;
+        lambdaRate_[cellI] = max
+        (
+            min(lambdaRate_[cellI], maxLambdaRate_), -maxLambdaRate_
+        );
         prevLambda_[cellI] = lambda[cellI];
     }
 
     batchedActiveTensionModel::calculateTension(t, dt, lambda, Ta);
+}
+
+void LandNiedererBatched::checkpointCouplingState()
+{
+    checkpointBatchedCouplingState();
+    couplingPrevLambda_ = prevLambda_;
+}
+
+void LandNiedererBatched::restoreCouplingState()
+{
+    restoreBatchedCouplingState();
+    prevLambda_ = couplingPrevLambda_;
 }
 
 
@@ -269,6 +321,61 @@ void LandNiedererBatched::evaluateHotPathStateForCell
         algebraicValues.begin()
     );
 }
+
+
+#ifdef HAS_CUDA
+void LandNiedererBatched::prepareCUDAInputs
+(
+    const scalarField& driveSignals,
+    const scalarField& lambda
+) const
+{
+    for (label cellI = 0; cellI < nCells_; ++cellI)
+    {
+        algebraic(cellI, AV_Cai) = driveSignals[cellI];
+        algebraic(cellI, AV_lambda) = lambda[cellI];
+        // Keep persistent CUDA inputs in model units for every RHS evaluation.
+        algebraic(cellI, AV_lambda_rate) = lambdaRate_[cellI] * 1.0e-3;
+    }
+}
+
+
+void LandNiedererBatched::uploadCUDAInputs() const
+{
+    cuda_.uploadAlgebraicRow
+    (
+        core_.algebraicsSoAData() + std::size_t(AV_Cai)*nCells_, AV_Cai, nCells_
+    );
+    cuda_.uploadAlgebraicRow
+    (
+        core_.algebraicsSoAData() + std::size_t(AV_lambda)*nCells_, AV_lambda, nCells_
+    );
+    cuda_.uploadAlgebraicRow
+    (
+        core_.algebraicsSoAData() + std::size_t(AV_lambda_rate)*nCells_,
+        AV_lambda_rate, nCells_
+    );
+}
+
+
+void LandNiedererBatched::launchCUDAKernel() const
+{
+    launchLandNiedererBatchedKernel
+    (
+        cuda_.d_constants,
+        nCells_,
+        cuda_.d_states,
+        cuda_.d_rates,
+        cuda_.d_algebraics
+    );
+}
+
+
+void LandNiedererBatched::downloadCUDATension(scalarField& Ta) const
+{
+    cuda_.downloadAlgebraicRow(Ta.data(), AV_Ta, nCells_);
+}
+#endif
 
 
 bool LandNiedererBatched::readRestartState(const fvMesh& mesh)
@@ -336,6 +443,7 @@ void LandNiedererBatched::writeRestartState(const fvMesh& mesh) const
 
 void LandNiedererBatched::refreshRestartState(const fvMesh& mesh)
 {
+    syncAllToIO();
     const volVectorField& D = mesh.lookupObject<volVectorField>("D");
     const volVectorField& f0 = mesh.lookupObject<volVectorField>("f0");
     const volTensorField gradD(fvc::grad(D));

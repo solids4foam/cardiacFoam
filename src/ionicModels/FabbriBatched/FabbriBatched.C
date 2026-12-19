@@ -71,6 +71,22 @@ namespace Foam
     (
         double t,
         const double* d_CONSTANTS,
+        const double* d_CELL_CONSTANTS,
+        bool useCellConstants,
+        int N,
+        const double* d_STATES,
+        double* d_RATES,
+        double* d_SUPPORT,
+        bool solveVm,
+        StimulusProtocolPOD stimulus
+    );
+
+    void launchFabbriFixedVoltageBatchKernel
+    (
+        double t,
+        const double* d_CONSTANTS,
+        const double* d_CELL_CONSTANTS,
+        bool useCellConstants,
         int N,
         const double* d_STATES,
         double* d_RATES,
@@ -144,31 +160,11 @@ Foam::FabbriBatched::FabbriBatched
         NUM_ALGEBRAIC,
         FabbriFamilyInfo()
     ),
-#ifdef HAS_CUDA
-    useDevice_(false),
-#endif
     stimulusPOD_()
 {
     ionicModel::setTissueFromDict();
 
     setHotPathSupportSize(NUM_FABBRI_BATCH_SUPPORT);
-
-#ifdef HAS_CUDA
-    {
-        int nDevices = 0;
-        cudaError_t err = cudaGetDeviceCount(&nDevices);
-        if (err == cudaSuccess && nDevices > 0)
-        {
-            const int rank = Pstream::myProcNo();
-            const int devId = rank % nDevices;
-            CARDIAC_CUDA_CHECK(cudaSetDevice(devId));
-            useDevice_ = true;
-            Info<< "FabbriBatched: rank " << rank
-                << " using CUDA device " << devId
-                << " of " << nDevices << nl;
-        }
-    }
-#endif
 
     double initialRates[NUM_STATES] = {0.0};
     double initialStates[NUM_STATES] = {0.0};
@@ -213,20 +209,54 @@ Foam::FabbricompactBatched::FabbricompactBatched
     FabbriBatched(dict, num, initialDeltaT, solveVmWithinODESolver)
 {}
 
-Foam::FabbriBatched::~FabbriBatched()
-{
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        cuda_.free();
-    }
-#endif
-}
+Foam::FabbriBatched::~FabbriBatched() = default;
 
 
 Foam::List<Foam::word> Foam::FabbriBatched::supportedTissueTypes() const
 {
     return {"myocyte"};
+}
+
+
+Foam::scalarField Foam::FabbriBatched::constantsForTissue
+(
+    const label tissueFlag
+) const
+{
+    scalarField constants(NUM_CONSTANTS, 0.0);
+    scalarField rates(NUM_STATES, 0.0);
+    scalarField states(NUM_STATES, 0.0);
+
+    FabbriinitConsts
+    (
+        constants.data(), rates.data(), states.data(), tissueFlag, dict()
+    );
+
+    ionicModelIO::applyConstantOverrides
+    (
+        constants, ioConstantNames(), NUM_CONSTANTS, dict(), type(),
+        tissueFlag
+    );
+
+    return constants;
+}
+
+
+Foam::scalarField Foam::FabbriBatched::initialStatesForTissue
+(
+    const label tissueFlag
+) const
+{
+    scalarField constants(NUM_CONSTANTS, 0.0);
+    scalarField rates(NUM_STATES, 0.0);
+    scalarField states(NUM_STATES, 0.0);
+
+    FabbriinitConsts
+    (
+        constants.data(), rates.data(), states.data(), tissueFlag, dict()
+    );
+
+    return states;
 }
 
 void Foam::FabbriBatched::evaluateState
@@ -241,6 +271,30 @@ void Foam::FabbriBatched::evaluateState
     (
         modelTime,
         CONSTANTS_.data(),
+        rateValues.data(),
+        const_cast<scalarUList&>(stateValues).data(),
+        algebraicValues.data(),
+        tissue(),
+        solveVmWithinODESolver(),
+        stimulusProtocol()
+    );
+}
+
+
+void Foam::FabbriBatched::evaluateState
+(
+    const label cellI,
+    const scalar modelTime,
+    const scalarUList& stateValues,
+    scalarUList& rateValues,
+    scalarUList& algebraicValues
+) const
+{
+    scalarField& cellConstants = constants(cellI);
+    FabbricomputeVariables
+    (
+        modelTime,
+        cellConstants.data(),
         rateValues.data(),
         const_cast<scalarUList&>(stateValues).data(),
         algebraicValues.data(),
@@ -281,6 +335,84 @@ void Foam::FabbriBatched::evaluateHotPathState
     }
 
     supportValues[FABBRI_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
+
+    const FabbriFastStateDerivatives dfdy =
+        FabbriFastStateSelfDerivatives
+        (
+            CONSTANTS_.cdata(),
+            stateValues[Ca_i],
+            stateValues[Buffer_fCMi],
+            stateValues[Buffer_fCMs],
+            stateValues[Buffer_fTC],
+            stateValues[Buffer_fTMC],
+            stateValues[Buffer_fTMM],
+            stateValues[SR_O]
+        );
+    supportValues[FABBRI_BATCH_SUPPORT_dfdy_Ca_i] = dfdy.Ca_i;
+    supportValues[FABBRI_BATCH_SUPPORT_dfdy_Ca_sub] = dfdy.Ca_sub;
+}
+
+
+void Foam::FabbriBatched::evaluateHotPathState
+(
+    const label cellI,
+    const scalar modelTime,
+    const scalarUList& stateValues,
+    scalarUList& rateValues,
+    scalarUList& supportValues
+) const
+{
+    scalarField& cellConstants = constants(cellI);
+    scalarField algebraics(NUM_ALGEBRAIC, 0.0);
+    evaluateState(cellI, modelTime, stateValues, rateValues, algebraics);
+
+    for (const auto& entry : FabbriRushLarsenDispatch)
+    {
+        projectScalarRushLarsenEntryToSupport
+        (
+            entry,
+            cellConstants,
+            algebraics,
+            supportValues
+        );
+    }
+
+    supportValues[FABBRI_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
+
+    const FabbriFastStateDerivatives dfdy =
+        FabbriFastStateSelfDerivatives
+        (
+            cellConstants.cdata(),
+            stateValues[Ca_i],
+            stateValues[Buffer_fCMi],
+            stateValues[Buffer_fCMs],
+            stateValues[Buffer_fTC],
+            stateValues[Buffer_fTMC],
+            stateValues[Buffer_fTMM],
+            stateValues[SR_O]
+        );
+    supportValues[FABBRI_BATCH_SUPPORT_dfdy_Ca_i] = dfdy.Ca_i;
+    supportValues[FABBRI_BATCH_SUPPORT_dfdy_Ca_sub] = dfdy.Ca_sub;
+}
+
+bool Foam::FabbriBatched::selfDerivativeFromHotPathSupport
+(
+    const label stateI,
+    const scalarUList& supportValues,
+    scalar& selfDerivative
+) const
+{
+    switch (stateI)
+    {
+        case Ca_i:
+            selfDerivative = supportValues[FABBRI_BATCH_SUPPORT_dfdy_Ca_i];
+            return true;
+        case Ca_sub:
+            selfDerivative = supportValues[FABBRI_BATCH_SUPPORT_dfdy_Ca_sub];
+            return true;
+        default:
+            return false;
+    }
 }
 
 bool Foam::FabbriBatched::rushLarsenParametersFromHotPathSupport
@@ -307,53 +439,31 @@ bool Foam::FabbriBatched::rushLarsenParametersFromHotPathSupport
     );
 }
 
-void Foam::FabbriBatched::prepareIOAccess
+
+bool Foam::FabbriBatched::rushLarsenParametersFromHotPathSupport
 (
-    const wordList& requestedNames,
-    const bool needsAlgebraics
+    const label cellI,
+    const label stateI,
+    const scalarUList& stateValues,
+    const scalarUList& rateValues,
+    const scalarUList& supportValues,
+    scalar& steadyState,
+    scalar& tau
 ) const
 {
-#ifdef HAS_CUDA
-    if (useDevice_ && cuda_.deviceDirty)
-    {
-        cuda_.syncStatesDeviceToHost
-        (
-            statesSoAData(),
-            static_cast<std::size_t>(NUM_STATES),
-            static_cast<std::size_t>(nCells())
-        );
-        cuda_.syncSupportDeviceToHost
-        (
-            supportSoAData(),
-            static_cast<std::size_t>(NUM_FABBRI_BATCH_SUPPORT),
-            static_cast<std::size_t>(nCells())
-        );
-    }
-#endif
+    scalarField& cellConstants = constants(cellI);
+    if (stateI < 0 || stateI >= NUM_STATES) return false;
 
-    configuredBatchedIonicModel::prepareIOAccess
+    const auto& entry = FabbriRushLarsenDispatch[stateI];
+    return resolveSupportRushLarsenEntry
     (
-        requestedNames,
-        needsAlgebraics
+        entry,
+        cellConstants,
+        supportValues,
+        VSMALL,
+        steadyState,
+        tau
     );
-}
-
-
-void Foam::FabbriBatched::importFields
-(
-    const volScalarField& Vm,
-    const wordList& fieldNames,
-    const PtrList<volScalarField>& inFields
-)
-{
-    configuredBatchedIonicModel::importFields(Vm, fieldNames, inFields);
-
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        cuda_.hostDirty = true;
-    }
-#endif
 }
 
 
@@ -396,11 +506,35 @@ void Foam::FabbricompactBatched::solveOnDevice
 )
 {
     const label N = nCells();
+    if (N == 0)
+    {
+        clearVmRate();
+        return;
+    }
+    announceCudaExecution();
     const label nSub = nSubsteps();
     const scalar dtModel = deltaT*timeScaleFactor();
     const scalar dtSubstep = dtModel/scalar(nSub);
     const scalar tStart = stepStartTime*timeScaleFactor();
     const bool solveVm = solveVmWithinODESolver();
+    const bool useVmExtrapolant = hasVmRate() && !solveVm;
+    const bool fixedVoltageRushLarsen = canReuseVoltageGateSupport(CONSTANTS_[AC_clamp_mode] < 1.0);
+    scalarField vmStateStart;
+    scalarField vmStateRate;
+
+    if (useVmExtrapolant)
+    {
+        vmStateStart.setSize(N);
+        vmStateRate.setSize(N);
+        for (label cellI = 0; cellI < N; ++cellI)
+        {
+            const scalar start = vmToState(Vm[cellI]);
+            const scalar end = vmToState(Vm[cellI] + VmRateSI(cellI)*deltaT);
+            vmStateStart[cellI] = start;
+            vmStateRate[cellI] =
+                (mag(dtModel) > VSMALL) ? (end - start)/dtModel : 0.0;
+        }
+    }
 
     stimulusPOD_ = stimulusIO::toPOD(stimulusProtocol());
 
@@ -415,14 +549,16 @@ void Foam::FabbricompactBatched::solveOnDevice
     markIODirty();
     setIOEvaluationModelTime(tStart);
 
-    cuda_.allocate
-    (
-        static_cast<std::size_t>(N),
-        static_cast<std::size_t>(NUM_STATES),
-        static_cast<std::size_t>(nHotPathSupport()),
-        static_cast<std::size_t>(CONSTANTS_.size())
-    );
-    cuda_.uploadConstants(CONSTANTS_.cdata(), CONSTANTS_.size());
+    prepareCudaStorage(CONSTANTS_);
+    uploadHeterogeneousConstants(cuda_);
+    if (useVmExtrapolant)
+    {
+        cuda_.uploadVmExtrapolant
+        (
+            vmStateStart.cdata(), vmStateRate.cdata(),
+            static_cast<std::size_t>(N)
+        );
+    }
 
     if (cuda_.hostDirty)
     {
@@ -433,30 +569,96 @@ void Foam::FabbricompactBatched::solveOnDevice
             static_cast<std::size_t>(N)
         );
     }
+    else if (!solveVm)
+    {
+        const std::size_t vmStateI =
+            static_cast<std::size_t>(voltageStateIndex());
+        cuda_.syncStateSliceHostToDevice
+        (
+            statesSoAData() + vmStateI*static_cast<std::size_t>(N),
+            vmStateI,
+            static_cast<std::size_t>(N)
+        );
+    }
 
     for (label sub = 0; sub < nSub; ++sub)
     {
         const scalar tSub = tStart + scalar(sub)*dtSubstep;
-        launchFabbriBatchKernel
+        if (useVmExtrapolant)
+        {
+            cuda_.applyVmExtrapolant
+            (
+                tSub, tStart, static_cast<std::size_t>(membrane_V),
+                static_cast<std::size_t>(N)
+            );
+        }
+        const auto launch = fixedVoltageRushLarsen && sub > 0
+            ? launchFabbriFixedVoltageBatchKernel : launchFabbriBatchKernel;
+        launch
         (
-            tSub, cuda_.d_constants, static_cast<int>(N),
+            tSub, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N),
             cuda_.d_states, cuda_.d_rates, cuda_.d_support,
             solveVm, stimulusPOD_
         );
-        launchFabbriRushLarsenStepKernel
-        (
-            cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-            static_cast<double>(dtSubstep),
-            static_cast<int>(N),
-            static_cast<int>(NUM_STATES),
-            solveVm,
-            static_cast<int>(membrane_V)
-        );
+        if (useEulerIntegrator())
+        {
+            launchFabbriEulerStepKernel
+            (
+                cuda_.d_states, cuda_.d_rates,
+                static_cast<double>(dtSubstep),
+                static_cast<int>(N),
+                static_cast<int>(NUM_STATES),
+                solveVm,
+                static_cast<int>(membrane_V)
+            );
+        }
+        else
+        {
+            const auto rushLarsenStep = [&](const scalar dtStage)
+            {
+                launchFabbriRushLarsenStepKernel
+                (
+                    cuda_.d_states, cuda_.d_rates, cuda_.d_support,
+                    static_cast<double>(dtStage), static_cast<int>(N), static_cast<int>(NUM_STATES), solveVm, static_cast<int>(membrane_V)
+                );
+            };
+            if (useRushLarsen2())
+            {
+                // Half step, rates at the midpoint, full step from the start state
+                rushLarsen2SubstepOnDevice
+                (
+                    tSub, dtSubstep, tStart, useVmExtrapolant,
+                    {{Ca_i, FABBRI_BATCH_SUPPORT_dfdy_Ca_i}, {Ca_sub, FABBRI_BATCH_SUPPORT_dfdy_Ca_sub}},
+                    [&](const scalar tMid)
+                    {
+                        (fixedVoltageRushLarsen ? launchFabbriFixedVoltageBatchKernel : launchFabbriBatchKernel)
+                        (
+                            tMid, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N), cuda_.d_states, cuda_.d_rates, cuda_.d_support, solveVm, stimulusPOD_
+                        );
+                    },
+                    rushLarsenStep
+                );
+            }
+            else
+            {
+                rushLarsenStep(dtSubstep);
+            }
+        }
     }
 
-    launchFabbriBatchKernel
+    if (useVmExtrapolant)
+    {
+        cuda_.applyVmExtrapolant
+        (
+            tStart + dtModel, tStart, static_cast<std::size_t>(membrane_V),
+            static_cast<std::size_t>(N)
+        );
+    }
+    const auto launchEndpoint = fixedVoltageRushLarsen
+        ? launchFabbriFixedVoltageBatchKernel : launchFabbriBatchKernel;
+    launchEndpoint
     (
-        tStart + dtModel, cuda_.d_constants, static_cast<int>(N),
+        tStart + dtModel, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N),
         cuda_.d_states, cuda_.d_rates, cuda_.d_support,
         solveVm, stimulusPOD_
     );
@@ -469,6 +671,7 @@ void Foam::FabbricompactBatched::solveOnDevice
     cuda_.downloadIm(Im.data(), static_cast<std::size_t>(N));
     cuda_.deviceDirty = true;
     setIOEvaluationModelTime(tStart + dtModel);
+    clearVmRate();
 }
 #endif // HAS_CUDA
 

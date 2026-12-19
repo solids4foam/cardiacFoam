@@ -16,7 +16,7 @@ FoamFile
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 ionicModel    TNNPcompactBatched;
-batchedIntegrator rushLarsen;
+batchedIntegrator RL1;
 tissue    epicardialCells;
 
 outputVariables
