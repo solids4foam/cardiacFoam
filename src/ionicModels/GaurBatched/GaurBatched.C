@@ -41,14 +41,14 @@ namespace Foam
     (
         double t, const double* d_CONSTANTS, const double* d_CELL_CONSTANTS, bool useCellConstants, int N,
         const double* d_STATES, double* d_RATES, double* d_SUPPORT,
-        int tissueFlag, bool solveVm, StimulusProtocolPOD stimulus
+        bool solveVm, StimulusProtocolPOD stimulus
     );
 
     void launchGaurFixedVoltageBatchKernel
     (
         double t, const double* d_CONSTANTS, const double* d_CELL_CONSTANTS, bool useCellConstants, int N,
         const double* d_STATES, double* d_RATES, double* d_SUPPORT,
-        int tissueFlag, bool solveVm, StimulusProtocolPOD stimulus
+        bool solveVm, StimulusProtocolPOD stimulus
     );
     void launchGaurEulerStepKernel
     (
@@ -265,7 +265,6 @@ void Foam::GaurcompactBatched::solveOnDevice
               : 0.0;
         }
     }
-    const int tFlag = static_cast<int>(tissue());
 
     stimulusPOD_ = stimulusIO::toPOD(stimulusProtocol());
 
@@ -332,7 +331,7 @@ void Foam::GaurcompactBatched::solveOnDevice
         (
             tSub, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N),
             cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-            tFlag, solveVm, stimulusPOD_
+            solveVm, stimulusPOD_
         );
         if (useEulerIntegrator())
         {
@@ -367,7 +366,7 @@ void Foam::GaurcompactBatched::solveOnDevice
                     {
                         (fixedVoltageRushLarsen ? launchGaurFixedVoltageBatchKernel : launchGaurBatchKernel)
                         (
-                            tMid, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N), cuda_.d_states, cuda_.d_rates, cuda_.d_support, tFlag, solveVm, stimulusPOD_
+                            tMid, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N), cuda_.d_states, cuda_.d_rates, cuda_.d_support, solveVm, stimulusPOD_
                         );
                     },
                     rushLarsenStep
@@ -396,7 +395,7 @@ void Foam::GaurcompactBatched::solveOnDevice
     (
         tStart + dtModel, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N),
         cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-        tFlag, solveVm, stimulusPOD_
+        solveVm, stimulusPOD_
     );
     launchGaurScaleIonKernel
     (

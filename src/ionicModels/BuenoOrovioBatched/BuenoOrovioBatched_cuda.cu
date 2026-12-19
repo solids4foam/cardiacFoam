@@ -182,12 +182,10 @@ void launchBuenoBatchKernel
     const double* d_STATES,
     double* d_RATES,
     double* d_SUPPORT,
-    int tissueFlag,
     bool solveVm,
     StimulusProtocolPOD stimulus
 )
 {
-    (void)tissueFlag;
     buenoBatchKernel<false><<<nBlocks(N), blockSize>>>
     (
         t, d_CONSTANTS, d_CELL_CONSTANTS, useCellConstants, N,
@@ -207,12 +205,10 @@ void launchBuenoFixedVoltageBatchKernel
     const double* d_STATES,
     double* d_RATES,
     double* d_SUPPORT,
-    int tissueFlag,
     bool solveVm,
     StimulusProtocolPOD stimulus
 )
 {
-    (void)tissueFlag;
     buenoBatchKernel<true><<<nBlocks(N), blockSize>>>
     (
         t, d_CONSTANTS, d_CELL_CONSTANTS, useCellConstants, N,

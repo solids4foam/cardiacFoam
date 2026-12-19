@@ -250,21 +250,6 @@ namespace Foam
         double* d_STATES,
         double* d_RATES,
         double* d_SUPPORT,
-        int tissueFlag,
-        bool solveVm,
-        StimulusProtocolPOD stimulus
-    );
-    void launchTWorldEulerRhsKernel
-    (
-        double t,
-        const double* d_CONSTANTS,
-        const double* d_CELL_CONSTANTS,
-        bool useCellConstants,
-        int N,
-        double* d_STATES,
-        double* d_RATES,
-        double* d_SUPPORT,
-        int tissueFlag,
         bool solveVm,
         StimulusProtocolPOD stimulus
     );
@@ -272,7 +257,7 @@ namespace Foam
     void launchTWorldFixedVoltageBatchKernel
     (
         double, const double*, const double*, bool, int,
-        double*, double*, double*, int, bool, StimulusProtocolPOD
+        double*, double*, double*, bool, StimulusProtocolPOD
     );
 
     void launchTWorldFixedVoltageRushLarsenKernel
@@ -291,17 +276,6 @@ namespace Foam
     (
         double, double, const double*, const double*, bool, int,
         double*, double*, double*, double*, bool, bool, StimulusProtocolPOD
-    );
-
-    void launchTWorldEulerStepKernel
-    (
-        double* d_STATES,
-        const double* d_RATES,
-        double dt,
-        int N,
-        int nStates,
-        bool solveVm,
-        int vmStateI
     );
 
     void launchTWorldFusedRushLarsenKernel
@@ -497,7 +471,6 @@ void Foam::TWorldcompactBatched::solveOnDevice
     const scalar dtSubstep = dtModel/scalar(nSub);
     const scalar tStart = stepStartTime*timeScaleFactor();
     const bool solveVm = solveVmWithinODESolver();
-    const int tFlag = static_cast<int>(tissue());
     const bool useVmExtrapolant = hasVmRate() && !solveVm;
     const bool fixedVoltageRushLarsen =
         canReuseVoltageGateSupport();
@@ -627,7 +600,7 @@ void Foam::TWorldcompactBatched::solveOnDevice
                 tSub, cuda_.d_constants, cuda_.d_cellConstants,
                 hasHeterogeneousConstants(), static_cast<int>(N),
                 cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-                tFlag, solveVm, stimulusPOD_
+                solveVm, stimulusPOD_
             );
             rhs.stop();
             TWorldCudaPhase advance(profileCudaPhases_, "cardiac::ionic.cuda.rushLarsenStepSubmit");
@@ -650,7 +623,7 @@ void Foam::TWorldcompactBatched::solveOnDevice
                     {
                         (fixedVoltageRushLarsen ? launchTWorldFixedVoltageBatchKernel : launchTWorldBatchKernel)
                         (
-                            tMid, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N), cuda_.d_states, cuda_.d_rates, cuda_.d_support, tFlag, solveVm, stimulusPOD_
+                            tMid, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N), cuda_.d_states, cuda_.d_rates, cuda_.d_support, solveVm, stimulusPOD_
                         );
                     },
                     rushLarsenStep,
@@ -704,7 +677,7 @@ void Foam::TWorldcompactBatched::solveOnDevice
             hasHeterogeneousConstants(),
             static_cast<int>(N),
             cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-            tFlag, solveVm, stimulusPOD_
+            solveVm, stimulusPOD_
         );
         launchTWorldScaleIonKernel
         (

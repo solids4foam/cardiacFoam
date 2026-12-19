@@ -47,7 +47,6 @@ namespace Foam
         double* d_STATES,
         double* d_RATES,
         double* d_SUPPORT,
-        int tissueFlag,
         bool solveVm,
         StimulusProtocolPOD stimulus
     );
@@ -61,7 +60,6 @@ namespace Foam
         double* d_STATES,
         double* d_RATES,
         double* d_SUPPORT,
-        int tissueFlag,
         bool solveVm,
         StimulusProtocolPOD stimulus
     );
@@ -251,7 +249,6 @@ void Foam::TNNPcompactBatched::solveOnDevice
     const scalar dtSubstep = dtModel/scalar(nSub);
     const scalar tStart = stepStartTime*timeScaleFactor();
     const bool solveVm = solveVmWithinODESolver();
-    const int tFlag = static_cast<int>(tissue());
     const bool useVmExtrapolant = hasVmRate() && !solveVm;
     const bool fixedVoltageRushLarsen =
         canReuseVoltageGateSupport();
@@ -357,7 +354,7 @@ void Foam::TNNPcompactBatched::solveOnDevice
                 tSub, cuda_.d_constants, cuda_.d_cellConstants,
                 hasHeterogeneousConstants(), static_cast<int>(N),
                 cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-                tFlag, solveVm, stimulusPOD_
+                solveVm, stimulusPOD_
             );
             const auto rushLarsenStep = [&](const scalar dtStage)
             {
@@ -378,7 +375,7 @@ void Foam::TNNPcompactBatched::solveOnDevice
                     {
                         (fixedVoltageRushLarsen ? launchTnnpFixedVoltageBatchKernel : launchTnnpBatchKernel)
                         (
-                            tMid, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N), cuda_.d_states, cuda_.d_rates, cuda_.d_support, tFlag, solveVm, stimulusPOD_
+                            tMid, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N), cuda_.d_states, cuda_.d_rates, cuda_.d_support, solveVm, stimulusPOD_
                         );
                     },
                     rushLarsenStep
@@ -425,7 +422,7 @@ void Foam::TNNPcompactBatched::solveOnDevice
             hasHeterogeneousConstants(),
             static_cast<int>(N),
             cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-            tFlag, solveVm, stimulusPOD_
+            solveVm, stimulusPOD_
         );
         launchTnnpScaleIonKernel
         (

@@ -132,12 +132,10 @@ void launchToRORd_dynClBatchKernel
     const double* d_STATES,
     double* d_RATES,
     double* d_SUPPORT,
-    int tissueFlag,
     bool solveVm,
     StimulusProtocolPOD stimulus
 )
 {
-    (void)tissueFlag;
     toRORd_dynClBatchKernel<false><<<nBlocks(N), blockSize>>>
     (
         t, d_CONSTANTS, d_CELL_CONSTANTS, useCellConstants, N,
@@ -158,12 +156,10 @@ void launchToRORd_dynClFixedVoltageBatchKernel
     const double* d_STATES,
     double* d_RATES,
     double* d_SUPPORT,
-    int tissueFlag,
     bool solveVm,
     StimulusProtocolPOD stimulus
 )
 {
-    (void)tissueFlag;
     toRORd_dynClBatchKernel<true><<<nBlocks(N), blockSize>>>
     (
         t, d_CONSTANTS, d_CELL_CONSTANTS, useCellConstants, N,
