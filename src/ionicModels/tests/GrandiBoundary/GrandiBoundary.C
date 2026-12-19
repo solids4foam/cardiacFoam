@@ -63,7 +63,8 @@ struct Model
         ghkBoundaryTest::advance(s,r,a,dt,n,solve,membrane_V,
             {Ikr_xr,Iks_xs,Ikur_ikur_r,Ikur_s,Ina_h,Ina_j,Ina_m,Inal_hl,Inal_ml,
              Ical_d,Ical_f,Ical_fCaB_jn,Ical_fCaB_sl,Ito_x,Ito_y},
-            {{Ca_jn,Foam::GRANDI_BATCH_SUPPORT_dfdy_Ca_jn},{Ca_sl,Foam::GRANDI_BATCH_SUPPORT_dfdy_Ca_sl},{Ca_sr,Foam::GRANDI_BATCH_SUPPORT_dfdy_Ca_sr},{Csqn,Foam::GRANDI_BATCH_SUPPORT_dfdy_Csqn}});
+            {{Ca_jn,Foam::GRANDI_BATCH_SUPPORT_dfdy_Ca_jn},{Ca_sl,Foam::GRANDI_BATCH_SUPPORT_dfdy_Ca_sl},{Ca_sr,Foam::GRANDI_BATCH_SUPPORT_dfdy_Ca_sr},{Csqn,Foam::GRANDI_BATCH_SUPPORT_dfdy_Csqn}},
+            {{Ca_sr,Csqn,Foam::GRANDI_BATCH_SUPPORT_dfdy_Ca_sr,Foam::GRANDI_BATCH_SUPPORT_dfdy_Ca_sr_Csqn,Foam::GRANDI_BATCH_SUPPORT_dfdy_Csqn_Ca_sr,Foam::GRANDI_BATCH_SUPPORT_dfdy_Csqn}});
     }
 };
 }

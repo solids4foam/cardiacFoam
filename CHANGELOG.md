@@ -31,6 +31,12 @@ breaks existing cases with **Breaking**.
   ToR-ORd. These models failed with any `batchedSubsteps 1` step above about
   12–35 µs; `RL2` now runs them at 0.1 ms per step (TWorld at 0.05 ms).
   Host and CUDA device.
+- Grandi, batched `RL1` and `RL2`: SR calcium and calsequestrin are advanced
+  together, as in TWorld. With separate exponential updates the calcium
+  transient was too high (single cell, peak Ca_i against the scalar model:
+  `RL1` +21% at 10 µs and +84% at 50 µs, `RL2` +6.5% and +49%); now `RL1`
+  −0.2% and −1.4%, `RL2` −0.1% and −0.7%. ToR-ORd was measured and needs no
+  change (`RL2` within 0.4% up to 50 µs).
 - TWorld, batched `RL1` and `RL2`: SR calcium and calsequestrin are advanced
   together by a linearly implicit step with their analytic 2x2 Jacobian.
   Updated separately, the exchange between the two did not balance and the

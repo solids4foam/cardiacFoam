@@ -39,6 +39,10 @@ struct GrandiFastStateDerivatives
     double Ca_sl;
     double Ca_sr;
     double Csqn;
+
+    // Cross-derivatives of the SR calcium / calsequestrin pair
+    double Ca_sr_Csqn;   // d(rate of Ca_sr)/d(Csqn)
+    double Csqn_Ca_sr;   // d(rate of Csqn)/d(Ca_sr)
 };
 
 
@@ -84,6 +88,10 @@ GrandiFastStateSelfDerivatives
 
     d.Csqn =
       -(CONSTANTS[AC_kon_csqn]*s_Ca_sr + CONSTANTS[AC_koff_csqn]);
+
+    // The calsequestrin binding rate enters the Ca_sr rate with a minus sign
+    d.Csqn_Ca_sr = dCsqnBinding_dCa_sr;
+    d.Ca_sr_Csqn = -d.Csqn;
 
     d.Ca_sr =
         dSerca_dCa_sr

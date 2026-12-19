@@ -351,6 +351,8 @@ void Foam::GrandiBatched::evaluateHotPathState
     supportValues[GRANDI_BATCH_SUPPORT_dfdy_Ca_sl] = dfdy.Ca_sl;
     supportValues[GRANDI_BATCH_SUPPORT_dfdy_Ca_sr] = dfdy.Ca_sr;
     supportValues[GRANDI_BATCH_SUPPORT_dfdy_Csqn] = dfdy.Csqn;
+    supportValues[GRANDI_BATCH_SUPPORT_dfdy_Ca_sr_Csqn] = dfdy.Ca_sr_Csqn;
+    supportValues[GRANDI_BATCH_SUPPORT_dfdy_Csqn_Ca_sr] = dfdy.Csqn_Ca_sr;
 }
 
 
@@ -397,7 +399,37 @@ void Foam::GrandiBatched::evaluateHotPathState
     supportValues[GRANDI_BATCH_SUPPORT_dfdy_Ca_sl] = dfdy.Ca_sl;
     supportValues[GRANDI_BATCH_SUPPORT_dfdy_Ca_sr] = dfdy.Ca_sr;
     supportValues[GRANDI_BATCH_SUPPORT_dfdy_Csqn] = dfdy.Csqn;
+    supportValues[GRANDI_BATCH_SUPPORT_dfdy_Ca_sr_Csqn] = dfdy.Ca_sr_Csqn;
+    supportValues[GRANDI_BATCH_SUPPORT_dfdy_Csqn_Ca_sr] = dfdy.Csqn_Ca_sr;
 }
+
+bool Foam::GrandiBatched::coupledPairSupport
+(
+    const label pairI,
+    label& stateA,
+    label& stateB,
+    label& slotAA,
+    label& slotAB,
+    label& slotBA,
+    label& slotBB
+) const
+{
+    // SR calcium and calsequestrin exchange calcium much faster than the
+    // step: advanced together
+    if (pairI != 0)
+    {
+        return false;
+    }
+
+    stateA = Ca_sr;
+    stateB = Csqn;
+    slotAA = GRANDI_BATCH_SUPPORT_dfdy_Ca_sr;
+    slotAB = GRANDI_BATCH_SUPPORT_dfdy_Ca_sr_Csqn;
+    slotBA = GRANDI_BATCH_SUPPORT_dfdy_Csqn_Ca_sr;
+    slotBB = GRANDI_BATCH_SUPPORT_dfdy_Csqn;
+    return true;
+}
+
 
 bool Foam::GrandiBatched::selfDerivativeFromHotPathSupport
 (
@@ -652,7 +684,11 @@ void Foam::GrandicompactBatched::solveOnDevice
                             tMid, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N), cuda_.d_states, cuda_.d_rates, cuda_.d_support, solveVm, stimulusPOD_
                         );
                     },
-                    rushLarsenStep
+                    rushLarsenStep,
+                    {
+                        {Ca_sr, Csqn, GRANDI_BATCH_SUPPORT_dfdy_Ca_sr_Csqn},
+                        {Csqn, Ca_sr, GRANDI_BATCH_SUPPORT_dfdy_Csqn_Ca_sr}
+                    }
                 );
             }
             else

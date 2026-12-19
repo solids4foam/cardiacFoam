@@ -276,8 +276,25 @@ namespace
 
         GRANDI_EXP(Ca_jn, GRANDI_BATCH_SUPPORT_dfdy_Ca_jn)
         GRANDI_EXP(Ca_sl, GRANDI_BATCH_SUPPORT_dfdy_Ca_sl)
-        GRANDI_EXP(Ca_sr, GRANDI_BATCH_SUPPORT_dfdy_Ca_sr)
-        GRANDI_EXP(Csqn, GRANDI_BATCH_SUPPORT_dfdy_Csqn)
+
+        // SR calcium and calsequestrin exchange calcium much faster than the
+        // step: advanced together, as on the host
+        {
+            const int _ia = Ca_sr*N + cellI;
+            const int _ib = Csqn*N + cellI;
+            coupledPairStep
+            (
+                STATES[_ia],
+                STATES[_ib],
+                RATES[_ia],
+                RATES[_ib],
+                SUPPORT[GRANDI_BATCH_SUPPORT_dfdy_Ca_sr*N + cellI],
+                SUPPORT[GRANDI_BATCH_SUPPORT_dfdy_Ca_sr_Csqn*N + cellI],
+                SUPPORT[GRANDI_BATCH_SUPPORT_dfdy_Csqn_Ca_sr*N + cellI],
+                SUPPORT[GRANDI_BATCH_SUPPORT_dfdy_Csqn*N + cellI],
+                dt
+            );
+        }
 
         #undef GRANDI_EXP
 

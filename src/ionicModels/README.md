@@ -97,7 +97,8 @@ Fast states that exchange with each other faster than the step are advanced
 together: a model declares the pair (`coupledPairSupport`) and the 2x2
 Jacobian of their rates, and `RL1`/`RL2` take one linearly implicit step for
 the two (`coupledPairStep`), which keeps the exchange balanced.
-`TWorldcompactBatched` does this for SR calcium and calsequestrin. Check the
+`TWorldcompactBatched` and `GrandicompactBatched` do this for SR calcium and
+calsequestrin. Check the
 step of a model with fast states against the scalar model before using it.
 
 Both schemes run on the host and on a CUDA device with the same update

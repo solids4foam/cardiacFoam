@@ -71,11 +71,14 @@ enum GRANDI_BATCH_SUPPORT_INDEX
     GRANDI_BATCH_SUPPORT_dfdy_Ca_sl,
     GRANDI_BATCH_SUPPORT_dfdy_Ca_sr,
     GRANDI_BATCH_SUPPORT_dfdy_Csqn,
+    // Cross-derivatives of the Ca_sr / Csqn pair, advanced together
+    GRANDI_BATCH_SUPPORT_dfdy_Ca_sr_Csqn,
+    GRANDI_BATCH_SUPPORT_dfdy_Csqn_Ca_sr,
 
     NUM_GRANDI_BATCH_SUPPORT
 };
 
-static_assert(NUM_GRANDI_BATCH_SUPPORT == 35, "Grandi compact support layout drift");
+static_assert(NUM_GRANDI_BATCH_SUPPORT == 37, "Grandi compact support layout drift");
 
 template<bool reuseVoltageGateSupport = false>
 CARDIAC_HOST_DEVICE inline void GrandiComputeVariablesBatch
@@ -714,6 +717,8 @@ CARDIAC_HOST_DEVICE inline void GrandiComputeVariablesBatch
             SUPPORT_SoA[GRANDI_BATCH_SUPPORT_dfdy_Ca_sl * N + cellI] = dfdy.Ca_sl;
             SUPPORT_SoA[GRANDI_BATCH_SUPPORT_dfdy_Ca_sr * N + cellI] = dfdy.Ca_sr;
             SUPPORT_SoA[GRANDI_BATCH_SUPPORT_dfdy_Csqn * N + cellI] = dfdy.Csqn;
+            SUPPORT_SoA[GRANDI_BATCH_SUPPORT_dfdy_Ca_sr_Csqn * N + cellI] = dfdy.Ca_sr_Csqn;
+            SUPPORT_SoA[GRANDI_BATCH_SUPPORT_dfdy_Csqn_Ca_sr * N + cellI] = dfdy.Csqn_Ca_sr;
         }
     }
 }

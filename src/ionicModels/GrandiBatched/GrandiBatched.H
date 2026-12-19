@@ -131,6 +131,17 @@ protected:
         scalar& tau
     ) const override final;
 
+    virtual bool coupledPairSupport
+    (
+        const label pairI,
+        label& stateA,
+        label& stateB,
+        label& slotAA,
+        label& slotAB,
+        label& slotBA,
+        label& slotBB
+    ) const override final;
+
     virtual bool selfDerivativeFromHotPathSupport
     (
         const label stateI,
