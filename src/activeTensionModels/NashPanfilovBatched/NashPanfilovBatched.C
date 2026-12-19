@@ -18,7 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "NashPanfilovBatched.H"
-#include "NashPanfilovBatch.H"
+#include "../NashPanfilov/NashPanfilov_2004.H"
 #include "addToRunTimeSelectionTable.H"
 #include "../NashPanfilov/NashPanfilov_2004Names.H"
 
@@ -134,14 +134,14 @@ void Foam::NashPanfilovBatched::evaluateHotPathStateForCell
     scalarUList& algebraicValues
 ) const
 {
-    NashPanfilovComputeVariablesBatch
+    algebraicValues[AV_u] =
+        NashPanfilovNormalisedVm(driveSignal, CONSTANTS_.data());
+    NashPanfilovcomputeVariables
     (
-        driveSignal,
+        modelTime,
         CONSTANTS_.data(),
-        1,
-        0,
-        const_cast<scalar*>(stateValues.begin()),
         rateValues.begin(),
+        stateValues.begin(),
         algebraicValues.begin()
     );
 }

@@ -6,71 +6,41 @@ License
     under the terms of the GNU General Public License as published by the
     Free Software Foundation, either version 3 of the License, or (at your
     option) any later version.
-
-Description
-    CUDA launch wrappers for NashPanfilov batched tension model.
-
-Author
-    Simao Nieto de Castro, UCD.
 \*---------------------------------------------------------------------------*/
-
-#include <cuda_runtime.h>
-#include <cstdio>
 
 #ifndef CARDIAC_HOST_DEVICE
 #define CARDIAC_HOST_DEVICE __host__ __device__
 #endif
 
-#include "NashPanfilovBatch.H"
-
-#define CUDA_LAUNCH_CHECK()                                                    \
-    do {                                                                       \
-        cudaError_t _err = cudaGetLastError();                                 \
-        if (_err != cudaSuccess)                                               \
-        {                                                                      \
-            fprintf                                                            \
-            (                                                                  \
-                stderr,                                                        \
-                "[cardiacFoam CUDA] kernel error at %s:%d — %s\n",            \
-                __FILE__, __LINE__, cudaGetErrorString(_err)                   \
-            );                                                                 \
-            abort();                                                           \
-        }                                                                      \
-    } while (0)
+#include "../NashPanfilov/NashPanfilov_2004.H"
+#include "../activeTensionModel/batchedActiveTensionKernel.cuh"
 
 namespace Foam
 {
 namespace
 {
-    constexpr int blockSize = 256;
 
-    __global__ void nashPanfilovBatchKernel
+struct nashPanfilovRates
+{
+    const double* driveSignals;
+    const double* constants;
+
+    __device__ void operator()
     (
-        const double* __restrict__ driveSignals,
-        const double* __restrict__ CONSTANTS,
-        const int N,
-        const double* __restrict__ STATES,
-        double* __restrict__ RATES,
-        double* __restrict__ ALGEBRAIC
-    )
+        int cellI, double* states, double* rates, double* algebraics
+    ) const
     {
-        const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
-        if (cellI >= N) return;
-
-        NashPanfilovComputeVariablesBatch
+        algebraics[AV_u] =
+            NashPanfilovNormalisedVm(driveSignals[cellI], constants);
+        NashPanfilovcomputeVariables
         (
-            driveSignals[cellI],
-            CONSTANTS,
-            N, cellI,
-            STATES, RATES, ALGEBRAIC
+            0.0, constants, rates, states, algebraics
         );
     }
+};
 
-    inline int nBlocks(const int N)
-    {
-        return (N + blockSize - 1) / blockSize;
-    }
-}
+} // End unnamed namespace
+
 
 void launchNashPanfilovBatchKernel
 (
@@ -82,16 +52,13 @@ void launchNashPanfilovBatchKernel
     double* d_ALGEBRAIC
 )
 {
-    nashPanfilovBatchKernel<<<nBlocks(N), blockSize>>>
+    launchGatherRatesScatter<NUM_STATES, NUM_ALGEBRAIC>
     (
-        d_driveSignals,
-        d_CONSTANTS,
-        N,
-        d_STATES,
-        d_RATES,
-        d_ALGEBRAIC
+        N, d_STATES, d_RATES, d_ALGEBRAIC,
+        nashPanfilovRates{d_driveSignals, d_CONSTANTS}
     );
-    CUDA_LAUNCH_CHECK();
 }
 
 } // End namespace Foam
+
+// ************************************************************************* //

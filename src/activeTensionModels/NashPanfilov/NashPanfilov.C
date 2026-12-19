@@ -60,12 +60,8 @@ void Foam::NashPanfilov::refreshRestartState
     {
         scalarField& rates = RATES_[i];
         scalarField& algebraic = ALGEBRAIC_[i];
-        const scalar drive = coupledDriveSignal(i);
-        scalar u =
-            (drive - CONSTANTS_[AC_Vr])
-          / (CONSTANTS_[AC_Vp] - CONSTANTS_[AC_Vr]);
-        u = max(scalar(0.0), min(u, scalar(1.0)));
-        algebraic[AV_u] = u;
+        algebraic[AV_u] =
+            NashPanfilovNormalisedVm(coupledDriveSignal(i), CONSTANTS_.data());
         NashPanfilovcomputeVariables
         (
             scaledTime(mesh.time().value()),
@@ -168,14 +164,7 @@ void Foam::NashPanfilov::solveAtPoint
 
     scalar& Ta_i = STATESI[::Ta];
 
-    // Map Vm (mV) to normalized activation variable u in [0,1].
-    scalar uSignal =
-        (driveVal - CONSTANTS_[AC_Vr])
-      / (CONSTANTS_[AC_Vp] - CONSTANTS_[AC_Vr]);
-
-    uSignal = max(scalar(0.0), min(uSignal, scalar(1.0)));
-
-    ALGEBRAICI[::AV_u] = uSignal;
+    ALGEBRAICI[::AV_u] = NashPanfilovNormalisedVm(driveVal, CONSTANTS_.data());
 
     // Nash-Panfilov ODE was derived in the same normalized time used by
     // Aliev-Panfilov (t* = t_ms / 12.9), so convert OpenFOAM seconds first.
@@ -218,12 +207,8 @@ void Foam::NashPanfilov::derivatives
 ) const
 {
     scalarField ALGEBRAIC_TMP(NUM_ALGEBRAIC, 0.0);
-    scalar uSignal =
-        (currentDriveSignal_ - CONSTANTS_[AC_Vr])
-      / (CONSTANTS_[AC_Vp] - CONSTANTS_[AC_Vr]);
-
-    uSignal = max(scalar(0.0), min(uSignal, scalar(1.0)));
-    ALGEBRAIC_TMP[::AV_u] = uSignal;
+    ALGEBRAIC_TMP[::AV_u] =
+        NashPanfilovNormalisedVm(currentDriveSignal_, CONSTANTS_.data());
 
     NashPanfilovcomputeVariables
     (
@@ -243,11 +228,8 @@ void Foam::NashPanfilov::cellRates
 ) const
 {
     scalar algebraic[NUM_ALGEBRAIC] = {};
-    algebraic[::AV_u] = clamp
-    (
-        (stage[CouplingSignal::VM]-CONSTANTS_[AC_Vr])/(CONSTANTS_[AC_Vp]-CONSTANTS_[AC_Vr]),
-        scalar(0), scalar(1)
-    );
+    algebraic[::AV_u] =
+        NashPanfilovNormalisedVm(stage[CouplingSignal::VM], CONSTANTS_.data());
     const scalar nativePerMs = timeScaleFactor()/1000;
     NashPanfilovcomputeVariables
     (
@@ -276,11 +258,8 @@ void Foam::NashPanfilov::acceptReaction
 )
 {
     auto& a = ALGEBRAIC_[i];
-    a[::AV_u] = clamp
-    (
-        (stage[CouplingSignal::VM]-CONSTANTS_[AC_Vr])/(CONSTANTS_[AC_Vp]-CONSTANTS_[AC_Vr]),
-        scalar(0), scalar(1)
-    );
+    a[::AV_u] =
+        NashPanfilovNormalisedVm(stage[CouplingSignal::VM], CONSTANTS_.data());
     NashPanfilovcomputeVariables
     (
         t*timeScaleFactor()/1000, CONSTANTS_.data(), RATES_[i].data(),
