@@ -91,7 +91,7 @@ addToRunTimeSelectionTable(ionicModel, MyModel, dictionary);
 - `configuredIonicModel` — shared scalar integration, accepted states and heterogeneity support
 - `batchedIonicCore` — compact SoA storage helpers for batched execution
 - `batchedIonicModel` — reusable batched execution base
-- `configuredBatchedIonicModel` — heterogeneity support layer for batched models (provides `HETEROGENEOUS_CONSTANTS_` and forwarding overrides)
+- `configuredBatchedIonicModel` — heterogeneity support layer for batched models (provides `HETEROGENEOUS_CONSTANTS_` and forwarding overrides) and the shared model construction: a model supplies `initConsts`, the base builds its constants, initial states and per-tissue constants
 - `batchedKernelExecution` — batched execution helpers
 
 These headers are the shared infrastructure behind all 12 `<Model>Batched`
