@@ -33,7 +33,6 @@ Author
 #include "ionicModel.H"
 #include "ionicModelFamilyInfo.H"
 #include "ionicReactionBlock.H"
-#include "cellIntegrationGroup.H"
 #include "ionicHeterogeneityOrchestrator.H"
 #include "restartStateIO.H"
 
@@ -59,24 +58,6 @@ class configuredIonicModel
     }
     scalar& nativeState(label i, label j) { return STATES_[i][j]; }
 
-    // Full native state layout for standalone solves, including restart
-    // and writer fields. Coupled models can expose a reduced layout separately.
-    class standaloneBlock final : public cellOdeModel
-    {
-        const configuredIonicModel& model_;
-
-    public:
-        explicit standaloneBlock(const configuredIonicModel& m) : model_(m) {}
-        label cellSize(unsigned) const override { return model_.nEqns(); }
-        unsigned requiredSignals(unsigned) const override { return 0; }
-        void initialiseCell(label i, scalar* y, unsigned) const override;
-        void cellRates
-        (
-            label i, scalar t, const scalar* y, scalar* rates,
-            const cellOdeInputs&, cellSignals&, unsigned, cellGate*
-        ) const override;
-    };
-
 protected:
     mutable PtrList<scalarField> STATES_;
 
@@ -85,8 +66,6 @@ protected:
     virtual scalar finishPoint(label, scalar) = 0;
 
 private:
-    standaloneBlock standalone_{*this};
-    autoPtr<cellIntegrationGroup> group_;
     label activeIntegrationPoint_ = 0;
 
 protected:
