@@ -1502,6 +1502,56 @@ protected:
             if (!solveVmWithinODESolver()) r[voltageStateIndex()] = vmStateRate_[i];
         }
 
+        //- Evaluate the ionic current of every cell at its stored state with
+        //  the supplied Vm; storeEvaluation also keeps Vm in the state and
+        //  the rates
+        void evaluateCurrentAtStates
+        (
+            const scalar modelTime,
+            const scalarField& Vm,
+            scalarField& Im,
+            const bool storeEvaluation
+        ) const
+        {
+            const label vmStateI = voltageStateIndex();
+            const bool useExplicitEuler = nativePlan_.components.front().scheme == cellComponentIntegrator::euler;
+            const label supportSize = activeHotPathSupportSize(useExplicitEuler);
+            scalarField stateValues(nStates_, 0.0);
+            scalarField rateValues(nStates_, 0.0);
+            scalarField supportValues(max(supportSize, label(1)), 0.0);
+
+            for (label cellI = 0; cellI < nCells_; ++cellI)
+            {
+                gatherCellState(cellI, stateValues);
+                if (!solveVmWithinODESolver())
+                {
+                    stateValues[vmStateI] = vmToState(Vm[cellI]);
+                    if (storeEvaluation)
+                    {
+                        state(cellI, vmStateI) = stateValues[vmStateI];
+                    }
+                }
+
+                rateValues = 0.0;
+                supportValues = 0.0;
+                evaluateHotPathStateForCell
+                (
+                    cellI, modelTime, stateValues, rateValues, supportValues
+                );
+
+                if (storeEvaluation)
+                {
+                    for (label stateI = 0; stateI < nStates_; ++stateI)
+                    {
+                        rate(cellI, stateI) = rateValues[stateI];
+                    }
+                }
+
+                Im[cellI] =
+                    ionicCurrentFromHotPathSupportForCell(cellI, supportValues);
+            }
+        }
+
         // A standalone batch keeps the full native state (including
         // T-World's mechanical slots) and integrates each point adaptively.
         void advanceAdaptive
@@ -1705,37 +1755,8 @@ public:
             prepareIOAccess(wordList(), false);
             scalarField Im(Vm.size(), 0.0);
             const scalar modelTime = t*timeScaleFactor();
-            const label vmStateI = voltageStateIndex();
-            const bool useExplicitEuler = nativePlan_.components.front().scheme == cellComponentIntegrator::euler;
-            const label supportSize = activeHotPathSupportSize(useExplicitEuler);
-            scalarField stateValues(nStates_, 0.0);
-            scalarField rateValues(nStates_, 0.0);
-            scalarField supportValues(max(supportSize, label(1)), 0.0);
 
-            for (label cellI = 0; cellI < nCells_; ++cellI)
-            {
-                gatherCellState(cellI, stateValues);
-                if (!solveVmWithinODESolver())
-                {
-                    stateValues[vmStateI] = vmToState(Vm[cellI]);
-                    state(cellI, vmStateI) = stateValues[vmStateI];
-                }
-
-                rateValues = 0.0;
-                supportValues = 0.0;
-                evaluateHotPathStateForCell
-                (
-                    cellI, modelTime, stateValues, rateValues, supportValues
-                );
-
-                for (label stateI = 0; stateI < nStates_; ++stateI)
-                {
-                    rate(cellI, stateI) = rateValues[stateI];
-                }
-
-                Im[cellI] =
-                    ionicCurrentFromHotPathSupportForCell(cellI, supportValues);
-            }
+            evaluateCurrentAtStates(modelTime, Vm, Im, true);
 
             hostStatesModified();
             markIODirty();
@@ -1768,40 +1789,7 @@ public:
             // derived GPU models synchronize it to the host in this hook.
             prepareIOAccess(wordList(), false);
 
-            const scalar modelTime = t*timeScaleFactor();
-            const label vmStateI = voltageStateIndex();
-            const bool useExplicitEuler = nativePlan_.components.front().scheme == cellComponentIntegrator::euler;
-            const label supportSize =
-                activeHotPathSupportSize(useExplicitEuler);
-
-            scalarField stateValues(nStates_, 0.0);
-            scalarField rateValues(nStates_, 0.0);
-            scalarField supportValues(max(supportSize, label(1)), 0.0);
-
-            for (label cellI = 0; cellI < nCells_; ++cellI)
-            {
-                gatherCellState(cellI, stateValues);
-
-                if (!solveVmWithinODESolver())
-                {
-                    stateValues[vmStateI] = vmToState(Vm[cellI]);
-                }
-
-                rateValues = 0.0;
-                supportValues = 0.0;
-
-                evaluateHotPathStateForCell
-                (
-                    cellI,
-                    modelTime,
-                    stateValues,
-                    rateValues,
-                    supportValues
-                );
-
-                Im[cellI] =
-                    ionicCurrentFromHotPathSupportForCell(cellI, supportValues);
-            }
+            evaluateCurrentAtStates(t*timeScaleFactor(), Vm, Im, false);
         }
 
 
