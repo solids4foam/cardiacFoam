@@ -585,30 +585,6 @@ Foam::scalar Foam::BuenoOrovioBatched::ionicCurrentFromHotPathSupport
 
 void Foam::BuenoOrovioBatched::evaluateHotPathState
 (
-    const scalar modelTime,
-    const scalarUList& stateValues,
-    scalarUList& rateValues,
-    scalarUList& supportValues
-) const
-{
-    BuenoOrovioComputeVariablesBatch
-    (
-        modelTime,
-        CONSTANTS_.data(),
-        1,
-        0,
-        1,
-        const_cast<scalarUList&>(stateValues).data(),
-        rateValues.data(),
-        supportValues.data(),
-        solveVmWithinODESolver(),
-        stimulusPOD_
-    );
-}
-
-
-void Foam::BuenoOrovioBatched::evaluateHotPathState
-(
     const label cellI,
     const scalar modelTime,
     const scalarUList& stateValues,
@@ -629,30 +605,6 @@ void Foam::BuenoOrovioBatched::evaluateHotPathState
         supportValues.data(),
         solveVmWithinODESolver(),
         stimulusPOD_
-    );
-}
-
-
-bool Foam::BuenoOrovioBatched::rushLarsenParametersFromHotPathSupport
-(
-    const label stateI,
-    const scalarUList& stateValues,
-    const scalarUList& rateValues,
-    const scalarUList& supportValues,
-    scalar& steadyState,
-    scalar& tau
-) const
-{
-    if (stateI < 0 || stateI >= NUM_STATES) return false;
-
-    return resolveSupportRushLarsenEntry
-    (
-        BuenoOrovioRushLarsenDispatch[stateI],
-        CONSTANTS_,
-        supportValues,
-        VSMALL,
-        steadyState,
-        tau
     );
 }
 

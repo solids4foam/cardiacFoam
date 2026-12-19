@@ -599,33 +599,6 @@ Foam::scalar Foam::ToRORd_dynClBatched::ionicCurrentFromHotPathSupport
 
 void Foam::ToRORd_dynClBatched::evaluateHotPathState
 (
-    const scalar modelTime,
-    const scalarUList& stateValues,
-    scalarUList& rateValues,
-    scalarUList& supportValues
-) const
-{
-    scalarField algebraics(NUM_ALGEBRAIC, 0.0);
-    evaluateState(modelTime, stateValues, rateValues, algebraics);
-
-    for (label stateI = 0; stateI < NUM_STATES; ++stateI)
-    {
-        projectScalarRushLarsenEntryToSupport
-        (
-            ToRORd_dynClRushLarsenDispatch[stateI],
-            CONSTANTS_,
-            algebraics,
-            supportValues
-        );
-    }
-    supportValues[Foam::TORORD_DYNCL_BATCH_SUPPORT_Iion_cm] =
-        algebraics[Iion_cm];
-    writeToRORdIKrChainDerivatives(CONSTANTS_.cdata(), algebraics, supportValues);
-}
-
-
-void Foam::ToRORd_dynClBatched::evaluateHotPathState
-(
     const label cellI,
     const scalar modelTime,
     const scalarUList& stateValues,
@@ -699,30 +672,6 @@ bool Foam::ToRORd_dynClBatched::selfDerivativeFromHotPathSupport
         default:
             return false;
     }
-}
-
-
-bool Foam::ToRORd_dynClBatched::rushLarsenParametersFromHotPathSupport
-(
-    const label stateI,
-    const scalarUList& stateValues,
-    const scalarUList& rateValues,
-    const scalarUList& supportValues,
-    scalar& steadyState,
-    scalar& tau
-) const
-{
-    if (stateI < 0 || stateI >= NUM_STATES) return false;
-
-    return resolveSupportRushLarsenEntry
-    (
-        ToRORd_dynClRushLarsenDispatch[stateI],
-        CONSTANTS_,
-        supportValues,
-        VSMALL,
-        steadyState,
-        tau
-    );
 }
 
 

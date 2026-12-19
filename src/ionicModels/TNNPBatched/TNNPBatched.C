@@ -563,31 +563,6 @@ void Foam::TNNPBatched::evaluateState
 
 void Foam::TNNPBatched::evaluateHotPathState
 (
-    const scalar modelTime,
-    const scalarUList& stateValues,
-    scalarUList& rateValues,
-    scalarUList& supportValues
-) const
-{
-    scalarField algebraics(NUM_ALGEBRAIC, 0.0);
-    evaluateState(modelTime, stateValues, rateValues, algebraics);
-
-    for (const auto& entry : TNNPRushLarsenDispatch)
-    {
-        projectScalarRushLarsenEntryToSupport
-        (
-            entry,
-            CONSTANTS_,
-            algebraics,
-            supportValues
-        );
-    }
-    supportValues[TNNP_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
-}
-
-
-void Foam::TNNPBatched::evaluateHotPathState
-(
     const label cellI,
     const scalar modelTime,
     const scalarUList& stateValues,
@@ -610,31 +585,6 @@ void Foam::TNNPBatched::evaluateHotPathState
         );
     }
     supportValues[TNNP_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
-}
-
-
-bool Foam::TNNPBatched::rushLarsenParametersFromHotPathSupport
-(
-    const label stateI,
-    const scalarUList& stateValues,
-    const scalarUList& rateValues,
-    const scalarUList& supportValues,
-    scalar& steadyState,
-    scalar& tau
-) const
-{
-    if (stateI < 0 || stateI >= NUM_STATES) return false;
-
-    const auto& entry = TNNPRushLarsenDispatch[stateI];
-    return resolveSupportRushLarsenEntry
-    (
-        entry,
-        CONSTANTS_,
-        supportValues,
-        VSMALL,
-        steadyState,
-        tau
-    );
 }
 
 

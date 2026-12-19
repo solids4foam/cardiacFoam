@@ -269,27 +269,6 @@ Foam::scalar Foam::AlievPanfilovBatched::ionicCurrentFromHotPathSupport
 
 void Foam::AlievPanfilovBatched::evaluateHotPathState
 (
-    const scalar modelTime,
-    const scalarUList& stateValues,
-    scalarUList& rateValues,
-    scalarUList& supportValues
-) const
-{
-    scalarField algebraics(NUM_ALGEBRAIC, 0.0);
-    evaluateState(modelTime, stateValues, rateValues, algebraics);
-
-    supportValues[ALIEVPANFILOV_BATCH_SUPPORT_tau_recovery_r] =
-        1.0/algebraics[AV_eps];
-    supportValues[ALIEVPANFILOV_BATCH_SUPPORT_gInf_recovery_r] =
-        -CONSTANTS_[AC_k]*stateValues[u]
-       *(stateValues[u] - (CONSTANTS_[AC_a] + 1.0));
-    supportValues[ALIEVPANFILOV_BATCH_SUPPORT_Iion_cm] =
-        algebraics[Iion_cm];
-}
-
-
-void Foam::AlievPanfilovBatched::evaluateHotPathState
-(
     const label cellI,
     const scalar modelTime,
     const scalarUList& stateValues,
@@ -521,24 +500,6 @@ void Foam::AlievPanfilovcompactBatched::solveOnDevice
     clearVmRate();
 }
 #endif // HAS_CUDA
-
-
-bool Foam::AlievPanfilovBatched::rushLarsenParametersFromHotPathSupport
-(
-    const label stateI,
-    const scalarUList& stateValues,
-    const scalarUList& rateValues,
-    const scalarUList& supportValues,
-    scalar& steadyState,
-    scalar& tau
-) const
-{
-    if (stateI != recovery_r) return false;
-
-    tau = supportValues[ALIEVPANFILOV_BATCH_SUPPORT_tau_recovery_r];
-    steadyState = supportValues[ALIEVPANFILOV_BATCH_SUPPORT_gInf_recovery_r];
-    return validRushLarsenParameters(tau, steadyState);
-}
 
 
 bool Foam::AlievPanfilovBatched::rushLarsenParametersFromHotPathSupport

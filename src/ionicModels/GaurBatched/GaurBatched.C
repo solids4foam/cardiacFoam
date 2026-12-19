@@ -520,41 +520,6 @@ Foam::scalar Foam::GaurBatched::ionicCurrentFromHotPathSupport
 
 void Foam::GaurBatched::evaluateHotPathState
 (
-    const scalar modelTime,
-    const scalarUList& stateValues,
-    scalarUList& rateValues,
-    scalarUList& supportValues
-) const
-{
-    scalarField algebraics(NUM_ALGEBRAIC, 0.0);
-    evaluateState(modelTime, stateValues, rateValues, algebraics);
-
-    for (const auto& entry : GaurRushLarsenDispatch)
-    {
-        projectScalarRushLarsenEntryToSupport
-        (
-            entry,
-            CONSTANTS_,
-            algebraics,
-            supportValues
-        );
-    }
-
-    const scalar alpha = algebraics[AV_alpha_aa];
-    const scalar beta = algebraics[AV_beta_aa];
-    const scalar sum = alpha + beta;
-    if (sum > VSMALL && std::isfinite(sum))
-    {
-        supportValues[GAUR_BATCH_SUPPORT_tau_aa] = 1.0/sum;
-        supportValues[GAUR_BATCH_SUPPORT_gInf_aa] = alpha/sum;
-    }
-
-    supportValues[GAUR_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
-}
-
-
-void Foam::GaurBatched::evaluateHotPathState
-(
     const label cellI,
     const scalar modelTime,
     const scalarUList& stateValues,
@@ -588,38 +553,6 @@ void Foam::GaurBatched::evaluateHotPathState
 
     supportValues[GAUR_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
 }
-
-bool Foam::GaurBatched::rushLarsenParametersFromHotPathSupport
-(
-    const label stateI,
-    const scalarUList& stateValues,
-    const scalarUList& rateValues,
-    const scalarUList& supportValues,
-    scalar& steadyState,
-    scalar& tau
-) const
-{
-    if (stateI < 0 || stateI >= NUM_STATES) return false;
-
-    if (stateI == ITo_aa)
-    {
-        tau = supportValues[GAUR_BATCH_SUPPORT_tau_aa];
-        steadyState = supportValues[GAUR_BATCH_SUPPORT_gInf_aa];
-        return validRushLarsenParameters(tau, steadyState);
-    }
-
-    const auto& entry = GaurRushLarsenDispatch[stateI];
-    return resolveSupportRushLarsenEntry
-    (
-        entry,
-        CONSTANTS_,
-        supportValues,
-        VSMALL,
-        steadyState,
-        tau
-    );
-}
-
 
 bool Foam::GaurBatched::rushLarsenParametersFromHotPathSupport
 (
