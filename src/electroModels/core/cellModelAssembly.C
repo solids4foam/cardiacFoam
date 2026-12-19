@@ -51,7 +51,7 @@ couplingSignalSet selectedExchanges(const activeTensionModel& tension)
 void mountReaction
 (
     ionicModel& ionic, activeTensionModel& tension, const dictionary& dict,
-    reactionBlocks& blocks
+    reactionBlocks& blocks, bool device
 )
 {
     if (!blocks.empty() || ionic.step().size() != tension.nIntegrationPoints())
@@ -70,7 +70,7 @@ void mountReaction
         mount
         (
             {{&member, nullptr}, {&tension, points}}, member.step().size(),
-            dict, blocks.last().groups, stretch, exchanges
+            dict, blocks.last().groups, stretch, exchanges, nullptr, device
         );
         // The first adaptive step of every cell is the model's own.
         for (auto& cells : blocks.last().groups)
@@ -81,8 +81,13 @@ void mountReaction
             }
         }
     });
+    bool onDevice = false;
+    for (const auto& block : blocks)
+        for (const auto& cells : block.groups)
+            onDevice = onDevice || cells.onDevice();
     Info<< "Shared cellular reaction: " << ionic.type() << " + " << tension.type()
-        << ", troponin feedback " << Switch(exchanges != 0) << nl;
+        << ", troponin feedback " << Switch(exchanges != 0)
+        << (onDevice ? ", on the CUDA device" : "") << nl;
 }
 
 void advanceReaction
@@ -127,6 +132,28 @@ void advanceReaction
                     input.prescribed[CouplingSignal::STRETCH_RATE] =
                         (stretch[i]-tension.previousStretch(i))/(1000*dt);
                 }
+                if (cells.onDevice())
+                {
+                    // Only the current and the signals of the accepted
+                    // state come back to the host
+                    cells.advance(from, to);
+                    List<cellSignals> stages;
+                    cells.observeDevice(to, stages);
+                    scalarField cellCurrent(cells.lanes());
+                    member.deviceReactionCurrent
+                    (
+                        to, cells.exchanges(), cells.deviceSignals(),
+                        cells.lanes(), cellCurrent
+                    );
+                    for (label j=0; j<cells.lanes(); ++j)
+                    {
+                        const label i = block.point(cells.firstPoint()+j);
+                        current[i] = cellCurrent[j];
+                        tension.acceptReaction(i, to, cells.inputs(j), stages[j]);
+                        ta[i] = stages[j][CouplingSignal::ACTIVE_TENSION];
+                    }
+                    continue;
+                }
                 if (cells.fixedBatch())
                 {
                     cells.advance(from, to);
@@ -156,7 +183,8 @@ void mount
 (
     const std::vector<mountedModel>& members, label count, const dictionary& dict,
     PtrList<cellIntegrationGroup>& groups, couplingSignalSet prescribed,
-    couplingSignalSet exchanges, const ElectromechanicalSignalProvider* provider
+    couplingSignalSet exchanges, const ElectromechanicalSignalProvider* provider,
+    bool device
 )
 {
     if (members.empty())
@@ -255,6 +283,41 @@ void mount
     cellIntegrationPlan plan;
     const auto& solver = plan.configure(components, settings, layout.exchanges, batched);
 
+    // The device advances every cell of the population in one group, the
+    // models' own arrays from cell 0
+    std::string host;
+    if (!device)
+    {
+        host = "this integration runs on the host";
+    }
+    else if (!batched || plan.adaptive())
+    {
+        host = "only fixed-step solvers run on the device";
+    }
+    for (const mountedModel& m : members)
+    {
+        if (!host.empty()) break;
+        if (m.points)
+        {
+            host = "a population of ionicModels maps its cells on the device";
+        }
+        else if (!m.model->cellDevice())
+        {
+            host =
+                m.model->cellName()
+              + " runs on the host or has no device stages";
+        }
+    }
+    // A rank without cells of the population has nothing to advance
+    layout.device = host.empty();
+    if (!layout.device && count > 0)
+    {
+        for (const mountedModel& m : members)
+        {
+            m.model->releaseCellDevice(host);
+        }
+    }
+
     for (const mountedModel& m : members)
     {
         layout.storage.push_back(m.model->cellStorage(layout.exchanges));
@@ -265,7 +328,7 @@ void mount
     while (layout.first < count)
     {
         const label remaining = count-layout.first;
-        layout.lanes = min(width, remaining);
+        layout.lanes = layout.device ? remaining : min(width, remaining);
         layout.groups = remaining/layout.lanes;
         groups.append
         (

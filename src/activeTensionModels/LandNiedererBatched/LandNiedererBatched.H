@@ -119,6 +119,11 @@ protected:
     virtual void launchCUDAKernel() const override;
 
     virtual void downloadCUDATension(scalarField& Ta) const override;
+
+    bool hasSharedDevice() const override { return true; }
+    void sharedDeviceInputs(const cellDeviceBatch&) const override;
+    void sharedDeviceOutputs(const cellDeviceBatch&) const override;
+    void beginSharedDeviceInputs(const cellDeviceBatch&) const override;
 #endif
 
 public:

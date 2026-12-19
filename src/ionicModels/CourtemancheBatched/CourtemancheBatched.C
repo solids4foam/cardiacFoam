@@ -478,6 +478,29 @@ void Foam::CourtemanchecompactBatched::solveODE
 }
 
 #ifdef HAS_CUDA
+Foam::configuredBatchedIonicModel::sharedDeviceKernels
+Foam::CourtemanchecompactBatched::sharedDevice() const
+{
+    sharedDeviceKernels kernels;
+    const StimulusProtocolPOD stimulus = stimulusIO::toPOD(stimulusProtocol());
+    kernels.rates = [this, stimulus](double t, const double*)
+    {
+        launchCourtemancheBatchKernel
+        (
+            t, cuda_.d_constants, cuda_.d_cellConstants,
+            hasHeterogeneousConstants(), int(nCells()),
+            cuda_.d_states, cuda_.d_rates, cuda_.d_support,
+            solveVmWithinODESolver(), stimulus
+        );
+    };
+    kernels.rushLarsenStep = launchCourtemancheRushLarsenStepKernel;
+    kernels.current = launchCourtemancheScaleIonKernel;
+    kernels.currentScale = 1.0;
+    kernels.currentSlot = COURTEMANCHE_BATCH_SUPPORT_Iion_cm;
+    return kernels;
+}
+
+
 void Foam::CourtemanchecompactBatched::solveOnDevice
 (
     const scalar stepStartTime,

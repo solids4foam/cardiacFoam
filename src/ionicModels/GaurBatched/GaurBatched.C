@@ -224,6 +224,29 @@ void Foam::GaurcompactBatched::solveODE
 
 
 #ifdef HAS_CUDA
+Foam::configuredBatchedIonicModel::sharedDeviceKernels
+Foam::GaurcompactBatched::sharedDevice() const
+{
+    sharedDeviceKernels kernels;
+    const StimulusProtocolPOD stimulus = stimulusIO::toPOD(stimulusProtocol());
+    kernels.rates = [this, stimulus](double t, const double*)
+    {
+        launchGaurBatchKernel
+        (
+            t, cuda_.d_constants, cuda_.d_cellConstants,
+            hasHeterogeneousConstants(), int(nCells()),
+            cuda_.d_states, cuda_.d_rates, cuda_.d_support,
+            int(tissue()), solveVmWithinODESolver(), stimulus
+        );
+    };
+    kernels.rushLarsenStep = launchGaurRushLarsenStepKernel;
+    kernels.current = launchGaurScaleIonKernel;
+    kernels.currentScale = 1.0;
+    kernels.currentSlot = GAUR_BATCH_SUPPORT_Iion_cm;
+    return kernels;
+}
+
+
 void Foam::GaurcompactBatched::solveOnDevice
 (
     const scalar stepStartTime,

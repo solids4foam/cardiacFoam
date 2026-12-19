@@ -31,9 +31,12 @@ namespace Foam
 // Full-state adapter for configured families. Trial time is in ms and
 // signals use mV and mM, independently of native state normalization.
 template<class Model>
-class ionicReactionBlock final : public cellOdeModel
+class ionicReactionBlock : public cellOdeModel
 {
+protected:
     Model& model_;
+
+private:
     mutable scalarField y_, rates_;
     mutable List<cellGate> gates_;
 

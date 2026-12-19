@@ -50,5 +50,43 @@ void launchBatchedActiveTensionEulerKernel
     );
     CARDIAC_ACTIVE_TENSION_CUDA_CHECK(cudaGetLastError());
 }
+
+namespace
+{
+__global__ void batchedActiveTensionRowKernel
+(
+    double* dst,
+    const double* src,
+    const int nCells,
+    const double scale,
+    const double lower,
+    const double upper
+)
+{
+    const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
+    if (cellI >= nCells) return;
+    dst[cellI] = fmin(fmax(scale*src[cellI], lower), upper);
+}
+}
+
+void launchBatchedActiveTensionRowKernel
+(
+    double* d_dst,
+    const double* d_src,
+    const std::size_t nCells,
+    const double scale,
+    const double lower,
+    const double upper
+)
+{
+    if (!nCells) return;
+    batchedActiveTensionRowKernel<<<
+        (static_cast<int>(nCells) + blockSize - 1)/blockSize, blockSize
+    >>>
+    (
+        d_dst, d_src, static_cast<int>(nCells), scale, lower, upper
+    );
+    CARDIAC_ACTIVE_TENSION_CUDA_CHECK(cudaGetLastError());
+}
 } // End namespace Foam
 

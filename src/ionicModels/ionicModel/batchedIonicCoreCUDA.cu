@@ -143,6 +143,120 @@ void launchBatchedVmExtrapolantKernel
     );
     CARDIAC_CUDA_CHECK(cudaGetLastError());
 }
+
+namespace
+{
+    __global__ void batchedIonicSignalsKernel
+    (
+        const double* states, const int nCells, const int vmStateI,
+        const double spanMv, const double offsetMv, const int caiStateI,
+        double* vm, double* cai
+    )
+    {
+        const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
+        if (cellI >= nCells) return;
+
+        vm[cellI] =
+            states[static_cast<std::size_t>(vmStateI)*nCells + cellI]*spanMv
+          - offsetMv;
+        if (caiStateI >= 0)
+        {
+            cai[cellI] =
+                states[static_cast<std::size_t>(caiStateI)*nCells + cellI];
+        }
+    }
+
+    __global__ void batchedIonicEulerStepKernel
+    (
+        double* states, const double* rates, const double dt,
+        const int nCells, const int nStates, const bool solveVm,
+        const int vmStateI
+    )
+    {
+        const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
+        if (cellI >= nCells) return;
+
+        for (int stateI = 0; stateI < nStates; ++stateI)
+        {
+            if (!solveVm && stateI == vmStateI) continue;
+            const std::size_t idx =
+                static_cast<std::size_t>(stateI)*nCells + cellI;
+            states[idx] += dt*rates[idx];
+        }
+    }
+
+    __global__ void batchedRowAxpyKernel
+    (
+        double* y, const double* x, const double a, const int nCells
+    )
+    {
+        const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
+        if (cellI >= nCells) return;
+        y[cellI] += a*x[cellI];
+    }
+
+    inline int nBlocks(const std::size_t nCells)
+    {
+        return (static_cast<int>(nCells) + blockSize - 1)/blockSize;
+    }
+}
+
+void launchBatchedIonicSignalsKernel
+(
+    const double* d_states,
+    const std::size_t nCells,
+    const int vmStateI,
+    const double spanMv,
+    const double offsetMv,
+    const int caiStateI,
+    double* d_vm,
+    double* d_cai
+)
+{
+    if (!nCells) return;
+    batchedIonicSignalsKernel<<<nBlocks(nCells), blockSize>>>
+    (
+        d_states, static_cast<int>(nCells), vmStateI, spanMv, offsetMv,
+        caiStateI, d_vm, d_cai
+    );
+    CARDIAC_CUDA_CHECK(cudaGetLastError());
+}
+
+void launchBatchedIonicEulerStepKernel
+(
+    double* d_states,
+    const double* d_rates,
+    const double dt,
+    const std::size_t nCells,
+    const int nStates,
+    const bool solveVm,
+    const int vmStateI
+)
+{
+    if (!nCells) return;
+    batchedIonicEulerStepKernel<<<nBlocks(nCells), blockSize>>>
+    (
+        d_states, d_rates, dt, static_cast<int>(nCells), nStates, solveVm,
+        vmStateI
+    );
+    CARDIAC_CUDA_CHECK(cudaGetLastError());
+}
+
+void launchBatchedRowAxpyKernel
+(
+    double* d_y,
+    const double* d_x,
+    const double a,
+    const std::size_t nCells
+)
+{
+    if (!nCells) return;
+    batchedRowAxpyKernel<<<nBlocks(nCells), blockSize>>>
+    (
+        d_y, d_x, a, static_cast<int>(nCells)
+    );
+    CARDIAC_CUDA_CHECK(cudaGetLastError());
+}
 }
 
 // ************************************************************************* //

@@ -162,6 +162,16 @@ class ionicModel
             NotImplemented;
             return 0;
         }
+        //- Ionic current of every cell at t (ms) of a shared system that
+        //  advances on a device, from the device signals of the
+        //  observation at t (count values per signal)
+        virtual void deviceReactionCurrent
+        (
+            scalar, unsigned, const double*, label, scalarField&
+        )
+        {
+            NotImplemented;
+        }
         //- State of intracellular calcium (mM) as the model declares it,
         //  or -1 for a model without calcium
         virtual label calciumStateIndex() const { return -1; }

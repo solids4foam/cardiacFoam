@@ -170,24 +170,68 @@ protected:
         scalar& tau
     ) const override final;
 
+    //- Slots of the coupled ionic block: every ionic state, and T-World's
+    //  own troponin when the tension model gives no binding rate
+    labelList sharedSlots(unsigned exchanges) const
+    {
+        labelList slots(cellSize(exchanges));
+        forAll(slots, j) slots[j] = j;
+        if (!requiredSignals(exchanges)) slots.last() = contraction_Ca_TRPN;
+        return slots;
+    }
+
+#ifdef HAS_CUDA
+    virtual sharedDeviceKernels sharedDevice() const override;
+#endif
+
 public:
     void batchRates(const cellBatch&) const override;
     void publishBatch(const cellBatch&) const override;
     void prepareReaction(label, scalar, cellOdeInputs&) override;
     scalar reactionCurrent(label, scalar, const cellSignals&, unsigned) override;
+    bool advancesOwnCells() const override { return true; }
+    void advanceBatch(const cellBatch& batch, scalar dt, bool rl) const override
+    {
+        advanceBatchCells(batch, dt, rl, sharedSlots(batch.exchanges));
+    }
+    void beginDevice(const cellDeviceBatch& batch) const override
+    {
+        beginSharedDevice(batch);
+    }
+    void publishDevice(const cellDeviceBatch& batch) const override
+    {
+        publishSharedDevice(batch);
+    }
+    void ratesDevice(const cellDeviceBatch& batch) const override
+    {
+        ratesSharedDevice
+        (
+            batch,
+            requiredSignals(batch.exchanges)
+          ? batch.signal(CouplingSignal::TROPONIN_BINDING_RATE) : nullptr
+        );
+    }
+    void advanceDevice(const cellDeviceBatch& batch, scalar dt, bool rl) const override
+    {
+        advanceSharedDevice(batch, dt, rl, sharedSlots(batch.exchanges));
+    }
+    void endDevice(const cellDeviceBatch& batch) const override
+    {
+        endSharedDevice(batch);
+    }
     cellStateView cellStorage(unsigned exchanges) override
     {
-        releaseDeviceForSharedCellSystem();
         cellStateView view;
         view.width = NUM_STATES;
         view.points = nCells();
         view.stateStride = view.points;
-        view.changed = [this]() { markIODirty(); };
+        view.changed = [this]() { markIODirty(); hostStatesModified(); };
+#ifdef HAS_CUDA
+        view.fetch = [this]() { synchronizeCudaStatesAndSupport(); };
+#endif
         view.states = statesSoAData();
         view.rates = ratesSoAData();
-        view.active.setSize(cellSize(exchanges));
-        forAll(view.active, j) view.active[j] = j;
-        if (!requiredSignals(exchanges)) view.active.last() = contraction_Ca_TRPN;
+        view.active = sharedSlots(exchanges);
         return view;
     }
     const cellOdeModel* cellOde() const override { return this; }

@@ -289,10 +289,13 @@ ionicModelsVerificationModel           slab  monodomainIonicModels       fail:ve
 # The coupling passes values by cell index: the same mesh in both regions runs;
 # the solid mesh renumbered on its own must stop
 electroMechanical                      electroMechanical  electroMechanical            pass  needs=solids4foam
-# Batched ionic and active tension models are integrated together on the host;
-# batchedBackend cuda is refused there
+# Batched ionic and active tension models are integrated together, on the
+# host or on the CUDA device (the same steps); T-World with Land troponin
+# feedback exchanges the binding rate at every stage
 electroMechanicalBatchedHost                   electroMechanical  electroMechanical  pass  electro/ionicProperties:ionicModel=BuenoOroviocompactBatched  electro/ionicProperties:ODESolver={~solver~rushLarsen;~substeps~10;~}  electro/ionicProperties:batchedBackend=host  activeTensionProperties:activeTensionModel=NashPanfilovBatched  activeTensionProperties:ODESolver={~solver~euler;~}  activeTensionProperties:batchedBackend=host  needs=solids4foam
-electroMechanicalBatchedCudaRefused                electroMechanical  electroMechanical  fail:batchedBackend~cuda  electro/ionicProperties:ionicModel=BuenoOroviocompactBatched  electro/ionicProperties:ODESolver={~solver~rushLarsen;~substeps~10;~}  electro/ionicProperties:batchedBackend=cuda  activeTensionProperties:activeTensionModel=NashPanfilovBatched  activeTensionProperties:ODESolver={~solver~euler;~}  activeTensionProperties:batchedBackend=cuda  needs=solids4foam
+electroMechanicalBatchedCuda                   electroMechanical  electroMechanical  pass  electro/ionicProperties:ionicModel=BuenoOroviocompactBatched  electro/ionicProperties:ODESolver={~solver~rushLarsen;~substeps~10;~}  electro/ionicProperties:batchedBackend=cuda  activeTensionProperties:activeTensionModel=NashPanfilovBatched  activeTensionProperties:ODESolver={~solver~euler;~}  activeTensionProperties:batchedBackend=cuda  needs=solids4foam  needs=cuda
+electroMechanicalTroponinFeedbackHost          electroMechanical  electroMechanical  pass  electro/ionicProperties:ionicModel=TWorldcompactBatched  electro/ionicProperties:ODESolver={~solver~rushLarsen;~substeps~10;~}  electro/ionicProperties:batchedBackend=host  activeTensionProperties:activeTensionModel=LandNiedererTWorldBatched  activeTensionProperties:ODESolver={~solver~euler;~}  activeTensionProperties:troponinFeedback=yes  activeTensionProperties:batchedBackend=host  needs=solids4foam
+electroMechanicalTroponinFeedbackCuda          electroMechanical  electroMechanical  pass  electro/ionicProperties:ionicModel=TWorldcompactBatched  electro/ionicProperties:ODESolver={~solver~rushLarsen;~substeps~10;~}  electro/ionicProperties:batchedBackend=cuda  activeTensionProperties:activeTensionModel=LandNiedererTWorldBatched  activeTensionProperties:ODESolver={~solver~euler;~}  activeTensionProperties:troponinFeedback=yes  activeTensionProperties:batchedBackend=cuda  needs=solids4foam  needs=cuda
 electroMechanicalMeshRenumbered        electroMechanical  electroMechanicalRenumbered  fail:same~cell~order  needs=solids4foam
 # The fibre field f0 is in 0 only; the solid writes its restart fields with
 # restart yes

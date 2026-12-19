@@ -74,6 +74,22 @@ class batchedActiveTensionModel
             cellSignals&, unsigned, cellGate*
         ) const override;
         void batchRates(const cellBatch&) const override;
+        void beginDevice(const cellDeviceBatch& b) const override
+        {
+            model_.beginSharedDevice(b);
+        }
+        void ratesDevice(const cellDeviceBatch& b) const override
+        {
+            model_.ratesSharedDevice(b);
+        }
+        void advanceDevice(const cellDeviceBatch& b, scalar dt, bool) const override
+        {
+            model_.advanceSharedDevice(b, dt);
+        }
+        void endDevice(const cellDeviceBatch& b) const override
+        {
+            model_.endSharedDevice(b);
+        }
     };
     reactionBlock reaction_{*this};
 
@@ -117,6 +133,8 @@ protected:
         scalarField couplingState_;
         bool couplingCheckpointValid_ = false;
         bool couplingCheckpointOnDevice_ = false;
+        //- The cells advance in a shared system on the device
+        mutable bool sharedOnDevice_ = false;
 
 #ifdef HAS_CUDA
         // batchedBackend selects the execution, as for the batched ionic
@@ -235,6 +253,17 @@ protected:
             const scalarField& lambda,
             scalarField& Ta
         ) const;
+
+        // Shared cell system on the device (cellOdeModels). A model that
+        // supports it fills its device inputs from the signal rows of a
+        // stage before launchCUDAKernel() and writes its rate signals
+        // (tension, troponin binding rate) after it.
+
+            virtual bool hasSharedDevice() const { return false; }
+            //- Inputs that hold for the interval, before its first stage
+            virtual void beginSharedDeviceInputs(const cellDeviceBatch&) const {}
+            virtual void sharedDeviceInputs(const cellDeviceBatch&) const {}
+            virtual void sharedDeviceOutputs(const cellDeviceBatch&) const {}
 #endif
 
         // timeScaleFactor() is declared pure virtual on activeTensionModel;
@@ -298,21 +327,34 @@ public:
     (
         label, scalar, const cellOdeInputs&, const cellSignals&
     ) override;
-    // A shared cell system advances the host arrays: the model stays on
-    // the host from then on
-    void releaseDeviceForSharedCellSystem();
+    // A shared cell system that runs on the host advances the host
+    // arrays: the model stays on the host from then on
+    void releaseCellDevice(const std::string& reason) override;
+    bool cellDevice() const override;
     cellStateView cellStorage(unsigned) override
     {
-        releaseDeviceForSharedCellSystem();
         cellStateView view;
         view.width = nStates_;
         view.points = nCells_;
         view.stateStride = view.points;
-        view.changed = [this]() { ioSynchronized_ = false; };
+        view.changed = [this]()
+        {
+            ioSynchronized_ = false;
+#ifdef HAS_CUDA
+            cuda_.stateResident = false;
+#endif
+        };
+        view.fetch = [this]() { syncAllToIO(); };
         view.states = core_.statesSoAData();
         view.rates = core_.ratesSoAData();
         return view;
     }
+
+    // Device stages of a shared cell system; time is in ms
+    void beginSharedDevice(const cellDeviceBatch&) const;
+    void ratesSharedDevice(const cellDeviceBatch&) const;
+    void advanceSharedDevice(const cellDeviceBatch&, scalar dt) const;
+    void endSharedDevice(const cellDeviceBatch&) const;
 
 
     virtual ~batchedActiveTensionModel();

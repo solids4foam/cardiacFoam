@@ -227,7 +227,8 @@ namespace
         double* __restrict__ RATES,
         double* __restrict__ SUPPORT,
         const bool solveVm,
-        const StimulusProtocolPOD stimulus
+        const StimulusProtocolPOD stimulus,
+        const double* __restrict__ bindingRates = nullptr
     )
     {
         const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
@@ -239,11 +240,14 @@ namespace
         const double* cellConstants =
             useCellConstants ? CELL_CONSTANTS + cellI*NUM_CONSTANTS : CONSTANTS;
 
+        // A shared cell system with troponin feedback gives the binding
+        // rate of the tension model, one value per cell
         TWorldComputeVariablesBatch<writeGateSupport, reuseVoltageGateSupport>
         (
             t, cellConstants, N, cellI, cellI + 1,
             STATES, RATES, SUPPORT,
-            solveVm, stimulus
+            solveVm, stimulus,
+            bindingRates ? bindingRates + cellI : nullptr
         );
     }
 
@@ -386,6 +390,22 @@ void launchTWorldBatchKernel
     CUDA_LAUNCH_CHECK();
 }
 
+
+// Shared cell system: rates and support of every cell with the troponin
+// binding rate of the tension model (null: T-World's own)
+void launchTWorldCoupledBatchKernel
+(
+    double t, const double* constants, const double* cellConstants,
+    bool useCellConstants, int N, double* states, double* rates,
+    double* support, bool solveVm, StimulusProtocolPOD stimulus,
+    const double* bindingRates
+)
+{
+    tWorldBatchKernel<true><<<nBlocks(N), blockSize>>>
+    (t, constants, cellConstants, useCellConstants, N,
+     states, rates, support, solveVm, stimulus, bindingRates);
+    CUDA_LAUNCH_CHECK();
+}
 
 void launchTWorldEulerRhsKernel
 (

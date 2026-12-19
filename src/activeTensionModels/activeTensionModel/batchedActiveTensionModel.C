@@ -362,7 +362,17 @@ void batchedActiveTensionModel::prepareSolveScratch(const label nThreads) const
 }
 
 
-void batchedActiveTensionModel::releaseDeviceForSharedCellSystem()
+bool batchedActiveTensionModel::cellDevice() const
+{
+#ifdef HAS_CUDA
+    return cudaEnabled_ && hasSharedDevice();
+#else
+    return false;
+#endif
+}
+
+
+void batchedActiveTensionModel::releaseCellDevice(const std::string& reason)
 {
 #ifdef HAS_CUDA
     if (!cudaEnabled_) return;
@@ -370,9 +380,8 @@ void batchedActiveTensionModel::releaseDeviceForSharedCellSystem()
     {
         FatalIOErrorInFunction(dict_)
             << "batchedBackend cuda is not available for " << type()
-            << " integrated together with an ionic model: that integration"
-            << " runs on the host. Use batchedBackend auto or host."
-            << exit(FatalIOError);
+            << " integrated together with an ionic model: " << reason.c_str()
+            << ". Use batchedBackend auto or host." << exit(FatalIOError);
     }
     if (cudaHostStateStale_)
     {
@@ -384,6 +393,95 @@ void batchedActiveTensionModel::releaseDeviceForSharedCellSystem()
         cudaHostStateStale_ = false;
     }
     cudaEnabled_ = false;
+#else
+    (void)reason;
+#endif
+}
+
+
+void batchedActiveTensionModel::beginSharedDevice(const cellDeviceBatch& batch) const
+{
+#ifdef HAS_CUDA
+    if (batch.count != nCells_)
+    {
+        FatalErrorInFunction << type() << " advances all its " << nCells_
+            << " cells on the device, not " << batch.count << exit(FatalError);
+    }
+    const scalarField* constants = ioConstantsPtr();
+    if (!constants)
+    {
+        FatalErrorInFunction << "CUDA active-tension model " << type()
+            << " did not supply its constants." << exit(FatalError);
+    }
+    cuda_.allocate(nCells_, nStates_, nAlgebraics_, constants->size());
+    if (!cuda_.constantsUploaded)
+    {
+        cuda_.uploadConstants(constants->cdata(), constants->size());
+    }
+    if (!cuda_.stateResident)
+    {
+        driveSignals_.setSize(nCells_, 0.0);
+        cuda_.uploadInitialFields
+        (
+            core_.statesSoAData(), core_.algebraicsSoAData(),
+            driveSignals_.cdata(), nCells_, nStates_, nAlgebraics_
+        );
+        cuda_.stateResident = true;
+    }
+    beginSharedDeviceInputs(batch);
+    sharedOnDevice_ = true;
+    if (!cudaAnnounced_)
+    {
+        Info<< type() << ": rank " << Pstream::myProcNo()
+            << " using CUDA device for active-tension ODE updates" << nl;
+        cudaAnnounced_ = true;
+    }
+#else
+    (void)batch;
+    NotImplemented;
+#endif
+}
+
+
+void batchedActiveTensionModel::ratesSharedDevice(const cellDeviceBatch& batch) const
+{
+#ifdef HAS_CUDA
+    sharedDeviceInputs(batch);
+    launchCUDAKernel();
+    sharedDeviceOutputs(batch);
+#else
+    (void)batch;
+    NotImplemented;
+#endif
+}
+
+
+void batchedActiveTensionModel::advanceSharedDevice
+(
+    const cellDeviceBatch&, scalar dt
+) const
+{
+#ifdef HAS_CUDA
+    // Euler in the model's own time: dt is in ms
+    launchBatchedActiveTensionEulerKernel
+    (
+        cuda_.d_states, cuda_.d_rates, nCells_, nStates_,
+        dt*timeScaleFactor()/1000
+    );
+#else
+    (void)dt;
+    NotImplemented;
+#endif
+}
+
+
+void batchedActiveTensionModel::endSharedDevice(const cellDeviceBatch&) const
+{
+#ifdef HAS_CUDA
+    cudaHostStateStale_ = true;
+    ioSynchronized_ = false;
+#else
+    NotImplemented;
 #endif
 }
 
@@ -605,6 +703,12 @@ void batchedActiveTensionModel::acceptReaction
     label i, scalar t, const cellOdeInputs& input, const cellSignals& stage
 )
 {
+    // On the device the observation already evaluated the accepted state
+    if (sharedOnDevice_)
+    {
+        ioSynchronized_ = false;
+        return;
+    }
     CellScratch scratch(nStates_, nAlgebraics_);
     core_.gatherCellState(i, scratch.stateValues);
     evaluateReaction

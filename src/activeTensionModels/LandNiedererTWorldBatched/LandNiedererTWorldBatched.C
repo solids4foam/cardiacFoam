@@ -17,6 +17,7 @@ License
 
 \*---------------------------------------------------------------------------*/
 
+#include <limits>
 #include "LandNiedererTWorldBatched.H"
 #include "addToRunTimeSelectionTable.H"
 #include "fvcGrad.H"
@@ -405,6 +406,44 @@ void Foam::LandNiedererTWorldBatched::downloadCUDATension(scalarField& Ta) const
 {
     cuda_.downloadAlgebraicRow(Ta.data(), AV_Ta, nCells_);
 }
+void Foam::LandNiedererTWorldBatched::sharedDeviceInputs(const cellDeviceBatch& batch) const
+{
+    // As cellRates(): calcium in mM, the stretch rate within its limit
+    const double inf = std::numeric_limits<double>::infinity();
+    const double limit = stretchRateLimit();
+    launchBatchedActiveTensionRowKernel
+    (
+        cuda_.d_algebraics + std::size_t(AV_Cai)*nCells_,
+        batch.signal(CouplingSignal::CAI), nCells_, 1.0, -inf, inf
+    );
+    launchBatchedActiveTensionRowKernel
+    (
+        cuda_.d_algebraics + std::size_t(AV_lambda)*nCells_,
+        batch.signal(CouplingSignal::STRETCH), nCells_, 1.0, -inf, inf
+    );
+    launchBatchedActiveTensionRowKernel
+    (
+        cuda_.d_algebraics + std::size_t(AV_lambda_rate)*nCells_,
+        batch.signal(CouplingSignal::STRETCH_RATE), nCells_, 1.0, -limit, limit
+    );
+}
+
+
+void Foam::LandNiedererTWorldBatched::sharedDeviceOutputs(const cellDeviceBatch& batch) const
+{
+    const double inf = std::numeric_limits<double>::infinity();
+    launchBatchedActiveTensionRowKernel
+    (
+        batch.signal(CouplingSignal::ACTIVE_TENSION),
+        cuda_.d_algebraics + std::size_t(AV_Ta)*nCells_, nCells_, 1.0, -inf, inf
+    );
+    launchBatchedActiveTensionRowKernel
+    (
+        batch.signal(CouplingSignal::TROPONIN_BINDING_RATE),
+        cuda_.d_rates + std::size_t(Ca_TRPN)*nCells_, nCells_, 1.0, -inf, inf
+    );
+}
+
 #endif
 
 // ************************************************************************* //
@@ -416,6 +455,12 @@ void Foam::LandNiedererTWorldBatched::acceptReaction
 {
     prevLambda_[i] = stage[CouplingSignal::STRETCH];
     lambdaRate_[i] = 1000*limitedStretchRate(stage);
+    // On the device the observation already evaluated the accepted state
+    if (sharedOnDevice_)
+    {
+        ioSynchronized_ = false;
+        return;
+    }
     scalar y[NUM_STATES], rates[NUM_STATES], a[NUM_ALGEBRAIC] = {};
     for (label j=0; j<NUM_STATES; ++j) y[j] = state(i, j);
     a[AV_Cai] = stage[CouplingSignal::CAI];

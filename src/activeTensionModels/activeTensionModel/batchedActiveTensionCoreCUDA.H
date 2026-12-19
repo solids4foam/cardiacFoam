@@ -51,6 +51,17 @@ void launchBatchedActiveTensionEulerKernel
     double dtModel
 );
 
+// Shared cell system: dst = min(max(scale*src, lower), upper) over one row
+void launchBatchedActiveTensionRowKernel
+(
+    double* d_dst,
+    const double* d_src,
+    std::size_t nCells,
+    double scale,
+    double lower,
+    double upper
+);
+
 class batchedActiveTensionCoreCUDA
 {
 public:

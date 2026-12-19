@@ -85,7 +85,7 @@ class batchedIonicModel
         mutable bool transientAlgebraicsSynchronized_;
         mutable scalar ioEvaluationModelTime_;
 
-        bool cudaExecutionLogged_ = false;
+        mutable bool cudaExecutionLogged_ = false;
 
 
     // Private Member Functions
@@ -275,9 +275,10 @@ protected:
             return false;
         }
 
-        // A shared cell system advances the host arrays. From then on
-        // this model stays on the host.
-        void releaseDeviceForSharedCellSystem()
+        // A shared cell system that runs on the host advances the host
+        // arrays: from then on so does this model. reason says why the
+        // system runs on the host.
+        void releaseDeviceForSharedCellSystem(const std::string& reason)
         {
 #ifdef HAS_CUDA
             if (!useDevice_) return;
@@ -285,16 +286,95 @@ protected:
             {
                 FatalIOErrorInFunction(dict())
                     << "batchedBackend cuda is not available for " << type()
-                    << " integrated together with an active tension model:"
-                    << " that integration runs on the host. Use batchedBackend"
-                    << " auto or host." << exit(FatalIOError);
+                    << " integrated together with an active tension model: "
+                    << reason.c_str() << ". Use batchedBackend auto or host."
+                    << exit(FatalIOError);
             }
             synchronizeCudaStatesAndSupport();
             useDevice_ = false;
+#else
+            (void)reason;
 #endif
         }
 
-        void announceCudaExecution()
+        //- Shared cell system: advance cells [first, first+count) over dt
+        //  (model time) from the rates and support stored by their last
+        //  evaluation, with the update of the standalone host kernel
+        //  (exponential updates when rushLarsen, Euler otherwise). A
+        //  prescribed voltage (solveVm false) follows its stored rate.
+        //  Only the active slots, or every state when empty, are written.
+        void advanceEvaluatedCells
+        (
+            const label first,
+            const label count,
+            const scalar dt,
+            const bool rushLarsen,
+            const bool solveVm,
+            const labelList& active
+        ) const
+        {
+            BatchedKernelConfig kernel;
+            kernel.dtSubstep = dt;
+            kernel.vmStateI = voltageStateIndex();
+            kernel.solveVm = solveVm;
+            kernel.useExplicitEuler = !rushLarsen;
+            kernel.useRushLarsen = rushLarsen;
+
+            SolveModelHooks hooks(*this);
+            SolveModelPolicy policy(hooks);
+            CellScratch scratch
+            (
+                nStates_, nAlgebraics_, max(nHotPathSupport_, label(1)),
+                rushLarsen
+            );
+            const label v = kernel.vmStateI;
+
+            for (label cellI = first; cellI < first + count; ++cellI)
+            {
+                for (label stateI = 0; stateI < nStates_; ++stateI)
+                {
+                    scratch.stateValues[stateI] = state(cellI, stateI);
+                    scratch.rateValues[stateI] = rate(cellI, stateI);
+                }
+                for (label slot = 0; slot < nHotPathSupport_; ++slot)
+                {
+                    scratch.supportValues[slot] = support(cellI, slot);
+                }
+
+                if (rushLarsen)
+                {
+                    policy.buildPredictorState(cellI, scratch, kernel);
+                    policy.applyCorrectorState(scratch, kernel);
+                }
+                else
+                {
+                    policy.applyExplicitEulerStep(scratch, kernel);
+                }
+                if (!solveVm)
+                {
+                    scratch.stateValues[v] += dt*rate(cellI, v);
+                }
+                stabilizeStateValues(scratch.stateValues);
+
+                if (active.empty())
+                {
+                    for (label stateI = 0; stateI < nStates_; ++stateI)
+                    {
+                        state(cellI, stateI) = scratch.stateValues[stateI];
+                    }
+                }
+                else
+                {
+                    for (const label stateI : active)
+                    {
+                        state(cellI, stateI) = scratch.stateValues[stateI];
+                    }
+                }
+            }
+            hostStatesModified();
+        }
+
+        void announceCudaExecution() const
         {
 #ifdef HAS_CUDA
             if (!cudaExecutionLogged_)

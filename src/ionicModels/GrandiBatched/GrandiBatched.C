@@ -539,6 +539,29 @@ void Foam::GrandicompactBatched::solveODE
 }
 
 #ifdef HAS_CUDA
+Foam::configuredBatchedIonicModel::sharedDeviceKernels
+Foam::GrandicompactBatched::sharedDevice() const
+{
+    sharedDeviceKernels kernels;
+    const StimulusProtocolPOD stimulus = stimulusIO::toPOD(stimulusProtocol());
+    kernels.rates = [this, stimulus](double t, const double*)
+    {
+        launchGrandiBatchKernel
+        (
+            t, cuda_.d_constants, cuda_.d_cellConstants,
+            hasHeterogeneousConstants(), int(nCells()),
+            cuda_.d_states, cuda_.d_rates, cuda_.d_support,
+            solveVmWithinODESolver(), stimulus
+        );
+    };
+    kernels.rushLarsenStep = launchGrandiRushLarsenStepKernel;
+    kernels.current = launchGrandiScaleIonKernel;
+    kernels.currentScale = 1.0;
+    kernels.currentSlot = GRANDI_BATCH_SUPPORT_Iion_cm;
+    return kernels;
+}
+
+
 void Foam::GrandicompactBatched::solveOnDevice
 (
     const scalar stepStartTime,

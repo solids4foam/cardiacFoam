@@ -331,6 +331,34 @@ namespace Foam
         int N,
         int IionSlot
     );
+
+    void launchTWorldCoupledBatchKernel
+    (
+        double, const double*, const double*, bool, int,
+        double*, double*, double*, bool, StimulusProtocolPOD, const double*
+    );
+}
+
+Foam::configuredBatchedIonicModel::sharedDeviceKernels
+Foam::TWorldBatched::sharedDevice() const
+{
+    sharedDeviceKernels kernels;
+    const StimulusProtocolPOD stimulus = stimulusIO::toPOD(stimulusProtocol());
+    kernels.rates = [this, stimulus](double t, const double* bindingRates)
+    {
+        launchTWorldCoupledBatchKernel
+        (
+            t, cuda_.d_constants, cuda_.d_cellConstants,
+            hasHeterogeneousConstants(), int(nCells()),
+            cuda_.d_states, cuda_.d_rates, cuda_.d_support,
+            solveVmWithinODESolver(), stimulus, bindingRates
+        );
+    };
+    kernels.rushLarsenStep = launchTWorldRushLarsenStepKernel;
+    kernels.current = launchTWorldScaleIonKernel;
+    kernels.currentScale = 1.0;
+    kernels.currentSlot = TWORLD_BATCH_SUPPORT_Iion_cm;
+    return kernels;
 }
 
 #endif // HAS_CUDA

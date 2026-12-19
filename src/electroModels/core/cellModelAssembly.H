@@ -58,10 +58,13 @@ using reactionBlocks = PtrList<reactionBlock>;
 // troponinFeedback selects the troponin binding rate.
 couplingSignalSet selectedExchanges(const activeTensionModel& tension);
 
+// device: the fixed steps may advance on a device when every model
+// selected one (batchedBackend) and has device stages; otherwise the
+// models give up their device and the system runs on the host.
 void mountReaction
 (
     ionicModel& ionic, activeTensionModel& tension, const dictionary& dict,
-    reactionBlocks& blocks
+    reactionBlocks& blocks, bool device = false
 );
 
 // Domain time is in seconds and voltage in V. Advance the pair once,
@@ -93,7 +96,8 @@ void mount
     const std::vector<mountedModel>& members, label count, const dictionary& dict,
     PtrList<cellIntegrationGroup>& groups, couplingSignalSet prescribed = 0,
     couplingSignalSet exchanges = 0,
-    const ElectromechanicalSignalProvider* provider = nullptr
+    const ElectromechanicalSignalProvider* provider = nullptr,
+    bool device = false
 );
 
 

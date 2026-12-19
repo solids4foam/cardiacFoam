@@ -18,9 +18,26 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "cellIntegrationGroup.H"
+#ifdef HAS_CUDA
+#include <cuda_runtime.h>
+#endif
 
 namespace Foam
 {
+
+namespace
+{
+#ifdef HAS_CUDA
+void cudaCheck(const cudaError_t status, const char* what)
+{
+    if (status != cudaSuccess)
+    {
+        FatalErrorInFunction << "CUDA error in " << what << ": "
+            << cudaGetErrorString(status) << exit(FatalError);
+    }
+}
+#endif
+}
 
 cellIntegrationGroup::cellIntegrationGroup
 (
@@ -90,15 +107,47 @@ cellIntegrationGroup::cellIntegrationGroup
                     FatalErrorInFunction << "Invalid state slot" << exit(FatalError);
         }
         trial_.setSize(nEqns());
+        if (layout.device && (!fixed || layout.first != 0 || groups() != 1))
+            FatalErrorInFunction
+                << "A device cell group needs fixed steps and one group of"
+                << " every cell" << exit(FatalError);
         if (fixed)
         {
             fixed_ = plan;
             signals_.setSize(lanes());
-            for (const auto& block : plan.components)
-                if (block.scheme == cellComponentIntegrator::rushLarsen)
+            // Models with their own update take no gate coefficients
+            for (size_t b=0; b<plan.components.size(); ++b)
+                if
+                (
+                    plan.components[b].scheme == cellComponentIntegrator::rushLarsen
+                 && !system_.model(b).advancesOwnCells()
+                )
                     gates_.setSize(lanes()*nEqns());
+            if (layout.device)
+            {
+                for (const auto& v : layout.storage)
+                    if (v.pointMap)
+                        FatalErrorInFunction << "A device cell group cannot"
+                            << " map its cells" << exit(FatalError);
+#ifdef HAS_CUDA
+                hostSignals_.setSize(nCouplingSignals*lanes());
+                cudaCheck
+                (
+                    cudaMalloc(&deviceSignals_, sizeof(double)*hostSignals_.size()),
+                    "signal allocation"
+                );
+#else
+                FatalErrorInFunction << "A device cell group needs a CUDA build"
+                    << exit(FatalError);
+#endif
+            }
             return;
         }
+    }
+    else if (layout.device)
+    {
+        FatalErrorInFunction << "A device cell group needs model storage"
+            << exit(FatalError);
     }
     if (accepted && accepted->size() != lanes()*groups())
     {
@@ -120,12 +169,23 @@ cellIntegrationGroup::cellIntegrationGroup
     solver_ = cellIntegrator::New(equations_, solver, plan);
 }
 
+cellIntegrationGroup::~cellIntegrationGroup()
+{
+#ifdef HAS_CUDA
+    if (deviceSignals_) cudaFree(deviceSignals_);
+#endif
+}
+
 const scalarField& cellIntegrationGroup::acceptedPoint(label k) const
 {
     if (k < 0 || k >= groups()*lanes())
         FatalErrorInFunction << "Invalid point" << exit(FatalError);
     if (layout_.storage.empty()) return states_[k];
     label offset = 0;
+    for (const auto& v : layout_.storage)
+    {
+        if (v.fetch) v.fetch();
+    }
     for (const auto& v : layout_.storage)
         for (label j=0; j<v.size(); ++j)
             trial_[offset++] = v.value(startPoint()+k, j);
@@ -183,7 +243,7 @@ void cellIntegrationGroup::advancePoint
         FatalErrorInFunction << "Invalid lane" << exit(FatalError);
     if (!fixed_.components.empty())
     {
-        advanceBatch(lane, 1, from, to);
+        advanceRange(lane, 1, from, to);
         step = (to-from)/fixed_.substeps;
         return;
     }
@@ -207,7 +267,14 @@ void cellIntegrationGroup::advanceRange(label lane, label count, scalar from, sc
 {
     if (lane < 0 || count < 1 || lane+count > lanes())
         FatalErrorInFunction << "Invalid batch range" << exit(FatalError);
-    if (!fixed_.components.empty()) advanceBatch(lane, count, from, to);
+    if (layout_.device)
+    {
+        if (lane != 0 || count != lanes())
+            FatalErrorInFunction << "A device cell group advances every cell"
+                << " together" << exit(FatalError);
+        advanceDevice(from, to);
+    }
+    else if (!fixed_.components.empty()) advanceBatch(lane, count, from, to);
     else for (label j=0; j<count; ++j) advancePoint(lane+j, from, to);
 }
 
@@ -232,11 +299,114 @@ void cellIntegrationGroup::advanceBatch(label lane, label count, scalar from, sc
         },
         [&](size_t b, const cellComponentIntegrator& block, scalar dt)
         {
-            block.advanceBatch(dt, layout_.storage[b], batch);
+            const cellOdeModel& model = system_.model(b);
+            if (model.advancesOwnCells())
+            {
+                cellBatch own = batch;
+                own.pointMap = layout_.storage[b].pointMap;
+                own.gates = nullptr;
+                model.advanceBatch
+                (
+                    own, dt, block.scheme == cellComponentIntegrator::rushLarsen
+                );
+            }
+            else
+            {
+                block.advanceBatch(dt, layout_.storage[b], batch);
+            }
         }
     );
     for (const auto& v : layout_.storage)
         if (v.changed) v.changed();
+}
+
+cellDeviceBatch cellIntegrationGroup::deviceBatch(scalar from, scalar to) const
+{
+    cellDeviceBatch batch;
+    batch.count = lanes();
+    batch.inputs = inputs_.cdata();
+    batch.signals = deviceSignals_;
+    batch.exchanges = layout_.exchanges;
+    batch.time = from;
+    batch.from = from;
+    batch.to = to;
+    return batch;
+}
+
+void cellIntegrationGroup::advanceDevice(scalar from, scalar to)
+{
+#ifdef HAS_CUDA
+    // The prescribed signals hold for the interval. Every other row is
+    // written by a model at each stage before any model reads it.
+    const label n = lanes();
+    for (label j=0; j<n; ++j)
+    {
+        if (layout_.sample) layout_.sample(firstPoint()+j, inputs_[j].prescribed);
+        for (label s=0; s<nCouplingSignals; ++s)
+            hostSignals_[s*n+j] = inputs_[j].prescribed.value[s];
+    }
+    cudaCheck
+    (
+        cudaMemcpy
+        (
+            deviceSignals_, hostSignals_.cdata(), sizeof(double)*hostSignals_.size(),
+            cudaMemcpyHostToDevice
+        ),
+        "signal upload"
+    );
+    cellDeviceBatch batch = deviceBatch(from, to);
+    for (size_t b=0; b<fixed_.components.size(); ++b)
+        system_.model(b).beginDevice(batch);
+    fixed_.advanceFixed
+    (
+        from, to,
+        [&](scalar t)
+        {
+            batch.time = t;
+            system_.evaluateDevice(batch);
+        },
+        [&](size_t b, const cellComponentIntegrator& block, scalar dt)
+        {
+            system_.model(b).advanceDevice
+            (
+                batch, dt, block.scheme == cellComponentIntegrator::rushLarsen
+            );
+        }
+    );
+    batch.time = to;
+    for (size_t b=0; b<fixed_.components.size(); ++b)
+        system_.model(b).endDevice(batch);
+#else
+    (void)from;
+    (void)to;
+#endif
+}
+
+void cellIntegrationGroup::observeDevice(scalar t, List<cellSignals>& stages)
+{
+    if (!layout_.device)
+        FatalErrorInFunction << "Not a device cell group" << exit(FatalError);
+#ifdef HAS_CUDA
+    cellDeviceBatch batch = deviceBatch(t, t);
+    system_.evaluateDevice(batch, true);
+    cudaCheck
+    (
+        cudaMemcpy
+        (
+            hostSignals_.data(), deviceSignals_, sizeof(double)*hostSignals_.size(),
+            cudaMemcpyDeviceToHost
+        ),
+        "signal download"
+    );
+    const label n = lanes();
+    stages.setSize(n);
+    for (label j=0; j<n; ++j)
+        for (label s=0; s<nCouplingSignals; ++s)
+            stages[j].value[s] = hostSignals_[s*n+j];
+#else
+    (void)t;
+    (void)stages;
+#endif
 }
 
 cellSignals cellIntegrationGroup::output(label lane, scalar t)

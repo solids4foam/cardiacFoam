@@ -129,6 +129,18 @@ void cellOdeSystem::evaluateBatch(cellBatch batch) const
     }
 }
 
+void cellOdeSystem::evaluateDevice
+(
+    const cellDeviceBatch& batch, bool observeOnly
+) const
+{
+    for (const auto& b : blocks_) b.model->publishDevice(batch);
+    for (const auto& b : (observeOnly ? observations_ : order_))
+    {
+        b.model->ratesDevice(batch);
+    }
+}
+
 void cellOdeSystem::initialise(label point, scalarField& y) const
 {
     y.setSize(width_);

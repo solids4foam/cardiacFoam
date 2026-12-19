@@ -17,6 +17,7 @@ License
 
 \*---------------------------------------------------------------------------*/
 
+#include <limits>
 #include "NashPanfilovBatched.H"
 #include "NashPanfilovBatch.H"
 #include "addToRunTimeSelectionTable.H"
@@ -195,6 +196,27 @@ void Foam::NashPanfilovBatched::downloadCUDATension(scalarField& Ta) const
 {
     cuda_.downloadStateRow(Ta.data(), ::Ta, nCells_);
 }
+void Foam::NashPanfilovBatched::sharedDeviceInputs(const cellDeviceBatch& batch) const
+{
+    const double inf = std::numeric_limits<double>::infinity();
+    launchBatchedActiveTensionRowKernel
+    (
+        cuda_.d_driveSignals, batch.signal(driveSignal()), nCells_,
+        driveSignalScaleFactor(), -inf, inf
+    );
+}
+
+
+void Foam::NashPanfilovBatched::sharedDeviceOutputs(const cellDeviceBatch& batch) const
+{
+    const double inf = std::numeric_limits<double>::infinity();
+    launchBatchedActiveTensionRowKernel
+    (
+        batch.signal(CouplingSignal::ACTIVE_TENSION),
+        cuda_.d_states + std::size_t(::Ta)*nCells_, nCells_, 1.0, -inf, inf
+    );
+}
+
 #endif
 
 
