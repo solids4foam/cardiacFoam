@@ -55,10 +55,10 @@ class batchedIonicModel
     public ionicModel,
     private cellPointRates
 {
-    template<class Model>
-    friend class BatchedKernelModelHooksView;
-    template<class StorageBackend, class ModelPolicy, class FieldBuffer, class StepBuffer>
-    friend class BatchedKernelHostBackend;
+    template<class Model, class FieldBuffer>
+    friend class BatchedKernelModelPolicy;
+    template<class Model, class KernelConfig, class CellScratch>
+    friend class BatchedKernelExecutor;
 
     // Private Data
 
@@ -93,15 +93,8 @@ class batchedIonicModel
     // Private Member Functions
 
         using SolveFieldBuffer = scalarField;
-        using SolveStepBuffer = scalarList;
         using SolveKernelConfig = BatchedKernelConfig;
-        using SolveStorageBackend =
-            BatchedKernelSoAStorageView<SolveFieldBuffer, SolveStepBuffer>;
         using CellScratch = BatchedKernelScratchT<SolveFieldBuffer>;
-        using SolveModelHooks = BatchedKernelModelHooksView<batchedIonicModel>;
-
-        using SolveModelPolicy =
-            BatchedKernelModelPolicy<SolveModelHooks, SolveFieldBuffer>;
 
         mutable PtrList<CellScratch> solveScratch_;
         mutable label solveScratchThreads_;
@@ -1608,10 +1601,6 @@ protected:
                 advanceAdaptive(stepStartTime, deltaT, Vm, Im);
                 return;
             }
-            using ModelHooks = BatchedKernelModelHooksView<Model>;
-            using ModelPolicy =
-                BatchedKernelModelPolicy<ModelHooks, SolveFieldBuffer>;
-
             const bool emitDebugSample = debugPrintedNames().size();
             const scalar tStart = stepStartTime*timeScaleFactor();
             const scalar dtModel = deltaT*timeScaleFactor();
@@ -1650,40 +1639,8 @@ protected:
                 !kernel.useExplicitEuler
             );
 
-            SolveStorageBackend storageBackend
-            (
-                nCells_,
-                nStates_,
-                core_.statesField(),
-                step()
-            );
-            ModelHooks modelHooks(model);
-            ModelPolicy modelPolicy(modelHooks);
-            BatchedKernelHostBackend
-            <
-                SolveStorageBackend,
-                ModelPolicy,
-                SolveFieldBuffer,
-                SolveStepBuffer
-            > backend(storageBackend, modelPolicy);
-            BatchedKernelExecutor
-            <
-                BatchedKernelHostBackend
-                <
-                    SolveStorageBackend,
-                    ModelPolicy,
-                    SolveFieldBuffer,
-                    SolveStepBuffer
-                >,
-                SolveKernelConfig,
-                CellScratch
-            > executor
-            (
-                backend,
-                kernel,
-                parallelCellLoops,
-                solveScratch_
-            );
+            BatchedKernelExecutor<Model, SolveKernelConfig, CellScratch>
+                executor(model, step(), kernel, parallelCellLoops, solveScratch_);
 
             executor.syncVmInputs(Vm);
 

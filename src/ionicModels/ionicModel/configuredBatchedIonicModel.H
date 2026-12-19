@@ -56,8 +56,8 @@ class configuredBatchedIonicModel
     void trialRates(label, scalar, const scalar*, scalar*, cellGate*) const;
     scalar& nativeState(label i, label j) { return state(i, j); }
 
-    template<class Model>
-    friend class BatchedKernelModelHooksView;
+    template<class Model, class FieldBuffer>
+    friend class BatchedKernelModelPolicy;
 
 protected:
 

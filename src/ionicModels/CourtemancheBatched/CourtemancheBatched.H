@@ -49,8 +49,8 @@ class CourtemancheBatched
 :
     public configuredBatchedIonicModel
 {
-    template<class Model>
-    friend class BatchedKernelModelHooksView;
+    template<class Model, class FieldBuffer>
+    friend class BatchedKernelModelPolicy;
 
     CourtemancheBatched(const CourtemancheBatched&) = delete;
     void operator=(const CourtemancheBatched&) = delete;

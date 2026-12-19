@@ -55,8 +55,8 @@ class GaurBatched
 :
     public configuredBatchedIonicModel
 {
-    template<class Model>
-    friend class BatchedKernelModelHooksView;
+    template<class Model, class FieldBuffer>
+    friend class BatchedKernelModelPolicy;
 
     GaurBatched(const GaurBatched&) = delete;
     void operator=(const GaurBatched&) = delete;

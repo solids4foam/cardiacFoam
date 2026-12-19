@@ -50,8 +50,8 @@ class BuenoOrovioBatched
 :
     public configuredBatchedIonicModel
 {
-    template<class Model>
-    friend class BatchedKernelModelHooksView;
+    template<class Model, class FieldBuffer>
+    friend class BatchedKernelModelPolicy;
 
 
         BuenoOrovioBatched(const BuenoOrovioBatched&) = delete;

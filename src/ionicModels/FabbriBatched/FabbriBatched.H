@@ -48,8 +48,8 @@ class FabbriBatched
 :
     public configuredBatchedIonicModel
 {
-    template<class Model>
-    friend class BatchedKernelModelHooksView;
+    template<class Model, class FieldBuffer>
+    friend class BatchedKernelModelPolicy;
 
     FabbriBatched(const FabbriBatched&) = delete;
     void operator=(const FabbriBatched&) = delete;

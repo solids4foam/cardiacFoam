@@ -48,8 +48,8 @@ class StewartBatched
 :
     public configuredBatchedIonicModel
 {
-    template<class Model>
-    friend class BatchedKernelModelHooksView;
+    template<class Model, class FieldBuffer>
+    friend class BatchedKernelModelPolicy;
 
     StewartBatched(const StewartBatched&) = delete;
     void operator=(const StewartBatched&) = delete;

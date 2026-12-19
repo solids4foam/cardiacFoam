@@ -50,8 +50,8 @@ class TNNPBatched
 :
     public configuredBatchedIonicModel
 {
-    template<class Model>
-    friend class BatchedKernelModelHooksView;
+    template<class Model, class FieldBuffer>
+    friend class BatchedKernelModelPolicy;
 
     TNNPBatched(const TNNPBatched&) = delete;
     void operator=(const TNNPBatched&) = delete;

@@ -48,8 +48,8 @@ class AlievPanfilovBatched
 :
     public configuredBatchedIonicModel
 {
-    template<class Model>
-    friend class BatchedKernelModelHooksView;
+    template<class Model, class FieldBuffer>
+    friend class BatchedKernelModelPolicy;
 
     AlievPanfilovBatched(const AlievPanfilovBatched&) = delete;
     void operator=(const AlievPanfilovBatched&) = delete;

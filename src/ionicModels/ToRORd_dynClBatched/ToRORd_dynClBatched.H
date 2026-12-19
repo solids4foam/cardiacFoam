@@ -56,8 +56,8 @@ class ToRORd_dynClBatched
 :
     public configuredBatchedIonicModel
 {
-    template<class Model>
-    friend class BatchedKernelModelHooksView;
+    template<class Model, class FieldBuffer>
+    friend class BatchedKernelModelPolicy;
 
     ToRORd_dynClBatched(const ToRORd_dynClBatched&) = delete;
     void operator=(const ToRORd_dynClBatched&) = delete;

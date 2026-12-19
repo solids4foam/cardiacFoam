@@ -49,8 +49,8 @@ class PerisYagueBatched
 :
     public configuredBatchedIonicModel
 {
-    template<class Model>
-    friend class BatchedKernelModelHooksView;
+    template<class Model, class FieldBuffer>
+    friend class BatchedKernelModelPolicy;
 
     PerisYagueBatched(const PerisYagueBatched&) = delete;
     void operator=(const PerisYagueBatched&) = delete;

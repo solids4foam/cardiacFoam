@@ -48,8 +48,8 @@ class TrovatoBatched
 :
     public configuredBatchedIonicModel
 {
-    template<class Model>
-    friend class BatchedKernelModelHooksView;
+    template<class Model, class FieldBuffer>
+    friend class BatchedKernelModelPolicy;
 
     TrovatoBatched(const TrovatoBatched&) = delete;
     void operator=(const TrovatoBatched&) = delete;

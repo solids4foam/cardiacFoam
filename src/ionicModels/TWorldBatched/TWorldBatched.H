@@ -55,8 +55,8 @@ class TWorldBatched
     scalarField& ionicConstants(label i) const override { return constants(i); }
     const StimulusProtocol& cellPulse() const override { return stimulusProtocol(); }
 
-    template<class Model>
-    friend class BatchedKernelModelHooksView;
+    template<class Model, class FieldBuffer>
+    friend class BatchedKernelModelPolicy;
 
     TWorldBatched(const TWorldBatched&) = delete;
     void operator=(const TWorldBatched&) = delete;

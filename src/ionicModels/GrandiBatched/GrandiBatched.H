@@ -48,8 +48,8 @@ class GrandiBatched
 :
     public configuredBatchedIonicModel
 {
-    template<class Model>
-    friend class BatchedKernelModelHooksView;
+    template<class Model, class FieldBuffer>
+    friend class BatchedKernelModelPolicy;
 
     GrandiBatched(const GrandiBatched&) = delete;
     void operator=(const GrandiBatched&) = delete;
