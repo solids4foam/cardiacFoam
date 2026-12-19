@@ -30,7 +30,7 @@ if $batched; then
               mv -f constant/$dict.scalar constant/$dict; done' EXIT
 
     foamDictionary -entry ionicModel -set TWorldcompactBatched constant/ionicProperties > /dev/null
-    foamDictionary -entry ODESolver -set "{ solver rushLarsen; }" constant/ionicProperties > /dev/null
+    foamDictionary -entry ODESolver -set "{ solver RL1; }" constant/ionicProperties > /dev/null
     foamDictionary -entry batchedBackend -set host constant/ionicProperties > /dev/null
     foamDictionary -entry activeTensionModel -set LandNiedererTWorldBatched constant/activeTensionProperties > /dev/null
     foamDictionary -entry ODESolver -set "{ solver euler; }" constant/activeTensionProperties > /dev/null

@@ -20,7 +20,7 @@ tissue    epicardialCells;
 
 ODESolver
 {
-    solver      rushLarsen;
+    solver      RL1;
 }
 
 outputVariables

@@ -22,11 +22,11 @@ FoamFile
 ionicModel          TNNPcompactBatched;
 tissue              epicardialCells;
 
-// Allrun sets the solver: rushLarsen (or rushLarsen2, euler) with substeps
+// Allrun sets the solver: RL1 (or RL2, euler) with substeps
 // of the tissue time step for the batched model, RKF45 for the scalar one
 ODESolver
 {
-    solver      rushLarsen;
+    solver      RL1;
     substeps    5;
 }
 

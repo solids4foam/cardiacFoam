@@ -122,7 +122,7 @@ A standalone scalar model advances its own state rows through a
 `cellIntegrationGroup` with one full-state block. A prescribed voltage
 ramp enters the voltage rate as
 `VmRateSI * vmInputScale()/timeScale()`, in native voltage per native
-time. Batched models advance with the fixed `euler` or `rushLarsen` plan
+time. Batched models advance with the fixed `euler` or `RL1` plan
 of their `ODESolver` block, or adaptively one cell at a time.
 Manufactured models and device kernels keep their own execution.
 
@@ -183,7 +183,7 @@ models use `tissue`; manufactured models use `dimension`.
 The ionic dictionary supplies an `ODESolver` block. The shared
 [integration plan](../cellOdeModels/README.md#model-settings) validates
 it for standalone and coupled models. Scalar models need an adaptive
-solver; batched models accept the fixed `euler` and `rushLarsen` methods
+solver; batched models accept the fixed `euler` and `RL1` methods
 as well.
 
 ## Stimulus handling
