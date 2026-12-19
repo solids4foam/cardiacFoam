@@ -34,7 +34,7 @@ class localCellPopulation
 {
     const volScalarField& activation_;
     autoPtr<ionicModel> ionic_;
-    PtrList<cellIntegrationGroup> batches_;
+    autoPtr<cellPopulation> cells_;
     const word checkpointName_;
     scalarField previous_;
     autoPtr<volScalarField> calcium_;

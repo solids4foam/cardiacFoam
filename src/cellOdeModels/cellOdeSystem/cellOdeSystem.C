@@ -59,8 +59,7 @@ cellOdeSystem::cellOdeSystem
         (
             {
                 m, width_, m->requiredSignals(layout.exchanges),
-                layout.storage.empty()
-              ? cellStateView() : layout.storage[blocks_.size()]
+                layout.storage[blocks_.size()]
             }
         );
         width_ += m->cellSize(layout.exchanges);

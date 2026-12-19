@@ -90,10 +90,9 @@ localCellPopulation::localCellPopulation
             << "Expected a single positive pulse at zero"
             << exit(FatalIOError);
     }
-    cellModelAssembly::mount
+    cells_ = cellModelAssembly::mount
     (
         {{&ionic_(), nullptr}, {&tension, nullptr}}, mesh.nCells(), dict,
-        batches_,
         couplingSignalBit(CouplingSignal::STRETCH)
       | couplingSignalBit(CouplingSignal::STRETCH_RATE),
         cellModelAssembly::selectedExchanges(tension)
@@ -110,13 +109,12 @@ IOobject localCellPopulation::checkpoint(IOobject::readOption read) const
     );
 }
 
-// Rows follow mesh order, independent of batch width and the shorter tail.
-// After the states come the next adaptive step (ms) and the stretch used
-// at the previous reaction step.
+// Rows follow mesh order, independent of batch width. After the states
+// come the next adaptive step (ms) and the stretch used at the previous
+// reaction step.
 label localCellPopulation::stride() const
 {
-    if (batches_.empty()) return 0;
-    const label width = batches_[0].nEqns()+2;
+    const label width = cells_->nEqns()+2;
     if (previous_.size() > labelMax/width)
     {
         FatalErrorInFunction << "Local checkpoint exceeds label range"
@@ -129,16 +127,12 @@ void localCellPopulation::writeRestartState() const
 {
     const label width = stride();
     IOField<scalar> data(checkpoint(IOobject::NO_READ), previous_.size()*width);
-    for (const auto& cells : batches_)
+    for (label i=0; i<cells_->size(); ++i)
     {
-        for (label k=0; k<cells.groups()*cells.lanes(); ++k)
-        {
-            const label i = cells.startPoint()+k;
-            const auto& y = cells.acceptedPoint(k);
-            std::copy(y.begin(), y.end(), data.begin()+i*width);
-            data[(i+1)*width-2] = cells.stepEstimate(k);
-            data[(i+1)*width-1] = previous_[i];
-        }
+        const auto& y = cells_->state(i);
+        std::copy(y.begin(), y.end(), data.begin()+i*width);
+        data[(i+1)*width-2] = cells_->step(i);
+        data[(i+1)*width-1] = previous_[i];
     }
     if (!data.writeObject(IOstreamOption(IOstreamOption::BINARY), true))
     {
@@ -163,26 +157,17 @@ void localCellPopulation::readRestartState(scalarField& ta)
                 << k << exit(FatalError);
         }
     }
-    for (auto& cells : batches_)
+    auto& cells = *cells_;
+    for (label i=0; i<cells.size(); ++i)
     {
-        for (label group=0; group<cells.groups(); ++group)
-        {
-            cells.selectGroup(group);
-            for (label j=0; j<cells.lanes(); ++j)
-            {
-                const label i = cells.firstPoint()+j;
-                cells.restorePoint
-                (
-                    i-cells.startPoint(),
-                    SubList<scalar>(data, width-2, i*width),
-                    data[(i+1)*width-2]
-                );
-                previous_[i] = data[(i+1)*width-1];
-                cells.inputs(j).prescribed[CouplingSignal::STRETCH] = previous_[i];
-                const scalar timeMs = 1000*activation_.time().value();
-                publish(i, timeMs, cells.output(j, timeMs), ta);
-            }
-        }
+        cells.restore
+        (
+            i, SubList<scalar>(data, width-2, i*width), data[(i+1)*width-2]
+        );
+        previous_[i] = data[(i+1)*width-1];
+        cells.inputs(i).prescribed[CouplingSignal::STRETCH] = previous_[i];
+        const scalar timeMs = 1000*activation_.time().value();
+        publish(i, timeMs, cells.observe(i, timeMs), ta);
     }
 }
 
@@ -211,52 +196,42 @@ void localCellPopulation::advance
 {
     const scalar end = 1000*t;
     const scalar duration = ionic_->stimulusProtocol().stimDuration;
-    for (auto& cells : batches_)
+    auto& cells = *cells_;
+    label begin = 0;
+    for (label i=0; i<cells.size(); ++i)
     {
-        for (label group=0; group<cells.groups(); ++group)
+        auto& input = cells.inputs(i);
+        input.prescribed[CouplingSignal::STRETCH] = lambda[i];
+        input.prescribed[CouplingSignal::STRETCH_RATE] =
+            (lambda[i]-previous_[i])/(1000*dt);
+
+        // A neighbour's stimulus must not split this cell's steps.
+        const scalar at = activation_[i];
+        const scalar start = at < 0 ? GREAT : 1000*at;
+        const scalar stop = start+duration;
+        scalar from = end-1000*dt;
+        input.stimulated = from >= start && from < stop;
+        if (!((start > from && start < end) || (stop > from && stop < end)))
+            continue;
+
+        // Advance uninterrupted cells together, then split only the cell
+        // whose own stimulus changes inside this step.
+        if (begin < i) cells.advance(begin, i-begin, from, end);
+        begin = i+1;
+        for (scalar edge : {start, stop, end})
         {
-            cells.selectGroup(group);
-            const label first = cells.firstPoint();
-            label begin = 0;
-            for (label j=0; j<cells.lanes(); ++j)
-            {
-                const label i = first+j;
-                auto& input = cells.inputs(j);
-                input.prescribed[CouplingSignal::STRETCH] = lambda[i];
-                input.prescribed[CouplingSignal::STRETCH_RATE] =
-                    (lambda[i]-previous_[i])/(1000*dt);
-
-                // A neighbour's stimulus must not split this cell's steps.
-                const scalar at = activation_[i];
-                const scalar start = at < 0 ? GREAT : 1000*at;
-                const scalar stop = start+duration;
-                scalar from = end-1000*dt;
-                input.stimulated = from >= start && from < stop;
-                if (!((start > from && start < end) || (stop > from && stop < end)))
-                    continue;
-
-                // Advance uninterrupted lanes together, then split only
-                // the lane whose own stimulus changes inside this step.
-                if (begin < j) cells.advanceRange(begin, j-begin, from, end);
-                begin = j+1;
-                for (scalar edge : {start, stop, end})
-                {
-                    const scalar to = min(edge, end);
-                    if (to <= from) continue;
-                    input.stimulated = from >= start && from < stop;
-                    if (to > from+SMALL) cells.advancePoint(j, from, to);
-                    from = to;
-                }
-            }
-            if (begin < cells.lanes())
-                cells.advanceRange(begin, cells.lanes()-begin, end-1000*dt, end);
-            for (label j=0; j<cells.lanes(); ++j)
-            {
-                const label i = first+j;
-                publish(i, end, cells.output(j, end), ta);
-                previous_[i] = lambda[i];
-            }
+            const scalar to = min(edge, end);
+            if (to <= from) continue;
+            input.stimulated = from >= start && from < stop;
+            if (to > from+SMALL) cells.advance(i, 1, from, to);
+            from = to;
         }
+    }
+    cells.advance(begin, cells.size()-begin, end-1000*dt, end);
+    for (label i=0; i<cells.size(); ++i)
+    {
+        publish(i, end, cells.observe(i, end), ta);
+        previous_[i] = lambda[i];
     }
 }
 

@@ -67,18 +67,16 @@ void mountReaction
     {
         // Validate every member even when its region is empty on this rank.
         blocks.append(new reactionBlock(member, points));
-        mount
+        auto& cells = blocks.last().cells;
+        cells = mount
         (
             {{&member, nullptr}, {&tension, points}}, member.step().size(),
-            dict, blocks.last().groups, stretch, exchanges
+            dict, stretch, exchanges
         );
         // The first adaptive step of every cell is the model's own.
-        for (auto& cells : blocks.last().groups)
+        for (label k=0; k<cells->size(); ++k)
         {
-            for (label k=0; k<cells.groups()*cells.lanes(); ++k)
-            {
-                cells.stepEstimate(k, member.step()[cells.startPoint()+k]);
-            }
+            cells->step(k, member.step()[k]);
         }
     });
     Info<< "Shared cellular reaction: " << ionic.type() << " + " << tension.type()
@@ -108,45 +106,37 @@ void advanceReaction
     for (auto& block : blocks)
     {
         auto& member = block.member;
-        for (auto& cells : block.groups)
+        auto& cells = *block.cells;
+        for (label local=0; local<cells.size(); ++local)
         {
-            for (label group=0; group<cells.groups(); ++group)
-            {
-                cells.selectGroup(group);
-                for (label j=0; j<cells.lanes(); ++j)
-                {
-                    const label local = cells.firstPoint()+j;
-                    const label i = block.point(local);
-                    auto& input = cells.inputs(j);
-                    input = cellOdeInputs();
-                    member.prepareReaction(local, voltage[i], input);
-                    // Voltage ramps are in domain order (V/s equals mV/ms).
-                    if (input.prescribedVoltage)
-                        input.voltageRate = ionic.VmRateSI(i);
-                    input.prescribed[CouplingSignal::STRETCH] = stretch[i];
-                    input.prescribed[CouplingSignal::STRETCH_RATE] =
-                        (stretch[i]-tension.previousStretch(i))/(1000*dt);
-                }
-                cells.advance(from, to);
-                for (label j=0; j<cells.lanes(); ++j)
-                {
-                    const label local = cells.firstPoint()+j;
-                    const label i = block.point(local);
-                    const auto stage = cells.output(j, to);
-                    current[i] = member.reactionCurrent(local, to, stage, cells.exchanges());
-                    tension.acceptReaction(i, to, cells.inputs(j), stage);
-                    ta[i] = stage[CouplingSignal::ACTIVE_TENSION];
-                }
-            }
+            const label i = block.point(local);
+            auto& input = cells.inputs(local);
+            input = cellOdeInputs();
+            member.prepareReaction(local, voltage[i], input);
+            // Voltage ramps are in domain order (V/s equals mV/ms).
+            if (input.prescribedVoltage)
+                input.voltageRate = ionic.VmRateSI(i);
+            input.prescribed[CouplingSignal::STRETCH] = stretch[i];
+            input.prescribed[CouplingSignal::STRETCH_RATE] =
+                (stretch[i]-tension.previousStretch(i))/(1000*dt);
+        }
+        cells.advance(0, cells.size(), from, to);
+        for (label local=0; local<cells.size(); ++local)
+        {
+            const label i = block.point(local);
+            const auto stage = cells.observe(local, to);
+            current[i] = member.reactionCurrent(local, to, stage, cells.exchanges());
+            tension.acceptReaction(i, to, cells.inputs(local), stage);
+            ta[i] = stage[CouplingSignal::ACTIVE_TENSION];
         }
     }
 }
 
-void mount
+autoPtr<cellPopulation> mount
 (
     const std::vector<mountedModel>& members, label count, const dictionary& dict,
-    PtrList<cellIntegrationGroup>& groups, couplingSignalSet prescribed,
-    couplingSignalSet exchanges, const ElectromechanicalSignalProvider* provider
+    couplingSignalSet prescribed, couplingSignalSet exchanges,
+    const ElectromechanicalSignalProvider* provider
 )
 {
     std::vector<const cellOdeModel*> components;
@@ -181,12 +171,12 @@ void mount
 
     const bool batched = members.front().model->isBatched();
     const label width = dict.lookupOrDefault<label>("batchSize", batched ? 128 : 1);
-    if (width < 1 || count < 0 || !groups.empty())
+    if (width < 1 || count < 0)
     {
         FatalIOErrorInFunction(dict)
-            << "batchSize must be positive, the population non-negative and"
-            << " the group list empty; got batchSize " << width
-            << " and " << count << " cells" << exit(FatalIOError);
+            << "batchSize must be positive and the population non-negative;"
+            << " got batchSize " << width << " and " << count << " cells"
+            << exit(FatalIOError);
     }
 
     cellOdeLayout layout;
@@ -251,21 +241,12 @@ void mount
         layout.storage.back().pointMap = m.points;
     }
 
-    // Reuse a solver across all full batches and one for the shorter tail.
-    while (layout.first < count)
-    {
-        const label remaining = count-layout.first;
-        layout.lanes = min(width, remaining);
-        layout.groups = remaining/layout.lanes;
-        groups.append
-        (
-            new cellIntegrationGroup
-            (
-                components, solver, layout, nullptr, plan
-            )
-        );
-        layout.first += layout.groups*layout.lanes;
-    }
+    layout.points = count;
+    layout.batch = width;
+    return autoPtr<cellPopulation>
+    (
+        new cellPopulation(components, solver, layout, plan)
+    );
 }
 
 }

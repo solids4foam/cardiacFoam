@@ -118,8 +118,8 @@ the base provides `solveODE` and `derivatives`. Implement these hooks in each mo
 - `finishPoint(...)` updates accepted rates and algebraics and returns current.
 - `nEqns() const` specifies the full standalone state width.
 
-A standalone scalar model advances its own state rows through a
-`cellIntegrationGroup` with one full-state block. A prescribed voltage
+A standalone scalar model advances its own state rows with its own
+`ODESystem` and `odeSolver()`. A prescribed voltage
 ramp enters the voltage rate as
 `VmRateSI * vmInputScale()/timeScale()`, in native voltage per native
 time. Batched models advance with the fixed `euler` or `RL1` plan
@@ -261,7 +261,7 @@ members can be combined.
 - `visitPopulations` exposes the members and their point maps at assembly.
   In coupled tissue, each member advances directly against a mapped view
   of the mesh-order tension states. The composite owns the maps for the
-  lifetime of all mounted groups.
+  lifetime of all mounted populations.
 - `signal(i, s)` asks the member that owns point `i`.
 - Restart: each member reads and writes `<Model>State.<block>`;
   `VmFromState` and `refreshRestartState` go through each member's points.
