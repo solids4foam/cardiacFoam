@@ -163,12 +163,6 @@ public:
 
     // Member Functions
 
-        //- Directory of the electro dictionaries, relative to the case
-        const fileName& directory() const
-        {
-            return directory_;
-        }
-
         //- Path of an electro dictionary relative to the case, for messages
         fileName relativePath(const word& file) const
         {
@@ -225,12 +219,6 @@ public:
 
         //- conductionSystemProperties; fatal with conductionSystem no
         const dictionary& conductionSystem() const;
-
-        //- torsoProperties, or nullptr with torsoCoupling none
-        const dictionary* torsoPtr() const
-        {
-            return torsoPtr_.get();
-        }
 
         //- torsoProperties; fatal with torsoCoupling none
         const dictionary& torso() const;
