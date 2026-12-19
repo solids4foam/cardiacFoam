@@ -383,58 +383,35 @@ void LandNiedererTWorld::solveAtPoint
     scalar& Ta
 )
 {
-    // ------------------------------------------------------------------
-    // 1. Compute lambda_rate from previous stored value
-    // ------------------------------------------------------------------
-
     scalar lambda_rate = 0.0;
 
     if (currentDt_ > SMALL)
     {
-        lambda_rate = (lambda - prevLambda_[i]) / currentDt_;
-
-        // Cap to a physiologically plausible range (Land 2017 calibrated at
-        // ~1 ms steps; rates beyond ±20 s^-1 indicate a predictor overshoot
-        // or first-activation transient, not real sarcomere dynamics).
-        lambda_rate = limitStretchRate(lambda_rate, maxLambdaRate_);
+        lambda_rate = limitStretchRate
+        (
+            (lambda - prevLambda_[i]) / currentDt_, maxLambdaRate_
+        );
     }
 
     prevLambda_[i] = lambda;
 
-    // ------------------------------------------------------------------
-    // 2. Store per-point quantities for use in derivatives() sub-steps
-    // ------------------------------------------------------------------
-
-    currentDriveSignal_ = driveVal;   // base class member: [Ca2+]_i in mM
+    currentDriveSignal_ = driveVal;   // [Ca2+]_i in mM
     currentLambda_      = lambda;
     currentLambdaRate_  = lambda_rate;
-
-    // ------------------------------------------------------------------
-    // 3. Inject inputs into algebraic storage
-    // ------------------------------------------------------------------
 
     scalarField& ALGEBRAIC_i = ALGEBRAIC_[i];
     ALGEBRAIC_i[AV_Cai]         = driveVal;
     ALGEBRAIC_i[AV_lambda]      = lambda;
-    ALGEBRAIC_i[AV_lambda_rate] = lambda_rate * 1e-3; // convert s^-1 to ms^-1
-
-    // ------------------------------------------------------------------
-    // 4. Advance the ODE system over [currentT_, currentT_ + currentDt_]
-    // ------------------------------------------------------------------
+    ALGEBRAIC_i[AV_lambda_rate] = lambda_rate * 1e-3; // s^-1 to ms^-1
 
     scalarField& STATES_i = STATES_[i];
 
-    // The TWorld contraction subsystem operates natively in ms, so we must
-    // scale the integration time limits by 1000 to solve the ODE in ms.
+    // The contraction subsystem is formulated in ms
     const scalar tStart = scaledTime(currentT_);
     const scalar tEnd   = scaledTime(currentT_ + currentDt_);
     scalar step         = scaledTime(currentDt_);
 
     standaloneSolver().solve(tStart, tEnd, STATES_i, step);
-
-    // ------------------------------------------------------------------
-    // 5. Recompute final algebraic values (including Ta)
-    // ------------------------------------------------------------------
 
     LandNiedererTWorld2025computeVariables
     (
@@ -444,10 +421,6 @@ void LandNiedererTWorld::solveAtPoint
         STATES_i.data(),
         ALGEBRAIC_i.data()
     );
-
-    // ------------------------------------------------------------------
-    // 6. Extract active tension (algebraic output)
-    // ------------------------------------------------------------------
 
     Ta = ALGEBRAIC_i[AV_Ta];
 }
