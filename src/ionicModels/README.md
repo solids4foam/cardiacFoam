@@ -74,13 +74,12 @@ and CUDA forms are compared by the batched checks of
 `tutorials/configurationChecks` and by the `batchedBackends` tutorial.
 
 `solver` in the `ODESolver` block selects the fixed-step update, with
-`substeps` steps per time step (default 1). `RL1` and `RL2` below and in the
-model READMEs are `rushLarsen` and `rushLarsen2`:
+`substeps` steps per time step (default 1):
 
 - `euler`: forward Euler for every state.
-- `rushLarsen` (RL1): first-order Rush–Larsen, the exact exponential update for the
+- `RL1`: first-order Rush–Larsen, the exact exponential update for the
   gates each model marks as Rush–Larsen, forward Euler for the other states.
-- `rushLarsen2` (RL2): second-order Rush–Larsen. A half step gives the midpoint state;
+- `RL2`: second-order Rush–Larsen. A half step gives the midpoint state;
   the full step then uses the rates, gate steady states and time constants
   evaluated there: the exact exponential update for the marked gates, the
   explicit midpoint rule for the other states. Two model evaluations per

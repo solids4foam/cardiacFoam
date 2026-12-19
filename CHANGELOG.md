@@ -24,29 +24,30 @@ breaks existing cases with **Breaking**.
   scalar ionic model, the batched model on the CPU and the batched model on a
   CUDA device, with a comparison of results and times.
 - Configuration checks for the batched models: two ionic models with
-  heterogeneity and overrides (scalar, host and CUDA, `rushLarsen` and `rushLarsen2`), a
+  heterogeneity and overrides (scalar, host and CUDA, `RL1` and `RL2`), a
   region map on a single-cell-type model, and electromechanics with batched
   ionic and active tension models. The `singleCell` regression also runs the
   batched TWorld and tension models (`Allrun --batched`).
-- `solver rushLarsen2` in the `ODESolver` block of a batched ionic model:
-  second-order Rush–Larsen, for an ionic model integrated on its own. A half step gives the midpoint state; the full step uses the
+- `solver RL2` in the `ODESolver` block of a batched ionic model:
+  second-order Rush–Larsen, for an ionic model integrated on its own. A half
+  step gives the midpoint state; the full step uses the
   rates, gate steady states and time constants evaluated there, with the
   exact exponential update for the gates each model marks as Rush–Larsen and
   the explicit midpoint rule for the other states. Two model evaluations per
   step, on the host and on a CUDA device.
-- Batched `rushLarsen` and `rushLarsen2` advance the fast non-gate states with an
+- Batched `RL1` and `RL2` advance the fast non-gate states with an
   exponential update from analytic self-derivatives: calcium and buffers of
   Grandi, TWorld and Fabbri, and the IKr Markov chain of TWorld and
   ToR-ORd. These models failed with any step above about
-  12–35 µs; `rushLarsen2` now runs them at 0.1 ms per step (TWorld at 0.05 ms).
+  12–35 µs; `RL2` now runs them at 0.1 ms per step (TWorld at 0.05 ms).
   Host and CUDA device.
-- Grandi, batched `rushLarsen` (RL1) and `rushLarsen2` (RL2): SR calcium and calsequestrin are advanced
+- Grandi, batched `RL1` and `RL2`: SR calcium and calsequestrin are advanced
   together, as in TWorld. With separate exponential updates the calcium
   transient was too high (single cell, peak Ca_i against the scalar model:
   `RL1` +21% at 10 µs and +84% at 50 µs, `RL2` +6.5% and +49%); now `RL1`
   −0.2% and −1.4%, `RL2` −0.1% and −0.7%. ToR-ORd was measured and needs no
   change (`RL2` within 0.4% up to 50 µs).
-- TWorld, batched `rushLarsen` (RL1) and `rushLarsen2` (RL2): SR calcium and calsequestrin are advanced
+- TWorld, batched `RL1` and `RL2`: SR calcium and calsequestrin are advanced
   together by a linearly implicit step with their analytic 2x2 Jacobian.
   Updated separately, the exchange between the two did not balance and the
   calcium transient was too high at any step above about 1 µs (single cell,
@@ -88,8 +89,9 @@ breaks existing cases with **Breaking**.
 
 - **Breaking:** every model reads its integration settings from one
   `ODESolver` block: an OpenFOAM adaptive solver with `absTol`, `relTol`,
-  `maxSteps`, or for batched models `euler`, `rushLarsen` or
-  `rushLarsen2` with `substeps`.
+  `maxSteps`, or for batched models `euler`, `RL1` or `RL2` with
+  `substeps`. `RL1` is the first-order Rush–Larsen update that was
+  `batchedIntegrator rushLarsen`; `RL2` is the second-order one.
   `batchedIntegrator`, `batchedSubsteps` and flat `solver`, `absTol`,
   `relTol`, `maxSteps`, `substeps` entries stop the run; pre-pacing
   overrides take an `ODESolver` block too (#134).
@@ -151,7 +153,7 @@ breaks existing cases with **Breaking**.
   `1 - u/tauWInfty` rose above 1 there, and after an undershoot the next
   action potential could grow without bound. Results change only where u
   goes below 0.
-- Batched `rushLarsen`: a gate whose time constant underflows to 0 now takes
+- Batched `RL1`: a gate whose time constant underflows to 0 now takes
   its steady state, the limit of the exact update, instead of a forward
   Euler step with an infinite rate.
 - `Gaur` conserves cytosolic calcium across the gap between its t-tubular

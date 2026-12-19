@@ -31,8 +31,8 @@ namespace Foam
 // acceptance decision. Fixed methods consume the same trial derivatives.
 struct cellComponentIntegrator
 {
-    // rushLarsen2 (second order) is integrated by the batched ionic
-    // kernels only
+    // euler, RL1 (rushLarsen) and RL2 (rushLarsen2) in ODESolver. RL2 is
+    // integrated by the batched ionic kernels only
     enum method { adaptive, euler, rushLarsen, rushLarsen2 };
     method scheme;
     label offset;
