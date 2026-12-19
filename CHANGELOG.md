@@ -74,6 +74,11 @@ breaks existing cases with **Breaking**.
 
 ### Fixed
 
+- `Gaur` conserves cytosolic calcium across the gap between its t-tubular
+  (`cai`) and non-t-tubular (`cai2`) regions: the gap flux now enters `cai2`
+  scaled by `vmyo1/vmyo2`. The published CellML scales it by `vmyo2/vmyo1`,
+  which creates calcium whenever `cai` exceeds `cai2`. Gaur results change,
+  scalar and batched.
 - Electromechanics runs can be restarted without copying `f0` by hand:
   `sequentialElectroMechanical` reads `f0` from `0` when it is not in the
   start time, as solids4foam does. The solid still needs `restart yes;` from
