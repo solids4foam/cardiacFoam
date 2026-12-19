@@ -9,7 +9,7 @@ Two cases use cardiacFoam's sequential electromechanical model on the idealized 
 | [`monodomain/`](monodomain/README.md) | `myocardiumModel monodomain`, TNNP cells | the TNNP ionic model in each cell | `full` |
 | [`eikonal/`](eikonal/README.md) | `myocardiumModel eikonal` | TNNP single-cell templates at `t - activationTime` | none |
 
-- **Exercises:** the electromechanics coupling on an anatomical mesh, with the fibre field interpolated onto the solid's faces (`interpolateFibreField -region solid` makes `f0f`). `monodomain` is the only regression that runs electromechanics on an anatomical mesh and the only one that runs `interpolateFibreField`.
+- **Exercises:** the electromechanics coupling on an anatomical mesh. `monodomain` is the only regression that runs electromechanics on an anatomical mesh.
 - **Use it for:** a starting point for ventricular electromechanics (add cavity pressures and a pericardial or basal spring, see Mechanical boundary conditions), and for checking a solids4foam build against an anatomical case.
 
 The two cases have identical copies of the solid region, `system/` and `constant/activeTensionProperties`; they differ in `constant/electro/` and `constant/electroMechanicalProperties`. Paths in this README are relative to this directory (`../mesh/`); a case's `Allrun` reaches the same files as `../../mesh/`.
@@ -55,7 +55,7 @@ The isotropic passive law (`E=100 kPa`, `nu=0.3`) is a first-integration-test ap
 
 ## Run prerequisites
 
-This needs cardiacFoam compiled with solids4foam, including `libelectroMechanicalModels`. From a case directory, run `./Allrun` (and `./Allrun parallel`). The mesh and the `fiber`/`sheet`/`tm`/`Conductivity` fields are not committed in the case directories — `../prepareHeartMesh` writes them in `../mesh/` from the heart/torso mesh `../mesh/heartTorso` and `Allrun` copies them in each run (the `fiber` field becomes the case's `f0`). `f0f` is made from `f0` by `interpolateFibreField -region solid`, with the solid region's `skewCorrected linear` interpolation; `t` is derived from `tm`. `Allclean` removes those copies and the derived `t` along with the generated regional meshes and run output.
+This needs cardiacFoam compiled with solids4foam, including `libelectroMechanicalModels`. From a case directory, run `./Allrun` (and `./Allrun parallel`). The mesh and the `fiber`/`sheet`/`tm`/`Conductivity` fields are not committed in the case directories — `../prepareHeartMesh` writes them in `../mesh/` from the heart/torso mesh `../mesh/heartTorso` and `Allrun` copies them in each run (the `fiber` field becomes the case's `f0`). `t` is derived from `tm`. `Allclean` removes those copies and the derived `t` along with the generated regional meshes and run output.
 
 ## Notes on dictionary entries
 

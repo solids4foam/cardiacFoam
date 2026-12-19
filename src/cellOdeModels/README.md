@@ -62,6 +62,9 @@ slice of the state.
 **Fixed.** `euler` advances every state explicitly. `rushLarsen` uses the
 exponential update for states with a finite gate time constant above
 `VSMALL` and a finite steady state, and explicit Euler for all others.
+`rushLarsen2`, the second-order scheme, is available for a batched ionic
+model integrated on its own (see
+[ionicModels](../ionicModels/README.md)); a shared system stops on it.
 Every rate and gate coefficient of a stage is evaluated before any state
 is updated. Fixed methods need a batched model.
 
@@ -84,6 +87,12 @@ ODESolver
 ```foam
 ODESolver { solver rushLarsen; substeps 4; }
 ```
+
+A batched ionic model integrated on its own (no tension model in the same
+cell system) uses its own kernels for the fixed methods, on the host or on
+a CUDA device (`batchedBackend`), with an exponential update of its fast
+non-gate states. A shared system runs on the host and does not yet have
+that update or `rushLarsen2`.
 
 `substeps` belongs to the fixed methods and `absTol`, `relTol` and
 `maxSteps` to the adaptive ones. Names are case sensitive: OpenFOAM's

@@ -5,17 +5,39 @@ set -e
 . $WM_PROJECT_DIR/bin/tools/RunFunctions
 
 # Options:
-#   --plot   run ./plotVoltage on the traces after the solve.
+#   --plot      run ./plotVoltage on the traces after the solve.
+#   --batched   then run the same cell with the batched ionic and active
+#               tension models (TWorldcompactBatched, LandNiedererTWorldBatched,
+#               RL1 on the CPU); the traces are written beside the scalar ones.
 plot=false
+batched=false
 for arg in "$@"; do
     case "$arg" in
         --plot) plot=true ;;
-        *) echo "Unknown argument '$arg'. Use --plot." ; exit 1 ;;
+        --batched) batched=true ;;
+        *) echo "Unknown argument '$arg'. Use --plot or --batched." ; exit 1 ;;
     esac
 done
 
 runApplication blockMesh
 runApplication cardiacFoam
+
+if $batched; then
+    for dict in ionicProperties activeTensionProperties; do
+        cp constant/$dict constant/$dict.scalar
+    done
+    trap 'for dict in ionicProperties activeTensionProperties; do
+              mv -f constant/$dict.scalar constant/$dict; done' EXIT
+
+    foamDictionary -entry ionicModel -set TWorldcompactBatched constant/ionicProperties > /dev/null
+    foamDictionary -entry ODESolver -set "{ solver rushLarsen; }" constant/ionicProperties > /dev/null
+    foamDictionary -entry batchedBackend -set host constant/ionicProperties > /dev/null
+    foamDictionary -entry activeTensionModel -set LandNiedererTWorldBatched constant/activeTensionProperties > /dev/null
+    foamDictionary -entry ODESolver -set "{ solver euler; }" constant/activeTensionProperties > /dev/null
+    foamDictionary -entry batchedBackend -set host constant/activeTensionProperties > /dev/null
+
+    runApplication -s batched cardiacFoam
+fi
 
 if $plot; then
     ./plotVoltage

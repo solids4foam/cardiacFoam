@@ -19,9 +19,8 @@ flowchart TB
         SI["setIonicRestartState<br/><i>seed per-region ionic states</i>"]
         RR["redistributeRestartState<br/><i>gather or scatter restart states</i>"]
     end
-    subgraph MECH["Mechanics only: f0 and f0f"]
-        SF["setFibreField<br/><i>computes f0 and writes f0f</i>"]
-        IF["interpolateFibreField<br/><i>f0 you already have to f0f</i>"]
+    subgraph MECH["Mechanics only: f0"]
+        SF["setFibreField<br/><i>computes rule-based fibres f0</i>"]
     end
     subgraph FLD["Fields"]
         TC["setTorsoOrganConductivityField<br/><i>torso and bath cases</i>"]
@@ -54,7 +53,6 @@ flowchart TB
 | bring in a 1D Purkinje or line graph | `1DgraphToFoam` | [README](1DgraphToFoam/README.md) |
 | check whether my mesh is in metres, and rescale it | `checkMeshGeometry` | [README](checkMeshGeometry/README.md) |
 | generate rule-based fibres (mechanics only) | `setFibreField` | [README](setFibreField/README.md) |
-| get `f0f` from fibres I already have (required for mechanics) | `interpolateFibreField` | [README](interpolateFibreField/README.md) |
 | assign conductivity per torso organ | `setTorsoOrganConductivityField` | [README](setTorsoOrganConductivityField/README.md) |
 | fix the dimensions recorded in a field file | `setFieldDimensions` | [README](setFieldDimensions/README.md) |
 | see which variables a cell model exposes | `listCellModelsVariables` | [README](listCellModelsVariables/README.md) |

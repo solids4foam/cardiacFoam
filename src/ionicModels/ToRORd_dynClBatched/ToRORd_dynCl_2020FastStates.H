@@ -15,44 +15,62 @@ License
     You should have received a copy of the GNU General Public License
     along with cardiacFoam.  If not, see <http://www.gnu.org/licenses/>.
 
-Function
-    gpuMath
-
 Description
-    Small branch-free helpers that are friendlier to batched CPU/GPU ionic
-    kernels. These are intentionally local utilities and do not replace the
-    exact OpenFOAM-style `heaviside` helper used elsewhere in the code base.
+    Self-derivatives of the IKr Markov chain of the ToR-ORd 2020 model.
 
 Author
     Simao Nieto de Castro, UCD.
 \*---------------------------------------------------------------------------*/
 
-#ifndef gpuMath_H
-#define gpuMath_H
+#ifndef ToRORd_dynCl_2020FastStates_H
+#define ToRORd_dynCl_2020FastStates_H
 
-#include "scalar.H"
-
-#include <cmath>
+#include "ToRORd_dynCl_2020Names.H"
+#include "StimulusProtocolPOD.H"
 
 namespace Foam
 {
 
-//- Smooth approximation of the Heaviside step function.
-//  The default width keeps the transition narrow while avoiding a hard branch.
-inline scalar smoothHeaviside(const scalar x, const scalar width = scalar(1.0e-4))
+struct ToRORdIKrChainDerivatives
 {
-    return scalar(0.5) * (scalar(1.0) + std::tanh(x / width));
-}
+    double C1;
+    double C2;
+    double C3;
+    double O;
+    double I;
+};
 
-//- Smooth approximation of a thresholded indicator function.
-inline scalar smoothHeaviside
+
+//- Voltage-dependent transition rates of the IKr Markov chain (1/ms)
+struct ToRORdIKrRates
+{
+    double alpha;
+    double beta;
+    double alpha_2;
+    double beta_2;
+    double alpha_i;
+    double beta_i;
+    double alpha_C2ToI;
+    double beta_ItoC2;
+};
+
+
+CARDIAC_HOST_DEVICE inline ToRORdIKrChainDerivatives
+ToRORdIKrChainSelfDerivatives
 (
-    const scalar x,
-    const scalar threshold,
-    const scalar width
+    const double* __restrict__ CONSTANTS,
+    const ToRORdIKrRates& ikr
 )
 {
-    return smoothHeaviside(x - threshold, width);
+    ToRORdIKrChainDerivatives d;
+
+    d.C3 = -ikr.alpha;
+    d.C2 = -(ikr.beta + CONSTANTS[AC_alpha_1]);
+    d.C1 = -(CONSTANTS[AC_beta_1] + ikr.alpha_2 + ikr.alpha_C2ToI);
+    d.O = -(ikr.beta_2 + ikr.alpha_i);
+    d.I = -(ikr.beta_ItoC2 + ikr.beta_i);
+
+    return d;
 }
 
 } // End namespace Foam

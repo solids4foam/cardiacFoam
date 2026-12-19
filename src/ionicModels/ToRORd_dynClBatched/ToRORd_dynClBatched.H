@@ -76,11 +76,6 @@ protected:
 
     mutable StimulusProtocolPOD stimulusPOD_;
 
-#ifdef HAS_CUDA
-    bool useDevice_;
-    mutable batchedIonicCoreCUDA cuda_;
-#endif // HAS_CUDA
-
     virtual scalar ionicCurrentFromEvaluation
     (
         const scalarUList& algebraicValues
@@ -136,6 +131,13 @@ protected:
         scalarUList& supportValues
     ) const override final;
 
+    virtual bool selfDerivativeFromHotPathSupport
+    (
+        const label stateI,
+        const scalarUList& supportValues,
+        scalar& selfDerivative
+    ) const override final;
+
     virtual bool rushLarsenParametersFromHotPathSupport
     (
         const label stateI,
@@ -184,19 +186,6 @@ public:
         const scalarField& Vm,
         scalarField& Im
     ) override;
-
-    virtual void prepareIOAccess
-    (
-        const wordList& requestedNames,
-        const bool needsAlgebraics
-    ) const override final;
-
-    virtual void importFields
-    (
-        const volScalarField& Vm,
-        const wordList& fieldNames,
-        const PtrList<volScalarField>& inFields
-    ) override final;
 
     virtual void derivatives
     (

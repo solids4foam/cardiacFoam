@@ -54,7 +54,7 @@ earlier run of the code):
 tutorials/electromechanicsProtocols/springSupportedSlab/
 ├── 0/solid/
 │   ├── D                       solidSpringDashpot ends (xMin, xMax), free lateral faces
-│   ├── f0, f0f                 fibres along x
+│   └── f0                      fibres along x
 ├── constant/
 │   ├── physicsProperties       electroMechanicalModel
 │   ├── electroMechanicalProperties   the two regions

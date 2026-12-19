@@ -111,9 +111,17 @@ LandNiederer::LandNiederer
     RATES_(nIntegrationPoints),
     CONSTANTS_(NUM_CONSTANTS, 0.0),
     prevLambda_(nIntegrationPoints, 1.0),
+    maxLambdaRate_(dict.lookupOrDefault<scalar>("maxLambdaRate", 20.0)),
     currentLambda_(1.0),
     currentLambdaRate_(0.0)
 {
+    if (maxLambdaRate_ <= 0.0)
+    {
+        FatalErrorInFunction
+            << "LandNiederer maxLambdaRate must be positive, got "
+            << maxLambdaRate_ << exit(FatalError);
+    }
+
     scalarField protoStates(NUM_STATES, 0.0);
     scalarField protoRates(NUM_STATES, 0.0);
 
@@ -268,6 +276,7 @@ void LandNiederer::solveAtPoint
     if (currentDt_ > SMALL)
     {
         lambdaRate = (lambda - prevLambda_[i])/currentDt_;
+        lambdaRate = max(min(lambdaRate, maxLambdaRate_), -maxLambdaRate_);
     }
     prevLambda_[i] = lambda;
 
@@ -301,6 +310,23 @@ void LandNiederer::solveAtPoint
     Ta = algebraic[AV_Ta];
 }
 
+
+void LandNiederer::checkpointCouplingState()
+{
+    couplingStates_.setSize(STATES_.size());
+    forAll(STATES_, i) couplingStates_[i] = STATES_[i];
+    couplingPrevLambda_ = prevLambda_;
+}
+
+void LandNiederer::restoreCouplingState()
+{
+    if (couplingStates_.size() != STATES_.size())
+    {
+        FatalErrorInFunction << "No Land coupling checkpoint." << exit(FatalError);
+    }
+    forAll(STATES_, i) STATES_[i] = couplingStates_[i];
+    prevLambda_ = couplingPrevLambda_;
+}
 
 bool LandNiederer::readRestartState(const fvMesh& mesh)
 {

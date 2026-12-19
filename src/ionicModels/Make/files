@@ -9,6 +9,7 @@ ionicTemplates/ionicTemplates.C
 ionicTemplates/templateSignalProvider.C
 
 verificationModels/monodomainFDAManufactured/monodomainFDAManufactured.C
+verificationModels/monodomainFDAManufactured/monodomainFDAManufacturedBatched.C
 verificationModels/bidomainFDAManufactured/bidomainFDAManufactured.C
 verificationModels/bathBidomainFDAManufactured/bathBidomainFDAManufactured.C
 

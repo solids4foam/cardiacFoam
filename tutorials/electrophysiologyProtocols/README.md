@@ -13,6 +13,7 @@ electrophysiologyProtocols/
 │   ├── monodomain1DCableCV/
 │   └── eikonal1DCableCV/
 ├── rotorInstability/            sustained re-entry / spiral-wave check
+├── batchedBackends/             scalar, batched CPU and CUDA runs of one slab
 └── purkinjeRestitution2D/       multi-beat Purkinje network coupled to a 2D slab
     ├── antegrade/               restitution network paced at its root
     ├── retrograde/              restitution network entered from the tissue
@@ -51,6 +52,14 @@ A 2D slab workflow that initiates and sustains re-entrant spiral waves
 (rotors) with multiple stimuli — checks that the solver and numerical
 scheme can sustain self-perpetuating re-entry without spuriously damping or
 blowing up.
+
+## `batchedBackends/`
+
+One 2D slab run three times: with the scalar ionic model, with the batched
+model on the CPU and with the batched model on a CUDA device. It shows the
+`batchedBackend` keyword and the fixed-step `ODESolver` settings, checks
+that the three runs agree, and reports the time of each on the machine at
+hand. Without a CUDA build or device the device run is skipped.
 
 ## `purkinjeRestitution2D/`
 
