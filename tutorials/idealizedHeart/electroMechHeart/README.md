@@ -9,7 +9,7 @@ Two cases use cardiacFoam's sequential electromechanical model on the idealized 
 | [`monodomain/`](monodomain/README.md) | `myocardiumModel monodomain`, TNNP cells | the TNNP ionic model in each cell | `full` |
 | [`eikonal/`](eikonal/README.md) | `myocardiumModel eikonal` | TNNP single-cell templates at `t - activationTime` | none |
 
-- **Exercises:** the electromechanics coupling on an anatomical mesh, with the fibre field interpolated onto the solid's faces (`interpolateFibreField -region solid` makes `f0f`). `monodomain` is the only regression that runs electromechanics on an anatomical mesh and the only one that runs `interpolateFibreField`.
+- **Exercises:** the electromechanics coupling on an anatomical mesh. `monodomain` is the only regression that runs electromechanics on an anatomical mesh.
 - **Use it for:** a starting point for ventricular electromechanics (add cavity pressures and a pericardial or basal spring, see Mechanical boundary conditions), and for checking a solids4foam build against an anatomical case.
 
 The two cases have identical copies of the solid region, `system/` and `constant/activeTensionProperties`; they differ in `constant/electro/` and `constant/electroMechanicalProperties`. Paths in this README are relative to this directory (`../mesh/`); a case's `Allrun` reaches the same files as `../../mesh/`.
@@ -41,7 +41,7 @@ z = [0.0030, 0.0060] m
 ## The two cases
 
 - `monodomain`: `myocardiumModel monodomain` tissue; the active tension reads `Cai` from the TNNP ionic model in each cell.
-- `eikonal`: `myocardiumModel eikonal` tissue with the same mesh, conductivity and `c0` as `../electroHeart/eikonal` and the apical box of `monodomain`, where the activation time is 0. The activation is solved once in the first step. With `activeTensionSignal templates;` the active tension reads `Cai` from TNNP single-cell templates, one per `ionicHeterogeneity` region, at `t - activationTime`. The templates' time zero is their upstroke. `stim_start 0` makes the first template sample TNNP's initial state, the resting state `monodomain` starts from. `eikonal` activates the apex at 0 ms, `monodomain` at 3.2 ms (stimulus at 2 ms).
+- `eikonal`: `myocardiumModel eikonal` tissue with the same mesh, conductivity and `c0` as `../electroHeart/eikonal` and the apical box of `monodomain`, where the activation time is 0. The activation is solved once in the first step. With `activeTensionSignal templates;` the active tension reads `Cai` from TNNP single-cell templates, one per `ionicHeterogeneity` region, at `t - activationTime`. The templates' time zero is their upstroke. `stim_start 0` makes the first template sample TNNP's initial state. `monodomain` starts from the diastolic state of one TNNP cell per region, paced at 1 Hz with its tension (`monodomain/constant/electro/prePacingProperties`). `eikonal` activates the apex at 0 ms, `monodomain` at 3.2 ms (stimulus at 2 ms).
 
 ## Mechanical boundary conditions
 
@@ -55,7 +55,7 @@ The isotropic passive law (`E=100 kPa`, `nu=0.3`) is a first-integration-test ap
 
 ## Run prerequisites
 
-This needs cardiacFoam compiled with solids4foam, including `libelectroMechanicalModels`. From a case directory, run `./Allrun` (and `./Allrun parallel`). The mesh and the `fiber`/`sheet`/`tm`/`Conductivity` fields are not committed in the case directories — `../prepareHeartMesh` writes them in `../mesh/` from the heart/torso mesh `../mesh/heartTorso` and `Allrun` copies them in each run (the `fiber` field becomes the case's `f0`). `f0f` is made from `f0` by `interpolateFibreField -region solid`, with the solid region's `skewCorrected linear` interpolation; `t` is derived from `tm`. `Allclean` removes those copies and the derived `t` along with the generated regional meshes and run output.
+This needs cardiacFoam compiled with solids4foam, including `libelectroMechanicalModels`. From a case directory, run `./Allrun` (and `./Allrun parallel`). The mesh and the `fiber`/`sheet`/`tm`/`Conductivity` fields are not committed in the case directories — `../prepareHeartMesh` writes them in `../mesh/` from the heart/torso mesh `../mesh/heartTorso` and `Allrun` copies them in each run (the `fiber` field becomes the case's `f0`). `t` is derived from `tm`. `Allclean` removes those copies and the derived `t` along with the generated regional meshes and run output.
 
 ## Notes on dictionary entries
 

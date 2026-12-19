@@ -77,9 +77,7 @@ namespace
         t[Jrel_np] = Foam::rlScalarAlgAndSupport(AV_tau_rel,  AV_Jrel_inf,  Foam::TORORD_DYNCL_BATCH_SUPPORT_tau_Jrel_np, Foam::TORORD_DYNCL_BATCH_SUPPORT_gInf_Jrel_np);
         t[Jrel_p]  = Foam::rlScalarAlgAndSupport(AV_tau_relp, AV_Jrel_infp, Foam::TORORD_DYNCL_BATCH_SUPPORT_tau_Jrel_p,  Foam::TORORD_DYNCL_BATCH_SUPPORT_gInf_Jrel_p);
 
-        // All remaining states (V, CaMKt, concentrations, IKr Markov, ICaL nca)
-        // intentionally left at rlNone() => integrated by the executor's
-        // explicit-Euler fallback, preserving prior behavior bit-for-bit.
+        // The IKr Markov states take the exponential update, the rest Euler
 
         return t;
     }();
@@ -91,6 +89,21 @@ namespace
 namespace Foam
 {
     void launchToRORd_dynClBatchKernel
+    (
+        double t,
+        const double* d_CONSTANTS,
+        const double* d_CELL_CONSTANTS,
+        bool useCellConstants,
+        int N,
+        const double* d_STATES,
+        double* d_RATES,
+        double* d_SUPPORT,
+        int tissueFlag,
+        bool solveVm,
+        StimulusProtocolPOD stimulus
+    );
+
+    void launchToRORd_dynClFixedVoltageBatchKernel
     (
         double t,
         const double* d_CONSTANTS,
@@ -173,29 +186,10 @@ Foam::ToRORd_dynClBatched::ToRORd_dynClBatched
         ToRORd_dynClFamilyInfo()
     ),
     stimulusPOD_()
-#ifdef HAS_CUDA
-  , useDevice_(false)
-#endif
 {
     ionicModel::setTissueFromDict();
 
     setHotPathSupportSize(NUM_TORORD_DYNCL_BATCH_SUPPORT);
-
-#ifdef HAS_CUDA
-    {
-        int nDevices = 0;
-        cudaError_t err = cudaGetDeviceCount(&nDevices);
-        if (err == cudaSuccess && nDevices > 0)
-        {
-            const int rank = Pstream::myProcNo();
-            const int devId = rank % nDevices;
-            CARDIAC_CUDA_CHECK(cudaSetDevice(devId));
-            useDevice_ = true;
-            Info<< "ToRORd_dynClBatched: rank " << rank << " using CUDA device "
-                << devId << " of " << nDevices << nl;
-        }
-    }
-#endif
 
     double initialRates[NUM_STATES] = {0.0};
     double initialStates[NUM_STATES] = {0.0};
@@ -242,62 +236,7 @@ Foam::ToRORd_dynClcompactBatched::ToRORd_dynClcompactBatched
 {}
 
 
-Foam::ToRORd_dynClBatched::~ToRORd_dynClBatched()
-{
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        cuda_.free();
-    }
-#endif
-}
-
-
-
-
-void Foam::ToRORd_dynClBatched::prepareIOAccess
-(
-    const wordList& requestedNames,
-    const bool needsAlgebraics
-) const
-{
-#ifdef HAS_CUDA
-    if (useDevice_ && cuda_.deviceDirty)
-    {
-        cuda_.syncStatesDeviceToHost
-        (
-            statesSoAData(),
-            static_cast<std::size_t>(NUM_STATES),
-            static_cast<std::size_t>(nCells())
-        );
-        cuda_.syncSupportDeviceToHost
-        (
-            supportSoAData(),
-            static_cast<std::size_t>(NUM_TORORD_DYNCL_BATCH_SUPPORT),
-            static_cast<std::size_t>(nCells())
-        );
-    }
-#endif
-    configuredBatchedIonicModel::prepareIOAccess(requestedNames, needsAlgebraics);
-}
-
-
-void Foam::ToRORd_dynClBatched::importFields
-(
-    const volScalarField& Vm,
-    const wordList& fieldNames,
-    const PtrList<volScalarField>& inFields
-)
-{
-    configuredBatchedIonicModel::importFields(Vm, fieldNames, inFields);
-
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        cuda_.hostDirty = true;
-    }
-#endif
-}
+Foam::ToRORd_dynClBatched::~ToRORd_dynClBatched() = default;
 
 
 void Foam::ToRORd_dynClBatched::solveODE
@@ -341,11 +280,39 @@ void Foam::ToRORd_dynClcompactBatched::solveOnDevice
 )
 {
     const label N = nCells();
+    if (N == 0)
+    {
+        clearVmRate();
+        return;
+    }
+    announceCudaExecution();
     const label nSub = nSubsteps();
     const scalar dtModel = deltaT*timeScaleFactor();
     const scalar dtSubstep = dtModel/scalar(nSub);
     const scalar tStart = stepStartTime*timeScaleFactor();
     const bool solveVm = solveVmWithinODESolver();
+    const bool useVmExtrapolant = hasVmRate() && !solveVm;
+    const bool fixedVoltageRushLarsen =
+        canReuseVoltageGateSupport();
+    scalarField vmStateStart;
+    scalarField vmStateRate;
+
+    if (useVmExtrapolant)
+    {
+        vmStateStart.setSize(N);
+        vmStateRate.setSize(N);
+        for (label cellI = 0; cellI < N; ++cellI)
+        {
+            const scalar vmStart = vmToState(Vm[cellI]);
+            const scalar vmEnd =
+                vmToState(Vm[cellI] + VmRateSI(cellI)*deltaT);
+            vmStateStart[cellI] = vmStart;
+            vmStateRate[cellI] =
+                (mag(dtModel) > VSMALL)
+              ? (vmEnd - vmStart)/dtModel
+              : 0.0;
+        }
+    }
     const int tFlag = static_cast<int>(tissue());
 
     stimulusPOD_ = stimulusIO::toPOD(stimulusProtocol());
@@ -361,25 +328,17 @@ void Foam::ToRORd_dynClcompactBatched::solveOnDevice
     markIODirty();
     setIOEvaluationModelTime(tStart);
 
-    cuda_.allocate
-    (
-        static_cast<std::size_t>(N),
-        static_cast<std::size_t>(NUM_STATES),
-        static_cast<std::size_t>(nHotPathSupport()),
-        static_cast<std::size_t>(CONSTANTS_.size())
-    );
-    cuda_.uploadConstants(CONSTANTS_.cdata(), CONSTANTS_.size());
-    scalarField flattenedCellConstants;
-    if (hasHeterogeneousConstants())
+    prepareCudaStorage(CONSTANTS_);
+    if (useVmExtrapolant)
     {
-        flattenHeterogeneousConstants(flattenedCellConstants);
-        cuda_.uploadCellConstants
+        cuda_.uploadVmExtrapolant
         (
-            flattenedCellConstants.cdata(),
-            static_cast<std::size_t>(N),
-            static_cast<std::size_t>(CONSTANTS_.size())
+            vmStateStart.cdata(),
+            vmStateRate.cdata(),
+            static_cast<std::size_t>(N)
         );
     }
+    uploadHeterogeneousConstants(cuda_);
 
     if (cuda_.hostDirty)
     {
@@ -390,11 +349,35 @@ void Foam::ToRORd_dynClcompactBatched::solveOnDevice
             static_cast<std::size_t>(N)
         );
     }
+    else if (!solveVm)
+    {
+        const std::size_t vmStateI =
+            static_cast<std::size_t>(voltageStateIndex());
+        cuda_.syncStateSliceHostToDevice
+        (
+            statesSoAData() + vmStateI*static_cast<std::size_t>(N),
+            vmStateI,
+            static_cast<std::size_t>(N)
+        );
+    }
 
     for (label sub = 0; sub < nSub; ++sub)
     {
         const scalar tSub = tStart + scalar(sub)*dtSubstep;
-        launchToRORd_dynClBatchKernel
+        if (useVmExtrapolant)
+        {
+            cuda_.applyVmExtrapolant
+            (
+                static_cast<double>(tSub),
+                static_cast<double>(tStart),
+                static_cast<std::size_t>(voltageStateIndex()),
+                static_cast<std::size_t>(N)
+            );
+        }
+        const auto launch = fixedVoltageRushLarsen && sub > 0
+            ? launchToRORd_dynClFixedVoltageBatchKernel
+            : launchToRORd_dynClBatchKernel;
+        launch
         (
             tSub,
             cuda_.d_constants,
@@ -404,18 +387,66 @@ void Foam::ToRORd_dynClcompactBatched::solveOnDevice
             cuda_.d_states, cuda_.d_rates, cuda_.d_support,
             tFlag, solveVm, stimulusPOD_
         );
-        launchToRORd_dynClRushLarsenStepKernel
-        (
-            cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-            static_cast<double>(dtSubstep),
-            static_cast<int>(N),
-            static_cast<int>(NUM_STATES),
-            solveVm,
-            static_cast<int>(V)
-        );
+        if (useEulerIntegrator())
+        {
+            launchToRORd_dynClEulerStepKernel
+            (
+                cuda_.d_states, cuda_.d_rates,
+                static_cast<double>(dtSubstep),
+                static_cast<int>(N),
+                static_cast<int>(NUM_STATES),
+                solveVm,
+                static_cast<int>(V)
+            );
+        }
+        else
+        {
+            const auto rushLarsenStep = [&](const scalar dtStage)
+            {
+                launchToRORd_dynClRushLarsenStepKernel
+                (
+                    cuda_.d_states, cuda_.d_rates, cuda_.d_support,
+                    static_cast<double>(dtStage), static_cast<int>(N), static_cast<int>(NUM_STATES), solveVm, static_cast<int>(V)
+                );
+            };
+            if (useRushLarsen2())
+            {
+                // Half step, rates at the midpoint, full step from the start state
+                rushLarsen2SubstepOnDevice
+                (
+                    tSub, dtSubstep, tStart, useVmExtrapolant,
+                    {{IKr_C1, TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_C1}, {IKr_C2, TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_C2}, {IKr_C3, TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_C3}, {IKr_O, TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_O}, {IKr_I, TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_I}},
+                    [&](const scalar tMid)
+                    {
+                        (fixedVoltageRushLarsen ? launchToRORd_dynClFixedVoltageBatchKernel : launchToRORd_dynClBatchKernel)
+                        (
+                            tMid, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N), cuda_.d_states, cuda_.d_rates, cuda_.d_support, tFlag, solveVm, stimulusPOD_
+                        );
+                    },
+                    rushLarsenStep
+                );
+            }
+            else
+            {
+                rushLarsenStep(dtSubstep);
+            }
+        }
     }
 
-    launchToRORd_dynClBatchKernel
+    if (useVmExtrapolant)
+    {
+        cuda_.applyVmExtrapolant
+        (
+            static_cast<double>(tStart + dtModel),
+            static_cast<double>(tStart),
+            static_cast<std::size_t>(voltageStateIndex()),
+            static_cast<std::size_t>(N)
+        );
+    }
+    const auto launchEndpoint = fixedVoltageRushLarsen
+        ? launchToRORd_dynClFixedVoltageBatchKernel
+        : launchToRORd_dynClBatchKernel;
+    launchEndpoint
     (
         tStart + dtModel,
         cuda_.d_constants,
@@ -434,6 +465,7 @@ void Foam::ToRORd_dynClcompactBatched::solveOnDevice
     cuda_.downloadIm(Im.data(), static_cast<std::size_t>(N));
     cuda_.deviceDirty = true;
     setIOEvaluationModelTime(tStart + dtModel);
+    clearVmRate();
 }
 #endif // HAS_CUDA
 
@@ -521,6 +553,44 @@ void Foam::ToRORd_dynClBatched::evaluateState
 }
 
 
+namespace
+{
+    //- Write the IKr self-derivatives into the hot-path support
+    void writeToRORdIKrChainDerivatives
+    (
+        const double* constants,
+        const Foam::scalarField& algebraics,
+        Foam::scalarUList& supportValues
+    )
+    {
+        using namespace Foam;
+
+        const ToRORdIKrChainDerivatives dfdy =
+            ToRORdIKrChainSelfDerivatives
+            (
+                constants,
+                ToRORdIKrRates
+                {
+                    algebraics[AV_alpha],
+                    algebraics[AV_beta],
+                    algebraics[AV_alpha_2],
+                    algebraics[AV_beta_2],
+                    algebraics[AV_alpha_i],
+                    algebraics[AV_beta_i],
+                    algebraics[AV_alpha_C2ToI],
+                    algebraics[AV_beta_ItoC2]
+                }
+            );
+
+        supportValues[TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_C1] = dfdy.C1;
+        supportValues[TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_C2] = dfdy.C2;
+        supportValues[TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_C3] = dfdy.C3;
+        supportValues[TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_O] = dfdy.O;
+        supportValues[TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_I] = dfdy.I;
+    }
+}
+
+
 Foam::scalar Foam::ToRORd_dynClBatched::ionicCurrentFromHotPathSupport
 (
     const scalarUList& supportValues
@@ -553,6 +623,7 @@ void Foam::ToRORd_dynClBatched::evaluateHotPathState
     }
     supportValues[Foam::TORORD_DYNCL_BATCH_SUPPORT_Iion_cm] =
         algebraics[Iion_cm];
+    writeToRORdIKrChainDerivatives(CONSTANTS_.cdata(), algebraics, supportValues);
 }
 
 
@@ -566,21 +637,22 @@ void Foam::ToRORd_dynClBatched::evaluateHotPathState
 ) const
 {
     scalarField& cellConstants = constants(cellI);
-    scalarField algebraics(NUM_ALGEBRAIC, 0.0);
-    evaluateState(cellI, modelTime, stateValues, rateValues, algebraics);
+    const StimulusProtocolPOD stimulus =
+        stimulusIO::toPOD(stimulusProtocol());
 
-    for (label stateI = 0; stateI < NUM_STATES; ++stateI)
-    {
-        projectScalarRushLarsenEntryToSupport
-        (
-            ToRORd_dynClRushLarsenDispatch[stateI],
-            cellConstants,
-            algebraics,
-            supportValues
-        );
-    }
-    supportValues[Foam::TORORD_DYNCL_BATCH_SUPPORT_Iion_cm] =
-        algebraics[Iion_cm];
+    ToRORd_dynClComputeVariablesBatch
+    (
+        modelTime,
+        cellConstants.data(),
+        1,
+        0,
+        1,
+        const_cast<scalarUList&>(stateValues).data(),
+        rateValues.data(),
+        supportValues.data(),
+        solveVmWithinODESolver(),
+        stimulus
+    );
 }
 
 
@@ -596,6 +668,41 @@ void Foam::ToRORd_dynClBatched::derivatives
 }
 
 
+
+
+bool Foam::ToRORd_dynClBatched::selfDerivativeFromHotPathSupport
+(
+    const label stateI,
+    const scalarUList& supportValues,
+    scalar& selfDerivative
+) const
+{
+    switch (stateI)
+    {
+        case IKr_C1:
+            selfDerivative =
+                supportValues[TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_C1];
+            return true;
+        case IKr_C2:
+            selfDerivative =
+                supportValues[TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_C2];
+            return true;
+        case IKr_C3:
+            selfDerivative =
+                supportValues[TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_C3];
+            return true;
+        case IKr_O:
+            selfDerivative =
+                supportValues[TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_O];
+            return true;
+        case IKr_I:
+            selfDerivative =
+                supportValues[TORORD_DYNCL_BATCH_SUPPORT_dfdy_IKr_I];
+            return true;
+        default:
+            return false;
+    }
+}
 
 
 bool Foam::ToRORd_dynClBatched::rushLarsenParametersFromHotPathSupport
@@ -645,8 +752,6 @@ bool Foam::ToRORd_dynClBatched::rushLarsenParametersFromHotPathSupport
         tau
     );
 }
-
-
 
 
 // ************************************************************************* //

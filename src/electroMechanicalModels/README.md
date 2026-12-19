@@ -99,7 +99,8 @@ manufactured verification remain explicit alternatives.
 With `ionicModels`, each member advances with the tension states belonging
 to its own cells. All members must support the selected drive, feedback and
 execution mode. A single tension model retains its mesh-order state and
-restart files. Composite pre-pacing remains unavailable.
+restart files. Pre-pacing paces one single cell per member and main
+tissue, and seeds each member's cells and their tension states.
 
 Set `troponinFeedback yes;` in `constant/activeTensionProperties`
 for same-stage troponin binding feedback from the Land models to an
@@ -206,7 +207,7 @@ default), Land receives calcium at every trial stage. With
 same stage. Each block uses its own tolerances with one shared adaptive
 method and acceptance decision per cell.
 
-For fixed batched updates, set `ODESolver { solver rushLarsen; substeps 4; }`
+For fixed batched updates, set `ODESolver { solver RL1; substeps 4; }`
 in the ionic dictionary and `ODESolver { solver euler; }` in the tension
 dictionary. The two models share the count and any two explicit counts must agree.
 See [integration settings](../cellOdeModels/README.md#shared-stages).

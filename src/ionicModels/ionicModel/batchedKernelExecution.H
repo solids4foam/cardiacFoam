@@ -29,7 +29,8 @@ Author
 #ifndef batchedKernelExecution_H
 #define batchedKernelExecution_H
 
-#include "cellIntegrator.H"
+#include "rushLarsenUpdate.H"
+
 #include <cmath>
 #ifdef _OPENMP
 #include <omp.h>
@@ -43,6 +44,11 @@ struct BatchedKernelConfig
     scalar dtSubstep;
     label vmStateI;
     bool solveVm;
+    bool useExplicitEuler;
+    bool useRushLarsen;
+
+    //- Second-order Rush-Larsen (RL2)
+    bool useRushLarsen2;
 
     //- Linear Vm extrapolant across the step; null holds Vm frozen
     const scalar* vmStateStart;
@@ -54,6 +60,9 @@ struct BatchedKernelConfig
         dtSubstep(0.0),
         vmStateI(-1),
         solveVm(false),
+        useExplicitEuler(false),
+        useRushLarsen(false),
+        useRushLarsen2(false),
         vmStateStart(nullptr),
         vmStateRate(nullptr),
         tStartModel(0.0)
@@ -138,21 +147,23 @@ struct BatchedKernelScratchT
     FieldBuffer rateValues;
     FieldBuffer algebraicValues;
     FieldBuffer supportValues;
-    List<cellGate> gates;
+    FieldBuffer predictorStateValues;
+    FieldBuffer predictorRLApplies;
 
     BatchedKernelScratchT
     (
         const label nStates,
         const label nAlgebraics,
         const label nSupport,
-        const bool useGates
+        const bool usePredictorState
     )
     :
         stateValues(nStates, 0.0),
         rateValues(nStates, 0.0),
         algebraicValues(0, 0.0),
         supportValues(nSupport, 0.0),
-        gates(useGates ? nStates : 0)
+        predictorStateValues(usePredictorState ? nStates : 0, 0.0),
+        predictorRLApplies(usePredictorState ? nStates : 0, 0.0)
     {}
 
     void resetPrimary()
@@ -175,6 +186,11 @@ public:
     :
         model_(model)
     {}
+
+    label nSubsteps() const
+    {
+        return model_.nSubsteps();
+    }
 
     scalar vmInputToState(const scalar vm) const
     {
@@ -220,6 +236,40 @@ public:
             supportValues,
             steadyState,
             tau
+        );
+    }
+
+    bool coupledPairSupport
+    (
+        const label pairI,
+        label& stateA,
+        label& stateB,
+        label& slotAA,
+        label& slotAB,
+        label& slotBA,
+        label& slotBB
+    ) const
+    {
+        return model_.coupledPairSupport
+        (
+            pairI, stateA, stateB, slotAA, slotAB, slotBA, slotBB
+        );
+    }
+
+    bool selfDerivativeFromHotPathSupport
+    (
+        const label cellI,
+        const label stateI,
+        const scalarUList& supportValues,
+        scalar& selfDerivative
+    ) const
+    {
+        return model_.selfDerivativeFromHotPathSupportForCell
+        (
+            cellI,
+            stateI,
+            supportValues,
+            selfDerivative
         );
     }
 
@@ -296,6 +346,38 @@ class BatchedKernelModelPolicy
 {
     const Hooks& hooks_;
 
+    template<class CellScratch, class KernelConfig>
+    bool rushLarsenEnabledForState
+    (
+        const label cellI,
+        const label stateI,
+        const CellScratch& scratch,
+        const KernelConfig& kernel,
+        scalar& steadyState,
+        scalar& tau
+    ) const
+    {
+        if (!kernel.useRushLarsen)
+        {
+            return false;
+        }
+
+        const bool hasParameters =
+            hooks_.rushLarsenParametersFromHotPathSupport
+            (
+                cellI,
+                stateI,
+                scratch.stateValues,
+                scratch.rateValues,
+                scratch.supportValues,
+                steadyState,
+                tau
+            );
+
+        return hasParameters
+            && validRushLarsenParameters(tau, steadyState);
+    }
+
 public:
 
     explicit BatchedKernelModelPolicy(const Hooks& hooks)
@@ -303,9 +385,41 @@ public:
         hooks_(hooks)
     {}
 
+    label nSubsteps() const
+    {
+        return hooks_.nSubsteps();
+    }
+
     scalar vmInputToState(const scalar vm) const
     {
         return hooks_.vmInputToState(vm);
+    }
+
+    //- Whether a non-gate state takes the exponential update
+    template<class CellScratch, class KernelConfig>
+    bool exponentialEnabledForState
+    (
+        const label cellI,
+        const label stateI,
+        const CellScratch& scratch,
+        const KernelConfig& kernel,
+        scalar& selfDerivative
+    ) const
+    {
+        if (!kernel.useRushLarsen)
+        {
+            return false;
+        }
+
+        return
+            hooks_.selfDerivativeFromHotPathSupport
+            (
+                cellI,
+                stateI,
+                scratch.supportValues,
+                selfDerivative
+            )
+         && std::isfinite(selfDerivative);
     }
 
     template<class CellScratch, class KernelConfig>
@@ -340,26 +454,417 @@ public:
     }
 
     template<class CellScratch, class KernelConfig>
-    void evaluateGates(label cellI, CellScratch& scratch, const KernelConfig& kernel) const
+    void applyExplicitEulerStep
+    (
+        CellScratch& scratch,
+        const KernelConfig& kernel
+    ) const
     {
-        // Evaluate all coefficients against the same trial state.
-        forAll(scratch.gates, j)
+        for (label stateI = 0; stateI < scratch.stateValues.size(); ++stateI)
         {
-            auto& g = scratch.gates[j];
-            if
-            (
-                (!kernel.solveVm && j == kernel.vmStateI)
-             || !hooks_.rushLarsenParametersFromHotPathSupport
+            if (!kernel.solveVm && stateI == kernel.vmStateI)
+            {
+                continue;
+            }
+
+            scratch.stateValues[stateI] +=
+                kernel.dtSubstep*scratch.rateValues[stateI];
+        }
+    }
+
+    //- Coupled pair pairI of fast states, advanced together over dt from
+    //  (startA, startB); the result goes to result[], where the per-state
+    //  loop already wrote its own values for the two states.
+    //  fromMidpoint (RL2 full step): scratch.stateValues and
+    //  scratch.rateValues hold the midpoint, and the rates at the start
+    //  state come from the linearisation there.
+    template<class CellScratch, class KernelConfig, class Buffer>
+    void applyCoupledPair
+    (
+        const label pairI,
+        CellScratch& scratch,
+        const KernelConfig& kernel,
+        const scalar startA,
+        const scalar startB,
+        Buffer& result,
+        const scalar dt,
+        const bool fromMidpoint
+    ) const
+    {
+        label a = -1, b = -1, sAA = -1, sAB = -1, sBA = -1, sBB = -1;
+        if
+        (
+            !kernel.useRushLarsen
+         || !hooks_.coupledPairSupport(pairI, a, b, sAA, sAB, sBA, sBB)
+        )
+        {
+            return;
+        }
+
+        const scalar jaa = scratch.supportValues[sAA];
+        const scalar jab = scratch.supportValues[sAB];
+        const scalar jba = scratch.supportValues[sBA];
+        const scalar jbb = scratch.supportValues[sBB];
+
+        scalar ra = scratch.rateValues[a];
+        scalar rb = scratch.rateValues[b];
+        scalar ya = startA;
+        scalar yb = startB;
+
+        if (fromMidpoint)
+        {
+            // Same order as the device rate correction: the two
+            // self-derivatives, then the two cross terms
+            const scalar da = ya - scratch.stateValues[a];
+            const scalar db = yb - scratch.stateValues[b];
+            if (std::isfinite(jaa)) ra += jaa*da;
+            if (std::isfinite(jbb)) rb += jbb*db;
+            if (std::isfinite(jab)) ra += jab*db;
+            if (std::isfinite(jba)) rb += jba*da;
+        }
+
+        coupledPairStep(ya, yb, ra, rb, jaa, jab, jba, jbb, dt);
+        result[a] = ya;
+        result[b] = yb;
+    }
+
+    //- Start values of pair pairI in a buffer; false when there is no pair
+    template<class Buffer>
+    bool coupledPairStart
+    (
+        const label pairI,
+        const Buffer& values,
+        scalar& startA,
+        scalar& startB
+    ) const
+    {
+        label a = -1, b = -1, sAA = -1, sAB = -1, sBA = -1, sBB = -1;
+        if (!hooks_.coupledPairSupport(pairI, a, b, sAA, sAB, sBA, sBB))
+        {
+            return false;
+        }
+        startA = values[a];
+        startB = values[b];
+        return true;
+    }
+
+    template<class CellScratch, class KernelConfig>
+    void buildPredictorState
+    (
+        const label cellI,
+        CellScratch& scratch,
+        const KernelConfig& kernel
+    ) const
+    {
+        forAll(scratch.stateValues, stateI)
+        {
+            if (!kernel.solveVm && stateI == kernel.vmStateI)
+            {
+                scratch.predictorStateValues[stateI] =
+                    scratch.stateValues[stateI];
+                scratch.predictorRLApplies[stateI] = 0.0;
+                continue;
+            }
+
+            scalar steadyState = 0.0;
+            scalar tau = 0.0;
+            const bool useRLForState =
+                rushLarsenEnabledForState
                 (
-                    cellI, j, scratch.stateValues, scratch.rateValues,
-                    scratch.supportValues, g.steady, g.tau
+                    cellI,
+                    stateI,
+                    scratch,
+                    kernel,
+                    steadyState,
+                    tau
+                );
+
+            scratch.predictorRLApplies[stateI] = useRLForState ? 1.0 : 0.0;
+
+            scalar selfDerivative = 0.0;
+
+            if (useRLForState)
+            {
+                scratch.predictorStateValues[stateI] =
+                    rushLarsenStep
+                    (
+                        scalar(scratch.stateValues[stateI]),
+                        steadyState,
+                        tau,
+                        scalar(kernel.dtSubstep)
+                    );
+            }
+            else if
+            (
+                exponentialEnabledForState
+                (
+                    cellI,
+                    stateI,
+                    scratch,
+                    kernel,
+                    selfDerivative
                 )
-             || !(g.tau > VSMALL) || !std::isfinite(g.steady) || !std::isfinite(g.tau)
             )
             {
-                g = {};
+                scratch.predictorStateValues[stateI] =
+                    exponentialStep
+                    (
+                        scalar(scratch.stateValues[stateI]),
+                        scalar(scratch.rateValues[stateI]),
+                        selfDerivative,
+                        scalar(kernel.dtSubstep)
+                    );
+            }
+            else
+            {
+                scratch.predictorStateValues[stateI] =
+                    scratch.stateValues[stateI]
+                  + kernel.dtSubstep*scratch.rateValues[stateI];
             }
         }
+
+        // Coupled pairs leave from the start state, still in stateValues
+        scalar startA = 0.0, startB = 0.0;
+        for
+        (
+            label pairI = 0;
+            coupledPairStart(pairI, scratch.stateValues, startA, startB);
+            ++pairI
+        )
+        {
+            applyCoupledPair
+            (
+                pairI, scratch, kernel, startA, startB,
+                scratch.predictorStateValues,
+                scalar(kernel.dtSubstep), false
+            );
+        }
+    }
+
+    template<class CellScratch, class KernelConfig>
+    void applyCorrectorState
+    (
+        CellScratch& scratch,
+        const KernelConfig& kernel
+    ) const
+    {
+        forAll(scratch.stateValues, stateI)
+        {
+            if (!kernel.solveVm && stateI == kernel.vmStateI)
+            {
+                continue;
+            }
+
+            const bool useRLForState =
+                scratch.predictorRLApplies[stateI] != 0.0;
+
+            if (useRLForState)
+            {
+                scratch.stateValues[stateI] =
+                    scratch.predictorStateValues[stateI];
+            }
+            else
+            {
+                scratch.stateValues[stateI] =
+                    scratch.predictorStateValues[stateI];
+            }
+        }
+    }
+
+    //- RL2 half step to the midpoint; the start state moves to the predictor
+    template<class CellScratch, class KernelConfig>
+    void buildRushLarsen2Midpoint
+    (
+        const label cellI,
+        CellScratch& scratch,
+        const KernelConfig& kernel
+    ) const
+    {
+        const scalar halfStep = 0.5*kernel.dtSubstep;
+
+        forAll(scratch.stateValues, stateI)
+        {
+            const scalar y0 = scratch.stateValues[stateI];
+
+            if (!kernel.solveVm && stateI == kernel.vmStateI)
+            {
+                scratch.predictorStateValues[stateI] = y0;
+                continue;
+            }
+
+            scalar steadyState = 0.0;
+            scalar tau = 0.0;
+            const bool useRLForState =
+                rushLarsenEnabledForState
+                (
+                    cellI,
+                    stateI,
+                    scratch,
+                    kernel,
+                    steadyState,
+                    tau
+                );
+
+            scalar selfDerivative = 0.0;
+
+            if (useRLForState)
+            {
+                scratch.predictorStateValues[stateI] =
+                    rushLarsenStep(y0, steadyState, tau, halfStep);
+            }
+            else if
+            (
+                exponentialEnabledForState
+                (
+                    cellI,
+                    stateI,
+                    scratch,
+                    kernel,
+                    selfDerivative
+                )
+            )
+            {
+                scratch.predictorStateValues[stateI] =
+                    exponentialStep
+                    (
+                        y0,
+                        scalar(scratch.rateValues[stateI]),
+                        selfDerivative,
+                        halfStep
+                    );
+            }
+            else
+            {
+                scratch.predictorStateValues[stateI] =
+                    y0 + halfStep*scratch.rateValues[stateI];
+            }
+        }
+
+        scalar startA = 0.0, startB = 0.0;
+        for
+        (
+            label pairI = 0;
+            coupledPairStart(pairI, scratch.stateValues, startA, startB);
+            ++pairI
+        )
+        {
+            applyCoupledPair
+            (
+                pairI, scratch, kernel, startA, startB,
+                scratch.predictorStateValues, halfStep, false
+            );
+        }
+
+        scratch.stateValues.swap(scratch.predictorStateValues);
+    }
+
+    //- RL2 full step from the start state with the midpoint values
+    template<class CellScratch, class KernelConfig>
+    void applyRushLarsen2Step
+    (
+        const label cellI,
+        CellScratch& scratch,
+        const KernelConfig& kernel
+    ) const
+    {
+        // Start values of the coupled pairs, before the loop overwrites them
+        constexpr label maxPairs = 4;
+        scalar pairStartA[maxPairs], pairStartB[maxPairs];
+        label nPairs = 0;
+        while
+        (
+            nPairs < maxPairs
+         && coupledPairStart
+            (
+                nPairs,
+                scratch.predictorStateValues,
+                pairStartA[nPairs],
+                pairStartB[nPairs]
+            )
+        )
+        {
+            ++nPairs;
+        }
+
+        forAll(scratch.stateValues, stateI)
+        {
+            if (!kernel.solveVm && stateI == kernel.vmStateI)
+            {
+                continue;
+            }
+
+            const scalar y0 = scratch.predictorStateValues[stateI];
+
+            scalar steadyState = 0.0;
+            scalar tau = 0.0;
+            const bool useRLForState =
+                rushLarsenEnabledForState
+                (
+                    cellI,
+                    stateI,
+                    scratch,
+                    kernel,
+                    steadyState,
+                    tau
+                );
+
+            scalar selfDerivative = 0.0;
+
+            if (useRLForState)
+            {
+                scratch.predictorStateValues[stateI] =
+                    rushLarsenStep
+                    (
+                        y0,
+                        steadyState,
+                        tau,
+                        scalar(kernel.dtSubstep)
+                    );
+            }
+            else if
+            (
+                exponentialEnabledForState
+                (
+                    cellI,
+                    stateI,
+                    scratch,
+                    kernel,
+                    selfDerivative
+                )
+            )
+            {
+                // Rate at the start state from the midpoint linearisation
+                const scalar startRate =
+                    scratch.rateValues[stateI]
+                  + selfDerivative*(y0 - scratch.stateValues[stateI]);
+
+                scratch.predictorStateValues[stateI] =
+                    exponentialStep
+                    (
+                        y0,
+                        startRate,
+                        selfDerivative,
+                        scalar(kernel.dtSubstep)
+                    );
+            }
+            else
+            {
+                scratch.predictorStateValues[stateI] =
+                    y0 + kernel.dtSubstep*scratch.rateValues[stateI];
+            }
+        }
+
+        for (label pairI = 0; pairI < nPairs; ++pairI)
+        {
+            applyCoupledPair
+            (
+                pairI, scratch, kernel, pairStartA[pairI], pairStartB[pairI],
+                scratch.predictorStateValues,
+                scalar(kernel.dtSubstep), true
+            );
+        }
+
+        scratch.stateValues.swap(scratch.predictorStateValues);
     }
 
     template<class CellScratch, class KernelConfig>
@@ -441,6 +946,11 @@ public:
         return storage_.nCells();
     }
 
+    label nSubsteps() const
+    {
+        return policy_.nSubsteps();
+    }
+
     scalar vmInputToState(const scalar vm) const
     {
         return policy_.vmInputToState(vm);
@@ -482,9 +992,56 @@ public:
     }
 
     template<class CellScratch, class KernelConfig>
-    void evaluateGates(label cellI, CellScratch& scratch, const KernelConfig& kernel) const
+    void applyExplicitEulerStep
+    (
+        CellScratch& scratch,
+        const KernelConfig& kernel
+    ) const
     {
-        policy_.evaluateGates(cellI, scratch, kernel);
+        policy_.applyExplicitEulerStep(scratch, kernel);
+    }
+
+    template<class CellScratch, class KernelConfig>
+    void buildPredictorState
+    (
+        const label cellI,
+        CellScratch& scratch,
+        const KernelConfig& kernel
+    ) const
+    {
+        policy_.buildPredictorState(cellI, scratch, kernel);
+    }
+
+    template<class CellScratch, class KernelConfig>
+    void applyCorrectorState
+    (
+        CellScratch& scratch,
+        const KernelConfig& kernel
+    ) const
+    {
+        policy_.applyCorrectorState(scratch, kernel);
+    }
+
+    template<class CellScratch, class KernelConfig>
+    void buildRushLarsen2Midpoint
+    (
+        const label cellI,
+        CellScratch& scratch,
+        const KernelConfig& kernel
+    ) const
+    {
+        policy_.buildRushLarsen2Midpoint(cellI, scratch, kernel);
+    }
+
+    template<class CellScratch, class KernelConfig>
+    void applyRushLarsen2Step
+    (
+        const label cellI,
+        CellScratch& scratch,
+        const KernelConfig& kernel
+    ) const
+    {
+        policy_.applyRushLarsen2Step(cellI, scratch, kernel);
     }
 
     template<class CellScratch, class KernelConfig>
@@ -627,10 +1184,10 @@ public:
     (
         const scalar tStart,
         const scalar tEnd,
-        ImBuffer& Im,
-        const cellIntegrationPlan& plan
+        ImBuffer& Im
     ) const
     {
+        const label nSubsteps = backend_.nSubsteps();
 #ifdef _OPENMP
 #pragma omp parallel for if (parallelCellLoops_)
 #endif
@@ -639,21 +1196,40 @@ public:
             CellScratch& scratch = threadScratch_[cellLoopThreadIndex()];
             backend_.gatherCellState(cellI, scratch.stateValues);
 
-            backend_.stepField()[cellI] = plan.advanceSubsteps
-            (
-                tStart, kernel_.dtSubstep,
-                [&](scalar t)
+            for (label substepI = 0; substepI < nSubsteps; ++substepI)
+            {
+                const scalar substepTime =
+                    tStart + scalar(substepI)*kernel_.dtSubstep;
+
+                scratch.resetPrimary();
+                backend_.evaluateScratchAtTime(cellI, substepTime, scratch, kernel_);
+                backend_.stepField()[cellI] = kernel_.dtSubstep;
+
+                if (kernel_.useExplicitEuler)
                 {
-                    scratch.resetPrimary();
-                    backend_.evaluateScratchAtTime(cellI, t, scratch, kernel_);
-                    backend_.evaluateGates(cellI, scratch, kernel_);
-                },
-                [&](size_t, const cellComponentIntegrator& block, scalar dt)
-                {
-                    block.advance(dt, scratch.stateValues, scratch.rateValues, scratch.gates);
-                    backend_.stabilizeStateValues(scratch.stateValues);
+                    backend_.applyExplicitEulerStep(scratch, kernel_);
                 }
-            );
+                else if (kernel_.useRushLarsen2)
+                {
+                    backend_.buildRushLarsen2Midpoint(cellI, scratch, kernel_);
+                    scratch.resetPrimary();
+                    backend_.evaluateScratchAtTime
+                    (
+                        cellI,
+                        substepTime + 0.5*kernel_.dtSubstep,
+                        scratch,
+                        kernel_
+                    );
+                    backend_.applyRushLarsen2Step(cellI, scratch, kernel_);
+                }
+                else
+                {
+                    backend_.buildPredictorState(cellI, scratch, kernel_);
+                    backend_.applyCorrectorState(scratch, kernel_);
+                }
+
+                backend_.stabilizeStateValues(scratch.stateValues);
+            }
 
             scratch.resetPrimary();
             backend_.evaluateScratchAtTime(cellI, tEnd, scratch, kernel_);

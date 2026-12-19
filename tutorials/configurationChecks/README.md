@@ -30,25 +30,28 @@ Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` (which `Allrun` calls) has its own driver and
 message format; it uses only helpers from the shared library, not its
-reference grammar. It runs the 158 checks in `checks`, serial except the 18
-`np=2` and 2 `np=3` checks, then the 61 comparisons in `comparisons`:
+reference grammar. It runs the 172 checks in `checks`, serial except the 18
+`np=2` and 2 `np=3` checks, then the 72 comparisons in `comparisons`:
 
-- 79 `pass` checks: every log must end cleanly with no FOAM FATAL error, and
-  the written files must match `regression/manifests/<name>` (79 manifests).
-  12 of them also run a script from `post/` (`restartLatestTime` 9 times,
+- 90 `pass` checks: every log must end cleanly with no FOAM FATAL error, and
+  the written files must match `regression/manifests/<name>` (90 manifests).
+  13 of them also run a script from `post/` (`restartLatestTime` 10 times,
   `recomputePseudoECG`, `eikonalECGGradientCheck`,
   `bathBidomainInterfaceMetrics`).
-- 79 `fail:<text>` checks: the run or its preparation must stop with a FOAM
+- 82 `fail:<text>` checks: the run or its preparation must stop with a FOAM
   FATAL error that mentions `<text>`.
-- 61 comparisons: 18 `same` (identical file), 18 `differ` (the option has an
-  effect) and 25 `close:<rtol>:<atol>` (parallel against serial, the
+- 72 comparisons: 20 `same` (identical file), 21 `differ` (the option has an
+  effect) and 31 `close:<rtol>:<atol>` (parallel against serial, the
   recomputed against the solver's pseudo-ECG, and batched ionic models against
   scalar ones, with `applications/scripts/cardiacCompareCases`; 22 at rtol
-  1e-6, atol 1e-12, one at rtol 1e-7, atol 1e-15, two at atol 1e-3 V). A
+  1e-6, atol 1e-12, one at rtol 1e-7, atol 1e-15, six at atol 1e-3 V, and two at rtol 1e-8,
+  atol 1e-10 for the CUDA against the host backend of a batched model). A
   comparison is skipped unless both of its checks ran.
 
-27 checks carry `needs=solids4foam` and are skipped in the `lightweight`
-build mode; 25 carry `skip=v2312` and are skipped on OpenFOAM v2312. The case
+29 checks carry `needs=solids4foam` and are skipped in the `lightweight`
+build mode; 25 carry `skip=v2312` and are skipped on OpenFOAM v2312; 2 carry
+`needs=cuda` and run only when `libionicModels` was built with
+`CARDIAC_ENABLE_CUDA` and `nvidia-smi` lists a device. The case
 has no marker files. Each check and comparison prints `PASS`, `FAIL` or
 `SKIP` with its name, and the run ends with
 `Regression test PASSED (<p>/<n> checks, <k> skipped)` or
@@ -146,7 +149,10 @@ level, so they are compared within a tolerance.
 - `0/activationTime` holds `-1` for "not yet activated"; only the eikonal
   myocardium reads it.
 - `0/t` is the transmural coordinate for `ionicHeterogeneity` (0 endocardium,
-  1 epicardium).
+  1 epicardium). `monodomainHeterogeneity` reads it in
+  `constant/ionicProperties` for both a region map and a `gradientAxes` axis;
+  its restart check reads it from `0`, as nothing writes it into the time
+  directories.
 - `0/Conductivity` is read only when `conductivitySource` is `field`. In
   `monodomainPeriodicFieldConductivity` the fibre conductivity rises from 0.02
   to 0.06 across the 20 columns of cells, so it jumps across the periodic
@@ -166,8 +172,10 @@ level, so they are compared within a tolerance.
   `system/topoSetDict`, and writes the restart states
   `BuenoOrovioState.left` and `BuenoOrovioState.right` with their cell lists
   `ionicModelCells.left` and `ionicModelCells.right`; its results are
-  identical to those of `monodomainExplicit`. `monodomainIonicModelsPrePacing`
-  adds a `constant/prePacingProperties`, which `ionicModels` refuses.
+  identical to those of `monodomainExplicit`. `monodomainPrePacing` adds a
+  `constant/prePacingProperties` to `monodomainExplicit`, and
+  `monodomainIonicModelsPrePacing` the same file to `monodomainIonicModels`:
+  pre-pacing paces one single cell per block, so both runs are identical.
   `monodomainIonicModelsParallel` and `monodomainIonicModelsRestartParallel`
   run it on 3 processors, the middle one holding cells of both blocks; the
   block states and cell lists that `redistributeRestartState` gathers match

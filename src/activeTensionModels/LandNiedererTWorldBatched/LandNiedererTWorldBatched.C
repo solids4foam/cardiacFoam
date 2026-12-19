@@ -26,6 +26,20 @@ License
 
 #include <cmath>
 
+#ifdef HAS_CUDA
+namespace Foam
+{
+void launchLandNiedererTWorldBatchKernel
+(
+    const double* constants,
+    int nCells,
+    const double* states,
+    double* rates,
+    double* algebraics
+);
+}
+#endif
+
 namespace Foam
 {
     defineTypeNameAndDebug(LandNiedererTWorldBatched, 0);
@@ -125,6 +139,7 @@ void Foam::LandNiedererTWorldBatched::writeRestartState(const fvMesh& mesh) cons
 
 void Foam::LandNiedererTWorldBatched::refreshRestartState(const fvMesh& mesh)
 {
+    syncAllToIO();
     const volVectorField& D = mesh.lookupObject<volVectorField>("D");
     const volVectorField& f0 = mesh.lookupObject<volVectorField>("f0");
     const volTensorField gradD(fvc::grad(D));
@@ -179,8 +194,16 @@ Foam::LandNiedererTWorldBatched::LandNiedererTWorldBatched
     CONSTANTS_(NUM_CONSTANTS, 0.0),
     prevLambda_(num, 1.0),
     lambdaRate_(num, 0.0),
+    maxLambdaRate_(dict.lookupOrDefault<scalar>("maxLambdaRate", 20.0)),
     restartTa_(num, 0.0)
 {
+    if (maxLambdaRate_ <= 0.0)
+    {
+        FatalErrorInFunction
+            << "LandNiedererTWorldBatched maxLambdaRate must be positive, got "
+            << maxLambdaRate_ << exit(FatalError);
+    }
+
     const word requestedSignal = dict_.lookupOrDefault<word>("couplingSignal", "Cai");
 
     if (!(requestedSignal == "Cai" || requestedSignal == "cai"))
@@ -268,6 +291,16 @@ void Foam::LandNiedererTWorldBatched::calculateTension
         if (dt > SMALL)
         {
             lambdaRate_[i] = (lambda[i] - prevLambda_[i]) / dt;
+
+            // Match the scalar LandNiedererTWorld safeguard.  The mechanics
+            // predictor can transiently produce an unphysical stretch-rate;
+            // without this cap its velocity-distortion states destabilise the
+            // coupled solid solve on the following time step.
+            lambdaRate_[i] = max
+            (
+                min(lambdaRate_[i], maxLambdaRate_),
+                -maxLambdaRate_
+            );
         }
         else
         {
@@ -322,6 +355,57 @@ void Foam::LandNiedererTWorldBatched::evaluateHotPathStateForCell
         algebraicValues.begin()
     );
 }
+
+
+#ifdef HAS_CUDA
+void Foam::LandNiedererTWorldBatched::prepareCUDAInputs
+(
+    const scalarField& driveSignals,
+    const scalarField& lambda
+) const
+{
+    for (label cellI = 0; cellI < nCells_; ++cellI)
+    {
+        algebraic(cellI, AV_Cai) = driveSignals[cellI];
+        algebraic(cellI, AV_lambda) = lambda[cellI];
+        algebraic(cellI, AV_lambda_rate) = lambdaRate_[cellI] * 1.0e-3;
+    }
+}
+
+
+void Foam::LandNiedererTWorldBatched::uploadCUDAInputs() const
+{
+    static_assert
+    (
+        AV_lambda == AV_Cai + 1 && AV_lambda_rate == AV_Cai + 2,
+        "CUDA drive inputs must occupy consecutive algebraic rows"
+    );
+    cuda_.uploadAlgebraicRows
+    (
+        core_.algebraicsSoAData() + std::size_t(AV_Cai)*nCells_,
+        AV_Cai, 3, nCells_
+    );
+}
+
+
+void Foam::LandNiedererTWorldBatched::launchCUDAKernel() const
+{
+    launchLandNiedererTWorldBatchKernel
+    (
+        cuda_.d_constants,
+        nCells_,
+        cuda_.d_states,
+        cuda_.d_rates,
+        cuda_.d_algebraics
+    );
+}
+
+
+void Foam::LandNiedererTWorldBatched::downloadCUDATension(scalarField& Ta) const
+{
+    cuda_.downloadAlgebraicRow(Ta.data(), AV_Ta, nCells_);
+}
+#endif
 
 // ************************************************************************* //
 

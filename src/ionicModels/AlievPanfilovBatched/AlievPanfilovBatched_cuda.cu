@@ -5,8 +5,10 @@ License
 
 #include <cuda_runtime.h>
 #include <cstdio>
+#include <cstdlib>
 
 #include "AlievPanfilov_1996Batch.H"
+#include "rushLarsenUpdate.H"
 
 // ---- file-local kernel error check ----------------------------------------
 #define CUDA_LAUNCH_CHECK()                                                    \
@@ -20,7 +22,7 @@ License
                 "[cardiacFoam CUDA] kernel error at %s:%d — %s\n",            \
                 __FILE__, __LINE__, cudaGetErrorString(_err)                   \
             );                                                                 \
-            abort();                                                           \
+            std::abort();                                                      \
         }                                                                      \
     } while (0)
 // ---------------------------------------------------------------------------
@@ -35,6 +37,8 @@ namespace
     (
         const double t,
         const double* __restrict__ CONSTANTS,
+        const double* __restrict__ CELL_CONSTANTS,
+        const bool useCellConstants,
         const int N,
         const double* __restrict__ STATES,
         double* __restrict__ RATES,
@@ -49,9 +53,12 @@ namespace
             return;
         }
 
+        const double* cellConstants =
+            useCellConstants ? CELL_CONSTANTS + cellI*NUM_CONSTANTS : CONSTANTS;
+
         AlievPanfilovComputeVariablesBatch
         (
-            t, CONSTANTS, N, cellI, cellI + 1,
+            t, cellConstants, N, cellI, cellI + 1,
             STATES, RATES, SUPPORT,
             solveVm, stimulus
         );
@@ -118,6 +125,8 @@ void launchAlievPanfilovBatchKernel
 (
     double t,
     const double* d_CONSTANTS,
+    const double* d_CELL_CONSTANTS,
+    bool useCellConstants,
     int N,
     const double* d_STATES,
     double* d_RATES,
@@ -128,7 +137,7 @@ void launchAlievPanfilovBatchKernel
 {
     alievPanfilovBatchKernel<<<nBlocks(N), blockSize>>>
     (
-        t, d_CONSTANTS, N,
+        t, d_CONSTANTS, d_CELL_CONSTANTS, useCellConstants, N,
         d_STATES, d_RATES, d_SUPPORT,
         solveVm, stimulus
     );
@@ -198,7 +207,15 @@ namespace
             const double _x   = STATES[recovery_r*N + cellI];
             const double _inf = SUPPORT[ALIEVPANFILOV_BATCH_SUPPORT_gInf_recovery_r*N + cellI];
             const double _tau = SUPPORT[ALIEVPANFILOV_BATCH_SUPPORT_tau_recovery_r*N + cellI];
-            STATES[recovery_r*N + cellI] = _inf + (_x - _inf)*exp(-dt/_tau);
+            const int idx = recovery_r*N + cellI;
+            if (validRushLarsenParameters(_tau, _inf))
+            {
+                STATES[idx] = rushLarsenStep(_x, _inf, _tau, dt);
+            }
+            else
+            {
+                STATES[idx] = _x + dt*RATES[idx];
+            }
         }
 
         // Euler for u (skipped when !solveVm)

@@ -26,6 +26,7 @@ Author
 #pragma once
 
 #include "Gaur_2021Names.H"
+#include "ionicNumerics.H"
 #include "stimulusIO.H"
 #include "safeSigmoid.H"
 
@@ -699,7 +700,9 @@ GaurcomputeVariables
     RATES[I_Na_m] = (ALGEBRAIC[AV_m_inf] - STATES[I_Na_m]) / ALGEBRAIC[AV_tau_m];
 
     /* INaL */
-    ALGEBRAIC[AV_aml] = 0.32 * ((STATES[cell_v] == -47.13) ? 10.0 : -(STATES[cell_v] + 47.13) / (exp(-0.1 * (STATES[cell_v] + 47.13)) - 1.0));
+    ALGEBRAIC[AV_aml] = ::fabs(-.1*(STATES[cell_v] + 47.13)) < 1.0e-4
+            ? 3.2*Foam::xOverExpm1(-.1*(STATES[cell_v] + 47.13))
+            : (0.32 * ((STATES[cell_v] == -47.13) ? 10.0 : -(STATES[cell_v] + 47.13) / (exp(-0.1 * (STATES[cell_v] + 47.13)) - 1.0)));
     ALGEBRAIC[AV_bml] = 0.08 * exp(-STATES[cell_v] / 11.0);
     ALGEBRAIC[AV_hl_inf] = divOnePlusExp(1.0, (STATES[cell_v] + 91.0) / 6.1);
     ALGEBRAIC[AV_INaL_INaL] = CONSTANTS[AC_GNaL] * STATES[INaL_ml] * STATES[INaL_ml] * STATES[INaL_ml] * STATES[INaL_hl] * (STATES[cell_v] - ALGEBRAIC[AV_ENa]);
@@ -709,9 +712,15 @@ GaurcomputeVariables
     RATES[INaL_ml] = (ALGEBRAIC[AV_ml_inf] - STATES[INaL_ml]) / ALGEBRAIC[AV_tau_ml];
 
     /* ICaL */
-    ALGEBRAIC[AV_PhiCaK] = CONSTANTS[AC_F] * (0.75 * STATES[kss] * exp(ALGEBRAIC[AV_vfrt]) - 0.75 * CONSTANTS[AC_ko]) * ((STATES[cell_v] == 0.0) ? 1.0 : ALGEBRAIC[AV_vfrt] / (exp(ALGEBRAIC[AV_vfrt]) - 1.0));
-    ALGEBRAIC[AV_PhiCaL] = 2.0 * CONSTANTS[AC_F] * (STATES[cass] * exp(2.0 * (STATES[cell_v] * CONSTANTS[AC_F] / (CONSTANTS[AC_R] * CONSTANTS[AC_T]))) - 0.341 * CONSTANTS[AC_cao]) * ((STATES[cell_v] == 0.0) ? 1.0 : 2.0 * ALGEBRAIC[AV_vfrt] / (exp(2.0 * ALGEBRAIC[AV_vfrt]) - 1.0));
-    ALGEBRAIC[AV_PhiCaNa] = CONSTANTS[AC_F] * (0.75 * STATES[nass] * exp(ALGEBRAIC[AV_vfrt]) - 0.75 * CONSTANTS[AC_nao]) * ((STATES[cell_v] == 0.0) ? 1.0 : ALGEBRAIC[AV_vfrt] / (exp(ALGEBRAIC[AV_vfrt]) - 1.0));
+    ALGEBRAIC[AV_PhiCaK] = ::fabs(1.0*ALGEBRAIC[AV_vfrt]) < 1.0e-4
+            ? Foam::ghkDrivingForce(ALGEBRAIC[AV_vfrt], STATES[cell_v]*CONSTANTS[AC_F]*CONSTANTS[AC_F]/(CONSTANTS[AC_R]*CONSTANTS[AC_T]), 1.0, CONSTANTS[AC_F], 0.75*STATES[kss], 0.75*CONSTANTS[AC_ko])
+                : CONSTANTS[AC_F] * (0.75 * STATES[kss] * exp(ALGEBRAIC[AV_vfrt]) - 0.75 * CONSTANTS[AC_ko]) * ((STATES[cell_v] == 0.0) ? 1.0 : ALGEBRAIC[AV_vfrt] / (exp(ALGEBRAIC[AV_vfrt]) - 1.0));
+    ALGEBRAIC[AV_PhiCaL] = ::fabs(2.0*ALGEBRAIC[AV_vfrt]) < 1.0e-4
+            ? Foam::ghkDrivingForce(ALGEBRAIC[AV_vfrt], STATES[cell_v]*CONSTANTS[AC_F]*CONSTANTS[AC_F]/(CONSTANTS[AC_R]*CONSTANTS[AC_T]), 2.0, CONSTANTS[AC_F], STATES[cass], 0.341*CONSTANTS[AC_cao])
+                : 2.0 * CONSTANTS[AC_F] * (STATES[cass] * exp(2.0 * (STATES[cell_v] * CONSTANTS[AC_F] / (CONSTANTS[AC_R] * CONSTANTS[AC_T]))) - 0.341 * CONSTANTS[AC_cao]) * ((STATES[cell_v] == 0.0) ? 1.0 : 2.0 * ALGEBRAIC[AV_vfrt] / (exp(2.0 * ALGEBRAIC[AV_vfrt]) - 1.0));
+    ALGEBRAIC[AV_PhiCaNa] = ::fabs(1.0*ALGEBRAIC[AV_vfrt]) < 1.0e-4
+            ? Foam::ghkDrivingForce(ALGEBRAIC[AV_vfrt], STATES[cell_v]*CONSTANTS[AC_F]*CONSTANTS[AC_F]/(CONSTANTS[AC_R]*CONSTANTS[AC_T]), 1.0, CONSTANTS[AC_F], 0.75*STATES[nass], 0.75*CONSTANTS[AC_nao])
+                : CONSTANTS[AC_F] * (0.75 * STATES[nass] * exp(ALGEBRAIC[AV_vfrt]) - 0.75 * CONSTANTS[AC_nao]) * ((STATES[cell_v] == 0.0) ? 1.0 : ALGEBRAIC[AV_vfrt] / (exp(ALGEBRAIC[AV_vfrt]) - 1.0));
     ALGEBRAIC[AV_f] = STATES[ICaL_ff] * STATES[ICaL_fs];
     ALGEBRAIC[AV_tau_d] = 0.6 + divExpSum(1.0, 1.0, -0.05 * (STATES[cell_v] + 6.0), 1.0, 0.09 * (STATES[cell_v] + 14.0));
     ALGEBRAIC[AV_tau_fca] = 10.0 * ALGEBRAIC[AV_CaMK_f] + 0.5 + 1.0 / (1.0 + STATES[cass] / 0.003);
@@ -864,10 +873,14 @@ GaurcomputeVariables
     ALGEBRAIC[AV_IKb_IKb] = CONSTANTS[AC_GKb] * ALGEBRAIC[AV_xkb] * (STATES[cell_v] - ALGEBRAIC[AV_EK]);
 
     /* INab */
-    ALGEBRAIC[AV_INab_INab] = CONSTANTS[AC_PNab] * CONSTANTS[AC_F] * (STATES[nai] * exp(ALGEBRAIC[AV_vfrt]) - CONSTANTS[AC_nao]) * ((STATES[cell_v] == 0.0) ? 1.0 : ALGEBRAIC[AV_vfrt] / (exp(ALGEBRAIC[AV_vfrt]) - 1.0));
+    ALGEBRAIC[AV_INab_INab] = ::fabs(1.0*ALGEBRAIC[AV_vfrt]) < 1.0e-4
+            ? CONSTANTS[AC_PNab]*Foam::ghkDrivingForce(ALGEBRAIC[AV_vfrt], STATES[cell_v]*CONSTANTS[AC_F]*CONSTANTS[AC_F]/(CONSTANTS[AC_R]*CONSTANTS[AC_T]), 1.0, CONSTANTS[AC_F], STATES[nai], CONSTANTS[AC_nao])
+                : CONSTANTS[AC_PNab] * CONSTANTS[AC_F] * (STATES[nai] * exp(ALGEBRAIC[AV_vfrt]) - CONSTANTS[AC_nao]) * ((STATES[cell_v] == 0.0) ? 1.0 : ALGEBRAIC[AV_vfrt] / (exp(ALGEBRAIC[AV_vfrt]) - 1.0));
 
     /* ICab */
-    ALGEBRAIC[AV_ICab_ICab] = CONSTANTS[AC_PCab] * 2.0 * CONSTANTS[AC_F] * (STATES[cai] * exp(2.0 * ALGEBRAIC[AV_vfrt]) - 0.341 * CONSTANTS[AC_cao]) * ((STATES[cell_v] == 0.0) ? 1.0 : 2.0 * ALGEBRAIC[AV_vfrt] / (exp(2.0 * ALGEBRAIC[AV_vfrt]) - 1.0));
+    ALGEBRAIC[AV_ICab_ICab] = ::fabs(2.0*ALGEBRAIC[AV_vfrt]) < 1.0e-4
+            ? CONSTANTS[AC_PCab]*Foam::ghkDrivingForce(ALGEBRAIC[AV_vfrt], STATES[cell_v]*CONSTANTS[AC_F]*CONSTANTS[AC_F]/(CONSTANTS[AC_R]*CONSTANTS[AC_T]), 2.0, CONSTANTS[AC_F], STATES[cai], 0.341*CONSTANTS[AC_cao])
+                : CONSTANTS[AC_PCab] * 2.0 * CONSTANTS[AC_F] * (STATES[cai] * exp(2.0 * ALGEBRAIC[AV_vfrt]) - 0.341 * CONSTANTS[AC_cao]) * ((STATES[cell_v] == 0.0) ? 1.0 : 2.0 * ALGEBRAIC[AV_vfrt] / (exp(2.0 * ALGEBRAIC[AV_vfrt]) - 1.0));
 
     /* IpCa */
     ALGEBRAIC[AV_IpCa_IpCa] = CONSTANTS[AC_GpCa] * STATES[cai] / (0.0005 + STATES[cai]);

@@ -28,9 +28,59 @@ Author
 
 #include "batchedActiveTensionModel.H"
 #include "restartStateIO.H"
+#include <algorithm>
+#ifdef HAS_CUDA
+#include "Pstream.H"
+#include <chrono>
+#endif
 
 namespace Foam
 {
+
+void batchedActiveTensionModel::checkpointBatchedCouplingState()
+{
+    couplingCheckpointOnDevice_ = false;
+#ifdef HAS_CUDA
+    if (cudaEnabled_ && cuda_.stateResident)
+    {
+        cuda_.checkpointStates(std::size_t(nCells_)*nStates_);
+        couplingCheckpointOnDevice_ = true;
+    }
+    else
+#endif
+    {
+        couplingState_.setSize(nCells_*nStates_);
+        std::copy(core_.statesSoAData(), core_.statesSoAData() + couplingState_.size(),
+                  couplingState_.begin());
+    }
+    couplingCheckpointValid_ = true;
+}
+
+void batchedActiveTensionModel::restoreBatchedCouplingState()
+{
+    if (!couplingCheckpointValid_)
+    {
+        FatalErrorInFunction << "No active-tension coupling checkpoint."
+            << exit(FatalError);
+    }
+#ifdef HAS_CUDA
+    if (couplingCheckpointOnDevice_)
+    {
+        cuda_.restoreStates(std::size_t(nCells_)*nStates_);
+        cudaHostStateStale_ = true;
+    }
+    else
+#endif
+    {
+        std::copy(couplingState_.begin(), couplingState_.end(), core_.statesSoAData());
+        core_.clearTransientSolveData(persistAlgebraics_);
+#ifdef HAS_CUDA
+        cuda_.stateResident = false;
+        cudaHostStateStale_ = false;
+#endif
+    }
+    ioSynchronized_ = false;
+}
 
 batchedActiveTensionModel::batchedActiveTensionModel
 (
@@ -54,6 +104,19 @@ batchedActiveTensionModel::batchedActiveTensionModel
     ioSynchronized_(false),
     solveScratch_(),
     solveScratchThreads_(-1)
+#ifdef HAS_CUDA
+    ,
+    cuda_(),
+    cudaProfile_(dict.lookupOrDefault<Switch>("batchedCUDAProfile", false)),
+    cudaEnabled_(false),
+    cudaAnnounced_(false),
+    cudaHostStateStale_(false),
+    cudaProfileCalls_(0),
+    cudaProfileH2DSeconds_(0.0),
+    cudaProfileKernelSeconds_(0.0),
+    cudaProfileD2HSeconds_(0.0),
+    cudaProfileTotalSeconds_(0.0)
+#endif
 {
     nativePlan_.configureNative(dict, nStates_, false);
     if (parallelMinCells_ < 1) parallelMinCells_ = 1;
@@ -72,6 +135,65 @@ batchedActiveTensionModel::batchedActiveTensionModel
 
     core_.setAlgebraicsStorageEnabled(persistAlgebraics_);
 
+    // Same keyword and rules as the batched ionic models
+    const word backend = dict.lookupOrDefault<word>("batchedBackend", "auto");
+    if (backend != "auto" && backend != "host" && backend != "cuda")
+    {
+        FatalIOErrorInFunction(dict)
+            << "Unknown batchedBackend '" << backend
+            << "'. Valid values are auto, host, cuda."
+            << exit(FatalIOError);
+    }
+    if (dict.found("batchedUseCUDA"))
+    {
+        FatalIOErrorInFunction(dict)
+            << "batchedUseCUDA is replaced by batchedBackend "
+            << "(auto, host or cuda)."
+            << exit(FatalIOError);
+    }
+#ifndef HAS_CUDA
+    if (backend == "cuda")
+    {
+        FatalIOErrorInFunction(dict)
+            << "batchedBackend cuda requires a CUDA-enabled build"
+            << exit(FatalIOError);
+    }
+#endif
+
+    if (backend == "cuda" && nativePlan_.adaptive())
+    {
+        FatalIOErrorInFunction(dict)
+            << "batchedBackend cuda requires the fixed-step solver euler"
+            << " in ODESolver" << exit(FatalIOError);
+    }
+
+#ifdef HAS_CUDA
+    // CUDA evaluation needs an algebraic mirror even when callers elect not
+    // to expose/store algebraics through the restart/output API.
+    if (!persistAlgebraics_)
+    {
+        core_.setAlgebraicsStorageEnabled(true);
+    }
+
+    if (backend != "host" && !nativePlan_.adaptive())
+    {
+        int nDevices = 0;
+        const cudaError_t cudaStatus = cudaGetDeviceCount(&nDevices);
+        if (cudaStatus == cudaSuccess && nDevices > 0)
+        {
+            const int device = Pstream::myProcNo() % nDevices;
+            CARDIAC_ACTIVE_TENSION_CUDA_CHECK(cudaSetDevice(device));
+            cudaEnabled_ = true;
+        }
+        else if (backend == "cuda")
+        {
+            FatalIOErrorInFunction(dict)
+                << "batchedBackend cuda requires an available CUDA device"
+                << exit(FatalIOError);
+        }
+    }
+#endif
+
     for (label cellI = 0; cellI < nCells_; ++cellI)
     {
         ioStates_.set(cellI, new scalarField(nStates_, 0.0));
@@ -82,6 +204,138 @@ batchedActiveTensionModel::batchedActiveTensionModel
             ioAlgebraics_.set(cellI, new scalarField(nAlgebraics_, 0.0));
         }
     }
+}
+
+
+#ifdef HAS_CUDA
+bool batchedActiveTensionModel::solveOnCUDA
+(
+    const scalar t,
+    const scalar dt,
+    const scalarField& lambda,
+    scalarField& Ta
+) const
+{
+    if (!cudaEnabled_)
+    {
+        return false;
+    }
+
+    const auto totalStart = std::chrono::steady_clock::now();
+    cudaEvent_t timingStart = nullptr;
+    cudaEvent_t timingStop = nullptr;
+    if (cudaProfile_)
+    {
+        CARDIAC_ACTIVE_TENSION_CUDA_CHECK(cudaEventCreate(&timingStart));
+        CARDIAC_ACTIVE_TENSION_CUDA_CHECK(cudaEventCreate(&timingStop));
+    }
+    const auto accumulateElapsed =
+        [&](double& accumulator)
+        {
+            if (!cudaProfile_) return;
+            CARDIAC_ACTIVE_TENSION_CUDA_CHECK(cudaEventRecord(timingStop));
+            CARDIAC_ACTIVE_TENSION_CUDA_CHECK(cudaEventSynchronize(timingStop));
+            float milliseconds = 0.0f;
+            CARDIAC_ACTIVE_TENSION_CUDA_CHECK
+            (
+                cudaEventElapsedTime(&milliseconds, timingStart, timingStop)
+            );
+            accumulator += 1.0e-3*milliseconds;
+        };
+
+    const scalarField* constants = ioConstantsPtr();
+    if (!constants)
+    {
+        FatalErrorInFunction
+            << "CUDA active-tension model " << type()
+            << " did not supply its constants." << abort(FatalError);
+    }
+
+    cuda_.allocate(nCells_, nStates_, nAlgebraics_, constants->size());
+    if (!cuda_.constantsUploaded)
+    {
+        cuda_.uploadConstants(constants->cdata(), constants->size());
+    }
+    if (!cuda_.stateResident)
+    {
+        cuda_.uploadInitialFields
+        (
+            core_.statesSoAData(), core_.algebraicsSoAData(),
+            driveSignals_.data(), nCells_, nStates_, nAlgebraics_
+        );
+        cuda_.stateResident = true;
+    }
+    prepareCUDAInputs(driveSignals_, lambda);
+    if (cudaProfile_)
+    {
+        CARDIAC_ACTIVE_TENSION_CUDA_CHECK(cudaEventRecord(timingStart));
+    }
+    uploadCUDAInputs();
+    accumulateElapsed(cudaProfileH2DSeconds_);
+
+    const scalar dtModel = dt*timeScaleFactor()/scalar(nativePlan_.substeps);
+    if (cudaProfile_)
+    {
+        CARDIAC_ACTIVE_TENSION_CUDA_CHECK(cudaEventRecord(timingStart));
+    }
+    for (label substep = 0; substep < nativePlan_.substeps; ++substep)
+    {
+        launchCUDAKernel();
+        launchBatchedActiveTensionEulerKernel
+        (
+            cuda_.d_states, cuda_.d_rates, nCells_, nStates_, dtModel
+        );
+    }
+
+    // Preserve the host executor's post-step convention: output rates and
+    // algebraics are evaluated at the advanced state, not at the last Euler
+    // right-hand-side state.
+    launchCUDAKernel();
+    accumulateElapsed(cudaProfileKernelSeconds_);
+    if (cudaProfile_)
+    {
+        CARDIAC_ACTIVE_TENSION_CUDA_CHECK(cudaEventRecord(timingStart));
+    }
+    downloadCUDATension(Ta);
+    accumulateElapsed(cudaProfileD2HSeconds_);
+    cudaHostStateStale_ = true;
+
+    if (cudaProfile_)
+    {
+        CARDIAC_ACTIVE_TENSION_CUDA_CHECK(cudaEventDestroy(timingStart));
+        CARDIAC_ACTIVE_TENSION_CUDA_CHECK(cudaEventDestroy(timingStop));
+        ++cudaProfileCalls_;
+        cudaProfileTotalSeconds_ += std::chrono::duration<double>
+        (
+            std::chrono::steady_clock::now() - totalStart
+        ).count();
+    }
+
+    if (!cudaAnnounced_)
+    {
+        Info<< type() << ": rank " << Pstream::myProcNo()
+            << " using CUDA device for active-tension ODE updates" << nl;
+        cudaAnnounced_ = true;
+    }
+
+    (void)t;
+    return true;
+}
+#endif
+
+
+batchedActiveTensionModel::~batchedActiveTensionModel()
+{
+#ifdef HAS_CUDA
+    if (cudaProfile_ && cudaProfileCalls_ > 0)
+    {
+        Info<< type() << " CUDA profile: calls=" << cudaProfileCalls_
+            << " H2D_s=" << cudaProfileH2DSeconds_
+            << " kernels_s=" << cudaProfileKernelSeconds_
+            << " D2H_s=" << cudaProfileD2HSeconds_
+            << " total_s=" << cudaProfileTotalSeconds_ << nl;
+    }
+#endif
 }
 
 
@@ -108,9 +362,47 @@ void batchedActiveTensionModel::prepareSolveScratch(const label nThreads) const
 }
 
 
+void batchedActiveTensionModel::releaseDeviceForSharedCellSystem()
+{
+#ifdef HAS_CUDA
+    if (!cudaEnabled_) return;
+    if (dict_.lookupOrDefault<word>("batchedBackend", "auto") == "cuda")
+    {
+        FatalIOErrorInFunction(dict_)
+            << "batchedBackend cuda is not available for " << type()
+            << " integrated together with an ionic model: that integration"
+            << " runs on the host. Use batchedBackend auto or host."
+            << exit(FatalIOError);
+    }
+    if (cudaHostStateStale_)
+    {
+        cuda_.downloadOutputs
+        (
+            core_.statesSoAData(), core_.ratesSoAData(), core_.algebraicsSoAData(),
+            nCells_, nStates_, nAlgebraics_
+        );
+        cudaHostStateStale_ = false;
+    }
+    cudaEnabled_ = false;
+#endif
+}
+
+
 void batchedActiveTensionModel::syncAllToIO() const
 {
     if (ioSynchronized_) return;
+
+#ifdef HAS_CUDA
+    if (cudaHostStateStale_)
+    {
+        cuda_.downloadOutputs
+        (
+            core_.statesSoAData(), core_.ratesSoAData(), core_.algebraicsSoAData(),
+            nCells_, nStates_, nAlgebraics_
+        );
+        cudaHostStateStale_ = false;
+    }
+#endif
 
     for (label cellI = 0; cellI < nCells_; ++cellI)
     {
@@ -148,6 +440,11 @@ void batchedActiveTensionModel::syncStatesFromIO() const
         }
     }
     ioSynchronized_ = false;
+#ifdef HAS_CUDA
+    // A restart/pre-pacing/state injection changed the host source of truth.
+    cuda_.stateResident = false;
+    cudaHostStateStale_ = false;
+#endif
 }
 
 
@@ -200,6 +497,7 @@ void batchedActiveTensionModel::writeRestartState(const fvMesh& mesh) const
 
 void batchedActiveTensionModel::refreshRestartState(const fvMesh& mesh)
 {
+    syncAllToIO();
     CellScratch scratch(nStates_, nAlgebraics_);
     BatchedTensionBackend backend(*this);
 
@@ -400,6 +698,13 @@ void batchedActiveTensionModel::calculateTension
         ioSynchronized_ = false;
         return;
     }
+#ifdef HAS_CUDA
+    if (solveOnCUDA(t, dt, lambda, Ta))
+    {
+        ioSynchronized_ = false;
+        return;
+    }
+#endif
 
     // Prepare threads and scratch
     const bool parallel = useParallelCellLoops();

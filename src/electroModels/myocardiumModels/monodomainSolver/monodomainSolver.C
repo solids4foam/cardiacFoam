@@ -25,6 +25,9 @@ License
 #include "addToRunTimeSelectionTable.H"
 #include "conductivityFieldIO.H"
 #include "insulatedFaceConductivity.H"
+#ifdef OPENFOAM_COM
+#include "profiling.H"
+#endif
 
 namespace Foam
 {
@@ -93,6 +96,9 @@ void monodomainSolver::solveDiffusionExplicit
     scalar dt
 )
 {
+#ifdef OPENFOAM_COM
+    addProfiling(diffusion, "cardiac::diffusion.explicit");
+#endif
     (void)dt;
 
     const tmp<surfaceTensorField> tGf
@@ -122,6 +128,9 @@ void monodomainSolver::solveDiffusionImplicit
     scalar dt
 )
 {
+#ifdef OPENFOAM_COM
+    addProfiling(diffusion, "cardiac::diffusion.implicit");
+#endif
     (void)dt;
 
     const tmp<surfaceTensorField> tGf

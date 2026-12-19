@@ -20,8 +20,10 @@ Class
 
 Description
     Single-cell pre-pacing of the myocardium's main tissues, driven by
-    constant/prePacingProperties. A main tissue is the 'tissue' entry, or
-    each ionicHeterogeneity region with its own constants and overrides.
+    constant/prePacingProperties. The ionic populations are those the cell
+    reaction mounts: the ionic model, or each ionicModels block. Within a
+    population, a main tissue is its 'tissue' entry, or each of its
+    ionicHeterogeneity regions with its own constants and overrides.
     Blend-transition and gradientAxes-scaled cells keep their own constants
     and start from their dominant region's state.
 
@@ -58,39 +60,95 @@ class myocardiumPrePacing
 {
     // Private Data
 
-        const fvMesh& mesh_;
-        ionicModel& tissue_;
-        volScalarField& Vm_;
+        //- One main tissue of a population
+        struct tissueRegion
+        {
+            word name;
 
-        //- Ionic model dictionary of the myocardium
-        const dictionary cellModel_;
+            //- Heterogeneity field value of its single cell
+            scalar fieldValue = 0;
+
+            //- prePacingProperties settings, read once (a collective read
+            //  in parallel)
+            prePacingIO::PrePacingConfig config;
+
+            //- Index over the regions of all populations
+            label unit = 0;
+
+            bool paced = false;
+
+            //- Converged ionic state of its single cell
+            scalarField ionicState;
+        };
+
+        //- One ionic population, with its own model and dictionary
+        struct population
+        {
+            ionicModel& model;
+
+            //- Myocardium index of each population point; null for the
+            //  identity
+            const labelList* points;
+
+            List<tissueRegion> regions;
+
+            //- Main tissue of every population point
+            labelList cellRegion;
+
+            //- Points in namedRegions blend transitions
+            label nBlendedCells = 0;
+
+            //- ionicHeterogeneity with transitions disabled, for single cells
+            bool hasHeterogeneity = false;
+            dictionary pureHeterogeneityDict;
+
+            population(ionicModel& m, const labelList* p)
+            :
+                model(m), points(p)
+            {}
+
+            label point(const label i) const
+            {
+                return points ? (*points)[i] : i;
+            }
+        };
+
+        const fvMesh& mesh_;
+        volScalarField& Vm_;
 
         //- Case time step, the single-cell default [s]
         const scalar dt_;
 
-        //- Main tissue names
-        wordList regionNames_;
+        PtrList<population> populations_;
 
-        //- Heterogeneity field value of each main tissue's single cell
-        scalarList regionFieldValue_;
+        //- Number of main tissues over all populations
+        label nUnits_;
 
-        //- Main tissue of every myocardium cell
-        labelList cellRegion_;
 
-        //- Cells in namedRegions blend transitions
-        label nBlendedCells_;
+    // Private Member Functions
 
-        //- ionicHeterogeneity with transitions disabled, for single cells
-        dictionary pureHeterogeneityDict_;
-        bool hasHeterogeneity_;
+        //- Main tissues and the tissue of every point of a population.
+        //  fieldValues holds, per population point, the ionicHeterogeneity
+        //  field (region index for cellZoneRegions, t for namedRegions);
+        //  empty without ionicHeterogeneity.
+        void setRegions(population& pop, const scalarField& fieldValues);
 
-        //- prePacingProperties settings of every main tissue, read once
-        //  (a collective read in parallel)
-        List<prePacingIO::PrePacingConfig> configs_;
+        //- Single-cell time step of a main tissue [s]
+        scalar singleCellDt(const tissueRegion& region) const;
 
-        //- Main tissues paced so far and their converged ionic states
-        boolList regionPaced_;
-        List<scalarField> ionicStates_;
+        //- Processor that paces a main tissue
+        static label owner(const tissueRegion& region)
+        {
+            return region.unit % Pstream::nProcs();
+        }
+
+        autoPtr<ionicModel> newSingleCell
+        (
+            const population& pop,
+            const tissueRegion& region
+        ) const;
+
+        void seedIonic(const population& pop) const;
 
 
 public:
@@ -100,60 +158,22 @@ public:
 
     // Constructors
 
-        //- Construct from the myocardium mesh and ionic dictionary.
-        //  heterogeneityFieldValues holds, per myocardium cell, the
-        //  ionicHeterogeneity field (region index for cellZoneRegions, t for
-        //  namedRegions); nullptr without ionicHeterogeneity.
+        //- Construct from the myocardium mesh and its ionic model.
+        //  heterogeneityFieldValues holds the field values of each ionic
+        //  population, in the order the model visits them (see setRegions).
         myocardiumPrePacing
         (
             const fvMesh& mesh,
-            const dictionary& cellModel,
             const scalar dt,
-            const scalarField* heterogeneityFieldValues,
-            ionicModel& tissue, volScalarField& Vm
+            ionicModel& tissue,
+            const List<scalarField>& heterogeneityFieldValues,
+            volScalarField& Vm
         );
 
 
     // Member Functions
 
-        const wordList& regionNames() const
-        {
-            return regionNames_;
-        }
-
-        const labelList& cellRegion() const
-        {
-            return cellRegion_;
-        }
-
-        bool paced(const label regionI) const
-        {
-            return regionPaced_[regionI];
-        }
-
-        //- Single-cell time step of a main tissue [s]
-        scalar singleCellDt(const label regionI) const;
-
-        //- Processor that paces a main tissue
-        static label owner(const label regionI)
-        {
-            return regionI % Pstream::nProcs();
-        }
-
-        //- prePacingProperties settings of a main tissue
-        const prePacingIO::PrePacingConfig& config(const label regionI) const
-        {
-            return configs_[regionI];
-        }
-
         void pace(activeTensionModel* tension, const dictionary& options);
-
-    private:
-
-        autoPtr<ionicModel> newSingleCell(label regionI) const;
-        void seedIonic(ionicModel& tissueModel, volScalarField& Vm) const;
-
-    public:
 
         virtual bool writeData(Ostream&) const
         {

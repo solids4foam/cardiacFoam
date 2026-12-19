@@ -58,11 +58,6 @@ protected:
 
     mutable StimulusProtocolPOD stimulusPOD_;
 
-#ifdef HAS_CUDA
-    bool useDevice_;
-    mutable batchedIonicCoreCUDA cuda_;
-#endif
-
     virtual scalar ionicCurrentFromEvaluation
     (
         const scalarUList& algebraicValues
@@ -89,8 +84,26 @@ protected:
         scalarUList& algebraicValues
     ) const override final;
 
+    virtual void evaluateState
+    (
+        const label cellI,
+        const scalar modelTime,
+        const scalarUList& stateValues,
+        scalarUList& rateValues,
+        scalarUList& algebraicValues
+    ) const override final;
+
     virtual void evaluateHotPathState
     (
+        const scalar modelTime,
+        const scalarUList& stateValues,
+        scalarUList& rateValues,
+        scalarUList& supportValues
+    ) const override final;
+
+    virtual void evaluateHotPathState
+    (
+        const label cellI,
         const scalar modelTime,
         const scalarUList& stateValues,
         scalarUList& rateValues,
@@ -107,11 +120,28 @@ protected:
         scalar& tau
     ) const override final;
 
+    virtual bool rushLarsenParametersFromHotPathSupport
+    (
+        const label cellI,
+        const label stateI,
+        const scalarUList& stateValues,
+        const scalarUList& rateValues,
+        const scalarUList& supportValues,
+        scalar& steadyState,
+        scalar& tau
+    ) const override final;
+
 public:
 
     OverrideTypeName("StewartBatched");
 
     virtual List<word> supportedTissueTypes() const override final;
+
+    //- Constants and initial states of a tissue, for region heterogeneity
+    virtual scalarField constantsForTissue(const label tissueFlag) const
+        override final;
+    virtual scalarField initialStatesForTissue(const label tissueFlag) const
+        override final;
     virtual List<word> supportedDimensions() const override final
     {
         return {};
@@ -134,19 +164,6 @@ public:
         const scalarField& Vm,
         scalarField& Im
     ) override;
-
-    virtual void prepareIOAccess
-    (
-        const wordList& requestedNames,
-        const bool needsAlgebraics
-    ) const override final;
-
-    virtual void importFields
-    (
-        const volScalarField& Vm,
-        const wordList& fieldNames,
-        const PtrList<volScalarField>& inFields
-    ) override final;
 
     virtual void derivatives
     (

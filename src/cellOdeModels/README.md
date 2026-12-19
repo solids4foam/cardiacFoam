@@ -14,7 +14,7 @@ includes the other.
 | [`cellComponent`](cellOdeSystem/cellComponent.H) | What a model family exposes to be mounted: its `cellOdeModel`, its state storage, its `ODESolver` dictionary and whether it is batched. `ionicModel` and `activeTensionModel` both implement it. |
 | [`cellOdeSystem`](cellOdeSystem/cellOdeSystem.H) | The equations of one cell assembled from one or more components, evaluated in dependency order. |
 | [`cellIntegrationGroup`](cellOdeSystem/cellIntegrationGroup.H) | Advances a range of cells of one system, adaptively one cell at a time or in fixed steps over a range. |
-| [`cellIntegrator`](cellIntegrators/cellIntegrator.H) | The integration methods: OpenFOAM's adaptive solvers, explicit `euler` and `rushLarsen`. |
+| [`cellIntegrator`](cellIntegrators/cellIntegrator.H) | The integration methods: OpenFOAM's adaptive solvers, explicit `euler` and `RL1`. |
 | [`cellIntegrationPlan`](cellIntegrators/cellIntegrator.H) | The method, tolerances and substeps of each component, read from the models' `ODESolver` blocks. |
 
 ## Components
@@ -63,9 +63,12 @@ and current never come from a rejected trial.
 keeps the step estimate of every cell from one interval to the next; every component keeps its own `absTol` and `relTol` for its
 slice of the state.
 
-**Fixed.** `euler` advances every state explicitly. `rushLarsen` uses the
+**Fixed.** `euler` advances every state explicitly. `RL1` uses the
 exponential update for states with a finite gate time constant above
 `VSMALL` and a finite steady state, and explicit Euler for all others.
+`RL2`, the second-order scheme, is available for a batched ionic
+model integrated on its own (see
+[ionicModels](../ionicModels/README.md)); a shared system stops on it.
 Every rate and gate coefficient of a stage is evaluated before any state
 is updated. Fixed methods need a batched model.
 
@@ -86,8 +89,14 @@ ODESolver
 ```
 
 ```foam
-ODESolver { solver rushLarsen; substeps 4; }
+ODESolver { solver RL1; substeps 4; }
 ```
+
+A batched ionic model integrated on its own (no tension model in the same
+cell system) uses its own kernels for the fixed methods, on the host or on
+a CUDA device (`batchedBackend`), with an exponential update of its fast
+non-gate states. A shared system runs on the host and does not yet have
+that update or `RL2`.
 
 `substeps` belongs to the fixed methods and `absTol`, `relTol` and
 `maxSteps` to the adaptive ones. Names are case sensitive: OpenFOAM's
@@ -102,7 +111,7 @@ use adaptive methods or both fixed ones.
   component. All other controls are taken from the first component (the
   ionic model); another component may repeat a control only with the same
   value. A `maxSteps` given by any component applies to the whole solve.
-- Fixed components may choose `euler` and `rushLarsen` independently. A
+- Fixed components may choose `euler` and `RL1` independently. A
   `substeps` given by any component applies to both; two different
   counts are rejected.
 

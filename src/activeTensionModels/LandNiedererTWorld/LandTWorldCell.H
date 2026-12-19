@@ -31,9 +31,12 @@ class LandTWorldCell : public cellOdeModel
     virtual scalarField& tensionConstants() const = 0;
 
 protected:
-    static scalar limitedStretchRate(const cellSignals& stage)
+    //- Largest stretch rate passed to the model (1/ms)
+    virtual scalar stretchRateLimit() const { return 0.02; }
+    scalar limitedStretchRate(const cellSignals& stage) const
     {
-        return clamp(stage[CouplingSignal::STRETCH_RATE], -0.02, 0.02);
+        const scalar limit = stretchRateLimit();
+        return clamp(stage[CouplingSignal::STRETCH_RATE], -limit, limit);
     }
 
 public:

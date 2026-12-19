@@ -5,8 +5,10 @@ License
 
 #include <cuda_runtime.h>
 #include <cstdio>
+#include <cstdlib>
 
 #include "Grandi_2011Batch.H"
+#include "rushLarsenUpdate.H"
 
 // ---- file-local kernel error check ----------------------------------------
 #define CUDA_LAUNCH_CHECK()                                                    \
@@ -20,7 +22,7 @@ License
                 "[cardiacFoam CUDA] kernel error at %s:%d — %s\n",            \
                 __FILE__, __LINE__, cudaGetErrorString(_err)                   \
             );                                                                 \
-            abort();                                                           \
+            std::abort();                                                      \
         }                                                                      \
     } while (0)
 // ---------------------------------------------------------------------------
@@ -31,10 +33,13 @@ namespace
 {
     constexpr int blockSize = 256;
 
+    template<bool reuseVoltageGateSupport = false>
     __global__ void grandiBatchKernel
     (
         const double t,
         const double* __restrict__ CONSTANTS,
+        const double* __restrict__ CELL_CONSTANTS,
+        const bool useCellConstants,
         const int N,
         const double* __restrict__ STATES,
         double* __restrict__ RATES,
@@ -49,9 +54,12 @@ namespace
             return;
         }
 
-        GrandiComputeVariablesBatch
+        const double* cellConstants =
+            useCellConstants ? CELL_CONSTANTS + cellI*NUM_CONSTANTS : CONSTANTS;
+
+        GrandiComputeVariablesBatch<reuseVoltageGateSupport>
         (
-            t, CONSTANTS, N, cellI, cellI + 1,
+            t, cellConstants, N, cellI, cellI + 1,
             STATES, RATES, SUPPORT,
             solveVm, stimulus
         );
@@ -118,6 +126,8 @@ void launchGrandiBatchKernel
 (
     double t,
     const double* d_CONSTANTS,
+    const double* d_CELL_CONSTANTS,
+    bool useCellConstants,
     int N,
     const double* d_STATES,
     double* d_RATES,
@@ -126,9 +136,32 @@ void launchGrandiBatchKernel
     StimulusProtocolPOD stimulus
 )
 {
-    grandiBatchKernel<<<nBlocks(N), blockSize>>>
+    grandiBatchKernel<false><<<nBlocks(N), blockSize>>>
     (
-        t, d_CONSTANTS, N,
+        t, d_CONSTANTS, d_CELL_CONSTANTS, useCellConstants, N,
+        d_STATES, d_RATES, d_SUPPORT,
+        solveVm, stimulus
+    );
+    CUDA_LAUNCH_CHECK();
+}
+
+void launchGrandiFixedVoltageBatchKernel
+(
+    double t,
+    const double* d_CONSTANTS,
+    const double* d_CELL_CONSTANTS,
+    bool useCellConstants,
+    int N,
+    const double* d_STATES,
+    double* d_RATES,
+    double* d_SUPPORT,
+    bool solveVm,
+    StimulusProtocolPOD stimulus
+)
+{
+    grandiBatchKernel<true><<<nBlocks(N), blockSize>>>
+    (
+        t, d_CONSTANTS, d_CELL_CONSTANTS, useCellConstants, N,
         d_STATES, d_RATES, d_SUPPORT,
         solveVm, stimulus
     );
@@ -195,7 +228,15 @@ namespace
             const double _x   = STATES[(si)*N + cellI];                      \
             const double _inf = SUPPORT[(iSlot)*N + cellI];                  \
             const double _tau = SUPPORT[(tSlot)*N + cellI];                  \
-            STATES[(si)*N + cellI] = _inf + (_x - _inf)*exp(-dt/_tau);       \
+            const int _idx = (si)*N + cellI;                                      \
+            if (validRushLarsenParameters(_tau, _inf))       \
+            {                                                                     \
+                STATES[_idx] = rushLarsenStep(_x, _inf, _tau, dt);                \
+            }                                                                     \
+            else                                                                  \
+            {                                                                     \
+                STATES[_idx] = _x + dt*RATES[_idx];                               \
+            }                                                                     \
         }
 
         GRANDI_RL(Ikr_xr,        GRANDI_BATCH_SUPPORT_tau_Ikr_xr,        GRANDI_BATCH_SUPPORT_gInf_Ikr_xr)
@@ -216,6 +257,47 @@ namespace
 
         #undef GRANDI_RL
 
+        // Fast non-gate states: exponential update from the rate and the
+        // self-derivative of the batch header, as on the host
+        #define GRANDI_EXP(si, dSlot)                                          \
+        {                                                                     \
+            const int _idx = (si)*N + cellI;                                  \
+            const double _dfdy = SUPPORT[(dSlot)*N + cellI];                  \
+            if (::isfinite(_dfdy))                                            \
+            {                                                                 \
+                STATES[_idx] =                                                \
+                    exponentialStep(STATES[_idx], RATES[_idx], _dfdy, dt);    \
+            }                                                                 \
+            else                                                              \
+            {                                                                 \
+                STATES[_idx] += dt*RATES[_idx];                               \
+            }                                                                 \
+        }
+
+        GRANDI_EXP(Ca_jn, GRANDI_BATCH_SUPPORT_dfdy_Ca_jn)
+        GRANDI_EXP(Ca_sl, GRANDI_BATCH_SUPPORT_dfdy_Ca_sl)
+
+        // SR calcium and calsequestrin exchange calcium much faster than the
+        // step: advanced together, as on the host
+        {
+            const int _ia = Ca_sr*N + cellI;
+            const int _ib = Csqn*N + cellI;
+            coupledPairStep
+            (
+                STATES[_ia],
+                STATES[_ib],
+                RATES[_ia],
+                RATES[_ib],
+                SUPPORT[GRANDI_BATCH_SUPPORT_dfdy_Ca_sr*N + cellI],
+                SUPPORT[GRANDI_BATCH_SUPPORT_dfdy_Ca_sr_Csqn*N + cellI],
+                SUPPORT[GRANDI_BATCH_SUPPORT_dfdy_Csqn_Ca_sr*N + cellI],
+                SUPPORT[GRANDI_BATCH_SUPPORT_dfdy_Csqn*N + cellI],
+                dt
+            );
+        }
+
+        #undef GRANDI_EXP
+
         for (int si = 0; si < nStates; ++si)
         {
             if (si == Ikr_xr      || si == Iks_xs      || si == Ikur_ikur_r ||
@@ -223,6 +305,16 @@ namespace
                 si == Ina_m       || si == Inal_hl     || si == Inal_ml     ||
                 si == Ical_d      || si == Ical_f      || si == Ical_fCaB_jn||
                 si == Ical_fCaB_sl|| si == Ito_x       || si == Ito_y) continue;
+            if
+            (
+                si == Ca_jn
+             || si == Ca_sl
+             || si == Ca_sr
+             || si == Csqn
+            )
+            {
+                continue;
+            }
             if (!solveVm && si == vmStateI) continue;
             const int idx = si*N + cellI;
             STATES[idx] += dt*RATES[idx];

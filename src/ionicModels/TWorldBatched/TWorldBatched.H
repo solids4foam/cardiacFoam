@@ -68,8 +68,9 @@ protected:
     mutable scalarField bindingRates_;
 
 #ifdef HAS_CUDA
-    bool useDevice_;
-    mutable batchedIonicCoreCUDA cuda_;
+    // Keep the separate path as the default until workload-specific validation.
+    bool useRushLarsenFusion_;
+    bool profileCudaPhases_;
 #endif
 
     virtual scalar ionicCurrentFromEvaluation
@@ -140,6 +141,24 @@ protected:
         scalar& tau
     ) const override final;
 
+    virtual bool selfDerivativeFromHotPathSupport
+    (
+        const label stateI,
+        const scalarUList& supportValues,
+        scalar& selfDerivative
+    ) const override final;
+
+    virtual bool coupledPairSupport
+    (
+        const label pairI,
+        label& stateA,
+        label& stateB,
+        label& slotAA,
+        label& slotAB,
+        label& slotBA,
+        label& slotBB
+    ) const override final;
+
     virtual bool rushLarsenParametersFromHotPathSupport
     (
         const label cellI,
@@ -158,6 +177,7 @@ public:
     scalar reactionCurrent(label, scalar, const cellSignals&, unsigned) override;
     cellStateView cellStorage(unsigned exchanges) override
     {
+        releaseDeviceForSharedCellSystem();
         cellStateView view;
         view.width = NUM_STATES;
         view.points = nCells();
@@ -204,13 +224,6 @@ public:
         const wordList& requestedNames,
         const bool needsAlgebraics
     ) const override final;
-
-    virtual void importFields
-    (
-        const volScalarField& Vm,
-        const wordList& fieldNames,
-        const PtrList<volScalarField>& inFields
-    ) override final;
 
     virtual void derivatives
     (

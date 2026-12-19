@@ -61,6 +61,9 @@ enum TNNP_BATCH_SUPPORT_INDEX
 static_assert(NUM_TNNP_BATCH_SUPPORT == 21, "TNNP compact support layout drift");
 
 
+// Reuse is valid only after a full evaluation at the same voltage/constants.
+// Dynamic concentration, gate-state and current terms are always refreshed.
+template<bool reuseVoltageGateSupport = false>
 CARDIAC_HOST_DEVICE inline void TNNPComputeVariablesBatch
 (
     const double t,
@@ -172,22 +175,32 @@ CARDIAC_HOST_DEVICE inline void TNNPComputeVariablesBatch
         const double s_Ca_SR = STATES_SoA[Ca_SR_BASE  + cellI];
         const double s_g     = STATES_SoA[g_BASE      + cellI];
 
-        const double a_m_inf    = invSqOnePlusExp((-56.8600 - s_V) / 9.03000);
+        const double a_m_inf    = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TNNP_BATCH_SUPPORT_gInf_m*N + cellI]
+            : invSqOnePlusExp((-56.8600 - s_V) / 9.03000);
         const double a_alpha_m  = divOnePlusExp(1.00000, (-60.0000 - s_V) / 5.00000);
         const double a_beta_m   = divOnePlusExp(0.100000, (s_V + 35.0000) / 5.00000)
                                 + 0.100000 / (1.00000 + std::exp((s_V - 50.0000) / 200.000));
-        const double a_tau_m    = 1.00000 * a_alpha_m * a_beta_m;
+        const double a_tau_m    = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TNNP_BATCH_SUPPORT_tau_m*N + cellI]
+            : 1.00000 * a_alpha_m * a_beta_m;
 
-        const double a_h_inf    = invSqOnePlusExp((s_V + 71.5500) / 7.43000);
+        const double a_h_inf    = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TNNP_BATCH_SUPPORT_gInf_h*N + cellI]
+            : invSqOnePlusExp((s_V + 71.5500) / 7.43000);
         const double a_alpha_h  = (s_V < -40.0000
             ? 0.0570000 * std::exp(-(s_V + 80.0000) / 6.80000)
             : 0.00000);
         const double a_beta_h   = (s_V < -40.0000
             ? 2.70000 * std::exp(0.0790000 * s_V) + 310000.0 * std::exp(0.348500 * s_V)
             : 0.770000 / (0.130000 * (1.00000 + std::exp((s_V + 10.6600) / -11.1000))));
-        const double a_tau_h    = 1.00000 / (a_alpha_h + a_beta_h);
+        const double a_tau_h    = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TNNP_BATCH_SUPPORT_tau_h*N + cellI]
+            : 1.00000 / (a_alpha_h + a_beta_h);
 
-        const double a_j_inf    = invSqOnePlusExp((s_V + 71.5500) / 7.43000);
+        const double a_j_inf    = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TNNP_BATCH_SUPPORT_gInf_j*N + cellI]
+            : invSqOnePlusExp((s_V + 71.5500) / 7.43000);
         const double a_alpha_j  = (s_V < -40.0000
             ? (((-25428.0 * std::exp(0.244400 * s_V)
                  - 6.94800e-06 * std::exp(-0.0439100 * s_V))
@@ -198,16 +211,26 @@ CARDIAC_HOST_DEVICE inline void TNNPComputeVariablesBatch
             ? divOnePlusExp((0.0242400 * std::exp(-0.0105200 * s_V)), -0.137800 * (s_V + 40.1400))
             : (0.600000 * std::exp(0.0570000 * s_V))
               / (1.00000 + std::exp(-0.100000 * (s_V + 32.0000))));
-        const double a_tau_j    = 1.00000 / (a_alpha_j + a_beta_j);
+        const double a_tau_j    = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TNNP_BATCH_SUPPORT_tau_j*N + cellI]
+            : 1.00000 / (a_alpha_j + a_beta_j);
 
-        const double a_d_inf    = divOnePlusExp(1.00000, (-5.00000 - s_V) / 7.50000);
+        const double a_d_inf    = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TNNP_BATCH_SUPPORT_gInf_d*N + cellI]
+            : divOnePlusExp(1.00000, (-5.00000 - s_V) / 7.50000);
         const double a_alpha_d  = divOnePlusExp(1.40000, (-35.0000 - s_V) / 13.0000) + 0.250000;
         const double a_gama_fCa = divOnePlusExp(1.40000, (s_V + 5.00000) / 5.00000);
         const double a_gamma_d  = 1.00000 / (1.00000 + std::exp((50.0000 - s_V) / 20.0000));
-        const double a_tau_d    = 1.00000 * a_alpha_d * a_gama_fCa + a_gamma_d;
+        const double a_tau_d    = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TNNP_BATCH_SUPPORT_tau_d*N + cellI]
+            : 1.00000 * a_alpha_d * a_gama_fCa + a_gamma_d;
 
-        const double a_f_inf    = divOnePlusExp(1.00000, (s_V + 20.0000) / 7.00000);
-        const double a_tau_f    = 1125.00 * std::exp(-std::pow(s_V + 27.0000, 2.00000) / 240.000)
+        const double a_f_inf    = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TNNP_BATCH_SUPPORT_gInf_f*N + cellI]
+            : divOnePlusExp(1.00000, (s_V + 20.0000) / 7.00000);
+        const double a_tau_f    = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TNNP_BATCH_SUPPORT_tau_f*N + cellI]
+            : 1125.00 * std::exp(-std::pow(s_V + 27.0000, 2.00000) / 240.000)
                                 + 80.0000
                                 + divOnePlusExp(165.000, (25.0000 - s_V) / 10.0000);
 
@@ -218,31 +241,51 @@ CARDIAC_HOST_DEVICE inline void TNNPComputeVariablesBatch
         const double a_d_fCa     = (a_fCa_inf - s_fCa) / c_tau_fCa;
         const double rate_fCa    = (a_fCa_inf > s_fCa && s_V > -60.0000 ? 0.00000 : a_d_fCa);
 
-        const double a_s_inf    = divOnePlusExp(c_sInfPrefactor, (s_V + c_sInfShift) / c_sInfScale);
-        const double a_tau_s    = c_tauSGaussAmp
+        const double a_s_inf    = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TNNP_BATCH_SUPPORT_gInf_s*N + cellI]
+            : divOnePlusExp(c_sInfPrefactor, (s_V + c_sInfShift) / c_sInfScale);
+        const double a_tau_s    = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TNNP_BATCH_SUPPORT_tau_s*N + cellI]
+            : c_tauSGaussAmp
                                   * std::exp(-std::pow(s_V + c_tauSGaussShift, 2.00000)
                                              / c_tauSGaussWidth)
                                 + divOnePlusExp(c_tauSSigmoidAmp, (s_V + c_tauSSigmoidShift) / c_tauSSigmoidScale)
                                 + c_tauSOffset;
 
-        const double a_r_inf    = divOnePlusExp(1.00000, (20.0000 - s_V) / 6.00000);
-        const double a_tau_r    = 9.50000 * std::exp(-std::pow(s_V + 40.0000, 2.00000) / 1800.00)
+        const double a_r_inf    = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TNNP_BATCH_SUPPORT_gInf_r*N + cellI]
+            : divOnePlusExp(1.00000, (20.0000 - s_V) / 6.00000);
+        const double a_tau_r    = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TNNP_BATCH_SUPPORT_tau_r*N + cellI]
+            : 9.50000 * std::exp(-std::pow(s_V + 40.0000, 2.00000) / 1800.00)
                                 + 0.800000;
 
-        const double a_xr1_inf   = divOnePlusExp(1.00000, (-26.0000 - s_V) / 7.00000);
+        const double a_xr1_inf   = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TNNP_BATCH_SUPPORT_gInf_xr1*N + cellI]
+            : divOnePlusExp(1.00000, (-26.0000 - s_V) / 7.00000);
         const double a_alpha_xr1 = divOnePlusExp(450.000, (-45.0000 - s_V) / 10.0000);
         const double a_beta_xr1  = divOnePlusExp(6.00000, (s_V + 30.0000) / 11.5000);
-        const double a_tau_xr1   = 1.00000 * a_alpha_xr1 * a_beta_xr1;
+        const double a_tau_xr1   = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TNNP_BATCH_SUPPORT_tau_xr1*N + cellI]
+            : 1.00000 * a_alpha_xr1 * a_beta_xr1;
 
-        const double a_xr2_inf   = 1.00000 / (1.00000 + std::exp((s_V + 88.0000) / 24.0000));
+        const double a_xr2_inf   = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TNNP_BATCH_SUPPORT_gInf_xr2*N + cellI]
+            : 1.00000 / (1.00000 + std::exp((s_V + 88.0000) / 24.0000));
         const double a_alpha_xr2 = 3.00000 / (1.00000 + std::exp((-60.0000 - s_V) / 20.0000));
         const double a_beta_xr2  = 1.12000 / (1.00000 + std::exp((s_V - 60.0000) / 20.0000));
-        const double a_tau_xr2   = 1.00000 * a_alpha_xr2 * a_beta_xr2;
+        const double a_tau_xr2   = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TNNP_BATCH_SUPPORT_tau_xr2*N + cellI]
+            : 1.00000 * a_alpha_xr2 * a_beta_xr2;
 
-        const double a_xs_inf   = divOnePlusExp(1.00000, (-5.00000 - s_V) / 14.0000);
+        const double a_xs_inf   = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TNNP_BATCH_SUPPORT_gInf_xs*N + cellI]
+            : divOnePlusExp(1.00000, (-5.00000 - s_V) / 14.0000);
         const double a_alpha_xs = divPowOnePlusExp(1100.00, (-10.0000 - s_V) / 6.00000, 0.5);
         const double a_beta_xs  = 1.00000 / (1.00000 + std::exp((s_V - 60.0000) / 20.0000));
-        const double a_tau_xs   = 1.00000 * a_alpha_xs * a_beta_xs;
+        const double a_tau_xs   = reuseVoltageGateSupport
+            ? SUPPORT_SoA[TNNP_BATCH_SUPPORT_tau_xs*N + cellI]
+            : 1.00000 * a_alpha_xs * a_beta_xs;
 
         const double a_g_inf    = (s_Ca_i < 0.000350000
             ? 1.00000 / (1.00000 + std::pow(s_Ca_i / 0.000350000, 6.00000))
@@ -292,7 +335,14 @@ CARDIAC_HOST_DEVICE inline void TNNPComputeVariablesBatch
                                       / (s_K_i + c_P_kna * s_Na_i));
         const double a_i_Ks  = c_g_Ks * std::pow(s_Xs, 2.00000) * (s_V - a_E_Ks);
 
-        const double a_i_CaL = (c_g_CaL * s_d * s_f * s_fCa * 4.00000 * s_V
+        // The original division is 0/0 at V=0, before any gate update.
+        const double a_i_CaL = std::fabs(2.0*s_V*c_FRT_V) < 1.0e-4
+            ? c_g_CaL*s_d*s_f*s_fCa*Foam::ghkDrivingForce
+              (
+                  s_V*c_FRT_V, s_V*c_F*c_F/(c_R*c_T),
+                  2.0, c_F, s_Ca_i, 0.341000*c_Ca_o
+              )
+            : (c_g_CaL * s_d * s_f * s_fCa * 4.00000 * s_V
                                * std::pow(c_F, 2.00000) / (c_R * c_T))
                              * (s_Ca_i * std::exp(2.00000 * s_V * c_FRT_V)
                                - 0.341000 * c_Ca_o)

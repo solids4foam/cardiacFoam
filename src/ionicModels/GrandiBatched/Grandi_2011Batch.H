@@ -25,7 +25,9 @@ Author
 
 #include "Grandi_2011Names.H"
 #include "StimulusProtocolPOD.H"
+#include "ionicNumerics.H"
 #include "safeSigmoid.H"
+#include "Grandi_2011FastStates.H"
 #include <cmath>
 
 namespace Foam
@@ -65,11 +67,20 @@ enum GRANDI_BATCH_SUPPORT_INDEX
     GRANDI_BATCH_SUPPORT_gInf_Ito_y,
     GRANDI_BATCH_SUPPORT_Iion_cm,
 
+    GRANDI_BATCH_SUPPORT_dfdy_Ca_jn,
+    GRANDI_BATCH_SUPPORT_dfdy_Ca_sl,
+    GRANDI_BATCH_SUPPORT_dfdy_Ca_sr,
+    GRANDI_BATCH_SUPPORT_dfdy_Csqn,
+    // Cross-derivatives of the Ca_sr / Csqn pair, advanced together
+    GRANDI_BATCH_SUPPORT_dfdy_Ca_sr_Csqn,
+    GRANDI_BATCH_SUPPORT_dfdy_Csqn_Ca_sr,
+
     NUM_GRANDI_BATCH_SUPPORT
 };
 
-static_assert(NUM_GRANDI_BATCH_SUPPORT == 31, "Grandi compact support layout drift");
+static_assert(NUM_GRANDI_BATCH_SUPPORT == 37, "Grandi compact support layout drift");
 
+template<bool reuseVoltageGateSupport = false>
 CARDIAC_HOST_DEVICE inline void GrandiComputeVariablesBatch
 (
     const double VOI,
@@ -84,6 +95,8 @@ CARDIAC_HOST_DEVICE inline void GrandiComputeVariablesBatch
     const StimulusProtocolPOD& stimulus
 )
 {
+    // First-full evaluation and fixed effective voltage/constants are required.
+
     using std::exp;
     using std::fabs;
     using std::log;
@@ -296,47 +309,83 @@ CARDIAC_HOST_DEVICE inline void GrandiComputeVariablesBatch
     rate_buffNa_NaB_sl = CONSTANTS[AC_kon_na] * state_Na_sl * (CONSTANTS[AC_Bmax_Na_sl] - state_buffNa_NaB_sl) - CONSTANTS[AC_koff_na] * state_buffNa_NaB_sl;
 
     /* ikr_xr */
-    alg_AV_ikr_xr_inf = divOnePlusExp(1.0, -(state_membrane_V + 10.0) / 5.0);
-    alg_AV_ikr_xr_tau = +divOnePlusExp(divOnePlusExp(550.0, (-22.0 - state_membrane_V) / 9.0) * 6.0, (state_membrane_V + 11.0) / 9.0) + 230.0 / (1.0 + exp((state_membrane_V + 40.0) / 20.0));
+    alg_AV_ikr_xr_inf = reuseVoltageGateSupport
+        ? SUPPORT_SoA[GRANDI_BATCH_SUPPORT_gInf_Ikr_xr*N + cellI]
+        : divOnePlusExp(1.0, -(state_membrane_V + 10.0) / 5.0);
+    alg_AV_ikr_xr_tau = reuseVoltageGateSupport
+        ? SUPPORT_SoA[GRANDI_BATCH_SUPPORT_tau_Ikr_xr*N + cellI]
+        : +divOnePlusExp(divOnePlusExp(550.0, (-22.0 - state_membrane_V) / 9.0) * 6.0, (state_membrane_V + 11.0) / 9.0) + 230.0 / (1.0 + exp((state_membrane_V + 40.0) / 20.0));
 
     /* ikur_ikur_r */
-    alg_AV_ikur_r_inf = divOnePlusExp(1.0, (state_membrane_V + 6.0) / -8.6);
-    alg_AV_ikur_r_tau = divOnePlusExp(9.0, (state_membrane_V + 5.0) / 12.0) + 0.5;
+    alg_AV_ikur_r_inf = reuseVoltageGateSupport
+        ? SUPPORT_SoA[GRANDI_BATCH_SUPPORT_gInf_Ikur_ikur_r*N + cellI]
+        : divOnePlusExp(1.0, (state_membrane_V + 6.0) / -8.6);
+    alg_AV_ikur_r_tau = reuseVoltageGateSupport
+        ? SUPPORT_SoA[GRANDI_BATCH_SUPPORT_tau_Ikur_ikur_r*N + cellI]
+        : divOnePlusExp(9.0, (state_membrane_V + 5.0) / 12.0) + 0.5;
 
     /* ikur_s */
-    alg_AV_ikur_s_inf = divOnePlusExp(1.0, (state_membrane_V + 7.5) / 10.0);
-    alg_AV_ikur_s_tau = divOnePlusExp(590.0, (state_membrane_V + 60.0) / 10.0) + 3050.0;
+    alg_AV_ikur_s_inf = reuseVoltageGateSupport
+        ? SUPPORT_SoA[GRANDI_BATCH_SUPPORT_gInf_Ikur_s*N + cellI]
+        : divOnePlusExp(1.0, (state_membrane_V + 7.5) / 10.0);
+    alg_AV_ikur_s_tau = reuseVoltageGateSupport
+        ? SUPPORT_SoA[GRANDI_BATCH_SUPPORT_tau_Ikur_s*N + cellI]
+        : divOnePlusExp(590.0, (state_membrane_V + 60.0) / 10.0) + 3050.0;
 
     /* ina_h */
     alg_AV_ina_h_a = ((state_membrane_V >= -40.0) ? 0.0 : 0.057 * exp(-(state_membrane_V + 80.0) / 6.8)) * 1.0;
     alg_AV_ina_h_b = ((state_membrane_V >= -40.0) ? 0.77 / (0.13 * (1.0 + exp(-(state_membrane_V + 10.66) / 11.1))) : 2.7 * exp(0.079 * state_membrane_V) + 3.1 * pow(10.0, 5.0) * exp(0.3485 * state_membrane_V)) * 1.0;
-    alg_AV_ina_h_inf = invSqOnePlusExp((state_membrane_V + 71.55) / 7.43);
-    alg_AV_ina_h_tau = 1.0 / (alg_AV_ina_h_a + alg_AV_ina_h_b);
+    alg_AV_ina_h_inf = reuseVoltageGateSupport
+        ? SUPPORT_SoA[GRANDI_BATCH_SUPPORT_gInf_Ina_h*N + cellI]
+        : invSqOnePlusExp((state_membrane_V + 71.55) / 7.43);
+    alg_AV_ina_h_tau = reuseVoltageGateSupport
+        ? SUPPORT_SoA[GRANDI_BATCH_SUPPORT_tau_Ina_h*N + cellI]
+        : 1.0 / (alg_AV_ina_h_a + alg_AV_ina_h_b);
 
     /* ina_j */
     alg_AV_ina_j_a = ((state_membrane_V >= -40.0) ? 0.0 : (-2.5428 * pow(10.0, 4.0) * exp(0.2444 * state_membrane_V) - 6.948 * pow(10.0, -6.0) * exp(-0.04391 * state_membrane_V)) * (state_membrane_V + 37.78) / (1.0 + exp(0.311 * (state_membrane_V + 79.23))) * 1.0) * 1.0;
     alg_AV_ina_j_b = ((state_membrane_V >= -40.0) ? 0.6 * exp(0.057 * state_membrane_V) / (1.0 + exp(-0.1 * (state_membrane_V + 32.0))) : divOnePlusExp(0.02424 * exp(-0.01052 * state_membrane_V), -0.1378 * (state_membrane_V + 40.14))) * 1.0;
-    alg_AV_ina_j_inf = invSqOnePlusExp((state_membrane_V + 71.55) / 7.43);
-    alg_AV_ina_j_tau = 1.0 / (alg_AV_ina_j_a + alg_AV_ina_j_b);
+    alg_AV_ina_j_inf = reuseVoltageGateSupport
+        ? SUPPORT_SoA[GRANDI_BATCH_SUPPORT_gInf_Ina_j*N + cellI]
+        : invSqOnePlusExp((state_membrane_V + 71.55) / 7.43);
+    alg_AV_ina_j_tau = reuseVoltageGateSupport
+        ? SUPPORT_SoA[GRANDI_BATCH_SUPPORT_tau_Ina_j*N + cellI]
+        : 1.0 / (alg_AV_ina_j_a + alg_AV_ina_j_b);
 
     /* ina_m */
-    alg_AV_ina_m_inf = invSqOnePlusExp(-(56.86 + state_membrane_V) / 9.03);
-    alg_AV_ina_m_tau = 0.1292 * exp(-pow((state_membrane_V + 45.79) / 15.54, 2.0)) + 0.06487 * exp(-pow((state_membrane_V - 4.823) / 51.12, 2.0));
+    alg_AV_ina_m_inf = reuseVoltageGateSupport
+        ? SUPPORT_SoA[GRANDI_BATCH_SUPPORT_gInf_Ina_m*N + cellI]
+        : invSqOnePlusExp(-(56.86 + state_membrane_V) / 9.03);
+    alg_AV_ina_m_tau = reuseVoltageGateSupport
+        ? SUPPORT_SoA[GRANDI_BATCH_SUPPORT_tau_Ina_m*N + cellI]
+        : 0.1292 * exp(-pow((state_membrane_V + 45.79) / 15.54, 2.0)) + 0.06487 * exp(-pow((state_membrane_V - 4.823) / 51.12, 2.0));
 
     /* inal_hl */
-    alg_AV_inal_hl_inf = divOnePlusExp(1.0, (state_membrane_V + 91.0) / 6.1);
+    alg_AV_inal_hl_inf = reuseVoltageGateSupport
+        ? SUPPORT_SoA[GRANDI_BATCH_SUPPORT_gInf_Inal_hl*N + cellI]
+        : divOnePlusExp(1.0, (state_membrane_V + 91.0) / 6.1);
 
     /* inal_ml */
-    alg_AV_inal_ml_a = 0.32 * (state_membrane_V + 47.13) / (1.0 - exp(-0.1 * (state_membrane_V + 47.13)));
+    alg_AV_inal_ml_a = fabs(-0.1*(state_membrane_V+47.13)) < 1.0e-4
+        ? 3.2*Foam::xOverExpm1(-0.1*(state_membrane_V+47.13))
+        : 0.32 * (state_membrane_V + 47.13) / (1.0 - exp(-0.1 * (state_membrane_V + 47.13)));
     alg_AV_inal_ml_b = 0.08 * exp(-state_membrane_V / 11.0);
 
     /* ito_x */
-    alg_AV_ito_x_inf = divOnePlusExp(1.0, -(state_membrane_V + 1.0) / 11.0);
-    alg_AV_ito_x_tau = 3.5 * exp(-pow(state_membrane_V / 30.0, 2.0)) + 1.5;
+    alg_AV_ito_x_inf = reuseVoltageGateSupport
+        ? SUPPORT_SoA[GRANDI_BATCH_SUPPORT_gInf_Ito_x*N + cellI]
+        : divOnePlusExp(1.0, -(state_membrane_V + 1.0) / 11.0);
+    alg_AV_ito_x_tau = reuseVoltageGateSupport
+        ? SUPPORT_SoA[GRANDI_BATCH_SUPPORT_tau_Ito_x*N + cellI]
+        : 3.5 * exp(-pow(state_membrane_V / 30.0, 2.0)) + 1.5;
 
     /* ito_y */
-    alg_AV_ito_y_inf = divOnePlusExp(1.0, (state_membrane_V + 40.5) / 11.5);
-    alg_AV_ito_y_tau = 25.635 * exp(-pow((state_membrane_V + 52.45) / 15.8827, 2.0)) + 24.14;
+    alg_AV_ito_y_inf = reuseVoltageGateSupport
+        ? SUPPORT_SoA[GRANDI_BATCH_SUPPORT_gInf_Ito_y*N + cellI]
+        : divOnePlusExp(1.0, (state_membrane_V + 40.5) / 11.5);
+    alg_AV_ito_y_tau = reuseVoltageGateSupport
+        ? SUPPORT_SoA[GRANDI_BATCH_SUPPORT_tau_Ito_y*N + cellI]
+        : 25.635 * exp(-pow((state_membrane_V + 52.45) / 15.8827, 2.0)) + 24.14;
 
     /* buffca */
     rate_buffCa_CaM = CONSTANTS[AC_kon_cam] * state_Ca_i * (CONSTANTS[AC_Bmax_CaM] - state_buffCa_CaM) - CONSTANTS[AC_koff_cam] * state_buffCa_CaM;
@@ -355,16 +404,30 @@ CARDIAC_HOST_DEVICE inline void GrandiComputeVariablesBatch
     alg_AV_J_CaB_sl = rate_buffCa_SLL_sl + rate_buffCa_SLH_sl;
 
     /* ical_d */
-    alg_AV_ical_d_inf = divOnePlusExp(1.0, -(state_membrane_V + 3.0 * CONSTANTS[AC_ISO] + 9.0) / 6.0);
-    alg_AV_ical_d_tau = alg_AV_ical_d_inf * (1.0 - exp(-(state_membrane_V + 3.0 * CONSTANTS[AC_ISO] + 9.0) / 6.0)) / (0.035 * (state_membrane_V + 3.0 * CONSTANTS[AC_ISO] + 9.0));
+    alg_AV_ical_d_inf = reuseVoltageGateSupport
+        ? SUPPORT_SoA[GRANDI_BATCH_SUPPORT_gInf_Ical_d*N + cellI]
+        : divOnePlusExp(1.0, -(state_membrane_V + 3.0 * CONSTANTS[AC_ISO] + 9.0) / 6.0);
+    alg_AV_ical_d_tau = reuseVoltageGateSupport
+        ? SUPPORT_SoA[GRANDI_BATCH_SUPPORT_tau_Ical_d*N + cellI]
+        : fabs(-(state_membrane_V+3.0*CONSTANTS[AC_ISO]+9.0)/6.0) < 1.0e-4
+        ? alg_AV_ical_d_inf/(0.21*Foam::xOverExpm1(-(state_membrane_V+3.0*CONSTANTS[AC_ISO]+9.0)/6.0))
+        : alg_AV_ical_d_inf * (1.0 - exp(-(state_membrane_V + 3.0 * CONSTANTS[AC_ISO] + 9.0) / 6.0)) / (0.035 * (state_membrane_V + 3.0 * CONSTANTS[AC_ISO] + 9.0));
 
     /* ical_f */
-    alg_AV_ical_f_inf = divOnePlusExp(1.0, (state_membrane_V + 3.0 * CONSTANTS[AC_ISO] + 30.0) / 7.0) + 0.2 / (1.0 + exp((50.0 - state_membrane_V - 3.0 * CONSTANTS[AC_ISO]) / 20.0));
-    alg_AV_ical_f_tau = 1.0 / (0.0197 * exp(-pow(0.0337 * (state_membrane_V + 3.0 * CONSTANTS[AC_ISO] + 25.0), 2.0)) + 0.02);
+    alg_AV_ical_f_inf = reuseVoltageGateSupport
+        ? SUPPORT_SoA[GRANDI_BATCH_SUPPORT_gInf_Ical_f*N + cellI]
+        : divOnePlusExp(1.0, (state_membrane_V + 3.0 * CONSTANTS[AC_ISO] + 30.0) / 7.0) + 0.2 / (1.0 + exp((50.0 - state_membrane_V - 3.0 * CONSTANTS[AC_ISO]) / 20.0));
+    alg_AV_ical_f_tau = reuseVoltageGateSupport
+        ? SUPPORT_SoA[GRANDI_BATCH_SUPPORT_tau_Ical_f*N + cellI]
+        : 1.0 / (0.0197 * exp(-pow(0.0337 * (state_membrane_V + 3.0 * CONSTANTS[AC_ISO] + 25.0), 2.0)) + 0.02);
 
     /* iks_xs */
-    alg_AV_iks_xs_inf = 1.0 / (1.0 + exp(-(state_membrane_V + 40.0 * CONSTANTS[AC_ISO] + 3.8) / 14.25));
-    alg_AV_iks_xs_tau = 990.1 / (1.0 + exp(-(state_membrane_V + 40.0 * CONSTANTS[AC_ISO] + 2.436) / 14.12));
+    alg_AV_iks_xs_inf = reuseVoltageGateSupport
+        ? SUPPORT_SoA[GRANDI_BATCH_SUPPORT_gInf_Iks_xs*N + cellI]
+        : 1.0 / (1.0 + exp(-(state_membrane_V + 40.0 * CONSTANTS[AC_ISO] + 3.8) / 14.25));
+    alg_AV_iks_xs_tau = reuseVoltageGateSupport
+        ? SUPPORT_SoA[GRANDI_BATCH_SUPPORT_tau_Iks_xs*N + cellI]
+        : 990.1 / (1.0 + exp(-(state_membrane_V + 40.0 * CONSTANTS[AC_ISO] + 2.436) / 14.12));
 
     /* inak */
     alg_AV_fnak = 1.0 / (1.0 + 0.1245 * exp(-0.1 * state_membrane_V * CONSTANTS[AC_FRT]) + 0.0365 * CONSTANTS[AC_sigma] * exp(-state_membrane_V * CONSTANTS[AC_FRT]));
@@ -401,11 +464,21 @@ CARDIAC_HOST_DEVICE inline void GrandiComputeVariablesBatch
     rate_Ical_f = (alg_AV_ical_f_inf - state_Ical_f) / alg_AV_ical_f_tau;
     rate_Ical_fCaB_jn = (1.7 * state_Ca_jn * (1.0 - state_Ical_fCaB_jn) - 0.0119 * state_Ical_fCaB_jn) * 1.0;
     rate_Ical_fCaB_sl = (1.7 * state_Ca_sl * (1.0 - state_Ical_fCaB_sl) - 0.0119 * state_Ical_fCaB_sl) * 1.0;
-    alg_AV_ibarca_jn = CONSTANTS[AC_pCa] * 4.0 * (state_membrane_V * CONSTANTS[AC_F] * CONSTANTS[AC_FRT]) * (0.341 * state_Ca_jn * exp(2.0 * state_membrane_V * CONSTANTS[AC_FRT]) - 0.341 * CONSTANTS[AC_Ca_o]) / (exp(2.0 * state_membrane_V * CONSTANTS[AC_FRT]) - 1.0) * CONSTANTS[AC_f_conducting];
-    alg_AV_ibarca_sl = CONSTANTS[AC_pCa] * 4.0 * (state_membrane_V * CONSTANTS[AC_F] * CONSTANTS[AC_FRT]) * (0.341 * state_Ca_sl * exp(2.0 * state_membrane_V * CONSTANTS[AC_FRT]) - 0.341 * CONSTANTS[AC_Ca_o]) / (exp(2.0 * state_membrane_V * CONSTANTS[AC_FRT]) - 1.0) * CONSTANTS[AC_f_conducting];
-    alg_AV_ibark = CONSTANTS[AC_pK] * state_membrane_V * CONSTANTS[AC_F] * CONSTANTS[AC_FRT] * (0.75 * state_K_i * exp(state_membrane_V * CONSTANTS[AC_FRT]) - 0.75 * CONSTANTS[AC_K_o]) / (exp(state_membrane_V * CONSTANTS[AC_FRT]) - 1.0) * CONSTANTS[AC_f_conducting];
-    alg_AV_ibarna_jn = CONSTANTS[AC_pNa] * state_membrane_V * CONSTANTS[AC_F] * CONSTANTS[AC_FRT] * (0.75 * state_Na_jn * exp(state_membrane_V * CONSTANTS[AC_FRT]) - 0.75 * CONSTANTS[AC_Na_o]) / (exp(state_membrane_V * CONSTANTS[AC_FRT]) - 1.0) * CONSTANTS[AC_f_conducting];
-    alg_AV_ibarna_sl = CONSTANTS[AC_pNa] * state_membrane_V * CONSTANTS[AC_F] * CONSTANTS[AC_FRT] * (0.75 * state_Na_sl * exp(state_membrane_V * CONSTANTS[AC_FRT]) - 0.75 * CONSTANTS[AC_Na_o]) / (exp(state_membrane_V * CONSTANTS[AC_FRT]) - 1.0) * CONSTANTS[AC_f_conducting];
+    alg_AV_ibarca_jn = fabs(2.0*state_membrane_V*CONSTANTS[AC_FRT]) < 1.0e-4
+        ? CONSTANTS[AC_pCa]*CONSTANTS[AC_f_conducting]*Foam::ghkDrivingForce(state_membrane_V*CONSTANTS[AC_FRT], state_membrane_V*CONSTANTS[AC_F]*CONSTANTS[AC_FRT], 2.0, CONSTANTS[AC_F], 0.341*state_Ca_jn, 0.341*CONSTANTS[AC_Ca_o])
+        : CONSTANTS[AC_pCa] * 4.0 * (state_membrane_V * CONSTANTS[AC_F] * CONSTANTS[AC_FRT]) * (0.341 * state_Ca_jn * exp(2.0 * state_membrane_V * CONSTANTS[AC_FRT]) - 0.341 * CONSTANTS[AC_Ca_o]) / (exp(2.0 * state_membrane_V * CONSTANTS[AC_FRT]) - 1.0) * CONSTANTS[AC_f_conducting];
+    alg_AV_ibarca_sl = fabs(2.0*state_membrane_V*CONSTANTS[AC_FRT]) < 1.0e-4
+        ? CONSTANTS[AC_pCa]*CONSTANTS[AC_f_conducting]*Foam::ghkDrivingForce(state_membrane_V*CONSTANTS[AC_FRT], state_membrane_V*CONSTANTS[AC_F]*CONSTANTS[AC_FRT], 2.0, CONSTANTS[AC_F], 0.341*state_Ca_sl, 0.341*CONSTANTS[AC_Ca_o])
+        : CONSTANTS[AC_pCa] * 4.0 * (state_membrane_V * CONSTANTS[AC_F] * CONSTANTS[AC_FRT]) * (0.341 * state_Ca_sl * exp(2.0 * state_membrane_V * CONSTANTS[AC_FRT]) - 0.341 * CONSTANTS[AC_Ca_o]) / (exp(2.0 * state_membrane_V * CONSTANTS[AC_FRT]) - 1.0) * CONSTANTS[AC_f_conducting];
+    alg_AV_ibark = fabs(1.0*state_membrane_V*CONSTANTS[AC_FRT]) < 1.0e-4
+        ? CONSTANTS[AC_pK]*CONSTANTS[AC_f_conducting]*Foam::ghkDrivingForce(state_membrane_V*CONSTANTS[AC_FRT], state_membrane_V*CONSTANTS[AC_F]*CONSTANTS[AC_FRT], 1.0, CONSTANTS[AC_F], 0.75*state_K_i, 0.75*CONSTANTS[AC_K_o])
+        : CONSTANTS[AC_pK] * state_membrane_V * CONSTANTS[AC_F] * CONSTANTS[AC_FRT] * (0.75 * state_K_i * exp(state_membrane_V * CONSTANTS[AC_FRT]) - 0.75 * CONSTANTS[AC_K_o]) / (exp(state_membrane_V * CONSTANTS[AC_FRT]) - 1.0) * CONSTANTS[AC_f_conducting];
+    alg_AV_ibarna_jn = fabs(1.0*state_membrane_V*CONSTANTS[AC_FRT]) < 1.0e-4
+        ? CONSTANTS[AC_pNa]*CONSTANTS[AC_f_conducting]*Foam::ghkDrivingForce(state_membrane_V*CONSTANTS[AC_FRT], state_membrane_V*CONSTANTS[AC_F]*CONSTANTS[AC_FRT], 1.0, CONSTANTS[AC_F], 0.75*state_Na_jn, 0.75*CONSTANTS[AC_Na_o])
+        : CONSTANTS[AC_pNa] * state_membrane_V * CONSTANTS[AC_F] * CONSTANTS[AC_FRT] * (0.75 * state_Na_jn * exp(state_membrane_V * CONSTANTS[AC_FRT]) - 0.75 * CONSTANTS[AC_Na_o]) / (exp(state_membrane_V * CONSTANTS[AC_FRT]) - 1.0) * CONSTANTS[AC_f_conducting];
+    alg_AV_ibarna_sl = fabs(1.0*state_membrane_V*CONSTANTS[AC_FRT]) < 1.0e-4
+        ? CONSTANTS[AC_pNa]*CONSTANTS[AC_f_conducting]*Foam::ghkDrivingForce(state_membrane_V*CONSTANTS[AC_FRT], state_membrane_V*CONSTANTS[AC_F]*CONSTANTS[AC_FRT], 1.0, CONSTANTS[AC_F], 0.75*state_Na_sl, 0.75*CONSTANTS[AC_Na_o])
+        : CONSTANTS[AC_pNa] * state_membrane_V * CONSTANTS[AC_F] * CONSTANTS[AC_FRT] * (0.75 * state_Na_sl * exp(state_membrane_V * CONSTANTS[AC_FRT]) - 0.75 * CONSTANTS[AC_Na_o]) / (exp(state_membrane_V * CONSTANTS[AC_FRT]) - 1.0) * CONSTANTS[AC_f_conducting];
     alg_AV_ICaL_Ca_jn = CONSTANTS[AC_Fjn_CaL] * alg_AV_ibarca_jn * state_Ical_d * state_Ical_f * (1.0 - state_Ical_fCaB_jn + CONSTANTS[AC_fcaCaj]) * pow(CONSTANTS[AC_Q10CaL],
                                                                                                                                      CONSTANTS[AC_Q]) * 0.45;
     alg_AV_ICaL_Ca_sl = CONSTANTS[AC_Fsl_CaL] * alg_AV_ibarca_sl * state_Ical_d * state_Ical_f * (1.0 - state_Ical_fCaB_sl + CONSTANTS[AC_fcaCaMSL]) * pow(CONSTANTS[AC_Q10CaL],
@@ -626,6 +699,26 @@ CARDIAC_HOST_DEVICE inline void GrandiComputeVariablesBatch
             SUPPORT_SoA[GRANDI_BATCH_SUPPORT_gInf_Ito_x * N + cellI] = alg_AV_ito_x_inf;
             SUPPORT_SoA[GRANDI_BATCH_SUPPORT_gInf_Ito_y * N + cellI] = alg_AV_ito_y_inf;
             SUPPORT_SoA[GRANDI_BATCH_SUPPORT_Iion_cm * N + cellI] = alg_Iion_cm;
+
+            const GrandiFastStateDerivatives dfdy =
+                GrandiFastStateSelfDerivatives
+                (
+                    CONSTANTS,
+                    state_Ca_i,
+                    state_Ca_sr,
+                    state_Csqn,
+                    state_buffCa_SLL_jn,
+                    state_buffCa_SLH_jn,
+                    state_buffCa_SLL_sl,
+                    state_buffCa_SLH_sl,
+                    state_ryr_o
+                );
+            SUPPORT_SoA[GRANDI_BATCH_SUPPORT_dfdy_Ca_jn * N + cellI] = dfdy.Ca_jn;
+            SUPPORT_SoA[GRANDI_BATCH_SUPPORT_dfdy_Ca_sl * N + cellI] = dfdy.Ca_sl;
+            SUPPORT_SoA[GRANDI_BATCH_SUPPORT_dfdy_Ca_sr * N + cellI] = dfdy.Ca_sr;
+            SUPPORT_SoA[GRANDI_BATCH_SUPPORT_dfdy_Csqn * N + cellI] = dfdy.Csqn;
+            SUPPORT_SoA[GRANDI_BATCH_SUPPORT_dfdy_Ca_sr_Csqn * N + cellI] = dfdy.Ca_sr_Csqn;
+            SUPPORT_SoA[GRANDI_BATCH_SUPPORT_dfdy_Csqn_Ca_sr * N + cellI] = dfdy.Csqn_Ca_sr;
         }
     }
 }

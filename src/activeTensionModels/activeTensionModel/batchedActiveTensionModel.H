@@ -32,6 +32,9 @@ Author
 #include "activeTensionModel.H"
 #include "batchedActiveTensionCore.H"
 #include "batchedActiveTensionExecution.H"
+#ifdef HAS_CUDA
+#include "batchedActiveTensionCoreCUDA.H"
+#endif
 
 namespace Foam
 {
@@ -122,6 +125,24 @@ protected:
 
         // Buffer to gather per-cell drive signals (Vm or Cai) before batch dispatch
         mutable scalarField driveSignals_;
+        scalarField couplingState_;
+        bool couplingCheckpointValid_ = false;
+        bool couplingCheckpointOnDevice_ = false;
+
+#ifdef HAS_CUDA
+        // batchedBackend selects the execution, as for the batched ionic
+        // models: auto uses a visible device, host never, cuda requires one
+        mutable batchedActiveTensionCoreCUDA cuda_;
+        Switch cudaProfile_;
+        bool cudaEnabled_;
+        mutable bool cudaAnnounced_;
+        mutable bool cudaHostStateStale_;
+        mutable label cudaProfileCalls_;
+        mutable double cudaProfileH2DSeconds_;
+        mutable double cudaProfileKernelSeconds_;
+        mutable double cudaProfileD2HSeconds_;
+        mutable double cudaProfileTotalSeconds_;
+#endif
 
         // Private Member Functions
 
@@ -148,6 +169,9 @@ protected:
         void operator=(const batchedActiveTensionModel&) = delete;
 
 protected:
+
+        void checkpointBatchedCouplingState();
+        void restoreBatchedCouplingState();
 
         batchedActiveTensionModel
         (
@@ -191,6 +215,38 @@ protected:
             const scalarUList& stateValues,
             const scalarUList& algebraicValues
         ) const = 0;
+
+#ifdef HAS_CUDA
+        // Fill model-specific input algebraics in the host SoA buffer before
+        // it is mirrored to the device.  Land models require Cai, lambda and
+        // lambda-rate; NashPanfilov takes its drive signal separately.
+        virtual void prepareCUDAInputs
+        (
+            const scalarField& driveSignals,
+            const scalarField& lambda
+        ) const = 0;
+
+        // Upload only time-varying input rows after the persistent state has
+        // been established on the device.
+        virtual void uploadCUDAInputs() const = 0;
+
+        // Evaluate one model-specific right-hand side over all device cells.
+        // The shared base applies the Euler state update between invocations.
+        virtual void launchCUDAKernel() const = 0;
+
+        // `Ta` is the only active-tension quantity required by the coupled
+        // solver every step.  Download its model-specific state/algebraic row
+        // without forcing all ODE state and diagnostic arrays back to host.
+        virtual void downloadCUDATension(scalarField& Ta) const = 0;
+
+        bool solveOnCUDA
+        (
+            const scalar t,
+            const scalar dt,
+            const scalarField& lambda,
+            scalarField& Ta
+        ) const;
+#endif
 
         // timeScaleFactor() is declared pure virtual on activeTensionModel;
         // every concrete model states its own scale.
@@ -253,8 +309,12 @@ public:
     (
         label, scalar, const cellOdeInputs&, const cellSignals&
     ) override;
+    // A shared cell system advances the host arrays: the model stays on
+    // the host from then on
+    void releaseDeviceForSharedCellSystem();
     cellStateView cellStorage(unsigned) override
     {
+        releaseDeviceForSharedCellSystem();
         cellStateView view;
         view.width = nStates_;
         view.points = nCells_;
@@ -266,7 +326,7 @@ public:
     }
 
 
-    virtual ~batchedActiveTensionModel() = default;
+    virtual ~batchedActiveTensionModel();
 
     virtual void calculateTension
     (

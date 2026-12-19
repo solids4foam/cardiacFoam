@@ -19,7 +19,7 @@ at the epicardium (Land et al. 2015 benchmark defaults).
 4. Rotates `el` about `et` by the linearly varying helix angle `α(t)` to
    produce the fibre direction `f0`.
 5. Writes cell-centred (`f0`, `et`, `en`, `el`, `alphaRadians`) and
-   face-centred (`f0f`, `etf`, `enf`, `elf`, `alphaRadiansf`) fields.
+   face-centred (`etf`, `enf`, `elf`, `alphaRadiansf`) fields.
 
 ## Prerequisites
 
@@ -49,7 +49,6 @@ setFibreField [-region <regionName>]
 | `enf` | `surfaceVectorField` | Sheet-normal direction (face-centred) |
 | `elf` | `surfaceVectorField` | Longitudinal direction (face-centred) |
 | `alphaRadiansf` | `surfaceScalarField` | Helix angle (radians, face-centred) |
-| `f0f` | `surfaceVectorField` | Fibre direction (face-centred) |
 
 ## Notes
 

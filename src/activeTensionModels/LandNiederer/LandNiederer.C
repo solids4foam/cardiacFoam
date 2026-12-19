@@ -178,10 +178,17 @@ LandNiederer::LandNiederer
     RATES_(nIntegrationPoints),
     CONSTANTS_(NUM_CONSTANTS, 0.0),
     prevLambda_(nIntegrationPoints, 1.0),
+    maxLambdaRate_(dict.lookupOrDefault<scalar>("maxLambdaRate", 20.0)),
     currentLambda_(1.0),
     currentLambdaRate_(0.0),
     regions_(dict_.lookupOrDefault<label>("calciumRegions", 1))
 {
+    if (maxLambdaRate_ <= 0.0)
+    {
+        FatalErrorInFunction
+            << "LandNiederer maxLambdaRate must be positive, got "
+            << maxLambdaRate_ << exit(FatalError);
+    }
     if (regions_ != 1 && regions_ != 2)
     {
         FatalIOErrorInFunction(dict_)
@@ -280,7 +287,7 @@ void LandNiederer::cellRates
         (
             t, CONSTANTS_.data(), y + r*NUM_STATES, rates + r*NUM_STATES, a,
             scaledDriveSignal(regionCalcium(stage, r)),
-            stage[CouplingSignal::STRETCH], stage[CouplingSignal::STRETCH_RATE]
+            stage[CouplingSignal::STRETCH], limitedStretchRate(stage)
         );
         ta += regionFraction(stage, r)*a[AV_Ta];
     }
@@ -320,7 +327,7 @@ void LandNiederer::acceptReaction
         (
             t, CONSTANTS_.data(), STATES_[i].cdata() + r*NUM_STATES,
             RATES_[i].data() + r*NUM_STATES, a, scaledDriveSignal(cai),
-            stage[CouplingSignal::STRETCH], stage[CouplingSignal::STRETCH_RATE]
+            stage[CouplingSignal::STRETCH], limitedStretchRate(stage)
         );
         ta += regionFraction(stage, r)*a[AV_Ta];
     }
@@ -385,6 +392,7 @@ void LandNiederer::solveAtPoint
     if (currentDt_ > SMALL)
     {
         lambdaRate = (lambda - prevLambda_[i])/currentDt_;
+        lambdaRate = max(min(lambdaRate, maxLambdaRate_), -maxLambdaRate_);
     }
     prevLambda_[i] = lambda;
 
@@ -418,6 +426,23 @@ void LandNiederer::solveAtPoint
     Ta = algebraic[AV_Ta];
 }
 
+
+void LandNiederer::checkpointCouplingState()
+{
+    couplingStates_.setSize(STATES_.size());
+    forAll(STATES_, i) couplingStates_[i] = STATES_[i];
+    couplingPrevLambda_ = prevLambda_;
+}
+
+void LandNiederer::restoreCouplingState()
+{
+    if (couplingStates_.size() != STATES_.size())
+    {
+        FatalErrorInFunction << "No Land coupling checkpoint." << exit(FatalError);
+    }
+    forAll(STATES_, i) STATES_[i] = couplingStates_[i];
+    prevLambda_ = couplingPrevLambda_;
+}
 
 bool LandNiederer::readRestartState(const fvMesh& mesh)
 {

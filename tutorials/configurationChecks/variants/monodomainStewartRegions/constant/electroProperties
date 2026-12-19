@@ -7,23 +7,15 @@ FoamFile
 {
     version     2.0;
     format      ascii;
-    class       surfaceVectorField;
-    location    "0/solid";
-    object      f0f;
+    class       dictionary;
+    location    "constant";
+    object      electroProperties;
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
-dimensions      [0 0 0 0 0 0 0];
-
-internalField   uniform (1 0 0);
-
-boundaryField
-{
-    ".*"
-    {
-        type            calculated;
-        value           uniform (1 0 0);
-    }
-}
+electroModel        electrophysiology;
+torsoCoupling       none;
+conductionSystem    no;
+ecg                 no;
 
 // ************************************************************************* //
