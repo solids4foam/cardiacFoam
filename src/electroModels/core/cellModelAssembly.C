@@ -40,14 +40,6 @@ void checkRestart(bool ionicLoaded, bool tensionLoaded)
 }
 
 
-couplingSignalSet selectedExchanges(const activeTensionModel& tension)
-{
-    return
-        tension.dict().lookupOrDefault<Switch>("troponinFeedback", false)
-      ? couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE)
-      : couplingSignalSet(0);
-}
-
 void mountReaction
 (
     ionicModel& ionic, activeTensionModel& tension, const dictionary& dict,
@@ -61,7 +53,7 @@ void mountReaction
     const couplingSignalSet stretch =
         couplingSignalBit(CouplingSignal::STRETCH)
       | couplingSignalBit(CouplingSignal::STRETCH_RATE);
-    const couplingSignalSet exchanges = selectedExchanges(tension);
+    const couplingSignalSet exchanges = tension.selectedExchanges();
 
     ionic.visitPopulations([&](ionicModel& member, const labelList* points)
     {

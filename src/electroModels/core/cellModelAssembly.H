@@ -54,10 +54,6 @@ struct reactionBlock
 
 using reactionBlocks = PtrList<reactionBlock>;
 
-// The optional exchanges switched on by the tension model's dictionary:
-// troponinFeedback selects the troponin binding rate.
-couplingSignalSet selectedExchanges(const activeTensionModel& tension);
-
 void mountReaction
 (
     ionicModel& ionic, activeTensionModel& tension, const dictionary& dict,

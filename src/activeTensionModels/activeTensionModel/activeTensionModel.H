@@ -111,6 +111,10 @@ protected:
 public:
         const dictionary& dict() const { return dict_; }
 
+        // The optional exchanges with the ionic model selected by the
+        // dictionary: troponinFeedback selects the troponin binding rate.
+        couplingSignalSet selectedExchanges() const;
+
         // Optional capability for local ODE assembly.
         virtual scalar previousStretch(label) const { return 1; }
         virtual void acceptReaction
