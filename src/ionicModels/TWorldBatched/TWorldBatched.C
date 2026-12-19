@@ -1061,6 +1061,8 @@ bool Foam::TWorldBatched::rushLarsenParametersFromHotPathSupport
 }
 
 
+// Called once per gate and substep by the host kernel loop of this file
+__attribute__((always_inline))
 bool Foam::TWorldBatched::rushLarsenParametersFromHotPathSupport
 (
     const label cellI,
@@ -1077,7 +1079,7 @@ bool Foam::TWorldBatched::rushLarsenParametersFromHotPathSupport
     return resolveSupportRushLarsenEntry
     (
         TWorldRushLarsenDispatch[stateI],
-        constants(cellI),
+        CONSTANTS_,
         supportValues,
         VSMALL,
         steadyState,
