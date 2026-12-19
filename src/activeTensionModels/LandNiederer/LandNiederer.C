@@ -51,53 +51,6 @@ const char* const* LandNiederer::ioAlgebraicNames() const
 }
 
 
-void LandNiederer::updateDerivedConstants()
-{
-    CONSTANTS_[AC_k_ws] = 0.004 * CONSTANTS_[AC_mu];
-    CONSTANTS_[AC_k_uw] = 0.026 * CONSTANTS_[AC_nu];
-
-    CONSTANTS_[AC_cdw] =
-        CONSTANTS_[AC_phi]
-      * CONSTANTS_[AC_k_uw]
-      * (1.0 - CONSTANTS_[AC_dr])
-      * (1.0 - CONSTANTS_[AC_wfrac])
-      / ((1.0 - CONSTANTS_[AC_dr]) * CONSTANTS_[AC_wfrac]);
-
-    CONSTANTS_[AC_cds] =
-        CONSTANTS_[AC_phi]
-      * CONSTANTS_[AC_k_ws]
-      * (1.0 - CONSTANTS_[AC_dr])
-      * CONSTANTS_[AC_wfrac]
-      / CONSTANTS_[AC_dr];
-
-    CONSTANTS_[AC_k_wu] =
-        CONSTANTS_[AC_k_uw]
-      * (1.0 / CONSTANTS_[AC_wfrac] - 1.0)
-      - CONSTANTS_[AC_k_ws];
-
-    CONSTANTS_[AC_k_su] =
-        CONSTANTS_[AC_k_ws]
-      * (1.0 / CONSTANTS_[AC_dr] - 1.0)
-      * CONSTANTS_[AC_wfrac];
-
-    CONSTANTS_[AC_A] =
-        (0.25 * CONSTANTS_[AC_TOT_A])
-      / ((1.0 - CONSTANTS_[AC_dr]) * CONSTANTS_[AC_wfrac]
-         + CONSTANTS_[AC_dr])
-      * (CONSTANTS_[AC_dr] / 0.25);
-
-    CONSTANTS_[AC_XSSS] = CONSTANTS_[AC_dr] * 0.5;
-    CONSTANTS_[AC_XWSS] =
-        (1.0 - CONSTANTS_[AC_dr]) * CONSTANTS_[AC_wfrac] * 0.5;
-
-    CONSTANTS_[AC_ktm_block] =
-        CONSTANTS_[AC_ktm_unblock]
-      * std::pow(CONSTANTS_[AC_perm50], CONSTANTS_[AC_nperm])
-      * 0.5
-      / (0.5 - CONSTANTS_[AC_XSSS] - CONSTANTS_[AC_XWSS]);
-}
-
-
 LandNiederer::LandNiederer
 (
     const dictionary& dict,
@@ -125,32 +78,22 @@ LandNiederer::LandNiederer
         protoStates.data()
     );
 
-    if (dict_.found("constants"))
+    if
+    (
+        readOverrides
+        (
+            dict_, "constants", LandNiedererCONSTANTS_NAMES, NUM_CONSTANTS,
+            CONSTANTS_.data()
+        )
+    )
     {
-        const dictionary& constants = dict_.subDict("constants");
-        for (label constantI = 0; constantI < NUM_CONSTANTS; ++constantI)
-        {
-            const word name(LandNiedererCONSTANTS_NAMES[constantI]);
-            if (constants.found(name))
-            {
-                CONSTANTS_[constantI] = constants.get<scalar>(name);
-            }
-        }
-        updateDerivedConstants();
+        LandNiederer2017deriveConstants(CONSTANTS_.data());
     }
-
-    if (dict_.found("initialStates"))
-    {
-        const dictionary& initialStates = dict_.subDict("initialStates");
-        for (label stateI = 0; stateI < NUM_STATES; ++stateI)
-        {
-            const word name(LandNiedererSTATES_NAMES[stateI]);
-            if (initialStates.found(name))
-            {
-                protoStates[stateI] = initialStates.get<scalar>(name);
-            }
-        }
-    }
+    readOverrides
+    (
+        dict_, "initialStates", LandNiedererSTATES_NAMES, NUM_STATES,
+        protoStates.data()
+    );
 
     forAll(STATES_, integrationPtI)
     {

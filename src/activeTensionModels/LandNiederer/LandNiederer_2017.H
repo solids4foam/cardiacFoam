@@ -135,41 +135,9 @@ static const char* LandNiedererCONSTANTS_NAMES[NUM_CONSTANTS] =
     "AC_passive_a"
 };
 
-inline void LandNiederer2017initConsts
-(
-    double* CONSTANTS,
-    double* RATES,
-    double* STATES
-)
+//- Constants derived from the user-facing parameters
+inline void LandNiederer2017deriveConstants(double* CONSTANTS)
 {
-    // -----------------------------------------------------------------
-    // Original Land active-model parameters
-    // -----------------------------------------------------------------
-    CONSTANTS[AC_perm50]      = 0.35;
-    CONSTANTS[AC_TRPN_n]      = 2.0;
-    CONSTANTS[AC_koff]        = 0.1;
-    CONSTANTS[AC_dr]          = 0.25;
-    CONSTANTS[AC_wfrac]       = 0.5;
-    CONSTANTS[AC_TOT_A]       = 25.0;
-    CONSTANTS[AC_ktm_unblock] = 1.0;
-    CONSTANTS[AC_beta_1]      = -2.4;
-    CONSTANTS[AC_beta_0]      = 2.3;
-    CONSTANTS[AC_gamma]       = 0.0085;
-    CONSTANTS[AC_gamma_wu]    = 0.615;
-    CONSTANTS[AC_phi]         = 2.23;
-
-    // -----------------------------------------------------------------
-    // Original INTACT human parameter branch
-    // -----------------------------------------------------------------
-    CONSTANTS[AC_nperm]      = 5.0;
-    CONSTANTS[AC_ca50_ref]   = 0.805; // uM
-    CONSTANTS[AC_Tref]       = 120.0; // kPa
-    CONSTANTS[AC_nu]         = 7.0;
-    CONSTANTS[AC_mu]         = 3.0;
-
-    // -----------------------------------------------------------------
-    // Derived active-model constants: same algebra as released MATLAB
-    // -----------------------------------------------------------------
     CONSTANTS[AC_k_ws] =
         0.004 * CONSTANTS[AC_mu];
 
@@ -219,6 +187,41 @@ inline void LandNiederer2017initConsts
       * std::pow(CONSTANTS[AC_perm50], CONSTANTS[AC_nperm])
       * 0.5
       / (0.5 - CONSTANTS[AC_XSSS] - CONSTANTS[AC_XWSS]);
+}
+
+inline void LandNiederer2017initConsts
+(
+    double* CONSTANTS,
+    double* RATES,
+    double* STATES
+)
+{
+    // -----------------------------------------------------------------
+    // Original Land active-model parameters
+    // -----------------------------------------------------------------
+    CONSTANTS[AC_perm50]      = 0.35;
+    CONSTANTS[AC_TRPN_n]      = 2.0;
+    CONSTANTS[AC_koff]        = 0.1;
+    CONSTANTS[AC_dr]          = 0.25;
+    CONSTANTS[AC_wfrac]       = 0.5;
+    CONSTANTS[AC_TOT_A]       = 25.0;
+    CONSTANTS[AC_ktm_unblock] = 1.0;
+    CONSTANTS[AC_beta_1]      = -2.4;
+    CONSTANTS[AC_beta_0]      = 2.3;
+    CONSTANTS[AC_gamma]       = 0.0085;
+    CONSTANTS[AC_gamma_wu]    = 0.615;
+    CONSTANTS[AC_phi]         = 2.23;
+
+    // -----------------------------------------------------------------
+    // Original INTACT human parameter branch
+    // -----------------------------------------------------------------
+    CONSTANTS[AC_nperm]      = 5.0;
+    CONSTANTS[AC_ca50_ref]   = 0.805; // uM
+    CONSTANTS[AC_Tref]       = 120.0; // kPa
+    CONSTANTS[AC_nu]         = 7.0;
+    CONSTANTS[AC_mu]         = 3.0;
+
+    LandNiederer2017deriveConstants(CONSTANTS);
 
     // -----------------------------------------------------------------
     // Original passive-model parameters
