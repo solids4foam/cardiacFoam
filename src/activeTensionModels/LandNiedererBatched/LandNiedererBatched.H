@@ -57,8 +57,6 @@ class LandNiedererBatched
     }
     mutable scalarField restartTa_;
 
-    void updateDerivedConstants();
-
 protected:
 
     virtual const char* const* ioConstantNames() const override;

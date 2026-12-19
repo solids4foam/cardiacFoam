@@ -75,8 +75,6 @@ class LandNiederer
     mutable scalar currentLambda_;
     mutable scalar currentLambdaRate_;
 
-    void updateDerivedConstants();
-
 protected:
 
     virtual const PtrList<scalarField>* ioStatesPtr() const override

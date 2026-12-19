@@ -127,31 +127,16 @@ Foam::NashPanfilov::NashPanfilov
         protoStates.data()
     );
 
-    if (dict.found("constants"))
-    {
-        const dictionary& cDict = dict.subDict("constants");
-        for (label k = 0; k < NUM_CONSTANTS; ++k)
-        {
-            const word name(NashPanfilovCONSTANTS_NAMES[k]);
-            if (cDict.found(name))
-            {
-                CONSTANTS_[k] = cDict.get<scalar>(name);
-            }
-        }
-    }
-
-    if (dict.found("initialStates"))
-    {
-        const dictionary& sDict = dict.subDict("initialStates");
-        for (label k = 0; k < NUM_STATES; ++k)
-        {
-            const word name(NashPanfilovSTATES_NAMES[k]);
-            if (sDict.found(name))
-            {
-                protoStates[k] = sDict.get<scalar>(name);
-            }
-        }
-    }
+    readOverrides
+    (
+        dict, "constants", NashPanfilovCONSTANTS_NAMES, NUM_CONSTANTS,
+        CONSTANTS_.data()
+    );
+    readOverrides
+    (
+        dict, "initialStates", NashPanfilovSTATES_NAMES, NUM_STATES,
+        protoStates.data()
+    );
 
     forAll(STATES_, integrationPtI)
     {

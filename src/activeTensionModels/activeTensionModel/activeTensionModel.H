@@ -85,6 +85,33 @@ protected:
     mutable activeTensionIO::ExportedNamesCache exportedNamesCache_;
     mutable activeTensionIO::ExportedNamesCache debugNamesCache_;
 
+    //- Overwrite values[i] by the entry names[i] of the sub-dictionary key
+    //  of dict; false when dict has no such sub-dictionary
+    static bool readOverrides
+    (
+        const dictionary& dict,
+        const word& key,
+        const char* const* names,
+        const label n,
+        scalar* values
+    )
+    {
+        if (!dict.found(key))
+        {
+            return false;
+        }
+        const dictionary& overrides = dict.subDict(key);
+        for (label i = 0; i < n; ++i)
+        {
+            const word name(names[i]);
+            if (overrides.found(name))
+            {
+                values[i] = overrides.get<scalar>(name);
+            }
+        }
+        return true;
+    }
+
     // ---- Optional metadata hooks for generic I/O ----
     // Derived classes override these to enable base-class write/export/debug.
 

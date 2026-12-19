@@ -220,41 +220,21 @@ Foam::LandNiedererTWorldBatched::LandNiedererTWorldBatched
         protoStates.data()
     );
 
-    if (dict.found("constants"))
+    if
+    (
+        readOverrides
+        (
+            dict, "constants", ioConstantNames(), NUM_CONSTANTS,
+            CONSTANTS_.data()
+        )
+    )
     {
-        const dictionary& cDict = dict.subDict("constants");
-        for (label k = 0; k < NUM_CONSTANTS; ++k)
-        {
-            const word name(ioConstantNames()[k]);
-            if (cDict.found(name)) CONSTANTS_[k] = cDict.get<scalar>(name);
-        }
-
-        // Re-derive dependent constants
-        CONSTANTS_[AC_fPKA_TnI] =
-            1.45 - 0.45 * (1.0 - CONSTANTS_[AC_fTnI_PKA]) / (1.0 - CONSTANTS_[AC_fracTnIpo]);
-        CONSTANTS_[AC_XSSS] = CONSTANTS_[AC_dr] * 0.5;
-        CONSTANTS_[AC_XWSS] = (1.0 - CONSTANTS_[AC_dr]) * CONSTANTS_[AC_wfrac] * 0.5;
-        CONSTANTS_[AC_A] = CONSTANTS_[AC_TOT_A] * CONSTANTS_[AC_dr] /
-                           ((1.0 - CONSTANTS_[AC_dr]) * CONSTANTS_[AC_wfrac] + CONSTANTS_[AC_dr]);
-        CONSTANTS_[AC_PKAForceMultiplier] = 1.0 + 0.26 * CONSTANTS_[AC_fMyBPC_PKA];
-        CONSTANTS_[AC_k_uw] = 0.026 * CONSTANTS_[AC_nu];
-        CONSTANTS_[AC_k_ws] = 0.004 * (1.0 + CONSTANTS_[AC_fMyBPC_PKA] / 2.0) * CONSTANTS_[AC_mu];
-        CONSTANTS_[AC_k_wu] = CONSTANTS_[AC_k_uw] * (1.0 / CONSTANTS_[AC_wfrac] - 1.0) - CONSTANTS_[AC_k_ws];
-        CONSTANTS_[AC_k_su] = CONSTANTS_[AC_k_ws] * (1.0 / CONSTANTS_[AC_dr] - 1.0) * CONSTANTS_[AC_wfrac];
-        CONSTANTS_[AC_cds] = CONSTANTS_[AC_phi] * CONSTANTS_[AC_k_ws] * CONSTANTS_[AC_wfrac] * (1.0 - CONSTANTS_[AC_dr]) / CONSTANTS_[AC_dr];
-        CONSTANTS_[AC_cdw] = CONSTANTS_[AC_phi] * CONSTANTS_[AC_k_uw] * (1.0 - CONSTANTS_[AC_wfrac]) / CONSTANTS_[AC_wfrac];
-        CONSTANTS_[AC_ktm_block] = CONSTANTS_[AC_ktm_unblock] * std::pow(CONSTANTS_[AC_perm50], CONSTANTS_[AC_nperm]) * 0.5 / (0.5 - CONSTANTS_[AC_XSSS] - CONSTANTS_[AC_XWSS]);
+        LandNiedererTWorld2025deriveConstants(CONSTANTS_.data());
     }
-
-    if (dict.found("initialStates"))
-    {
-        const dictionary& sDict = dict.subDict("initialStates");
-        for (label k = 0; k < NUM_STATES; ++k)
-        {
-            const word name(ioStateNames()[k]);
-            if (sDict.found(name)) protoStates[k] = sDict.get<scalar>(name);
-        }
-    }
+    readOverrides
+    (
+        dict, "initialStates", ioStateNames(), NUM_STATES, protoStates.data()
+    );
 
     for (label cellI = 0; cellI < nCells_; ++cellI)
     {

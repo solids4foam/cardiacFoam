@@ -101,25 +101,14 @@ Foam::NashPanfilovBatched::NashPanfilovBatched
 
     scalarField protoStates(NUM_STATES, 0.0);
 
-    if (dict.found("constants"))
-    {
-        const dictionary& cDict = dict.subDict("constants");
-        for (label k = 0; k < NUM_CONSTANTS; ++k)
-        {
-            const word name(ioConstantNames()[k]);
-            if (cDict.found(name)) CONSTANTS_[k] = cDict.get<scalar>(name);
-        }
-    }
-
-    if (dict.found("initialStates"))
-    {
-        const dictionary& sDict = dict.subDict("initialStates");
-        for (label k = 0; k < NUM_STATES; ++k)
-        {
-            const word name(ioStateNames()[k]);
-            if (sDict.found(name)) protoStates[k] = sDict.get<scalar>(name);
-        }
-    }
+    readOverrides
+    (
+        dict, "constants", ioConstantNames(), NUM_CONSTANTS, CONSTANTS_.data()
+    );
+    readOverrides
+    (
+        dict, "initialStates", ioStateNames(), NUM_STATES, protoStates.data()
+    );
 
     for (label cellI = 0; cellI < nCells_; ++cellI)
     {
