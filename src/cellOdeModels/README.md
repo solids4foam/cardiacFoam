@@ -24,9 +24,12 @@ signals. The signals are those of `CouplingSignal` in `couplingModels`,
 each with one unit; `cellOdeCoupling` holds one value per signal:
 
 - **state signals**, published from its own trial state before any rate
-  is evaluated: voltage (mV) and calcium (mM) for an ionic model;
+  is evaluated: voltage (mV) and calcium (mM) for an ionic model, and for
+  a model with two calcium regions the calcium of each region and the
+  volume fraction of the first;
 - **rate signals**, produced while its rates are evaluated: tension (kPa)
-  and the troponin binding rate (1/ms) for a Land model;
+  and the troponin binding rate (1/ms) for a Land model, one per region
+  for a Land model with two calcium regions;
 - **required signals**, which another component, the caller or an
   external provider must supply: calcium, fibre stretch and its rate
   (1/ms) for a Land model.
@@ -47,8 +50,9 @@ is computed before the component that reads it.
 
 At each trial stage every component first publishes its state signals
 from the trial state; the components then evaluate their rates in that
-order. Calcium is therefore known when Land evaluates, and T-World can
-use the troponin binding rate Land returns in the same stage. An observation
+order. Calcium is therefore known when Land evaluates, and an ionic
+model with the troponin switch (T-World, TNNP) can use the troponin
+binding rate Land returns in the same stage. An observation
 pass re-evaluates the rate providers on the accepted state, so tension
 and current never come from a rejected trial.
 

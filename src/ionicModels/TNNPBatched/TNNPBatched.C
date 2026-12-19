@@ -513,7 +513,8 @@ void Foam::TNNPBatched::evaluateState
         const_cast<scalarUList&>(stateValues).data(),
         algebraicValues.data(),
         solveVmWithinODESolver(),
-        stimulusProtocol()
+        stimulusProtocol(),
+        troponinBindingRate()
     );
 }
 

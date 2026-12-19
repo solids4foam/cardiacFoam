@@ -45,17 +45,27 @@ namespace Foam
 {
     const ionicModelFamilyInfo& GaurFamilyInfo()
     {
-        static const ionicModelFamilyInfo info
+        static const ionicModelFamilyInfo info = []()
         {
-            NUM_CONSTANTS,
-            NUM_STATES,
-            NUM_ALGEBRAIC,
-            GaurCONSTANTS_NAMES,
-            GaurSTATES_NAMES,
-            GaurALGEBRAIC_NAMES,
-            cell_v,
-            cai
-        };
+            ionicModelFamilyInfo i
+            {
+                NUM_CONSTANTS,
+                NUM_STATES,
+                NUM_ALGEBRAIC,
+                GaurCONSTANTS_NAMES,
+                GaurSTATES_NAMES,
+                GaurALGEBRAIC_NAMES,
+                cell_v,
+                cai
+            };
+            // Calcium signal: volume average of the t-tubular (cai) and
+            // non-t-tubular (cai2) regions
+            i.calcium2StateI = cai2;
+            i.calcium1FractionI = AC_vmyo1frac;
+            // Troponin capacity of each region, for troponin feedback
+            i.troponinCapacityI = AC_trpnmax;
+            return i;
+        }();
         return info;
     }
 }
@@ -197,7 +207,8 @@ Foam::scalar Foam::Gaur::finishPoint(label i, scalar tEnd)
         STATESI.data(),
         ALGEBRAICI.data(),
         solveVmWithinODESolver(),
-        stimulusProtocol()
+        stimulusProtocol(),
+        troponinBindingRate()
     );
     return ALGEBRAICI[Iion_cm];
 }
@@ -253,7 +264,8 @@ void Foam::Gaur::nativeRates
         const_cast<scalar*>(y),
         ALGEBRAIC_TMP.data(),
         solveVmWithinODESolver(),
-        stimulusProtocol()
+        stimulusProtocol(),
+        troponinBindingRate()
     );
 
     if (!solveVmWithinODESolver())

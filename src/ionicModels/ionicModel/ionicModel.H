@@ -166,6 +166,52 @@ class ionicModel
         //  or -1 for a model without calcium
         virtual label calciumStateIndex() const { return -1; }
 
+        //- Second cytosolic calcium state of a model with two calcium
+        //  regions, or -1
+        virtual label calcium2StateIndex() const { return -1; }
+
+        //- Volume fraction of the calciumStateIndex region at point i,
+        //  for a model with two calcium regions
+        virtual scalar calcium1Fraction(const label) const { return 1; }
+
+        //- Cytosolic calcium (mM) at point i from a reader of its states:
+        //  the calcium state, or the volume average of the two regions
+        template<class Read>
+        scalar cytosolicCalcium(const label i, Read read) const
+        {
+            const label c2 = calcium2StateIndex();
+            if (c2 < 0)
+            {
+                return read(calciumStateIndex());
+            }
+            const scalar f = calcium1Fraction(i);
+            return f*read(calciumStateIndex()) + (1 - f)*read(c2);
+        }
+
+        //- Calcium of one region, or the volume fraction of the first,
+        //  at point i of a model with two calcium regions
+        template<class Read>
+        scalar calciumRegionSignal
+        (
+            const label i, const CouplingSignal s, Read read
+        ) const
+        {
+            switch (s)
+            {
+                case CouplingSignal::CAI_REGION_1:
+                    return read(calciumStateIndex());
+                case CouplingSignal::CAI_REGION_2:
+                    return read(calcium2StateIndex());
+                case CouplingSignal::REGION_1_FRACTION:
+                    return calcium1Fraction(i);
+                default:
+                    FatalErrorInFunction
+                        << couplingSignalName(s) << " is not a calcium"
+                        << " region signal" << abort(FatalError);
+                    return 0;
+            }
+        }
+
         const dictionary& cellSettings() const override { return dict_; }
         word cellName() const override { return type(); }
         bool supportsCellExecution(bool batch) const override

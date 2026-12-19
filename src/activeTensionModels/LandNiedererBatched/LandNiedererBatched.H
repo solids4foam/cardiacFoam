@@ -76,6 +76,11 @@ protected:
         return 1000.0;
     }
 
+    virtual label troponinStateIndex() const override
+    {
+        return TRPN;
+    }
+
     virtual void evaluateHotPathStateForCell
     (
         label cellI,

@@ -446,7 +446,9 @@ CARDIAC_HOST_DEVICE inline void GaurComputeVariablesBatch
 
         const double diff_cacsr = Bcacsr * (Jtr2 - s_CICR_Jrel2);
         const double diff_cai = Bcai * (-(IpCa_val + ICab_val - 2.0 * INaCa_i_val) * c_Acap / (2.0 * 2.0 * c_F * c_vmyo1) - Jup * c_vnsr1 / c_vmyo1 + Jdiff * c_vss / c_vmyo1 - Jgap);
-        const double diff_cai2 = Bcai2 * (s_CICR_Jrel2 * (c_vcsr / c_vmyo2) + Jgap * c_vmyo2 / c_vmyo1 - Jup2 * c_vnsr2 / c_vmyo2);
+        // Gap flux scaled by vmyo1/vmyo2 to conserve calcium; the
+        // published CellML scales it by vmyo2/vmyo1.
+        const double diff_cai2 = Bcai2 * (s_CICR_Jrel2 * (c_vcsr / c_vmyo2) + Jgap * c_vmyo1 / c_vmyo2 - Jup2 * c_vnsr2 / c_vmyo2);
         const double diff_cajsr = Bcajsr * (Jtr - Jrel);
         const double diff_cass = Bcass * (-(ICaL_val - 2.0 * INaCa_ss_val) * c_Acap / (2.0 * 2.0 * c_F * c_vss) + Jrel * c_vjsr / c_vss - Jdiff);
 

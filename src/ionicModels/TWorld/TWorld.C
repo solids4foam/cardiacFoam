@@ -367,7 +367,10 @@ void Foam::TWorldCell::initialiseCell(label point, scalar* y, unsigned exchanges
     }
 }
 
-void Foam::TWorldCell::publishCell(const scalar* y, cellSignals& stage) const
+void Foam::TWorldCell::publishCell
+(
+    label, const scalar* y, cellSignals& stage
+) const
 {
     stage[CouplingSignal::CAI] = y[cai];
     stage[CouplingSignal::VM] = y[v];

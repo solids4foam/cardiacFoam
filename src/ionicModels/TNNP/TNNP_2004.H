@@ -163,6 +163,7 @@ static const char* TNNP_CONSTANTS_NAMES[NUM_CONSTANTS] = {
     "Vmax_up",
     "Buf_c",
     "K_buf_c",
+    "Tn_c_max",
     "Buf_sr",
     "K_buf_sr",
     "V_sr",
@@ -404,6 +405,7 @@ CONSTANTS[V_leak] = 8e-5;
 CONSTANTS[Vmax_up] = 0.000425;
 CONSTANTS[Buf_c] = 0.15;
 CONSTANTS[K_buf_c] = 0.001;
+CONSTANTS[Tn_c_max] = 0.07;
 CONSTANTS[Buf_sr] = 10;
 CONSTANTS[K_buf_sr] = 0.3;
 CONSTANTS[V_sr] = 1094;
@@ -412,7 +414,17 @@ CONSTANTS[tau_fCa] = 2.00000;
 }
 
 inline void
-TNNPcomputeRates(double VOI, double* CONSTANTS, double* RATES, double* STATES, double* ALGEBRAIC, bool solveVmWithinODESolver, const Foam::StimulusProtocol& stimulus)
+TNNPcomputeRates
+(
+    double VOI,
+    double* CONSTANTS,
+    double* RATES,
+    double* STATES,
+    double* ALGEBRAIC,
+    bool solveVmWithinODESolver,
+    const Foam::StimulusProtocol& stimulus,
+    const double* troponinBindingRate
+)
 {
 
 //INa
@@ -536,8 +548,18 @@ ALGEBRAIC[i_rel] =  (( CONSTANTS[a_rel]*pow(STATES[Ca_SR], 2.00000))/(pow(CONSTA
 ALGEBRAIC[i_up] = CONSTANTS[Vmax_up]/(1.00000+pow(CONSTANTS[K_up], 2.00000)/pow(STATES[Ca_i], 2.00000));
 ALGEBRAIC[i_leak] =  CONSTANTS[V_leak]*(STATES[Ca_SR] - STATES[Ca_i]);
 ALGEBRAIC[ddt_Ca_i_total] = (( (- ((ALGEBRAIC[i_CaL]+ALGEBRAIC[i_b_Ca]+ALGEBRAIC[i_p_Ca]) -  2.00000*ALGEBRAIC[i_NaCa])/( 2.00000*CONSTANTS[V_c]*CONSTANTS[F]))*CONSTANTS[Cm]+ALGEBRAIC[i_leak]) - ALGEBRAIC[i_up])+ALGEBRAIC[i_rel];
-ALGEBRAIC[f_JCa_i_free] = 1.00000/(1.00000+( CONSTANTS[Buf_c]*CONSTANTS[K_buf_c])/pow(STATES[Ca_i]+CONSTANTS[K_buf_c], 2.00000));
-RATES[Ca_i] =  ALGEBRAIC[ddt_Ca_i_total]*ALGEBRAIC[f_JCa_i_free];
+// With a troponin binding rate, the troponin share of the rapid buffer leaves
+// Buf_c and binds calcium at that rate (Tn_c_max in mM, rate in 1/ms).
+const double rapidBufferCapacity = troponinBindingRate
+  ? CONSTANTS[Buf_c] - CONSTANTS[Tn_c_max]
+  : CONSTANTS[Buf_c];
+ALGEBRAIC[f_JCa_i_free] = 1.00000/(1.00000+( rapidBufferCapacity*CONSTANTS[K_buf_c])/pow(STATES[Ca_i]+CONSTANTS[K_buf_c], 2.00000));
+RATES[Ca_i] = troponinBindingRate
+  ? (
+        ALGEBRAIC[ddt_Ca_i_total]
+      - CONSTANTS[Tn_c_max]*(*troponinBindingRate)
+    )*ALGEBRAIC[f_JCa_i_free]
+  : ALGEBRAIC[ddt_Ca_i_total]*ALGEBRAIC[f_JCa_i_free];
 ALGEBRAIC[ddt_Ca_sr_total] =  (CONSTANTS[V_c]/CONSTANTS[V_sr])*(ALGEBRAIC[i_up] - (ALGEBRAIC[i_rel]+ALGEBRAIC[i_leak]));
 ALGEBRAIC[f_JCa_sr_free] = 1.00000/(1.00000+( CONSTANTS[Buf_sr]*CONSTANTS[K_buf_sr])/pow(STATES[Ca_SR]+CONSTANTS[K_buf_sr], 2.00000));
 RATES[Ca_SR] =  ALGEBRAIC[ddt_Ca_sr_total]*ALGEBRAIC[f_JCa_sr_free];

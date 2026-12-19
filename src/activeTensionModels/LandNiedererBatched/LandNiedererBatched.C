@@ -111,6 +111,12 @@ LandNiedererBatched::LandNiedererBatched
     lambdaRate_(num, 0.0),
     restartTa_(num, 0.0)
 {
+    if (dict_.lookupOrDefault<label>("calciumRegions", 1) != 1)
+    {
+        FatalIOErrorInFunction(dict_)
+            << "LandNiedererBatched has one calcium region; use the scalar"
+            << " LandNiederer for calciumRegions 2" << exit(FatalIOError);
+    }
     const word requestedSignal = dict_.lookupOrDefault<word>("couplingSignal", "Cai");
     if (!(requestedSignal == "Cai" || requestedSignal == "cai"))
     {

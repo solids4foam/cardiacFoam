@@ -65,6 +65,7 @@ enum CONSTANTS_INDEX {
     Vmax_up,
     Buf_c,
     K_buf_c,
+    Tn_c_max,
     Buf_sr,
     K_buf_sr,
     V_sr,
@@ -187,6 +188,20 @@ void
 TNNPinitConsts(double* CONSTANTS, double* RATES, double *STATES, int tissueFlag, const Foam::dictionary& stimulus);
 void
 TNNPcomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STATES, double* ALGEBRAIC, bool solveVmWithinODESolver, const Foam::StimulusProtocol& stimulus);
+//- Rates of the TNNP states. The troponin binding rate (fraction per ms) of a
+//  tension model is optional: with it the calcium balance takes the troponin
+//  share Tn_c_max out of the rapid buffer Buf_c and binds calcium at that
+//  rate, without it the original rapid buffer is used.
 void
-TNNPcomputeRates(double VOI, double* CONSTANTS, double* RATES, double* STATES, double* ALGEBRAIC, bool solveVmWithinODESolver, const Foam::StimulusProtocol& stimulus);
+TNNPcomputeRates
+(
+    double VOI,
+    double* CONSTANTS,
+    double* RATES,
+    double* STATES,
+    double* ALGEBRAIC,
+    bool solveVmWithinODESolver,
+    const Foam::StimulusProtocol& stimulus,
+    const double* troponinBindingRate = nullptr
+);
 

@@ -489,8 +489,23 @@ public:
 
                 if (caiIdx >= 0 && caiIdx < ioNumStates())
                 {
-                    return gpuStateValue(i, caiIdx);
+                    return cytosolicCalcium
+                    (
+                        i,
+                        [this, i](const label j)
+                        {
+                            return gpuStateValue(i, j);
+                        }
+                    );
                 }
+            }
+            else if (hasSignal(s))
+            {
+                return calciumRegionSignal
+                (
+                    i, s,
+                    [this, i](const label j) { return gpuStateValue(i, j); }
+                );
             }
 
             return ionicModel::signal(i, s);

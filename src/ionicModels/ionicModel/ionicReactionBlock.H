@@ -37,30 +37,115 @@ class ionicReactionBlock final : public cellOdeModel
     mutable scalarField y_, rates_;
     mutable List<cellGate> gates_;
 
+    //- Troponin binding rate of each calcium region, in native time
+    mutable scalar troponinRates_[2] = {0, 0};
+
     label calcium() const
     {
         return model_.familyInfo().calciumStateI;
     }
 
+    bool twoRegions() const
+    {
+        return model_.familyInfo().calcium2StateI >= 0;
+    }
+
+    //- Is a troponin binding rate of a tension model selected and does
+    //  the model's calcium balance take it?
+    bool troponinFeedback(unsigned exchanges) const
+    {
+        return model_.familyInfo().troponinCapacityI >= 0
+            && (exchanges & troponinBindingRates);
+    }
+
+    //- The troponin binding rates the model takes: one for its calcium,
+    //  or one per region of a two-region model
+    couplingSignalSet troponinInputs() const
+    {
+        return twoRegions()
+          ? couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE_REGION_1)
+          | couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE_REGION_2)
+          : couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE);
+    }
+
     template<class Read>
-    void publish(Read read, cellSignals& stage) const
+    void publish(label i, Read read, cellSignals& stage) const
     {
         const auto& u = model_.familyInfo();
         stage[CouplingSignal::VM] = read(u.voltageStateI)*u.spanMv - u.offsetMv;
-        if (calcium() >= 0) stage[CouplingSignal::CAI] = read(calcium());
+        if (calcium() >= 0)
+        {
+            stage[CouplingSignal::CAI] = model_.cytosolicCalcium(i, read);
+        }
+        if (twoRegions())
+        {
+            for
+            (
+                const CouplingSignal s
+              : {
+                    CouplingSignal::CAI_REGION_1,
+                    CouplingSignal::CAI_REGION_2,
+                    CouplingSignal::REGION_1_FRACTION
+                }
+            )
+            {
+                stage[s] = model_.calciumRegionSignal(i, s, read);
+            }
+        }
     }
 
 public:
     explicit ionicReactionBlock(Model& model) : model_(model) {}
 
+    //- Run evaluate with the troponin binding rates of the stage given to
+    //  the model, when the feedback is selected; the model holds them only
+    //  for that call, also when it stops with an error
+    template<class Evaluate>
+    void withTroponinRates
+    (
+        const cellSignals& stage, unsigned exchanges, Evaluate evaluate
+    ) const
+    {
+        struct release
+        {
+            Model& model;
+            ~release() { model.troponinRate_ = nullptr; }
+        } guard{model_};
+
+        if (troponinFeedback(exchanges))
+        {
+            // Per ms to per native time unit
+            const scalar divisor = model_.familyInfo().timeDivisor;
+            if (twoRegions())
+            {
+                troponinRates_[0] = divisor
+                   *stage[CouplingSignal::TROPONIN_BINDING_RATE_REGION_1];
+                troponinRates_[1] = divisor
+                   *stage[CouplingSignal::TROPONIN_BINDING_RATE_REGION_2];
+            }
+            else
+            {
+                troponinRates_[0] = divisor
+                   *stage[CouplingSignal::TROPONIN_BINDING_RATE];
+            }
+            model_.troponinRate_ = troponinRates_;
+        }
+        evaluate();
+    }
+
     label cellSize(unsigned) const override { return model_.familyInfo().nStates; }
     // A model takes a signal of another model only where its own
-    // equations have the switch for it.
-    couplingSignalSet requiredSignals(unsigned) const override { return 0; }
+    // equations have the switch for it: the troponin binding rate, for a
+    // model that names its troponin capacity; one rate per calcium region.
+    couplingSignalSet requiredSignals(unsigned exchanges) const override
+    {
+        return troponinFeedback(exchanges) ? troponinInputs() : 0u;
+    }
     unsigned stateSignals() const override
     {
         return couplingSignalBit(CouplingSignal::VM)
-             | (calcium() >= 0 ? couplingSignalBit(CouplingSignal::CAI) : 0u);
+             | (calcium() >= 0 ? couplingSignalBit(CouplingSignal::CAI) : 0u)
+             | (twoRegions() ? calciumRegionSignals : 0u);
     }
     bool hasGates() const override { return model_.isBatched(); }
 
@@ -70,9 +155,9 @@ public:
         for (label j=0; j<view.width; ++j) y[j] = view.value(i, j);
     }
 
-    void publishCell(const scalar* y, cellSignals& stage) const override
+    void publishCell(label i, const scalar* y, cellSignals& stage) const override
     {
-        publish([&](label j) { return y[j]; }, stage);
+        publish(i, [&](label j) { return y[j]; }, stage);
     }
 
     void publishBatch(const cellBatch& batch) const override
@@ -81,7 +166,10 @@ public:
         for (label k=0; k<batch.count; ++k)
         {
             const label i = batch.point(k);
-            publish([&](label j) { return view.value(i, j); }, batch.signals[k]);
+            publish
+            (
+                i, [&](label j) { return view.value(i, j); }, batch.signals[k]
+            );
         }
     }
 
@@ -99,7 +187,8 @@ public:
     void cellRates
     (
         label i, scalar t, const scalar* y, scalar* rates,
-        const cellOdeInputs& input, cellSignals&, unsigned, cellGate* gates
+        const cellOdeInputs& input, cellSignals& stage, unsigned exchanges,
+        cellGate* gates
     ) const override
     {
         const auto& u = model_.familyInfo();
@@ -111,7 +200,11 @@ public:
                 model_.stimulusProtocol(), input.stimulated
             );
         }
-        model_.trialRates(i, nativeTime, y, rates, gates);
+        withTroponinRates
+        (
+            stage, exchanges,
+            [&]() { model_.trialRates(i, nativeTime, y, rates, gates); }
+        );
         if (u.timeDivisor != 1)
         {
             for (label j=0; j<u.nStates; ++j)

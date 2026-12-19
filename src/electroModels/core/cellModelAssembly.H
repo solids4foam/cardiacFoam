@@ -55,7 +55,8 @@ struct reactionBlock
 using reactionBlocks = PtrList<reactionBlock>;
 
 // The optional exchanges switched on by the tension model's dictionary:
-// troponinFeedback selects the troponin binding rate.
+// troponinFeedback selects the troponin binding rates the tension model
+// supplies (one, or one per calcium region).
 couplingSignalSet selectedExchanges(const activeTensionModel& tension);
 
 void mountReaction

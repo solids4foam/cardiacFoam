@@ -14,7 +14,7 @@ Grouped by the tissue each model represents. "Biophysical" models describe the i
 | `BuenoOrovio` | human | phenomenological, four variables | Bueno-Orovio, Cherry and Fenton (2008), Journal of Theoretical Biology, [doi:10.1016/j.jtbi.2008.03.029](https://doi.org/10.1016/j.jtbi.2008.03.029) |
 | `ToRORd_dynCl` | human | biophysical, with dynamic intracellular chloride | Tomek et al. (2020), bioRxiv, [doi:10.1101/2020.06.01.127043](https://doi.org/10.1101/2020.06.01.127043) |
 | `TWorld` | human | biophysical, with calcium handling, contraction and β-adrenergic signalling | Tomek et al. (2025), bioRxiv, [doi:10.1101/2025.03.24.645031](https://doi.org/10.1101/2025.03.24.645031) |
-| `Gaur` | pig | biophysical | Gaur et al. (2021), PLOS Computational Biology, [doi:10.1371/journal.pcbi.1009137](https://doi.org/10.1371/journal.pcbi.1009137) |
+| `Gaur` | pig | biophysical, two cytosolic calcium regions ([differences from the publication](Gaur/README.md)) | Gaur et al. (2021), PLOS Computational Biology, [doi:10.1371/journal.pcbi.1009137](https://doi.org/10.1371/journal.pcbi.1009137) |
 | `AlievPanfilov` | dog | phenomenological, two variables | Aliev and Panfilov (1996), Chaos, Solitons & Fractals, [doi:10.1016/0960-0779(95)00089-5](https://doi.org/10.1016/0960-0779(95)00089-5) |
 
 ### Atrial
@@ -69,6 +69,18 @@ ionicModels
 
 Each block writes its restart state to `<Model>State.<block>`, and beside it `ionicModelCells.<block>`, the cell of each of its rows; `redistributeRestartState` moves both, and a restart stops if the two do not match the block's cells. With a myocardium `cellZone`, `redistributeRestartState` does not yet move block states and warns that a restart from that time lacks them. Exported variables are written per cell from that cell's model, and are zero where the model has no such variable. Pre-pacing, verification models and `eikonalMonodomainPvjCoupler` stop with an error when `ionicModels` is set. [purkinjeRestitution2D](../../tutorials/electrophysiologyProtocols/purkinjeRestitution2D/README.md) (`monodomain` variant) runs a Courtemanche half and a BuenoOrovio half.
 
+### Differences from the published models
+
+Every equation, constant or signal that differs from a model's publication
+is listed here, with the reason in the model's own README.
+
+| Model | Difference | Why |
+| --- | --- | --- |
+| `Gaur` | the gap flux enters `cai2` scaled by `vmyo1/vmyo2` (published: `vmyo2/vmyo1`) | the published scaling creates calcium whenever `cai` exceeds `cai2`; see [Gaur](Gaur/README.md#gap-flux-into-cai2) |
+| `Gaur` | the calcium signal `Cai` is the volume average of `cai` and `cai2` | `cai` alone is the t-tubular region only; see [Gaur](Gaur/README.md#calcium-signal) |
+| `Gaur` | with `troponinFeedback yes`, troponin leaves `Bcai` and `Bcai2` and each region binds `trpnmax` times the rate of its own Land region | dynamic, stretch-dependent troponin binding per region in place of the rapid buffer; without feedback the buffers are the published ones; see [Gaur](Gaur/README.md#troponin-feedback) |
+| `TNNP` | added constant `Tn_c_max` (0.07 mM), the troponin share of `Buf_c` | used only with `troponinFeedback yes`, where the troponin binding rate of a tension model replaces that share of the rapid buffer (Radišić et al., MOX Report 16/2025, eq. 25); without feedback the equations are the published ones. The value is the troponin capacity of the O'Hara–Rudy family, not a value from that report |
+
 ### Extreme potentials
 
 Under a shock `Vm` can reach volts and `Cai` far exceeds its physiological range, where a gate expression such as `1/(1 + exp(x))` would overflow and `FOAM_SIGFPE` would stop the run. The models evaluate these forms through `ionicModel/safeSigmoid.H`: the original expression wherever it does not overflow, the same value written with `exp(-x)` beyond. Other exponentials still bound the range; in `TNNP`, `alpha_h` overflows below about -4.9 V and the L-type calcium term above about +9.5 V.
@@ -108,14 +120,24 @@ the block for its active state subset and optional binding feedback.
 
 Each model names its calcium state in its family information, next to
 the voltage state (`Ca_i`, `Cai`, `cai` or `calcium_Cai`, depending on the
-model). A model that names none provides no `Cai`.
+model). A model that names none provides no `Cai`. A model with two
+cytosolic calcium regions also names the second state and the constant
+holding the volume fraction of the first; its `Cai` is the volume average
+of the two (`Gaur`).
 
 A model takes a signal from another model only where its own equations
-have the switch for it. `TWorld` has one for the troponin binding rate
-of a tension model: with `troponinFeedback` on, that rate replaces the
-model's own troponin binding in the calcium balance. For any other ionic
-model `troponinFeedback` stops at set-up, because no model consumes the
-rate.
+have the switch for it. The troponin binding rate of a tension model is
+one: with `troponinFeedback` on, that rate replaces the model's own
+troponin buffering in the calcium balance. A model with the switch names
+its troponin capacity (mM) in its family information
+(`troponinCapacityI`); the calcium balance subtracts the capacity times
+the binding rate and leaves troponin out of its rapid buffer. A model with
+two calcium regions takes one rate per region, from a tension model with
+one state set per region (`LandNiederer` with `calciumRegions 2`). `TWorld`
+specializes its block instead, because it carries its own contraction
+states and drops them when a tension model supplies the rate. For an
+ionic model without the switch `troponinFeedback` stops at set-up,
+because no model consumes the rate.
 
 For example, pair `TNNP` with `LandNiederer` for calcium drive or with
 `NashPanfilov` for voltage drive. The CPU batch equivalents use

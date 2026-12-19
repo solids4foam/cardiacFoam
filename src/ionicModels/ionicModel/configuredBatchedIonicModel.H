@@ -48,6 +48,7 @@ class configuredBatchedIonicModel
 
     mutable scalarField trialSupport_;
     scalarField reactionStates_, reactionRates_, reactionAlgebraics_;
+    mutable const scalar* troponinRate_ = nullptr;
 
     const ionicModelFamilyInfo& familyInfo() const { return metadata_; }
     void trialRates(label, scalar, const scalar*, scalar*, cellGate*) const;
@@ -62,6 +63,12 @@ protected:
     mutable PtrList<scalarField> HETEROGENEOUS_CONSTANTS_;
     mutable PtrList<scalarField> HETEROGENEOUS_INITIAL_STATES_;
     ionicModelFamilyInfo metadata_;
+
+    //- Troponin binding rate of the tension model for the per-cell rate
+    //  call in progress (fraction per native time unit), or null without
+    //  feedback. A model with two calcium regions gets one rate per region.
+    //  Whole-batch and device kernels run without it.
+    const scalar* troponinBindingRate() const { return troponinRate_; }
 
     configuredBatchedIonicModel
     (
@@ -157,6 +164,21 @@ public:
     label calciumStateIndex() const override
     {
         return familyInfo().calciumStateI;
+    }
+    label calcium2StateIndex() const override
+    {
+        return familyInfo().calcium2StateI;
+    }
+    scalar calcium1Fraction(const label i) const override
+    {
+        const label k = familyInfo().calcium1FractionI;
+        if (k < 0)
+        {
+            FatalErrorInFunction
+                << type() << " names a second calcium state but no volume"
+                << " fraction constant" << exit(FatalError);
+        }
+        return constants(i)[k];
     }
     const cellOdeModel* cellOde() const override { return &reaction_; }
     void prepareReaction(label i, scalar volts, cellOdeInputs& input) override

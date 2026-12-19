@@ -192,6 +192,12 @@ bool Foam::ionicModel::hasSignal(const CouplingSignal s) const
         {
             return caiIdx >= 0;
         }
+        case CouplingSignal::CAI_REGION_1:
+        case CouplingSignal::CAI_REGION_2:
+        case CouplingSignal::REGION_1_FRACTION:
+        {
+            return caiIdx >= 0 && calcium2StateIndex() >= 0;
+        }
         default:
             return false;
     }
@@ -240,8 +246,18 @@ Foam::scalar Foam::ionicModel::signal(const label i,
         const label caiIdx = calciumStateIndex();
         if (caiIdx >= 0 && caiIdx < state.size())
         {
-            return state[caiIdx];
+            return cytosolicCalcium
+            (
+                i, [&state](const label j) { return state[j]; }
+            );
         }
+    }
+    else if (hasSignal(s))
+    {
+        return calciumRegionSignal
+        (
+            i, s, [&state](const label j) { return state[j]; }
+        );
     }
 
     FatalErrorInFunction

@@ -102,9 +102,14 @@ execution mode. A single tension model retains its mesh-order state and
 restart files. Composite pre-pacing remains unavailable.
 
 Set `troponinFeedback yes;` in `constant/activeTensionProperties`
-for same-stage binding feedback from `LandNiedererTWorld` to `TWorld`.
-The default is off. TNNP drives tension one way, even with the same
-integration stages.
+for same-stage troponin binding feedback from the Land models to an
+ionic model that takes it: `LandNiedererTWorld` to `TWorld`,
+`LandNiederer` (scalar or batched) to `TNNP`, and `LandNiederer` with
+`calciumRegions 2` to `Gaur`, one rate per calcium region (see
+[Gaur](../ionicModels/Gaur/README.md#troponin-feedback)). The default is off. In
+`TNNP` the rate replaces the troponin share `Tn_c_max` of the rapid
+buffer `Buf_c` (Radišić et al., MOX Report 16/2025, eq. 25); `Buf_c`
+keeps its published value, so the calcium transient is not recalibrated.
 An incompatible feedback request fails at setup. `batchSize` sets the
 CPU traversal width. Each model retains its integration settings.
 

@@ -21,6 +21,16 @@ breaks existing cases with **Breaking**.
   localCells` runs ionic and tension cells driven by an eikonal activation
   (#134).
 
+- Troponin feedback for more cell models: an ionic model declares its
+  troponin capacity in its family information and then takes the troponin
+  binding rate of a tension model with `troponinFeedback yes`. `TNNP` takes
+  it (new constant `Tn_c_max`, the troponin share of `Buf_c`), and
+  `LandNiederer` and `LandNiedererBatched` supply it.
+- `LandNiederer` with `calciumRegions 2` runs one Land state set per calcium
+  region of an ionic model with two regions and returns their
+  volume-weighted tension. With `troponinFeedback yes`, `Gaur` takes the
+  troponin binding rate of each region in that region's calcium balance.
+
 - Newton solver for the advection-diffusion eikonal: `eikonalNonlinearSolver
   newton` in `myocardiumProperties` solves the same discrete equation by PETSc
   SNES (Jacobian-free Newton-Krylov, or a coloured finite-difference Jacobian
@@ -96,6 +106,14 @@ breaks existing cases with **Breaking**.
 
 ### Fixed
 
+- `Gaur` conserves cytosolic calcium across the gap between its t-tubular
+  (`cai`) and non-t-tubular (`cai2`) regions: the gap flux now enters `cai2`
+  scaled by `vmyo1/vmyo2`. The published CellML scales it by `vmyo2/vmyo1`,
+  which creates calcium whenever `cai` exceeds `cai2`. Gaur results change,
+  scalar and batched.
+- `Gaur` gives tension models, ionic templates and `eikonalToionicWave` the
+  volume average of its two calcium regions as `Cai`, not the t-tubular
+  `cai` alone.
 - `AlievPanfilov` (scalar): a prescribed SBDF2 voltage ramp now moves
   `Vm` by the full rate times the step; it was 12.9 times too small (#134).
 - Electromechanics runs can be restarted without copying `f0` by hand:
