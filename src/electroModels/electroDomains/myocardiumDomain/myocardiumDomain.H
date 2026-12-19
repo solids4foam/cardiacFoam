@@ -58,6 +58,7 @@ protected:
 
     autoPtr<fvMeshSubset> meshSubsetPtr_;
     const fvMesh& supportMesh_;
+    const fvMesh& myocardiumMesh_;
     autoPtr<myocardiumSolver> diffusionSolverPtr_;
     volScalarField Vm_;
     volScalarField sourceField_;
@@ -100,19 +101,8 @@ protected:
 
     void updateActivationTime();
 
-    //- Advance the ionic ODE over [t0, t0+dt] and update Iion_.
-    void solveIonicCurrent(scalar t0, scalar dt);
-
     //- Recompute Iion_ at the freshly solved Vm_ without advancing the state
     void refreshIonicCurrent(scalar t);
-
-    //- The reaction step of both advance paths: the ionic ODE over
-    //  [t0, t0+dt], with the Vm-rate hint under sbdf2
-    void reactionStep(scalar t0, scalar dt);
-
-    //- The end of both advance paths, once Vm(t) is solved: under sbdf2
-    //  move Iion onto time t, then update the activation time
-    void finishStep(scalar t);
 
     //- Fatal when the ionic model has an active stimulus protocol: the PDE
     //  externalStimulus is the only stimulus of a reaction-diffusion heart
