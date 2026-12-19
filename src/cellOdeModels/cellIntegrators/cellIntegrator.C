@@ -58,42 +58,6 @@ public:
     }
 };
 
-class fixedCellIntegrator final : public cellIntegrator
-{
-    const cellStageSystem& equations_;
-    const cellIntegrationPlan plan_;
-    mutable scalarField rates_;
-    mutable List<cellGate> gates_;
-
-public:
-    fixedCellIntegrator(const cellStageSystem& equations, const cellIntegrationPlan& plan)
-    :
-        equations_(equations), plan_(plan), rates_(equations.nEqns())
-    {
-        for (const auto& block : plan.components)
-        {
-            if (block.scheme == cellComponentIntegrator::rushLarsen)
-                gates_.setSize(equations.nEqns());
-        }
-    }
-
-    void solve(scalar from, scalar to, scalarField& y, scalar& step) const override
-    {
-        step = plan_.advanceFixed
-        (
-            from, to,
-            [&](scalar t)
-            {
-                equations_.stage(t, y, rates_, gates_.empty() ? nullptr : gates_.data());
-            },
-            [&](size_t, const cellComponentIntegrator& block, scalar dt)
-            {
-                block.advance(dt, y, rates_, gates_);
-            }
-        );
-    }
-};
-
 }
 
 static cellComponentIntegrator::method scheme(const dictionary& ode)
@@ -190,9 +154,6 @@ const dictionary& cellIntegrationPlan::configure
     const std::vector<const dictionary*>& configs, unsigned exchanges, bool batched
 )
 {
-    if (models.empty() || configs.size() != models.size() || !components.empty())
-        FatalErrorInFunction << "Invalid component settings" << exit(FatalError);
-
     dictionary& controller = shared;
     label offset = 0;
     for (size_t i=0; i<models.size(); ++i)
@@ -284,28 +245,11 @@ void cellComponentIntegrator::advance
 
 autoPtr<cellIntegrator> cellIntegrator::New
 (
-    const cellStageSystem& equations, const dictionary& settings,
+    const ODESystem& equations, const dictionary& settings,
     const cellIntegrationPlan& plan
 )
 {
     if (plan.components.empty()) return New(equations, settings);
-    const bool adaptive = plan.components.front().scheme == cellComponentIntegrator::adaptive;
-    label width = 0;
-    for (const auto& c : plan.components)
-    {
-        if (c.offset != width || c.size < 1
-         || (c.scheme == cellComponentIntegrator::adaptive) != adaptive)
-        {
-            FatalErrorInFunction << "Incompatible component integration plan" << exit(FatalError);
-        }
-        width += c.size;
-    }
-    if (width != equations.nEqns() || plan.substeps < 1)
-    {
-        FatalErrorInFunction << "Invalid component layout or substeps" << exit(FatalError);
-    }
-    if (!adaptive)
-        return autoPtr<cellIntegrator>(new fixedCellIntegrator(equations, plan));
     autoPtr<standardCellIntegrator> solver(new standardCellIntegrator(equations, settings));
     solver->configure(plan);
     return autoPtr<cellIntegrator>(solver.ptr());
