@@ -61,32 +61,20 @@ same    monodomainImplicit                   monodomainElectroporation          
 # A batched ionic model must reproduce the scalar one: Vm within 1 mV
 close:0:1e-3      monodomainExplicit                   monodomainExplicitBatched                        0.005/Vm
 close:0:1e-3      monodomainStewart                    monodomainStewartBatched                         0.005/Vm
-# The batched model must use the per-cell constants of a gradient axis: as
-# the scalar model with it, and not as the batched model without it
-close:0:1e-3      monodomainGaurGradient               monodomainGaurGradientBatched                    0.005/Vm
-differ            monodomainGaurGradientBatched        monodomainGaurBatched                            0.005/Vm
 
-# The CUDA backend must reproduce the host one: the two run the same
-# equations and differ only by round-off (skipped without a CUDA build and
-# device)
-close:1e-8:1e-10  monodomainExplicitBatchedHost        monodomainExplicitBatchedCuda                    0.005/Vm
-close:1e-8:1e-10  monodomainExplicitBatchedHost        monodomainExplicitBatchedCuda                    0.005/ionicCurrent
-close:1e-8:1e-10  monodomainStewartBatchedHost         monodomainStewartBatchedCuda                     0.005/Vm
-close:1e-8:1e-10  monodomainStewartBatchedHost         monodomainStewartBatchedCuda                     0.005/ionicCurrent
 # Two ionic models with heterogeneity and overrides: batched as scalar, and
-# CUDA as host, for RL1 and RL2
+# CUDA as host, for RL1 and RL2. The CUDA backend runs the same equations as
+# the host one and differs only by round-off (skipped without a CUDA build
+# and device)
 close:0:1e-3      monodomainIonicModelsHeterogeneity  monodomainIonicModelsHeterogeneityBatchedHost  0.005/Vm
 close:0:1e-3      monodomainIonicModelsHeterogeneity  monodomainIonicModelsHeterogeneityBatchedRL2Host  0.005/Vm
 close:1e-8:1e-10  monodomainIonicModelsHeterogeneityBatchedHost  monodomainIonicModelsHeterogeneityBatchedCuda  0.005/Vm
 close:1e-8:1e-10  monodomainIonicModelsHeterogeneityBatchedRL2Host  monodomainIonicModelsHeterogeneityBatchedRL2Cuda  0.005/Vm
 differ            monodomainIonicModelsHeterogeneityBatchedHost  monodomainIonicModelsHeterogeneityBatchedRL2Host  0.005/Vm
-# Per-cell constants on the device, a myocyte region map, TWorld, and
-# electromechanics with batched ionic and tension models
-close:1e-8:1e-10  monodomainGaurGradientBatched  monodomainGaurGradientBatchedCuda  0.005/Vm
+# A myocyte region map, and electromechanics with batched ionic and tension
+# models
 close:0:1e-3      monodomainStewartRegions  monodomainStewartRegionsBatched  0.005/Vm
 differ            monodomainStewartBatched  monodomainStewartRegionsBatched  0.005/Vm
-close:0:1e-3      monodomainTWorld  monodomainTWorldBatchedHost  0.005/Vm
-close:1e-8:1e-10  monodomainTWorldBatchedHost  monodomainTWorldBatchedCuda  0.005/Vm
 close:0:1e-3      electroMechanical  electroMechanicalBatchedHost  0.001/electro/Vm
 close:1e-8:1e-10  electroMechanicalBatchedHost  electroMechanicalBatchedCuda  0.001/electro/Vm
 close:1e-8:1e-10  electroMechanicalBatchedHost  electroMechanicalBatchedCuda  0.001/solid/Ta

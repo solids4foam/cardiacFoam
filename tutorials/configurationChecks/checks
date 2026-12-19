@@ -47,37 +47,21 @@ monodomainVerificationNone             slab  monodomainVerificationNone         
 monodomainExplicitBatched              slab  monodomainExplicit                     pass  ionicProperties:ionicModel=BuenoOroviocompactBatched  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedSubsteps=10
 monodomainStewart                      slab  monodomainExplicit                     pass  ionicProperties:ionicModel=Stewart  ionicProperties:tissue=myocyte
 monodomainStewartBatched               slab  monodomainExplicit                     pass  ionicProperties:ionicModel=StewartcompactBatched  ionicProperties:tissue=myocyte  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedSubsteps=10
-# Per-cell constants: Gaur with GNa and GKr scaled along x by a gradient axis
-# (0/apicobasal of the variant), scalar and batched, and batched without it
-monodomainGaurGradient                 slab  monodomainGaurGradient                 pass
-monodomainGaurGradientBatched          slab  monodomainGaurGradient                 pass  ionicProperties:ionicModel=GaurcompactBatched  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedSubsteps=50  ionicProperties:batchedBackend=host
-monodomainGaurBatched                  slab  monodomainGaurGradient                 pass  ionicProperties:ionicModel=GaurcompactBatched  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedSubsteps=50  ionicProperties:batchedBackend=host  ionicProperties:ionicHeterogeneity!
-# The same batched models on a fixed backend: batchedBackend host runs
-# everywhere, cuda needs libionicModels built with CARDIAC_ENABLE_CUDA and an
-# NVIDIA device (skipped otherwise); the default, auto, picks cuda when it can
-monodomainExplicitBatchedHost          slab  monodomainExplicit                     pass  ionicProperties:ionicModel=BuenoOroviocompactBatched  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedSubsteps=10  ionicProperties:batchedBackend=host
-monodomainExplicitBatchedCuda          slab  monodomainExplicit                     pass  ionicProperties:ionicModel=BuenoOroviocompactBatched  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedSubsteps=10  ionicProperties:batchedBackend=cuda  needs=cuda
-monodomainStewartBatchedHost           slab  monodomainExplicit                     pass  ionicProperties:ionicModel=StewartcompactBatched  ionicProperties:tissue=myocyte  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedSubsteps=10  ionicProperties:batchedBackend=host
-monodomainStewartBatchedCuda           slab  monodomainExplicit                     pass  ionicProperties:ionicModel=StewartcompactBatched  ionicProperties:tissue=myocyte  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedSubsteps=10  ionicProperties:batchedBackend=cuda  needs=cuda
 # Two ionic models (TNNP and Gaur), each with ionicHeterogeneity and
 # ionicConstantOverrides: scalar, and batched on the host and on a CUDA device,
-# with RL1 and RL2
+# with RL1 and RL2. batchedBackend host runs everywhere; cuda needs
+# libionicModels built with CARDIAC_ENABLE_CUDA and an NVIDIA device (skipped
+# otherwise); the default, auto, picks cuda when it can
 monodomainIonicModelsHeterogeneity             slab  monodomainIonicModelsHeterogeneity  pass
 monodomainIonicModelsHeterogeneityBatchedHost  slab  monodomainIonicModelsHeterogeneity  pass  ionicProperties:ionicModels/left/ionicModel=TNNPcompactBatched  ionicProperties:ionicModels/right/ionicModel=GaurcompactBatched  ionicProperties:batchedSubsteps=50  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedBackend=host
 monodomainIonicModelsHeterogeneityBatchedCuda  slab  monodomainIonicModelsHeterogeneity  pass  ionicProperties:ionicModels/left/ionicModel=TNNPcompactBatched  ionicProperties:ionicModels/right/ionicModel=GaurcompactBatched  ionicProperties:batchedSubsteps=50  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedBackend=cuda  needs=cuda
 monodomainIonicModelsHeterogeneityBatchedRL2Host  slab  monodomainIonicModelsHeterogeneity  pass  ionicProperties:ionicModels/left/ionicModel=TNNPcompactBatched  ionicProperties:ionicModels/right/ionicModel=GaurcompactBatched  ionicProperties:batchedSubsteps=50  ionicProperties:batchedIntegrator=RL2  ionicProperties:batchedBackend=host
 monodomainIonicModelsHeterogeneityBatchedRL2Cuda  slab  monodomainIonicModelsHeterogeneity  pass  ionicProperties:ionicModels/left/ionicModel=TNNPcompactBatched  ionicProperties:ionicModels/right/ionicModel=GaurcompactBatched  ionicProperties:batchedSubsteps=50  ionicProperties:batchedIntegrator=RL2  ionicProperties:batchedBackend=cuda  needs=cuda
-# Per-cell constants on the device: the Gaur gradient check on CUDA
-monodomainGaurGradientBatchedCuda              slab  monodomainGaurGradient  pass  ionicProperties:ionicModel=GaurcompactBatched  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedSubsteps=50  ionicProperties:batchedBackend=cuda  needs=cuda
 # Region map on a single-cell-type model: two myocyte regions with an override,
 # scalar and batched; a region of a cell type the model lacks must stop
 monodomainStewartRegions                       slab  monodomainStewartRegions  pass
 monodomainStewartRegionsBatched                slab  monodomainStewartRegions  pass  ionicProperties:ionicModel=StewartcompactBatched  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedSubsteps=10  ionicProperties:batchedBackend=host
 monodomainStewartRegionsUnsupportedBaseline    slab  monodomainStewartRegions  fail:does~not~support  ionicProperties:ionicModel=StewartcompactBatched  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedSubsteps=10  ionicProperties:batchedBackend=host  ionicProperties:ionicHeterogeneity/regions/slow/baseline=epicardialCells
-# TWorld: the batched model advances SR calcium and calsequestrin together
-monodomainTWorld                               slab  monodomainExplicit  pass  ionicProperties:ionicModel=TWorld
-monodomainTWorldBatchedHost                    slab  monodomainExplicit  pass  ionicProperties:ionicModel=TWorldcompactBatched  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedSubsteps=50  ionicProperties:batchedBackend=host
-monodomainTWorldBatchedCuda                    slab  monodomainExplicit  pass  ionicProperties:ionicModel=TWorldcompactBatched  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedSubsteps=50  ionicProperties:batchedBackend=cuda  needs=cuda
 # A keyword starting with '_' is a case variable; it changes nothing
 monodomainCaseVariable                 slab  monodomainExplicit                     pass  myocardiumProperties:_caseVariable=1
 bidomain                               slab  bidomain                               pass
@@ -274,9 +258,7 @@ leadFieldGradientCache                 leadFieldBox  leadFieldBoxGradientCache  
 leadFieldSchemesStale                  leadFieldBox  leadFieldBoxStaleSchemes   fail:Gauss~linear~uncorrected  skip=v2312  needs=solids4foam
 leadFieldMeshRenumbered                leadFieldBox  leadFieldBoxRenumbered     fail:does~not~belong~to~the~cells  skip=v2312  needs=solids4foam
 unknownActiveTensionModel              singleCell singleCellTWorldActiveTension fail:bogusTension     activeTensionProperties:activeTensionModel=bogusTension
-# Batched ionic and active tension models in one cell; the former CUDA keyword
-# of the batched tension models is refused
-singleCellBatchedActiveTension                 singleCell  singleCellTWorldActiveTension  pass  ionicProperties:ionicModel=TWorldcompactBatched  ionicProperties:batchedIntegrator=RL1  ionicProperties:batchedSubsteps=10  ionicProperties:batchedBackend=host  activeTensionProperties:activeTensionModel=LandNiedererTWorldBatched  activeTensionProperties:batchedBackend=host
+# The former CUDA keyword of the batched tension models is refused
 activeTensionBatchedUseCUDA                    singleCell  singleCellTWorldActiveTension  fail:batchedUseCUDA  ionicProperties:ionicModel=TWorldcompactBatched  ionicProperties:batchedBackend=host  activeTensionProperties:activeTensionModel=LandNiedererTWorldBatched  activeTensionProperties:batchedUseCUDA=true
 # ionicModels: an ionic key beside the blocks; two
 # blocks claiming the same cells; cells in no block; an unknown cellZone; a

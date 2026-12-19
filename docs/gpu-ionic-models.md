@@ -89,16 +89,16 @@ time in `cardiac::ionic.advance` (the ionic update, on either backend),
 
 ## Check that it works
 
-`tutorials/configurationChecks` runs a 5 ms slab with Bueno-Orovio and with
-Stewart on the host backend and on CUDA and compares voltage and ionic current
-(relative 1e-8, absolute 1e-10). The CUDA checks carry `needs=cuda` and are
+`tutorials/configurationChecks` runs a 5 ms slab with two ionic models (TNNP
+and Gaur, each with heterogeneity and overrides) on the host backend and on
+CUDA and compares the voltage (relative 1e-8, absolute 1e-10). The CUDA checks carry `needs=cuda` and are
 skipped unless `libionicModels` has the kernels and `nvidia-smi` lists a
 device:
 
 ```bash
 cd tutorials/configurationChecks
-./Allrun monodomainExplicitBatchedHost monodomainExplicitBatchedCuda \
-         monodomainStewartBatchedHost monodomainStewartBatchedCuda
+./Allrun monodomainIonicModelsHeterogeneityBatchedHost \
+         monodomainIonicModelsHeterogeneityBatchedCuda
 ```
 
 The other batched checks of `configurationChecks` and the tutorial
