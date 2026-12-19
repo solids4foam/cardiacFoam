@@ -72,6 +72,7 @@ singleCellSolver::singleCellSolver
         )
     ),
     activeTensionModelPtr_(),
+    reaction_(ionicModelPtr_()),
     outputTaPtr_(),
     lambdaField_(1, 1.0),
     TaField_(1, 0.0),
@@ -108,7 +109,7 @@ singleCellSolver::singleCellSolver
     outFields_(),
     dummyIonicCurrentField_(1, 0.0)
 {
-    const bool ionicLoaded = ionicModelPtr_->readRestartState(mesh());
+    reaction_.readRestartState(mesh());
     if (const dictionary* activeTensionPtr = dictionaries().activeTensionPtr())
     {
         activeTensionModelPtr_ = activeTensionModel::New
@@ -118,14 +119,10 @@ singleCellSolver::singleCellSolver
         );
         activeTensionModelPtr_->setElectromechanicalSignalProvider(*ionicModelPtr_);
         activeTensionModelPtr_->validateProvider();
-        cellModelAssembly::mountReaction
+        reaction_.bind
         (
-            ionicModelPtr_(), activeTensionModelPtr_(),
-            dictionaries().root(), reactionBlocks_
-        );
-        cellModelAssembly::checkRestart
-        (
-            ionicLoaded, activeTensionModelPtr_->readRestartState(mesh())
+            activeTensionModelPtr_(), dictionaries().root(), lambdaField_,
+            TaField_, activeTensionModelPtr_->readRestartState(mesh())
         );
     }
     updateVmFromState();
@@ -260,21 +257,7 @@ bool singleCellSolver::evolve()
     const scalar t1 = runTime().value();
 
     dummyIonicCurrentField_ = 0.0;
-    if (activeTensionModelPtr_)
-    {
-        cellModelAssembly::advanceReaction
-        (
-            reactionBlocks_, ionicModelPtr_(), activeTensionModelPtr_(), t0, dt,
-            Vm_.primitiveField(), dummyIonicCurrentField_, lambdaField_, TaField_
-        );
-    }
-    else
-    {
-        ionicModelPtr_->advanceReaction
-        (
-            t0, dt, Vm_.internalField(), dummyIonicCurrentField_
-        );
-    }
+    reaction_.advance(t0, dt, Vm_.primitiveField(), dummyIonicCurrentField_);
 
     updateVmFromState();
 

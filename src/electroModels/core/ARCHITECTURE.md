@@ -180,8 +180,7 @@ electrophysiology system.
 
 ### `cellModelAssembly.H/C` (namespace)
 
-Mounts the selected models as one `cellOdeSystem` per point and advances
-them.
+Mounts the selected models as one `cellOdeSystem` per point.
 
 - `mount(models, count, dict, prescribed, exchanges, provider)`
   takes a list of models, each seen through `cellComponent`. It checks
@@ -191,17 +190,28 @@ them.
   provides it and one that consumes it. It reads the
   integration plan from the models' `ODESolver` blocks and returns one
   `cellPopulation` that advances fixed steps `batchSize` cells at a time.
-- `mountReaction(ionic, tension, dict, blocks)` mounts one block per
-  population of the ionic model; a composite contributes one block per
-  member with its point map.
-- `advanceReaction(blocks, ionic, tension, start, dt, Vm, Iion, stretch, Ta)`
-  takes domain time in seconds and voltage in volts. Per cell it sets the
-  prescribed voltage and its SBDF2 rate, the stretch and the stretch rate,
-  advances the pair over the step, then evaluates the accepted state for
-  `Iion` and the unscaled tension, and lets the tension model store the
-  accepted stretch.
-- `checkRestart(ionicLoaded, tensionLoaded)` rejects a restart that holds
-  only one of the two model states.
+
+---
+
+### `cellReaction.H/C`
+
+The reaction of a domain's cells: the ionic model and, once bound, an
+active tension model in the same cell system. The myocardium domain, the
+single-cell solver and the isometric cell of tissue pre-pacing each hold
+one.
+
+- `readRestartState(mesh)` reads the ionic restart state.
+- `bind(tension, dict, stretch, Ta, tensionLoaded)` mounts one system per
+  population of the ionic model; a composite contributes one per member
+  with its point map. The exchanges are the tension model's
+  `selectedExchanges()`. It rejects a restart that holds only one of the
+  two model states.
+- `advance(start, dt, Vm, Iion)` takes domain time in seconds and voltage
+  in volts. Without a tension model it advances the ionic model alone.
+  Otherwise, per cell it sets the prescribed voltage and its SBDF2 rate,
+  the stretch and the stretch rate, advances the pair over the step, then
+  evaluates the accepted state for `Iion` and the unscaled tension, and
+  lets the tension model store the accepted stretch.
 
 ---
 
@@ -558,6 +568,9 @@ system/electrophysicsSystemBuilder.H
   └─ electroStateProvider.H
 
 cellModelAssembly.H
+  └─ cellPopulation.H  (cellOdeModels)
+
+cellReaction.H
   └─ cellPopulation.H  (cellOdeModels)
 
 overrideTypeName.H  (used by all polymorphic solver classes)

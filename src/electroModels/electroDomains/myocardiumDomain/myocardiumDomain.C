@@ -310,6 +310,7 @@ myocardiumDomain::myocardiumDomain
     postProcessFieldNames_(),
     postProcessFields_(),
     ionicModel_(*ionicModelPtr_),
+    reaction_(ionicModel_),
     myocardiumDict_(myocardiumDict),
     chi_("chi", dimArea/dimVolume, myocardiumDict_),
     Cm_("cm", dimCurrent*dimTime/(dimVoltage*dimArea), myocardiumDict_),
@@ -694,11 +695,7 @@ void myocardiumDomain::bindCellReaction
     const scalarField& stretch, scalarField& ta, bool tensionLoaded
 )
 {
-    cellModelAssembly::mountReaction(ionicModel_, tension, options, reactionBlocks_);
-    cellModelAssembly::checkRestart(ionicLoaded_, tensionLoaded);
-    tension_ = &tension;
-    stretch_ = &stretch;
-    activeStress_ = &ta;
+    reaction_.bind(tension, options, stretch, ta, tensionLoaded);
 }
 
 tmp<volScalarField> myocardiumDomain::ionicCurrentForImplicitDiffusion() const
@@ -751,15 +748,7 @@ void myocardiumDomain::solveReactionStep(scalar t0, scalar dt)
 #ifdef OPENFOAM_COM
     addProfiling(ionicAdvance, "cardiac::ionic.advance");
 #endif
-    if (tension_)
-    {
-        cellModelAssembly::advanceReaction
-        (
-            reactionBlocks_, ionicModel_, *tension_, t0, dt, Vm_.primitiveField(),
-            Iion_.primitiveFieldRef(), *stretch_, *activeStress_
-        );
-    }
-    else ionicModel_.advanceReaction(t0, dt, Vm_, Iion_);
+    reaction_.advance(t0, dt, Vm_.primitiveField(), Iion_.primitiveFieldRef());
 
     Iion_.correctBoundaryConditions();
     ionicModel_.clearVmRate();
@@ -982,9 +971,9 @@ void myocardiumDomain::exportPostProcessFields()
 
 bool myocardiumDomain::readRestartState()
 {
-    ionicLoaded_ = ionicModel_.readRestartState(supportMesh_);
+    const bool ionicLoaded = reaction_.readRestartState(supportMesh_);
 
-    if (ionicLoaded_)
+    if (ionicLoaded)
     {
         setVmFromRestartState();
         ionicModel_.refreshRestartState
@@ -994,7 +983,7 @@ bool myocardiumDomain::readRestartState()
         );
     }
 
-    return ionicLoaded_;
+    return ionicLoaded;
 }
 
 

@@ -27,48 +27,9 @@ License
 namespace Foam
 {
 class ElectromechanicalSignalProvider;
-class ionicModel;
-class activeTensionModel;
 
 namespace cellModelAssembly
 {
-
-// Both parts of a shared reaction must come from the same restart time.
-void checkRestart(bool ionicLoaded, bool tensionLoaded);
-
-// One native ionic population per block. The optional point list maps
-// member-local indices to the mesh-order tension model and domain fields.
-struct reactionBlock
-{
-    ionicModel& member;
-    const labelList* points;
-    autoPtr<cellPopulation> cells;
-
-    reactionBlock(ionicModel& model, const labelList* map)
-    :
-        member(model), points(map)
-    {}
-
-    label point(label i) const { return points ? (*points)[i] : i; }
-};
-
-using reactionBlocks = PtrList<reactionBlock>;
-
-void mountReaction
-(
-    ionicModel& ionic, activeTensionModel& tension, const dictionary& dict,
-    reactionBlocks& blocks
-);
-
-// Domain time is in seconds and voltage in V. Advance the pair once,
-// then publish current and unscaled tension from the accepted state.
-void advanceReaction
-(
-    reactionBlocks& blocks, ionicModel& ionic,
-    activeTensionModel& tension, scalar start, scalar dt,
-    const scalarField& voltage, scalarField& current,
-    const scalarField& stretch, scalarField& ta
-);
 
 // One model of a shared cell system. The optional point list maps the
 // population index to the model's own point index.
