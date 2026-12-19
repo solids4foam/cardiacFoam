@@ -24,24 +24,7 @@ License
 #include <array>
 namespace Foam
 {
-    const ionicModelFamilyInfo& ToRORd_dynClFamilyInfo()
-    {
-        static const ionicModelFamilyInfo info
-        {
-            NUM_CONSTANTS,
-            NUM_STATES,
-            NUM_ALGEBRAIC,
-            ToRORd_dynClCONSTANTS_NAMES,
-            ToRORd_dynClSTATES_NAMES,
-            ToRORd_dynClALGEBRAIC_NAMES,
-            V,
-            1000.0,
-            1000.0,
-            0.0,
-            nullptr
-        };
-        return info;
-    }
+    const ionicModelFamilyInfo& ToRORd_dynClFamilyInfo();
 }
 #include "addToRunTimeSelectionTable.H"
 #include "ionicModelIO.H"

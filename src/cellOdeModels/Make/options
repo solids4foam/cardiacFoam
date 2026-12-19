@@ -1,0 +1,5 @@
+EXE_INC = \
+    -I$(LIB_SRC)/ODE/lnInclude \
+    -I../couplingModels/lnInclude
+
+LIB_LIBS = -lODE

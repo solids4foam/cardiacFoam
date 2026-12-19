@@ -277,104 +277,6 @@ Foam::LandNiedererTWorldBatched::LandNiedererTWorldBatched
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
 
-void Foam::LandNiedererTWorldBatched::preconditionToRestingState
-(
-    const scalarField& restingCai
-)
-{
-    const scalar preconditioningTime =
-        dict_.lookupOrDefault<scalar>("preconditioningTime", 1000.0); // ms
-
-    if (restingCai.size() != nCells_)
-    {
-        FatalErrorInFunction
-            << "LandNiedererTWorldBatched received " << restingCai.size()
-            << " resting Ca_i values for " << nCells_ << " cells."
-            << exit(FatalError);
-    }
-
-    if (min(restingCai) < 0)
-    {
-        FatalErrorInFunction
-            << "LandNiedererTWorldBatched: resting Ca_i must be non-negative; got "
-            << min(restingCai) << " mM. A negative resting calcium is unphysical "
-            << "and points to a misconfigured electromechanical signal "
-            << "provider." << exit(FatalError);
-    }
-
-    // A resting Ca_i at (or below) zero is already the equilibrium of the
-    // shipped initial conditions, so preconditioning would be a no-op.
-    if (preconditioningTime <= SMALL || max(restingCai) <= SMALL)
-    {
-        return;
-    }
-
-    // A 10 ms explicit-Euler increment is unstable for the crossbridge
-    // subsystem at a TNNP resting Cai. Bound the step instead; 0.1 ms is
-    // conservative for the fastest ~0.7 ms active-tension time scale.
-    const scalar maxPreconditioningStep = dict_.lookupOrDefault<scalar>
-    (
-        "batchedPreconditioningMaxStep", 0.1
-    );
-    if (maxPreconditioningStep <= SMALL)
-    {
-        FatalIOErrorInFunction(dict_)
-            << "batchedPreconditioningMaxStep must be positive, got "
-            << maxPreconditioningStep << exit(FatalIOError);
-    }
-    const label nSteps = max
-    (
-        label(1),
-        label(std::ceil(preconditioningTime/maxPreconditioningStep))
-    );
-    const scalar step = preconditioningTime/scalar(nSteps);
-    const bool uniform = (max(restingCai) - min(restingCai)) <= SMALL;
-
-    CellScratch scratch(nStates_, nAlgebraics_);
-    BatchedTensionBackend backend(*this);
-
-    for (label cellI = 0; cellI < nCells_; ++cellI)
-    {
-        if (!(uniform && cellI > 0))
-        {
-            backend.gatherCellState(cellI, scratch.stateValues);
-
-            for (label stepI = 0; stepI < nSteps; ++stepI)
-            {
-                scratch.resetPrimary();
-                backend.evaluateScratchAtTime
-                (
-                    cellI,
-                    stepI*step,
-                    restingCai[cellI],
-                    1.0,
-                    scratch
-                );
-
-                backend.advanceSubstep(cellI, step, scratch);
-            }
-        }
-
-        core_.scatterCellState(cellI, scratch.stateValues);
-    }
-
-    core_.clearTransientSolveData(persistAlgebraics_);
-    ioSynchronized_ = false;
-    prevLambda_ = 1.0;
-    lambdaRate_ = 0.0;
-
-    Info<< "    LandNiedererTWorldBatched: pre-conditioned " << nCells_
-        << " points to resting steady state" << nl
-        << "      restingCai = " << min(restingCai) << " .. " << max(restingCai)
-        << " mM (" << preconditioningTime << " ms integration, "
-        << nSteps << " steps, max step " << maxPreconditioningStep << " ms)" << nl
-        << "      Ca_TRPN   = " << state(0, Ca_TRPN) << nl
-        << "      TmBlocked = " << state(0, TmBlocked) << nl
-        << "      XW        = " << state(0, XW) << nl
-        << "      XS        = " << state(0, XS) << nl
-        << endl;
-}
-
 void Foam::LandNiedererTWorldBatched::calculateTension
 (
     const scalar t,
@@ -411,6 +313,21 @@ void Foam::LandNiedererTWorldBatched::calculateTension
     batchedActiveTensionModel::calculateTension(t, dt, lambda, Ta);
 }
 
+
+void Foam::LandNiedererTWorldBatched::batchRates(const cellBatch& batch) const
+{
+    // Reuse the native Land equations in ms. The assembly supplies the
+    // trial stretch rate directly, leaving accepted stretch history alone.
+    scalar y[NUM_STATES], r[NUM_STATES];
+    for (label k=0; k<batch.count; ++k)
+    {
+        const label i = batch.point(k);
+        for (label j=0; j<NUM_STATES; ++j) y[j] = state(i, j);
+        cellRates(i, batch.time, y, r, batch.inputs[k], batch.signals[k],
+                  batch.exchanges, nullptr);
+        for (label j=0; j<NUM_STATES; ++j) rate(i, j) = r[j];
+    }
+}
 
 void Foam::LandNiedererTWorldBatched::evaluateHotPathStateForCell
 (
@@ -491,3 +408,22 @@ void Foam::LandNiedererTWorldBatched::downloadCUDATension(scalarField& Ta) const
 #endif
 
 // ************************************************************************* //
+
+void Foam::LandNiedererTWorldBatched::acceptReaction
+(
+    label i, scalar t, const cellOdeInputs& input, const cellSignals& stage
+)
+{
+    prevLambda_[i] = stage[CouplingSignal::STRETCH];
+    lambdaRate_[i] = 1000*limitedStretchRate(stage);
+    scalar y[NUM_STATES], rates[NUM_STATES], a[NUM_ALGEBRAIC] = {};
+    for (label j=0; j<NUM_STATES; ++j) y[j] = state(i, j);
+    a[AV_Cai] = stage[CouplingSignal::CAI];
+    a[AV_lambda] = stage[CouplingSignal::STRETCH];
+    a[AV_lambda_rate] = limitedStretchRate(stage);
+    LandNiedererTWorld2025computeVariables(t, CONSTANTS_.data(), rates, y, a);
+    for (label j=0; j<NUM_STATES; ++j) rate(i, j) = rates[j];
+    if (persistAlgebraics_)
+        for (label j=0; j<NUM_ALGEBRAIC; ++j) algebraic(i, j) = a[j];
+    ioSynchronized_ = false;
+}

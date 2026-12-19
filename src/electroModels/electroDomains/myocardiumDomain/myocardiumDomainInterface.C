@@ -345,7 +345,10 @@ autoPtr<ionicModel> newCompositeIonicModel
     {
         dictionary* memberDictPtr = new dictionary(cellModel);
         memberDictPtr->remove("ionicModels");
-        memberDictPtr->merge(blocksDict.subDict(blockNames[k]));
+        const dictionary& region = blocksDict.subDict(blockNames[k]);
+        // Replace the whole solver to avoid inheriting options for another method.
+        if (region.found("ODESolver")) memberDictPtr->remove("ODESolver");
+        memberDictPtr->merge(region);
         memberDictPtr->remove("cellZone");
         memberDictPtr->remove("field");
         memberDictPtr->remove("range");
@@ -412,13 +415,6 @@ autoPtr<myocardiumDomainInterface> myocardiumDomainInterface::New
 
     if (composite)
     {
-        if (prePacingIO::configFor(mesh, word::null).enabled)
-        {
-            FatalErrorInFunction
-                << "prePacing is not available with ionicModels. Remove "
-                << "constant/prePacingProperties." << exit(FatalError);
-        }
-
         ionicModelPtr =
             newCompositeIonicModel
             (
@@ -458,40 +454,52 @@ autoPtr<myocardiumDomainInterface> myocardiumDomainInterface::New
         )
     );
 
-    // Vm exists only once myocardiumDomain::New has run -- prePacing must
-    // follow it.
-    if (prePacingIO::configFor(mesh, word::null).enabled)
+    // Restored tissue never enters the single-cell pacing loop.
+    if
+    (
+        !tissuePtr->readRestartState()
+     && prePacingIO::configFor(mesh, word::null).enabled
+    )
     {
         volScalarField& Vm = tissuePtr->VmRef();
+        ionicModel& tissueModel = *tissuePtr->ionicModelPtr();
 
-        scalarField heterogeneityFieldValues;
-        if (cellModel.found("ionicHeterogeneity"))
-        {
-            heterogeneityFieldValues =
-                readTransmuralDistance
+        // The heterogeneity field of each ionic population, at its points
+        List<scalarField> heterogeneityFieldValues;
+        tissueModel.visitPopulations
+        (
+            [&](ionicModel& member, const labelList* points)
+            {
+                const dictionary& memberDict = member.dict();
+                heterogeneityFieldValues.append
                 (
-                    mesh,
-                    cellModel,
-                    cellModel.subDict("ionicHeterogeneity")
+                    memberDict.found("ionicHeterogeneity")
+                  ? pointValues
+                    (
+                        readTransmuralDistance
+                        (
+                            mesh,
+                            cellModel,
+                            memberDict.subDict("ionicHeterogeneity")
+                        ),
+                        points
+                    )
+                  : scalarField()
                 );
-        }
+            }
+        );
 
         // Owned by Vm's mesh registry, where coupled models look it up.
         myocardiumPrePacing* prePacingPtr =
             new myocardiumPrePacing
             (
                 Vm.mesh(),
-                cellModel,
                 initialDeltaT,
-                cellModel.found("ionicHeterogeneity")
-              ? &heterogeneityFieldValues
-              : nullptr,
-                Vm.size()
+                tissueModel,
+                heterogeneityFieldValues,
+                Vm
             );
         prePacingPtr->store();
-
-        prePacingPtr->paceIonic();
-        prePacingPtr->seedIonic(*tissuePtr->ionicModelPtr(), Vm);
     }
 
     return autoPtr<myocardiumDomainInterface>(tissuePtr.ptr());

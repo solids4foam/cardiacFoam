@@ -11,7 +11,17 @@ Cell-level models of the mechanical response: the same kind of model as the ioni
 | `LandNiedererTWorld` / `LandNiedererTWorldBatched` | the six-state contraction subsystem of T-World, driven by `Cai` | Tomek et al. (2025), bioRxiv, [doi:10.1101/2025.03.24.645031](https://doi.org/10.1101/2025.03.24.645031) |
 | `ManufacturedElectromechanics` | manufactured-solution model for verification, driven by `Vm` | — |
 
-Each model reads its one signal through `ElectromechanicalSignalProvider` in [couplingModels](../couplingModels/README.md). The batched versions run on the CPU, with an optional CUDA path.
+In an assembled reaction, tension reads trial voltage or calcium at each
+stage. For prescribed signals, the model reads its drive through
+`ElectromechanicalSignalProvider` in [couplingModels](../couplingModels/README.md).
+Standalone CPU batches support fixed `euler` substeps and per-point adaptive integration. See [model settings](../cellOdeModels/README.md#model-settings).
+The tension model owns the native clock, rate evaluations and tension output.
+
+## Initial states in tissue
+
+A restart restores the saved tension states. On a fresh start, regions
+selected for single-cell pre-pacing use the final paced states. All other
+cells start from the model defaults with any `initialStates` overrides.
 
 Scalar and batched Land-2017 also support checkpoint/restore of their state
 (`checkpointCouplingState`, `restoreCouplingState`), for a coupling scheme that
@@ -21,9 +31,9 @@ on the device.
 `batchedBackend` selects the execution, as for the batched ionic models:
 `auto` (default) uses a CUDA device when the build has one visible, `host`
 keeps the host-batched path, `cuda` stops when no device is available.
-`batchedSubsteps` controls explicit-Euler substeps in model time. Land-based
-batched models precondition at the coupled resting calcium; use the positive
-`batchedPreconditioningMaxStep` (default `0.1` ms) to bound that Euler step.
+`substeps` in the model's `ODESolver` block controls explicit-Euler substeps
+in model time. A batched tension model integrated together with an ionic
+model runs on the host: `auto` selects the host there and `cuda` stops.
 `maxLambdaRate` bounds the fibre stretch rate supplied to the Land-2017 models
 in s^-1. It defaults to `20`, the same ±20 s^-1 safeguard the TWorld models
 apply: the rate is computed explicitly from the previous step, and without the

@@ -93,9 +93,9 @@ namespace
             stateNames,
             algebraicNames,
             V,
-            1.0,
-            1.0,
-            0.0,
+            -1,
+            // time in s, voltage in V
+            1000, 1000, 0,
             nullptr
         };
         return info;

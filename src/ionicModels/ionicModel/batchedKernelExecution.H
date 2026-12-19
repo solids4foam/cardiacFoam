@@ -189,7 +189,7 @@ public:
 
     label nSubsteps() const
     {
-        return model_.nSubsteps_;
+        return model_.nSubsteps();
     }
 
     scalar vmInputToState(const scalar vm) const

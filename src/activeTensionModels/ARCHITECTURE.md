@@ -1,9 +1,10 @@
 # activeTensionModels
 
 `src/activeTensionModels` holds the runtime-selectable active-tension models
-built around the base class `Foam::activeTensionModel`. The current
-implementation is integration-point based, scalar-state based, and driven by
-an upstream `ElectromechanicalSignalProvider`.
+built around the base class `Foam::activeTensionModel`. A model advances its
+integration points on its own, driven by an
+`ElectromechanicalSignalProvider`, or as one component of a coupled cell
+together with an ionic model.
 
 ## Base class: `activeTensionModel`
 
@@ -44,6 +45,35 @@ about it", so every model states its own scale even when that scale is `1.0`.
 | `LandNiederer`, `LandNiedererBatched` | `1000` (ms) |
 | `LandNiedererTWorld`, `LandNiedererTWorldBatched` | `1000` (ms) |
 | `ManufacturedElectromechanics` | `1.0` |
+
+## Cell ODE capability
+
+`cellOde()` returns the model's
+[cellOdeModel](../cellOdeModels/README.md), used when the core integrates
+the tension model together with an ionic model:
+
+| Model | Requires | Provides |
+| --- | --- | --- |
+| `NashPanfilov` | voltage | tension, as a state |
+| `NashPanfilovBatched` | voltage | tension |
+| `LandNiederer`, `LandNiedererBatched` | calcium | tension |
+| `LandNiedererTWorld`, `LandNiedererTWorldBatched` | calcium | tension, troponin binding rate |
+| `ManufacturedElectromechanics` | — | — |
+
+Batched models share the block of `batchedActiveTensionModel`, which
+evaluates each cell with the model's own hot-path function.
+
+The core calls three further hooks:
+
+- `cellStorage(links)` lends the model's state storage as a
+  `cellStateView`.
+- `acceptReaction(i, t, input, stage)` stores the accepted stretch and
+  recomputes rates and algebraics on the accepted state.
+- `previousStretch(i)` returns the stretch accepted at the previous step;
+  the core forms the stretch rate from it. Models without stretch-rate
+  dependence keep the default of one.
+
+The tension of a coupled cell is reported in kPa, before `TaScale`.
 
 ## Concrete models
 

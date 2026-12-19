@@ -35,6 +35,7 @@ EXE_INC = \
     -I../ionicModels/lnInclude \
     -I../genericWriter/lnInclude \
     -I../couplingModels/lnInclude \
+    -I../cellOdeModels/lnInclude \
     -I../activeTensionModels/lnInclude \
     -I../verificationModels/lnInclude \
     -I$(SOLIDS4FOAM_ROOT)/src/solids4FoamModels/lnInclude \
@@ -56,7 +57,7 @@ LIB_LIBS = \
     -lelectroModels \
     -lactiveTensionModels \
     -lverificationModels \
-    -lionicModels \
+    -lionicModels -lcellOdeModels \
     -lgenericWriter \
     -lfiniteVolume \
     -lmeshTools \

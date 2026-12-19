@@ -52,8 +52,8 @@ In `constant/ionicProperties`:
 | --- | --- | --- |
 | `ionicModel` | `<Model>` or `<Model>compactBatched` | scalar or batched model |
 | `batchedBackend` | `auto` (default), `host`, `cuda` | where a batched model runs |
-| `batchedIntegrator` | `RL1`, `RL2`, `euler` | Rush–Larsen of first or second order, or explicit Euler |
-| `batchedSubsteps` | integer | ionic steps per tissue time step |
+| `ODESolver { solver …; }` | `rushLarsen`, `rushLarsen2`, `euler` | Rush–Larsen of first or second order, or explicit Euler |
+| `ODESolver { substeps …; }` | integer | ionic steps per tissue time step |
 
 `auto` uses a CUDA device when the build has the kernels and a device is
 visible, and the CPU otherwise, so the same case runs on any machine. `host`

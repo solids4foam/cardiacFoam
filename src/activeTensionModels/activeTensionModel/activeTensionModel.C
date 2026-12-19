@@ -66,6 +66,12 @@ void activeTensionModel::validateProvider() const
     if (!providerPtr_) return;
 
     const ElectromechanicalSignalProvider& p = *providerPtr_;
+    if (!p.supportsCellExecution(isBatched()))
+    {
+        FatalErrorInFunction
+            << "Select matching scalar or batched ionic and tension models for "
+            << type() << exit(FatalError);
+    }
 
     auto require = [&](const CouplingSignal s, const char* name)
     {

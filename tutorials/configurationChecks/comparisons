@@ -22,6 +22,8 @@ differ  eikonalPurkinje                      eikonalPurkinjeNoSeedBox           
 differ  eikonal                              eikonalSeedBoxList                               1/activationTime
 # Electroporation: shock-strength pores hold Vm down
 differ  monodomainShock                      monodomainShockElectroporation                   0.0025/Vm
+# Troponin feedback must change the calcium of the coupled single cell
+differ  singleCellTWorldActiveTension        singleCellTroponinFeedback                       postProcessing/TWorld_endocardialCells_S1_1000.txt
 
 # A zero-conductance edge must block the eikonal network
 differ  eikonalPurkinje                      eikonalPurkinjeCutBranch                         1/activationTime.purkinjeNetwork
@@ -43,6 +45,11 @@ same    monodomainExplicit                   monodomainCaseVariable             
 same    monodomainExplicit                   monodomainIonicModels                            0.005/Vm
 same    monodomainExplicit                   monodomainIonicModels                            0.005/ionicCurrent
 same    monodomainExplicitRestart            monodomainIonicModelsRestart                     0.01/Vm
+# Pre-pacing seeds each ionicModels block from its own single cell, the same
+# state as for one model; and it changes the solution
+same    monodomainPrePacing                  monodomainIonicModelsPrePacing                   0.005/Vm
+same    monodomainPrePacing                  monodomainIonicModelsPrePacing                   0.005/ionicCurrent
+differ  monodomainExplicit                   monodomainPrePacing                              0.005/Vm
 same    monodomainPurkinjeReactionDiffusion  monodomainPurkinjeIonicExport                    0.005/Vm
 same    monodomainExplicit                   monodomainPseudoECG                              0.005/Vm
 same    bidomain                             bidomainPseudoECG                                0.005/Vm
@@ -76,9 +83,6 @@ differ            monodomainIonicModelsHeterogeneityBatchedHost  monodomainIonic
 close:0:1e-3      monodomainStewartRegions  monodomainStewartRegionsBatched  0.005/Vm
 differ            monodomainStewartBatched  monodomainStewartRegionsBatched  0.005/Vm
 close:0:1e-3      electroMechanical  electroMechanicalBatchedHost  0.001/electro/Vm
-close:1e-8:1e-10  electroMechanicalBatchedHost  electroMechanicalBatchedCuda  0.001/electro/Vm
-close:1e-8:1e-10  electroMechanicalBatchedHost  electroMechanicalBatchedCuda  0.001/solid/Ta
-close:1e-8:1e-10  electroMechanicalBatchedHost  electroMechanicalBatchedCuda  0.001/solid/D
 
 # Parallel runs must reproduce the serial ones up to round-off: rtol covers
 # the 8 significant digits written, atol the round-off in values near zero

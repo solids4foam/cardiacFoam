@@ -15,7 +15,7 @@ The domains exchange data only through interfaces: coupling endpoints, used by t
 
 ## Time stepping of `myocardiumDomain`
 
-A step over `[t0, t0+dt]` is a reaction step, the ionic ODE, followed by the diffusion solve of `Vm`. Without a bath `advance` does both. With a bath the advance scheme calls them separately (`solveReactionStep`, the `phiE`/`Vm` solves, `finalizeDiffusionStep`), and both paths share the same reaction and end-of-step code.
+A step over `[t0, t0+dt]` is a reaction step, the ionic ODE, followed by the diffusion solve of `Vm`. In electromechanics with `activeTensionSignal electro`, the reaction step integrates the ionic and the active-tension model together as one cell system (`bindCellReaction`, [core](../core/README.md)). Without a bath `advance` does both. With a bath the advance scheme calls them separately (`solveReactionStep`, the `phiE`/`Vm` solves, `finalizeDiffusionStep`), and both paths share the same reaction and end-of-step code.
 
 `timeCouplingScheme` sets how the ionic current enters the diffusion solve:
 

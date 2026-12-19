@@ -30,7 +30,7 @@ frozen values from an earlier run: Vm and `cai` from
 absolute tolerances of 5e-3 (Vm, `AV_Ta`) and 5e-6 (`cai`).
 
 `--batched` runs the cell a second time with the batched models
-(`TWorldcompactBatched` and `LandNiedererTWorldBatched`, `RL1` on the CPU).
+(`TWorldcompactBatched` and `LandNiedererTWorldBatched`, `rushLarsen` on the CPU).
 Its traces (`TWorldcompactBatched_endocardialCells_S1_1000*.txt`) are compared
 with the same six scalar reference values and tolerances, so the batched
 models must reproduce the scalar ones. Run it on its own from the case root:
@@ -100,8 +100,7 @@ outputs:
 ionicModel ...;
 tissue ...;
 
-solver ...;
-maxSteps ...;
+ODESolver { solver ...; maxSteps ...; }
 
 outputVariables
 {
@@ -110,14 +109,27 @@ outputVariables
 }
 ```
 
+Choose the same execution mode for ionic and active-tension models. For
+example, pair `TWorld` with `LandNiedererTWorld` or `TWorldcompactBatched`
+with `LandNiedererTWorldBatched`. The two models advance together on the
+CPU. Set `troponinFeedback yes;` in `constant/activeTensionProperties` to feed
+Land binding back to T-World. By default Land receives trial calcium
+and T-World uses its own isometric occupancy. Read mechanical state and
+tension from the tension model. The inactive native contraction slots
+in the ionic allocation stay at their initial or restarted values.
+
+Adaptive components share a solver method and can use different
+tolerances. Batched fixed steps require a common substep count.
+See [integration settings](../../../src/cellOdeModels/README.md#shared-stages).
+The shared reaction writes both models at checkpoint times.
+
 `constant/activeTensionProperties` holds the active-tension model, its ODE
 settings and its outputs:
 
 ```cpp
 activeTensionModel ...;
 
-solver ...;
-maxSteps ...;
+ODESolver { solver ...; maxSteps ...; }
 
 outputVariables
 {

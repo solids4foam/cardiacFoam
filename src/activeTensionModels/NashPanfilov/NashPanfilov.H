@@ -33,7 +33,7 @@ SourceFiles
 
 #include "activeTensionModel.H"
 #include "ODESystem.H"
-#include "ODESolver.H"
+#include "cellIntegrator.H"
 #include "PtrList.H"
 #include "scalarField.H"
 #include "dictionary.H"
@@ -47,6 +47,7 @@ namespace Foam
 class NashPanfilov
 :
     public activeTensionModel,
+    public cellOdeModel,
     public ODESystem
 {
     NashPanfilov(const NashPanfilov&) = delete;
@@ -54,7 +55,7 @@ class NashPanfilov
 
 private:
 
-    autoPtr<ODESolver> odeSolver_;
+    autoPtr<cellIntegrator> odeSolver_;
 
     PtrList<scalarField> STATES_;
     PtrList<scalarField> ALGEBRAIC_;
@@ -127,6 +128,42 @@ protected:
 public:
 
     OverrideTypeName("NashPanfilov");
+
+    void acceptReaction
+    (
+        label, scalar, const cellOdeInputs&, const cellSignals&
+    ) override;
+    cellStateView cellStorage(unsigned) override
+    {
+        cellStateView view;
+        view.width = NUM_STATES;
+        view.rows = &STATES_;
+        view.points = STATES_.size();
+        return view;
+    }
+    const cellOdeModel* cellOde() const override { return this; }
+    label cellSize(unsigned) const override { return NUM_STATES; }
+    couplingSignalSet requiredSignals(unsigned) const override
+    {
+        return couplingSignalBit(CouplingSignal::VM);
+    }
+    couplingSignalSet stateSignals() const override
+    {
+        return couplingSignalBit(CouplingSignal::ACTIVE_TENSION);
+    }
+    void initialiseCell(label i, scalar* y, unsigned) const override
+    {
+        y[::Ta] = STATES_[i][::Ta];
+    }
+    void publishCell(const scalar* y, cellSignals& stage) const override
+    {
+        stage[CouplingSignal::ACTIVE_TENSION] = y[::Ta];
+    }
+    void cellRates
+    (
+        label, scalar, const scalar*, scalar*, const cellOdeInputs&,
+        cellSignals&, unsigned, cellGate*
+    ) const override;
 
     NashPanfilov(const dictionary& dict, const label num);
 

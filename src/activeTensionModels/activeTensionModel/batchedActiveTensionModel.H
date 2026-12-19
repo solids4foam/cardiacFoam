@@ -43,14 +43,57 @@ class batchedActiveTensionModel
 :
     public activeTensionModel
 {
+    // Ordinary one-way tension models reuse their native point evaluator.
+    // Components publishing extra signals can supply a specialised block.
+    class reactionBlock final : public cellOdeModel
+    {
+        const batchedActiveTensionModel& model_;
+        mutable scalarField algebraics_;
+
+    public:
+        explicit reactionBlock(const batchedActiveTensionModel& m) : model_(m) {}
+        label cellSize(unsigned) const override { return model_.nStates_; }
+        couplingSignalSet requiredSignals(unsigned) const override
+        {
+            couplingSignalSet set = couplingSignalBit(model_.driveSignal());
+            if (model_.requirements().needsLambda)
+            {
+                set |= couplingSignalBit(CouplingSignal::STRETCH)
+                     | couplingSignalBit(CouplingSignal::STRETCH_RATE);
+            }
+            return set;
+        }
+        couplingSignalSet rateSignals() const override
+        {
+            return couplingSignalBit(CouplingSignal::ACTIVE_TENSION);
+        }
+        void initialiseCell(label, scalar*, unsigned) const override;
+        void cellRates
+        (
+            label, scalar, const scalar*, scalar*, const cellOdeInputs&,
+            cellSignals&, unsigned, cellGate*
+        ) const override;
+        void batchRates(const cellBatch&) const override;
+    };
+    reactionBlock reaction_{*this};
+
 protected:
+
+    virtual void evaluateReaction
+    (
+        label, scalar, const cellOdeInputs&, const cellSignals&,
+        const scalarUList&, scalarUList&, scalarUList&
+    ) const;
 
     // Protected Data
 
         label nCells_;
         label nStates_;
         label nAlgebraics_;
-        label nSubsteps_;
+        cellIntegrationPlan nativePlan_;
+        autoPtr<cellPointEquations> adaptive_;
+        scalarField adaptiveAlgebraics_;
+        scalar adaptiveStretch_ = 1;
         bool persistAlgebraics_;
         Switch parallelCellUpdates_;
         label parallelMinCells_;
@@ -206,7 +249,6 @@ protected:
             BatchedTensionBackend(const batchedActiveTensionModel& model) : model_(model) {}
 
             label nCells() const { return model_.nCells_; }
-            label nSubsteps() const { return model_.nSubsteps_; }
             scalar timeScaleFactor() const { return model_.timeScaleFactor(); }
 
             void gatherCellState(const label cellI, scalarField& stateValues) const
@@ -235,21 +277,6 @@ protected:
                 );
             }
 
-            void advanceSubstep(const label cellI, const scalar dtSubstep, CellScratch& scratch) const
-            {
-                // Explicit Euler. Active-tension states are not stiff: the
-                // fastest Land time constant is ~0.7 ms against a 0.01 ms
-                // timestep, so the Rush-Larsen machinery the ionic models
-                // need buys nothing here. batchedIntegrator is deliberately
-                // not read: it is an ionic-model key, and singleCellSolver
-                // hands both families the same dictionary.
-                forAll(scratch.stateValues, stateI)
-                {
-                    scratch.stateValues[stateI] +=
-                        dtSubstep*scratch.rateValues[stateI];
-                }
-            }
-
             void syncEvaluatedOutputs(const label cellI, const CellScratch& scratch) const
             {
                 model_.core_.scatterCellRatesAndAlgebraics
@@ -265,6 +292,28 @@ protected:
         };
 
 public:
+    bool isBatched() const override { return true; }
+    const cellOdeModel* cellOde() const override { return &reaction_; }
+    void acceptReaction
+    (
+        label, scalar, const cellOdeInputs&, const cellSignals&
+    ) override;
+    // A shared cell system advances the host arrays: the model stays on
+    // the host from then on
+    void releaseDeviceForSharedCellSystem();
+    cellStateView cellStorage(unsigned) override
+    {
+        releaseDeviceForSharedCellSystem();
+        cellStateView view;
+        view.width = nStates_;
+        view.points = nCells_;
+        view.stateStride = view.points;
+        view.changed = [this]() { ioSynchronized_ = false; };
+        view.states = core_.statesSoAData();
+        view.rates = core_.ratesSoAData();
+        return view;
+    }
+
 
     virtual ~batchedActiveTensionModel();
 

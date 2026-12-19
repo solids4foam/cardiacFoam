@@ -166,6 +166,43 @@ electrophysiology system.
 
 - Collects per-phase performance timings
 
+- `New(runTime, region, deferPrePacing)` runs the tissue pre-pacing after
+  construction unless deferred; electromechanics defers it and calls
+  `prePace(tension, options)` once the tension model exists, so the paced
+  cell includes its tension states. A myocardium restored from a restart
+  is not pre-paced.
+
+- `bindCellReaction(tension, options, stretch, Ta)` mounts the shared
+  reaction on the myocardium: from then on its reaction step advances the
+  ionic and the tension model together.
+
+---
+
+### `cellModelAssembly.H/C` (namespace)
+
+Mounts the selected models as one `cellOdeSystem` per point and advances
+them.
+
+- `mount(models, count, dict, groups, prescribed, exchanges, provider)`
+  takes a list of models, each seen through `cellComponent`. It checks
+  that every model provides `cellOde()`, that all are scalar or all
+  batched, that a model, the caller or the provider supplies every
+  required signal, and that each selected exchange has a model that
+  provides it and one that consumes it. It reads the
+  integration plan from the models' `ODESolver` blocks and builds
+  `cellIntegrationGroup`s of `batchSize` cells plus one for the remainder.
+- `mountReaction(ionic, tension, dict, blocks)` mounts one block per
+  population of the ionic model; a composite contributes one block per
+  member with its point map.
+- `advanceReaction(blocks, ionic, tension, start, dt, Vm, Iion, stretch, Ta)`
+  takes domain time in seconds and voltage in volts. Per cell it sets the
+  prescribed voltage and its SBDF2 rate, the stretch and the stretch rate,
+  advances the pair over the step, then evaluates the accepted state for
+  `Iion` and the unscaled tension, and lets the tension model store the
+  accepted stretch.
+- `checkRestart(ionicLoaded, tensionLoaded)` rejects a restart that holds
+  only one of the two model states.
+
 ---
 
 ### `electrophysiologyModel/printElectrophysiologySummary.H`
@@ -519,6 +556,9 @@ electroModel.H
 system/electrophysicsSystemBuilder.H
   ├─ system/electrophysicsSystem.H  (as above)
   └─ electroStateProvider.H
+
+cellModelAssembly.H
+  └─ cellIntegrationGroup.H  (cellOdeModels)
 
 overrideTypeName.H  (used by all polymorphic solver classes)
 dimVoltage.H / electroVolumeFieldDomain.H  (used by the myocardium domain

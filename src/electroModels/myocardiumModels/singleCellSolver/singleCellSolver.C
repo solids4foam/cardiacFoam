@@ -108,7 +108,26 @@ singleCellSolver::singleCellSolver
     outFields_(),
     dummyIonicCurrentField_(1, 0.0)
 {
-    ionicModelPtr_->readRestartState(mesh());
+    const bool ionicLoaded = ionicModelPtr_->readRestartState(mesh());
+    if (const dictionary* activeTensionPtr = dictionaries().activeTensionPtr())
+    {
+        activeTensionModelPtr_ = activeTensionModel::New
+        (
+            *activeTensionPtr,
+            1
+        );
+        activeTensionModelPtr_->setElectromechanicalSignalProvider(*ionicModelPtr_);
+        activeTensionModelPtr_->validateProvider();
+        cellModelAssembly::mountReaction
+        (
+            ionicModelPtr_(), activeTensionModelPtr_(),
+            dictionaries().root(), reactionBlocks_
+        );
+        cellModelAssembly::checkRestart
+        (
+            ionicLoaded, activeTensionModelPtr_->readRestartState(mesh())
+        );
+    }
     updateVmFromState();
 
     const fileName outputDir(runTime.path() / "postProcessing");
@@ -203,16 +222,8 @@ singleCellSolver::singleCellSolver
     }
     ionicModelPtr_->writeHeader(output);
 
-    if (const dictionary* activeTensionPtr = dictionaries().activeTensionPtr())
+    if (activeTensionModelPtr_)
     {
-        activeTensionModelPtr_ = activeTensionModel::New
-        (
-            *activeTensionPtr,
-            1
-        );
-        activeTensionModelPtr_->setElectromechanicalSignalProvider(*ionicModelPtr_);
-        activeTensionModelPtr_->validateProvider();
-
         const fileName outFileTa
         (
             outputDir
@@ -249,20 +260,23 @@ bool singleCellSolver::evolve()
     const scalar t1 = runTime().value();
 
     dummyIonicCurrentField_ = 0.0;
-    ionicModelPtr_->solveODE
-    (
-        t0,
-        dt,
-        Vm_.internalField(),
-        dummyIonicCurrentField_
-    );
-
-    updateVmFromState();
-
     if (activeTensionModelPtr_)
     {
-        activeTensionModelPtr_->calculateTension(runTime().value(), dt, lambdaField_, TaField_);
+        cellModelAssembly::advanceReaction
+        (
+            reactionBlocks_, ionicModelPtr_(), activeTensionModelPtr_(), t0, dt,
+            Vm_.primitiveField(), dummyIonicCurrentField_, lambdaField_, TaField_
+        );
     }
+    else
+    {
+        ionicModelPtr_->advanceReaction
+        (
+            t0, dt, Vm_.internalField(), dummyIonicCurrentField_
+        );
+    }
+
+    updateVmFromState();
 
     const bool shouldPostProcess =
         verificationModelPtr_
@@ -315,6 +329,7 @@ bool singleCellSolver::evolve()
 void singleCellSolver::writeRestartState() const
 {
     ionicModelPtr_->writeRestartState(mesh());
+    if (activeTensionModelPtr_) activeTensionModelPtr_->writeRestartState(mesh());
 }
 
 

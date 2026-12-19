@@ -43,6 +43,7 @@ SourceFiles
 #include "error.H"
 #include "label.H"
 #include "runTimeSelectionTables.H"
+#include "cellComponent.H"
 #include "scalarField.H"
 #include "volFields.H"
 #include "wordList.H"
@@ -51,6 +52,8 @@ namespace Foam
 {
 
 class activeTensionModel
+:
+    public cellComponent
 {
 protected:
 
@@ -106,6 +109,20 @@ protected:
     }
 
 public:
+        const dictionary& dict() const { return dict_; }
+
+        // Optional capability for local ODE assembly.
+        virtual scalar previousStretch(label) const { return 1; }
+        virtual void acceptReaction
+        (
+            label, scalar, const cellOdeInputs&, const cellSignals&
+        )
+        {
+            NotImplemented;
+        }
+        const dictionary& cellSettings() const override { return dict_; }
+        word cellName() const override { return type(); }
+
 
     //- State vector of every integration point, or nullptr
     const PtrList<scalarField>* states() const
@@ -516,13 +533,6 @@ public:
             provider().signal(integrationPtI, driveSignal())
         );
     }
-
-    //- Pre-condition the model to its resting steady state.
-    //  Called by the coupling harness after the signal provider is wired,
-    //  passing the ionic model's initial (resting) Ca_i in mM.
-    //  Base implementation is a no-op; derived classes that need Ca_i
-    //  preconditioning (e.g. LandNiederer) should override.
-    virtual void preconditionToRestingState(const scalarField& /*restingCai*/) {}
 
     //- Advance ODE and write active tension for a single integration point.
     //  Called by the base calculateTension() loop.

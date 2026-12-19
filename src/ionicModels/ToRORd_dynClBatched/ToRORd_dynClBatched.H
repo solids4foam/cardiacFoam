@@ -64,6 +64,16 @@ class ToRORd_dynClBatched
 
 protected:
 
+    scalar reactionCurrent
+    (
+        label i, scalar t, const cellSignals& stage, unsigned exchanges
+    ) override
+    {
+        normalizeDynClIKr(statesSoAData()+i, nCells());
+        return configuredBatchedIonicModel::reactionCurrent(i, t, stage, exchanges);
+    }
+
+
     mutable StimulusProtocolPOD stimulusPOD_;
 
     virtual scalar ionicCurrentFromEvaluation

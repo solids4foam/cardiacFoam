@@ -125,6 +125,20 @@ public:
 
     // Member Functions
 
+        void visitPopulations(const populationVisitor& visit) override
+        {
+            forAll(models_, k) visit(models_[k], &points_[k]);
+        }
+
+        bool supportsCellExecution(bool batch) const override
+        {
+            for (const auto& model : models_)
+            {
+                if (!model.supportsCellExecution(batch)) return false;
+            }
+            return true;
+        }
+
         // Block selection
 
             //- Names of the sub-dictionaries of an ionicModels dictionary

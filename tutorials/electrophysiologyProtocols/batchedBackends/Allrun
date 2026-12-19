@@ -37,6 +37,7 @@ for run in "${runs[@]}"; do
 
     if [ "$run" = scalar ]; then
         foamDictionary -entry ionicModel -set TNNP "$dir/constant/ionicProperties" > /dev/null 2>&1
+        foamDictionary -entry ODESolver -set "{ solver RKF45; maxSteps 1000000000; }" "$dir/constant/ionicProperties" > /dev/null 2>&1
     else
         foamDictionary -entry batchedBackend -set "$run" "$dir/constant/ionicProperties" > /dev/null 2>&1
     fi

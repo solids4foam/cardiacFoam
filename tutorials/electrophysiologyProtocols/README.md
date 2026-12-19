@@ -57,7 +57,7 @@ blowing up.
 
 One 2D slab run three times: with the scalar ionic model, with the batched
 model on the CPU and with the batched model on a CUDA device. It shows the
-`batchedBackend`, `batchedIntegrator` and `batchedSubsteps` keywords, checks
+`batchedBackend` keyword and the fixed-step `ODESolver` settings, checks
 that the three runs agree, and reports the time of each on the machine at
 hand. Without a CUDA build or device the device run is skipped.
 

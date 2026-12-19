@@ -142,6 +142,12 @@ public:
 
     static word protocolSuffix(const dictionary& dict);
 
+    //- Time inside (on) or after (off) the first pulse of a single-pulse protocol
+    static inline scalar localPulseTime(const StimulusProtocol& s, bool on)
+    {
+        return s.stimStart + (on ? 0.5 : 1.5)*s.stimDuration;
+    }
+
     static inline StimulusProtocolPOD toPOD(const StimulusProtocol& s)
     {
         StimulusProtocolPOD p;

@@ -24,24 +24,7 @@ License
 
 namespace Foam
 {
-    const ionicModelFamilyInfo& GaurFamilyInfo()
-    {
-        static const ionicModelFamilyInfo info
-        {
-            NUM_CONSTANTS,
-            NUM_STATES,
-            NUM_ALGEBRAIC,
-            GaurCONSTANTS_NAMES,
-            GaurSTATES_NAMES,
-            GaurALGEBRAIC_NAMES,
-            cell_v,
-            1000.0,
-            1000.0,
-            0.0,
-            nullptr
-        };
-        return info;
-    }
+    const ionicModelFamilyInfo& GaurFamilyInfo();
 }
 #include "addToRunTimeSelectionTable.H"
 #include "ionicModelIO.H"

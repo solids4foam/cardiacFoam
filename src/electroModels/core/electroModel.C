@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "electroModel.H"
+#include "myocardiumPrePacing.H"
 #include "addToRunTimeSelectionTable.H"
 #include "dimVoltage.H"
 #include "electrophysicsSystemBuilder.H"
@@ -102,7 +103,8 @@ Foam::electroModel::~electroModel()
 Foam::autoPtr<Foam::electroModel> Foam::electroModel::New
 (
     Time& runTime,
-    const word& region
+    const word& region,
+    bool deferPrePacing
 )
 {
     // Pre-read the electroModel of electroProperties alone
@@ -115,7 +117,12 @@ Foam::autoPtr<Foam::electroModel> Foam::electroModel::New
 
     if (ctorPtr)
     {
-        return autoPtr<electroModel>(ctorPtr(modelType, runTime, region));
+        autoPtr<electroModel> model(ctorPtr(modelType, runTime, region));
+        if (!deferPrePacing)
+        {
+            model->prePace(nullptr, dictionary::null);
+        }
+        return model;
     }
 
     if (!dictionaryConstructorTablePtr_)
@@ -135,6 +142,20 @@ Foam::autoPtr<Foam::electroModel> Foam::electroModel::New
     ) << exit(FatalError);
 
     return autoPtr<electroModel>();
+}
+
+
+void Foam::electroModel::prePace(activeTensionModel* tension, const dictionary& options)
+{
+    if (!domainSystem_.hasMyocardium()) return;
+    const auto* voltage = domainSystem_.myocardium().VmPtr();
+    if (!voltage) return;
+    const auto& mesh = voltage->mesh();
+    const word& name = myocardiumPrePacing::typeName;
+    if (mesh.foundObject<myocardiumPrePacing>(name))
+    {
+        mesh.lookupObjectRef<myocardiumPrePacing>(name).pace(tension, options);
+    }
 }
 
 

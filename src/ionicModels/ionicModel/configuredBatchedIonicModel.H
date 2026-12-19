@@ -32,6 +32,7 @@ Author
 
 #include "batchedIonicModel.H"
 #include "ionicModelFamilyInfo.H"
+#include "ionicReactionBlock.H"
 #include "ionicHeterogeneityOrchestrator.H"
 #include "error.H"
 #ifdef HAS_CUDA
@@ -45,6 +46,16 @@ class configuredBatchedIonicModel
 :
     public batchedIonicModel
 {
+    friend class ionicReactionBlock<configuredBatchedIonicModel>;
+    ionicReactionBlock<configuredBatchedIonicModel> reaction_{*this};
+
+    mutable scalarField trialSupport_;
+    scalarField reactionStates_, reactionRates_, reactionAlgebraics_;
+
+    const ionicModelFamilyInfo& familyInfo() const { return metadata_; }
+    void trialRates(label, scalar, const scalar*, scalar*, cellGate*) const;
+    scalar& nativeState(label i, label j) { return state(i, j); }
+
     template<class Model>
     friend class BatchedKernelModelHooksView;
 
@@ -185,6 +196,29 @@ protected:
 #endif
 
 public:
+    label calciumStateIndex() const override
+    {
+        return familyInfo().calciumStateI;
+    }
+    const cellOdeModel* cellOde() const override { return &reaction_; }
+    void prepareReaction(label i, scalar volts, cellOdeInputs& input) override
+    {
+        reaction_.prepare(i, volts, input);
+    }
+    cellStateView cellStorage(unsigned) override
+    {
+        releaseDeviceForSharedCellSystem();
+        cellStateView view;
+        view.width = familyInfo().nStates;
+        view.points = nCells();
+        view.stateStride = view.points;
+        view.states = statesSoAData();
+        view.rates = ratesSoAData();
+        view.changed = [this]() { markIODirty(); };
+        return view;
+    }
+    scalar reactionCurrent(label, scalar, const cellSignals&, unsigned) override;
+
 
     virtual void configureIonicHeterogeneity
     (
@@ -215,6 +249,8 @@ public:
                     state(cellI, stateI) = st[stateI];
                 }
             }
+            // The region mapper inspected the old IO rows before assigning
+            // native states. Rebuild them before VmFromState or output.
             hostStatesModified();
             clearTransientIOData();
             markIODirty();
@@ -280,12 +316,12 @@ protected:
 
     virtual scalar timeScaleFactor() const override
     {
-        return metadata_.timeScale;
+        return metadata_.timeScale();
     }
 
     virtual scalar vmToState(const scalar vm) const override
     {
-        return metadata_.vmInputScale*vm + metadata_.vmInputOffset;
+        return metadata_.vmInputScale()*vm + metadata_.vmInputOffset();
     }
 };
 

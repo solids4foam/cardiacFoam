@@ -389,7 +389,10 @@ public:
     {
         return
             sig == CouplingSignal::VM
-         || !templates_[0].tpl->valuesCai.empty();
+         || (
+                sig == CouplingSignal::CAI
+             && !templates_[0].tpl->valuesCai.empty()
+            );
     }
 
     virtual scalar signal
@@ -398,6 +401,12 @@ public:
         const CouplingSignal sig
     ) const override
     {
+        if (!hasSignal(sig))
+        {
+            FatalErrorInFunction
+                << "The templates hold no " << couplingSignalName(sig)
+                << exit(FatalError);
+        }
         const ionicTemplates::DynamicTemplate& tpl = *templates_[i].tpl;
         const scalarField& values =
             sig == CouplingSignal::CAI ? tpl.valuesCai : tpl.valuesMv;
@@ -454,17 +463,6 @@ List<scalarField> activeTensionTables
     const scalar h = times[1] - times[0];
     const label nSub = max(label(1), label(ceil(h/TaDt - 1e-9)));
     const scalar dtSub = h/nSub;
-
-    s = times[0];
-    if (model->requirements().needCai)
-    {
-        scalarField restingCai(nTpl);
-        for (label i = 0; i < nTpl; ++i)
-        {
-            restingCai[i] = drive.signal(i, CouplingSignal::CAI);
-        }
-        model->preconditionToRestingState(restingCai);
-    }
 
     List<scalarField> tables(nTpl, scalarField(nSamples, 0.0));
     const scalarField lambda(nTpl, 1.0);

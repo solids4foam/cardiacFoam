@@ -405,7 +405,7 @@ int main(int argc, char *argv[])
     for (label stepI = 1; stepI <= nSteps; ++stepI)
     {
         const scalar t0 = (stepI - 1)*dtMs/1000.0;
-        model.solveODE(t0, dtMs/1000.0, Vm, Im);
+        model.advanceReaction(t0, dtMs/1000.0, Vm, Im);
         times[stepI] = stepI*dtMs;
 
         forAll(vmTraces, sampleI)

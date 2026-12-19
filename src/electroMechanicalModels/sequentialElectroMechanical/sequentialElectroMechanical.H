@@ -38,6 +38,7 @@ SourceFiles
 #include "myocardiumPrePacing.H"
 #include "electromechanicalVerificationModel.H"
 #include "templateSignalProvider.H"
+#include "localCellPopulation.H"
 #include "overrideTypeName.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
@@ -72,6 +73,7 @@ class sequentialElectroMechanical
         //  lambda = sqrt(f0.C.f0) computed from the solid deformation
         //  gradient by updateLambda(); 1.0 in the undeformed reference state.
         scalarField lambdaField_;
+        bool sharedReaction_ = false;
 
         //- Runtime-selectable active tension model
         autoPtr<activeTensionModel> activeTensionModel_;
@@ -86,6 +88,7 @@ class sequentialElectroMechanical
         autoPtr<templateSignalProvider> templateProviderPtr_;
 
         //- Template signals with eikonal tissue: activation solved once, controlDict deltaT
+        autoPtr<localCellPopulation> localCells_;
         bool staticActivation_;
 
         bool activationSolved_;
@@ -99,10 +102,6 @@ class sequentialElectroMechanical
         //  coupling), consistent with the sequential scheme. Falls back to
         //  1.0 if D or f0 are not available on the solid mesh.
         void updateLambda();
-
-        //- Pace an isometric single tension cell coupled to each pre-paced
-        //  main tissue and seed the tissue's tension states from them
-        void prePaceActiveTension(const myocardiumPrePacing& prePacing);
 
         //- Disallow default bitwise copy construct
         sequentialElectroMechanical(const sequentialElectroMechanical&);

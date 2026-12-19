@@ -6,6 +6,7 @@ from pathlib import Path
 hierarchy = [
     'couplingModels',
     'genericWriter',
+    'cellOdeModels',
     'ionicModels',
     'activeTensionModels',
     'numericsModels',
@@ -37,7 +38,12 @@ for lib_idx, lib in enumerate(hierarchy):
     if not lib_path.exists():
         continue
 
-    illegal_libs = hierarchy[lib_idx+1:]
+    illegal_libs = set(hierarchy[lib_idx+1:])
+    # These boundaries are stricter than the linear build order.
+    if lib == 'activeTensionModels':
+        illegal_libs.add('ionicModels')
+    if lib == 'cellOdeModels':
+        illegal_libs.add('genericWriter')
 
     for root, _, files in os.walk(lib_path):
         if 'lnInclude' in root or 'Make' in root:
@@ -68,7 +74,7 @@ for lib_idx, lib in enumerate(hierarchy):
                                     })
 
 for v in violations:
-    print(f"VIOLATION: {v['file']}:{v['line']} includes '{v['header']}' from higher-level library '{v['to_lib']}'")
+    print(f"VIOLATION: {v['file']}:{v['line']} includes '{v['header']}' from disallowed library '{v['to_lib']}'")
 
 if violations:
     print(f"{len(violations)} hierarchical include violation(s) found.")

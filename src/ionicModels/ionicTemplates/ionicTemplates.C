@@ -255,7 +255,10 @@ dictionary blockTemplatesDict
 {
     dictionary blockDict(templatesDict);
     blockDict.remove("ionicModels");
-    blockDict.merge(templatesDict.subDict("ionicModels").subDict(blockName));
+    const dictionary& region = templatesDict.subDict("ionicModels").subDict(blockName);
+    // Replace the whole solver to avoid inheriting options for another method.
+    if (region.found("ODESolver")) blockDict.remove("ODESolver");
+    blockDict.merge(region);
     blockDict.remove("cellZone");
     blockDict.remove("field");
     blockDict.remove("range");
@@ -427,7 +430,7 @@ List<DynamicTemplate> generatePersonalizedTemplates
     const label nFullPreSteps = label(std::floor(tCapture/dt + 1e-9));
     for (label s = 0; s < nFullPreSteps; ++s)
     {
-        model.solveODE(t, dt, Vm, Im);
+        model.advanceReaction(t, dt, Vm, Im);
         t += dt;
     }
 
@@ -435,7 +438,7 @@ List<DynamicTemplate> generatePersonalizedTemplates
     const scalar remainder = tCapture - t;
     if (remainder > SMALL)
     {
-        model.solveODE(t, remainder, Vm, Im);
+        model.advanceReaction(t, remainder, Vm, Im);
         t = tCapture;
     }
 
@@ -460,7 +463,7 @@ List<DynamicTemplate> generatePersonalizedTemplates
 
     for (label k = 1; k < nSamples; ++k)
     {
-        model.solveODE(t, dt, Vm, Im);
+        model.advanceReaction(t, dt, Vm, Im);
         t += dt;
 
         for (label p = 0; p < nPoints; ++p)

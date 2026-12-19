@@ -94,7 +94,6 @@ batchedActiveTensionModel::batchedActiveTensionModel
     nCells_(nIntegrationPoints),
     nStates_(nStates),
     nAlgebraics_(nAlgebraics),
-    nSubsteps_(dict.lookupOrDefault<label>("batchedSubsteps", 1)),
     persistAlgebraics_(dict.lookupOrDefault<Switch>("storeBatchedAlgebraics", true)),
     parallelCellUpdates_(dict.lookupOrDefault<Switch>("batchedParallelCells", false)),
     parallelMinCells_(dict.lookupOrDefault<label>("batchedParallelMinCells", 256)),
@@ -119,7 +118,7 @@ batchedActiveTensionModel::batchedActiveTensionModel
     cudaProfileTotalSeconds_(0.0)
 #endif
 {
-    if (nSubsteps_ < 1) nSubsteps_ = 1;
+    nativePlan_.configureNative(dict, nStates_, false);
     if (parallelMinCells_ < 1) parallelMinCells_ = 1;
 
 #ifndef _OPENMP
@@ -161,6 +160,13 @@ batchedActiveTensionModel::batchedActiveTensionModel
     }
 #endif
 
+    if (backend == "cuda" && nativePlan_.adaptive())
+    {
+        FatalIOErrorInFunction(dict)
+            << "batchedBackend cuda requires the fixed-step solver euler"
+            << " in ODESolver" << exit(FatalIOError);
+    }
+
 #ifdef HAS_CUDA
     // CUDA evaluation needs an algebraic mirror even when callers elect not
     // to expose/store algebraics through the restart/output API.
@@ -169,7 +175,7 @@ batchedActiveTensionModel::batchedActiveTensionModel
         core_.setAlgebraicsStorageEnabled(true);
     }
 
-    if (backend != "host")
+    if (backend != "host" && !nativePlan_.adaptive())
     {
         int nDevices = 0;
         const cudaError_t cudaStatus = cudaGetDeviceCount(&nDevices);
@@ -267,12 +273,12 @@ bool batchedActiveTensionModel::solveOnCUDA
     uploadCUDAInputs();
     accumulateElapsed(cudaProfileH2DSeconds_);
 
-    const scalar dtModel = dt*timeScaleFactor()/scalar(nSubsteps_);
+    const scalar dtModel = dt*timeScaleFactor()/scalar(nativePlan_.substeps);
     if (cudaProfile_)
     {
         CARDIAC_ACTIVE_TENSION_CUDA_CHECK(cudaEventRecord(timingStart));
     }
-    for (label substep = 0; substep < nSubsteps_; ++substep)
+    for (label substep = 0; substep < nativePlan_.substeps; ++substep)
     {
         launchCUDAKernel();
         launchBatchedActiveTensionEulerKernel
@@ -353,6 +359,32 @@ void batchedActiveTensionModel::prepareSolveScratch(const label nThreads) const
     }
 
     solveScratchThreads_ = nThreads;
+}
+
+
+void batchedActiveTensionModel::releaseDeviceForSharedCellSystem()
+{
+#ifdef HAS_CUDA
+    if (!cudaEnabled_) return;
+    if (dict_.lookupOrDefault<word>("batchedBackend", "auto") == "cuda")
+    {
+        FatalIOErrorInFunction(dict_)
+            << "batchedBackend cuda is not available for " << type()
+            << " integrated together with an ionic model: that integration"
+            << " runs on the host. Use batchedBackend auto or host."
+            << exit(FatalIOError);
+    }
+    if (cudaHostStateStale_)
+    {
+        cuda_.downloadOutputs
+        (
+            core_.statesSoAData(), core_.ratesSoAData(), core_.algebraicsSoAData(),
+            nCells_, nStates_, nAlgebraics_
+        );
+        cudaHostStateStale_ = false;
+    }
+    cudaEnabled_ = false;
+#endif
 }
 
 
@@ -517,6 +549,77 @@ bool batchedActiveTensionModel::restartTension(scalarField& Ta) const
 }
 
 
+void batchedActiveTensionModel::reactionBlock::initialiseCell
+(
+    label i, scalar* y, unsigned
+) const
+{
+    for (label j=0; j<model_.nStates_; ++j) y[j] = model_.state(i,j);
+}
+
+void batchedActiveTensionModel::evaluateReaction
+(
+    label i, scalar t, const cellOdeInputs& input, const cellSignals& stage,
+    const scalarUList& y, scalarUList& rates, scalarUList& a
+) const
+{
+    const scalar drive = stage[driveSignal()];
+    evaluateHotPathStateForCell
+    (
+        i, t, scaledDriveSignal(drive), stage[CouplingSignal::STRETCH], y, rates, a
+    );
+}
+
+void batchedActiveTensionModel::reactionBlock::cellRates
+(
+    label i, scalar t, const scalar* y, scalar* rates, const cellOdeInputs& input,
+    cellSignals& stage, unsigned, cellGate*
+) const
+{
+    const scalarUList values(const_cast<scalar*>(y), model_.nStates_);
+    scalarUList r(rates, model_.nStates_);
+    scalarField& a = algebraics_;
+    a.setSize(model_.nAlgebraics_);
+    a = Zero;
+    const scalar scale = model_.timeScaleFactor()/1000;
+    model_.evaluateReaction(i, t*scale, input, stage, values, r, a);
+    stage[CouplingSignal::ACTIVE_TENSION] = model_.activeTensionFromHotPath(i, values, a);
+    forAll(r, j) r[j] *= scale;
+}
+
+void batchedActiveTensionModel::reactionBlock::batchRates(const cellBatch& batch) const
+{
+    scalarField y(model_.nStates_), r(model_.nStates_);
+    for (label k=0; k<batch.count; ++k)
+    {
+        const label i = batch.point(k);
+        initialiseCell(i, y.data(), batch.exchanges);
+        cellRates(i, batch.time, y.cdata(), r.data(), batch.inputs[k],
+                  batch.signals[k], batch.exchanges, nullptr);
+        forAll(r, j) model_.rate(i,j) = r[j];
+    }
+}
+
+void batchedActiveTensionModel::acceptReaction
+(
+    label i, scalar t, const cellOdeInputs& input, const cellSignals& stage
+)
+{
+    CellScratch scratch(nStates_, nAlgebraics_);
+    core_.gatherCellState(i, scratch.stateValues);
+    evaluateReaction
+    (
+        i, t*timeScaleFactor()/1000, input, stage, scratch.stateValues,
+        scratch.rateValues, scratch.algebraicValues
+    );
+    core_.scatterCellRatesAndAlgebraics
+    (
+        i, scratch.rateValues, scratch.algebraicValues, persistAlgebraics_
+    );
+    ioSynchronized_ = false;
+}
+
+
 void batchedActiveTensionModel::calculateTension
 (
     const scalar t,
@@ -552,6 +655,44 @@ void batchedActiveTensionModel::calculateTension
         driveSignals_[cellI] = coupledDriveSignal(cellI);
     }
 
+    if (nativePlan_.adaptive())
+    {
+        if (!adaptive_)
+        {
+            adaptiveAlgebraics_.setSize(nAlgebraics_);
+            adaptive_.reset(new cellPointEquations
+            (
+                nStates_,
+                [this](label i, scalar time, const scalarField& y, scalarField& r)
+                {
+                    r = 0;
+                    adaptiveAlgebraics_ = 0;
+                    evaluateHotPathStateForCell
+                    (
+                        i, time, driveSignals_[i], adaptiveStretch_, y, r, adaptiveAlgebraics_
+                    );
+                },
+                dict_.subDict("ODESolver")
+            ));
+        }
+        CellScratch scratch(nStates_, nAlgebraics_);
+        BatchedTensionBackend backend(*this);
+        const scalar from = t*timeScaleFactor(), to = (t+dt)*timeScaleFactor();
+        for (label i=0; i<nCells_; ++i)
+        {
+            adaptiveStretch_ = lambda[i];
+            backend.gatherCellState(i, scratch.stateValues);
+            scalar h = dt*timeScaleFactor();
+            adaptive_->solve(i, from, to, scratch.stateValues, h);
+            scratch.resetPrimary();
+            backend.evaluateScratchAtTime(i, to, driveSignals_[i], lambda[i], scratch);
+            backend.scatterCellState(i, scratch.stateValues);
+            backend.syncEvaluatedOutputs(i, scratch);
+            Ta[i] = backend.activeTensionFromScratch(i, scratch);
+        }
+        ioSynchronized_ = false;
+        return;
+    }
 #ifdef HAS_CUDA
     if (solveOnCUDA(t, dt, lambda, Ta))
     {
@@ -574,7 +715,7 @@ void batchedActiveTensionModel::calculateTension
         solveScratch_
     );
 
-    executor.solveCells(t, dt, driveSignals_, lambda, Ta);
+    executor.solveCells(t, dt, driveSignals_, lambda, Ta, nativePlan_);
 
     ioSynchronized_ = false;
 }

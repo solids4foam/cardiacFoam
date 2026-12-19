@@ -29,14 +29,6 @@ License
 
 #include <math.h>
 
-namespace
-{
-    Foam::scalar alievPanfilovTransformedVm(const Foam::scalarField& S)
-    {
-        return S[u]*100.0 - 80.0;
-    }
-}
-
 // * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
 
 namespace Foam
@@ -58,10 +50,12 @@ namespace Foam
             AlievPanfilovSTATES_NAMES,
             AlievPanfilovALGEBRAIC_NAMES,
             u,
-            1000.0/12.9,
-            10.0,
-            0.8,
-            &alievPanfilovTransformedVm
+            -1,
+            12.9, 100, 80,
+            [](const scalarField& state)
+            {
+                return AlievPanfilovFamilyInfo().voltageMv(state);
+            }
         };
         return info;
     }
@@ -78,7 +72,6 @@ Foam::AlievPanfilov::AlievPanfilov
 )
 :
     configuredIonicModel(dict, num, initialDeltaT, solveVmWithinODESolver),
-    STATES_(num),
     CONSTANTS_(NUM_CONSTANTS, 0.0),
     ALGEBRAIC_(num),
     RATES_(num)
@@ -175,59 +168,29 @@ Foam::scalarField Foam::AlievPanfilov::initialStatesForTissue
 }
 
 
-void Foam::AlievPanfilov::solveODE
-(
-    const scalar stepStartTime,
-    const scalar deltaT,
-    const scalarField& Vm,
-    scalarField& Im
-)
+const Foam::ionicModelFamilyInfo& Foam::AlievPanfilov::familyInfo() const
 {
-    const scalar tStart = stepStartTime * 1000.0 / 12.9;
-    const scalar tEnd   = (stepStartTime + deltaT) * 1000.0/12.9;
-    const label sampleCell = sampleIntegrationPoint(STATES_.size());
+    return AlievPanfilovFamilyInfo();
+}
 
-    forAll(STATES_, integrationPtI)
-    {
-        scalarField& STATESI    = STATES_[integrationPtI];
-        scalarField& ALGEBRAICI = ALGEBRAIC_[integrationPtI];
-        scalarField& RATESI     = RATES_[integrationPtI];
+Foam::scalar Foam::AlievPanfilov::finishPoint(label i, scalar tEnd)
+{
+    scalarField& STATESI = STATES_[i];
+    scalarField& ALGEBRAICI = ALGEBRAIC_[i];
+    scalarField& RATESI = RATES_[i];
 
-
-        if (!solveVmWithinODESolver())
-        {
-            STATESI[0] = (Vm[integrationPtI] * 1000.0 + 80)/100;
-        }
-        scalar& step = ionicModel::step()[integrationPtI];
-
-        step = min(step, deltaT * 1000.0/12.9);
-        activeIntegrationPoint_ = integrationPtI;
-        setActiveVmRate(integrationPtI, 1000.0/100.0, 1000.0);
-        if (integrationPtI == sampleCell)
-            {debugPrintFields(integrationPtI, tStart, tEnd, step);}
-
-        odeSolver().solve(tStart, tEnd, STATESI, step);
-
-        ::AlievPanfilovcomputeVariables
-        (
-            tEnd,
-            constants(integrationPtI).data(),
-            RATESI.data(),
-            STATESI.data(),
-            ALGEBRAICI.data(),
-            tissue(),
-            solveVmWithinODESolver()
-        ,
-            stimulusProtocol()
-        );
-
-        if (integrationPtI == sampleCell)
-            {debugPrintFields(integrationPtI, tStart, tEnd, step);}
-
-        Im[integrationPtI] = ALGEBRAICI[Iion_cm] * 100;
-    }
-
-    clearVmRate();
+    ::AlievPanfilovcomputeVariables
+    (
+        tEnd,
+        constants(i).data(),
+        RATESI.data(),
+        STATESI.data(),
+        ALGEBRAICI.data(),
+        tissue(),
+        solveVmWithinODESolver(),
+        stimulusProtocol()
+    );
+    return ALGEBRAICI[Iion_cm] * 100;
 }
 
 
@@ -245,7 +208,8 @@ void Foam::AlievPanfilov::evaluateIonicCurrent
     forAll(STATES_, integrationPtI)
     {
         S = STATES_[integrationPtI];
-        S[0] = (Vm[integrationPtI] * 1000.0 + 80)/100;
+        const auto& units = familyInfo();
+        S[units.voltageStateI] = units.prescribedVm(Vm[integrationPtI]);
         A = 0.0;
         R = 0.0;
 
@@ -267,11 +231,9 @@ void Foam::AlievPanfilov::evaluateIonicCurrent
 }
 
 
-void Foam::AlievPanfilov::derivatives
+void Foam::AlievPanfilov::nativeRates
 (
-    const scalar t,
-    const scalarField& y,
-    scalarField& dydt
+    label i, scalar t, const scalar* y, scalar* dydt
 ) const
 {
     scalarField ALGEBRAIC_TMP(NUM_ALGEBRAIC, 0.0);
@@ -279,15 +241,14 @@ void Foam::AlievPanfilov::derivatives
     ::AlievPanfilovcomputeVariables
     (
         t,
-        constants(activeIntegrationPoint_).data(),
-        dydt.data(),                              // RATES (output)
-        const_cast<scalarField&>(y).data(),       // STATES (input)
-        ALGEBRAIC_TMP.data(),                     // ALGEBRAIC (scratch)
+        constants(i).data(),
+        dydt,
+        const_cast<scalar*>(y),
+        ALGEBRAIC_TMP.data(),
         tissue(),
-        solveVmWithinODESolver()
-    ,
-            stimulusProtocol()
-        );
+        solveVmWithinODESolver(),
+        stimulusProtocol()
+    );
 
     if (!solveVmWithinODESolver())
     {

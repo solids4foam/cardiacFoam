@@ -64,8 +64,6 @@ Foam::electrophysiologyModel::electrophysiologyModel
         runTime.deltaTValue()
     );
 
-    readRestartState();
-
     electrophysicsSystemBuilder::configureAdvanceScheme
     (
         domainSystem_,

@@ -41,7 +41,7 @@ z = [0.0030, 0.0060] m
 ## The two cases
 
 - `monodomain`: `myocardiumModel monodomain` tissue; the active tension reads `Cai` from the TNNP ionic model in each cell.
-- `eikonal`: `myocardiumModel eikonal` tissue with the same mesh, conductivity and `c0` as `../electroHeart/eikonal` and the apical box of `monodomain`, where the activation time is 0. The activation is solved once in the first step. With `activeTensionSignal templates;` the active tension reads `Cai` from TNNP single-cell templates, one per `ionicHeterogeneity` region, at `t - activationTime`. The templates' time zero is their upstroke. `stim_start 0` makes the first template sample TNNP's initial state, the resting state `monodomain` starts from. `eikonal` activates the apex at 0 ms, `monodomain` at 3.2 ms (stimulus at 2 ms).
+- `eikonal`: `myocardiumModel eikonal` tissue with the same mesh, conductivity and `c0` as `../electroHeart/eikonal` and the apical box of `monodomain`, where the activation time is 0. The activation is solved once in the first step. With `activeTensionSignal templates;` the active tension reads `Cai` from TNNP single-cell templates, one per `ionicHeterogeneity` region, at `t - activationTime`. The templates' time zero is their upstroke. `stim_start 0` makes the first template sample TNNP's initial state. `monodomain` starts from the diastolic state of one TNNP cell per region, paced at 1 Hz with its tension (`monodomain/constant/electro/prePacingProperties`). `eikonal` activates the apex at 0 ms, `monodomain` at 3.2 ms (stimulus at 2 ms).
 
 ## Mechanical boundary conditions
 

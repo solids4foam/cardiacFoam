@@ -32,24 +32,7 @@ License
 
 namespace Foam
 {
-    const ionicModelFamilyInfo& TWorldFamilyInfo()
-    {
-        static const ionicModelFamilyInfo info
-        {
-            NUM_CONSTANTS,
-            NUM_STATES,
-            NUM_ALGEBRAIC,
-            TWorldCONSTANTS_NAMES,
-            TWorldSTATES_NAMES,
-            TWorldALGEBRAIC_NAMES,
-            v,
-            1000.0,
-            1000.0,
-            0.0,
-            nullptr
-        };
-        return info;
-    }
+    const ionicModelFamilyInfo& TWorldFamilyInfo();
 }
 
 #include "addToRunTimeSelectionTable.H"
@@ -151,6 +134,105 @@ namespace
 
         return t;
     }();
+}
+
+void Foam::TWorldBatched::publishBatch(const cellBatch& batch) const
+{
+    for (label k=0; k<batch.count; ++k)
+    {
+        batch.signals[k][CouplingSignal::CAI] = state(batch.point(k), cai);
+        batch.signals[k][CouplingSignal::VM] = state(batch.point(k), v);
+    }
+}
+
+void Foam::TWorldBatched::batchRates(const cellBatch& batch) const
+{
+    if (batch.pointMap)
+    {
+        FatalErrorInFunction
+            << "TWorldBatched evaluates contiguous native ranges only"
+            << exit(FatalError);
+    }
+    const bool feedback = requiredSignals(batch.exchanges);
+    if (feedback)
+    {
+        if (bindingRates_.size() < batch.count) bindingRates_.setSize(batch.count);
+        for (label k=0; k<batch.count; ++k)
+            bindingRates_[k] = batch.signals[k][CouplingSignal::TROPONIN_BINDING_RATE];
+    }
+    const auto pulse = stimulusIO::toPOD(stimulusProtocol());
+    // Each run shares a pulse status. The native kernel retains the
+    // population stride even when the range covers a partial batch.
+    for (label begin=0; begin<batch.count;)
+    {
+        const auto& input = batch.inputs[begin];
+        label end = begin+1;
+        while
+        (
+            end < batch.count && !hasHeterogeneousConstants()
+         && batch.inputs[end].stimulated == input.stimulated
+         && batch.inputs[end].useProtocol == input.useProtocol
+         && batch.inputs[end].prescribedVoltage == input.prescribedVoltage
+        ) ++end;
+        TWorldComputeVariablesBatch
+        (
+            (input.useProtocol || input.prescribedVoltage)
+          ? batch.time
+          : stimulusIO::localPulseTime(stimulusProtocol(), input.stimulated),
+            constants(batch.first+begin).cdata(),
+            nCells(), batch.first+begin, batch.first+end,
+            statesSoAData(), ratesSoAData(), supportSoAData(), !input.prescribedVoltage,
+            pulse,
+            feedback ? bindingRates_.cdata()+begin : nullptr
+        );
+        if (input.prescribedVoltage)
+            for (label k=begin; k<end; ++k)
+                rate(batch.first+k, v) = batch.inputs[k].voltageRate;
+        begin = end;
+    }
+    if (batch.gates)
+    {
+        scalar supportValues[NUM_TWORLD_BATCH_SUPPORT];
+        for (label k=0; k<batch.count; ++k)
+        {
+            for (label s=0; s<NUM_TWORLD_BATCH_SUPPORT; ++s)
+                supportValues[s] = supportSoAData()[s*nCells()+batch.first+k];
+            for (label j=0; j<cellSize(batch.exchanges); ++j)
+            {
+                auto& gate = batch.gates[j*batch.count+k];
+                if
+                (
+                    (j == v && batch.inputs[k].prescribedVoltage)
+                 || !resolveSupportRushLarsenEntry
+                    (
+                        TWorldRushLarsenDispatch[j], constants(batch.first+k).cdata(),
+                        supportValues, VSMALL, gate.steady, gate.tau
+                    )
+                )
+                    gate = {};
+            }
+        }
+    }
+}
+
+// The assembled ionic block uses the native dispatch table, including
+// the same Euler fallback for states without valid gate coefficients.
+void Foam::TWorldCell::gateCoefficients
+(
+    label size, const scalar* constants, const scalar* algebraic, cellGate* gates
+)
+{
+    scalar support[NUM_TWORLD_BATCH_SUPPORT] = {};
+    for (label i=0; i<size; ++i)
+    {
+        const auto& entry = TWorldRushLarsenDispatch[i];
+        projectScalarRushLarsenEntryToSupport(entry, constants, algebraic, support);
+        if (!resolveSupportRushLarsenEntry
+            (entry, constants, support, VSMALL, gates[i].steady, gates[i].tau))
+        {
+            gates[i].tau = 0;
+        }
+    }
 }
 
 #ifdef HAS_CUDA
@@ -690,21 +772,7 @@ Foam::scalarField Foam::TWorldBatched::initialStatesForTissue
     const label tissueFlag
 ) const
 {
-    scalarField constants(NUM_CONSTANTS, 0.0);
-    scalarField rates(NUM_STATES, 0.0);
-    scalarField states(NUM_STATES, 0.0);
-
-    TWorldinitConsts
-    (
-        constants.data(),
-        rates.data(),
-        states.data(),
-        tissueFlag,
-        sex(),
-        dict()
-    );
-
-    return states;
+    return tissueStates(tissueFlag, sex(), dict());
 }
 
 
@@ -993,6 +1061,8 @@ bool Foam::TWorldBatched::rushLarsenParametersFromHotPathSupport
 }
 
 
+// Called once per gate and substep by the host kernel loop of this file
+__attribute__((always_inline))
 bool Foam::TWorldBatched::rushLarsenParametersFromHotPathSupport
 (
     const label cellI,
@@ -1009,7 +1079,7 @@ bool Foam::TWorldBatched::rushLarsenParametersFromHotPathSupport
     return resolveSupportRushLarsenEntry
     (
         TWorldRushLarsenDispatch[stateI],
-        constants(cellI),
+        CONSTANTS_,
         supportValues,
         VSMALL,
         steadyState,
@@ -1019,3 +1089,34 @@ bool Foam::TWorldBatched::rushLarsenParametersFromHotPathSupport
 
 
 // ************************************************************************* //
+
+void Foam::TWorldBatched::prepareReaction(label i, scalar volts, cellOdeInputs& input)
+{
+    input.prescribedVoltage = !solveVmWithinODESolver();
+    input.useProtocol = !input.prescribedVoltage;
+    if (input.prescribedVoltage)
+    {
+        state(i, v) = vmToState(volts);
+    }
+}
+
+Foam::scalar Foam::TWorldBatched::reactionCurrent
+(
+    label i, scalar t, const cellSignals& stage, unsigned exchanges
+)
+{
+    scalar y[NUM_STATES], rates[NUM_STATES] = {}, a[NUM_ALGEBRAIC] = {};
+    for (label j=0; j<NUM_STATES; ++j) y[j] = state(i, j);
+    ::TWorldcomputeVariables
+    (
+        t, constants(i).data(), rates, y, a, solveVmWithinODESolver(),
+        stimulusProtocol(), &y[contraction_Ca_TRPN],
+        requiredSignals(exchanges) ? &stage.value[int(CouplingSignal::TROPONIN_BINDING_RATE)] : nullptr
+    );
+    for (label j=0; j<NUM_STATES; ++j) rate(i, j) = rates[j];
+    if (persistentAlgebraicsEnabled())
+        for (label j=0; j<NUM_ALGEBRAIC; ++j) algebraic(i, j) = a[j];
+    setIOEvaluationModelTime(t);
+    markIODirty();
+    return a[Iion_cm];
+}

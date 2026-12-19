@@ -171,8 +171,8 @@ LandNiederer::LandNiederer
     }
 
     const dictionary& solverDict =
-        dict_.found("ODESolver") ? dict_.subDict("ODESolver") : dict_;
-    odeSolver_ = ODESolver::New(*this, solverDict);
+        cellIntegrationPlan::adaptiveSettings(dict_);
+    odeSolver_ = cellIntegrator::New(*this, solverDict);
 }
 
 
@@ -185,52 +185,39 @@ activeTensionModel::Requirements LandNiederer::requirements() const
 }
 
 
-void LandNiederer::preconditionToRestingState(const scalarField& restingCai)
+void LandNiederer::cellRates
+(
+    label, scalar t, const scalar* y, scalar* rates, const cellOdeInputs& input,
+    cellSignals& stage, unsigned, cellGate*
+) const
 {
-    const scalar preconditioningTime =
-        dict_.lookupOrDefault<scalar>("preconditioningTime", 1000.0);
-
-    if (restingCai.size() != STATES_.size())
-    {
-        FatalErrorInFunction
-            << "LandNiederer received " << restingCai.size()
-            << " resting Ca_i values for " << STATES_.size()
-            << " integration points." << exit(FatalError);
-    }
-
-    if (min(restingCai) < 0.0)
-    {
-        FatalErrorInFunction
-            << "LandNiederer requires a non-negative resting Ca_i, got "
-            << min(restingCai) << " mM." << exit(FatalError);
-    }
-
-    if (preconditioningTime <= SMALL)
-    {
-        return;
-    }
-
-    currentLambda_ = 1.0;
-    currentLambdaRate_ = 0.0;
-
-    const bool uniform = (max(restingCai) - min(restingCai)) <= SMALL;
-    scalarField preconditionedStates(STATES_[0]);
-
-    forAll(STATES_, integrationPtI)
-    {
-        if (!(uniform && integrationPtI > 0))
-        {
-            currentDriveSignal_ = scaledDriveSignal(restingCai[integrationPtI]);
-            preconditionedStates = STATES_[integrationPtI];
-            scalar step = preconditioningTime / 100.0;
-            odeSolver_->solve(0.0, preconditioningTime, preconditionedStates, step);
-        }
-
-        STATES_[integrationPtI] = preconditionedStates;
-        prevLambda_[integrationPtI] = 1.0;
-    }
+    scalar a[NUM_ALGEBRAIC] = {};
+    LandNiederer2017evaluate
+    (
+        t, CONSTANTS_.data(), y, rates, a, scaledDriveSignal(stage[CouplingSignal::CAI]),
+        stage[CouplingSignal::STRETCH], limitedStretchRate(stage)
+    );
+    stage[CouplingSignal::ACTIVE_TENSION] = a[AV_Ta];
 }
 
+void LandNiederer::acceptReaction
+(
+    label i, scalar t, const cellOdeInputs& input, const cellSignals& stage
+)
+{
+    if (stage[CouplingSignal::CAI] < 0)
+    {
+        FatalErrorInFunction
+            << "LandNiederer requires a non-negative Ca_i, got " << stage[CouplingSignal::CAI]
+            << " mM at integration point " << i << '.' << exit(FatalError);
+    }
+    prevLambda_[i] = stage[CouplingSignal::STRETCH];
+    LandNiederer2017evaluate
+    (
+        t, CONSTANTS_.data(), STATES_[i].cdata(), RATES_[i].data(), ALGEBRAIC_[i].data(),
+        scaledDriveSignal(stage[CouplingSignal::CAI]), stage[CouplingSignal::STRETCH], limitedStretchRate(stage)
+    );
+}
 
 void LandNiederer::derivatives
 (
@@ -372,15 +359,23 @@ bool LandNiederer::readRestartState(const fvMesh& mesh)
         restartStateIO::checkValue(prevLambda_[integrationPtI], statePath);
     }
 
-    const volVectorField& D = mesh.lookupObject<volVectorField>("D");
-    const volVectorField& f0 = mesh.lookupObject<volVectorField>("f0");
-    const volTensorField gradD(fvc::grad(D));
+    scalarField stretch(prevLambda_);
+    if (mesh.foundObject<volVectorField>("D"))
+    {
+        const auto& D = mesh.lookupObject<volVectorField>("D");
+        const auto& f0 = mesh.lookupObject<volVectorField>("f0");
+        const volTensorField gradD(fvc::grad(D));
+        forAll(stretch, i)
+        {
+            const tensor F(I + gradD[i].T());
+            stretch[i] = mag(F & f0[i]);
+        }
+    }
     const scalar t = scaledTime(mesh.time().value());
 
     forAll(STATES_, integrationPtI)
     {
-        const tensor F(I + gradD[integrationPtI].T());
-        const scalar lambda = mag(F & f0[integrationPtI]);
+        const scalar lambda = stretch[integrationPtI];
         const scalar cai = coupledDriveSignal(integrationPtI);
         scalarField& algebraic = ALGEBRAIC_[integrationPtI];
 

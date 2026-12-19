@@ -23,7 +23,7 @@ monodomain run with `setIonicRestartState`, so both use the same cells.
 ```cpp
 personalizedTemplates
 {
-    ionicModelConfig { ionicModel Gaur; tissue myocyte; solver RKF45; singleCellStimulus { ... } }
+    ionicModelConfig { ionicModel Gaur; tissue myocyte; ODESolver { solver RKF45; } singleCellStimulus { ... } }
     regionStates  "system/setIonicRestartStateDict";
     duration      0.5;
     dt            1e-4;
@@ -45,12 +45,12 @@ personalizedTemplates
         atria
         {
             cellZone atria;
-            ionicModelConfig { ionicModel Courtemanche; tissue myocyte; solver RKF45; singleCellStimulus { ... } }
+            ionicModelConfig { ionicModel Courtemanche; tissue myocyte; ODESolver { solver RKF45; } singleCellStimulus { ... } }
         }
         ventricles
         {
             field apicobasal; range (0 0.8);
-            ionicModelConfig { ionicModel TNNP; tissue epicardialCells; solver RKF45; singleCellStimulus { ... } }
+            ionicModelConfig { ionicModel TNNP; tissue epicardialCells; ODESolver { solver RKF45; } singleCellStimulus { ... } }
             ionicHeterogeneity { mode namedRegions; field t; transitionMode hard; regions { ... } }
             regionStates "system/ventricleStates";
         }

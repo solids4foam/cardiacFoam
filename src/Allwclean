@@ -6,6 +6,7 @@ set -e
 
 wclean couplingModels
 wclean genericWriter
+wclean cellOdeModels
 wclean ionicModels
 wclean verificationModels
 wclean activeTensionModels

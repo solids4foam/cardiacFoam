@@ -53,11 +53,12 @@ SourceFiles
 #ifndef LandNiedererTWorld_H
 #define LandNiedererTWorld_H
 
+#include "LandTWorldCell.H"
 #include "activeTensionModel.H"
 #include "overrideTypeName.H"
 
 #include "ODESystem.H"
-#include "ODESolver.H"
+#include "cellIntegrator.H"
 #include "autoPtr.H"
 #include "PtrList.H"
 #include "scalarField.H"
@@ -70,13 +71,18 @@ namespace Foam
 
 class LandNiedererTWorld
 :
+    public LandTWorldCell,
     public activeTensionModel,
     public ODESystem
 {
+    scalar tensionInitial(label i, label j) const override { return STATES_[i][j]; }
+    scalarField& tensionConstants() const override { return CONSTANTS_; }
+
     // Private data
 
         //- ODE solver
-        autoPtr<ODESolver> odeSolver_;
+        autoPtr<cellIntegrator> odeSolver_;
+        cellIntegrator& standaloneSolver();
 
         //- Per-integration-point ODE state storage
         PtrList<scalarField> STATES_;
@@ -187,6 +193,20 @@ protected:
 
 
 public:
+    scalar previousStretch(label i) const override { return prevLambda_[i]; }
+    void acceptReaction
+    (
+        label, scalar, const cellOdeInputs&, const cellSignals&
+    ) override;
+    cellStateView cellStorage(unsigned) override
+    {
+        cellStateView view;
+        view.width = NUM_STATES;
+        view.rows = &STATES_;
+        view.points = STATES_.size();
+        return view;
+    }
+    const cellOdeModel* cellOde() const override { return this; }
 
     OverrideTypeName("LandNiedererTWorld");
 
@@ -207,12 +227,6 @@ public:
 
         //- Declare that this model needs [Ca2+]_i from the provider
         virtual Requirements requirements() const override;
-
-        //- Run the ODE to resting steady state at the given Ca_i [mM].
-        //  Called automatically by sequentialElectroMechanical after the
-        //  ionic signal provider is wired, so that all integration points
-        //  start from the correct resting equilibrium.
-        virtual void preconditionToRestingState(const scalarField& restingCai) override;
 
         //- Number of ODEs (= NUM_STATES = 6)
         virtual label nEqns() const override;

@@ -5,13 +5,14 @@ EXE_INC = \
     -I$(PWD)/../couplingModels/common \
     -I$(PWD)/../couplingModels \
     -I$(PWD)/../couplingModels/lnInclude \
+    -I$(PWD)/../cellOdeModels/lnInclude \
     -I$(PWD)/../genericWriter/lnInclude \
     $(if $(CARDIAC_ENABLE_CUDA),-DHAS_CUDA -I$(CUDA_HOME)/include)
 
 
 LIB_LIBS = \
     -L$(FOAM_USER_LIBBIN) \
-    -lgenericWriter \
+    -lcellOdeModels -lgenericWriter \
     -lfiniteVolume \
     -lmeshTools \
     -lODE \

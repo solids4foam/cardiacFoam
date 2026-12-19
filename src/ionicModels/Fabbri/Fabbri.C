@@ -50,10 +50,7 @@ namespace Foam
             FabbriSTATES_NAMES,
             FabbriALGEBRAIC_NAMES,
             membrane_V,
-            1000.0,    // timeScale: OF seconds → ms (model constants now in ms)
-            1000.0,    // vmInputScale: OF Vm in V → model Vm in mV
-            0.0,
-            nullptr
+            Ca_i
         };
         return info;
     }
@@ -70,7 +67,6 @@ Foam::Fabbri::Fabbri
 )
 :
     configuredIonicModel(dict, num, initialDeltaT, solveVmWithinODESolver),
-    STATES_(num),
     CONSTANTS_(NUM_CONSTANTS, 0.0),
     ALGEBRAIC_(num),
     RATES_(num)
@@ -170,57 +166,31 @@ Foam::scalarField Foam::Fabbri::initialStatesForTissue
 
 
 // ------------------------------------------------------------------------- //
-//  Solve the cell ODE over [tStart, tEnd], converting time bounds to ms for the model
+//  Native voltage units and end-of-step current
 // ------------------------------------------------------------------------- //
-void Foam::Fabbri::solveODE
-(
-    const scalar stepStartTime,
-    const scalar deltaT,
-    const scalarField& Vm,
-    scalarField& Im
-)
+const Foam::ionicModelFamilyInfo& Foam::Fabbri::familyInfo() const
 {
-    const scalar tStart = stepStartTime * 1000.0;
-    const scalar tEnd   = (stepStartTime + deltaT) * 1000.0;
-    const label sampleCell = sampleIntegrationPoint(STATES_.size());
+    return FabbriFamilyInfo();
+}
 
-    forAll(STATES_, integrationPtI)
-    {
-        scalarField& STATESI    = STATES_[integrationPtI];
-        scalarField& ALGEBRAICI = ALGEBRAIC_[integrationPtI];
-        scalarField& RATESI     = RATES_[integrationPtI];
+Foam::scalar Foam::Fabbri::finishPoint(label i, scalar tEnd)
+{
+    scalarField& STATESI = STATES_[i];
+    scalarField& ALGEBRAICI = ALGEBRAIC_[i];
+    scalarField& RATESI = RATES_[i];
 
-        scalar& step = ionicModel::step()[integrationPtI];
-
-        if (!solveVmWithinODESolver())
-        {
-            STATESI[membrane_V] = Vm[integrationPtI]*1000.0;
-        }
-
-        step = min(step, deltaT * 1000.0);
-        activeIntegrationPoint_ = integrationPtI;
-        setActiveVmRate(integrationPtI);
-        odeSolver().solve(tStart, tEnd, STATESI, step);
-
-        ::FabbricomputeVariables
-        (
-            tEnd,
-            constants(integrationPtI).data(),
-            RATESI.data(),
-            STATESI.data(),
-            ALGEBRAICI.data(),
-            tissue(),
-            solveVmWithinODESolver()
-        ,
-            stimulusProtocol()
-        );
-        if (integrationPtI == sampleCell)
-        {debugPrintFields(integrationPtI, tStart, tEnd, step);}
-
-        Im[integrationPtI] = ALGEBRAICI[Iion_cm] ;
-    }
-
-    clearVmRate();
+    ::FabbricomputeVariables
+    (
+        tEnd,
+        constants(i).data(),
+        RATESI.data(),
+        STATESI.data(),
+        ALGEBRAICI.data(),
+        tissue(),
+        solveVmWithinODESolver(),
+        stimulusProtocol()
+    );
+    return ALGEBRAICI[Iion_cm];
 }
 
 
@@ -238,7 +208,8 @@ void Foam::Fabbri::evaluateIonicCurrent
     forAll(STATES_, integrationPtI)
     {
         S = STATES_[integrationPtI];
-        S[membrane_V] = Vm[integrationPtI]*1000.0;
+        const auto& units = familyInfo();
+        S[units.voltageStateI] = units.prescribedVm(Vm[integrationPtI]);
         A = 0.0;
         R = 0.0;
 
@@ -259,11 +230,9 @@ void Foam::Fabbri::evaluateIonicCurrent
     }
 }
 
-void Foam::Fabbri::derivatives
+void Foam::Fabbri::nativeRates
 (
-    const scalar t,
-    const scalarField& y,
-    scalarField& dydt
+    label i, scalar t, const scalar* y, scalar* dydt
 ) const
 {
     scalarField ALGEBRAIC_TMP(NUM_ALGEBRAIC, 0.0);
@@ -271,15 +240,14 @@ void Foam::Fabbri::derivatives
     ::FabbricomputeVariables
     (
         t,
-        constants(activeIntegrationPoint_).data(),
-        dydt.data(),                              // RATES (output)
-        const_cast<scalarField&>(y).data(),       // STATES (input)
-        ALGEBRAIC_TMP.data(),                     // ALGEBRAIC (scratch)
+        constants(i).data(),
+        dydt,
+        const_cast<scalar*>(y),
+        ALGEBRAIC_TMP.data(),
         tissue(),
-        solveVmWithinODESolver()
-    ,
-            stimulusProtocol()
-        );
+        solveVmWithinODESolver(),
+        stimulusProtocol()
+    );
 
     if (!solveVmWithinODESolver())
     {

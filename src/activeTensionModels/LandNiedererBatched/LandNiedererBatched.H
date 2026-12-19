@@ -48,6 +48,13 @@ class LandNiedererBatched
     mutable scalarField lambdaRate_;
     //- Fibre stretch-rate cap [1/s], as in LandNiedererTWorld
     scalar maxLambdaRate_;
+
+    //- Stretch rate (1/ms) of a coupled stage, within the cap
+    scalar limitedStretchRate(const cellSignals& stage) const
+    {
+        const scalar limit = 1e-3*maxLambdaRate_;
+        return max(min(stage[CouplingSignal::STRETCH_RATE], limit), -limit);
+    }
     mutable scalarField restartTa_;
     scalarField couplingPrevLambda_;
 
@@ -118,6 +125,17 @@ public:
 
     OverrideTypeName("LandNiedererBatched");
 
+    scalar previousStretch(label i) const override { return prevLambda_[i]; }
+    void evaluateReaction
+    (
+        label, scalar, const cellOdeInputs&, const cellSignals&,
+        const scalarUList&, scalarUList&, scalarUList&
+    ) const override;
+    void acceptReaction
+    (
+        label, scalar, const cellOdeInputs&, const cellSignals&
+    ) override;
+
     LandNiedererBatched(const dictionary& dict, const label num);
 
     virtual ~LandNiedererBatched() = default;
@@ -125,8 +143,6 @@ public:
     virtual bool supportsCouplingIterations() const override { return true; }
     virtual void checkpointCouplingState() override;
     virtual void restoreCouplingState() override;
-
-    virtual void preconditionToRestingState(const scalarField& restingCai) override;
 
     virtual Requirements requirements() const override
     {

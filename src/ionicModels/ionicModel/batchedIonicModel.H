@@ -64,8 +64,11 @@ class batchedIonicModel
         label nStates_;
         label nAlgebraics_;
         label nHotPathSupport_;
-        label nSubsteps_;
+        cellIntegrationPlan nativePlan_;
+        //- euler, RL1, RL2 or adaptive, from the ODESolver dictionary
         word integratorName_;
+        autoPtr<cellPointEquations> adaptive_;
+        scalarField adaptiveAlgebraics_;
         Switch parallelCellUpdates_;
         label parallelMinCells_;
         bool persistAlgebraics_;
@@ -101,7 +104,7 @@ class batchedIonicModel
         mutable PtrList<CellScratch> solveScratch_;
         mutable label solveScratchThreads_;
         mutable label solveScratchSupportSize_;
-        mutable bool solveScratchPredictorState_;
+        mutable bool solveScratchGates_;
 
         //- Per-cell linear Vm extrapolant, in model state/time units
         mutable scalarField vmStateStart_;
@@ -230,6 +233,17 @@ protected:
             {
                 return false;
             }
+            if (nativePlan_.adaptive())
+            {
+                if (backend == "cuda")
+                {
+                    FatalIOErrorInFunction(dict())
+                        << "batchedBackend cuda requires a fixed-step solver"
+                        << " (euler, rushLarsen or rushLarsen2) in ODESolver"
+                        << exit(FatalIOError);
+                }
+                return false;
+            }
             if (utilitiesMode())
             {
                 if (backend == "cuda")
@@ -259,6 +273,25 @@ protected:
             }
 #endif
             return false;
+        }
+
+        // A shared cell system advances the host arrays. From then on
+        // this model stays on the host.
+        void releaseDeviceForSharedCellSystem()
+        {
+#ifdef HAS_CUDA
+            if (!useDevice_) return;
+            if (dict().lookupOrDefault<word>("batchedBackend", "auto") == "cuda")
+            {
+                FatalIOErrorInFunction(dict())
+                    << "batchedBackend cuda is not available for " << type()
+                    << " integrated together with an active tension model:"
+                    << " that integration runs on the host. Use batchedBackend"
+                    << " auto or host." << exit(FatalIOError);
+            }
+            synchronizeCudaStatesAndSupport();
+            useDevice_ = false;
+#endif
         }
 
         void announceCudaExecution()
@@ -302,11 +335,6 @@ protected:
             nStates_(nStates),
             nAlgebraics_(nAlgebraics),
             nHotPathSupport_(0),
-            nSubsteps_(dict.lookupOrDefault<label>("batchedSubsteps", 1)),
-            integratorName_
-            (
-                dict.lookupOrDefault<word>("batchedIntegrator", "euler")
-            ),
             parallelCellUpdates_
             (
                 dict.lookupOrDefault<Switch>("batchedParallelCells", false)
@@ -326,23 +354,24 @@ protected:
             solveScratch_(),
             solveScratchThreads_(-1),
             solveScratchSupportSize_(-1),
-            solveScratchPredictorState_(false)
+            solveScratchGates_(false)
         {
+            nativePlan_.configureNative(dict, nStates_, true);
+            switch (nativePlan_.components.front().scheme)
+            {
+                case cellComponentIntegrator::euler:
+                    integratorName_ = "euler"; break;
+                case cellComponentIntegrator::rushLarsen:
+                    integratorName_ = "RL1"; break;
+                case cellComponentIntegrator::rushLarsen2:
+                    integratorName_ = "RL2"; break;
+                default:
+                    integratorName_ = "adaptive";
+            }
+
             const word backend =
                 dict.lookupOrDefault<word>("batchedBackend", "auto");
 
-            if
-            (
-                integratorName_ != "euler"
-             && integratorName_ != "RL1"
-             && integratorName_ != "RL2"
-            )
-            {
-                FatalIOErrorInFunction(dict)
-                    << "Unknown batchedIntegrator '" << integratorName_
-                    << "'. Valid values are: euler, RL1, RL2."
-                    << exit(FatalIOError);
-            }
             if (backend != "auto" && backend != "host" && backend != "cuda")
             {
                 FatalIOErrorInFunction(dict)
@@ -358,10 +387,6 @@ protected:
                     << exit(FatalIOError);
             }
 #endif
-            if (nSubsteps_ < 1)
-            {
-                nSubsteps_ = 1;
-            }
 
             if (parallelMinCells_ < 1)
             {
@@ -397,7 +422,7 @@ protected:
 
         bool useEulerIntegrator() const
         {
-            if (integratorName_ == "euler")
+            if (integratorName_ == "euler" || integratorName_ == "adaptive")
             {
                 return true;
             }
@@ -408,7 +433,7 @@ protected:
             }
 
             FatalIOErrorInFunction(dict())
-                << "Unknown batchedIntegrator '" << integratorName_
+                << "Unknown integrator '" << integratorName_
                 << "' for ionic model " << type()
                 << ". Valid values are: euler, RL1, RL2."
                 << exit(FatalIOError);
@@ -455,14 +480,14 @@ protected:
         (
             const label nThreads,
             const label supportSize,
-            const bool usePredictorState
+            const bool useGates
         ) const
         {
             if
             (
                 solveScratchThreads_ == nThreads
              && solveScratchSupportSize_ == supportSize
-             && solveScratchPredictorState_ == usePredictorState
+             && solveScratchGates_ == useGates
              && solveScratch_.size() == nThreads
             )
             {
@@ -482,14 +507,14 @@ protected:
                         nStates_,
                         nAlgebraics_,
                         supportSize,
-                        usePredictorState
+                        useGates
                     )
                 );
             }
 
             solveScratchThreads_ = nThreads;
             solveScratchSupportSize_ = supportSize;
-            solveScratchPredictorState_ = usePredictorState;
+            solveScratchGates_ = useGates;
         }
 
         inline scalar& state(const label cellI, const label stateI) const
@@ -539,7 +564,7 @@ protected:
 
         inline label nSubsteps() const
         {
-            return nSubsteps_;
+            return nativePlan_.substeps;
         }
 
         //- Second-order Rush-Larsen (RL2)
@@ -845,161 +870,6 @@ protected:
                     ioAlgebraics_[cellI] = 0.0;
                 }
             }
-        }
-
-        void evaluateScratchAtTime
-        (
-            const scalar modelTime,
-            CellScratch& scratch,
-            const SolveKernelConfig& kernel
-        ) const
-        {
-            evaluateHotPathState
-            (
-                modelTime,
-                scratch.stateValues,
-                scratch.rateValues,
-                scratch.supportValues
-            );
-
-            if (!kernel.solveVm)
-            {
-                scratch.rateValues[kernel.vmStateI] = 0.0;
-            }
-        }
-
-        bool rushLarsenEnabledForState
-        (
-            const label stateI,
-            const CellScratch& scratch,
-            const SolveKernelConfig& kernel,
-            scalar& steadyState,
-            scalar& tau
-        ) const
-        {
-            if (!kernel.useRushLarsen)
-            {
-                return false;
-            }
-
-            const bool hasParameters =
-                rushLarsenParametersFromHotPathSupport
-                (
-                    stateI,
-                    scratch.stateValues,
-                    scratch.rateValues,
-                    scratch.supportValues,
-                    steadyState,
-                    tau
-                );
-
-            return hasParameters
-                && validRushLarsenParameters(tau, steadyState);
-        }
-
-        void buildPredictorState
-        (
-            CellScratch& scratch,
-            const SolveKernelConfig& kernel
-        ) const
-        {
-            for (label stateI = 0; stateI < nStates_; ++stateI)
-            {
-                if (!kernel.solveVm && stateI == kernel.vmStateI)
-                {
-                    scratch.predictorStateValues[stateI] =
-                        scratch.stateValues[stateI];
-                    continue;
-                }
-
-                scalar steadyState = 0.0;
-                scalar tau = 0.0;
-                const bool useRLForState =
-                    rushLarsenEnabledForState
-                    (
-                        stateI,
-                        scratch,
-                        kernel,
-                        steadyState,
-                        tau
-                    );
-
-                if (useRLForState)
-                {
-                    scratch.predictorStateValues[stateI] =
-                        rushLarsenStep
-                        (
-                            scalar(scratch.stateValues[stateI]),
-                            steadyState,
-                            tau,
-                            scalar(kernel.dtSubstep)
-                        );
-                }
-                else
-                {
-                    scratch.predictorStateValues[stateI] =
-                        scratch.stateValues[stateI]
-                      + kernel.dtSubstep*scratch.rateValues[stateI];
-                }
-            }
-        }
-
-        void applyCorrectorState
-        (
-            CellScratch& scratch,
-            const SolveKernelConfig& kernel
-        ) const
-        {
-            for (label stateI = 0; stateI < nStates_; ++stateI)
-            {
-                if (!kernel.solveVm && stateI == kernel.vmStateI)
-                {
-                    continue;
-                }
-
-                scalar steadyState = 0.0;
-                scalar tau = 0.0;
-                const bool useRLForState =
-                    rushLarsenEnabledForState
-                    (
-                        stateI,
-                        scratch,
-                        kernel,
-                        steadyState,
-                        tau
-                    );
-
-                if (useRLForState)
-                {
-                    scratch.stateValues[stateI] =
-                        scratch.predictorStateValues[stateI];
-                }
-                else
-                {
-                    scratch.stateValues[stateI] =
-                        scratch.predictorStateValues[stateI];
-                }
-            }
-        }
-
-        void syncEvaluatedOutputs
-        (
-            const label cellI,
-            const CellScratch& scratch,
-            const SolveKernelConfig& kernel
-        ) const
-        {
-            scatterCellRates(cellI, scratch.rateValues);
-            scatterCellSupport(cellI, scratch.supportValues);
-        }
-
-        scalar ionicCurrentFromScratch
-        (
-            const CellScratch& scratch,
-            const SolveKernelConfig& kernel
-        ) const
-        {
-            return ionicCurrentFromHotPathSupport(scratch.supportValues);
         }
 
         bool persistentAlgebraicsEnabled() const
@@ -1397,6 +1267,56 @@ protected:
             gatherCellState(cellI, stateValues);
         }
 
+        // A standalone batch keeps the full native state (including
+        // T-World's mechanical slots) and integrates each point adaptively.
+        void advanceAdaptive
+        (
+            scalar start, scalar dt, const scalarField& Vm, scalarField& Im
+        )
+        {
+            const scalar from = start*timeScaleFactor();
+            const scalar interval = dt*timeScaleFactor();
+            const scalar to = from+interval;
+            const label v = voltageStateIndex();
+            const bool prescribed = !solveVmWithinODESolver();
+            if (prescribed) buildVmExtrapolant(dt, interval, Vm, v);
+            if (!adaptive_)
+            {
+                adaptiveAlgebraics_.setSize(nAlgebraics_);
+                adaptive_.reset(new cellPointEquations
+                (
+                    nStates_,
+                    [this, prescribed, v](label i, scalar t, const scalarField& y, scalarField& r)
+                    {
+                        r = 0;
+                        adaptiveAlgebraics_ = 0;
+                        evaluateState(i, t, y, r, adaptiveAlgebraics_);
+                        if (prescribed) r[v] = vmStateRate_[i];
+                    },
+                    dict().subDict("ODESolver")
+                ));
+            }
+            scalarField y(nStates_), rates(nStates_);
+            for (label i=0; i<nCells_; ++i)
+            {
+                gatherCellState(i, y);
+                if (prescribed) y[v] = vmStateStart_[i];
+                scalar& h = step()[i];
+                h = min(h, interval);
+                adaptive_->solve(i, from, to, y, h);
+                stabilizeStateValues(y);
+                rates = 0;
+                adaptiveAlgebraics_ = 0;
+                evaluateState(i, to, y, rates, adaptiveAlgebraics_);
+                if (prescribed) rates[v] = 0;
+                scatterCellState(i, y);
+                scatterCellRatesAndAlgebraics(i, rates, adaptiveAlgebraics_);
+                Im[i] = ionicCurrentFromEvaluation(adaptiveAlgebraics_);
+            }
+            markIODirty();
+            setIOEvaluationModelTime(to);
+        }
+
         template<class Model>
         void solveODEImpl
         (
@@ -1407,6 +1327,11 @@ protected:
             scalarField& Im
         )
         {
+            if (nativePlan_.adaptive())
+            {
+                advanceAdaptive(stepStartTime, deltaT, Vm, Im);
+                return;
+            }
             using ModelHooks = BatchedKernelModelHooksView<Model>;
             using ModelPolicy =
                 BatchedKernelModelPolicy<ModelHooks, SolveFieldBuffer>;
@@ -1415,7 +1340,7 @@ protected:
             const scalar tStart = stepStartTime*timeScaleFactor();
             const scalar dtModel = deltaT*timeScaleFactor();
             const scalar tEnd = tStart + dtModel;
-            const scalar dtSubstep = dtModel/scalar(nSubsteps_);
+            const scalar dtSubstep = dtModel/scalar(nativePlan_.substeps);
             const label vmStateI = voltageStateIndex();
             SolveKernelConfig kernel;
             kernel.dtSubstep = dtSubstep;
@@ -1434,18 +1359,6 @@ protected:
                 kernel.tStartModel = tStart;
             }
 
-            if
-            (
-               !kernel.useExplicitEuler
-            && !kernel.useRushLarsen
-            )
-            {
-                FatalIOErrorInFunction(dict())
-                    << "Unknown batchedIntegrator '" << integratorName_
-                    << "' for ionic model " << type() << ". "
-                    << "Valid values are: euler, RL1, RL2."
-                    << exit(FatalIOError);
-            }
             const label sampleCell =
                 emitDebugSample ? sampleIntegrationPoint(nCells_) : -1;
             const label hotPathSupportSize =
@@ -1516,6 +1429,7 @@ protected:
         }
 
 public:
+    bool isBatched() const override { return true; }
 
         virtual bool supportsRestartState() const override
         {
@@ -1566,7 +1480,7 @@ public:
             scalarField Im(Vm.size(), 0.0);
             const scalar modelTime = t*timeScaleFactor();
             const label vmStateI = voltageStateIndex();
-            const bool useExplicitEuler = integratorName_ == "euler";
+            const bool useExplicitEuler = nativePlan_.components.front().scheme == cellComponentIntegrator::euler;
             const label supportSize = activeHotPathSupportSize(useExplicitEuler);
             scalarField stateValues(nStates_, 0.0);
             scalarField rateValues(nStates_, 0.0);
@@ -1630,7 +1544,7 @@ public:
 
             const scalar modelTime = t*timeScaleFactor();
             const label vmStateI = voltageStateIndex();
-            const bool useExplicitEuler = integratorName_ == "euler";
+            const bool useExplicitEuler = nativePlan_.components.front().scheme == cellComponentIntegrator::euler;
             const label supportSize =
                 activeHotPathSupportSize(useExplicitEuler);
 

@@ -96,6 +96,8 @@ bool LandNiedererTWorld::readRestartState(const fvMesh& mesh)
         restartStateIO::checkValue(prevLambda_[integrationPtI], statePath);
     }
 
+    // Isometric single cells have no solid fields.
+    if (!mesh.foundObject<volVectorField>("D")) return true;
     const volVectorField& D = mesh.lookupObject<volVectorField>("D");
     const volVectorField& f0 = mesh.lookupObject<volVectorField>("f0");
     const volTensorField gradD(fvc::grad(D));
@@ -297,85 +299,23 @@ LandNiedererTWorld::LandNiedererTWorld
         RATES_.set(i, new scalarField(NUM_STATES, 0.0));
     }
 
-    // Build ODE solver
-    const dictionary& solverDict =
-        dict.found("ODESolver")
-      ? dict.subDict("ODESolver")
-      : dict;                                  // fallback to outer dict
+}
 
-    odeSolver_ = ODESolver::New(*this, solverDict);
+// Joint integration constructs only the assembled solver.
+cellIntegrator& LandNiedererTWorld::standaloneSolver()
+{
+    if (!odeSolver_)
+    {
+        odeSolver_ = cellIntegrator::New
+        (
+            *this, cellIntegrationPlan::adaptiveSettings(dict_)
+        );
+    }
+    return odeSolver_();
 }
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * //
-
-void LandNiedererTWorld::preconditionToRestingState(const scalarField& restingCai)
-{
-    // Run the ODE for preconditioningTime ms at constant Ca_i=restingCai,
-    // lambda=1, lambda_rate=0 to drive all states to resting equilibrium.
-    //
-    // The TWorld contraction initial conditions (Ca_TRPN=0, XS=0) are the
-    // equilibrium at Ca_i=0.  At the ionic model's actual resting Ca_i
-    // (e.g. TNNP: 0.2 µM, TWorld: 0.097 µM, ToRORd: 0.075 µM) the true
-    // resting XS is non-zero, so starting from 0 produces a spurious global
-    // Ta transient in all cells simultaneously.
-    const scalar preconditioningTime =
-        dict_.lookupOrDefault<scalar>("preconditioningTime", 1000.0); // ms
-
-    if (restingCai.size() != STATES_.size())
-    {
-        FatalErrorInFunction
-            << "LandNiedererTWorld received " << restingCai.size()
-            << " resting Ca_i values for " << STATES_.size()
-            << " integration points." << exit(FatalError);
-    }
-
-    if (min(restingCai) < 0)
-    {
-        FatalErrorInFunction
-            << "LandNiedererTWorld: resting Ca_i must be non-negative; got "
-            << min(restingCai) << " mM. A negative resting calcium is unphysical "
-            << "and points to a misconfigured electromechanical signal "
-            << "provider." << exit(FatalError);
-    }
-
-    // A resting Ca_i at (or below) zero is already the equilibrium of the
-    // shipped initial conditions, so preconditioning would be a no-op.
-    if (preconditioningTime <= SMALL || max(restingCai) <= SMALL)
-    {
-        return;
-    }
-
-    currentLambda_      = 1.0;
-    currentLambdaRate_  = 0.0;
-
-    const bool uniform = (max(restingCai) - min(restingCai)) <= SMALL;
-    scalarField precondStates(STATES_[0]);
-
-    forAll(STATES_, i)
-    {
-        if (!(uniform && i > 0))
-        {
-            currentDriveSignal_ = restingCai[i];
-            precondStates = STATES_[i];
-            scalar step = preconditioningTime / 100.0;
-            odeSolver_->solve(0.0, preconditioningTime, precondStates, step);
-        }
-
-        STATES_[i] = precondStates;
-    }
-
-    Info<< "    LandNiedererTWorld: pre-conditioned " << STATES_.size()
-        << " points to resting steady state" << nl
-        << "      restingCai = " << min(restingCai) << " .. " << max(restingCai)
-        << " mM (" << preconditioningTime << " ms integration)" << nl
-        << "      Ca_TRPN   = " << STATES_[0][Ca_TRPN] << nl
-        << "      TmBlocked = " << STATES_[0][TmBlocked] << nl
-        << "      XW        = " << STATES_[0][XW] << nl
-        << "      XS        = " << STATES_[0][XS] << nl
-        << endl;
-}
-
 
 activeTensionModel::Requirements LandNiedererTWorld::requirements() const
 {
@@ -489,7 +429,7 @@ void LandNiedererTWorld::solveAtPoint
     const scalar tEnd   = scaledTime(currentT_ + currentDt_);
     scalar step         = scaledTime(currentDt_);
 
-    odeSolver_->solve(tStart, tEnd, STATES_i, step);
+    standaloneSolver().solve(tStart, tEnd, STATES_i, step);
 
     // ------------------------------------------------------------------
     // 5. Recompute final algebraic values (including Ta)
@@ -514,3 +454,46 @@ void LandNiedererTWorld::solveAtPoint
 } // End namespace Foam
 
 // ************************************************************************* //
+
+Foam::label Foam::LandTWorldCell::cellSize(unsigned) const
+{
+    return NUM_STATES;
+}
+
+void Foam::LandTWorldCell::initialiseCell(label point, scalar* y, unsigned) const
+{
+    for (label j=0; j<NUM_STATES; ++j) y[j] = tensionInitial(point, j);
+}
+
+void Foam::LandTWorldCell::cellRates
+(
+    label, scalar t, const scalar* y, scalar* rates,
+    const cellOdeInputs& input, cellSignals& stage, unsigned, cellGate*
+) const
+{
+    scalar a[NUM_ALGEBRAIC] = {};
+    a[AV_Cai] = stage[CouplingSignal::CAI];
+    a[AV_lambda] = stage[CouplingSignal::STRETCH];
+    a[AV_lambda_rate] = limitedStretchRate(stage);
+    LandNiedererTWorld2025computeVariables
+    (
+        t, tensionConstants().data(), rates, const_cast<scalar*>(y), a
+    );
+    stage[CouplingSignal::TROPONIN_BINDING_RATE] = rates[Ca_TRPN];
+    stage[CouplingSignal::ACTIVE_TENSION] = a[AV_Ta];
+}
+
+void Foam::LandNiedererTWorld::acceptReaction
+(
+    label i, scalar t, const cellOdeInputs& input, const cellSignals& stage
+)
+{
+    prevLambda_[i] = stage[CouplingSignal::STRETCH];
+    auto* a = ALGEBRAIC_[i].data();
+    auto* rates = RATES_[i].data();
+    auto* y = STATES_[i].data();
+    a[AV_Cai] = stage[CouplingSignal::CAI];
+    a[AV_lambda] = stage[CouplingSignal::STRETCH];
+    a[AV_lambda_rate] = limitedStretchRate(stage);
+    LandNiedererTWorld2025computeVariables(t, CONSTANTS_.data(), rates, y, a);
+}

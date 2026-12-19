@@ -42,6 +42,25 @@ namespace Foam
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
+namespace Foam
+{
+    const ionicModelFamilyInfo& ToRORd_dynClFamilyInfo()
+    {
+        static const ionicModelFamilyInfo info
+        {
+            NUM_CONSTANTS,
+            NUM_STATES,
+            NUM_ALGEBRAIC,
+            ToRORd_dynClCONSTANTS_NAMES,
+            ToRORd_dynClSTATES_NAMES,
+            ToRORd_dynClALGEBRAIC_NAMES,
+            V,
+            Cai
+        };
+        return info;
+    }
+}
+
 Foam::ToRORd_dynCl::ToRORd_dynCl
 (
     const dictionary& dict,
@@ -51,7 +70,6 @@ Foam::ToRORd_dynCl::ToRORd_dynCl
 )
 :
     configuredIonicModel(dict, num, initialDeltaT, solveVmWithinODESolver),
-    STATES_(num),
     CONSTANTS_(NUM_CONSTANTS, 0.0),
     ALGEBRAIC_(num),
     RATES_(num)
@@ -99,7 +117,7 @@ Foam::List<Foam::word> Foam::ToRORd_dynCl::supportedTissueTypes() const
 
 
 // ------------------------------------------------------------------------- //
-//  Solve the cell ODE over [tStart, tEnd], converting time bounds to ms for the model
+//  Native voltage units and end-of-step current
 // ------------------------------------------------------------------------- //
 Foam::scalarField& Foam::ToRORd_dynCl::constants
 (
@@ -191,66 +209,30 @@ Foam::scalarField Foam::ToRORd_dynCl::initialStatesForTissue
 
 
 
-void Foam::ToRORd_dynCl::solveODE
-(
-    const scalar stepStartTime,
-    const scalar deltaT,
-    const scalarField& Vm,
-    scalarField& Im
-)
+const Foam::ionicModelFamilyInfo& Foam::ToRORd_dynCl::familyInfo() const
 {
-    const scalar tStart = stepStartTime * 1000;
-    const scalar tEnd   = (stepStartTime + deltaT) * 1000;
-    const label sampleCell = sampleIntegrationPoint(STATES_.size());
+    return ToRORd_dynClFamilyInfo();
+}
 
-    forAll(STATES_, integrationPtI)
-    {
-        scalarField& STATESI    = STATES_[integrationPtI];
-        scalarField& ALGEBRAICI = ALGEBRAIC_[integrationPtI];
-        scalarField& RATESI     = RATES_[integrationPtI];
+Foam::scalar Foam::ToRORd_dynCl::finishPoint(label i, scalar tEnd)
+{
+    scalarField& STATESI = STATES_[i];
+    scalarField& ALGEBRAICI = ALGEBRAIC_[i];
+    scalarField& RATESI = RATES_[i];
 
-        scalar& step = ionicModel::step()[integrationPtI];
+    normalizeDynClIKr(STATESI.data(), 1);
 
-        if (!solveVmWithinODESolver())
-        {
-            STATESI[V] = Vm[integrationPtI]*1000.0;
-        }
-
-        step = min(step, deltaT * 1000.0);
-        activeIntegrationPoint_ = integrationPtI;
-        setActiveVmRate(integrationPtI);
-        odeSolver().solve(tStart, tEnd, STATESI, step);
-
-        {
-            const scalar sum =
-                STATESI[IKr_C1] + STATESI[IKr_C2] + STATESI[IKr_C3]
-              + STATESI[IKr_I]  + STATESI[IKr_O];
-            const scalar inv = 1.0/sum;
-            STATESI[IKr_C1] *= inv;
-            STATESI[IKr_C2] *= inv;
-            STATESI[IKr_C3] *= inv;
-            STATESI[IKr_I]  *= inv;
-            STATESI[IKr_O]  *= inv;
-        }
-
-        ::ToRORd_dynClcomputeVariables
-        (
-            tEnd,
-            constants(integrationPtI).data(),
-            RATESI.data(),
-            STATESI.data(),
-            ALGEBRAICI.data(),
-            solveVmWithinODESolver()
-        ,
-            stimulusProtocol()
-        );
-        if (integrationPtI == sampleCell)
-        {debugPrintFields(integrationPtI, tStart, tEnd, step);}
-
-        Im[integrationPtI] = ALGEBRAICI[Iion_cm] ;
-    }
-
-    clearVmRate();
+    ::ToRORd_dynClcomputeVariables
+    (
+        tEnd,
+        constants(i).data(),
+        RATESI.data(),
+        STATESI.data(),
+        ALGEBRAICI.data(),
+        solveVmWithinODESolver(),
+        stimulusProtocol()
+    );
+    return ALGEBRAICI[Iion_cm];
 }
 
 
@@ -268,7 +250,8 @@ void Foam::ToRORd_dynCl::evaluateIonicCurrent
     forAll(STATES_, integrationPtI)
     {
         S = STATES_[integrationPtI];
-        S[V] = Vm[integrationPtI]*1000.0;
+        const auto& units = familyInfo();
+        S[units.voltageStateI] = units.prescribedVm(Vm[integrationPtI]);
         A = 0.0;
         R = 0.0;
 
@@ -288,11 +271,9 @@ void Foam::ToRORd_dynCl::evaluateIonicCurrent
     }
 }
 
-void Foam::ToRORd_dynCl::derivatives
+void Foam::ToRORd_dynCl::nativeRates
 (
-    const scalar t,
-    const scalarField& y,
-    scalarField& dydt
+    label i, scalar t, const scalar* y, scalar* dydt
 ) const
 {
     scalarField ALGEBRAIC_TMP(NUM_ALGEBRAIC, 0.0);
@@ -300,14 +281,13 @@ void Foam::ToRORd_dynCl::derivatives
     ::ToRORd_dynClcomputeVariables
     (
         t,
-        constants(activeIntegrationPoint_).data(),
-        dydt.data(),                              // RATES (output)
-        const_cast<scalarField&>(y).data(),       // STATES (input)
-        ALGEBRAIC_TMP.data(),                     // ALGEBRAIC (scratch)
-        solveVmWithinODESolver()
-    ,
-            stimulusProtocol()
-        );
+        constants(i).data(),
+        dydt,
+        const_cast<scalar*>(y),
+        ALGEBRAIC_TMP.data(),
+        solveVmWithinODESolver(),
+        stimulusProtocol()
+    );
 
     if (!solveVmWithinODESolver())
     {

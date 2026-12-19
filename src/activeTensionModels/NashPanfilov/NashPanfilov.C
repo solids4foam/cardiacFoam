@@ -97,7 +97,6 @@ Foam::NashPanfilov::NashPanfilov
 :
     activeTensionModel(dict, num),
     ODESystem(),
-    odeSolver_(ODESolver::New(*this, dict_)),
     STATES_(num),
     ALGEBRAIC_(num),
     RATES_(num),
@@ -195,6 +194,13 @@ void Foam::NashPanfilov::solveAtPoint
     const scalar tEnd   = scaledTime(currentT_ + currentDt_);
     scalar step         = scaledTime(currentDt_);
 
+    if (!odeSolver_)
+    {
+        odeSolver_ = cellIntegrator::New
+        (
+            *this, cellIntegrationPlan::adaptiveSettings(dict_)
+        );
+    }
     odeSolver_->solve(tStart, tEnd, STATESI, step);
 
     NashPanfilovcomputeVariables
@@ -241,6 +247,27 @@ void Foam::NashPanfilov::derivatives
 }
 
 
+void Foam::NashPanfilov::cellRates
+(
+    label, scalar t, const scalar* y, scalar* rates, const cellOdeInputs&,
+    cellSignals& stage, unsigned, cellGate*
+) const
+{
+    scalar algebraic[NUM_ALGEBRAIC] = {};
+    algebraic[::AV_u] = clamp
+    (
+        (stage[CouplingSignal::VM]-CONSTANTS_[AC_Vr])/(CONSTANTS_[AC_Vp]-CONSTANTS_[AC_Vr]),
+        scalar(0), scalar(1)
+    );
+    const scalar nativePerMs = timeScaleFactor()/1000;
+    NashPanfilovcomputeVariables
+    (
+        t*nativePerMs, CONSTANTS_.data(), rates, const_cast<scalar*>(y), algebraic
+    );
+    rates[::Ta] *= nativePerMs;
+}
+
+
 void Foam::NashPanfilov::jacobian
 (
     const scalar,
@@ -253,3 +280,21 @@ void Foam::NashPanfilov::jacobian
 }
 
 // ************************************************************************* //
+
+void Foam::NashPanfilov::acceptReaction
+(
+    label i, scalar t, const cellOdeInputs&, const cellSignals& stage
+)
+{
+    auto& a = ALGEBRAIC_[i];
+    a[::AV_u] = clamp
+    (
+        (stage[CouplingSignal::VM]-CONSTANTS_[AC_Vr])/(CONSTANTS_[AC_Vp]-CONSTANTS_[AC_Vr]),
+        scalar(0), scalar(1)
+    );
+    NashPanfilovcomputeVariables
+    (
+        t*timeScaleFactor()/1000, CONSTANTS_.data(), RATES_[i].data(),
+        STATES_[i].data(), a.data()
+    );
+}

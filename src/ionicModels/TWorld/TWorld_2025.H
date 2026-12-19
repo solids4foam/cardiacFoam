@@ -1249,7 +1249,8 @@ TWorldinitConsts(double* CONSTANTS, double* RATES, double* STATES, int tissueFla
 
 
 inline void
-TWorldcomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STATES, double* ALGEBRAIC, bool solveVmWithinODESolver, const Foam::StimulusProtocol& stimulus)
+TWorldcomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STATES, double* ALGEBRAIC, bool solveVmWithinODESolver, const Foam::StimulusProtocol& stimulus,
+    const double* compactOccupancy, const double* bindingRate)
 {
 /* CaMK */
     ALGEBRAIC[AV_bound] = CONSTANTS[AC_CaMK0] * (1.0 - STATES[camk_trap]) / (1.0 + CONSTANTS[AC_Km_CaMK_Ca] / STATES[caj]);
@@ -1340,24 +1341,31 @@ TWorldcomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STA
     ALGEBRAIC[AV_Jserca_p] = pow(CONSTANTS[AC_Q10SRCaP], CONSTANTS[AC_Qpow]) * CONSTANTS[AC_Vmax_SRCaP] * ALGEBRAIC[AV_Vmax_mult] * (pow(STATES[cai] / CONSTANTS[AC_Kmf_p], CONSTANTS[AC_hillSRCaP]) - pow(STATES[casr] / CONSTANTS[AC_Kmr], CONSTANTS[AC_hillSRCaP])) / (1.0 + pow(STATES[cai] / CONSTANTS[AC_Kmf_p], CONSTANTS[AC_hillSRCaP]) + pow(STATES[casr] / CONSTANTS[AC_Kmr], CONSTANTS[AC_hillSRCaP]));
     ALGEBRAIC[AV_Jserca] = ALGEBRAIC[AV_Jserca_np] * (1.0 - ALGEBRAIC[AV_phosphorylationTotal]) + ALGEBRAIC[AV_Jserca_p] * ALGEBRAIC[AV_phosphorylationTotal];
 
-    /* contraction */
-    ALGEBRAIC[AV_XU] = 1.0 - STATES[contraction_TmBlocked] - STATES[contraction_XW] - STATES[contraction_XS];
-    ALGEBRAIC[AV_gamma_rate] = ((STATES[contraction_ZETAS] > 0.0) ? CONSTANTS[AC_contraction_gamma] * STATES[contraction_ZETAS] : ((STATES[contraction_ZETAS] < -1.0) ? CONSTANTS[AC_contraction_gamma] * (-STATES[contraction_ZETAS] - 1.0) : 0.0));
-    ALGEBRAIC[AV_gamma_rate_w] = CONSTANTS[AC_gamma_wu] * fabs(STATES[contraction_ZETAW]);
-    ALGEBRAIC[AV_xb_su_gamma] = ALGEBRAIC[AV_gamma_rate] * STATES[contraction_XS];
-    ALGEBRAIC[AV_xb_uw] = CONSTANTS[AC_k_uw] * ALGEBRAIC[AV_XU] * (1.0 + CONSTANTS[AC_fMyBPC_PKA] / 2.0);
-    ALGEBRAIC[AV_xb_ws] = CONSTANTS[AC_k_ws] * STATES[contraction_XW];
-    ALGEBRAIC[AV_xb_wu_gamma] = ALGEBRAIC[AV_gamma_rate_w] * STATES[contraction_XW];
-    ALGEBRAIC[AV_Ta] = CONSTANTS[AC_Lfac] * CONSTANTS[AC_PKAForceMultiplier] * CONSTANTS[AC_Tref] / CONSTANTS[AC_dr] * ((STATES[contraction_ZETAS] + 1.0) * STATES[contraction_XS] + STATES[contraction_ZETAW] * STATES[contraction_XW]);
-    ALGEBRAIC[AV_d_contraction_Ca_TRPN] = CONSTANTS[AC_koff] * (pow(STATES[cai] * 1000.0 / CONSTANTS[AC_ca50], CONSTANTS[AC_TRPN_n]) * (1.0 - STATES[contraction_Ca_TRPN]) - STATES[contraction_Ca_TRPN]);
-    ALGEBRAIC[AV_xb_su] = CONSTANTS[AC_k_su] * STATES[contraction_XS];
-    ALGEBRAIC[AV_xb_wu] = CONSTANTS[AC_k_wu] * STATES[contraction_XW];
-    RATES[contraction_TmBlocked] = CONSTANTS[AC_ktm_block] * ((100.0 <= pow(STATES[contraction_Ca_TRPN], -CONSTANTS[AC_nperm] / 2.0)) ? 100.0 : pow(STATES[contraction_Ca_TRPN], -CONSTANTS[AC_nperm] / 2.0)) * ALGEBRAIC[AV_XU] - CONSTANTS[AC_ktm_unblock] * pow(STATES[contraction_Ca_TRPN], CONSTANTS[AC_nperm] / 2.0) * STATES[contraction_TmBlocked];
-    RATES[contraction_ZETAS] = CONSTANTS[AC_A] * CONSTANTS[AC_lambda_rate] - CONSTANTS[AC_cds] * STATES[contraction_ZETAS];
-    RATES[contraction_ZETAW] = CONSTANTS[AC_A] * CONSTANTS[AC_lambda_rate] - CONSTANTS[AC_cdw] * STATES[contraction_ZETAW];
-    RATES[contraction_Ca_TRPN] = ALGEBRAIC[AV_d_contraction_Ca_TRPN];
-    RATES[contraction_XS] = ALGEBRAIC[AV_xb_ws] - ALGEBRAIC[AV_xb_su] - ALGEBRAIC[AV_xb_su_gamma];
-    RATES[contraction_XW] = ALGEBRAIC[AV_xb_uw] - ALGEBRAIC[AV_xb_wu] - ALGEBRAIC[AV_xb_ws] - ALGEBRAIC[AV_xb_wu_gamma];
+    // Compact cells mount contraction separately. Both layouts feed the
+    // same occupancy derivative into the native calcium balance below.
+    const double occupancy = compactOccupancy
+        ? *compactOccupancy : STATES[contraction_Ca_TRPN];
+    ALGEBRAIC[AV_d_contraction_Ca_TRPN] = bindingRate ? *bindingRate : CONSTANTS[AC_koff] * (pow(STATES[cai] * 1000.0 / CONSTANTS[AC_ca50], CONSTANTS[AC_TRPN_n]) * (1.0 - occupancy) - occupancy);
+    if (!compactOccupancy)
+    {
+        /* contraction */
+        ALGEBRAIC[AV_XU] = 1.0 - STATES[contraction_TmBlocked] - STATES[contraction_XW] - STATES[contraction_XS];
+        ALGEBRAIC[AV_gamma_rate] = ((STATES[contraction_ZETAS] > 0.0) ? CONSTANTS[AC_contraction_gamma] * STATES[contraction_ZETAS] : ((STATES[contraction_ZETAS] < -1.0) ? CONSTANTS[AC_contraction_gamma] * (-STATES[contraction_ZETAS] - 1.0) : 0.0));
+        ALGEBRAIC[AV_gamma_rate_w] = CONSTANTS[AC_gamma_wu] * fabs(STATES[contraction_ZETAW]);
+        ALGEBRAIC[AV_xb_su_gamma] = ALGEBRAIC[AV_gamma_rate] * STATES[contraction_XS];
+        ALGEBRAIC[AV_xb_uw] = CONSTANTS[AC_k_uw] * ALGEBRAIC[AV_XU] * (1.0 + CONSTANTS[AC_fMyBPC_PKA] / 2.0);
+        ALGEBRAIC[AV_xb_ws] = CONSTANTS[AC_k_ws] * STATES[contraction_XW];
+        ALGEBRAIC[AV_xb_wu_gamma] = ALGEBRAIC[AV_gamma_rate_w] * STATES[contraction_XW];
+        ALGEBRAIC[AV_Ta] = CONSTANTS[AC_Lfac] * CONSTANTS[AC_PKAForceMultiplier] * CONSTANTS[AC_Tref] / CONSTANTS[AC_dr] * ((STATES[contraction_ZETAS] + 1.0) * STATES[contraction_XS] + STATES[contraction_ZETAW] * STATES[contraction_XW]);
+        ALGEBRAIC[AV_xb_su] = CONSTANTS[AC_k_su] * STATES[contraction_XS];
+        ALGEBRAIC[AV_xb_wu] = CONSTANTS[AC_k_wu] * STATES[contraction_XW];
+        RATES[contraction_TmBlocked] = CONSTANTS[AC_ktm_block] * ((100.0 <= pow(STATES[contraction_Ca_TRPN], -CONSTANTS[AC_nperm] / 2.0)) ? 100.0 : pow(STATES[contraction_Ca_TRPN], -CONSTANTS[AC_nperm] / 2.0)) * ALGEBRAIC[AV_XU] - CONSTANTS[AC_ktm_unblock] * pow(STATES[contraction_Ca_TRPN], CONSTANTS[AC_nperm] / 2.0) * STATES[contraction_TmBlocked];
+        RATES[contraction_ZETAS] = CONSTANTS[AC_A] * CONSTANTS[AC_lambda_rate] - CONSTANTS[AC_cds] * STATES[contraction_ZETAS];
+        RATES[contraction_ZETAW] = CONSTANTS[AC_A] * CONSTANTS[AC_lambda_rate] - CONSTANTS[AC_cdw] * STATES[contraction_ZETAW];
+        RATES[contraction_Ca_TRPN] = ALGEBRAIC[AV_d_contraction_Ca_TRPN];
+        RATES[contraction_XS] = ALGEBRAIC[AV_xb_ws] - ALGEBRAIC[AV_xb_su] - ALGEBRAIC[AV_xb_su_gamma];
+        RATES[contraction_XW] = ALGEBRAIC[AV_xb_uw] - ALGEBRAIC[AV_xb_wu] - ALGEBRAIC[AV_xb_ws] - ALGEBRAIC[AV_xb_wu_gamma];
+    }
 
     /* reversal_potentials */
     ALGEBRAIC[AV_ECaj] = CONSTANTS[AC_R] * CONSTANTS[AC_T] / (CONSTANTS[AC_zca] * CONSTANTS[AC_F]) * log(CONSTANTS[AC_cao] / STATES[caj]);

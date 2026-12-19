@@ -42,6 +42,7 @@ namespace Foam
 class fvMesh;
 class dictionary;
 class ionicModel;
+class activeTensionModel;
 class electroVerificationModel;
 
 class myocardiumDomainInterface
@@ -51,6 +52,17 @@ class myocardiumDomainInterface
     public electroStateProvider
 {
 public:
+
+    virtual void bindCellReaction
+    (
+        activeTensionModel&, const dictionary& options, const scalarField&, scalarField&, bool
+    )
+    {
+        FatalIOErrorInFunction(options)
+            << "This domain cannot assemble an electro reaction. "
+            << "For eikonal activation select templates or localCells."
+            << exit(FatalIOError);
+    }
 
     using electroDomainInterface::advance;
 

@@ -42,10 +42,25 @@ struct ionicModelFamilyInfo
     const char* const* stateNames;
     const char* const* algebraicNames;
     label voltageStateI;
-    scalar timeScale;
-    scalar vmInputScale;
-    scalar vmInputOffset;
-    ionicModelIO::VmTransform vmTransform;
+    //- State of intracellular calcium (mM) under the model's own name,
+    //  or -1 for a model without calcium
+    label calciumStateI = -1;
+    // Native time is ms/timeDivisor. Voltage is (mV + offsetMv)/spanMv.
+    scalar timeDivisor = 1;
+    scalar spanMv = 1;
+    scalar offsetMv = 0;
+    ionicModelIO::VmTransform vmTransform = nullptr;
+
+    // Preserve the arithmetic order of each backend at the PDE boundary.
+    scalar timeScale() const { return 1000/timeDivisor; }
+    scalar modelTime(scalar seconds) const { return seconds*1000/timeDivisor; }
+    scalar vmInputScale() const { return 1000/spanMv; }
+    scalar vmInputOffset() const { return offsetMv/spanMv; }
+    scalar prescribedVm(scalar volts) const { return (volts*1000 + offsetMv)/spanMv; }
+    scalar voltageMv(const scalarField& state) const
+    {
+        return state[voltageStateI]*spanMv - offsetMv;
+    }
 };
 
 } // End namespace Foam
