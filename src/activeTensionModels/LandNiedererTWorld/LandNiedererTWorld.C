@@ -298,17 +298,7 @@ void LandNiedererTWorld::solveAtPoint
 
 // ************************************************************************* //
 
-Foam::label Foam::LandTWorldCell::cellSize(unsigned) const
-{
-    return NUM_STATES;
-}
-
-void Foam::LandTWorldCell::initialiseCell(label point, scalar* y, unsigned) const
-{
-    for (label j=0; j<NUM_STATES; ++j) y[j] = tensionInitial(point, j);
-}
-
-void Foam::LandTWorldCell::cellRates
+void Foam::LandNiedererTWorld::cellRates
 (
     label, scalar t, const scalar* y, scalar* rates,
     const cellOdeInputs& input, cellSignals& stage, unsigned, cellGate*
@@ -317,14 +307,15 @@ void Foam::LandTWorldCell::cellRates
     scalar a[NUM_ALGEBRAIC] = {};
     a[AV_Cai] = stage[CouplingSignal::CAI];
     a[AV_lambda] = stage[CouplingSignal::STRETCH];
-    a[AV_lambda_rate] = limitedStretchRate(stage);
+    a[AV_lambda_rate] = limitedStretchRate(stage, maxLambdaRate_);
     LandNiedererTWorld2025computeVariables
     (
-        t, tensionConstants().data(), rates, const_cast<scalar*>(y), a
+        t, CONSTANTS_.data(), rates, const_cast<scalar*>(y), a
     );
-    stage[CouplingSignal::TROPONIN_BINDING_RATE] = rates[Ca_TRPN];
+    publishTroponinRate(rates, stage);
     stage[CouplingSignal::ACTIVE_TENSION] = a[AV_Ta];
 }
+
 
 void Foam::LandNiedererTWorld::acceptReaction
 (
@@ -337,6 +328,6 @@ void Foam::LandNiedererTWorld::acceptReaction
     auto* y = STATES_[i].data();
     a[AV_Cai] = stage[CouplingSignal::CAI];
     a[AV_lambda] = stage[CouplingSignal::STRETCH];
-    a[AV_lambda_rate] = limitedStretchRate(stage);
+    a[AV_lambda_rate] = limitedStretchRate(stage, maxLambdaRate_);
     LandNiedererTWorld2025computeVariables(t, CONSTANTS_.data(), rates, y, a);
 }

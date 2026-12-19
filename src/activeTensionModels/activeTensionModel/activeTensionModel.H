@@ -162,6 +162,36 @@ public:
 
         // Optional capability for local ODE assembly.
         scalar previousStretch(label i) const { return prevLambda_[i]; }
+
+        //- State whose rate is the troponin binding rate of a mounted cell
+        //  system, or -1 when the model has none
+        virtual label troponinStateIndex() const
+        {
+            return -1;
+        }
+
+        //- Signals published by the rates of a mounted component
+        couplingSignalSet tensionRateSignals() const
+        {
+            couplingSignalSet signals =
+                couplingSignalBit(CouplingSignal::ACTIVE_TENSION);
+            if (troponinStateIndex() >= 0)
+            {
+                signals |=
+                    couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE);
+            }
+            return signals;
+        }
+
+        //- Publish the troponin binding rate from the model's rates
+        void publishTroponinRate(const scalar* rates, cellSignals& stage) const
+        {
+            const label stateI = troponinStateIndex();
+            if (stateI >= 0)
+            {
+                stage[CouplingSignal::TROPONIN_BINDING_RATE] = rates[stateI];
+            }
+        }
         virtual void acceptReaction
         (
             label, scalar, const cellOdeInputs&, const cellSignals&

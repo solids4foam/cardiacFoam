@@ -20,6 +20,7 @@ License
 #ifndef landStretchRate_H
 #define landStretchRate_H
 
+#include "cellOdeModel.H"
 #include "dictionary.H"
 #include "error.H"
 #include "scalar.H"
@@ -44,6 +45,19 @@ inline scalar readMaxLambdaRate(const dictionary& dict, const word& modelName)
 inline scalar limitStretchRate(const scalar rate, const scalar cap)
 {
     return max(min(rate, cap), -cap);
+}
+
+//- Stretch rate (1/ms) of a coupled stage, within maxLambdaRate (1/s)
+inline scalar limitedStretchRate
+(
+    const cellSignals& stage,
+    const scalar maxLambdaRate
+)
+{
+    return limitStretchRate
+    (
+        stage[CouplingSignal::STRETCH_RATE], 1e-3*maxLambdaRate
+    );
 }
 
 }

@@ -166,19 +166,20 @@ void Foam::LandNiedererTWorldBatched::calculateTension
 }
 
 
-void Foam::LandNiedererTWorldBatched::batchRates(const cellBatch& batch) const
+void Foam::LandNiedererTWorldBatched::evaluateReaction
+(
+    label, scalar t, const cellOdeInputs&, const cellSignals& stage,
+    const scalarUList& y, scalarUList& rates, scalarUList& a
+) const
 {
-    // Reuse the native Land equations in ms. The assembly supplies the
-    // trial stretch rate directly, leaving accepted stretch history alone.
-    scalar y[NUM_STATES], r[NUM_STATES];
-    for (label k=0; k<batch.count; ++k)
-    {
-        const label i = batch.point(k);
-        for (label j=0; j<NUM_STATES; ++j) y[j] = state(i, j);
-        cellRates(i, batch.time, y, r, batch.inputs[k], batch.signals[k],
-                  batch.exchanges, nullptr);
-        for (label j=0; j<NUM_STATES; ++j) rate(i, j) = r[j];
-    }
+    a[AV_Cai] = stage[CouplingSignal::CAI];
+    a[AV_lambda] = stage[CouplingSignal::STRETCH];
+    a[AV_lambda_rate] = limitedStretchRate(stage, maxLambdaRate_);
+    LandNiedererTWorld2025computeVariables
+    (
+        t, CONSTANTS_.data(), rates.begin(), const_cast<scalar*>(y.begin()),
+        a.begin()
+    );
 }
 
 void Foam::LandNiedererTWorldBatched::evaluateHotPathStateForCell
@@ -267,12 +268,12 @@ void Foam::LandNiedererTWorldBatched::acceptReaction
 )
 {
     prevLambda_[i] = stage[CouplingSignal::STRETCH];
-    lambdaRate_[i] = 1000*limitedStretchRate(stage);
+    lambdaRate_[i] = 1000*limitedStretchRate(stage, maxLambdaRate_);
     scalar y[NUM_STATES], rates[NUM_STATES], a[NUM_ALGEBRAIC] = {};
     for (label j=0; j<NUM_STATES; ++j) y[j] = state(i, j);
     a[AV_Cai] = stage[CouplingSignal::CAI];
     a[AV_lambda] = stage[CouplingSignal::STRETCH];
-    a[AV_lambda_rate] = limitedStretchRate(stage);
+    a[AV_lambda_rate] = limitedStretchRate(stage, maxLambdaRate_);
     LandNiedererTWorld2025computeVariables(t, CONSTANTS_.data(), rates, y, a);
     for (label j=0; j<NUM_STATES; ++j) rate(i, j) = rates[j];
     if (persistAlgebraics_)

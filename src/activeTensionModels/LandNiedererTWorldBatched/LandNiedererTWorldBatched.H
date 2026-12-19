@@ -29,8 +29,8 @@ Author
 #ifndef LandNiedererTWorldBatched_H
 #define LandNiedererTWorldBatched_H
 
-#include "LandTWorldCell.H"
 #include "batchedActiveTensionModel.H"
+#include "landStretchRate.H"
 #include "../LandNiedererTWorld/LandNiedererTWorld_2025Names.H"
 #include "overrideTypeName.H"
 
@@ -39,13 +39,8 @@ namespace Foam
 
 class LandNiedererTWorldBatched
 :
-    public LandTWorldCell,
     public batchedActiveTensionModel
 {
-    scalar tensionInitial(label i, label j) const override { return state(i, j); }
-    scalarField& tensionConstants() const override { return CONSTANTS_; }
-    scalar stretchRateLimit() const override { return 1e-3*maxLambdaRate_; }
-
     LandNiedererTWorldBatched(const LandNiedererTWorldBatched&) = delete;
     void operator=(const LandNiedererTWorldBatched&) = delete;
 
@@ -117,12 +112,16 @@ protected:
 #endif
 
 public:
-    void batchRates(const cellBatch&) const override;
+    label troponinStateIndex() const override { return Ca_TRPN; }
+    void evaluateReaction
+    (
+        label, scalar, const cellOdeInputs&, const cellSignals&,
+        const scalarUList&, scalarUList&, scalarUList&
+    ) const override;
     void acceptReaction
     (
         label, scalar, const cellOdeInputs&, const cellSignals&
     ) override;
-    const cellOdeModel* cellOde() const override { return this; }
 
     OverrideTypeName("LandNiedererTWorldBatched");
 
