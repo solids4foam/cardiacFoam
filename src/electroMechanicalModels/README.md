@@ -202,7 +202,7 @@ default), Land receives calcium at every trial stage. With
 same stage. Each block uses its own tolerances with one shared adaptive
 method and acceptance decision per cell.
 
-For fixed batched updates, set `ODESolver { solver rushLarsen; substeps 4; }`
+For fixed batched updates, set `ODESolver { solver RL1; substeps 4; }`
 in the ionic dictionary and `ODESolver { solver euler; }` in the tension
 dictionary. The two models share the count and any two explicit counts must agree.
 See [integration settings](../cellOdeModels/README.md#shared-stages).

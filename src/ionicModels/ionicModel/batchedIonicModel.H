@@ -239,7 +239,7 @@ protected:
                 {
                     FatalIOErrorInFunction(dict())
                         << "batchedBackend cuda requires a fixed-step solver"
-                        << " (euler, rushLarsen or rushLarsen2) in ODESolver"
+                        << " (euler, RL1 or RL2) in ODESolver"
                         << exit(FatalIOError);
                 }
                 return false;

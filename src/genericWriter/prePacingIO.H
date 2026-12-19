@@ -33,7 +33,7 @@ Description
         singleCellStimulus      { stim_start ...; stim_period_S1 ...; ... }
         beatComparisonInterval  800;    // ms, only without a stimulus
         singleCellIonicModel    TNNPcompactBatched;  // single cell only
-        ODESolver { solver rushLarsen; }
+        ODESolver { solver RL1; }
         deltaT                  5e-5;   // s, single cell only
         regions { endocardialCells { maxBeats 5000; } }
 \*---------------------------------------------------------------------------*/
