@@ -36,7 +36,7 @@ ionicModel          TNNPcompactBatched;
 tissue              epicardialCells;
 ODESolver
 {
-    solver      rushLarsen;   // euler | rushLarsen | rushLarsen2
+    solver      RL1;   // euler | RL1 | RL2
     substeps    5;            // ionic substeps in one time step
 }
 batchedBackend      auto;         // auto (default) | host | cuda
@@ -45,7 +45,7 @@ batchedBackend      auto;         // auto (default) | host | cuda
 | Keyword | Default | Meaning |
 | --- | --- | --- |
 | `batchedBackend` | `auto` | `host`: CPU. `cuda`: device, and a fatal error without a CUDA build or a device. `auto`: device when there is one, otherwise CPU without a message |
-| `ODESolver/solver` | none | `euler`, `rushLarsen` (first order, RL1) or `rushLarsen2` (second order, RL2) run on the host and on the device. An adaptive solver such as `RKF45` runs on the host only, and `batchedBackend cuda` then stops |
+| `ODESolver/solver` | none | `euler`, `RL1` (first-order Rush–Larsen) or `RL2` (second order) run on the host and on the device. An adaptive solver such as `RKF45` runs on the host only, and `batchedBackend cuda` then stops |
 | `ODESolver/substeps` | `1` | substeps of the ionic update inside one time step |
 | `batchedEulerFusion` | `false` | Bueno-Orovio: one kernel for rates and update (TNNP and TWorld always fuse) |
 | `batchedRushLarsenFusion` | `false` | TWorld: one kernel for rates and Rush-Larsen update |

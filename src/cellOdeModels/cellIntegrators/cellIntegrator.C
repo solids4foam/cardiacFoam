@@ -100,8 +100,14 @@ static cellComponentIntegrator::method scheme(const dictionary& ode)
 {
     const word name = ode.get<word>("solver");
     if (name == "euler") return cellComponentIntegrator::euler;
-    if (name == "rushLarsen") return cellComponentIntegrator::rushLarsen;
-    if (name == "rushLarsen2") return cellComponentIntegrator::rushLarsen2;
+    if (name == "RL1") return cellComponentIntegrator::rushLarsen;
+    if (name == "RL2") return cellComponentIntegrator::rushLarsen2;
+    if (!ODESolver::dictionaryConstructorTablePtr_->found(name))
+        FatalIOErrorInFunction(ode)
+            << "Unknown solver " << name << ". Use euler, RL1 or RL2 (fixed"
+            << " step, batched models) or an OpenFOAM ODE solver: "
+            << ODESolver::dictionaryConstructorTablePtr_->sortedToc()
+            << exit(FatalIOError);
     return cellComponentIntegrator::adaptive;
 }
 
@@ -130,7 +136,7 @@ const dictionary& cellIntegrationPlan::settings(const dictionary& model)
     {
         if (ode.found("substeps"))
             FatalIOErrorInFunction(ode)
-                << "substeps requires euler, rushLarsen or rushLarsen2" << exit(FatalIOError);
+                << "substeps requires euler, RL1 or RL2" << exit(FatalIOError);
         if (ode.lookupOrDefault<label>("maxSteps", 1) < 1)
             FatalIOErrorInFunction(ode) << "maxSteps must be positive" << exit(FatalIOError);
         const scalar a = ode.lookupOrDefault<scalar>("absTol", SMALL);
@@ -163,7 +169,7 @@ static cellComponentIntegrator component
      && !gates
     )
         FatalIOErrorInFunction(ode)
-            << "rushLarsen requires gate coefficients" << exit(FatalIOError);
+            << "RL1 and RL2 require gate coefficients" << exit(FatalIOError);
     return
     {
         method, offset, size, ode.lookupOrDefault<scalar>("absTol", SMALL),
@@ -196,8 +202,8 @@ const dictionary& cellIntegrationPlan::configure
         components.push_back(component(ode, offset, n, models[i]->hasGates()));
         if (components.back().scheme == cellComponentIntegrator::rushLarsen2)
             FatalIOErrorInFunction(ode)
-                << "rushLarsen2 is available only for a batched ionic model"
-                << " integrated on its own; use rushLarsen in a shared"
+                << "RL2 is available only for a batched ionic model"
+                << " integrated on its own; use RL1 in a shared"
                 << " cell system" << exit(FatalIOError);
         offset += n;
         if (i == 0) controller = ode;

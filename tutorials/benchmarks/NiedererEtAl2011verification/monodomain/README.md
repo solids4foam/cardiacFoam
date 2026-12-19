@@ -4,7 +4,7 @@
 
 This tutorial implements the Niederer et al. (2011) slab benchmark for
 tissue-scale monodomain simulations: a 20 x 3 x 7 mm slab, the TNNP ionic model
-(`TNNPcompactBatched` with `ODESolver { solver rushLarsen; }`) and the benchmark's
+(`TNNPcompactBatched` with `ODESolver { solver RL1; }`) and the benchmark's
 corner stimulus. It writes `activationTime` at the nine `system/Niedererpoints`
 probes and along the `system/Niedererlines` diagonal.
 
@@ -93,7 +93,7 @@ externalStimulus
 
 ```cpp
 ionicModel TNNPcompactBatched;
-ODESolver { solver rushLarsen; }
+ODESolver { solver RL1; }
 tissue epicardialCells;
 ```
 
@@ -140,5 +140,5 @@ The Δx 0.1 mm cases take hours each and are meant for an HPC run.
 ## Notes on dictionary entries
 
 `constant/ionicProperties` selects the batched TNNP model with Rush-Larsen
-gating through `ODESolver { solver rushLarsen; }`. This fixed update defaults
+gating through `ODESolver { solver RL1; }`. This fixed update defaults
 to one substep per outer interval.

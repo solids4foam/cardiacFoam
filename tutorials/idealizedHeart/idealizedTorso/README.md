@@ -205,7 +205,7 @@ every time step (`postProcessing/torsoECG.dat`).
 and its start.
 
 - Myocardium: `TNNPcompactBatched` (ten Tusscher), epicardial cells
-  everywhere, integrated with `rushLarsen`; no ionic regions and no
+  everywhere, integrated with `RL1`; no ionic regions and no
   pre-pacing. The model has the resting current that holds a cell near rest
   after a shock. `bathPredictorCorrector` keeps its default, with one PIMPLE
   pass (`nOuterCorrectors 1`), as in the run that made the state.

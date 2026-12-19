@@ -30,7 +30,7 @@ frozen values from an earlier run: Vm and `cai` from
 absolute tolerances of 5e-3 (Vm, `AV_Ta`) and 5e-6 (`cai`).
 
 `--batched` runs the cell a second time with the batched models
-(`TWorldcompactBatched` and `LandNiedererTWorldBatched`, `rushLarsen` on the CPU).
+(`TWorldcompactBatched` and `LandNiedererTWorldBatched`, `RL1` on the CPU).
 Its traces (`TWorldcompactBatched_endocardialCells_S1_1000*.txt`) are compared
 with the same six scalar reference values and tolerances, so the batched
 models must reproduce the scalar ones. Run it on its own from the case root:
