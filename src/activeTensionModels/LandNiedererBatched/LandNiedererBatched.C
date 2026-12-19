@@ -232,7 +232,7 @@ void LandNiedererBatched::evaluateReaction
     LandNiederer2017evaluate
     (
         t, CONSTANTS_.data(), y.begin(), rates.begin(), a.begin(),
-        scaledDriveSignal(stage[CouplingSignal::CAI]), stage[CouplingSignal::STRETCH], stage[CouplingSignal::STRETCH_RATE]
+        scaledDriveSignal(stage[CouplingSignal::CAI]), stage[CouplingSignal::STRETCH], limitedStretchRate(stage)
     );
 }
 
@@ -242,7 +242,7 @@ void LandNiedererBatched::acceptReaction
 )
 {
     prevLambda_[i] = stage[CouplingSignal::STRETCH];
-    lambdaRate_[i] = 1000*stage[CouplingSignal::STRETCH_RATE];
+    lambdaRate_[i] = 1000*limitedStretchRate(stage);
     batchedActiveTensionModel::acceptReaction(i, t, input, stage);
 }
 

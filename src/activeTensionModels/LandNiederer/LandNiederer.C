@@ -195,7 +195,7 @@ void LandNiederer::cellRates
     LandNiederer2017evaluate
     (
         t, CONSTANTS_.data(), y, rates, a, scaledDriveSignal(stage[CouplingSignal::CAI]),
-        stage[CouplingSignal::STRETCH], stage[CouplingSignal::STRETCH_RATE]
+        stage[CouplingSignal::STRETCH], limitedStretchRate(stage)
     );
     stage[CouplingSignal::ACTIVE_TENSION] = a[AV_Ta];
 }
@@ -215,7 +215,7 @@ void LandNiederer::acceptReaction
     LandNiederer2017evaluate
     (
         t, CONSTANTS_.data(), STATES_[i].cdata(), RATES_[i].data(), ALGEBRAIC_[i].data(),
-        scaledDriveSignal(stage[CouplingSignal::CAI]), stage[CouplingSignal::STRETCH], stage[CouplingSignal::STRETCH_RATE]
+        scaledDriveSignal(stage[CouplingSignal::CAI]), stage[CouplingSignal::STRETCH], limitedStretchRate(stage)
     );
 }
 
