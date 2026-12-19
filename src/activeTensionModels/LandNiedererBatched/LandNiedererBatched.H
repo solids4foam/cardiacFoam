@@ -49,11 +49,6 @@ class LandNiedererBatched
     //- Fibre stretch-rate cap [1/s], as in LandNiedererTWorld
     scalar maxLambdaRate_;
 
-    //- Stretch rate (1/ms) of a coupled stage, within the cap
-    scalar limitedStretchRate(const cellSignals& stage) const
-    {
-        return limitStretchRate(stage[CouplingSignal::STRETCH_RATE], 1e-3*maxLambdaRate_);
-    }
 
 protected:
 

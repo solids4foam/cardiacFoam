@@ -66,7 +66,7 @@ class batchedActiveTensionModel
         }
         couplingSignalSet rateSignals() const override
         {
-            return couplingSignalBit(CouplingSignal::ACTIVE_TENSION);
+            return model_.tensionRateSignals();
         }
         void cellRates
         (

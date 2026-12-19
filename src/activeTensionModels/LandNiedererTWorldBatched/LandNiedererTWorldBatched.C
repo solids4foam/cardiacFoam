@@ -166,6 +166,22 @@ void Foam::LandNiedererTWorldBatched::calculateTension
 }
 
 
+void Foam::LandNiedererTWorldBatched::evaluateReaction
+(
+    label, scalar t, const cellOdeInputs&, const cellSignals& stage,
+    const scalarUList& y, scalarUList& rates, scalarUList& a
+) const
+{
+    a[AV_Cai] = stage[CouplingSignal::CAI];
+    a[AV_lambda] = stage[CouplingSignal::STRETCH];
+    a[AV_lambda_rate] = limitedStretchRate(stage, maxLambdaRate_);
+    LandNiedererTWorld2025computeVariables
+    (
+        t, CONSTANTS_.data(), rates.begin(), const_cast<scalar*>(y.begin()),
+        a.begin()
+    );
+}
+
 void Foam::LandNiedererTWorldBatched::evaluateHotPathStateForCell
 (
     const label cellI,
@@ -252,12 +268,12 @@ void Foam::LandNiedererTWorldBatched::acceptReaction
 )
 {
     prevLambda_[i] = stage[CouplingSignal::STRETCH];
-    lambdaRate_[i] = 1000*limitedStretchRate(stage);
+    lambdaRate_[i] = 1000*limitedStretchRate(stage, maxLambdaRate_);
     scalar y[NUM_STATES], rates[NUM_STATES], a[NUM_ALGEBRAIC] = {};
     for (label j=0; j<NUM_STATES; ++j) y[j] = state(i, j);
     a[AV_Cai] = stage[CouplingSignal::CAI];
     a[AV_lambda] = stage[CouplingSignal::STRETCH];
-    a[AV_lambda_rate] = limitedStretchRate(stage);
+    a[AV_lambda_rate] = limitedStretchRate(stage, maxLambdaRate_);
     LandNiedererTWorld2025computeVariables(t, CONSTANTS_.data(), rates, y, a);
     for (label j=0; j<NUM_STATES; ++j) rate(i, j) = rates[j];
     if (persistAlgebraics_)

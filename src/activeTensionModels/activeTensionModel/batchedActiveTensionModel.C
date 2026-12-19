@@ -521,6 +521,7 @@ void batchedActiveTensionModel::reactionBlock::cellRates
     model_.evaluateReaction(i, t*scale, input, stage, values, r, a);
     stage[CouplingSignal::ACTIVE_TENSION] = model_.activeTensionFromHotPath(i, values, a);
     forAll(r, j) r[j] *= scale;
+    model_.publishTroponinRate(rates, stage);
 }
 
 void batchedActiveTensionModel::pointRates

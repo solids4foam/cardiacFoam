@@ -53,8 +53,9 @@ SourceFiles
 #ifndef LandNiedererTWorld_H
 #define LandNiedererTWorld_H
 
-#include "LandTWorldCell.H"
 #include "activeTensionModel.H"
+#include "cellOdeModel.H"
+#include "landStretchRate.H"
 #include "overrideTypeName.H"
 
 #include "ODESystem.H"
@@ -71,12 +72,10 @@ namespace Foam
 
 class LandNiedererTWorld
 :
-    public LandTWorldCell,
     public activeTensionModel,
+    public cellOdeModel,
     public ODESystem
 {
-    scalarField& tensionConstants() const override { return CONSTANTS_; }
-
     // Private data
 
         //- ODE solver
@@ -95,11 +94,8 @@ class LandNiedererTWorld
         //- Shared (broadcast) constant storage
         mutable scalarField CONSTANTS_;
 
-        //- Per-integration-point previous lambda (for lambda_rate computation)
         //- Fibre stretch-rate cap [1/s]
         scalar maxLambdaRate_;
-
-        scalar stretchRateLimit() const override { return 1e-3*maxLambdaRate_; }
 
         //- Lambda at current integration point (for derivatives() sub-steps)
         mutable scalar currentLambda_;
@@ -170,12 +166,12 @@ protected:
 
         virtual bool restartTension(scalarField& Ta) const override;
 
-        //- This model is driven by intracellular calcium.
         virtual bool storesStretch() const override
         {
             return true;
         }
 
+        //- This model is driven by intracellular calcium.
         virtual CouplingSignal driveSignal() const override
         {
             return CouplingSignal::CAI;
@@ -219,6 +215,24 @@ public:
         return view;
     }
     const cellOdeModel* cellOde() const override { return this; }
+
+    label troponinStateIndex() const override { return Ca_TRPN; }
+    label cellSize(unsigned) const override { return NUM_STATES; }
+    couplingSignalSet requiredSignals(unsigned) const override
+    {
+        return couplingSignalBit(CouplingSignal::CAI)
+             | couplingSignalBit(CouplingSignal::STRETCH)
+             | couplingSignalBit(CouplingSignal::STRETCH_RATE);
+    }
+    couplingSignalSet rateSignals() const override
+    {
+        return tensionRateSignals();
+    }
+    void cellRates
+    (
+        label, scalar, const scalar*, scalar*, const cellOdeInputs&,
+        cellSignals&, unsigned, cellGate*
+    ) const override;
 
     OverrideTypeName("LandNiedererTWorld");
 
