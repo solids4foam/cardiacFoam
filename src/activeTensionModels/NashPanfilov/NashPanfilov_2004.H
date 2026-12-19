@@ -60,8 +60,18 @@ NashPanfilovinitConsts(double* CONSTANTS, double* RATES, double* STATES)
 #define CARDIAC_HOST_DEVICE
 #endif
 
+//- Vm (mV) mapped to the activation variable u in [0, 1]
+CARDIAC_HOST_DEVICE inline double
+NashPanfilovNormalisedVm(const double Vm, const double* CONSTANTS)
+{
+    double u = (Vm - CONSTANTS[AC_Vr]) / (CONSTANTS[AC_Vp] - CONSTANTS[AC_Vr]);
+    if (u < 0.0) u = 0.0;
+    if (u > 1.0) u = 1.0;
+    return u;
+}
+
 CARDIAC_HOST_DEVICE inline void
-NashPanfilovcomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STATES, double* ALGEBRAIC)
+NashPanfilovcomputeVariables(double VOI, const double* CONSTANTS, double* RATES, const double* STATES, double* ALGEBRAIC)
 {
     ALGEBRAIC[AV_e] = ((ALGEBRAIC[AV_u] < 0.05) ? 1.0 * CONSTANTS[AC_e0] : 10.0 * CONSTANTS[AC_e0]);
     RATES[Ta] = ALGEBRAIC[AV_e] * (CONSTANTS[AC_kTa] * ALGEBRAIC[AV_u] - STATES[Ta]);

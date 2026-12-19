@@ -60,8 +60,8 @@ CARDIAC_HOST_DEVICE inline void
 NashPanfilovcomputeVariables
 (
     double VOI,
-    double* CONSTANTS,
+    const double* CONSTANTS,
     double* RATES,
-    double* STATES,
+    const double* STATES,
     double* ALGEBRAIC
 );
