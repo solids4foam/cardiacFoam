@@ -30,34 +30,9 @@ namespace Foam
 // One integration instance shared serially across points. Each solve and
 // its adaptive error norm cover exactly one cell, including all its blocks.
 class cellIntegrationGroup
+:
+    private cellPointRates
 {
-    class pointEquations final : public ODESystem
-    {
-        const cellOdeSystem& system_;
-        const cellOdeInputs* input_ = nullptr;
-        label point_ = 0;
-
-    public:
-        explicit pointEquations(const cellOdeSystem& system) : system_(system) {}
-        label nEqns() const override { return system_.size(); }
-        void bind(label point, const cellOdeInputs& input)
-        {
-            point_ = point;
-            input_ = &input;
-        }
-        void derivatives(scalar t, const scalarField& y, scalarField& r) const override
-        {
-            system_.evaluate(point_, t, y, r, *input_);
-        }
-        void jacobian
-        (
-            scalar, const scalarField&, scalarField&, scalarSquareMatrix&
-        ) const override
-        {
-            notImplemented("Assembled cells require an explicit ODE solver");
-        }
-    };
-
     const cellOdeLayout layout_;
     const cellOdeSystem system_;
     List<cellOdeInputs> inputs_;
@@ -73,8 +48,15 @@ class cellIntegrationGroup
     void scatter(label k, const UList<scalar>& y);
     void advanceBatch(label lane, label count, scalar from, scalar to);
     label group_ = 0;
-    pointEquations equations_;
-    autoPtr<cellIntegrator> solver_;
+    autoPtr<cellPointEquations> equations_;
+
+    void pointRates
+    (
+        label lane, scalar t, const scalarField& y, scalarField& r
+    ) const override
+    {
+        system_.evaluate(point(lane), t, y, r, inputs_[lane]);
+    }
 
     label index(label lane) const { return group_*lanes()+lane; }
     label point(label lane) const { return firstPoint()+lane; }

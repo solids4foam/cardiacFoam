@@ -57,7 +57,6 @@ struct cellIntegrationPlan
     // Model dictionaries have exactly one numerical configuration.
     static const dictionary& settings(const dictionary& model);
     static const dictionary& adaptiveSettings(const dictionary& model);
-    void configureNative(const dictionary& model, label size, bool gates);
     bool adaptive() const
     {
         return components.front().scheme == cellComponentIntegrator::adaptive;
@@ -78,12 +77,17 @@ struct cellIntegrationPlan
         return dt;
     }
 
+    // One block per model of a cell system: the model's dictionary, its
+    // number of states and whether it supplies gate coefficients.
+    struct block
+    {
+        const dictionary& model;
+        label size;
+        bool gates;
+    };
+
     // Returns the controller settings owned by the selected models.
-    const dictionary& configure
-    (
-        const std::vector<const cellOdeModel*>& models,
-        const std::vector<const dictionary*>& settings, unsigned exchanges, bool batched
-    );
+    const dictionary& configure(const std::vector<block>& blocks, bool batched);
 };
 
 // One instance per independently advanced system. The caller owns the
@@ -93,16 +97,11 @@ class cellIntegrator
 public:
     virtual ~cellIntegrator() = default;
 
-    static autoPtr<cellIntegrator> New
-    (
-        const ODESystem& equations,
-        const dictionary& settings
-    );
-
+    //- An optional adaptive plan sets the tolerances of each block
     static autoPtr<cellIntegrator> New
     (
         const ODESystem& equations, const dictionary& settings,
-        const cellIntegrationPlan& plan
+        const cellIntegrationPlan& plan = cellIntegrationPlan()
     );
 
     virtual void solve
@@ -111,38 +110,49 @@ public:
     ) const = 0;
 };
 
-// Bind a native batched evaluator to the same adaptive solver used for
-// scalar rows. The caller supplies the current point's native state.
-class cellPointEquations final : public ODESystem
+// Rates of one point of a population, in the units of its solver
+class cellPointRates
 {
 public:
-    using evaluator = std::function<void(label, scalar, const scalarField&, scalarField&)>;
+    virtual ~cellPointRates() = default;
+    virtual void pointRates
+    (
+        label point, scalar t, const scalarField& y, scalarField& rates
+    ) const = 0;
+};
 
-private:
+// The equations of one point at a time and the adaptive solver that
+// integrates them. The rates must outlive it.
+class cellPointEquations final : public ODESystem
+{
+    const cellPointRates& rates_;
     const label size_;
-    evaluator rates_;
     label point_ = 0;
     autoPtr<cellIntegrator> solver_;
 
 public:
-    cellPointEquations(label size, evaluator rates, const dictionary& ode)
+    cellPointEquations
+    (
+        const cellPointRates& rates, label size, const dictionary& settings,
+        const cellIntegrationPlan& plan = cellIntegrationPlan()
+    )
     :
-        size_(size), rates_(rates)
+        rates_(rates), size_(size)
     {
-        solver_ = cellIntegrator::New(*this, ode);
+        solver_ = cellIntegrator::New(*this, settings, plan);
     }
 
     label nEqns() const override { return size_; }
     void derivatives(scalar t, const scalarField& y, scalarField& r) const override
     {
-        rates_(point_, t, y, r);
+        rates_.pointRates(point_, t, y, r);
     }
     void jacobian
     (
         scalar, const scalarField&, scalarField&, scalarSquareMatrix&
     ) const override
     {
-        notImplemented("Batched cells require an explicit ODE solver");
+        notImplemented("Cell systems require an explicit ODE solver");
     }
     void solve(label i, scalar from, scalar to, scalarField& y, scalar& step)
     {

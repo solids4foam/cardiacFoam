@@ -150,7 +150,7 @@ void mount
 )
 {
     std::vector<const cellOdeModel*> components;
-    std::vector<const dictionary*> settings;
+    std::vector<cellIntegrationPlan::block> blocks;
     std::string names;
     for (const mountedModel& m : members)
     {
@@ -169,7 +169,13 @@ void mount
                 << m.model->cellName() << exit(FatalIOError);
         }
         components.push_back(m.model->cellOde());
-        settings.push_back(&m.model->cellSettings());
+        blocks.push_back
+        (
+            {
+                m.model->cellSettings(), components.back()->cellSize(exchanges),
+                components.back()->hasGates()
+            }
+        );
         names += (names.empty() ? "" : " + ") + m.model->cellName();
     }
 
@@ -229,7 +235,15 @@ void mount
         };
     }
     cellIntegrationPlan plan;
-    const auto& solver = plan.configure(components, settings, layout.exchanges, batched);
+    const auto& solver = plan.configure(blocks, batched);
+    for (size_t i=0; i<members.size(); ++i)
+    {
+        if (plan.components[i].scheme == cellComponentIntegrator::rushLarsen2)
+            FatalIOErrorInFunction(cellIntegrationPlan::settings(blocks[i].model))
+                << "RL2 is available only for a batched ionic model"
+                << " integrated on its own; use RL1 in a shared"
+                << " cell system" << exit(FatalIOError);
+    }
 
     for (const mountedModel& m : members)
     {

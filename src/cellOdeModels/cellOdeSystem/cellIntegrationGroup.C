@@ -35,8 +35,7 @@ cellIntegrationGroup::cellIntegrationGroup
     system_(models, layout),
     accepted_(accepted),
     scratch_(system_.size()),
-    steps_(layout.lanes*layout.groups, GREAT),
-    equations_(system_)
+    steps_(layout.lanes*layout.groups, GREAT)
 {
     inputs_.setSize(lanes());
     if (!layout.storage.empty())
@@ -92,7 +91,7 @@ cellIntegrationGroup::cellIntegrationGroup
             }
         }
     }
-    solver_ = cellIntegrator::New(equations_, solver, plan);
+    equations_.reset(new cellPointEquations(*this, nEqns(), solver, plan));
 }
 
 const scalarField& cellIntegrationGroup::acceptedPoint(label k) const
@@ -150,12 +149,11 @@ void cellIntegrationGroup::advancePoint
         return;
     }
     if (layout_.sample) layout_.sample(firstPoint()+lane, inputs_[lane].prescribed);
-    equations_.bind(point(lane), inputs_[lane]);
-    if (layout_.storage.empty()) solver_->solve(from, to, (*accepted_)[index(lane)], step);
+    if (layout_.storage.empty()) equations_->solve(lane, from, to, (*accepted_)[index(lane)], step);
     else
     {
         acceptedPoint(index(lane));
-        solver_->solve(from, to, trial_, step);
+        equations_->solve(lane, from, to, trial_, step);
         scatter(index(lane), trial_);
     }
 }

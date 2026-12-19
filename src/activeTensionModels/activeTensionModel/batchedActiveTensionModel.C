@@ -73,7 +73,7 @@ batchedActiveTensionModel::batchedActiveTensionModel
     cudaProfileTotalSeconds_(0.0)
 #endif
 {
-    nativePlan_.configureNative(dict, nStates_, false);
+    nativePlan_.configure({{dict, nStates_, false}}, true);
     if (parallelMinCells_ < 1) parallelMinCells_ = 1;
 
 #ifndef _OPENMP
@@ -542,6 +542,19 @@ void batchedActiveTensionModel::reactionBlock::cellRates
     forAll(r, j) r[j] *= scale;
 }
 
+void batchedActiveTensionModel::pointRates
+(
+    label i, scalar t, const scalarField& y, scalarField& r
+) const
+{
+    r = 0;
+    adaptiveAlgebraics_ = 0;
+    evaluateHotPathStateForCell
+    (
+        i, t, driveSignals_[i], adaptiveStretch_, y, r, adaptiveAlgebraics_
+    );
+}
+
 void batchedActiveTensionModel::acceptReaction
 (
     label i, scalar t, const cellOdeInputs& input, const cellSignals& stage
@@ -604,17 +617,7 @@ void batchedActiveTensionModel::calculateTension
             adaptiveAlgebraics_.setSize(nAlgebraics_);
             adaptive_.reset(new cellPointEquations
             (
-                nStates_,
-                [this](label i, scalar time, const scalarField& y, scalarField& r)
-                {
-                    r = 0;
-                    adaptiveAlgebraics_ = 0;
-                    evaluateHotPathStateForCell
-                    (
-                        i, time, driveSignals_[i], adaptiveStretch_, y, r, adaptiveAlgebraics_
-                    );
-                },
-                dict_.subDict("ODESolver")
+                *this, nStates_, dict_.subDict("ODESolver")
             ));
         }
         CellScratch scratch(nStates_, nAlgebraics_);

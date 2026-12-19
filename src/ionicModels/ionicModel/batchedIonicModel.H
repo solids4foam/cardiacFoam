@@ -51,7 +51,8 @@ namespace Foam
 
 class batchedIonicModel
 :
-    public ionicModelGPU
+    public ionicModelGPU,
+    private cellPointRates
 {
     template<class Model>
     friend class BatchedKernelModelHooksView;
@@ -68,7 +69,7 @@ class batchedIonicModel
         //- euler, RL1, RL2 or adaptive, from the ODESolver dictionary
         word integratorName_;
         autoPtr<cellPointEquations> adaptive_;
-        scalarField adaptiveAlgebraics_;
+        mutable scalarField adaptiveAlgebraics_;
         Switch parallelCellUpdates_;
         label parallelMinCells_;
         bool persistAlgebraics_;
@@ -344,7 +345,7 @@ protected:
             solveScratchSupportSize_(-1),
             solveScratchGates_(false)
         {
-            nativePlan_.configureNative(dict, nStates_, true);
+            nativePlan_.configure({{dict, nStates_, true}}, true);
             switch (nativePlan_.components.front().scheme)
             {
                 case cellComponentIntegrator::euler:
@@ -1244,6 +1245,17 @@ protected:
             gatherCellState(cellI, stateValues);
         }
 
+        void pointRates
+        (
+            label i, scalar t, const scalarField& y, scalarField& r
+        ) const override
+        {
+            r = 0;
+            adaptiveAlgebraics_ = 0;
+            evaluateState(i, t, y, r, adaptiveAlgebraics_);
+            if (!solveVmWithinODESolver()) r[voltageStateIndex()] = vmStateRate_[i];
+        }
+
         // A standalone batch keeps the full native state (including
         // T-World's mechanical slots) and integrates each point adaptively.
         void advanceAdaptive
@@ -1262,15 +1274,7 @@ protected:
                 adaptiveAlgebraics_.setSize(nAlgebraics_);
                 adaptive_.reset(new cellPointEquations
                 (
-                    nStates_,
-                    [this, prescribed, v](label i, scalar t, const scalarField& y, scalarField& r)
-                    {
-                        r = 0;
-                        adaptiveAlgebraics_ = 0;
-                        evaluateState(i, t, y, r, adaptiveAlgebraics_);
-                        if (prescribed) r[v] = vmStateRate_[i];
-                    },
-                    dict().subDict("ODESolver")
+                    *this, nStates_, dict().subDict("ODESolver")
                 ));
             }
             scalarField y(nStates_), rates(nStates_);
