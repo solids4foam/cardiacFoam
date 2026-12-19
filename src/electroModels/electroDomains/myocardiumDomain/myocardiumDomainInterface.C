@@ -136,12 +136,14 @@ scalarField readTransmuralDistance
 
         const word fieldName(heterogeneityDict.lookup("field"));
 
+        // Static input: read from the latest time directory that holds it,
+        // so a restart from a later time falls back to 0.
         const volScalarField transmuralField
         (
             IOobject
             (
                 fieldName,
-                mesh.time().timeName(),
+                mesh.time().findInstance(mesh.dbDir(), fieldName),
                 mesh,
                 IOobject::MUST_READ,
                 IOobject::NO_WRITE
@@ -162,12 +164,14 @@ scalarField readNamedScalarField
     const word& fieldName
 )
 {
+    // Static input: read from the latest time directory that holds it,
+    // so a restart from a later time falls back to 0.
     const volScalarField namedField
     (
         IOobject
         (
             fieldName,
-            mesh.time().timeName(),
+            mesh.time().findInstance(mesh.dbDir(), fieldName),
             mesh,
             IOobject::MUST_READ,
             IOobject::NO_WRITE

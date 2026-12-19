@@ -1,0 +1,38 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v1912                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      ionicProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Allrun sets ionicModel and batchedBackend for each run:
+//   scalar   ionicModel TNNP                 (RKF45 below)
+//   host     ionicModel TNNPcompactBatched   batchedBackend host
+//   cuda     ionicModel TNNPcompactBatched   batchedBackend cuda
+ionicModel          TNNPcompactBatched;
+tissue              epicardialCells;
+
+// Allrun sets the solver: rushLarsen (or rushLarsen2, euler) with substeps
+// of the tissue time step for the batched model, RKF45 for the scalar one
+ODESolver
+{
+    solver      rushLarsen;
+    substeps    5;
+}
+
+// auto (default): a CUDA device when the build has the kernels and a device
+// is visible, the host otherwise; host: always the CPU; cuda: stop if there
+// is no CUDA build or device
+batchedBackend      auto;
+
+// ************************************************************************* //

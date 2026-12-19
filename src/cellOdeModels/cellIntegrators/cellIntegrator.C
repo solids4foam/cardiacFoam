@@ -101,6 +101,7 @@ static cellComponentIntegrator::method scheme(const dictionary& ode)
     const word name = ode.get<word>("solver");
     if (name == "euler") return cellComponentIntegrator::euler;
     if (name == "rushLarsen") return cellComponentIntegrator::rushLarsen;
+    if (name == "rushLarsen2") return cellComponentIntegrator::rushLarsen2;
     return cellComponentIntegrator::adaptive;
 }
 
@@ -129,7 +130,7 @@ const dictionary& cellIntegrationPlan::settings(const dictionary& model)
     {
         if (ode.found("substeps"))
             FatalIOErrorInFunction(ode)
-                << "substeps requires euler or rushLarsen" << exit(FatalIOError);
+                << "substeps requires euler, rushLarsen or rushLarsen2" << exit(FatalIOError);
         if (ode.lookupOrDefault<label>("maxSteps", 1) < 1)
             FatalIOErrorInFunction(ode) << "maxSteps must be positive" << exit(FatalIOError);
         const scalar a = ode.lookupOrDefault<scalar>("absTol", SMALL);
@@ -155,7 +156,12 @@ static cellComponentIntegrator component
 )
 {
     const auto method = scheme(ode);
-    if (method == cellComponentIntegrator::rushLarsen && !gates)
+    if
+    (
+        (method == cellComponentIntegrator::rushLarsen
+      || method == cellComponentIntegrator::rushLarsen2)
+     && !gates
+    )
         FatalIOErrorInFunction(ode)
             << "rushLarsen requires gate coefficients" << exit(FatalIOError);
     return
@@ -188,6 +194,11 @@ const dictionary& cellIntegrationPlan::configure
         const auto& ode = batched ? settings(*configs[i]) : adaptiveSettings(*configs[i]);
         const label n = models[i]->cellSize(exchanges);
         components.push_back(component(ode, offset, n, models[i]->hasGates()));
+        if (components.back().scheme == cellComponentIntegrator::rushLarsen2)
+            FatalIOErrorInFunction(ode)
+                << "rushLarsen2 is available only for a batched ionic model"
+                << " integrated on its own; use rushLarsen in a shared"
+                << " cell system" << exit(FatalIOError);
         offset += n;
         if (i == 0) controller = ode;
         if (adaptive() != (scheme(ode) == cellComponentIntegrator::adaptive))

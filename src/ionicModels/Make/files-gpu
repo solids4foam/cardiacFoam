@@ -1,3 +1,4 @@
+ionicModel/batchedIonicCoreCUDA.cu
 AlievPanfilovBatched/AlievPanfilovBatched_cuda.cu
 BuenoOrovioBatched/BuenoOrovioBatched_cuda.cu
 CourtemancheBatched/CourtemancheBatched_cuda.cu
@@ -10,3 +11,4 @@ TNNPBatched/TNNPBatched_cuda.cu
 ToRORd_dynClBatched/ToRORd_dynClBatched_cuda.cu
 TrovatoBatched/TrovatoBatched_cuda.cu
 TWorldBatched/TWorldBatched_cuda.cu
+verificationModels/monodomainFDAManufactured/monodomainFDAManufacturedBatched_cuda.cu

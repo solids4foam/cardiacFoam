@@ -69,6 +69,21 @@ same    monodomainImplicit                   monodomainElectroporation          
 close:0:1e-3      monodomainExplicit                   monodomainExplicitBatched                        0.005/Vm
 close:0:1e-3      monodomainStewart                    monodomainStewartBatched                         0.005/Vm
 
+# Two ionic models with heterogeneity and overrides: batched as scalar, and
+# CUDA as host, for RL1 and RL2. The CUDA backend runs the same equations as
+# the host one and differs only by round-off (skipped without a CUDA build
+# and device)
+close:0:1e-3      monodomainIonicModelsHeterogeneity  monodomainIonicModelsHeterogeneityBatchedHost  0.005/Vm
+close:0:1e-3      monodomainIonicModelsHeterogeneity  monodomainIonicModelsHeterogeneityBatchedRL2Host  0.005/Vm
+close:1e-8:1e-10  monodomainIonicModelsHeterogeneityBatchedHost  monodomainIonicModelsHeterogeneityBatchedCuda  0.005/Vm
+close:1e-8:1e-10  monodomainIonicModelsHeterogeneityBatchedRL2Host  monodomainIonicModelsHeterogeneityBatchedRL2Cuda  0.005/Vm
+differ            monodomainIonicModelsHeterogeneityBatchedHost  monodomainIonicModelsHeterogeneityBatchedRL2Host  0.005/Vm
+# A myocyte region map, and electromechanics with batched ionic and tension
+# models
+close:0:1e-3      monodomainStewartRegions  monodomainStewartRegionsBatched  0.005/Vm
+differ            monodomainStewartBatched  monodomainStewartRegionsBatched  0.005/Vm
+close:0:1e-3      electroMechanical  electroMechanicalBatchedHost  0.001/electro/Vm
+
 # Parallel runs must reproduce the serial ones up to round-off: rtol covers
 # the 8 significant digits written, atol the round-off in values near zero
 # (for example phiE and ionicCurrent away from the wave)

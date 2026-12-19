@@ -22,6 +22,13 @@ License
 #include "TWorld_2025.H"
 #include "batchedRushLarsenEntry.H"
 #include <array>
+#include <memory>
+// Direct isolated wmake builds identify OpenCFD releases by OPENFOAM=YYMM
+// even when the top-level build has not supplied OPENFOAM_COM.
+#if defined(OPENFOAM_COM) || (defined(OPENFOAM) && OPENFOAM >= 1706)
+#define CARDIAC_TWORLD_PHASE_PROFILING
+#include "profilingTrigger.H"
+#endif
 
 namespace Foam
 {
@@ -35,6 +42,30 @@ namespace Foam
 
 namespace
 {
+    // These are host elapsed scopes, not CUDA kernel duration measurements.
+    // Blocking copies include outstanding device work and MPI/MPS contention.
+    class TWorldCudaPhase
+    {
+#ifdef CARDIAC_TWORLD_PHASE_PROFILING
+        std::unique_ptr<Foam::profilingTrigger> trigger_;
+#endif
+    public:
+        TWorldCudaPhase(bool enabled, const char* name)
+        {
+#ifdef CARDIAC_TWORLD_PHASE_PROFILING
+            if (enabled) trigger_.reset(new Foam::profilingTrigger(name));
+#else
+            (void)enabled; (void)name;
+#endif
+        }
+        void stop()
+        {
+#ifdef CARDIAC_TWORLD_PHASE_PROFILING
+            trigger_.reset();
+#endif
+        }
+    };
+
     const std::array<Foam::batchedRushLarsenEntry, NUM_STATES>
     TWorldRushLarsenDispatch = []()
     {
@@ -214,12 +245,50 @@ namespace Foam
         const double* d_CELL_CONSTANTS,
         bool useCellConstants,
         int N,
-        const double* d_STATES,
+        double* d_STATES,
         double* d_RATES,
         double* d_SUPPORT,
         int tissueFlag,
         bool solveVm,
         StimulusProtocolPOD stimulus
+    );
+    void launchTWorldEulerRhsKernel
+    (
+        double t,
+        const double* d_CONSTANTS,
+        const double* d_CELL_CONSTANTS,
+        bool useCellConstants,
+        int N,
+        double* d_STATES,
+        double* d_RATES,
+        double* d_SUPPORT,
+        int tissueFlag,
+        bool solveVm,
+        StimulusProtocolPOD stimulus
+    );
+
+    void launchTWorldFixedVoltageBatchKernel
+    (
+        double, const double*, const double*, bool, int,
+        double*, double*, double*, int, bool, StimulusProtocolPOD
+    );
+
+    void launchTWorldFixedVoltageRushLarsenKernel
+    (
+        double, double, const double*, const double*, bool, int,
+        double*, double*, double*, bool, StimulusProtocolPOD
+    );
+
+    void launchTWorldFixedVoltageCurrentKernel
+    (
+        double, double, const double*, const double*, bool, int,
+        double*, double*, double*, double*, bool, bool, StimulusProtocolPOD
+    );
+
+    void launchTWorldFusedEulerKernel
+    (
+        double, double, const double*, const double*, bool, int,
+        double*, double*, double*, double*, bool, bool, StimulusProtocolPOD
     );
 
     void launchTWorldEulerStepKernel
@@ -231,6 +300,13 @@ namespace Foam
         int nStates,
         bool solveVm,
         int vmStateI
+    );
+
+    void launchTWorldFusedRushLarsenKernel
+    (
+        double t, double dt, const double* constants, const double* cellConstants,
+        bool useCellConstants, int N, double* states, double* rates,
+        double* support, bool solveVm, StimulusProtocolPOD stimulus
     );
 
     void launchTWorldRushLarsenStepKernel
@@ -291,29 +367,14 @@ Foam::TWorldBatched::TWorldBatched
     ),
     stimulusPOD_()
 #ifdef HAS_CUDA
-  , useDevice_(false)
+  , useRushLarsenFusion_(dict.lookupOrDefault<Switch>("batchedRushLarsenFusion", false))
+  , profileCudaPhases_(dict.lookupOrDefault<Switch>("batchedCudaDetailedProfiling", false))
 #endif
 {
     ionicModel::setTissueFromDict();
     ionicModel::setSexFromDict();
 
     setHotPathSupportSize(NUM_TWORLD_BATCH_SUPPORT);
-
-#ifdef HAS_CUDA
-    {
-        int nDevices = 0;
-        cudaError_t err = cudaGetDeviceCount(&nDevices);
-        if (err == cudaSuccess && nDevices > 0)
-        {
-            const int rank = Pstream::myProcNo();
-            const int devId = rank % nDevices;
-            CARDIAC_CUDA_CHECK(cudaSetDevice(devId));
-            useDevice_ = true;
-            Info<< "TWorldBatched: rank " << rank << " using CUDA device "
-                << devId << " of " << nDevices << nl;
-        }
-    }
-#endif
 
     double initialRates[NUM_STATES] = {0.0};
     double initialStates[NUM_STATES] = {0.0};
@@ -361,15 +422,7 @@ Foam::TWorldcompactBatched::TWorldcompactBatched
 {}
 
 
-Foam::TWorldBatched::~TWorldBatched()
-{
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        cuda_.free();
-    }
-#endif
-}
+Foam::TWorldBatched::~TWorldBatched() = default;
 
 
 void Foam::TWorldBatched::prepareIOAccess
@@ -381,39 +434,11 @@ void Foam::TWorldBatched::prepareIOAccess
 #ifdef HAS_CUDA
     if (useDevice_ && cuda_.deviceDirty)
     {
-        cuda_.syncStatesDeviceToHost
-        (
-            statesSoAData(),
-            static_cast<std::size_t>(NUM_STATES),
-            static_cast<std::size_t>(nCells())
-        );
-        cuda_.syncSupportDeviceToHost
-        (
-            supportSoAData(),
-            static_cast<std::size_t>(NUM_TWORLD_BATCH_SUPPORT),
-            static_cast<std::size_t>(nCells())
-        );
+        TWorldCudaPhase readback(profileCudaPhases_, "cardiac::ionic.cuda.stateAndSupportReadback");
+        synchronizeCudaStatesAndSupport();
     }
 #endif
     configuredBatchedIonicModel::prepareIOAccess(requestedNames, needsAlgebraics);
-}
-
-
-void Foam::TWorldBatched::importFields
-(
-    const volScalarField& Vm,
-    const wordList& fieldNames,
-    const PtrList<volScalarField>& inFields
-)
-{
-    configuredBatchedIonicModel::importFields(Vm, fieldNames, inFields);
-
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        cuda_.hostDirty = true;
-    }
-#endif
 }
 
 
@@ -457,13 +482,42 @@ void Foam::TWorldcompactBatched::solveOnDevice
     scalarField& Im
 )
 {
+    TWorldCudaPhase hostPrepare(profileCudaPhases_, "cardiac::ionic.cuda.hostPrepare");
     const label N = nCells();
+    if (N == 0)
+    {
+        clearVmRate();
+        return;
+    }
+    announceCudaExecution();
     const label nSub = nSubsteps();
     const scalar dtModel = deltaT*timeScaleFactor();
     const scalar dtSubstep = dtModel/scalar(nSub);
     const scalar tStart = stepStartTime*timeScaleFactor();
     const bool solveVm = solveVmWithinODESolver();
     const int tFlag = static_cast<int>(tissue());
+    const bool useVmExtrapolant = hasVmRate() && !solveVm;
+    const bool fixedVoltageRushLarsen =
+        canReuseVoltageGateSupport();
+    scalarField vmStateStart;
+    scalarField vmStateRate;
+
+    if (useVmExtrapolant)
+    {
+        vmStateStart.setSize(N);
+        vmStateRate.setSize(N);
+        for (label cellI = 0; cellI < N; ++cellI)
+        {
+            const scalar vmStart = vmToState(Vm[cellI]);
+            const scalar vmEnd =
+                vmToState(Vm[cellI] + VmRateSI(cellI)*deltaT);
+            vmStateStart[cellI] = vmStart;
+            vmStateRate[cellI] =
+                (mag(dtModel) > VSMALL)
+              ? (vmEnd - vmStart)/dtModel
+              : 0.0;
+        }
+    }
 
     stimulusPOD_ = stimulusIO::toPOD(stimulusProtocol());
 
@@ -478,26 +532,22 @@ void Foam::TWorldcompactBatched::solveOnDevice
     markIODirty();
     setIOEvaluationModelTime(tStart);
 
-    cuda_.allocate
-    (
-        static_cast<std::size_t>(N),
-        static_cast<std::size_t>(NUM_STATES),
-        static_cast<std::size_t>(nHotPathSupport()),
-        static_cast<std::size_t>(CONSTANTS_.size())
-    );
-    cuda_.uploadConstants(CONSTANTS_.cdata(), CONSTANTS_.size());
-    scalarField flattenedCellConstants;
-    if (hasHeterogeneousConstants())
+    hostPrepare.stop();
+    TWorldCudaPhase constantsUpload(profileCudaPhases_, "cardiac::ionic.cuda.allocateAndConstants");
+    prepareCudaStorage(CONSTANTS_);
+    if (useVmExtrapolant)
     {
-        flattenHeterogeneousConstants(flattenedCellConstants);
-        cuda_.uploadCellConstants
+        cuda_.uploadVmExtrapolant
         (
-            flattenedCellConstants.cdata(),
-            static_cast<std::size_t>(N),
-            static_cast<std::size_t>(CONSTANTS_.size())
+            vmStateStart.cdata(),
+            vmStateRate.cdata(),
+            static_cast<std::size_t>(N)
         );
     }
+    uploadHeterogeneousConstants(cuda_);
 
+    constantsUpload.stop();
+    TWorldCudaPhase stateUpload(profileCudaPhases_, "cardiac::ionic.cuda.stateUpload");
     if (cuda_.hostDirty)
     {
         cuda_.syncStatesHostToDevice
@@ -507,13 +557,146 @@ void Foam::TWorldcompactBatched::solveOnDevice
             static_cast<std::size_t>(N)
         );
     }
+    else if (!solveVm)
+    {
+        const std::size_t vmStateI =
+            static_cast<std::size_t>(voltageStateIndex());
+        cuda_.syncStateSliceHostToDevice
+        (
+            statesSoAData() + vmStateI*static_cast<std::size_t>(N),
+            vmStateI,
+            static_cast<std::size_t>(N)
+        );
+    }
 
+    stateUpload.stop();
+    // Submission timing excludes asynchronous kernel execution; use a CUDA trace
+    // for kernel durations. The final blocking download waits for completion.
+    TWorldCudaPhase submit(profileCudaPhases_, "cardiac::ionic.cuda.submit");
     for (label sub = 0; sub < nSub; ++sub)
     {
         const scalar tSub = tStart + scalar(sub)*dtSubstep;
-        launchTWorldBatchKernel
+        if (useVmExtrapolant)
+        {
+            TWorldCudaPhase predict(profileCudaPhases_, "cardiac::ionic.cuda.voltagePredictSubmit");
+            cuda_.applyVmExtrapolant
+            (
+                static_cast<double>(tSub),
+                static_cast<double>(tStart),
+                static_cast<std::size_t>(voltageStateIndex()),
+                static_cast<std::size_t>(N)
+            );
+        }
+        if (useEulerIntegrator())
+        {
+            TWorldCudaPhase fused(profileCudaPhases_, "cardiac::ionic.cuda.fusedEulerSubmit");
+            launchTWorldFusedEulerKernel
+            (
+                tSub, static_cast<double>(dtSubstep),
+                cuda_.d_constants, cuda_.d_cellConstants,
+                hasHeterogeneousConstants(), static_cast<int>(N),
+                cuda_.d_states, cuda_.d_rates, cuda_.d_support, cuda_.d_Im,
+                true, solveVm, stimulusPOD_
+            );
+        }
+        else if (useRushLarsenFusion_ && !useRushLarsen2())
+        {
+            TWorldCudaPhase fused(profileCudaPhases_, "cardiac::ionic.cuda.fusedRushLarsenSubmit");
+            const auto launch = fixedVoltageRushLarsen && sub > 0
+                ? launchTWorldFixedVoltageRushLarsenKernel
+                : launchTWorldFusedRushLarsenKernel;
+            launch
+            (
+                tSub, static_cast<double>(dtSubstep),
+                cuda_.d_constants, cuda_.d_cellConstants,
+                hasHeterogeneousConstants(), static_cast<int>(N),
+                cuda_.d_states, cuda_.d_rates, cuda_.d_support,
+                solveVm, stimulusPOD_
+            );
+        }
+        else
+        {
+            TWorldCudaPhase rhs(profileCudaPhases_, "cardiac::ionic.cuda.rhsSubmit");
+            const auto launch = fixedVoltageRushLarsen && sub > 0
+                ? launchTWorldFixedVoltageBatchKernel
+                : launchTWorldBatchKernel;
+            launch
+            (
+                tSub, cuda_.d_constants, cuda_.d_cellConstants,
+                hasHeterogeneousConstants(), static_cast<int>(N),
+                cuda_.d_states, cuda_.d_rates, cuda_.d_support,
+                tFlag, solveVm, stimulusPOD_
+            );
+            rhs.stop();
+            TWorldCudaPhase advance(profileCudaPhases_, "cardiac::ionic.cuda.rushLarsenStepSubmit");
+            const auto rushLarsenStep = [&](const scalar dtStage)
+            {
+                launchTWorldRushLarsenStepKernel
+                (
+                    cuda_.d_states, cuda_.d_rates, cuda_.d_support,
+                    static_cast<double>(dtStage), static_cast<int>(N), static_cast<int>(NUM_STATES), solveVm, static_cast<int>(v)
+                );
+            };
+            if (useRushLarsen2())
+            {
+                // Half step, rates at the midpoint, full step from the start state
+                rushLarsen2SubstepOnDevice
+                (
+                    tSub, dtSubstep, tStart, useVmExtrapolant,
+                    {{caj, TWORLD_BATCH_SUPPORT_dfdy_caj}, {casl, TWORLD_BATCH_SUPPORT_dfdy_casl}, {casr, TWORLD_BATCH_SUPPORT_dfdy_casr}, {buffers_Csqn, TWORLD_BATCH_SUPPORT_dfdy_buffers_Csqn}, {C0, TWORLD_BATCH_SUPPORT_dfdy_C0}, {C1, TWORLD_BATCH_SUPPORT_dfdy_C1}, {C2, TWORLD_BATCH_SUPPORT_dfdy_C2}, {::O, TWORLD_BATCH_SUPPORT_dfdy_O}, {::I, TWORLD_BATCH_SUPPORT_dfdy_I}},
+                    [&](const scalar tMid)
+                    {
+                        (fixedVoltageRushLarsen ? launchTWorldFixedVoltageBatchKernel : launchTWorldBatchKernel)
+                        (
+                            tMid, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N), cuda_.d_states, cuda_.d_rates, cuda_.d_support, tFlag, solveVm, stimulusPOD_
+                        );
+                    },
+                    rushLarsenStep,
+                    {
+                        {casr, buffers_Csqn, TWORLD_BATCH_SUPPORT_dfdy_casr_buffers_Csqn},
+                        {buffers_Csqn, casr, TWORLD_BATCH_SUPPORT_dfdy_buffers_Csqn_casr}
+                    }
+                );
+            }
+            else
+            {
+                rushLarsenStep(dtSubstep);
+            }
+        }
+    }
+
+    if (useVmExtrapolant)
+    {
+        cuda_.applyVmExtrapolant
         (
-            tSub,
+            static_cast<double>(tStart + dtModel),
+            static_cast<double>(tStart),
+            static_cast<std::size_t>(voltageStateIndex()),
+            static_cast<std::size_t>(N)
+        );
+    }
+    TWorldCudaPhase finalCurrent(profileCudaPhases_, "cardiac::ionic.cuda.finalCurrentSubmit");
+    if (useEulerIntegrator() || useRushLarsenFusion_)
+    {
+        const auto launch = fixedVoltageRushLarsen
+            ? launchTWorldFixedVoltageCurrentKernel
+            : launchTWorldFusedEulerKernel;
+        launch
+        (
+            tStart + dtModel, 0.0, cuda_.d_constants, cuda_.d_cellConstants,
+            hasHeterogeneousConstants(), static_cast<int>(N),
+            cuda_.d_states, cuda_.d_rates, cuda_.d_support, cuda_.d_Im,
+            false, solveVm, stimulusPOD_
+        );
+    }
+    else
+    {
+        const auto launch = fixedVoltageRushLarsen
+            ? launchTWorldFixedVoltageBatchKernel
+            : launchTWorldBatchKernel;
+        launch
+        (
+            tStart + dtModel,
             cuda_.d_constants,
             cuda_.d_cellConstants,
             hasHeterogeneousConstants(),
@@ -521,36 +704,20 @@ void Foam::TWorldcompactBatched::solveOnDevice
             cuda_.d_states, cuda_.d_rates, cuda_.d_support,
             tFlag, solveVm, stimulusPOD_
         );
-        launchTWorldRushLarsenStepKernel
+        launchTWorldScaleIonKernel
         (
-            cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-            static_cast<double>(dtSubstep),
+            cuda_.d_support, cuda_.d_Im, 1.0,
             static_cast<int>(N),
-            static_cast<int>(NUM_STATES),
-            solveVm,
-            static_cast<int>(v)
+            static_cast<int>(TWORLD_BATCH_SUPPORT_Iion_cm)
         );
     }
-
-    launchTWorldBatchKernel
-    (
-        tStart + dtModel,
-        cuda_.d_constants,
-        cuda_.d_cellConstants,
-        hasHeterogeneousConstants(),
-        static_cast<int>(N),
-        cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-        tFlag, solveVm, stimulusPOD_
-    );
-    launchTWorldScaleIonKernel
-    (
-        cuda_.d_support, cuda_.d_Im, 1.0,
-        static_cast<int>(N),
-        static_cast<int>(TWORLD_BATCH_SUPPORT_Iion_cm)
-    );
+    finalCurrent.stop();
+    submit.stop();
+    TWorldCudaPhase download(profileCudaPhases_, "cardiac::ionic.cuda.waitAndCurrentDownload");
     cuda_.downloadIm(Im.data(), static_cast<std::size_t>(N));
     cuda_.deviceDirty = true;
     setIOEvaluationModelTime(tStart + dtModel);
+    clearVmRate();
 }
 #endif // HAS_CUDA
 
@@ -604,6 +771,66 @@ Foam::scalarField Foam::TWorldBatched::initialStatesForTissue
 ) const
 {
     return tissueStates(tissueFlag, sex(), dict());
+}
+
+
+namespace
+{
+    //- Write the fast-state self-derivatives into the hot-path support
+    void writeTWorldFastStateDerivatives
+    (
+        const double* constants,
+        const Foam::scalarUList& stateValues,
+        const Foam::scalarField& algebraics,
+        Foam::scalarUList& supportValues
+    )
+    {
+        using namespace Foam;
+
+        const TWorldFastStateDerivatives dfdy =
+            TWorldFastStateSelfDerivatives
+            (
+                constants,
+                stateValues[cai],
+                stateValues[casr],
+                stateValues[caj],
+                stateValues[buffers_Csqn],
+                stateValues[buffers_SLLj],
+                stateValues[buffers_SLHj],
+                stateValues[buffers_SLLsl],
+                stateValues[buffers_SLHsl],
+                stateValues[ryr_O],
+                stateValues[ryr_O_p],
+                stateValues[camk_f_RyR],
+                algebraics[AV_Vmax_mult],
+                algebraics[AV_phosphorylationTotal],
+                TWorldIKrRates
+                {
+                    algebraics[AV_IKr_alpha],
+                    algebraics[AV_IKr_beta],
+                    algebraics[AV_alpha_2],
+                    algebraics[AV_beta_2],
+                    algebraics[AV_alpha_i],
+                    algebraics[AV_beta_i],
+                    algebraics[AV_alpha_C2ToI],
+                    algebraics[AV_beta_ItoC2]
+                }
+            );
+
+        supportValues[TWORLD_BATCH_SUPPORT_dfdy_caj] = dfdy.caj;
+        supportValues[TWORLD_BATCH_SUPPORT_dfdy_casl] = dfdy.casl;
+        supportValues[TWORLD_BATCH_SUPPORT_dfdy_casr] = dfdy.casr;
+        supportValues[TWORLD_BATCH_SUPPORT_dfdy_buffers_Csqn] = dfdy.buffers_Csqn;
+        supportValues[TWORLD_BATCH_SUPPORT_dfdy_C0] = dfdy.C0;
+        supportValues[TWORLD_BATCH_SUPPORT_dfdy_C1] = dfdy.C1;
+        supportValues[TWORLD_BATCH_SUPPORT_dfdy_C2] = dfdy.C2;
+        supportValues[TWORLD_BATCH_SUPPORT_dfdy_O] = dfdy.O;
+        supportValues[TWORLD_BATCH_SUPPORT_dfdy_I] = dfdy.I;
+        supportValues[TWORLD_BATCH_SUPPORT_dfdy_casr_buffers_Csqn] =
+            dfdy.casr_buffers_Csqn;
+        supportValues[TWORLD_BATCH_SUPPORT_dfdy_buffers_Csqn_casr] =
+            dfdy.buffers_Csqn_casr;
+    }
 }
 
 
@@ -661,6 +888,75 @@ Foam::scalar Foam::TWorldBatched::ionicCurrentFromHotPathSupport
 }
 
 
+bool Foam::TWorldBatched::coupledPairSupport
+(
+    const label pairI,
+    label& stateA,
+    label& stateB,
+    label& slotAA,
+    label& slotAB,
+    label& slotBA,
+    label& slotBB
+) const
+{
+    // SR calcium and calsequestrin exchange calcium at more than 100 1/ms
+    if (pairI != 0)
+    {
+        return false;
+    }
+
+    stateA = casr;
+    stateB = buffers_Csqn;
+    slotAA = TWORLD_BATCH_SUPPORT_dfdy_casr;
+    slotAB = TWORLD_BATCH_SUPPORT_dfdy_casr_buffers_Csqn;
+    slotBA = TWORLD_BATCH_SUPPORT_dfdy_buffers_Csqn_casr;
+    slotBB = TWORLD_BATCH_SUPPORT_dfdy_buffers_Csqn;
+    return true;
+}
+
+
+bool Foam::TWorldBatched::selfDerivativeFromHotPathSupport
+(
+    const label stateI,
+    const scalarUList& supportValues,
+    scalar& selfDerivative
+) const
+{
+    switch (stateI)
+    {
+        case caj:
+            selfDerivative = supportValues[TWORLD_BATCH_SUPPORT_dfdy_caj];
+            return true;
+        case casl:
+            selfDerivative = supportValues[TWORLD_BATCH_SUPPORT_dfdy_casl];
+            return true;
+        case casr:
+            selfDerivative = supportValues[TWORLD_BATCH_SUPPORT_dfdy_casr];
+            return true;
+        case buffers_Csqn:
+            selfDerivative = supportValues[TWORLD_BATCH_SUPPORT_dfdy_buffers_Csqn];
+            return true;
+        case C0:
+            selfDerivative = supportValues[TWORLD_BATCH_SUPPORT_dfdy_C0];
+            return true;
+        case C1:
+            selfDerivative = supportValues[TWORLD_BATCH_SUPPORT_dfdy_C1];
+            return true;
+        case C2:
+            selfDerivative = supportValues[TWORLD_BATCH_SUPPORT_dfdy_C2];
+            return true;
+        case ::O:
+            selfDerivative = supportValues[TWORLD_BATCH_SUPPORT_dfdy_O];
+            return true;
+        case ::I:
+            selfDerivative = supportValues[TWORLD_BATCH_SUPPORT_dfdy_I];
+            return true;
+        default:
+            return false;
+    }
+}
+
+
 void Foam::TWorldBatched::evaluateHotPathState
 (
     const scalar modelTime,
@@ -683,6 +979,13 @@ void Foam::TWorldBatched::evaluateHotPathState
         );
     }
     supportValues[Foam::TWORLD_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
+    writeTWorldFastStateDerivatives
+    (
+        CONSTANTS_.cdata(),
+        stateValues,
+        algebraics,
+        supportValues
+    );
 }
 
 
@@ -710,6 +1013,13 @@ void Foam::TWorldBatched::evaluateHotPathState
         );
     }
     supportValues[Foam::TWORLD_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
+    writeTWorldFastStateDerivatives
+    (
+        cellConstants.cdata(),
+        stateValues,
+        algebraics,
+        supportValues
+    );
 }
 
 
@@ -749,6 +1059,8 @@ bool Foam::TWorldBatched::rushLarsenParametersFromHotPathSupport
 }
 
 
+// Called once per gate and substep by the host kernel loop of this file
+__attribute__((always_inline))
 bool Foam::TWorldBatched::rushLarsenParametersFromHotPathSupport
 (
     const label cellI,
@@ -765,7 +1077,7 @@ bool Foam::TWorldBatched::rushLarsenParametersFromHotPathSupport
     return resolveSupportRushLarsenEntry
     (
         TWorldRushLarsenDispatch[stateI],
-        constants(cellI),
+        CONSTANTS_,
         supportValues,
         VSMALL,
         steadyState,

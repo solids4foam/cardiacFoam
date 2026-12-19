@@ -26,7 +26,9 @@
 #            run directory (a post-processing utility);
 #            skip=<version>[,...] skips the check on those OpenFOAM versions;
 #            needs=solids4foam skips it in lightweight mode (the lead-field
-#            checks: buildLeadFields solves through solids4foam's PETSc layer)
+#            checks: buildLeadFields solves through solids4foam's PETSc layer);
+#            needs=cuda skips it unless libionicModels has the CUDA kernels
+#            and nvidia-smi lists a device
 
 # ---- Myocardium models and options --------------------------------------
 monodomainExplicit                     slab  monodomainExplicit                     pass
@@ -49,6 +51,21 @@ monodomainVerificationNone             slab  monodomainVerificationNone         
 monodomainExplicitBatched              slab  monodomainExplicit                     pass  ionicProperties:ionicModel=BuenoOroviocompactBatched  ionicProperties:ODESolver={~solver~rushLarsen;~substeps~10;~}
 monodomainStewart                      slab  monodomainExplicit                     pass  ionicProperties:ionicModel=Stewart  ionicProperties:tissue=myocyte
 monodomainStewartBatched               slab  monodomainExplicit                     pass  ionicProperties:ionicModel=StewartcompactBatched  ionicProperties:tissue=myocyte  ionicProperties:ODESolver={~solver~rushLarsen;~substeps~10;~}
+# Two ionic models (TNNP and Gaur), each with ionicHeterogeneity and
+# ionicConstantOverrides: scalar, and batched on the host and on a CUDA device,
+# with RL1 and RL2. batchedBackend host runs everywhere; cuda needs
+# libionicModels built with CARDIAC_ENABLE_CUDA and an NVIDIA device (skipped
+# otherwise); the default, auto, picks cuda when it can
+monodomainIonicModelsHeterogeneity             slab  monodomainIonicModelsHeterogeneity  pass
+monodomainIonicModelsHeterogeneityBatchedHost  slab  monodomainIonicModelsHeterogeneity  pass  ionicProperties:ionicModels/left/ionicModel=TNNPcompactBatched  ionicProperties:ionicModels/right/ionicModel=GaurcompactBatched  ionicProperties:ODESolver={~solver~rushLarsen;~substeps~50;~}  ionicProperties:batchedBackend=host
+monodomainIonicModelsHeterogeneityBatchedCuda  slab  monodomainIonicModelsHeterogeneity  pass  ionicProperties:ionicModels/left/ionicModel=TNNPcompactBatched  ionicProperties:ionicModels/right/ionicModel=GaurcompactBatched  ionicProperties:ODESolver={~solver~rushLarsen;~substeps~50;~}  ionicProperties:batchedBackend=cuda  needs=cuda
+monodomainIonicModelsHeterogeneityBatchedRL2Host  slab  monodomainIonicModelsHeterogeneity  pass  ionicProperties:ionicModels/left/ionicModel=TNNPcompactBatched  ionicProperties:ionicModels/right/ionicModel=GaurcompactBatched  ionicProperties:ODESolver={~solver~rushLarsen2;~substeps~50;~}  ionicProperties:batchedBackend=host
+monodomainIonicModelsHeterogeneityBatchedRL2Cuda  slab  monodomainIonicModelsHeterogeneity  pass  ionicProperties:ionicModels/left/ionicModel=TNNPcompactBatched  ionicProperties:ionicModels/right/ionicModel=GaurcompactBatched  ionicProperties:ODESolver={~solver~rushLarsen2;~substeps~50;~}  ionicProperties:batchedBackend=cuda  needs=cuda
+# Region map on a single-cell-type model: two myocyte regions with an override,
+# scalar and batched; a region of a cell type the model lacks must stop
+monodomainStewartRegions                       slab  monodomainStewartRegions  pass
+monodomainStewartRegionsBatched                slab  monodomainStewartRegions  pass  ionicProperties:ionicModel=StewartcompactBatched  ionicProperties:ODESolver={~solver~rushLarsen;~substeps~10;~}  ionicProperties:batchedBackend=host
+monodomainStewartRegionsUnsupportedBaseline    slab  monodomainStewartRegions  fail:does~not~support  ionicProperties:ionicModel=StewartcompactBatched  ionicProperties:ODESolver={~solver~rushLarsen;~substeps~10;~}  ionicProperties:batchedBackend=host  ionicProperties:ionicHeterogeneity/regions/slow/baseline=epicardialCells
 # A keyword starting with '_' is a case variable; it changes nothing
 monodomainCaseVariable                 slab  monodomainExplicit                     pass  myocardiumProperties:_caseVariable=1
 bidomain                               slab  bidomain                               pass
@@ -169,6 +186,9 @@ monodomainSbdf2Restart                 slab  monodomainSbdf2                    
 # Each ionicModels block reads back its own <Model>State.<block>
 monodomainIonicModelsRestart           slab  monodomainIonicModels                  pass  post=restartLatestTime
 monodomainIonicModelsRestartParallel   slab  monodomainIonicModels                  pass  np=3  post=restartLatestTime
+# The ionicHeterogeneity field (0/t, regions and a gradient axis) is static:
+# the restart reads it from 0, where it is, not from the restart time
+monodomainHeterogeneityRestart         slab  monodomainHeterogeneity                pass  post=restartLatestTime
 
 # ---- Declared dictionaries ---------------------------------------------------
 # electroProperties declares the optional files with its switches: a declared
@@ -250,6 +270,8 @@ leadFieldMeshRenumbered                leadFieldBox  leadFieldBoxRenumbered     
 unknownActiveTensionModel              singleCell singleCellTWorldActiveTension fail:bogusTension     activeTensionProperties:activeTensionModel=bogusTension
 # The ionic and tension models of one cell must both be scalar or both batched
 mixedScalarBatchedTension              singleCell singleCellTWorldActiveTension fail:Select~matching~scalar~or~batched  activeTensionProperties:activeTensionModel=LandNiedererTWorldBatched
+# The former CUDA keyword of the batched tension models is refused
+activeTensionBatchedUseCUDA                    singleCell  singleCellTWorldActiveTension  fail:batchedUseCUDA  ionicProperties:ionicModel=TWorldcompactBatched  ionicProperties:batchedBackend=host  activeTensionProperties:activeTensionModel=LandNiedererTWorldBatched  activeTensionProperties:batchedUseCUDA=true
 # ionicModels: an ionic key beside the blocks; two
 # blocks claiming the same cells; cells in no block; an unknown cellZone; a
 # block with neither cellZone nor field; a range with min > max; no blocks;
@@ -267,6 +289,10 @@ ionicModelsVerificationModel           slab  monodomainIonicModels       fail:ve
 # The coupling passes values by cell index: the same mesh in both regions runs;
 # the solid mesh renumbered on its own must stop
 electroMechanical                      electroMechanical  electroMechanical            pass  needs=solids4foam
+# Batched ionic and active tension models are integrated together on the host;
+# batchedBackend cuda is refused there
+electroMechanicalBatchedHost                   electroMechanical  electroMechanical  pass  electro/ionicProperties:ionicModel=BuenoOroviocompactBatched  electro/ionicProperties:ODESolver={~solver~rushLarsen;~substeps~10;~}  electro/ionicProperties:batchedBackend=host  activeTensionProperties:activeTensionModel=NashPanfilovBatched  activeTensionProperties:ODESolver={~solver~euler;~}  activeTensionProperties:batchedBackend=host  needs=solids4foam
+electroMechanicalBatchedCudaRefused                electroMechanical  electroMechanical  fail:batchedBackend~cuda  electro/ionicProperties:ionicModel=BuenoOroviocompactBatched  electro/ionicProperties:ODESolver={~solver~rushLarsen;~substeps~10;~}  electro/ionicProperties:batchedBackend=cuda  activeTensionProperties:activeTensionModel=NashPanfilovBatched  activeTensionProperties:ODESolver={~solver~euler;~}  activeTensionProperties:batchedBackend=cuda  needs=solids4foam
 electroMechanicalMeshRenumbered        electroMechanical  electroMechanicalRenumbered  fail:same~cell~order  needs=solids4foam
 # The fibre field f0 is in 0 only; the solid writes its restart fields with
 # restart yes

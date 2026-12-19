@@ -5,8 +5,10 @@ License
 
 #include <cuda_runtime.h>
 #include <cstdio>
+#include <cstdlib>
 
 #include "Courtemanche_1998Batch.H"
+#include "rushLarsenUpdate.H"
 
 // ---- file-local kernel error check ----------------------------------------
 #define CUDA_LAUNCH_CHECK()                                                    \
@@ -20,7 +22,7 @@ License
                 "[cardiacFoam CUDA] kernel error at %s:%d — %s\n",            \
                 __FILE__, __LINE__, cudaGetErrorString(_err)                   \
             );                                                                 \
-            abort();                                                           \
+            std::abort();                                                      \
         }                                                                      \
     } while (0)
 // ---------------------------------------------------------------------------
@@ -31,10 +33,13 @@ namespace
 {
     constexpr int blockSize = 256;
 
+    template<bool reuseVoltageGateSupport = false>
     __global__ void courtemancheBatchKernel
     (
         const double t,
         const double* __restrict__ CONSTANTS,
+        const double* __restrict__ CELL_CONSTANTS,
+        const bool useCellConstants,
         const int N,
         const double* __restrict__ STATES,
         double* __restrict__ RATES,
@@ -49,9 +54,12 @@ namespace
             return;
         }
 
-        CourtemancheComputeVariablesBatch
+        const double* cellConstants =
+            useCellConstants ? CELL_CONSTANTS + cellI*NUM_CONSTANTS : CONSTANTS;
+
+        CourtemancheComputeVariablesBatch<reuseVoltageGateSupport>
         (
-            t, CONSTANTS, N, cellI, cellI + 1,
+            t, cellConstants, N, cellI, cellI + 1,
             STATES, RATES, SUPPORT,
             solveVm, stimulus
         );
@@ -118,6 +126,8 @@ void launchCourtemancheBatchKernel
 (
     double t,
     const double* d_CONSTANTS,
+    const double* d_CELL_CONSTANTS,
+    bool useCellConstants,
     int N,
     const double* d_STATES,
     double* d_RATES,
@@ -126,9 +136,32 @@ void launchCourtemancheBatchKernel
     StimulusProtocolPOD stimulus
 )
 {
-    courtemancheBatchKernel<<<nBlocks(N), blockSize>>>
+    courtemancheBatchKernel<false><<<nBlocks(N), blockSize>>>
     (
-        t, d_CONSTANTS, N,
+        t, d_CONSTANTS, d_CELL_CONSTANTS, useCellConstants, N,
+        d_STATES, d_RATES, d_SUPPORT,
+        solveVm, stimulus
+    );
+    CUDA_LAUNCH_CHECK();
+}
+
+void launchCourtemancheFixedVoltageBatchKernel
+(
+    double t,
+    const double* d_CONSTANTS,
+    const double* d_CELL_CONSTANTS,
+    bool useCellConstants,
+    int N,
+    const double* d_STATES,
+    double* d_RATES,
+    double* d_SUPPORT,
+    bool solveVm,
+    StimulusProtocolPOD stimulus
+)
+{
+    courtemancheBatchKernel<true><<<nBlocks(N), blockSize>>>
+    (
+        t, d_CONSTANTS, d_CELL_CONSTANTS, useCellConstants, N,
         d_STATES, d_RATES, d_SUPPORT,
         solveVm, stimulus
     );
@@ -198,7 +231,15 @@ namespace
             const double _x   = STATES[(si)*N + cellI];                      \
             const double _inf = SUPPORT[(iSlot)*N + cellI];                  \
             const double _tau = SUPPORT[(tSlot)*N + cellI];                  \
-            STATES[(si)*N + cellI] = _inf + (_x - _inf)*exp(-dt/_tau);       \
+            const int _idx = (si)*N + cellI;                                      \
+            if (validRushLarsenParameters(_tau, _inf))       \
+            {                                                                     \
+                STATES[_idx] = rushLarsenStep(_x, _inf, _tau, dt);                \
+            }                                                                     \
+            else                                                                  \
+            {                                                                     \
+                STATES[_idx] = _x + dt*RATES[_idx];                               \
+            }                                                                     \
         }
 
         COURTEMANCHE_RL(ina_m,    COURTEMANCHE_BATCH_SUPPORT_tau_m,       COURTEMANCHE_BATCH_SUPPORT_gInf_m)
@@ -215,6 +256,7 @@ namespace
         COURTEMANCHE_RL(iks_xs,   COURTEMANCHE_BATCH_SUPPORT_tau_xs,      COURTEMANCHE_BATCH_SUPPORT_gInf_xs)
         COURTEMANCHE_RL(cajsr_u,  COURTEMANCHE_BATCH_SUPPORT_tau_cajsr_u, COURTEMANCHE_BATCH_SUPPORT_gInf_cajsr_u)
         COURTEMANCHE_RL(cajsr_w,  COURTEMANCHE_BATCH_SUPPORT_tau_cajsr_w, COURTEMANCHE_BATCH_SUPPORT_gInf_cajsr_w)
+        COURTEMANCHE_RL(cajsr_v,  COURTEMANCHE_BATCH_SUPPORT_tau_cajsr_v, COURTEMANCHE_BATCH_SUPPORT_gInf_cajsr_v)
 
         #undef COURTEMANCHE_RL
 
@@ -224,7 +266,7 @@ namespace
                 si == ical_d || si == ical_f   || si == ical_fCa ||
                 si == ito_oa || si == ito_oi   || si == ikur_ua  ||
                 si == ikur_ui|| si == ikr_xr   || si == iks_xs   ||
-                si == cajsr_u|| si == cajsr_w) continue;
+                si == cajsr_u|| si == cajsr_w|| si == cajsr_v) continue;
             if (!solveVm && si == vmStateI) continue;
             const int idx = si*N + cellI;
             STATES[idx] += dt*RATES[idx];

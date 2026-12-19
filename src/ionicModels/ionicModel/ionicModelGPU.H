@@ -200,6 +200,44 @@ protected:
             return selectionNeedsAlgebraics(names);
         }
 
+        bool gpuSelectionNeedsRates(const wordList& names) const
+        {
+            if (!names.size())
+            {
+                return true;
+            }
+
+            if (!hasIOMetadata())
+            {
+                return false;
+            }
+
+            List<label> stateIndex;
+            List<label> algIndex;
+            List<label> rateIndex;
+            ionicModelIO::mapVariableNames
+            (
+                names,
+                ioStateNames(),
+                ioNumStates(),
+                ioAlgebraicNames(),
+                ioNumAlgebraic(),
+                stateIndex,
+                algIndex,
+                rateIndex
+            );
+
+            forAll(names, k)
+            {
+                if (rateIndex[k] >= 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         bool selectionNeedsAlgebraics(const wordList& names) const
         {
             if (!names.size() || !hasIOMetadata())
@@ -460,6 +498,13 @@ public:
             Info<< nl;
         }
 
+        //- Host states current for signal(); called for every cell, so a
+        //  device model only copies what the signals read (the states)
+        virtual void prepareSignalAccess() const
+        {
+            prepareIOAccess(wordList(), false);
+        }
+
         virtual scalar signal
         (
             const label i,
@@ -475,7 +520,7 @@ public:
                     << abort(FatalError);
             }
 
-            prepareIOAccess(wordList(), false);
+            prepareSignalAccess();
 
             if (s == CouplingSignal::VM)
             {

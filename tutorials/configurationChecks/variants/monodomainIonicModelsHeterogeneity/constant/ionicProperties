@@ -1,0 +1,83 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| cardiacFoam: the OpenFOAM heart project                                     |
+| Version:     v0.1                                                           |
+| Web:         https://cardiacFoam.github.io                                  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      ionicProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Two models, each with its own heterogeneity and constant overrides:
+// TNNP in the left half, with endo/M/epi regions along y (0/transmural);
+// Gaur in the right half, with GKr scaled along x (0/apicobasal)
+ionicModels
+{
+    left
+    {
+        cellZone      left;
+        ionicModel    TNNP;
+        tissue        epicardialCells;
+
+        ionicHeterogeneity
+        {
+            mode              namedRegions;
+            field             transmural;
+            transitionMode    blend;
+            transitionWidth   0.1;
+            smoothing         smoothstep;
+            regions
+            {
+                endocardialCells { range (0 0.3); }
+                mCells           { range (0.3 0.7); }
+                epicardialCells  { range (0.7 1); }
+            }
+        }
+
+        ionicConstantOverrides
+        {
+            global          { scale { g_Na 0.7; } }
+            epicardialCells { scale { g_to 1.5; } }
+        }
+    }
+
+    right
+    {
+        cellZone      right;
+        ionicModel    Gaur;
+        tissue        myocyte;
+
+        ionicHeterogeneity
+        {
+            gradientAxes
+            {
+                apicobasal
+                {
+                    field       apicobasal;
+                    beta        1;
+                    scalingMin  0.6;
+                    scalingMax  1.4;
+                    variables   (AC_GKr);
+                }
+            }
+        }
+
+        ionicConstantOverrides
+        {
+            global { scale { AC_GNa 0.7; } }
+        }
+    }
+}
+
+ODESolver
+{
+    solver      RKF45;
+    maxSteps    1000000000;
+}
+
+// ************************************************************************* //

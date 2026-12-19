@@ -200,8 +200,9 @@ BuenoOroviocomputeVariables(double VOI, double* CONSTANTS, double* RATES, double
 
         ALGEBRAIC[vInfty] = heaviside(CONSTANTS[thetaVMinus]- STATES[u]);
 
+        // wInfty is held at its u = 0 value below rest
         ALGEBRAIC[wInfty] = (1.0 - heaviside(STATES[u] - CONSTANTS[thetaO]))
-                    * (1.0 - STATES[u] / CONSTANTS[tauWInfty])
+                    * (1.0 - Foam::max(STATES[u], 0.0) / CONSTANTS[tauWInfty])
                     + heaviside(STATES[u] - CONSTANTS[thetaO]) * CONSTANTS[wInftyStar];
 
         RATES[v] = (1.0 - heaviside(STATES[u] - CONSTANTS[thetaV]))

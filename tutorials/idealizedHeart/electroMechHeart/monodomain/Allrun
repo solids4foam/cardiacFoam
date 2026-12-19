@@ -68,15 +68,11 @@ cp -a ../../mesh/constant/polyMesh constant/electro/polyMesh
 cp -a ../../mesh/constant/polyMesh constant/solid/polyMesh
 
 # The shared fibre/sheet/tm/conductivity fields are in ../../mesh/0/,
-# alongside the mesh. D is case-specific and stays committed here. f0f (the
-# face-interpolated, unit-length companion of f0 that electroMechanicalLaw
-# requires) is made from f0 by interpolateFibreField on the solid region,
-# with the region's interpolation scheme (skewCorrected linear).
+# alongside the mesh. D is case-specific and stays committed here.
 mkdir -p 0/electro 0/solid
 
 cp ../../mesh/0/fiber 0/solid/f0
 cp ../../mesh/0/sheet 0/solid/sheet
-runApplication -s solid interpolateFibreField -region solid
 cp ../../mesh/0/tm 0/electro/tm
 cp ../../mesh/0/tm 0/solid/tm
 cp ../../mesh/0/Conductivity 0/electro/Conductivity

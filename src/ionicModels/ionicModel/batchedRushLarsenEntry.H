@@ -31,6 +31,8 @@ Author
 #ifndef batchedRushLarsenEntry_H
 #define batchedRushLarsenEntry_H
 
+#include "rushLarsenUpdate.H"
+
 #include <cmath>
 #include <cstdint>
 
@@ -138,6 +140,7 @@ inline constexpr batchedRushLarsenEntry rlScalarLitTauAlgInfAndSupport
     return e;
 }
 
+//- Read tau and steady state of a dispatch entry; tau below minTau becomes 0
 template<class Constants, class SupportValues, class Scalar>
 inline bool resolveSupportRushLarsenEntry
 (
@@ -160,7 +163,7 @@ inline bool resolveSupportRushLarsenEntry
             return false;
     }
 
-    if (tau <= minTau || !std::isfinite(tau)) return false;
+    if (tau >= Scalar(0) && tau < minTau) tau = Scalar(0);
 
     switch (entry.supportGInfSource)
     {
@@ -171,7 +174,7 @@ inline bool resolveSupportRushLarsenEntry
             return false;
     }
 
-    return std::isfinite(steadyState);
+    return validRushLarsenParameters(tau, steadyState);
 }
 
 template<class Constants, class Algebraics, class SupportValues>
