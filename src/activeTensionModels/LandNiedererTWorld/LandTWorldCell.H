@@ -28,7 +28,6 @@ namespace Foam
 
 class LandTWorldCell : public cellOdeModel
 {
-    virtual scalar tensionInitial(label, label) const = 0;
     virtual scalarField& tensionConstants() const = 0;
 
 protected:
@@ -53,7 +52,6 @@ public:
              | couplingSignalBit(CouplingSignal::STRETCH)
              | couplingSignalBit(CouplingSignal::STRETCH_RATE);
     }
-    void initialiseCell(label, scalar*, unsigned) const override;
     void cellRates
     (
         label, scalar, const scalar*, scalar*,

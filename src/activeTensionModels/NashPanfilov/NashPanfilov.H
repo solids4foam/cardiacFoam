@@ -151,10 +151,6 @@ public:
     {
         return couplingSignalBit(CouplingSignal::ACTIVE_TENSION);
     }
-    void initialiseCell(label i, scalar* y, unsigned) const override
-    {
-        y[::Ta] = STATES_[i][::Ta];
-    }
     void publishCell(const scalar* y, cellSignals& stage) const override
     {
         stage[CouplingSignal::ACTIVE_TENSION] = y[::Ta];

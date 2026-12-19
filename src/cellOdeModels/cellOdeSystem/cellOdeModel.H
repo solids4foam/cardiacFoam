@@ -143,7 +143,6 @@ public:
     //- Signals another component or the caller must supply
     virtual couplingSignalSet requiredSignals(unsigned exchanges) const = 0;
 
-    virtual void initialiseCell(label point, scalar* y, unsigned exchanges) const = 0;
     virtual void publishCell(const scalar*, cellSignals&) const {}
 
     virtual void cellRates

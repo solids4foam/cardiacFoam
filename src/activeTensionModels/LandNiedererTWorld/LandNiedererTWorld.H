@@ -75,7 +75,6 @@ class LandNiedererTWorld
     public activeTensionModel,
     public ODESystem
 {
-    scalar tensionInitial(label i, label j) const override { return STATES_[i][j]; }
     scalarField& tensionConstants() const override { return CONSTANTS_; }
 
     // Private data

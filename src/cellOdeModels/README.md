@@ -10,7 +10,7 @@ includes the other.
 
 | Class | What it is |
 |---|---|
-| [`cellOdeModel`](cellOdeSystem/cellOdeModel.H) | The interface a model implements to take part in a local system: state width, signals, initial state and rates. A model overrides `batchRates` and `publishBatch` only with a native kernel; the defaults call `cellRates` and `publishCell` one cell at a time. |
+| [`cellOdeModel`](cellOdeSystem/cellOdeModel.H) | The interface a model implements to take part in a local system: state width, signals and rates. A model overrides `batchRates` and `publishBatch` only with a native kernel; the defaults call `cellRates` and `publishCell` one cell at a time. |
 | [`cellComponent`](cellOdeSystem/cellComponent.H) | What a model family exposes to be mounted: its `cellOdeModel`, its state storage, its `ODESolver` dictionary and whether it is batched. `ionicModel` and `activeTensionModel` both implement it. |
 | [`cellOdeSystem`](cellOdeSystem/cellOdeSystem.H) | The equations of one cell assembled from one or more components, evaluated in dependency order. |
 | [`cellPopulation`](cellOdeSystem/cellPopulation.H) | The cells of one system over a population: advances any range, adaptively one cell at a time or in fixed steps over batches, and observes and restores single cells. |

@@ -434,11 +434,6 @@ Foam::label Foam::LandTWorldCell::cellSize(unsigned) const
     return NUM_STATES;
 }
 
-void Foam::LandTWorldCell::initialiseCell(label point, scalar* y, unsigned) const
-{
-    for (label j=0; j<NUM_STATES; ++j) y[j] = tensionInitial(point, j);
-}
-
 void Foam::LandTWorldCell::cellRates
 (
     label, scalar t, const scalar* y, scalar* rates,

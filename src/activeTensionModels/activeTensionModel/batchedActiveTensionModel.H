@@ -68,7 +68,6 @@ class batchedActiveTensionModel
         {
             return couplingSignalBit(CouplingSignal::ACTIVE_TENSION);
         }
-        void initialiseCell(label, scalar*, unsigned) const override;
         void cellRates
         (
             label, scalar, const scalar*, scalar*, const cellOdeInputs&,

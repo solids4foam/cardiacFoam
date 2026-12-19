@@ -42,7 +42,6 @@ class LandNiedererTWorldBatched
     public LandTWorldCell,
     public batchedActiveTensionModel
 {
-    scalar tensionInitial(label i, label j) const override { return state(i, j); }
     scalarField& tensionConstants() const override { return CONSTANTS_; }
     scalar stretchRateLimit() const override { return 1e-3*maxLambdaRate_; }
 

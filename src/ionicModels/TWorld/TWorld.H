@@ -53,7 +53,6 @@ class TWorld
     public TWorldCell,
     public configuredIonicModel
 {
-    scalar ionicInitial(label i, label j) const override { return STATES_[i][j]; }
     scalarField& ionicConstants(label i) const override { return constants(i); }
     const StimulusProtocol& cellPulse() const override { return stimulusProtocol(); }
 

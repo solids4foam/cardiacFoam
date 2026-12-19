@@ -504,14 +504,6 @@ bool batchedActiveTensionModel::restartTension(scalarField& Ta) const
 }
 
 
-void batchedActiveTensionModel::reactionBlock::initialiseCell
-(
-    label i, scalar* y, unsigned
-) const
-{
-    for (label j=0; j<model_.nStates_; ++j) y[j] = model_.state(i,j);
-}
-
 void batchedActiveTensionModel::evaluateReaction
 (
     label i, scalar t, const cellOdeInputs& input, const cellSignals& stage,

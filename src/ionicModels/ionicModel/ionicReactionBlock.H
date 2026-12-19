@@ -62,12 +62,6 @@ public:
     }
     bool hasGates() const override { return model_.isBatched(); }
 
-    void initialiseCell(label i, scalar* y, unsigned) const override
-    {
-        const auto view = model_.cellStorage(0);
-        for (label j=0; j<view.width; ++j) y[j] = view.value(i, j);
-    }
-
     void publishCell(const scalar* y, cellSignals& stage) const override
     {
         publish([&](label j) { return y[j]; }, stage);
