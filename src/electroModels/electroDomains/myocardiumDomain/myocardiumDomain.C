@@ -693,7 +693,10 @@ void myocardiumDomain::bindCellReaction
     const scalarField& stretch, scalarField& ta, bool tensionLoaded
 )
 {
-    cellModelAssembly::mountReaction(ionicModel_, tension, options, reactionBlocks_);
+    cellModelAssembly::mountReaction
+    (
+        ionicModel_, tension, options, reactionBlocks_, true
+    );
     cellModelAssembly::checkRestart(ionicLoaded_, tensionLoaded);
     tension_ = &tension;
     stretch_ = &stretch;

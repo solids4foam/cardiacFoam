@@ -78,6 +78,13 @@ time in `cardiac::ionic.advance` (the ionic update, on either backend),
 - With a prescribed voltage and Rush-Larsen, the gate coefficients that depend
   on voltage alone are computed in the first substep and reused in the others.
   Aliev-Panfilov has no such coefficient.
+- An ionic and an active tension model integrated together
+  (electromechanics) advance in the same stages on the device, with the
+  coupling signals, among them the troponin binding rate of
+  `LandNiedererTWorld` with `troponinFeedback yes`, kept there; see
+  [`cellOdeModels`](../src/cellOdeModels/README.md). This needs fixed
+  methods (`euler`, `RL1`); ionic heterogeneity and several ionic
+  models over regions (`ionicModels`) run on the device.
 - With `solutionAlgorithm implicit` and the SBDF2 scheme the solver asks for
   the ionic current at the new voltage. That evaluation runs on the host and
   brings all states back every time step.
@@ -103,6 +110,14 @@ cd tutorials/configurationChecks
 ./Allrun monodomainIonicModelsHeterogeneityBatchedHost \
          monodomainIonicModelsHeterogeneityBatchedCuda
 ```
+
+`electroMechanicalBatchedCuda` and `electroMechanicalTroponinFeedbackCuda`
+do the same for a shared ionic and tension system (Bueno-Orovio with Nash-Panfilov,
+T-World with Land and troponin feedback): voltage, tension and displacement
+against the host runs. `electroMechanicalIonicModelsCuda` and
+`electroMechanicalIonicModelsFeedbackCuda` repeat this with two ionic models
+over the two halves of the slab (TNNP and Bueno-Orovio; T-World epicardial
+and endocardial with feedback) sharing one tension model.
 
 The other batched checks of `configurationChecks` and the tutorial
 [`batchedBackends`](../tutorials/electrophysiologyProtocols/batchedBackends/README.md)

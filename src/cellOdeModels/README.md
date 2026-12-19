@@ -88,11 +88,24 @@ ODESolver
 ODESolver { solver RL1; substeps 4; }
 ```
 
-A batched ionic model integrated on its own (no tension model in the same
-cell system) uses its own kernels for the fixed methods, on the host or on
-a CUDA device (`batchedBackend`), with an exponential update of its fast
-non-gate states. A shared system runs on the host and does not yet have
-that update or `RL2`.
+A batched ionic model uses its own update for the fixed methods, with an
+exponential update of its fast non-gate states, alone or in a shared
+system. `RL2` is for an ionic model integrated on its own; a
+shared system rejects it.
+
+In the myocardium reaction step a shared system of batched models runs
+on a CUDA device when every model in it selects the device
+(`batchedBackend`) and the methods are fixed. Ionic heterogeneity, and
+several ionic models over regions (`ionicModels`) with one tension model,
+run there too: each ionic model advances its own cells with the tension
+model's cells of its region, which the tension model copies into compact
+device arrays at the start of the time step and back at its end. The
+group holds the coupling signals of its cells on the device: in each
+stage every model publishes its signals there and evaluates its rates
+from them, and only the ionic current and the signals of the accepted
+state come back to the host each time step. Otherwise the models give up their device and the
+system runs on the host; a model that named `cuda` explicitly stops with
+the reason. The single-cell solver and pre-pacing run on the host.
 
 `substeps` belongs to the fixed methods and `absTol`, `relTol` and
 `maxSteps` to the adaptive ones. Names are case sensitive: OpenFOAM's

@@ -92,6 +92,45 @@ void launchBatchedMidpointRateCorrectionKernel
     BatchedFastStateMap fastStates
 );
 
+// Kernels of a shared cell system (cellOdeModels). Device rows are
+// state-major, nCells values each.
+
+// The voltage (mV) and calcium (mM) signals of a stage from the states:
+// vm = state[vmStateI]*spanMv - offsetMv; no calcium row when caiStateI < 0
+void launchBatchedIonicSignalsKernel
+(
+    const double* d_states,
+    std::size_t nCells,
+    int vmStateI,
+    double spanMv,
+    double offsetMv,
+    int caiStateI,
+    double* d_vm,
+    double* d_cai
+);
+
+// Explicit Euler of states [0, nStates), the voltage left alone when it is
+// prescribed (solveVm false)
+void launchBatchedIonicEulerStepKernel
+(
+    double* d_states,
+    const double* d_rates,
+    double dt,
+    std::size_t nCells,
+    int nStates,
+    bool solveVm,
+    int vmStateI
+);
+
+// y += a*x over one row
+void launchBatchedRowAxpyKernel
+(
+    double* d_y,
+    const double* d_x,
+    double a,
+    std::size_t nCells
+);
+
 #define CARDIAC_CUDA_CHECK(expr)                                               \
     do {                                                                       \
         cudaError_t _err = (expr);                                             \

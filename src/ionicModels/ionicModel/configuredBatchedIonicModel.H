@@ -47,7 +47,49 @@ class configuredBatchedIonicModel
     public batchedIonicModel
 {
     friend class ionicReactionBlock<configuredBatchedIonicModel>;
-    ionicReactionBlock<configuredBatchedIonicModel> reaction_{*this};
+
+    // The full-state block of a batched model in a fixed-step shared
+    // system: the model's own update on the host and on the device
+    class sharedBlock final
+    :
+        public ionicReactionBlock<configuredBatchedIonicModel>
+    {
+    public:
+        explicit sharedBlock(configuredBatchedIonicModel& model)
+        :
+            ionicReactionBlock<configuredBatchedIonicModel>(model)
+        {}
+        bool advancesOwnCells() const override { return true; }
+        void batchRates(const cellBatch& batch) const override
+        {
+            model_.storeBatchRates(batch);
+        }
+        void advanceBatch(const cellBatch& batch, scalar dt, bool rl) const override
+        {
+            model_.advanceBatchCells(batch, dt, rl, labelList());
+        }
+        void beginDevice(const cellDeviceBatch& batch) const override
+        {
+            model_.beginSharedDevice(batch);
+        }
+        void publishDevice(const cellDeviceBatch& batch) const override
+        {
+            model_.publishSharedDevice(batch);
+        }
+        void ratesDevice(const cellDeviceBatch& batch) const override
+        {
+            model_.ratesSharedDevice(batch, nullptr);
+        }
+        void advanceDevice(const cellDeviceBatch& batch, scalar dt, bool rl) const override
+        {
+            model_.advanceSharedDevice(batch, dt, rl, labelList());
+        }
+        void endDevice(const cellDeviceBatch& batch) const override
+        {
+            model_.endSharedDevice(batch);
+        }
+    };
+    sharedBlock reaction_{*this};
 
     mutable scalarField trialSupport_;
     scalarField reactionStates_, reactionRates_, reactionAlgebraics_;
@@ -195,7 +237,99 @@ protected:
     }
 #endif
 
+    // Shared cell system (cellOdeModels), fixed steps. Time is in ms; the
+    // model's arrays hold its own units.
+
+        //- Rate of a prescribed voltage state, in model units
+        scalar nativeVoltageRate(const cellOdeInputs& input) const
+        {
+            return input.voltageRate*metadata_.timeDivisor/metadata_.spanMv;
+        }
+
+        //- Model time of a stage: the protocol or prescribed voltage run
+        //  on the stage time; a local pulse on its own clock
+        scalar stageTime(const cellOdeInputs& input, scalar t) const
+        {
+            if (!input.prescribedVoltage && !input.useProtocol)
+            {
+                return stimulusIO::localPulseTime
+                (
+                    stimulusProtocol(), input.stimulated
+                );
+            }
+            return t/metadata_.timeDivisor;
+        }
+
+        //- Rates and support of every cell of the batch, stored in the
+        //  model's arrays in model units
+        void storeBatchRates(const cellBatch& batch) const;
+
+        //- Advance the cells of the batch over dt (ms) from the stored
+        //  rates and support, with the model's own update
+        void advanceBatchCells
+        (
+            const cellBatch& batch, scalar dt, bool rushLarsen,
+            const labelList& active
+        ) const;
+
+        // Device stages; active as for advanceBatchCells (a prefix of
+        // the states plus slots advanced by Euler)
+        void beginSharedDevice(const cellDeviceBatch&) const;
+        void publishSharedDevice(const cellDeviceBatch&) const;
+        void ratesSharedDevice(const cellDeviceBatch&, const double* bindingRates) const;
+        void advanceSharedDevice
+        (
+            const cellDeviceBatch&, scalar dt, bool rushLarsen,
+            const labelList& active
+        ) const;
+        void endSharedDevice(const cellDeviceBatch&) const;
+
+#ifdef HAS_CUDA
+        //- Device kernels of a shared cell system. A model without them
+        //  returns none (no rates) and its shared system runs on the host.
+        struct sharedDeviceKernels
+        {
+            //- Rates and support of every cell at model time t, with the
+            //  device row of troponin binding rates or null
+            std::function<void(double, const double*)> rates;
+            //- The model's step kernel of rushLarsen (gates, fast states,
+            //  coupled pairs, Euler for the others) over states [0, n)
+            void (*rushLarsenStep)
+            (
+                double*, const double*, const double*, double, int, int,
+                bool, int
+            ) = nullptr;
+            //- Im = scale*support[slot]
+            void (*current)(const double*, double*, double, int, int) = nullptr;
+            double currentScale = 1;
+            int currentSlot = 0;
+        };
+        virtual sharedDeviceKernels sharedDevice() const
+        {
+            return sharedDeviceKernels();
+        }
+        mutable sharedDeviceKernels sharedKernels_;
+#endif
+
 public:
+    bool cellDevice() const override
+    {
+#ifdef HAS_CUDA
+        return useDevice_ && bool(sharedDevice().rates);
+#else
+        return false;
+#endif
+    }
+    void releaseCellDevice(const std::string& reason) override
+    {
+        releaseDeviceForSharedCellSystem(reason);
+    }
+    void deviceReactionCurrent
+    (
+        scalar t, unsigned exchanges, const double* signals, label count,
+        scalarField& Im
+    ) override;
+
     label calciumStateIndex() const override
     {
         return familyInfo().calciumStateI;
@@ -207,14 +341,16 @@ public:
     }
     cellStateView cellStorage(unsigned) override
     {
-        releaseDeviceForSharedCellSystem();
         cellStateView view;
         view.width = familyInfo().nStates;
         view.points = nCells();
         view.stateStride = view.points;
         view.states = statesSoAData();
         view.rates = ratesSoAData();
-        view.changed = [this]() { markIODirty(); };
+        view.changed = [this]() { markIODirty(); hostStatesModified(); };
+#ifdef HAS_CUDA
+        view.fetch = [this]() { synchronizeCudaStatesAndSupport(); };
+#endif
         return view;
     }
     scalar reactionCurrent(label, scalar, const cellSignals&, unsigned) override;

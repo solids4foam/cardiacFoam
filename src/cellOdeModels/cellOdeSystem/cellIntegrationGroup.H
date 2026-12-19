@@ -77,9 +77,14 @@ class cellIntegrationGroup
     cellIntegrationPlan fixed_;
     List<cellSignals> signals_;
     List<cellGate> gates_;
+    //- Device signal rows of a device group, and their host copy
+    double* deviceSignals_ = nullptr;
+    List<double> hostSignals_;
 
     void scatter(label k, const UList<scalar>& y);
     void advanceBatch(label lane, label count, scalar from, scalar to);
+    void advanceDevice(scalar from, scalar to);
+    cellDeviceBatch deviceBatch(scalar from, scalar to) const;
     label group_ = 0;
     pointEquations equations_;
     autoPtr<cellIntegrator> solver_;
@@ -96,6 +101,8 @@ public:
         PtrList<scalarField>* accepted = nullptr,
         const cellIntegrationPlan& plan = cellIntegrationPlan()
     );
+
+    ~cellIntegrationGroup();
 
     cellIntegrationGroup(const cellIntegrationGroup&) = delete;
     void operator=(const cellIntegrationGroup&) = delete;
@@ -139,6 +146,16 @@ public:
     void advanceRange(label lane, label count, scalar from, scalar to);
     void advance(scalar from, scalar to);
     cellSignals output(label lane, scalar t);
+
+    // Device groups
+
+        //- The fixed steps advance on the device
+        bool onDevice() const { return layout_.device; }
+        //- Device signal rows of the last stage
+        const double* deviceSignals() const { return deviceSignals_; }
+        //- Observe the accepted state at t on the device, as output()
+        //  does, and copy every cell's signals to the host
+        void observeDevice(scalar t, List<cellSignals>& stages);
 };
 
 }

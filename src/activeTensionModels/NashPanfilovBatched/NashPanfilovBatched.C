@@ -17,6 +17,7 @@ License
 
 \*---------------------------------------------------------------------------*/
 
+#include <limits>
 #include "NashPanfilovBatched.H"
 #include "NashPanfilovBatch.H"
 #include "addToRunTimeSelectionTable.H"
@@ -179,14 +180,15 @@ void Foam::NashPanfilovBatched::uploadCUDAInputs() const
 
 void Foam::NashPanfilovBatched::launchCUDAKernel() const
 {
+    const auto cells = deviceCells();
     launchNashPanfilovBatchKernel
     (
-        cuda_.d_driveSignals,
+        cells.driveSignals,
         cuda_.d_constants,
-        nCells_,
-        cuda_.d_states,
-        cuda_.d_rates,
-        cuda_.d_algebraics
+        cells.count,
+        cells.states,
+        cells.rates,
+        cells.algebraics
     );
 }
 
@@ -195,6 +197,29 @@ void Foam::NashPanfilovBatched::downloadCUDATension(scalarField& Ta) const
 {
     cuda_.downloadStateRow(Ta.data(), ::Ta, nCells_);
 }
+void Foam::NashPanfilovBatched::sharedDeviceInputs(const cellDeviceBatch& batch) const
+{
+    const auto cells = deviceCells();
+    const double inf = std::numeric_limits<double>::infinity();
+    launchBatchedActiveTensionRowKernel
+    (
+        cells.driveSignals, batch.signal(driveSignal()), cells.count,
+        driveSignalScaleFactor(), -inf, inf
+    );
+}
+
+
+void Foam::NashPanfilovBatched::sharedDeviceOutputs(const cellDeviceBatch& batch) const
+{
+    const auto cells = deviceCells();
+    const double inf = std::numeric_limits<double>::infinity();
+    launchBatchedActiveTensionRowKernel
+    (
+        batch.signal(CouplingSignal::ACTIVE_TENSION),
+        cells.states + std::size_t(::Ta)*cells.count, cells.count, 1.0, -inf, inf
+    );
+}
+
 #endif
 
 

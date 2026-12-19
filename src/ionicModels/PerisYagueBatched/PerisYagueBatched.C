@@ -499,6 +499,29 @@ void Foam::PerisYaguecompactBatched::solveODE
 }
 
 #ifdef HAS_CUDA
+Foam::configuredBatchedIonicModel::sharedDeviceKernels
+Foam::PerisYaguecompactBatched::sharedDevice() const
+{
+    sharedDeviceKernels kernels;
+    const StimulusProtocolPOD stimulus = stimulusIO::toPOD(stimulusProtocol());
+    kernels.rates = [this, stimulus](double t, const double*)
+    {
+        launchPerisYagueBatchKernel
+        (
+            t, cuda_.d_constants, cuda_.d_cellConstants,
+            hasHeterogeneousConstants(), int(nCells()),
+            cuda_.d_states, cuda_.d_rates, cuda_.d_support,
+            solveVmWithinODESolver(), stimulus
+        );
+    };
+    kernels.rushLarsenStep = launchPerisYagueRushLarsenStepKernel;
+    kernels.current = launchPerisYagueScaleIonKernel;
+    kernels.currentScale = 1.0;
+    kernels.currentSlot = PERISYAGUE_BATCH_SUPPORT_Iion_cm;
+    return kernels;
+}
+
+
 void Foam::PerisYaguecompactBatched::solveOnDevice
 (
     const scalar stepStartTime,

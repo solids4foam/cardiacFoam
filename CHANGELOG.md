@@ -28,6 +28,16 @@ breaks existing cases with **Breaking**.
   region map on a single-cell-type model, and electromechanics with batched
   ionic and active tension models. The `singleCell` regression also runs the
   batched TWorld and tension models (`Allrun --batched`).
+- A shared ionic and active tension system of batched models runs on a CUDA
+  device in the myocardium reaction step (fixed methods), with ionic
+  heterogeneity or several ionic models over regions (`ionicModels`): the
+  stages, the coupling signals and the troponin binding rate stay on the
+  device. Configuration checks compare voltage, tension and displacement
+  with the host for Bueno-Orovio with Nash-Panfilov, T-World with Land and
+  troponin feedback, and two ionic models sharing one tension model.
+- In a shared system a batched ionic model advances with its own update,
+  with the exponential update of its fast states and the SR calcium pair
+  (Grandi, TWorld, Fabbri, ToR-ORd results change).
 - `solver RL2` in the `ODESolver` block of a batched ionic model:
   second-order Rush–Larsen, for an ionic model integrated on its own. A half
   step gives the midpoint state; the full step uses the

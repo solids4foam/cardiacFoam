@@ -36,6 +36,8 @@ struct cellOdeLayout
     label first = 0;
     label lanes = 1;
     label groups = 1;
+    //- Advance the fixed steps on a device: one group of every cell
+    bool device = false;
 };
 
 // Local mathematical evaluator. Components outlive this non-owning assembly.
@@ -62,7 +64,12 @@ public:
     );
 
     label size() const { return width_; }
+    //- Model of block b, in the order given at construction
+    const cellOdeModel& model(size_t b) const { return *blocks_[b].model; }
     void evaluateBatch(cellBatch batch) const;
+    //- The same stage on the device; observeOnly re-evaluates only the
+    //  rate providers, as evaluate() does
+    void evaluateDevice(const cellDeviceBatch& batch, bool observeOnly = false) const;
     void initialise(label point, scalarField& y) const;
 
     cellSignals evaluate

@@ -271,6 +271,29 @@ void Foam::ToRORd_dynClcompactBatched::solveODE
 
 
 #ifdef HAS_CUDA
+Foam::configuredBatchedIonicModel::sharedDeviceKernels
+Foam::ToRORd_dynClcompactBatched::sharedDevice() const
+{
+    sharedDeviceKernels kernels;
+    const StimulusProtocolPOD stimulus = stimulusIO::toPOD(stimulusProtocol());
+    kernels.rates = [this, stimulus](double t, const double*)
+    {
+        launchToRORd_dynClBatchKernel
+        (
+            t, cuda_.d_constants, cuda_.d_cellConstants,
+            hasHeterogeneousConstants(), int(nCells()),
+            cuda_.d_states, cuda_.d_rates, cuda_.d_support,
+            int(tissue()), solveVmWithinODESolver(), stimulus
+        );
+    };
+    kernels.rushLarsenStep = launchToRORd_dynClRushLarsenStepKernel;
+    kernels.current = launchToRORd_dynClScaleIonKernel;
+    kernels.currentScale = 1.0;
+    kernels.currentSlot = TORORD_DYNCL_BATCH_SUPPORT_Iion_cm;
+    return kernels;
+}
+
+
 void Foam::ToRORd_dynClcompactBatched::solveOnDevice
 (
     const scalar stepStartTime,

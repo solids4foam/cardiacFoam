@@ -17,6 +17,7 @@ License
 
 \*---------------------------------------------------------------------------*/
 
+#include <limits>
 #include "LandNiedererBatched.H"
 #include "addToRunTimeSelectionTable.H"
 #include "fvcGrad.H"
@@ -309,13 +310,14 @@ void LandNiedererBatched::uploadCUDAInputs() const
 
 void LandNiedererBatched::launchCUDAKernel() const
 {
+    const auto cells = deviceCells();
     launchLandNiedererBatchedKernel
     (
         cuda_.d_constants,
-        nCells_,
-        cuda_.d_states,
-        cuda_.d_rates,
-        cuda_.d_algebraics
+        cells.count,
+        cells.states,
+        cells.rates,
+        cells.algebraics
     );
 }
 
@@ -324,6 +326,50 @@ void LandNiedererBatched::downloadCUDATension(scalarField& Ta) const
 {
     cuda_.downloadAlgebraicRow(Ta.data(), AV_Ta, nCells_);
 }
+void LandNiedererBatched::beginSharedDeviceInputs(const cellDeviceBatch&) const
+{
+    // The stretch rate of the last accepted step holds for the interval
+    for (label cellI = 0; cellI < nCells_; ++cellI)
+    {
+        algebraic(cellI, AV_lambda_rate) = lambdaRate_[cellI] * 1.0e-3;
+    }
+    cuda_.uploadAlgebraicRow
+    (
+        core_.algebraicsSoAData() + std::size_t(AV_lambda_rate)*nCells_,
+        AV_lambda_rate, nCells_
+    );
+}
+
+
+void LandNiedererBatched::sharedDeviceInputs(const cellDeviceBatch& batch) const
+{
+    const auto cells = deviceCells();
+    const double inf = std::numeric_limits<double>::infinity();
+    launchBatchedActiveTensionRowKernel
+    (
+        cells.algebraics + std::size_t(AV_Cai)*cells.count,
+        batch.signal(CouplingSignal::CAI), cells.count,
+        driveSignalScaleFactor(), -inf, inf
+    );
+    launchBatchedActiveTensionRowKernel
+    (
+        cells.algebraics + std::size_t(AV_lambda)*cells.count,
+        batch.signal(CouplingSignal::STRETCH), cells.count, 1.0, -inf, inf
+    );
+}
+
+
+void LandNiedererBatched::sharedDeviceOutputs(const cellDeviceBatch& batch) const
+{
+    const auto cells = deviceCells();
+    const double inf = std::numeric_limits<double>::infinity();
+    launchBatchedActiveTensionRowKernel
+    (
+        batch.signal(CouplingSignal::ACTIVE_TENSION),
+        cells.algebraics + std::size_t(AV_Ta)*cells.count, cells.count, 1.0, -inf, inf
+    );
+}
+
 #endif
 
 

@@ -240,6 +240,29 @@ void Foam::BuenoOroviocompactBatched::solveODE
 }
 
 #ifdef HAS_CUDA
+Foam::configuredBatchedIonicModel::sharedDeviceKernels
+Foam::BuenoOroviocompactBatched::sharedDevice() const
+{
+    sharedDeviceKernels kernels;
+    const StimulusProtocolPOD stimulus = stimulusIO::toPOD(stimulusProtocol());
+    kernels.rates = [this, stimulus](double t, const double*)
+    {
+        launchBuenoBatchKernel
+        (
+            t, cuda_.d_constants, cuda_.d_cellConstants,
+            hasHeterogeneousConstants(), int(nCells()),
+            cuda_.d_states, cuda_.d_rates, cuda_.d_support,
+            int(tissue()), solveVmWithinODESolver(), stimulus
+        );
+    };
+    kernels.rushLarsenStep = launchBuenoRushLarsenStepKernel;
+    kernels.current = launchBuenoScaleIonKernel;
+    kernels.currentScale = 85.7;
+    kernels.currentSlot = BO_BATCH_SUPPORT_Iion;
+    return kernels;
+}
+
+
 void Foam::BuenoOroviocompactBatched::solveOnDevice
 (
     const scalar stepStartTime,

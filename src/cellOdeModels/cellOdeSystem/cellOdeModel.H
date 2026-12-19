@@ -91,7 +91,11 @@ struct cellStateView
     const labelList* pointMap = nullptr;
     label point(label i) const { return pointMap ? (*pointMap)[i] : i; }
     labelList active;
+    //- Called after the host storage was written
     std::function<void()> changed;
+    //- Called before the host storage is read, to bring it up to date
+    //  when the cells advance on a device
+    std::function<void()> fetch;
 
     label size() const { return active.empty() ? width : active.size(); }
     label slot(label j) const { return active.empty() ? j : active[j]; }
@@ -122,6 +126,28 @@ struct cellBatch
     }
 };
 
+// A device range of one shared system: every model's arrays cover the
+// whole population, from cell 0, and the signals of a stage stay on the
+// device, one row of count values per signal (signal-major). Time is in ms.
+struct cellDeviceBatch
+{
+    label count = 0;
+    const cellOdeInputs* inputs = nullptr;   // host, one per cell
+    double* signals = nullptr;               // device, nCouplingSignals rows
+    unsigned exchanges = 0;
+    scalar time = 0;
+    //- Start and end of the interval being advanced, in ms
+    scalar from = 0, to = 0;
+    //- The model's own cell for each lane (null: lane j is cell j). The
+    //  signal rows are always in lane order.
+    const labelList* pointMap = nullptr;
+
+    double* signal(const CouplingSignal s) const
+    {
+        return signals + label(s)*count;
+    }
+};
+
 // Components expose state signals before any rates are evaluated.
 // Rate dependencies must admit a single pass in some order.
 class cellOdeModel
@@ -136,6 +162,35 @@ public:
         FatalErrorInFunction << "Missing native batch evaluator" << exit(FatalError);
     }
     virtual bool hasGates() const { return false; }
+
+    //- Whether advanceBatch() advances this model's slice with the model's
+    //  own update of the fixed method, instead of the generic one
+    virtual bool advancesOwnCells() const { return false; }
+    //- Advance the cells of the batch over dt (ms) from the rates of the
+    //  last batchRates(); rushLarsen selects the exponential updates
+    virtual void advanceBatch(const cellBatch&, scalar, bool) const
+    {
+        FatalErrorInFunction << "Missing native batch update" << exit(FatalError);
+    }
+
+    // Device execution of a fixed-step shared system. A model that
+    // supports it gives each stage of the host one on the device; the
+    // stages see the same signals as publishBatch() and batchRates().
+
+        //- Upload what the host changed and the inputs of the interval
+        virtual void beginDevice(const cellDeviceBatch&) const {}
+        virtual void publishDevice(const cellDeviceBatch&) const {}
+        virtual void ratesDevice(const cellDeviceBatch&) const
+        {
+            FatalErrorInFunction << "Missing device evaluator" << exit(FatalError);
+        }
+        //- Advance over dt (ms) from the rates of the last ratesDevice()
+        virtual void advanceDevice(const cellDeviceBatch&, scalar, bool) const
+        {
+            FatalErrorInFunction << "Missing device update" << exit(FatalError);
+        }
+        //- The device holds the accepted state at batch.to
+        virtual void endDevice(const cellDeviceBatch&) const {}
     //- Signals read from the state, known before any rate
     virtual couplingSignalSet stateSignals() const { return 0; }
     //- Signals computed with the rates

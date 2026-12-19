@@ -213,6 +213,9 @@ protected:
         const scalarField& Vm,
         scalarField& Im
     );
+
+    //- Kernels of a shared cell system (cellOdeModels)
+    sharedDeviceKernels sharedDevice() const override;
 #endif
 };
 

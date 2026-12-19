@@ -111,6 +111,10 @@ protected:
     virtual void launchCUDAKernel() const override;
 
     virtual void downloadCUDATension(scalarField& Ta) const override;
+
+    bool hasSharedDevice() const override { return true; }
+    void sharedDeviceInputs(const cellDeviceBatch&) const override;
+    void sharedDeviceOutputs(const cellDeviceBatch&) const override;
 #endif
 
 public:
@@ -121,6 +125,22 @@ public:
         label, scalar, const cellOdeInputs&, const cellSignals&
     ) override;
     const cellOdeModel* cellOde() const override { return this; }
+    void beginDevice(const cellDeviceBatch& b) const override
+    {
+        beginSharedDevice(b);
+    }
+    void ratesDevice(const cellDeviceBatch& b) const override
+    {
+        ratesSharedDevice(b);
+    }
+    void advanceDevice(const cellDeviceBatch& b, scalar dt, bool) const override
+    {
+        advanceSharedDevice(b, dt);
+    }
+    void endDevice(const cellDeviceBatch& b) const override
+    {
+        endSharedDevice(b);
+    }
 
     OverrideTypeName("LandNiedererTWorldBatched");
 

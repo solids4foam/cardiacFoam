@@ -17,6 +17,7 @@ License
 
 \*---------------------------------------------------------------------------*/
 
+#include <limits>
 #include "LandNiedererTWorldBatched.H"
 #include "addToRunTimeSelectionTable.H"
 #include "fvcGrad.H"
@@ -390,13 +391,14 @@ void Foam::LandNiedererTWorldBatched::uploadCUDAInputs() const
 
 void Foam::LandNiedererTWorldBatched::launchCUDAKernel() const
 {
+    const auto cells = deviceCells();
     launchLandNiedererTWorldBatchKernel
     (
         cuda_.d_constants,
-        nCells_,
-        cuda_.d_states,
-        cuda_.d_rates,
-        cuda_.d_algebraics
+        cells.count,
+        cells.states,
+        cells.rates,
+        cells.algebraics
     );
 }
 
@@ -405,6 +407,46 @@ void Foam::LandNiedererTWorldBatched::downloadCUDATension(scalarField& Ta) const
 {
     cuda_.downloadAlgebraicRow(Ta.data(), AV_Ta, nCells_);
 }
+void Foam::LandNiedererTWorldBatched::sharedDeviceInputs(const cellDeviceBatch& batch) const
+{
+    const auto cells = deviceCells();
+    // As cellRates(): calcium in mM, the stretch rate within its limit
+    const double inf = std::numeric_limits<double>::infinity();
+    const double limit = stretchRateLimit();
+    launchBatchedActiveTensionRowKernel
+    (
+        cells.algebraics + std::size_t(AV_Cai)*cells.count,
+        batch.signal(CouplingSignal::CAI), cells.count, 1.0, -inf, inf
+    );
+    launchBatchedActiveTensionRowKernel
+    (
+        cells.algebraics + std::size_t(AV_lambda)*cells.count,
+        batch.signal(CouplingSignal::STRETCH), cells.count, 1.0, -inf, inf
+    );
+    launchBatchedActiveTensionRowKernel
+    (
+        cells.algebraics + std::size_t(AV_lambda_rate)*cells.count,
+        batch.signal(CouplingSignal::STRETCH_RATE), cells.count, 1.0, -limit, limit
+    );
+}
+
+
+void Foam::LandNiedererTWorldBatched::sharedDeviceOutputs(const cellDeviceBatch& batch) const
+{
+    const auto cells = deviceCells();
+    const double inf = std::numeric_limits<double>::infinity();
+    launchBatchedActiveTensionRowKernel
+    (
+        batch.signal(CouplingSignal::ACTIVE_TENSION),
+        cells.algebraics + std::size_t(AV_Ta)*cells.count, cells.count, 1.0, -inf, inf
+    );
+    launchBatchedActiveTensionRowKernel
+    (
+        batch.signal(CouplingSignal::TROPONIN_BINDING_RATE),
+        cells.rates + std::size_t(Ca_TRPN)*cells.count, cells.count, 1.0, -inf, inf
+    );
+}
+
 #endif
 
 // ************************************************************************* //
@@ -416,6 +458,12 @@ void Foam::LandNiedererTWorldBatched::acceptReaction
 {
     prevLambda_[i] = stage[CouplingSignal::STRETCH];
     lambdaRate_[i] = 1000*limitedStretchRate(stage);
+    // On the device the observation already evaluated the accepted state
+    if (sharedOnDevice_)
+    {
+        ioSynchronized_ = false;
+        return;
+    }
     scalar y[NUM_STATES], rates[NUM_STATES], a[NUM_ALGEBRAIC] = {};
     for (label j=0; j<NUM_STATES; ++j) y[j] = state(i, j);
     a[AV_Cai] = stage[CouplingSignal::CAI];

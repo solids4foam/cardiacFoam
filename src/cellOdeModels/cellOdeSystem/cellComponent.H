@@ -43,6 +43,15 @@ public:
     //- State-major batched storage, or one row per point
     virtual bool isBatched() const { return false; }
 
+    //- Whether the cells can advance on a device in a shared system:
+    //  the model selected one and has device stages
+    virtual bool cellDevice() const { return false; }
+
+    //- The shared system runs on the host: from now on so does the
+    //  model. Stops when the model's backend asks for the device; reason
+    //  says why the host is used.
+    virtual void releaseCellDevice(const std::string& reason) { (void)reason; }
+
     //- Dictionary that holds the model's ODESolver block
     virtual const dictionary& cellSettings() const = 0;
 
