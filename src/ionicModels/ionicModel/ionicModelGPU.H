@@ -127,11 +127,6 @@ class ionicModelGPU
             return cache.plan;
         }
 
-        bool canUseDirectSelectedIO(const wordList& names) const
-        {
-            return names.size() && !gpuSelectionNeedsAlgebraics(names);
-        }
-
         scalar transformedVmForCellWrite(const label cellI) const
         {
             const auto transformVm = ioVmTransform();

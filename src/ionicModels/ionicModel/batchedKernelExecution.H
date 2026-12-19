@@ -148,7 +148,6 @@ struct BatchedKernelScratchT
     FieldBuffer algebraicValues;
     FieldBuffer supportValues;
     FieldBuffer predictorStateValues;
-    FieldBuffer predictorRLApplies;
 
     BatchedKernelScratchT
     (
@@ -162,8 +161,7 @@ struct BatchedKernelScratchT
         rateValues(nStates, 0.0),
         algebraicValues(0, 0.0),
         supportValues(nSupport, 0.0),
-        predictorStateValues(usePredictorState ? nStates : 0, 0.0),
-        predictorRLApplies(usePredictorState ? nStates : 0, 0.0)
+        predictorStateValues(usePredictorState ? nStates : 0, 0.0)
     {}
 
     void resetPrimary()
@@ -306,16 +304,6 @@ public:
     ) const
     {
         return model_.ionicCurrentFromEvaluation(algebraicValues);
-    }
-
-    void stabilizeCellState(const label cellI) const
-    {
-        model_.stabilizeCellState(cellI);
-    }
-
-    void stabilizeStateValues(scalarUList& stateValues) const
-    {
-        model_.stabilizeStateValues(stateValues);
     }
 
     void setIOEvaluationModelTime(const scalar modelTime) const
@@ -562,7 +550,6 @@ public:
             {
                 scratch.predictorStateValues[stateI] =
                     scratch.stateValues[stateI];
-                scratch.predictorRLApplies[stateI] = 0.0;
                 continue;
             }
 
@@ -578,8 +565,6 @@ public:
                     steadyState,
                     tau
                 );
-
-            scratch.predictorRLApplies[stateI] = useRLForState ? 1.0 : 0.0;
 
             scalar selfDerivative = 0.0;
 
@@ -655,19 +640,8 @@ public:
                 continue;
             }
 
-            const bool useRLForState =
-                scratch.predictorRLApplies[stateI] != 0.0;
-
-            if (useRLForState)
-            {
-                scratch.stateValues[stateI] =
-                    scratch.predictorStateValues[stateI];
-            }
-            else
-            {
-                scratch.stateValues[stateI] =
-                    scratch.predictorStateValues[stateI];
-            }
+            scratch.stateValues[stateI] =
+                scratch.predictorStateValues[stateI];
         }
     }
 
@@ -890,16 +864,6 @@ public:
         return hooks_.ionicCurrentFromHotPathSupport(cellI, scratch.supportValues);
     }
 
-    void stabilizeCellState(const label cellI) const
-    {
-        hooks_.stabilizeCellState(cellI);
-    }
-
-    void stabilizeStateValues(scalarUList& stateValues) const
-    {
-        hooks_.stabilizeStateValues(stateValues);
-    }
-
     void setIOEvaluationModelTime(const scalar modelTime) const
     {
         hooks_.setIOEvaluationModelTime(modelTime);
@@ -1066,16 +1030,6 @@ public:
         return policy_.ionicCurrentFromScratch(cellI, scratch, kernel);
     }
 
-    void stabilizeCellState(const label cellI) const
-    {
-        policy_.stabilizeCellState(cellI);
-    }
-
-    void stabilizeStateValues(scalarUList& stateValues) const
-    {
-        policy_.stabilizeStateValues(stateValues);
-    }
-
     StepBuffer& stepField() const
     {
         return storage_.stepField();
@@ -1227,8 +1181,6 @@ public:
                     backend_.buildPredictorState(cellI, scratch, kernel_);
                     backend_.applyCorrectorState(scratch, kernel_);
                 }
-
-                backend_.stabilizeStateValues(scratch.stateValues);
             }
 
             scratch.resetPrimary();
