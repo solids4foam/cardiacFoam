@@ -37,35 +37,19 @@ class ionicReactionBlock final : public cellOdeModel
     mutable scalarField y_, rates_;
     mutable List<cellGate> gates_;
 
-    //- Troponin binding rate of each calcium region, in native time
-    mutable scalar troponinRates_[2] = {0, 0};
+    //- Troponin binding rate of the tension model, in native time
+    mutable scalar troponinRate_ = 0;
 
     label calcium() const
     {
         return model_.familyInfo().calciumStateI;
     }
 
-    bool twoRegions() const
-    {
-        return model_.familyInfo().calcium2StateI >= 0;
-    }
-
-    //- Is a troponin binding rate of a tension model selected and does
-    //  the model's calcium balance take it?
+    //- Is the troponin binding rate selected and taken by the model?
     bool troponinFeedback(unsigned exchanges) const
     {
         return model_.familyInfo().troponinCapacityI >= 0
-            && (exchanges & troponinBindingRates);
-    }
-
-    //- The troponin binding rates the model takes: one for its calcium,
-    //  or one per region of a two-region model
-    couplingSignalSet troponinInputs() const
-    {
-        return twoRegions()
-          ? couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE_REGION_1)
-          | couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE_REGION_2)
-          : couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE);
+            && (exchanges & couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE));
     }
 
     template<class Read>
@@ -77,29 +61,12 @@ class ionicReactionBlock final : public cellOdeModel
         {
             stage[CouplingSignal::CAI] = model_.cytosolicCalcium(i, read);
         }
-        if (twoRegions())
-        {
-            for
-            (
-                const CouplingSignal s
-              : {
-                    CouplingSignal::CAI_REGION_1,
-                    CouplingSignal::CAI_REGION_2,
-                    CouplingSignal::REGION_1_FRACTION
-                }
-            )
-            {
-                stage[s] = model_.calciumRegionSignal(i, s, read);
-            }
-        }
     }
 
 public:
     explicit ionicReactionBlock(Model& model) : model_(model) {}
 
-    //- Run evaluate with the troponin binding rates of the stage given to
-    //  the model, when the feedback is selected; the model holds them only
-    //  for that call, also when it stops with an error
+    //- Run evaluate with the stage's troponin binding rate held by the model for that call only
     template<class Evaluate>
     void withTroponinRates
     (
@@ -116,36 +83,24 @@ public:
         {
             // Per ms to per native time unit
             const scalar divisor = model_.familyInfo().timeDivisor;
-            if (twoRegions())
-            {
-                troponinRates_[0] = divisor
-                   *stage[CouplingSignal::TROPONIN_BINDING_RATE_REGION_1];
-                troponinRates_[1] = divisor
-                   *stage[CouplingSignal::TROPONIN_BINDING_RATE_REGION_2];
-            }
-            else
-            {
-                troponinRates_[0] = divisor
-                   *stage[CouplingSignal::TROPONIN_BINDING_RATE];
-            }
-            model_.troponinRate_ = troponinRates_;
+            troponinRate_ = divisor*stage[CouplingSignal::TROPONIN_BINDING_RATE];
+            model_.troponinRate_ = &troponinRate_;
         }
         evaluate();
     }
 
     label cellSize(unsigned) const override { return model_.familyInfo().nStates; }
-    // A model takes a signal of another model only where its own
-    // equations have the switch for it: the troponin binding rate, for a
-    // model that names its troponin capacity; one rate per calcium region.
+    //- The troponin binding rate, for a model that names its troponin capacity
     couplingSignalSet requiredSignals(unsigned exchanges) const override
     {
-        return troponinFeedback(exchanges) ? troponinInputs() : 0u;
+        return troponinFeedback(exchanges)
+          ? couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE)
+          : 0u;
     }
     unsigned stateSignals() const override
     {
         return couplingSignalBit(CouplingSignal::VM)
-             | (calcium() >= 0 ? couplingSignalBit(CouplingSignal::CAI) : 0u)
-             | (twoRegions() ? calciumRegionSignals : 0u);
+             | (calcium() >= 0 ? couplingSignalBit(CouplingSignal::CAI) : 0u);
     }
     bool hasGates() const override { return model_.isBatched(); }
 

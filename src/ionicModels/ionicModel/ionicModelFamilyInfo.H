@@ -50,15 +50,11 @@ struct ionicModelFamilyInfo
     scalar spanMv = 1;
     scalar offsetMv = 0;
     ionicModelIO::VmTransform vmTransform = nullptr;
-    //- Constant holding the troponin capacity (mM) that the model's calcium
-    //  balance multiplies by the troponin binding rate of a tension model,
-    //  or -1 for a model without that switch
+    //- Constant holding the troponin capacity (mM) for troponin feedback, or -1
     label troponinCapacityI = -1;
-    //- Second cytosolic calcium state of a model with two calcium regions,
-    //  or -1. The calcium signal is then the volume average of the two.
+    //- Second cytosolic calcium state, or -1; the calcium signal is then the volume average
     label calcium2StateI = -1;
     //- Constant holding the volume fraction of the calciumStateI region
-    //  within the cytosol, for a model with two calcium regions
     label calcium1FractionI = -1;
 
     // Preserve the arithmetic order of each backend at the PDE boundary.

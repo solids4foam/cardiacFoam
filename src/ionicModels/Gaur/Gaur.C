@@ -58,11 +58,10 @@ namespace Foam
                 cell_v,
                 cai
             };
-            // Calcium signal: volume average of the t-tubular (cai) and
-            // non-t-tubular (cai2) regions
+            // Calcium signal: volume average of cai and cai2
             i.calcium2StateI = cai2;
             i.calcium1FractionI = AC_vmyo1frac;
-            // Troponin capacity of each region, for troponin feedback
+            // Troponin capacity per cytosol volume, for troponin feedback
             i.troponinCapacityI = AC_trpnmax;
             return i;
         }();

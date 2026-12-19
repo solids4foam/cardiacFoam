@@ -41,80 +41,13 @@ const char* const* LandNiederer::ioConstantNames() const
 
 const char* const* LandNiederer::ioStateNames() const
 {
-    return regions_ > 1 ? stateNames_.data() : LandNiedererSTATES_NAMES;
+    return LandNiedererSTATES_NAMES;
 }
 
 
 const char* const* LandNiederer::ioAlgebraicNames() const
 {
-    return
-        regions_ > 1
-      ? algebraicNames_.data()
-      : LandNiedererALGEBRAIC_NAMES;
-}
-
-
-void LandNiederer::setRegionNames()
-{
-    // Reserve first: the name pointers below point into nameStore_
-    nameStore_.reserve(regions_*(NUM_STATES + NUM_ALGEBRAIC) + 1);
-    for (label r = 0; r < regions_; ++r)
-    {
-        const std::string suffix = "_region" + std::to_string(r + 1);
-        for (label j = 0; j < NUM_STATES; ++j)
-        {
-            nameStore_.push_back(LandNiedererSTATES_NAMES[j] + suffix);
-            stateNames_.push_back(nameStore_.back().c_str());
-        }
-    }
-    for (label r = 0; r < regions_; ++r)
-    {
-        const std::string suffix = "_region" + std::to_string(r + 1);
-        for (label j = 0; j < NUM_ALGEBRAIC; ++j)
-        {
-            nameStore_.push_back(LandNiedererALGEBRAIC_NAMES[j] + suffix);
-            algebraicNames_.push_back(nameStore_.back().c_str());
-        }
-    }
-    nameStore_.push_back(LandNiedererALGEBRAIC_NAMES[AV_Ta]);
-    algebraicNames_.push_back(nameStore_.back().c_str());
-}
-
-
-scalar LandNiederer::regionCalcium(const cellSignals& stage, label r) const
-{
-    if (regions_ == 1)
-    {
-        return stage[CouplingSignal::CAI];
-    }
-    return
-        r == 0
-      ? stage[CouplingSignal::CAI_REGION_1]
-      : stage[CouplingSignal::CAI_REGION_2];
-}
-
-
-scalar LandNiederer::regionFraction(const cellSignals& stage, label r) const
-{
-    if (regions_ == 1)
-    {
-        return 1;
-    }
-    const scalar f = stage[CouplingSignal::REGION_1_FRACTION];
-    return r == 0 ? f : 1 - f;
-}
-
-
-void LandNiederer::requireOneRegion(const char* path) const
-{
-    if (regions_ > 1)
-    {
-        FatalErrorInFunction
-            << "LandNiederer with calciumRegions " << regions_
-            << " runs only in a shared cell system with the ionic model"
-            << " (activeTensionSignal electro or localCells), not in "
-            << path << exit(FatalError);
-    }
+    return LandNiedererALGEBRAIC_NAMES;
 }
 
 
@@ -180,24 +113,13 @@ LandNiederer::LandNiederer
     prevLambda_(nIntegrationPoints, 1.0),
     maxLambdaRate_(dict.lookupOrDefault<scalar>("maxLambdaRate", 20.0)),
     currentLambda_(1.0),
-    currentLambdaRate_(0.0),
-    regions_(dict_.lookupOrDefault<label>("calciumRegions", 1))
+    currentLambdaRate_(0.0)
 {
     if (maxLambdaRate_ <= 0.0)
     {
         FatalErrorInFunction
             << "LandNiederer maxLambdaRate must be positive, got "
             << maxLambdaRate_ << exit(FatalError);
-    }
-    if (regions_ != 1 && regions_ != 2)
-    {
-        FatalIOErrorInFunction(dict_)
-            << "calciumRegions must be 1 or 2, got " << regions_
-            << exit(FatalIOError);
-    }
-    if (regions_ > 1)
-    {
-        setRegionNames();
     }
 
     scalarField protoStates(NUM_STATES, 0.0);
@@ -237,25 +159,15 @@ LandNiederer::LandNiederer
         }
     }
 
-    // Every region starts from the same states
-    scalarField regionStates(regions_*NUM_STATES);
-    forAll(regionStates, j)
-    {
-        regionStates[j] = protoStates[j % NUM_STATES];
-    }
-
     forAll(STATES_, integrationPtI)
     {
-        STATES_.set(integrationPtI, new scalarField(regionStates));
+        STATES_.set(integrationPtI, new scalarField(protoStates));
         ALGEBRAIC_.set
         (
             integrationPtI,
-            new scalarField(ioNumAlgebraic(), 0.0)
+            new scalarField(NUM_ALGEBRAIC, 0.0)
         );
-        RATES_.set
-        (
-            integrationPtI, new scalarField(regions_*NUM_STATES, 0.0)
-        );
+        RATES_.set(integrationPtI, new scalarField(NUM_STATES, 0.0));
     }
 
     const dictionary& solverDict =
@@ -279,29 +191,14 @@ void LandNiederer::cellRates
     cellSignals& stage, unsigned, cellGate*
 ) const
 {
-    scalar ta = 0;
-    for (label r = 0; r < regions_; ++r)
-    {
-        scalar a[NUM_ALGEBRAIC] = {};
-        LandNiederer2017evaluate
-        (
-            t, CONSTANTS_.data(), y + r*NUM_STATES, rates + r*NUM_STATES, a,
-            scaledDriveSignal(regionCalcium(stage, r)),
-            stage[CouplingSignal::STRETCH], limitedStretchRate(stage)
-        );
-        ta += regionFraction(stage, r)*a[AV_Ta];
-    }
-    stage[CouplingSignal::ACTIVE_TENSION] = ta;
-    if (regions_ > 1)
-    {
-        stage[CouplingSignal::TROPONIN_BINDING_RATE_REGION_1] = rates[TRPN];
-        stage[CouplingSignal::TROPONIN_BINDING_RATE_REGION_2] =
-            rates[NUM_STATES + TRPN];
-    }
-    else
-    {
-        stage[CouplingSignal::TROPONIN_BINDING_RATE] = rates[TRPN];
-    }
+    scalar a[NUM_ALGEBRAIC] = {};
+    LandNiederer2017evaluate
+    (
+        t, CONSTANTS_.data(), y, rates, a, scaledDriveSignal(stage[CouplingSignal::CAI]),
+        stage[CouplingSignal::STRETCH], limitedStretchRate(stage)
+    );
+    stage[CouplingSignal::ACTIVE_TENSION] = a[AV_Ta];
+    stage[CouplingSignal::TROPONIN_BINDING_RATE] = rates[TRPN];
 }
 
 void LandNiederer::acceptReaction
@@ -309,29 +206,18 @@ void LandNiederer::acceptReaction
     label i, scalar t, const cellOdeInputs& input, const cellSignals& stage
 )
 {
-    prevLambda_[i] = stage[CouplingSignal::STRETCH];
-    scalarField& algebraic = ALGEBRAIC_[i];
-    scalar ta = 0;
-    for (label r = 0; r < regions_; ++r)
+    if (stage[CouplingSignal::CAI] < 0)
     {
-        const scalar cai = regionCalcium(stage, r);
-        if (cai < 0)
-        {
-            FatalErrorInFunction
-                << "LandNiederer requires a non-negative Ca_i, got " << cai
-                << " mM in calcium region " << r + 1
-                << " at integration point " << i << '.' << exit(FatalError);
-        }
-        scalar* a = algebraic.data() + r*NUM_ALGEBRAIC;
-        LandNiederer2017evaluate
-        (
-            t, CONSTANTS_.data(), STATES_[i].cdata() + r*NUM_STATES,
-            RATES_[i].data() + r*NUM_STATES, a, scaledDriveSignal(cai),
-            stage[CouplingSignal::STRETCH], limitedStretchRate(stage)
-        );
-        ta += regionFraction(stage, r)*a[AV_Ta];
+        FatalErrorInFunction
+            << "LandNiederer requires a non-negative Ca_i, got " << stage[CouplingSignal::CAI]
+            << " mM at integration point " << i << '.' << exit(FatalError);
     }
-    algebraic[tensionIndex()] = ta;
+    prevLambda_[i] = stage[CouplingSignal::STRETCH];
+    LandNiederer2017evaluate
+    (
+        t, CONSTANTS_.data(), STATES_[i].cdata(), RATES_[i].data(), ALGEBRAIC_[i].data(),
+        scaledDriveSignal(stage[CouplingSignal::CAI]), stage[CouplingSignal::STRETCH], limitedStretchRate(stage)
+    );
 }
 
 void LandNiederer::derivatives
@@ -380,7 +266,6 @@ void LandNiederer::solveAtPoint
     scalar& Ta
 )
 {
-    requireOneRegion("the tension-only solve");
     if (driveVal < 0.0)
     {
         FatalErrorInFunction
@@ -460,8 +345,7 @@ bool LandNiederer::readRestartState(const fvMesh& mesh)
     }
     restartStateIO::validateHeader
     (
-        "LandNiederer", regions_*NUM_STATES + 1, STATES_.size(), input,
-        statePath
+        "LandNiederer", NUM_STATES + 1, STATES_.size(), input, statePath
     );
 
     forAll(STATES_, integrationPtI)
@@ -493,49 +377,20 @@ bool LandNiederer::readRestartState(const fvMesh& mesh)
     forAll(STATES_, integrationPtI)
     {
         const scalar lambda = stretch[integrationPtI];
+        const scalar cai = coupledDriveSignal(integrationPtI);
         scalarField& algebraic = ALGEBRAIC_[integrationPtI];
 
-        // Region calcium and fraction come from the ionic model
-        cellSignals stage;
-        if (regions_ > 1)
-        {
-            for
-            (
-                const CouplingSignal s
-              : {
-                    CouplingSignal::CAI_REGION_1,
-                    CouplingSignal::CAI_REGION_2,
-                    CouplingSignal::REGION_1_FRACTION
-                }
-            )
-            {
-                stage[s] = provider().signal(integrationPtI, s);
-            }
-        }
-        else
-        {
-            stage[CouplingSignal::CAI] =
-                provider().signal(integrationPtI, driveSignal());
-        }
-
-        scalar ta = 0;
-        for (label r = 0; r < regions_; ++r)
-        {
-            scalar* a = algebraic.data() + r*NUM_ALGEBRAIC;
-            a[AV_Cai] = scaledDriveSignal(regionCalcium(stage, r));
-            a[AV_lambda] = lambda;
-            a[AV_lambda_rate] = 0.0;
-            LandNiederer2017computeVariables
-            (
-                t,
-                CONSTANTS_.data(),
-                RATES_[integrationPtI].data() + r*NUM_STATES,
-                STATES_[integrationPtI].data() + r*NUM_STATES,
-                a
-            );
-            ta += regionFraction(stage, r)*a[AV_Ta];
-        }
-        algebraic[tensionIndex()] = ta;
+        algebraic[AV_Cai] = cai;
+        algebraic[AV_lambda] = lambda;
+        algebraic[AV_lambda_rate] = 0.0;
+        LandNiederer2017computeVariables
+        (
+            t,
+            CONSTANTS_.data(),
+            RATES_[integrationPtI].data(),
+            STATES_[integrationPtI].data(),
+            algebraic.data()
+        );
     }
 
     return true;
@@ -553,7 +408,7 @@ void LandNiederer::writeRestartState(const fvMesh& mesh) const
     }
     restartStateIO::writeHeader
     (
-        "LandNiederer", regions_*NUM_STATES + 1, STATES_.size(), output
+        "LandNiederer", NUM_STATES + 1, STATES_.size(), output
     );
 
     forAll(STATES_, integrationPtI)
@@ -581,7 +436,7 @@ bool LandNiederer::restartTension(scalarField& Ta) const
 
     forAll(Ta, integrationPtI)
     {
-        Ta[integrationPtI] = ALGEBRAIC_[integrationPtI][tensionIndex()];
+        Ta[integrationPtI] = ALGEBRAIC_[integrationPtI][AV_Ta];
     }
     return true;
 }

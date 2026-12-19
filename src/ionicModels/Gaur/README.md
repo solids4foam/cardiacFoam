@@ -58,46 +58,30 @@ alone is not the calcium of the cell.
 
 ## Troponin feedback
 
-Gaur takes the troponin binding rates of a Land model with one Land state
-set per calcium region. In `constant/activeTensionProperties`:
+Gaur takes the troponin binding rate of one Land model driven by the
+averaged `Cai`, as `TNNP` does. In `constant/activeTensionProperties`:
 
     activeTensionModel  LandNiederer;
-    calciumRegions      2;
     troponinFeedback    yes;
 
-- Land region 1 reads `cai`, Land region 2 reads `cai2`; both read the same
-  fibre stretch and stretch rate.
-- Troponin leaves `Bcai` and `Bcai2`, and each balance subtracts
-  `trpnmax·dTRPN_k/dt` of its own Land region inside the bracket.
-- The active tension of the cell is
-  `vmyo1frac·Ta1 + (1 − vmyo1frac)·Ta2`, with each cell's own `vmyo1frac`.
+- Troponin leaves the rapid buffers `Bcai` and `Bcai2`.
+- The calcium bound, `trpnmax·dTRPN/dt` over the whole cytosol, is taken
+  from each region in proportion to its calcium:
 
-This runs with the scalar `Gaur` and `LandNiederer` in a shared cell system
-(`activeTensionSignal electro` or `localCells`). `LandNiedererBatched` has one
-region and stops at set-up with `calciumRegions 2`; `troponinFeedback yes`
-with a one-region tension model stops at set-up for Gaur. The whole-batch and
-CUDA kernels of `GaurBatched` do not take the rates. With `calciumRegions 2`
-and `troponinFeedback no`, each Land region is driven by its own calcium and
-Gaur keeps its rapid troponin buffers. Without `calciumRegions 2`, one Land
-model is driven by the averaged `Cai`.
+      J_trpn,k = trpnmax · dTRPN/dt · cai_k / cai_avg
 
-Why this coupling: troponin binds the calcium of its own region, and
-thin-filament activation and crossbridge cycling are local to each
-sarcomere. The myofibrils of the two regions work in parallel at the same
-cell length, so their forces add by volume. With `cai = cai2` it reduces to
-a single Land model.
+  Since `vmyo1frac·cai + (1 − vmyo1frac)·cai2 = cai_avg`, the volume
+  average of the two fluxes is `trpnmax·dTRPN/dt`, the bound calcium of
+  the published buffer and of `TNNP`.
 
-Two alternatives were rejected:
+Why the split: during the upstroke `cai` rises while `cai2` is still at
+rest. The same flux taken from both regions would take from `cai2` calcium
+it does not hold; the split takes almost none from a region at rest.
+Without feedback the rapid buffers are the published ones.
 
-- One Land model driven by the averaged `Cai`, returning one binding flux to
-  both regions. During the upstroke `cai` rises while `cai2` is still at
-  rest; the binding flux taken from `cai2`, after its calmodulin-only buffer
-  factor (about 0.05), empties `cai2` within about 1 ms.
-- One Land model with a troponin state per region and one set of
-  crossbridges driven by the averaged troponin occupancy. It binds calcium
-  locally, but averaging the occupancy before the nonlinear tropomyosin and
-  crossbridge activation makes every crossbridge sense the troponin state
-  of the whole cell.
+This runs in a shared cell system with the ionic model, with `Gaur` or the
+per-cell host path of `GaurBatched`; the whole-batch and CUDA kernels of
+`GaurBatched` do not take the rate.
 
 Land 2017 is fitted to human data. Its troponin binding (`ca50 = 0.805` µM,
 Hill coefficient 2) differs from Gaur's rapid buffer (`kmtrpn = 0.5`

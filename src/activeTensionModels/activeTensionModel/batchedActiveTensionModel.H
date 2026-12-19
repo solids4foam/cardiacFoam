@@ -85,9 +85,7 @@ class batchedActiveTensionModel
 
 protected:
 
-    //- State of the Ca-bound troponin fraction, whose rate the model
-    //  publishes as the troponin binding rate, or -1 for a model without
-    //  troponin
+    //- State whose rate is published as the troponin binding rate, or -1
     virtual label troponinStateIndex() const { return -1; }
 
     virtual void evaluateReaction

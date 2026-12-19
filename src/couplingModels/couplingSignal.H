@@ -36,28 +36,17 @@ enum class CouplingSignal
                             //  positive when binding (1/ms)
     ACTIVE_TENSION,         //- Active tension (kPa)
     STRETCH,                //- Fibre stretch (-)
-    STRETCH_RATE,           //- Rate of fibre stretch (1/ms)
-    CAI_REGION_1,           //- Ca concentration of the first cytosolic
-                            //  region of a two-region model (mM)
-    CAI_REGION_2,           //- Ca concentration of its second region (mM)
-    REGION_1_FRACTION,      //- Volume fraction of the first region (-)
-    TROPONIN_BINDING_RATE_REGION_1, //- Troponin binding rate in the first
-                                    //  region (1/ms)
-    TROPONIN_BINDING_RATE_REGION_2  //- Troponin binding rate in the second
-                                    //  region (1/ms)
+    STRETCH_RATE            //- Rate of fibre stretch (1/ms)
 };
 
 //- Number of coupling signals
-constexpr int nCouplingSignals =
-    int(CouplingSignal::TROPONIN_BINDING_RATE_REGION_2) + 1;
+constexpr int nCouplingSignals = int(CouplingSignal::STRETCH_RATE) + 1;
 
 inline const char* couplingSignalName(const CouplingSignal s)
 {
     static const char* const names[] =
     {
-        "Vm", "Cai", "troponinBindingRate", "Ta", "stretch", "stretchRate",
-        "CaiRegion1", "CaiRegion2", "region1Fraction",
-        "troponinBindingRateRegion1", "troponinBindingRateRegion2"
+        "Vm", "Cai", "troponinBindingRate", "Ta", "stretch", "stretchRate"
     };
     static_assert
     (
@@ -74,18 +63,6 @@ constexpr couplingSignalSet couplingSignalBit(const CouplingSignal s)
 {
     return 1u << unsigned(s);
 }
-
-//- The troponin binding rates: of a one-region model, or of each region
-constexpr couplingSignalSet troponinBindingRates =
-    couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE)
-  | couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE_REGION_1)
-  | couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE_REGION_2);
-
-//- The calcium signals of a model with two cytosolic regions
-constexpr couplingSignalSet calciumRegionSignals =
-    couplingSignalBit(CouplingSignal::CAI_REGION_1)
-  | couplingSignalBit(CouplingSignal::CAI_REGION_2)
-  | couplingSignalBit(CouplingSignal::REGION_1_FRACTION);
 
 } // End namespace Foam
 

@@ -25,10 +25,10 @@ breaks existing cases with **Breaking**.
   binding rate of a tension model with `troponinFeedback yes`. `TNNP` takes
   it (new constant `Tn_c_max`, the troponin share of `Buf_c`), and
   `LandNiederer` and `LandNiedererBatched` supply it.
-- `LandNiederer` with `calciumRegions 2` runs one Land state set per calcium
-  region of an ionic model with two regions and returns their
-  volume-weighted tension. With `troponinFeedback yes`, `Gaur` takes the
-  troponin binding rate of each region in that region's calcium balance.
+- `Gaur` takes the troponin binding rate of `LandNiederer` with
+  `troponinFeedback yes`: troponin leaves the rapid buffers of both calcium
+  regions, and the calcium it binds is taken from each region in
+  proportion to its calcium.
 - Tutorial `electrophysiologyProtocols/batchedBackends`: one slab run with the
   scalar ionic model, the batched model on the CPU and the batched model on a
   CUDA device, with a comparison of results and times.

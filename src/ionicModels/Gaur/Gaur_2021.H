@@ -659,7 +659,7 @@ GaurcomputeVariables
     double* ALGEBRAIC,
     bool solveVmWithinODESolver,
     const Foam::StimulusProtocol& stimulus,
-    const double* troponinBindingRates
+    const double* troponinBindingRate
 )
 {
 /* diffusion */
@@ -899,14 +899,20 @@ GaurcomputeVariables
 
     /* ionic_concentrations */
     ALGEBRAIC[AV_Bcacsr] = 1.0 / (1.0 + CONSTANTS[AC_csqnmax] * CONSTANTS[AC_kmcsqn] / ((CONSTANTS[AC_kmcsqn] + STATES[cacsr]) * (CONSTANTS[AC_kmcsqn] + STATES[cacsr])));
-    // With the troponin binding rates of a tension model, troponin leaves
-    // the rapid buffers and each region binds trpnmax times its own rate.
+    //- Troponin bound at the tension model's rate, taken from each region in proportion to cai_k/cai_avg
     const double trpnRapid =
-        troponinBindingRates ? 0.0 : CONSTANTS[AC_trpnmax];
-    const double trpnFlux1 = troponinBindingRates
-        ? CONSTANTS[AC_trpnmax] * troponinBindingRates[0] : 0.0;
-    const double trpnFlux2 = troponinBindingRates
-        ? CONSTANTS[AC_trpnmax] * troponinBindingRates[1] : 0.0;
+        troponinBindingRate ? 0.0 : CONSTANTS[AC_trpnmax];
+    double trpnFlux1 = 0.0;
+    double trpnFlux2 = 0.0;
+    if (troponinBindingRate)
+    {
+        const double caiAvg =
+            CONSTANTS[AC_vmyo1frac] * STATES[cai]
+          + (1.0 - CONSTANTS[AC_vmyo1frac]) * STATES[cai2];
+        const double flux = CONSTANTS[AC_trpnmax] * (*troponinBindingRate);
+        trpnFlux1 = caiAvg > 0.0 ? flux * STATES[cai] / caiAvg : flux;
+        trpnFlux2 = caiAvg > 0.0 ? flux * STATES[cai2] / caiAvg : flux;
+    }
     ALGEBRAIC[AV_Bcai] = 1.0 / (1.0 + CONSTANTS[AC_cmdnmax] * CONSTANTS[AC_kmcmdn] / ((CONSTANTS[AC_kmcmdn] + STATES[cai]) * (CONSTANTS[AC_kmcmdn] + STATES[cai])) + trpnRapid * CONSTANTS[AC_kmtrpn] / ((CONSTANTS[AC_kmtrpn] + STATES[cai]) * (CONSTANTS[AC_kmtrpn] + STATES[cai])));
     ALGEBRAIC[AV_Bcai2] = 1.0 / (1.0 + CONSTANTS[AC_cmdnmax] * CONSTANTS[AC_kmcmdn] / ((CONSTANTS[AC_kmcmdn] + STATES[cai2]) * (CONSTANTS[AC_kmcmdn] + STATES[cai2])) + trpnRapid * CONSTANTS[AC_kmtrpn] / ((CONSTANTS[AC_kmtrpn] + STATES[cai2]) * (CONSTANTS[AC_kmtrpn] + STATES[cai2])));
     ALGEBRAIC[AV_Bcajsr] = 1.0 / (1.0 + CONSTANTS[AC_csqnmax] * CONSTANTS[AC_kmcsqn] / ((CONSTANTS[AC_kmcsqn] + STATES[cajsr]) * (CONSTANTS[AC_kmcsqn] + STATES[cajsr])));

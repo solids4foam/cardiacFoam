@@ -558,8 +558,7 @@ ALGEBRAIC[i_rel] =  (( CONSTANTS[a_rel]*pow(STATES[Ca_SR], 2.00000))/(pow(CONSTA
 ALGEBRAIC[i_up] = CONSTANTS[Vmax_up]/(1.00000+pow(CONSTANTS[K_up], 2.00000)/pow(STATES[Ca_i], 2.00000));
 ALGEBRAIC[i_leak] =  CONSTANTS[V_leak]*(STATES[Ca_SR] - STATES[Ca_i]);
 ALGEBRAIC[ddt_Ca_i_total] = (( (- ((ALGEBRAIC[i_CaL]+ALGEBRAIC[i_b_Ca]+ALGEBRAIC[i_p_Ca]) -  2.00000*ALGEBRAIC[i_NaCa])/( 2.00000*CONSTANTS[V_c]*CONSTANTS[F]))*CONSTANTS[Cm]+ALGEBRAIC[i_leak]) - ALGEBRAIC[i_up])+ALGEBRAIC[i_rel];
-// With a troponin binding rate, the troponin share of the rapid buffer leaves
-// Buf_c and binds calcium at that rate (Tn_c_max in mM, rate in 1/ms).
+// With a troponin binding rate, Tn_c_max leaves Buf_c and binds at that rate
 const double rapidBufferCapacity = troponinBindingRate
   ? CONSTANTS[Buf_c] - CONSTANTS[Tn_c_max]
   : CONSTANTS[Buf_c];

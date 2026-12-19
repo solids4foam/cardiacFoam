@@ -73,10 +73,7 @@ protected:
     mutable bool cellConstantsNeedFlattening_ = true;
 #endif
 
-    //- Troponin binding rate of the tension model for the per-cell rate
-    //  call in progress (fraction per native time unit), or null without
-    //  feedback. A model with two calcium regions gets one rate per region.
-    //  Whole-batch and device kernels run without it.
+    //- Troponin binding rate (per native time unit) for the per-cell call in progress, or null
     const scalar* troponinBindingRate() const { return troponinRate_; }
 
     configuredBatchedIonicModel

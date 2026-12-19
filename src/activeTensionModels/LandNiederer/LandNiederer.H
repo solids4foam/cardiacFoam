@@ -21,13 +21,6 @@ Class
 Description
     Original seven-state Land et al. (2017) active-tension model.
 
-    With calciumRegions 2, for an ionic model with two cytosolic calcium
-    regions, each region has its own seven Land states driven by its own
-    calcium, and the active tension of the cell is the volume-weighted sum
-    of the two. The states and algebraics then carry the suffixes _region1
-    and _region2, and AV_Ta is the tension of the cell. Two regions run only
-    in a shared cell system with the ionic model.
-
 SourceFiles
     LandNiederer.C
 
@@ -46,9 +39,6 @@ Author
 #include "PtrList.H"
 #include "scalarField.H"
 #include "scalarMatrices.H"
-
-#include <string>
-#include <vector>
 
 #include "LandNiederer_2017Names.H"
 
@@ -87,31 +77,7 @@ class LandNiederer
     mutable scalar currentLambda_;
     mutable scalar currentLambdaRate_;
 
-    //- Number of cytosolic calcium regions, each with its own Land states:
-    //  1, or 2 for an ionic model with two calcium regions
-    label regions_;
-
-    //- State and algebraic names with a region suffix, for two regions
-    std::vector<std::string> nameStore_;
-    std::vector<const char*> stateNames_;
-    std::vector<const char*> algebraicNames_;
-
     void updateDerivedConstants();
-
-    void setRegionNames();
-
-    //- Algebraic holding the active tension of the cell
-    label tensionIndex() const
-    {
-        return regions_ > 1 ? regions_*NUM_ALGEBRAIC : label(AV_Ta);
-    }
-
-    //- Calcium (mM) and volume fraction of region r from the stage
-    scalar regionCalcium(const cellSignals& stage, label r) const;
-    scalar regionFraction(const cellSignals& stage, label r) const;
-
-    //- Stop for a path that runs one region only
-    void requireOneRegion(const char* path) const;
 
 protected:
 
@@ -146,14 +112,14 @@ protected:
 
     virtual label ioNumStates() const override
     {
-        return regions_*NUM_STATES;
+        return NUM_STATES;
     }
 
     virtual const char* const* ioAlgebraicNames() const override;
 
     virtual label ioNumAlgebraic() const override
     {
-        return regions_*NUM_ALGEBRAIC + (regions_ > 1 ? 1 : 0);
+        return NUM_ALGEBRAIC;
     }
 
     virtual CouplingSignal driveSignal() const override
@@ -190,32 +156,21 @@ public:
     {
         cellStateView view;
         view.rows = &STATES_;
-        view.width = regions_*NUM_STATES;
+        view.width = NUM_STATES;
         view.points = STATES_.size();
         return view;
     }
-    label cellSize(unsigned) const override { return regions_*NUM_STATES; }
+    label cellSize(unsigned) const override { return NUM_STATES; }
     couplingSignalSet requiredSignals(unsigned) const override
     {
-        return couplingSignalBit(CouplingSignal::STRETCH)
-             | couplingSignalBit(CouplingSignal::STRETCH_RATE)
-             | (
-                   regions_ > 1
-                 ? calciumRegionSignals
-                 : couplingSignalBit(CouplingSignal::CAI)
-               );
+        return couplingSignalBit(CouplingSignal::CAI)
+             | couplingSignalBit(CouplingSignal::STRETCH)
+             | couplingSignalBit(CouplingSignal::STRETCH_RATE);
     }
     couplingSignalSet rateSignals() const override
     {
         return couplingSignalBit(CouplingSignal::ACTIVE_TENSION)
-             | (
-                   regions_ > 1
-                 ? couplingSignalBit
-                   (CouplingSignal::TROPONIN_BINDING_RATE_REGION_1)
-                 | couplingSignalBit
-                   (CouplingSignal::TROPONIN_BINDING_RATE_REGION_2)
-                 : couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE)
-               );
+             | couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE);
     }
     void initialiseCell(label i, scalar* y, unsigned) const override
     {

@@ -105,8 +105,7 @@ tissue, and seeds each member's cells and their tension states.
 Set `troponinFeedback yes;` in `constant/activeTensionProperties`
 for same-stage troponin binding feedback from the Land models to an
 ionic model that takes it: `LandNiedererTWorld` to `TWorld`,
-`LandNiederer` (scalar or batched) to `TNNP`, and `LandNiederer` with
-`calciumRegions 2` to `Gaur`, one rate per calcium region (see
+and `LandNiederer` (scalar or batched) to `TNNP` and to `Gaur` (see
 [Gaur](../ionicModels/Gaur/README.md#troponin-feedback)). The default is off. In
 `TNNP` the rate replaces the troponin share `Tn_c_max` of the rapid
 buffer `Buf_c` (Radišić et al., MOX Report 16/2025, eq. 25); `Buf_c`

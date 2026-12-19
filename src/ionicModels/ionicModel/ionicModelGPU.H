@@ -544,14 +544,6 @@ public:
                     );
                 }
             }
-            else if (hasSignal(s))
-            {
-                return calciumRegionSignal
-                (
-                    i, s,
-                    [this, i](const label j) { return gpuStateValue(i, j); }
-                );
-            }
 
             return ionicModel::signal(i, s);
         }

@@ -87,9 +87,7 @@ protected:
     //- Constants of integration point i
     virtual scalarField& constants(const label integrationPtI) const = 0;
 
-    //- Troponin binding rate of the tension model for the rate call in
-    //  progress (fraction per native time unit), or null without feedback.
-    //  A model with two calcium regions gets one rate per region.
+    //- Troponin binding rate (per native time unit) for the rate call in progress, or null
     const scalar* troponinBindingRate() const { return troponinRate_; }
 
 private:

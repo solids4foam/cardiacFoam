@@ -42,20 +42,10 @@ void checkRestart(bool ionicLoaded, bool tensionLoaded)
 
 couplingSignalSet selectedExchanges(const activeTensionModel& tension)
 {
-    if (!tension.dict().lookupOrDefault<Switch>("troponinFeedback", false))
-    {
-        return 0;
-    }
-    // The binding rates the tension model supplies: one, or one per
-    // calcium region
-    const couplingSignalSet supplied =
-        tension.cellOde()
-      ? tension.cellOde()->rateSignals() & troponinBindingRates
-      : 0u;
     return
-        supplied
-      ? supplied
-      : couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE);
+        tension.dict().lookupOrDefault<Switch>("troponinFeedback", false)
+      ? couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE)
+      : couplingSignalSet(0);
 }
 
 void mountReaction
@@ -226,23 +216,10 @@ void mount
             << couplingSignalNames(layout.exchanges)
             << " needs one model that provides it and one that consumes it"
             << " in " << names << ". The models consume ["
-            << couplingSignalNames(needed & troponinBindingRates)
+            << couplingSignalNames(needed & layout.exchanges)
             << "] and supply ["
-            << couplingSignalNames(supplied & troponinBindingRates)
-            << "]"
-            << (
-                   (needed & troponinBindingRates)
-                == (
-                       couplingSignalBit
-                       (CouplingSignal::TROPONIN_BINDING_RATE_REGION_1)
-                     | couplingSignalBit
-                       (CouplingSignal::TROPONIN_BINDING_RATE_REGION_2)
-                   )
-                 ? "; an ionic model with two calcium regions needs the"
-                   " scalar LandNiederer with calciumRegions 2"
-                 : ""
-               )
-            << exit(FatalIOError);
+            << couplingSignalNames(supplied & layout.exchanges)
+            << "]" << exit(FatalIOError);
     }
 
     // The provider supplies what neither a model nor the caller does.
