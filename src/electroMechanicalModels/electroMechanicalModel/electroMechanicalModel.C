@@ -145,7 +145,6 @@ Foam::electroMechanicalModel::New
 
     Info<< "Selecting electroMechanicalModel " << modelType << endl;
 
-#if (OPENFOAM >= 2112)
     auto* ctorPtr = dictionaryConstructorTable(modelType);
 
     if (!ctorPtr)
@@ -158,25 +157,6 @@ Foam::electroMechanicalModel::New
             *dictionaryConstructorTablePtr_
         ) << exit(FatalIOError);
     }
-
-#else
-    dictionaryConstructorTable::iterator cstrIter =
-        dictionaryConstructorTablePtr_->find(modelType);
-
-    if (cstrIter == dictionaryConstructorTablePtr_->end())
-    {
-        FatalErrorIn
-        (
-            "electroMechanicalModel::New(Time&, const word&)"
-        )   << "Unknown electroMechanicalModel type " << modelType
-            << endl << endl
-            << "Valid electroMechanicalModel types are :" << endl
-            << dictionaryConstructorTablePtr_->toc()
-            << exit(FatalError);
-    }
-
-    auto* ctorPtr = cstrIter();
-#endif
 
     return autoPtr<electroMechanicalModel>(ctorPtr(runTime, region));
 }

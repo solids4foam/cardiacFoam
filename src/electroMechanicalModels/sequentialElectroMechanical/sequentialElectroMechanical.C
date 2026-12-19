@@ -223,7 +223,6 @@ sequentialElectroMechanical::sequentialElectroMechanical
         )
     ),
     verificationModelPtr_(),
-    activeTensionRequirements_(activeTensionModel_->requirements()),
     templateProviderPtr_(),
     staticActivation_(false),
     activationSolved_(false)
@@ -260,7 +259,6 @@ sequentialElectroMechanical::sequentialElectroMechanical
                 electro().mesh(), dict.subDict("localCells"), activeTensionModel_()
             )
         );
-        activeTensionRequirements_.needsLambda = true;
         staticActivation_ = true;
         activationSolved_ = runTime.value() != 0;
         if (activationSolved_)
@@ -317,26 +315,6 @@ sequentialElectroMechanical::sequentialElectroMechanical
 
         Info<< "    Registered f0 in solid objectRegistry, read from time "
             << f0Header.instance().c_str() << "." << nl << endl;
-    }
-
-    if (activeTensionRequirements_.needsLambda)
-    {
-        if (!solid().mesh().foundObject<volVectorField>("D"))
-        {
-            FatalErrorInFunction
-                << "Active tension model '" << activeTensionModel_->type()
-                << "' requires fibre stretch (lambda) but field D "
-                << "is not in the solid objectRegistry."
-                << abort(FatalError);
-        }
-        if (!solid().mesh().foundObject<volVectorField>("f0"))
-        {
-            FatalErrorInFunction
-                << "Active tension model '" << activeTensionModel_->type()
-                << "' requires fibre stretch (lambda) but field f0 "
-                << "is not in the solid objectRegistry."
-                << abort(FatalError);
-        }
     }
 
     const bool activeTensionRestarted =
@@ -433,25 +411,6 @@ void sequentialElectroMechanical::writeFields(const Time& runTime)
 void sequentialElectroMechanical::updateLambda()
 {
     const fvMesh& solidMesh = solid().mesh();
-
-    const bool hasD  = solidMesh.foundObject<volVectorField>("D");
-    const bool hasF0 = solidMesh.foundObject<volVectorField>("f0");
-
-    if (!hasD || !hasF0)
-    {
-        if (activeTensionRequirements_.needsLambda)
-        {
-            FatalErrorInFunction
-                << "Active tension model '" << activeTensionModel_->type()
-                << "' requires fibre stretch (lambda) but field "
-                << (!hasD ? "D" : "f0")
-                << " disappeared from the solid objectRegistry at t="
-                << runTime().value() << "."
-                << abort(FatalError);
-        }
-        lambdaField_ = 1.0;
-        return;
-    }
 
     const volVectorField& D  = solidMesh.lookupObject<volVectorField>("D");
     const volVectorField& f0 = solidMesh.lookupObject<volVectorField>("f0");

@@ -81,9 +81,6 @@ class sequentialElectroMechanical
         //- Optional coupled electromechanics verification model
         autoPtr<electromechanicalVerificationModel> verificationModelPtr_;
 
-        //- Cached requirements declared by the active tension model at construction
-        activeTensionModel::Requirements activeTensionRequirements_;
-
         //- Active tension signal from templates (activeTensionSignal templates)
         autoPtr<templateSignalProvider> templateProviderPtr_;
 
@@ -99,8 +96,7 @@ class sequentialElectroMechanical
         //- Update lambdaField_ (fibre stretch) from the solid deformation.
         //  lambda = sqrt(f0 & C & f0) = mag(F & f0), with F = I + grad(D)^T.
         //  Uses the displacement from the previous converged step (explicit
-        //  coupling), consistent with the sequential scheme. Falls back to
-        //  1.0 if D or f0 are not available on the solid mesh.
+        //  coupling), consistent with the sequential scheme.
         void updateLambda();
 
         //- Disallow default bitwise copy construct
