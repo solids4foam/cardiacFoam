@@ -70,13 +70,10 @@ eikonalECG::eikonalECG
         heterogeneityDict_ = *dictionaries.heterogeneityDict();
     }
 
-    const word verifierType =
-        dict.lookupOrDefault<word>("ecgVerificationModel", word::null);
-
-    word verifierTypeModern = word::null;
+    word verifierType = word::null;
     if (dict.found("verificationModel"))
     {
-        verifierTypeModern =
+        verifierType =
             dict.subDict("verificationModel").lookupOrDefault<word>
             (
                 "type",
@@ -84,11 +81,7 @@ eikonalECG::eikonalECG
             );
     }
 
-    if
-    (
-        verifierType == "manufacturedEikonalECGVerifier"
-     || verifierTypeModern == "manufacturedEikonalECGVerifier"
-    )
+    if (verifierType == "manufacturedEikonalECGVerifier")
     {
         useManufacturedTemplate_ = true;
         eikonalECG_templates::readManufacturedTemplate
@@ -130,12 +123,10 @@ eikonalECG::eikonalECG
             FatalErrorInFunction
                 << "eikonalECG personalizedTemplates cannot be combined "
                 << "with a manufactured ECG configuration "
-                << "(ecgVerificationModel / verificationModel.type == "
+                << "(verificationModel.type == "
                 << "manufacturedEikonalECGVerifier)."
                 << exit(FatalError);
         }
-
-        ionicTemplates::checkControls(personalizedTemplatesDict_);
     }
 }
 

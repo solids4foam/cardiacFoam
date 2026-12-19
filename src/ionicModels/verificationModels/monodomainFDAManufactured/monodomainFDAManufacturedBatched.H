@@ -188,8 +188,6 @@ public:
         label sourceStart = 0
     ) override;
 
-    virtual void clearManufacturedSourceTerm() override;
-
     virtual void derivatives
     (
         const scalar t,

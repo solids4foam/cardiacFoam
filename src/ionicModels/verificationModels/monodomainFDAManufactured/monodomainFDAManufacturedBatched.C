@@ -305,15 +305,6 @@ void Foam::monodomainFDAManufacturedBatched::setManufacturedSourceTerm
 }
 
 
-void Foam::monodomainFDAManufacturedBatched::clearManufacturedSourceTerm()
-{
-    manufacturedSourceTermPtr_ = nullptr;
-    manufacturedSourceChi_ = 1.0;
-    manufacturedSourceCm_ = 1.0;
-    manufacturedSourceStart_ = 0;
-}
-
-
 void Foam::monodomainFDAManufacturedBatched::solveODE
 (
     const scalar stepStartTime,

@@ -300,9 +300,6 @@ class ionicModel
             (void)sourceStart;
         }
 
-        virtual void clearManufacturedSourceTerm()
-        {}
-
         virtual ionicModelIO::VmTransform ioVmTransform() const
         {
             return nullptr;
@@ -580,14 +577,6 @@ public:
             return sex_;
         }
 
-        virtual word sexName() const
-        {
-            const label s = sex_;
-            return (s == 1) ? "male" :
-                   (s == 2) ? "female" :
-                              "neutral";
-        }
-
         //- Getter for 1 cell inside the CellML ODE
         const Switch& solveVmWithinODESolver() const
         {
@@ -719,27 +708,6 @@ public:
                 result[i] = word(names[i]);
             }
             return result;
-        }
-
-        //- Return algebraic values at an integration point
-        scalarField algebraicVariableValues
-        (const label integrationPtI = 0) const
-        {
-            const auto* algebraicPtr = ioAlgebraicPtr();
-            if (!algebraicPtr || algebraicPtr->empty())
-            {
-                return scalarField();
-            }
-
-            if (integrationPtI < 0 || integrationPtI >= algebraicPtr->size())
-            {
-                FatalErrorInFunction
-                    << "Requested integration point " << integrationPtI
-                    << " but valid range is [0, " << (algebraicPtr->size() - 1)
-                    << "]." << exit(FatalError);
-            }
-
-            return (*algebraicPtr)[integrationPtI];
         }
 
         virtual List<word> supportedTissueTypes() const

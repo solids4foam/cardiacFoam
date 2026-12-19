@@ -51,12 +51,6 @@ struct DynamicTemplate
     scalarField valuesCai;  // mM, direct ionicModel::signal(CAI) output; empty without Cai
 };
 
-//- nBeats overrides ionicModelConfig.singleCellStimulus.nstim1; neither
-//  dict is mutated. Returns one template per anchor: one entry per region
-//  for mode namedRegions (sorted by rangeMin, matching
-//  ionicHeterogeneity::parseNamedFieldRegions()'s own order) or mode
-//  cellZoneRegions (in the order 'regions' declares them). Fatals on any
-//  other heterogeneityDict.mode.
 //- One template per region; regionStates seeds each region's cell from its single-cell state file; an empty heterogeneityDict with uniformName gives one template named uniformName
 List<DynamicTemplate> generatePersonalizedTemplates
 (

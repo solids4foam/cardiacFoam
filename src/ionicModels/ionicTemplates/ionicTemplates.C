@@ -117,10 +117,8 @@ void validateTemplate(const DynamicTemplate& tpl, const word& anchor)
 
 //- tPoints/anchorNames for mode namedRegions: one anchor per region, at
 //  the midpoint of that region's "pure" sub-range (the part of its range
-//  not eaten into by a blend zone with the PREVIOUS region -- mirroring
-//  transmuralBandAnchors' own mid-band treatment, generalized to N
-//  regions). Region 0 has no left neighbour, so its pure range is its
-//  full range.
+//  not eaten into by a blend zone with the previous region). Region 0 has
+//  no left neighbour, so its pure range is its full range.
 void namedRegionAnchors
 (
     const dictionary& heterogeneityDict,
@@ -142,29 +140,12 @@ void namedRegionAnchors
             heterogeneityDict.subDict("regions")
         );
 
-    if (!heterogeneityDict.found("transitionMode"))
-    {
-        FatalErrorInFunction
-            << "ionicTemplates: ionicHeterogeneity mode "
-            << "namedRegions requires a 'transitionMode' entry."
-            << exit(FatalError);
-    }
-
     const word transitionMode(heterogeneityDict.get<word>("transitionMode"));
 
     scalar transitionWidth = 0.0;
 
     if (transitionMode == "blend")
     {
-        if (!heterogeneityDict.found("transitionWidth"))
-        {
-            FatalErrorInFunction
-                << "ionicTemplates: ionicHeterogeneity mode "
-                << "namedRegions with transitionMode blend requires a "
-                << "'transitionWidth' entry."
-                << exit(FatalError);
-        }
-
         transitionWidth = heterogeneityDict.get<scalar>("transitionWidth");
     }
     else if (transitionMode != "hard")
@@ -313,14 +294,6 @@ List<DynamicTemplate> generatePersonalizedTemplates
     }
 
     const bool uniform = heterogeneityDict.empty() && !uniformName.empty();
-
-    if (!uniform && !heterogeneityDict.found("mode"))
-    {
-        FatalErrorInFunction
-            << "ionicTemplates requires ionicHeterogeneity 'mode' "
-            << "to be set: 'namedRegions' or 'cellZoneRegions'."
-            << exit(FatalError);
-    }
 
     const word mode
     (
@@ -609,8 +582,6 @@ List<DynamicTemplate> generate
     const word& uniformName
 )
 {
-    checkControls(templatesDict);
-
     // Region states in the setIonicRestartStateDict format
     autoPtr<dictionary> regionStatesPtr;
     if (templatesDict.found("regionStates"))
@@ -732,14 +703,6 @@ List<scalarField> regionWeights
             << exit(FatalError);
     }
 
-    if (!hetDict.found("transitionMode"))
-    {
-        FatalErrorInFunction
-            << "ionicHeterogeneity mode namedRegions requires a "
-            << "'transitionMode' entry. Supported: blend, hard."
-            << exit(FatalError);
-    }
-
     const word transitionMode(hetDict.get<word>("transitionMode"));
 
     word smoothing;
@@ -747,15 +710,6 @@ List<scalarField> regionWeights
 
     if (transitionMode == "blend")
     {
-        if (!hetDict.found("transitionWidth") || !hetDict.found("smoothing"))
-        {
-            FatalErrorInFunction
-                << "ionicHeterogeneity mode namedRegions with "
-                << "transitionMode blend requires both 'transitionWidth' "
-                << "and 'smoothing' entries."
-                << exit(FatalError);
-        }
-
         transitionWidth = hetDict.get<scalar>("transitionWidth");
         smoothing = hetDict.get<word>("smoothing");
     }
@@ -772,14 +726,6 @@ List<scalarField> regionWeights
         (
             hetDict.subDict("regions")
         );
-
-    if (!hetDict.found("field"))
-    {
-        FatalErrorInFunction
-            << "ionicHeterogeneity mode namedRegions requires a "
-            << "'field' entry."
-            << exit(FatalError);
-    }
 
     const word fieldName(hetDict.get<word>("field"));
     autoPtr<volScalarField> tReadPtr;
@@ -862,6 +808,8 @@ void generateWithWeights
     List<scalarField>& weights
 )
 {
+    checkControls(templatesDict);
+
     if (!templatesDict.found("ionicModels"))
     {
         if (!hetDictPtr)
