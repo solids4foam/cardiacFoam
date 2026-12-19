@@ -56,7 +56,7 @@ the tension model together with an ionic model:
 | --- | --- | --- |
 | `NashPanfilov` | voltage | tension, as a state |
 | `NashPanfilovBatched` | voltage | tension |
-| `LandNiederer`, `LandNiedererBatched` | calcium | tension |
+| `LandNiederer`, `LandNiedererBatched` | calcium | tension, troponin binding rate |
 | `LandNiedererTWorld`, `LandNiedererTWorldBatched` | calcium | tension, troponin binding rate |
 | `ManufacturedElectromechanics` | — | — |
 

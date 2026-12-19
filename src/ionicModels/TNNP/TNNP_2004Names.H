@@ -65,6 +65,7 @@ enum CONSTANTS_INDEX {
     Vmax_up,
     Buf_c,
     K_buf_c,
+    Tn_c_max,
     Buf_sr,
     K_buf_sr,
     V_sr,
@@ -187,6 +188,17 @@ void
 TNNPinitConsts(double* CONSTANTS, double* RATES, double *STATES, int tissueFlag, const Foam::dictionary& stimulus);
 void
 TNNPcomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STATES, double* ALGEBRAIC, bool solveVmWithinODESolver, const Foam::StimulusProtocol& stimulus);
+//- Rates of the TNNP states, with the optional troponin binding rate (1/ms) of a tension model
 void
-TNNPcomputeRates(double VOI, double* CONSTANTS, double* RATES, double* STATES, double* ALGEBRAIC, bool solveVmWithinODESolver, const Foam::StimulusProtocol& stimulus);
+TNNPcomputeRates
+(
+    double VOI,
+    double* CONSTANTS,
+    double* RATES,
+    double* STATES,
+    double* ALGEBRAIC,
+    bool solveVmWithinODESolver,
+    const Foam::StimulusProtocol& stimulus,
+    const double* troponinBindingRate = nullptr
+);
 

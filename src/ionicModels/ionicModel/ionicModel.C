@@ -240,7 +240,10 @@ Foam::scalar Foam::ionicModel::signal(const label i,
         const label caiIdx = calciumStateIndex();
         if (caiIdx >= 0 && caiIdx < state.size())
         {
-            return state[caiIdx];
+            return cytosolicCalcium
+            (
+                i, [&state](const label j) { return state[j]; }
+            );
         }
     }
 

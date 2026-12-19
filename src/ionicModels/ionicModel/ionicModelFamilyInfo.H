@@ -50,6 +50,12 @@ struct ionicModelFamilyInfo
     scalar spanMv = 1;
     scalar offsetMv = 0;
     ionicModelIO::VmTransform vmTransform = nullptr;
+    //- Constant holding the troponin capacity (mM) for troponin feedback, or -1
+    label troponinCapacityI = -1;
+    //- Second cytosolic calcium state, or -1; the calcium signal is then the volume average
+    label calcium2StateI = -1;
+    //- Constant holding the volume fraction of the calciumStateI region
+    label calcium1FractionI = -1;
 
     // Preserve the arithmetic order of each backend at the PDE boundary.
     scalar timeScale() const { return 1000/timeDivisor; }

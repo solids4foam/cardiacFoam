@@ -65,7 +65,13 @@ class batchedActiveTensionModel
         }
         couplingSignalSet rateSignals() const override
         {
-            return couplingSignalBit(CouplingSignal::ACTIVE_TENSION);
+            return couplingSignalBit(CouplingSignal::ACTIVE_TENSION)
+                 | (
+                       model_.troponinStateIndex() >= 0
+                     ? couplingSignalBit
+                       (CouplingSignal::TROPONIN_BINDING_RATE)
+                     : 0u
+                   );
         }
         void initialiseCell(label, scalar*, unsigned) const override;
         void cellRates
@@ -78,6 +84,9 @@ class batchedActiveTensionModel
     reactionBlock reaction_{*this};
 
 protected:
+
+    //- State whose rate is published as the troponin binding rate, or -1
+    virtual label troponinStateIndex() const { return -1; }
 
     virtual void evaluateReaction
     (

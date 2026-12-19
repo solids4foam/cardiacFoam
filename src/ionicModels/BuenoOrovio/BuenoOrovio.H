@@ -74,7 +74,7 @@ class BuenoOrovio
         //- No copy assignment
         void operator=(const BuenoOrovio&) = delete;
 
-        scalarField& constants(const label integrationPtI) const;
+        scalarField& constants(const label integrationPtI) const override;
 
 protected:
         virtual const PtrList<scalarField>* ioAlgebraicPtr() const override

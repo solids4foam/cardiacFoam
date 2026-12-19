@@ -585,6 +585,11 @@ void batchedActiveTensionModel::reactionBlock::cellRates
     model_.evaluateReaction(i, t*scale, input, stage, values, r, a);
     stage[CouplingSignal::ACTIVE_TENSION] = model_.activeTensionFromHotPath(i, values, a);
     forAll(r, j) r[j] *= scale;
+    const label trpn = model_.troponinStateIndex();
+    if (trpn >= 0)
+    {
+        stage[CouplingSignal::TROPONIN_BINDING_RATE] = r[trpn];
+    }
 }
 
 void batchedActiveTensionModel::reactionBlock::batchRates(const cellBatch& batch) const

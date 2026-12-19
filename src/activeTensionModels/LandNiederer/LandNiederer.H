@@ -169,7 +169,8 @@ public:
     }
     couplingSignalSet rateSignals() const override
     {
-        return couplingSignalBit(CouplingSignal::ACTIVE_TENSION);
+        return couplingSignalBit(CouplingSignal::ACTIVE_TENSION)
+             | couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE);
     }
     void initialiseCell(label i, scalar* y, unsigned) const override
     {

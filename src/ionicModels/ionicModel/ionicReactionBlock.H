@@ -37,26 +37,66 @@ class ionicReactionBlock final : public cellOdeModel
     mutable scalarField y_, rates_;
     mutable List<cellGate> gates_;
 
+    //- Troponin binding rate of the tension model, in native time
+    mutable scalar troponinRate_ = 0;
+
     label calcium() const
     {
         return model_.familyInfo().calciumStateI;
     }
 
+    //- Is the troponin binding rate selected and taken by the model?
+    bool troponinFeedback(unsigned exchanges) const
+    {
+        return model_.familyInfo().troponinCapacityI >= 0
+            && (exchanges & couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE));
+    }
+
     template<class Read>
-    void publish(Read read, cellSignals& stage) const
+    void publish(label i, Read read, cellSignals& stage) const
     {
         const auto& u = model_.familyInfo();
         stage[CouplingSignal::VM] = read(u.voltageStateI)*u.spanMv - u.offsetMv;
-        if (calcium() >= 0) stage[CouplingSignal::CAI] = read(calcium());
+        if (calcium() >= 0)
+        {
+            stage[CouplingSignal::CAI] = model_.cytosolicCalcium(i, read);
+        }
     }
 
 public:
     explicit ionicReactionBlock(Model& model) : model_(model) {}
 
+    //- Run evaluate with the stage's troponin binding rate held by the model for that call only
+    template<class Evaluate>
+    void withTroponinRates
+    (
+        const cellSignals& stage, unsigned exchanges, Evaluate evaluate
+    ) const
+    {
+        struct release
+        {
+            Model& model;
+            ~release() { model.troponinRate_ = nullptr; }
+        } guard{model_};
+
+        if (troponinFeedback(exchanges))
+        {
+            // Per ms to per native time unit
+            const scalar divisor = model_.familyInfo().timeDivisor;
+            troponinRate_ = divisor*stage[CouplingSignal::TROPONIN_BINDING_RATE];
+            model_.troponinRate_ = &troponinRate_;
+        }
+        evaluate();
+    }
+
     label cellSize(unsigned) const override { return model_.familyInfo().nStates; }
-    // A model takes a signal of another model only where its own
-    // equations have the switch for it.
-    couplingSignalSet requiredSignals(unsigned) const override { return 0; }
+    //- The troponin binding rate, for a model that names its troponin capacity
+    couplingSignalSet requiredSignals(unsigned exchanges) const override
+    {
+        return troponinFeedback(exchanges)
+          ? couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE)
+          : 0u;
+    }
     unsigned stateSignals() const override
     {
         return couplingSignalBit(CouplingSignal::VM)
@@ -70,9 +110,9 @@ public:
         for (label j=0; j<view.width; ++j) y[j] = view.value(i, j);
     }
 
-    void publishCell(const scalar* y, cellSignals& stage) const override
+    void publishCell(label i, const scalar* y, cellSignals& stage) const override
     {
-        publish([&](label j) { return y[j]; }, stage);
+        publish(i, [&](label j) { return y[j]; }, stage);
     }
 
     void publishBatch(const cellBatch& batch) const override
@@ -81,7 +121,10 @@ public:
         for (label k=0; k<batch.count; ++k)
         {
             const label i = batch.point(k);
-            publish([&](label j) { return view.value(i, j); }, batch.signals[k]);
+            publish
+            (
+                i, [&](label j) { return view.value(i, j); }, batch.signals[k]
+            );
         }
     }
 
@@ -99,7 +142,8 @@ public:
     void cellRates
     (
         label i, scalar t, const scalar* y, scalar* rates,
-        const cellOdeInputs& input, cellSignals&, unsigned, cellGate* gates
+        const cellOdeInputs& input, cellSignals& stage, unsigned exchanges,
+        cellGate* gates
     ) const override
     {
         const auto& u = model_.familyInfo();
@@ -111,7 +155,11 @@ public:
                 model_.stimulusProtocol(), input.stimulated
             );
         }
-        model_.trialRates(i, nativeTime, y, rates, gates);
+        withTroponinRates
+        (
+            stage, exchanges,
+            [&]() { model_.trialRates(i, nativeTime, y, rates, gates); }
+        );
         if (u.timeDivisor != 1)
         {
             for (label j=0; j<u.nStates; ++j)

@@ -198,6 +198,7 @@ void LandNiederer::cellRates
         stage[CouplingSignal::STRETCH], limitedStretchRate(stage)
     );
     stage[CouplingSignal::ACTIVE_TENSION] = a[AV_Ta];
+    stage[CouplingSignal::TROPONIN_BINDING_RATE] = rates[TRPN];
 }
 
 void LandNiederer::acceptReaction

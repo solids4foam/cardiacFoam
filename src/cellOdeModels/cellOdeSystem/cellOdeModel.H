@@ -144,7 +144,7 @@ public:
     virtual couplingSignalSet requiredSignals(unsigned exchanges) const = 0;
 
     virtual void initialiseCell(label point, scalar* y, unsigned exchanges) const = 0;
-    virtual void publishCell(const scalar*, cellSignals&) const {}
+    virtual void publishCell(label point, const scalar*, cellSignals&) const {}
 
     virtual void cellRates
     (

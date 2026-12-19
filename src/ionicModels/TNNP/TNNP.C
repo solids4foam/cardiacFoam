@@ -46,17 +46,22 @@ namespace Foam
 {
     const ionicModelFamilyInfo& TNNPFamilyInfo()
     {
-        static const ionicModelFamilyInfo info
+        static const ionicModelFamilyInfo info = []()
         {
-            NUM_CONSTANTS,
-            NUM_STATES,
-            NUM_ALGEBRAIC,
-            TNNP_CONSTANTS_NAMES,
-            TNNP_STATES_NAMES,
-            TNNP_ALGEBRAIC_NAMES,
-            V,
-            Ca_i
-        };
+            ionicModelFamilyInfo i
+            {
+                NUM_CONSTANTS,
+                NUM_STATES,
+                NUM_ALGEBRAIC,
+                TNNP_CONSTANTS_NAMES,
+                TNNP_STATES_NAMES,
+                TNNP_ALGEBRAIC_NAMES,
+                V,
+                Ca_i
+            };
+            i.troponinCapacityI = Tn_c_max;
+            return i;
+        }();
         return info;
     }
 }
@@ -260,7 +265,8 @@ Foam::scalar Foam::TNNP::finishPoint(label i, scalar tEnd)
         STATESI.data(),
         ALGEBRAICI.data(),
         solveVmWithinODESolver(),
-        stimulusProtocol()
+        stimulusProtocol(),
+        troponinBindingRate()
     );
     return ALGEBRAICI[Iion_cm];
 }
@@ -316,7 +322,8 @@ void Foam::TNNP::nativeRates
         const_cast<scalar*>(y),
         ALGEBRAIC_TMP.data(),
         solveVmWithinODESolver(),
-        stimulusProtocol()
+        stimulusProtocol(),
+        troponinBindingRate()
     );
 
     if (!solveVmWithinODESolver())

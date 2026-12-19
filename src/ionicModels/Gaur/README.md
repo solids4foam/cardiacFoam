@@ -41,5 +41,50 @@ Here the gap flux enters `cai2` as `Jgap·vmyo1/vmyo2`, so the calcium that
 leaves one region arrives in the other. No other term is changed. The
 release trigger `Rel2`, the net calcium influx that opens `Jrel2`, keeps
 `Jgap` unscaled as published, so it does not equal the bracket of the
-`cai2` balance. Gaur results therefore
+`cai2` balance. With troponin feedback it also leaves out the
+troponin flux of the region. Gaur results therefore
 differ from those of the published model.
+
+### Calcium signal
+
+The calcium that tension models, ionic templates and `eikonalToionicWave`
+read (`Cai`) is the volume average of the two regions,
+
+    Cai = vmyo1frac·cai + (1 − vmyo1frac)·cai2
+
+the quantity the paper compares with measured [Ca²⁺]ᵢ. Each cell uses its
+own `vmyo1frac`, so `ionicConstantOverrides` apply. The t-tubular `cai`
+alone is not the calcium of the cell.
+
+## Troponin feedback
+
+Gaur takes the troponin binding rate of one Land model driven by the
+averaged `Cai`, as `TNNP` does. In `constant/activeTensionProperties`:
+
+    activeTensionModel  LandNiederer;
+    troponinFeedback    yes;
+
+- Troponin leaves the rapid buffers `Bcai` and `Bcai2`.
+- The calcium bound, `trpnmax·dTRPN/dt` over the whole cytosol, is taken
+  from each region in proportion to its calcium:
+
+      J_trpn,k = trpnmax · dTRPN/dt · cai_k / cai_avg
+
+  Since `vmyo1frac·cai + (1 − vmyo1frac)·cai2 = cai_avg`, the volume
+  average of the two fluxes is `trpnmax·dTRPN/dt`, the bound calcium of
+  the published buffer and of `TNNP`.
+
+Why the split: during the upstroke `cai` rises while `cai2` is still at
+rest. The same flux taken from both regions would take from `cai2` calcium
+it does not hold; the split takes almost none from a region at rest.
+Without feedback the rapid buffers are the published ones.
+
+This runs in a shared cell system with the ionic model, with `Gaur` or the
+per-cell host path of `GaurBatched`; the whole-batch and CUDA kernels of
+`GaurBatched` do not take the rate.
+
+Land 2017 is fitted to human data. Its troponin binding (`ca50 = 0.805` µM,
+Hill coefficient 2) differs from Gaur's rapid buffer (`kmtrpn = 0.5`
+µM, Hill coefficient 1), so with feedback the diastolic calcium and the
+transient change: pre-pace the coupled cell and compare its averaged
+transient with the published one before using it.

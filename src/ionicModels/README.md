@@ -163,6 +163,9 @@ is listed here, with the reason in the model's own README.
 | Model | Difference | Why |
 | --- | --- | --- |
 | `Gaur` | the gap flux enters `cai2` scaled by `vmyo1/vmyo2` (published: `vmyo2/vmyo1`) | the published scaling creates calcium whenever `cai` exceeds `cai2`; see [Gaur](Gaur/README.md#gap-flux-into-cai2) |
+| `Gaur` | the calcium signal `Cai` is the volume average of `cai` and `cai2` | `cai` alone is the t-tubular region only; see [Gaur](Gaur/README.md#calcium-signal) |
+| `Gaur` | with `troponinFeedback yes`, troponin leaves `Bcai` and `Bcai2`; the calcium bound at the tension model's rate is taken from `cai` and `cai2` in proportion to `cai_k/cai_avg` | dynamic, stretch-dependent troponin binding from one Land model on the averaged `Cai`; the split keeps total bound calcium at `trpnmax` times the rate and takes almost none from a region at rest; without feedback the buffers are the published ones; see [Gaur](Gaur/README.md#troponin-feedback) |
+| `TNNP` | added constant `Tn_c_max` (0.07 mM), the troponin share of `Buf_c` | used only with `troponinFeedback yes`, where the troponin binding rate of a tension model replaces that share of the rapid buffer (Radišić et al., MOX Report 16/2025, eq. 25); without feedback the equations are the published ones. The value is the troponin capacity of the O'Hara–Rudy family, not a value from that report |
 
 ### Extreme potentials
 
@@ -203,14 +206,23 @@ the block for its active state subset and optional binding feedback.
 
 Each model names its calcium state in its family information, next to
 the voltage state (`Ca_i`, `Cai`, `cai` or `calcium_Cai`, depending on the
-model). A model that names none provides no `Cai`.
+model). A model that names none provides no `Cai`. A model with two
+cytosolic calcium regions also names the second state and the constant
+holding the volume fraction of the first; its `Cai` is the volume average
+of the two (`Gaur`).
 
 A model takes a signal from another model only where its own equations
-have the switch for it. `TWorld` has one for the troponin binding rate
-of a tension model: with `troponinFeedback` on, that rate replaces the
-model's own troponin binding in the calcium balance. For any other ionic
-model `troponinFeedback` stops at set-up, because no model consumes the
-rate.
+have the switch for it. The troponin binding rate of a tension model is
+one: with `troponinFeedback` on, that rate replaces the model's own
+troponin buffering in the calcium balance. A model with the switch names
+its troponin capacity (mM) in its family information
+(`troponinCapacityI`); the calcium balance subtracts the capacity times
+the binding rate and leaves troponin out of its rapid buffer. A model with
+two calcium regions (`Gaur`) splits that flux between them by calcium. `TWorld`
+specializes its block instead, because it carries its own contraction
+states and drops them when a tension model supplies the rate. For an
+ionic model without the switch `troponinFeedback` stops at set-up,
+because no model consumes the rate.
 
 For example, pair `TNNP` with `LandNiederer` for calcium drive or with
 `NashPanfilov` for voltage drive. The CPU batch equivalents use

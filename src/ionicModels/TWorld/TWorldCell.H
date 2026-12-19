@@ -54,7 +54,7 @@ public:
         return exchanges & couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE);
     }
     void initialiseCell(label, scalar*, unsigned) const override;
-    void publishCell(const scalar*, cellSignals&) const override;
+    void publishCell(label, const scalar*, cellSignals&) const override;
     void cellRates
     (
         label, scalar, const scalar*, scalar*,

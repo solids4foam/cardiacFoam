@@ -20,6 +20,15 @@ breaks existing cases with **Breaking**.
   `LandNiedererTWorld` to `TWorld` within each stage. `activeTensionSignal
   localCells` runs ionic and tension cells driven by an eikonal activation
   (#134).
+- Troponin feedback for more cell models: an ionic model declares its
+  troponin capacity in its family information and then takes the troponin
+  binding rate of a tension model with `troponinFeedback yes`. `TNNP` takes
+  it (new constant `Tn_c_max`, the troponin share of `Buf_c`), and
+  `LandNiederer` and `LandNiedererBatched` supply it.
+- `Gaur` takes the troponin binding rate of `LandNiederer` with
+  `troponinFeedback yes`: troponin leaves the rapid buffers of both calcium
+  regions, and the calcium it binds is taken from each region in
+  proportion to its calcium.
 - Tutorial `electrophysiologyProtocols/batchedBackends`: one slab run with the
   scalar ionic model, the batched model on the CPU and the batched model on a
   CUDA device, with a comparison of results and times.
@@ -139,6 +148,9 @@ breaks existing cases with **Breaking**.
 
 ### Fixed
 
+- `Gaur` gives tension models, ionic templates and `eikonalToionicWave` the
+  volume average of its two calcium regions as `Cai`, not the t-tubular
+  `cai` alone.
 - `AlievPanfilov` (scalar): a prescribed SBDF2 voltage ramp now moves
   `Vm` by the full rate times the step; it was 12.9 times too small (#134).
 - Batched `AlievPanfilov`, `Courtemanche`, `Fabbri`, `Gaur`, `Grandi`,

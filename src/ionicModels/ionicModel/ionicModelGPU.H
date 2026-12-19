@@ -534,7 +534,14 @@ public:
 
                 if (caiIdx >= 0 && caiIdx < ioNumStates())
                 {
-                    return gpuStateValue(i, caiIdx);
+                    return cytosolicCalcium
+                    (
+                        i,
+                        [this, i](const label j)
+                        {
+                            return gpuStateValue(i, j);
+                        }
+                    );
                 }
             }
 

@@ -50,7 +50,7 @@ void configuredBatchedIonicModel::trialRates
 
 scalar configuredBatchedIonicModel::reactionCurrent
 (
-    label i, scalar t, const cellSignals&, unsigned
+    label i, scalar t, const cellSignals& stage, unsigned exchanges
 )
 {
     const scalar nativeTime = t/metadata_.timeDivisor;
@@ -63,7 +63,12 @@ scalar configuredBatchedIonicModel::reactionCurrent
     rates = Zero;
     a = Zero;
     gatherCellState(i, y);
-    evaluateState(i, nativeTime, y, rates, a);
+    // The written rates and algebraics include the troponin feedback
+    reaction_.withTroponinRates
+    (
+        stage, exchanges,
+        [&]() { evaluateState(i, nativeTime, y, rates, a); }
+    );
     scatterCellRatesAndAlgebraics(i, rates, a);
     setIOEvaluationModelTime(nativeTime);
     markIODirty();

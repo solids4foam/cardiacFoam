@@ -151,7 +151,7 @@ cellSignals cellOdeSystem::evaluate
     cellSignals stage = input.prescribed;
     for (const auto& b : blocks_)
     {
-        b.model->publishCell(y.cdata()+b.offset, stage);
+        b.model->publishCell(b.point(point), y.cdata()+b.offset, stage);
     }
     for (const auto& b : (observeOnly ? observations_ : order_))
     {

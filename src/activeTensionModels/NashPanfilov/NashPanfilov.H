@@ -155,7 +155,7 @@ public:
     {
         y[::Ta] = STATES_[i][::Ta];
     }
-    void publishCell(const scalar* y, cellSignals& stage) const override
+    void publishCell(label, const scalar* y, cellSignals& stage) const override
     {
         stage[CouplingSignal::ACTIVE_TENSION] = y[::Ta];
     }

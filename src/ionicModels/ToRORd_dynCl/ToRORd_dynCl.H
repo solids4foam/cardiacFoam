@@ -129,7 +129,7 @@ protected:
         virtual List<word> supportedTissueTypes() const override;
 
         //- Per-point constants accessor (heterogeneous when configured)
-        scalarField& constants(const label integrationPtI) const;
+        scalarField& constants(const label integrationPtI) const override;
 
         //- Build per-point transmural heterogeneity from ionicHeterogeneity
         virtual void configureIonicHeterogeneity

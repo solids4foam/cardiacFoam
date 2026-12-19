@@ -149,7 +149,7 @@ public:
     virtual List<word> supportedSexTypes() const override;
 
     //- Per-point constants accessor (heterogeneous when configured)
-    scalarField& constants(const label integrationPtI) const;
+    scalarField& constants(const label integrationPtI) const override;
 
     //- Full constants array for a tissue flag (endo 3, M 2, epi 1)
     virtual scalarField constantsForTissue

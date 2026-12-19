@@ -84,7 +84,14 @@ protected:
     virtual void nativeRates(label, scalar, const scalar*, scalar*) const = 0;
     virtual scalar finishPoint(label, scalar) = 0;
 
+    //- Constants of integration point i
+    virtual scalarField& constants(const label integrationPtI) const = 0;
+
+    //- Troponin binding rate (per native time unit) for the rate call in progress, or null
+    const scalar* troponinBindingRate() const { return troponinRate_; }
+
 private:
+    mutable const scalar* troponinRate_ = nullptr;
     standaloneBlock standalone_{*this};
     autoPtr<cellIntegrationGroup> group_;
     label activeIntegrationPoint_ = 0;
@@ -100,6 +107,21 @@ public:
     {
         return familyInfo().calciumStateI;
     }
+    label calcium2StateIndex() const override
+    {
+        return familyInfo().calcium2StateI;
+    }
+    scalar calcium1Fraction(const label i) const override
+    {
+        const label k = familyInfo().calcium1FractionI;
+        if (k < 0)
+        {
+            FatalErrorInFunction
+                << type() << " names a second calcium state but no volume"
+                << " fraction constant" << exit(FatalError);
+        }
+        return constants(i)[k];
+    }
     const cellOdeModel* cellOde() const override { return &reaction_; }
     void prepareReaction(label i, scalar volts, cellOdeInputs& input) override
     {
@@ -113,9 +135,19 @@ public:
         view.rows = &STATES_;
         return view;
     }
-    scalar reactionCurrent(label i, scalar t, const cellSignals&, unsigned) override
+    scalar reactionCurrent
+    (
+        label i, scalar t, const cellSignals& stage, unsigned exchanges
+    ) override
     {
-        return finishPoint(i, t/familyInfo().timeDivisor);
+        // The written rates and algebraics include the troponin feedback
+        scalar current = 0;
+        reaction_.withTroponinRates
+        (
+            stage, exchanges,
+            [&]() { current = finishPoint(i, t/familyInfo().timeDivisor); }
+        );
+        return current;
     }
 
 

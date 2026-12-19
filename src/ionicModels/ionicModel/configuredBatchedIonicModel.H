@@ -51,6 +51,7 @@ class configuredBatchedIonicModel
 
     mutable scalarField trialSupport_;
     scalarField reactionStates_, reactionRates_, reactionAlgebraics_;
+    mutable const scalar* troponinRate_ = nullptr;
 
     const ionicModelFamilyInfo& familyInfo() const { return metadata_; }
     void trialRates(label, scalar, const scalar*, scalar*, cellGate*) const;
@@ -71,6 +72,9 @@ protected:
     std::uint64_t cellConstantsRevision_ = 0;
     mutable bool cellConstantsNeedFlattening_ = true;
 #endif
+
+    //- Troponin binding rate (per native time unit) for the per-cell call in progress, or null
+    const scalar* troponinBindingRate() const { return troponinRate_; }
 
     configuredBatchedIonicModel
     (
@@ -199,6 +203,21 @@ public:
     label calciumStateIndex() const override
     {
         return familyInfo().calciumStateI;
+    }
+    label calcium2StateIndex() const override
+    {
+        return familyInfo().calcium2StateI;
+    }
+    scalar calcium1Fraction(const label i) const override
+    {
+        const label k = familyInfo().calcium1FractionI;
+        if (k < 0)
+        {
+            FatalErrorInFunction
+                << type() << " names a second calcium state but no volume"
+                << " fraction constant" << exit(FatalError);
+        }
+        return constants(i)[k];
     }
     const cellOdeModel* cellOde() const override { return &reaction_; }
     void prepareReaction(label i, scalar volts, cellOdeInputs& input) override

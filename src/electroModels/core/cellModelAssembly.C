@@ -215,7 +215,11 @@ void mount
             << "The selected exchange of "
             << couplingSignalNames(layout.exchanges)
             << " needs one model that provides it and one that consumes it"
-            << " in " << names << exit(FatalIOError);
+            << " in " << names << ". The models consume ["
+            << couplingSignalNames(needed & layout.exchanges)
+            << "] and supply ["
+            << couplingSignalNames(supplied & layout.exchanges)
+            << "]" << exit(FatalIOError);
     }
 
     // The provider supplies what neither a model nor the caller does.
