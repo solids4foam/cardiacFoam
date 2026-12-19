@@ -68,6 +68,10 @@ protected:
     //  so that derivatives() can read it during ODE sub-steps.
     scalar currentDriveSignal_;
 
+    //- Fibre stretch of each integration point at the last accepted step;
+    //  1 for models that do not use the stretch
+    scalarField prevLambda_;
+
     //- Time at start of current timestep (set by base before loop)
     scalar currentT_;
 
@@ -84,6 +88,24 @@ protected:
     mutable activeTensionIO::SelectedMapCache debugSelectedPlanCache_;
     mutable activeTensionIO::ExportedNamesCache exportedNamesCache_;
     mutable activeTensionIO::ExportedNamesCache debugNamesCache_;
+
+    //- True when the restart file of this model carries the previous stretch
+    //  of each integration point after its states
+    virtual bool storesStretch() const
+    {
+        return false;
+    }
+
+    //- Read the restart file of the model into states (and prevLambda_ when
+    //  storesStretch()); false when the file does not exist
+    bool readStateFile(const fvMesh& mesh, PtrList<scalarField>& states);
+
+    //- Write the restart file of the model
+    void writeStateFile
+    (
+        const fvMesh& mesh,
+        const PtrList<scalarField>& states
+    ) const;
 
     //- Overwrite values[i] by the entry names[i] of the sub-dictionary key
     //  of dict; false when dict has no such sub-dictionary
@@ -139,7 +161,7 @@ public:
         const dictionary& dict() const { return dict_; }
 
         // Optional capability for local ODE assembly.
-        virtual scalar previousStretch(label) const { return 1; }
+        scalar previousStretch(label i) const { return prevLambda_[i]; }
         virtual void acceptReaction
         (
             label, scalar, const cellOdeInputs&, const cellSignals&
@@ -174,7 +196,9 @@ public:
     virtual void writeRestartState(const fvMesh&) const
     {}
 
-    virtual void refreshRestartState(const fvMesh&)
+    //- Evaluate the restarted states at the fibre stretch lambda of each
+    //  integration point
+    virtual void refreshRestartState(const fvMesh&, const scalarField& lambda)
     {}
 
     virtual bool restartTension(scalarField&) const
@@ -241,6 +265,7 @@ public:
         nIntegrationPoints_(nIntegrationPoints),
         providerPtr_(nullptr),
         currentDriveSignal_(0.0),
+        prevLambda_(nIntegrationPoints, 1.0),
         currentT_(0.0),
         currentDt_(0.0)
     {

@@ -106,6 +106,9 @@ protected:
         mutable PtrList<scalarField> ioAlgebraics_;
         mutable bool ioSynchronized_;
 
+        //- Active tension of each cell evaluated by refreshRestartState
+        scalarField restartTa_;
+
         using SolveFieldBuffer = scalarField;
         using CellScratch = BatchedTensionScratchT<SolveFieldBuffer>;
 
@@ -325,7 +328,11 @@ public:
 
     virtual void writeRestartState(const fvMesh& mesh) const override;
 
-    virtual void refreshRestartState(const fvMesh& mesh) override;
+    virtual void refreshRestartState
+    (
+        const fvMesh& mesh,
+        const scalarField& lambda
+    ) override;
 
     virtual bool setStates(const UList<scalarField>& states) override;
 

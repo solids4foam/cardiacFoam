@@ -62,7 +62,6 @@ class LandNiederer
     PtrList<scalarField> RATES_;
 
     mutable scalarField CONSTANTS_;
-    scalarField prevLambda_;
     //- Fibre stretch-rate cap [1/s], as in LandNiedererTWorld
     scalar maxLambdaRate_;
 
@@ -118,6 +117,11 @@ protected:
         return NUM_ALGEBRAIC;
     }
 
+    virtual bool storesStretch() const override
+    {
+        return true;
+    }
+
     virtual CouplingSignal driveSignal() const override
     {
         return CouplingSignal::CAI;
@@ -146,7 +150,6 @@ public:
 
     OverrideTypeName("LandNiederer");
 
-    scalar previousStretch(label i) const override { return prevLambda_[i]; }
     const cellOdeModel* cellOde() const override { return this; }
     cellStateView cellStorage(unsigned) override
     {
@@ -193,6 +196,12 @@ public:
     virtual bool readRestartState(const fvMesh& mesh) override;
 
     virtual void writeRestartState(const fvMesh& mesh) const override;
+
+    virtual void refreshRestartState
+    (
+        const fvMesh& mesh,
+        const scalarField& lambda
+    ) override;
 
     virtual bool restartTension(scalarField& Ta) const override;
 

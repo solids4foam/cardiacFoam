@@ -39,7 +39,6 @@ SourceFiles
 #include "dictionary.H"
 #include "NashPanfilov_2004Names.H"
 #include "overrideTypeName.H"
-#include "restartStateIO.H"
 
 namespace Foam
 {
@@ -176,21 +175,19 @@ public:
 
     virtual bool readRestartState(const fvMesh& mesh) override
     {
-        return restartStateIO::readStates
-        (
-            mesh, type(), NUM_STATES, STATES_
-        );
+        return readStateFile(mesh, STATES_);
     }
 
     virtual void writeRestartState(const fvMesh& mesh) const override
     {
-        restartStateIO::writeStates
-        (
-            mesh, type(), NUM_STATES, STATES_
-        );
+        writeStateFile(mesh, STATES_);
     }
 
-    virtual void refreshRestartState(const fvMesh& mesh) override;
+    virtual void refreshRestartState
+    (
+        const fvMesh& mesh,
+        const scalarField& lambda
+    ) override;
 
     virtual bool restartTension(scalarField& Ta) const override;
 
