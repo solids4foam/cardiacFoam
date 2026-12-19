@@ -29,11 +29,10 @@ keeps the host-batched path, `cuda` stops when no device is available.
 `substeps` in the model's `ODESolver` block controls explicit-Euler substeps
 in model time. A batched tension model integrated together with an ionic
 model runs on the host: `auto` selects the host there and `cuda` stops.
-`maxLambdaRate` bounds the fibre stretch rate supplied to the Land-2017 models
-in s^-1. It defaults to `20`, the same ±20 s^-1 safeguard the TWorld models
-apply: the rate is computed explicitly from the previous step, and without the
-cap the coupled solve can become unstable. Set `maxLambdaRate 1e15` for the uncapped
-model.
+`maxLambdaRate` bounds the fibre stretch rate supplied to the Land models
+in s^-1. It defaults to `20`: the rate is computed explicitly from the previous
+step, and without the cap the coupled solve can become unstable. Set
+`maxLambdaRate 1e15` for the uncapped model.
 After the first CUDA update, batched state/rate/algebraic arrays remain on the
 device; each coupled update transfers only its current inputs and `Ta`.
 Restart and exported-state requests deliberately synchronize the complete

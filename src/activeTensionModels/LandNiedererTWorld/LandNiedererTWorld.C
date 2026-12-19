@@ -197,6 +197,7 @@ LandNiedererTWorld::LandNiedererTWorld
     RATES_(nIntegrationPoints),
     CONSTANTS_(NUM_CONSTANTS, 0.0),
     prevLambda_(nIntegrationPoints, 1.0),
+    maxLambdaRate_(readMaxLambdaRate(dict, "LandNiedererTWorld")),
     currentLambda_(1.0),
     currentLambdaRate_(0.0)
 {
@@ -395,7 +396,7 @@ void LandNiedererTWorld::solveAtPoint
         // Cap to a physiologically plausible range (Land 2017 calibrated at
         // ~1 ms steps; rates beyond ±20 s^-1 indicate a predictor overshoot
         // or first-activation transient, not real sarcomere dynamics).
-        lambda_rate = max(min(lambda_rate, scalar(20.0)), scalar(-20.0));
+        lambda_rate = limitStretchRate(lambda_rate, maxLambdaRate_);
     }
 
     prevLambda_[i] = lambda;

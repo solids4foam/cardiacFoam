@@ -99,6 +99,11 @@ class LandNiedererTWorld
         //- Per-integration-point previous lambda (for lambda_rate computation)
         scalarField prevLambda_;
 
+        //- Fibre stretch-rate cap [1/s]
+        scalar maxLambdaRate_;
+
+        scalar stretchRateLimit() const override { return 1e-3*maxLambdaRate_; }
+
         //- Lambda at current integration point (for derivatives() sub-steps)
         mutable scalar currentLambda_;
 

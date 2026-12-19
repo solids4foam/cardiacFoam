@@ -32,6 +32,7 @@ Author
 #define LandNiederer_H
 
 #include "activeTensionModel.H"
+#include "landStretchRate.H"
 #include "autoPtr.H"
 #include "cellIntegrator.H"
 #include "ODESystem.H"
@@ -68,8 +69,7 @@ class LandNiederer
     //- Stretch rate (1/ms) of a coupled stage, within the cap
     scalar limitedStretchRate(const cellSignals& stage) const
     {
-        const scalar limit = 1e-3*maxLambdaRate_;
-        return max(min(stage[CouplingSignal::STRETCH_RATE], limit), -limit);
+        return limitStretchRate(stage[CouplingSignal::STRETCH_RATE], 1e-3*maxLambdaRate_);
     }
 
     mutable scalar currentLambda_;

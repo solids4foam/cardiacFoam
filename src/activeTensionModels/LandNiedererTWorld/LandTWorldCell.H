@@ -21,6 +21,7 @@ License
 #define LandTWorldCell_H
 
 #include "cellOdeModel.H"
+#include "landStretchRate.H"
 
 namespace Foam
 {
@@ -36,7 +37,7 @@ protected:
     scalar limitedStretchRate(const cellSignals& stage) const
     {
         const scalar limit = stretchRateLimit();
-        return clamp(stage[CouplingSignal::STRETCH_RATE], -limit, limit);
+        return limitStretchRate(stage[CouplingSignal::STRETCH_RATE], limit);
     }
 
 public:
