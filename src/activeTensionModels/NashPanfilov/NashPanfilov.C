@@ -50,7 +50,11 @@ const char* const* Foam::NashPanfilov::ioAlgebraicNames() const
     return NashPanfilovALGEBRAIC_NAMES;
 }
 
-void Foam::NashPanfilov::refreshRestartState(const fvMesh& mesh)
+void Foam::NashPanfilov::refreshRestartState
+(
+    const fvMesh& mesh,
+    const scalarField&
+)
 {
     forAll(STATES_, i)
     {

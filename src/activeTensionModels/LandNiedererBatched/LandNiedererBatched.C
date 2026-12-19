@@ -19,8 +19,6 @@ License
 
 #include "LandNiedererBatched.H"
 #include "addToRunTimeSelectionTable.H"
-#include "fvcGrad.H"
-#include "restartStateIO.H"
 
 #include "../LandNiederer/LandNiederer_2017.H"
 
@@ -74,10 +72,8 @@ LandNiedererBatched::LandNiedererBatched
 :
     batchedActiveTensionModel(dict, num, NUM_STATES, NUM_ALGEBRAIC),
     CONSTANTS_(NUM_CONSTANTS, 0.0),
-    prevLambda_(num, 1.0),
     lambdaRate_(num, 0.0),
-    maxLambdaRate_(readMaxLambdaRate(dict, "LandNiedererBatched")),
-    restartTa_(num, 0.0)
+    maxLambdaRate_(readMaxLambdaRate(dict, "LandNiedererBatched"))
 {
     const word requestedSignal = dict_.lookupOrDefault<word>("couplingSignal", "Cai");
     if (!(requestedSignal == "Cai" || requestedSignal == "cai"))
@@ -245,114 +241,6 @@ void LandNiedererBatched::downloadCUDATension(scalarField& Ta) const
     cuda_.downloadAlgebraicRow(Ta.data(), AV_Ta, nCells_);
 }
 #endif
-
-
-bool LandNiedererBatched::readRestartState(const fvMesh& mesh)
-{
-    const fileName statePath = restartStateIO::path(mesh, type() + "State");
-    if (!isFile(statePath))
-    {
-        return false;
-    }
-
-    syncAllToIO();
-    std::ifstream input(statePath.c_str(), std::ios::binary);
-    if (!input)
-    {
-        FatalErrorInFunction
-            << "Cannot read restart state file " << statePath << exit(FatalError);
-    }
-    restartStateIO::validateHeader
-    (
-        type(), nStates_ + 1, nCells_, input, statePath
-    );
-
-    for (label cellI = 0; cellI < nCells_; ++cellI)
-    {
-        for (label stateI = 0; stateI < nStates_; ++stateI)
-        {
-            ioStates_[cellI][stateI] = restartStateIO::readScalar(input, statePath);
-            restartStateIO::checkValue(ioStates_[cellI][stateI], statePath);
-        }
-        prevLambda_[cellI] = restartStateIO::readScalar(input, statePath);
-        restartStateIO::checkValue(prevLambda_[cellI], statePath);
-    }
-
-    syncStatesFromIO();
-    core_.clearTransientSolveData(persistAlgebraics_);
-    lambdaRate_ = 0.0;
-    return true;
-}
-
-
-void LandNiedererBatched::writeRestartState(const fvMesh& mesh) const
-{
-    const fileName statePath = restartStateIO::path(mesh, type() + "State");
-    syncAllToIO();
-    std::ofstream output(statePath.c_str(), std::ios::binary | std::ios::trunc);
-    if (!output)
-    {
-        FatalErrorInFunction
-            << "Cannot write restart state file " << statePath << exit(FatalError);
-    }
-    restartStateIO::writeHeader(type(), nStates_ + 1, nCells_, output);
-
-    for (label cellI = 0; cellI < nCells_; ++cellI)
-    {
-        for (label stateI = 0; stateI < nStates_; ++stateI)
-        {
-            restartStateIO::checkValue(ioStates_[cellI][stateI], statePath);
-            restartStateIO::writeScalar(output, ioStates_[cellI][stateI], statePath);
-        }
-        restartStateIO::checkValue(prevLambda_[cellI], statePath);
-        restartStateIO::writeScalar(output, prevLambda_[cellI], statePath);
-    }
-}
-
-
-void LandNiedererBatched::refreshRestartState(const fvMesh& mesh)
-{
-    syncAllToIO();
-    const volVectorField& D = mesh.lookupObject<volVectorField>("D");
-    const volVectorField& f0 = mesh.lookupObject<volVectorField>("f0");
-    const volTensorField gradD(fvc::grad(D));
-    CellScratch scratch(nStates_, nAlgebraics_);
-    BatchedTensionBackend backend(*this);
-    lambdaRate_ = 0.0;
-    for (label cellI = 0; cellI < nCells_; ++cellI)
-    {
-        const tensor F(I + gradD[cellI].T());
-        backend.gatherCellState(cellI, scratch.stateValues);
-        scratch.resetPrimary();
-        backend.evaluateScratchAtTime
-        (
-            cellI,
-            mesh.time().value()*timeScaleFactor(),
-            coupledDriveSignal(cellI),
-            mag(F & f0[cellI]),
-            scratch
-        );
-        backend.syncEvaluatedOutputs(cellI, scratch);
-        restartTa_[cellI] = backend.activeTensionFromScratch(cellI, scratch);
-    }
-
-    ioSynchronized_ = false;
-}
-
-
-bool LandNiedererBatched::restartTension(scalarField& Ta) const
-{
-    if (Ta.size() != nCells_)
-    {
-        return false;
-    }
-
-    for (label cellI = 0; cellI < nCells_; ++cellI)
-    {
-        Ta[cellI] = restartTa_[cellI];
-    }
-    return true;
-}
 
 } // End namespace Foam
 

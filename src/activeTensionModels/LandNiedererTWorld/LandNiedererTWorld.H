@@ -96,8 +96,6 @@ class LandNiedererTWorld
         mutable scalarField CONSTANTS_;
 
         //- Per-integration-point previous lambda (for lambda_rate computation)
-        scalarField prevLambda_;
-
         //- Fibre stretch-rate cap [1/s]
         scalar maxLambdaRate_;
 
@@ -164,9 +162,20 @@ protected:
 
         virtual void writeRestartState(const fvMesh& mesh) const override;
 
+        virtual void refreshRestartState
+        (
+            const fvMesh& mesh,
+            const scalarField& lambda
+        ) override;
+
         virtual bool restartTension(scalarField& Ta) const override;
 
         //- This model is driven by intracellular calcium.
+        virtual bool storesStretch() const override
+        {
+            return true;
+        }
+
         virtual CouplingSignal driveSignal() const override
         {
             return CouplingSignal::CAI;
@@ -197,7 +206,6 @@ protected:
 
 
 public:
-    scalar previousStretch(label i) const override { return prevLambda_[i]; }
     void acceptReaction
     (
         label, scalar, const cellOdeInputs&, const cellSignals&

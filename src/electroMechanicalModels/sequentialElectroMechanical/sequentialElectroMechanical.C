@@ -322,7 +322,8 @@ sequentialElectroMechanical::sequentialElectroMechanical
 
     if (activeTensionRestarted)
     {
-        activeTensionModel_->refreshRestartState(solid().mesh());
+        updateLambda();
+        activeTensionModel_->refreshRestartState(solid().mesh(), lambdaField_);
         scalarField restartTa(Ta_.primitiveField());
         if (activeTensionModel_->restartTension(restartTa))
         {

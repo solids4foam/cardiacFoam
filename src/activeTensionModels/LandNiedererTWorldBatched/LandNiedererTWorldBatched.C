@@ -19,8 +19,6 @@ License
 
 #include "LandNiedererTWorldBatched.H"
 #include "addToRunTimeSelectionTable.H"
-#include "fvcGrad.H"
-#include "restartStateIO.H"
 #include "../LandNiedererTWorld/LandNiedererTWorld_2025Names.H"
 #include "../LandNiedererTWorld/LandNiedererTWorld_2025.H"
 
@@ -69,119 +67,6 @@ const char* const* Foam::LandNiedererTWorldBatched::ioAlgebraicNames() const
 }
 
 
-bool Foam::LandNiedererTWorldBatched::readRestartState(const fvMesh& mesh)
-{
-    const fileName statePath = restartStateIO::path(mesh, type() + "State");
-    if (!isFile(statePath))
-    {
-        return false;
-    }
-
-    syncAllToIO();
-    std::ifstream is(statePath.c_str(), std::ios::binary);
-    if (!is)
-    {
-        FatalErrorInFunction
-            << "Cannot read restart state file " << statePath
-            << exit(FatalError);
-    }
-
-    restartStateIO::validateHeader
-    (
-        type(), nStates_ + 1, nCells_, is, statePath
-    );
-
-    for (label cellI = 0; cellI < nCells_; ++cellI)
-    {
-        for (label stateI = 0; stateI < nStates_; ++stateI)
-        {
-            ioStates_[cellI][stateI] =
-                restartStateIO::readScalar(is, statePath);
-            restartStateIO::checkValue(ioStates_[cellI][stateI], statePath);
-        }
-
-        prevLambda_[cellI] = restartStateIO::readScalar(is, statePath);
-        restartStateIO::checkValue(prevLambda_[cellI], statePath);
-    }
-
-    syncStatesFromIO();
-    core_.clearTransientSolveData(persistAlgebraics_);
-    lambdaRate_ = 0.0;
-    return true;
-}
-
-
-void Foam::LandNiedererTWorldBatched::writeRestartState(const fvMesh& mesh) const
-{
-    const fileName statePath = restartStateIO::path(mesh, type() + "State");
-    syncAllToIO();
-    std::ofstream os(statePath.c_str(), std::ios::binary | std::ios::trunc);
-    if (!os)
-    {
-        FatalErrorInFunction
-            << "Cannot write restart state file " << statePath
-            << exit(FatalError);
-    }
-
-    restartStateIO::writeHeader(type(), nStates_ + 1, nCells_, os);
-    for (label cellI = 0; cellI < nCells_; ++cellI)
-    {
-        for (label stateI = 0; stateI < nStates_; ++stateI)
-        {
-            restartStateIO::checkValue(ioStates_[cellI][stateI], statePath);
-            restartStateIO::writeScalar(os, ioStates_[cellI][stateI], statePath);
-        }
-        restartStateIO::checkValue(prevLambda_[cellI], statePath);
-        restartStateIO::writeScalar(os, prevLambda_[cellI], statePath);
-    }
-}
-
-
-void Foam::LandNiedererTWorldBatched::refreshRestartState(const fvMesh& mesh)
-{
-    syncAllToIO();
-    const volVectorField& D = mesh.lookupObject<volVectorField>("D");
-    const volVectorField& f0 = mesh.lookupObject<volVectorField>("f0");
-    const volTensorField gradD(fvc::grad(D));
-    CellScratch scratch(nStates_, nAlgebraics_);
-    BatchedTensionBackend backend(*this);
-    lambdaRate_ = 0.0;
-    for (label cellI = 0; cellI < nCells_; ++cellI)
-    {
-        const tensor F(I + gradD[cellI].T());
-        backend.gatherCellState(cellI, scratch.stateValues);
-        scratch.resetPrimary();
-        backend.evaluateScratchAtTime
-        (
-            cellI,
-            mesh.time().value()*timeScaleFactor(),
-            coupledDriveSignal(cellI),
-            mag(F & f0[cellI]),
-            scratch
-        );
-        backend.syncEvaluatedOutputs(cellI, scratch);
-        restartTa_[cellI] = backend.activeTensionFromScratch(cellI, scratch);
-    }
-
-    ioSynchronized_ = false;
-}
-
-
-bool Foam::LandNiedererTWorldBatched::restartTension(scalarField& Ta) const
-{
-    if (Ta.size() != nCells_)
-    {
-        return false;
-    }
-
-    for (label cellI = 0; cellI < nCells_; ++cellI)
-    {
-        Ta[cellI] = restartTa_[cellI];
-    }
-
-    return true;
-}
-
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
 Foam::LandNiedererTWorldBatched::LandNiedererTWorldBatched
@@ -192,10 +77,8 @@ Foam::LandNiedererTWorldBatched::LandNiedererTWorldBatched
 :
     batchedActiveTensionModel(dict, num, NUM_STATES, NUM_ALGEBRAIC),
     CONSTANTS_(NUM_CONSTANTS, 0.0),
-    prevLambda_(num, 1.0),
     lambdaRate_(num, 0.0),
-    maxLambdaRate_(readMaxLambdaRate(dict, "LandNiedererTWorldBatched")),
-    restartTa_(num, 0.0)
+    maxLambdaRate_(readMaxLambdaRate(dict, "LandNiedererTWorldBatched"))
 {
     const word requestedSignal = dict_.lookupOrDefault<word>("couplingSignal", "Cai");
 

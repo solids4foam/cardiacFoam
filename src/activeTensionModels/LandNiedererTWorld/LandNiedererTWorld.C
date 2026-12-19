@@ -20,8 +20,6 @@ License
 #include "LandNiedererTWorld.H"
 #include "addToRunTimeSelectionTable.H"
 #include "error.H"
-#include "fvcGrad.H"
-#include "restartStateIO.H"
 
 #include "LandNiedererTWorld_2025.H"
 
@@ -59,61 +57,27 @@ const char* const* LandNiedererTWorld::ioAlgebraicNames() const
 
 bool LandNiedererTWorld::readRestartState(const fvMesh& mesh)
 {
-    const fileName statePath =
-        restartStateIO::path(mesh, "LandNiedererTWorldState");
+    return readStateFile(mesh, STATES_);
+}
 
-    if (!isFile(statePath))
-    {
-        return false;
-    }
 
-    std::ifstream is(statePath.c_str(), std::ios::binary);
-    if (!is)
-    {
-        FatalErrorInFunction
-            << "Cannot read restart state file " << statePath
-            << exit(FatalError);
-    }
-    restartStateIO::validateHeader
-    (
-        "LandNiedererTWorld", NUM_STATES + 1, STATES_.size(), is, statePath
-    );
-
-    forAll(STATES_, integrationPtI)
-    {
-        forAll(STATES_[integrationPtI], stateI)
-        {
-            STATES_[integrationPtI][stateI] =
-                restartStateIO::readScalar(is, statePath);
-            restartStateIO::checkValue
-            (
-                STATES_[integrationPtI][stateI], statePath
-            );
-        }
-
-        prevLambda_[integrationPtI] =
-            restartStateIO::readScalar(is, statePath);
-        restartStateIO::checkValue(prevLambda_[integrationPtI], statePath);
-    }
-
-    // Isometric single cells have no solid fields.
-    if (!mesh.foundObject<volVectorField>("D")) return true;
-    const volVectorField& D = mesh.lookupObject<volVectorField>("D");
-    const volVectorField& f0 = mesh.lookupObject<volVectorField>("f0");
-    const volTensorField gradD(fvc::grad(D));
+void LandNiedererTWorld::refreshRestartState
+(
+    const fvMesh& mesh,
+    const scalarField& lambda
+)
+{
     const scalar t = scaledTime(mesh.time().value());
 
     forAll(STATES_, integrationPtI)
     {
-        const tensor F(I + gradD[integrationPtI].T());
-        const scalar lambda = mag(F & f0[integrationPtI]);
         const scalar driveVal = coupledDriveSignal(integrationPtI);
 
         currentDriveSignal_ = driveVal;
-        currentLambda_ = lambda;
+        currentLambda_ = lambda[integrationPtI];
         currentLambdaRate_ = 0.0;
         ALGEBRAIC_[integrationPtI][AV_Cai] = driveVal;
-        ALGEBRAIC_[integrationPtI][AV_lambda] = lambda;
+        ALGEBRAIC_[integrationPtI][AV_lambda] = lambda[integrationPtI];
         ALGEBRAIC_[integrationPtI][AV_lambda_rate] = 0.0;
 
         LandNiedererTWorld2025computeVariables
@@ -125,43 +89,12 @@ bool LandNiedererTWorld::readRestartState(const fvMesh& mesh)
             ALGEBRAIC_[integrationPtI].data()
         );
     }
-
-    return true;
 }
 
 
 void LandNiedererTWorld::writeRestartState(const fvMesh& mesh) const
 {
-    const fileName statePath =
-        restartStateIO::path(mesh, "LandNiedererTWorldState");
-    std::ofstream os(statePath.c_str(), std::ios::binary | std::ios::trunc);
-    if (!os)
-    {
-        FatalErrorInFunction
-            << "Cannot write restart state file " << statePath
-            << exit(FatalError);
-    }
-    restartStateIO::writeHeader
-    (
-        "LandNiedererTWorld", NUM_STATES + 1, STATES_.size(), os
-    );
-
-    forAll(STATES_, integrationPtI)
-    {
-        forAll(STATES_[integrationPtI], stateI)
-        {
-            restartStateIO::checkValue
-            (
-                STATES_[integrationPtI][stateI], statePath
-            );
-            restartStateIO::writeScalar
-            (
-                os, STATES_[integrationPtI][stateI], statePath
-            );
-        }
-        restartStateIO::checkValue(prevLambda_[integrationPtI], statePath);
-        restartStateIO::writeScalar(os, prevLambda_[integrationPtI], statePath);
-    }
+    writeStateFile(mesh, STATES_);
 }
 
 
@@ -196,7 +129,6 @@ LandNiedererTWorld::LandNiedererTWorld
     ALGEBRAIC_(nIntegrationPoints),
     RATES_(nIntegrationPoints),
     CONSTANTS_(NUM_CONSTANTS, 0.0),
-    prevLambda_(nIntegrationPoints, 1.0),
     maxLambdaRate_(readMaxLambdaRate(dict, "LandNiedererTWorld")),
     currentLambda_(1.0),
     currentLambdaRate_(0.0)

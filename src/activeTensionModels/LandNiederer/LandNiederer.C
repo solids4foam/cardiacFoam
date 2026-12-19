@@ -21,10 +21,6 @@ License
 #include "LandNiederer_2017.H"
 #include "addToRunTimeSelectionTable.H"
 #include "error.H"
-#include "fvcGrad.H"
-#include "restartStateIO.H"
-
-#include <fstream>
 
 namespace Foam
 {
@@ -63,7 +59,6 @@ LandNiederer::LandNiederer
     ALGEBRAIC_(nIntegrationPoints),
     RATES_(nIntegrationPoints),
     CONSTANTS_(NUM_CONSTANTS, 0.0),
-    prevLambda_(nIntegrationPoints, 1.0),
     maxLambdaRate_(readMaxLambdaRate(dict, "LandNiederer")),
     currentLambda_(1.0),
     currentLambdaRate_(0.0)
@@ -248,57 +243,25 @@ void LandNiederer::solveAtPoint
 
 bool LandNiederer::readRestartState(const fvMesh& mesh)
 {
-    const fileName statePath = restartStateIO::path(mesh, "LandNiedererState");
-    if (!isFile(statePath))
-    {
-        return false;
-    }
+    return readStateFile(mesh, STATES_);
+}
 
-    std::ifstream input(statePath.c_str(), std::ios::binary);
-    if (!input)
-    {
-        FatalErrorInFunction
-            << "Cannot read restart state file " << statePath << exit(FatalError);
-    }
-    restartStateIO::validateHeader
-    (
-        "LandNiederer", NUM_STATES + 1, STATES_.size(), input, statePath
-    );
 
-    forAll(STATES_, integrationPtI)
-    {
-        forAll(STATES_[integrationPtI], stateI)
-        {
-            STATES_[integrationPtI][stateI] =
-                restartStateIO::readScalar(input, statePath);
-            restartStateIO::checkValue(STATES_[integrationPtI][stateI], statePath);
-        }
-        prevLambda_[integrationPtI] = restartStateIO::readScalar(input, statePath);
-        restartStateIO::checkValue(prevLambda_[integrationPtI], statePath);
-    }
-
-    scalarField stretch(prevLambda_);
-    if (mesh.foundObject<volVectorField>("D"))
-    {
-        const auto& D = mesh.lookupObject<volVectorField>("D");
-        const auto& f0 = mesh.lookupObject<volVectorField>("f0");
-        const volTensorField gradD(fvc::grad(D));
-        forAll(stretch, i)
-        {
-            const tensor F(I + gradD[i].T());
-            stretch[i] = mag(F & f0[i]);
-        }
-    }
+void LandNiederer::refreshRestartState
+(
+    const fvMesh& mesh,
+    const scalarField& lambda
+)
+{
     const scalar t = scaledTime(mesh.time().value());
 
     forAll(STATES_, integrationPtI)
     {
-        const scalar lambda = stretch[integrationPtI];
         const scalar cai = coupledDriveSignal(integrationPtI);
         scalarField& algebraic = ALGEBRAIC_[integrationPtI];
 
         algebraic[AV_Cai] = cai;
-        algebraic[AV_lambda] = lambda;
+        algebraic[AV_lambda] = lambda[integrationPtI];
         algebraic[AV_lambda_rate] = 0.0;
         LandNiederer2017computeVariables
         (
@@ -309,38 +272,12 @@ bool LandNiederer::readRestartState(const fvMesh& mesh)
             algebraic.data()
         );
     }
-
-    return true;
 }
 
 
 void LandNiederer::writeRestartState(const fvMesh& mesh) const
 {
-    const fileName statePath = restartStateIO::path(mesh, "LandNiedererState");
-    std::ofstream output(statePath.c_str(), std::ios::binary | std::ios::trunc);
-    if (!output)
-    {
-        FatalErrorInFunction
-            << "Cannot write restart state file " << statePath << exit(FatalError);
-    }
-    restartStateIO::writeHeader
-    (
-        "LandNiederer", NUM_STATES + 1, STATES_.size(), output
-    );
-
-    forAll(STATES_, integrationPtI)
-    {
-        forAll(STATES_[integrationPtI], stateI)
-        {
-            restartStateIO::checkValue(STATES_[integrationPtI][stateI], statePath);
-            restartStateIO::writeScalar
-            (
-                output, STATES_[integrationPtI][stateI], statePath
-            );
-        }
-        restartStateIO::checkValue(prevLambda_[integrationPtI], statePath);
-        restartStateIO::writeScalar(output, prevLambda_[integrationPtI], statePath);
-    }
+    writeStateFile(mesh, STATES_);
 }
 
 

@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "activeTensionModel.H"
+#include "restartStateIO.H"
 
 namespace Foam
 {
@@ -250,6 +251,66 @@ void activeTensionModel::debugPrintFields
         cellI, t1, t2, step
     );
 }
+
+bool activeTensionModel::readStateFile
+(
+    const fvMesh& mesh,
+    PtrList<scalarField>& states
+)
+{
+    if (!storesStretch())
+    {
+        return restartStateIO::readStates(mesh, type(), ioNumStates(), states);
+    }
+
+    const label nStates = ioNumStates();
+    PtrList<scalarField> rows(states.size());
+    forAll(rows, i)
+    {
+        rows.set(i, new scalarField(nStates + 1, 0.0));
+    }
+    if (!restartStateIO::readStates(mesh, type(), nStates + 1, rows))
+    {
+        return false;
+    }
+    forAll(rows, i)
+    {
+        for (label j = 0; j < nStates; ++j)
+        {
+            states[i][j] = rows[i][j];
+        }
+        prevLambda_[i] = rows[i][nStates];
+    }
+    return true;
+}
+
+
+void activeTensionModel::writeStateFile
+(
+    const fvMesh& mesh,
+    const PtrList<scalarField>& states
+) const
+{
+    if (!storesStretch())
+    {
+        restartStateIO::writeStates(mesh, type(), ioNumStates(), states);
+        return;
+    }
+
+    const label nStates = ioNumStates();
+    PtrList<scalarField> rows(states.size());
+    forAll(rows, i)
+    {
+        rows.set(i, new scalarField(nStates + 1, 0.0));
+        for (label j = 0; j < nStates; ++j)
+        {
+            rows[i][j] = states[i][j];
+        }
+        rows[i][nStates] = prevLambda_[i];
+    }
+    restartStateIO::writeStates(mesh, type(), nStates + 1, rows);
+}
+
 
 bool activeTensionModel::setStates(const UList<scalarField>& states)
 {
