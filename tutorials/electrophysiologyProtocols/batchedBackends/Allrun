@@ -8,8 +8,9 @@ set -e
 #   ./Allrun                 scalar, host and cuda
 #   ./Allrun host cuda       only the runs named (scalar, host, cuda, auto)
 #
-# Each run is a copy of this case in runs/<name>. A cuda run is skipped with a
-# message when cardiacFoam stops for lack of a CUDA build or device.
+# Each run is a copy of this case in runs/<name>, with its log in
+# log.cardiacFoam.<name> here. A cuda run is skipped with a message when
+# cardiacFoam stops for lack of a CUDA build or device.
 
 . $WM_PROJECT_DIR/bin/tools/RunFunctions
 
@@ -41,13 +42,15 @@ for run in "${runs[@]}"; do
     fi
 
     echo "Running cardiacFoam: $run"
-    if ! (cd "$dir" && cardiacFoam > log.cardiacFoam 2>&1); then
-        if [ "$run" = cuda ] && grep -q "batchedBackend cuda requires" "$dir/log.cardiacFoam"; then
+    log=log.cardiacFoam.$run
+    rm -f "$log"
+    if ! (cd "$dir" && cardiacFoam) > "$log" 2>&1; then
+        if [ "$run" = cuda ] && grep -q "batchedBackend cuda requires" "$log"; then
             echo "  skipped: no CUDA build or no CUDA device"
-            rm -rf "$dir"
+            rm -rf "$dir" "$log"
             continue
         fi
-        echo "  cardiacFoam failed: see $dir/log.cardiacFoam"
+        echo "  cardiacFoam failed: see $log"
         exit 1
     fi
 done
@@ -57,7 +60,7 @@ done
 echo
 printf '%-8s %-22s %s\n' run "ionic model runs on" "time [s]"
 for run in "${runs[@]}"; do
-    log=runs/$run/log.cardiacFoam
+    log=log.cardiacFoam.$run
     [ -f "$log" ] || continue
     if [ "$run" = scalar ]; then
         where="CPU, scalar"

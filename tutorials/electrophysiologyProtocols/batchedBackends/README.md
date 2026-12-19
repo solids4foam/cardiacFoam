@@ -20,7 +20,8 @@ and to see what each costs there.
 ./Allclean
 ```
 
-Each run is a copy of the case in `runs/<name>`. The script ends with the time
+Each run is a copy of the case in `runs/<name>`, with its log in
+`log.cardiacFoam.<name>`. The script ends with the time
 of each run and a comparison of `Vm` at the last time:
 
 ```text
