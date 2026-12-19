@@ -69,8 +69,9 @@ states use Euler. `batchedSubsteps` subdivides the ionic update interval within
 each tissue advance.
 
 Build, keywords, limits and a reference measurement are in
-[docs/gpu-ionic-models.md](../../docs/gpu-ionic-models.md); the programs that
-compare the three forms of each model are in [tests](tests/README.md).
+[docs/gpu-ionic-models.md](../../docs/gpu-ionic-models.md). The scalar, host
+and CUDA forms are compared by the batched checks of
+`tutorials/configurationChecks` and by the `batchedBackends` tutorial.
 
 `batchedIntegrator` selects the fixed-step update, with `batchedSubsteps`
 steps per time step (default 1):

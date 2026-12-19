@@ -101,8 +101,10 @@ cd tutorials/configurationChecks
          monodomainStewartBatchedHost monodomainStewartBatchedCuda
 ```
 
-The programs in [`src/ionicModels/tests`](../src/ionicModels/tests/README.md)
-compare scalar, host and CUDA evaluation model by model.
+The other batched checks of `configurationChecks` and the tutorial
+[`batchedBackends`](../tutorials/electrophysiologyProtocols/batchedBackends/README.md)
+compare scalar, host and CUDA runs; the `singleCell` regression runs the
+batched TWorld and tension models against the scalar ones.
 
 Whether the device is faster depends on the model, the number of cells per
 rank and the machine: a small model on a few thousand cells is quicker on the

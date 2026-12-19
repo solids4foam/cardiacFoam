@@ -1,5 +1,0 @@
-EXE_INC = \
-    -I$(PWD)/../../ionicModel \
-    -I$(PWD)/../../../genericWriter
-
-EXE_LIBS =
