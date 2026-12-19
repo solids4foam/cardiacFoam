@@ -297,11 +297,7 @@ void mount
     for (const mountedModel& m : members)
     {
         if (!host.empty()) break;
-        if (m.points)
-        {
-            host = "a population of ionicModels maps its cells on the device";
-        }
-        else if (!m.model->cellDevice())
+        if (!m.model->cellDevice())
         {
             host =
                 m.model->cellName()

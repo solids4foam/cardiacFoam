@@ -310,13 +310,14 @@ void LandNiedererBatched::uploadCUDAInputs() const
 
 void LandNiedererBatched::launchCUDAKernel() const
 {
+    const auto cells = deviceCells();
     launchLandNiedererBatchedKernel
     (
         cuda_.d_constants,
-        nCells_,
-        cuda_.d_states,
-        cuda_.d_rates,
-        cuda_.d_algebraics
+        cells.count,
+        cells.states,
+        cells.rates,
+        cells.algebraics
     );
 }
 
@@ -342,28 +343,30 @@ void LandNiedererBatched::beginSharedDeviceInputs(const cellDeviceBatch&) const
 
 void LandNiedererBatched::sharedDeviceInputs(const cellDeviceBatch& batch) const
 {
+    const auto cells = deviceCells();
     const double inf = std::numeric_limits<double>::infinity();
     launchBatchedActiveTensionRowKernel
     (
-        cuda_.d_algebraics + std::size_t(AV_Cai)*nCells_,
-        batch.signal(CouplingSignal::CAI), nCells_,
+        cells.algebraics + std::size_t(AV_Cai)*cells.count,
+        batch.signal(CouplingSignal::CAI), cells.count,
         driveSignalScaleFactor(), -inf, inf
     );
     launchBatchedActiveTensionRowKernel
     (
-        cuda_.d_algebraics + std::size_t(AV_lambda)*nCells_,
-        batch.signal(CouplingSignal::STRETCH), nCells_, 1.0, -inf, inf
+        cells.algebraics + std::size_t(AV_lambda)*cells.count,
+        batch.signal(CouplingSignal::STRETCH), cells.count, 1.0, -inf, inf
     );
 }
 
 
 void LandNiedererBatched::sharedDeviceOutputs(const cellDeviceBatch& batch) const
 {
+    const auto cells = deviceCells();
     const double inf = std::numeric_limits<double>::infinity();
     launchBatchedActiveTensionRowKernel
     (
         batch.signal(CouplingSignal::ACTIVE_TENSION),
-        cuda_.d_algebraics + std::size_t(AV_Ta)*nCells_, nCells_, 1.0, -inf, inf
+        cells.algebraics + std::size_t(AV_Ta)*cells.count, cells.count, 1.0, -inf, inf
     );
 }
 

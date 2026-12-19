@@ -138,6 +138,9 @@ struct cellDeviceBatch
     scalar time = 0;
     //- Start and end of the interval being advanced, in ms
     scalar from = 0, to = 0;
+    //- The model's own cell for each lane (null: lane j is cell j). The
+    //  signal rows are always in lane order.
+    const labelList* pointMap = nullptr;
 
     double* signal(const CouplingSignal s) const
     {

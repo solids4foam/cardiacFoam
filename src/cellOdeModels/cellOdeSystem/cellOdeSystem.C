@@ -134,10 +134,16 @@ void cellOdeSystem::evaluateDevice
     const cellDeviceBatch& batch, bool observeOnly
 ) const
 {
-    for (const auto& b : blocks_) b.model->publishDevice(batch);
+    cellDeviceBatch own = batch;
+    for (const auto& b : blocks_)
+    {
+        own.pointMap = b.pointMap;
+        b.model->publishDevice(own);
+    }
     for (const auto& b : (observeOnly ? observations_ : order_))
     {
-        b.model->ratesDevice(batch);
+        own.pointMap = b.pointMap;
+        b.model->ratesDevice(own);
     }
 }
 

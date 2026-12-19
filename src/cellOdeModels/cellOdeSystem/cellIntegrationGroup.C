@@ -125,10 +125,6 @@ cellIntegrationGroup::cellIntegrationGroup
                     gates_.setSize(lanes()*nEqns());
             if (layout.device)
             {
-                for (const auto& v : layout.storage)
-                    if (v.pointMap)
-                        FatalErrorInFunction << "A device cell group cannot"
-                            << " map its cells" << exit(FatalError);
 #ifdef HAS_CUDA
                 hostSignals_.setSize(nCouplingSignals*lanes());
                 cudaCheck
@@ -355,8 +351,15 @@ void cellIntegrationGroup::advanceDevice(scalar from, scalar to)
         "signal upload"
     );
     cellDeviceBatch batch = deviceBatch(from, to);
+    // Each model sees its own cell map, as in advanceBatch
+    const auto own = [&](size_t b)
+    {
+        cellDeviceBatch mapped = batch;
+        mapped.pointMap = layout_.storage[b].pointMap;
+        return mapped;
+    };
     for (size_t b=0; b<fixed_.components.size(); ++b)
-        system_.model(b).beginDevice(batch);
+        system_.model(b).beginDevice(own(b));
     fixed_.advanceFixed
     (
         from, to,
@@ -369,13 +372,13 @@ void cellIntegrationGroup::advanceDevice(scalar from, scalar to)
         {
             system_.model(b).advanceDevice
             (
-                batch, dt, block.scheme == cellComponentIntegrator::rushLarsen
+                own(b), dt, block.scheme == cellComponentIntegrator::rushLarsen
             );
         }
     );
     batch.time = to;
     for (size_t b=0; b<fixed_.components.size(); ++b)
-        system_.model(b).endDevice(batch);
+        system_.model(b).endDevice(own(b));
 #else
     (void)from;
     (void)to;

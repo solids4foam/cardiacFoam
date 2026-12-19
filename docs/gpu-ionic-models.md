@@ -83,7 +83,8 @@ time in `cardiac::ionic.advance` (the ionic update, on either backend),
   coupling signals, among them the troponin binding rate of
   `LandNiedererTWorld` with `troponinFeedback yes`, kept there; see
   [`cellOdeModels`](../src/cellOdeModels/README.md). This needs fixed
-  methods (`euler`, `rushLarsen`) and a single ionic model.
+  methods (`euler`, `rushLarsen`); ionic heterogeneity and several ionic
+  models over regions (`ionicModels`) run on the device.
 - With `solutionAlgorithm implicit` and the SBDF2 scheme the solver asks for
   the ionic current at the new voltage. That evaluation runs on the host and
   brings all states back every time step.
@@ -113,7 +114,10 @@ cd tutorials/configurationChecks
 `electroMechanicalBatchedCuda` and `electroMechanicalTroponinFeedbackCuda`
 do the same for a shared ionic and tension system (Bueno-Orovio with Nash-Panfilov,
 T-World with Land and troponin feedback): voltage, tension and displacement
-against the host runs.
+against the host runs. `electroMechanicalIonicModelsCuda` and
+`electroMechanicalIonicModelsFeedbackCuda` repeat this with two ionic models
+over the two halves of the slab (TNNP and Bueno-Orovio; T-World epicardial
+and endocardial with feedback) sharing one tension model.
 
 The other batched checks of `configurationChecks` and the tutorial
 [`batchedBackends`](../tutorials/electrophysiologyProtocols/batchedBackends/README.md)

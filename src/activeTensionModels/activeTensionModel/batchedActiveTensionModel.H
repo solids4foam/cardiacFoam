@@ -32,6 +32,7 @@ Author
 #include "activeTensionModel.H"
 #include "batchedActiveTensionCore.H"
 #include "batchedActiveTensionExecution.H"
+#include <map>
 #ifdef HAS_CUDA
 #include "batchedActiveTensionCoreCUDA.H"
 #endif
@@ -149,6 +150,16 @@ protected:
         mutable double cudaProfileKernelSeconds_;
         mutable double cudaProfileD2HSeconds_;
         mutable double cudaProfileTotalSeconds_;
+        // Shared system: a compact copy of the cells of each block that
+        // maps its cells, the one being advanced, if any
+        mutable std::map<const labelList*, batchedActiveTensionDeviceCells>
+            sharedCells_;
+        mutable const batchedActiveTensionDeviceCells* activeCells_ = nullptr;
+        //- Between beginSharedDevice and endSharedDevice
+        mutable bool inSharedStep_ = false;
+        //- Make the compact copy of the batch's cells, if it maps them, the
+        //  arrays the kernels work on
+        void selectSharedCells(const cellDeviceBatch&) const;
 #endif
 
         // Private Member Functions
@@ -260,6 +271,19 @@ protected:
         // (tension, troponin binding rate) after it.
 
             virtual bool hasSharedDevice() const { return false; }
+            //- The arrays the kernels work on: the active block's compact
+            //  copy during a shared step, all cells otherwise
+            batchedActiveTensionDeviceCells deviceCells() const
+            {
+                if (activeCells_) return *activeCells_;
+                batchedActiveTensionDeviceCells all;
+                all.states = cuda_.d_states;
+                all.rates = cuda_.d_rates;
+                all.algebraics = cuda_.d_algebraics;
+                all.driveSignals = cuda_.d_driveSignals;
+                all.count = std::size_t(nCells_);
+                return all;
+            }
             //- Inputs that hold for the interval, before its first stage
             virtual void beginSharedDeviceInputs(const cellDeviceBatch&) const {}
             virtual void sharedDeviceInputs(const cellDeviceBatch&) const {}

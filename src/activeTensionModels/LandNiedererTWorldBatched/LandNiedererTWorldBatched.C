@@ -391,13 +391,14 @@ void Foam::LandNiedererTWorldBatched::uploadCUDAInputs() const
 
 void Foam::LandNiedererTWorldBatched::launchCUDAKernel() const
 {
+    const auto cells = deviceCells();
     launchLandNiedererTWorldBatchKernel
     (
         cuda_.d_constants,
-        nCells_,
-        cuda_.d_states,
-        cuda_.d_rates,
-        cuda_.d_algebraics
+        cells.count,
+        cells.states,
+        cells.rates,
+        cells.algebraics
     );
 }
 
@@ -408,39 +409,41 @@ void Foam::LandNiedererTWorldBatched::downloadCUDATension(scalarField& Ta) const
 }
 void Foam::LandNiedererTWorldBatched::sharedDeviceInputs(const cellDeviceBatch& batch) const
 {
+    const auto cells = deviceCells();
     // As cellRates(): calcium in mM, the stretch rate within its limit
     const double inf = std::numeric_limits<double>::infinity();
     const double limit = stretchRateLimit();
     launchBatchedActiveTensionRowKernel
     (
-        cuda_.d_algebraics + std::size_t(AV_Cai)*nCells_,
-        batch.signal(CouplingSignal::CAI), nCells_, 1.0, -inf, inf
+        cells.algebraics + std::size_t(AV_Cai)*cells.count,
+        batch.signal(CouplingSignal::CAI), cells.count, 1.0, -inf, inf
     );
     launchBatchedActiveTensionRowKernel
     (
-        cuda_.d_algebraics + std::size_t(AV_lambda)*nCells_,
-        batch.signal(CouplingSignal::STRETCH), nCells_, 1.0, -inf, inf
+        cells.algebraics + std::size_t(AV_lambda)*cells.count,
+        batch.signal(CouplingSignal::STRETCH), cells.count, 1.0, -inf, inf
     );
     launchBatchedActiveTensionRowKernel
     (
-        cuda_.d_algebraics + std::size_t(AV_lambda_rate)*nCells_,
-        batch.signal(CouplingSignal::STRETCH_RATE), nCells_, 1.0, -limit, limit
+        cells.algebraics + std::size_t(AV_lambda_rate)*cells.count,
+        batch.signal(CouplingSignal::STRETCH_RATE), cells.count, 1.0, -limit, limit
     );
 }
 
 
 void Foam::LandNiedererTWorldBatched::sharedDeviceOutputs(const cellDeviceBatch& batch) const
 {
+    const auto cells = deviceCells();
     const double inf = std::numeric_limits<double>::infinity();
     launchBatchedActiveTensionRowKernel
     (
         batch.signal(CouplingSignal::ACTIVE_TENSION),
-        cuda_.d_algebraics + std::size_t(AV_Ta)*nCells_, nCells_, 1.0, -inf, inf
+        cells.algebraics + std::size_t(AV_Ta)*cells.count, cells.count, 1.0, -inf, inf
     );
     launchBatchedActiveTensionRowKernel
     (
         batch.signal(CouplingSignal::TROPONIN_BINDING_RATE),
-        cuda_.d_rates + std::size_t(Ca_TRPN)*nCells_, nCells_, 1.0, -inf, inf
+        cells.rates + std::size_t(Ca_TRPN)*cells.count, cells.count, 1.0, -inf, inf
     );
 }
 

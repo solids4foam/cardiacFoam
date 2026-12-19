@@ -118,7 +118,8 @@ void configuredBatchedIonicModel::beginSharedDevice(const cellDeviceBatch& batch
 {
     const label N = nCells();
     const bool solveVm = solveVmWithinODESolver();
-    if (batch.count != N)
+    // A population member owns its cells: only the tension model maps them
+    if (batch.count != N || batch.pointMap)
         FatalErrorInFunction << type() << " advances all its " << N
             << " cells on the device, not " << batch.count << exit(FatalError);
     for (label k=0; k<N; ++k)

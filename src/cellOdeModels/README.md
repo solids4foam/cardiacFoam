@@ -95,12 +95,15 @@ shared system rejects it.
 
 In the myocardium reaction step a shared system of batched models runs
 on a CUDA device when every model in it selects the device
-(`batchedBackend`), the methods are fixed and the ionic model is not a
-population of several models (`ionicModels`). The group then holds the
-coupling signals of all cells on the device: in each stage every model
-publishes its signals there and evaluates its rates from them, and only
-the ionic current and the signals of the accepted state come back to the
-host each time step. Otherwise the models give up their device and the
+(`batchedBackend`) and the methods are fixed. Ionic heterogeneity, and
+several ionic models over regions (`ionicModels`) with one tension model,
+run there too: each ionic model advances its own cells with the tension
+model's cells of its region, which the tension model copies into compact
+device arrays at the start of the time step and back at its end. The
+group holds the coupling signals of its cells on the device: in each
+stage every model publishes its signals there and evaluates its rates
+from them, and only the ionic current and the signals of the accepted
+state come back to the host each time step. Otherwise the models give up their device and the
 system runs on the host; a model that named `cuda` explicitly stops with
 the reason. The single-cell solver and pre-pacing run on the host.
 
