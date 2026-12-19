@@ -55,9 +55,14 @@ cellOdeSystem::cellOdeSystem
         provided |= signals;
         available |= m->stateSignals();
         needed |= m->requiredSignals(layout.exchanges);
-        const auto* map = layout.storage.empty()
-            ? nullptr : layout.storage[blocks_.size()].pointMap;
-        blocks_.push_back({m, width_, m->requiredSignals(layout.exchanges), map});
+        blocks_.push_back
+        (
+            {
+                m, width_, m->requiredSignals(layout.exchanges),
+                layout.storage.empty()
+              ? cellStateView() : layout.storage[blocks_.size()]
+            }
+        );
         width_ += m->cellSize(layout.exchanges);
     }
     if (layout.exchanges & ~needed)
@@ -110,14 +115,14 @@ void cellOdeSystem::evaluateBatch(cellBatch batch) const
         batch.signals[j] = batch.inputs[j].prescribed;
     for (const auto& b : blocks_)
     {
-        batch.pointMap = b.pointMap;
+        batch.view = &b.view;
         b.model->publishBatch(batch);
     }
     auto* gates = batch.gates;
     for (const auto& b : order_)
     {
         if (gates) batch.gates = gates+b.offset*batch.count;
-        batch.pointMap = b.pointMap;
+        batch.view = &b.view;
         b.model->batchRates(batch);
     }
 }

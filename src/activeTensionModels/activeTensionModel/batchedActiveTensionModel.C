@@ -542,19 +542,6 @@ void batchedActiveTensionModel::reactionBlock::cellRates
     forAll(r, j) r[j] *= scale;
 }
 
-void batchedActiveTensionModel::reactionBlock::batchRates(const cellBatch& batch) const
-{
-    scalarField y(model_.nStates_), r(model_.nStates_);
-    for (label k=0; k<batch.count; ++k)
-    {
-        const label i = batch.point(k);
-        initialiseCell(i, y.data(), batch.exchanges);
-        cellRates(i, batch.time, y.cdata(), r.data(), batch.inputs[k],
-                  batch.signals[k], batch.exchanges, nullptr);
-        forAll(r, j) model_.rate(i,j) = r[j];
-    }
-}
-
 void batchedActiveTensionModel::acceptReaction
 (
     label i, scalar t, const cellOdeInputs& input, const cellSignals& stage

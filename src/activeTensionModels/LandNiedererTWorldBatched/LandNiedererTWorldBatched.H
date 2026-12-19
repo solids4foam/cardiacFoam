@@ -114,7 +114,6 @@ protected:
 #endif
 
 public:
-    void batchRates(const cellBatch&) const override;
     scalar previousStretch(label i) const override { return prevLambda_[i]; }
     void acceptReaction
     (

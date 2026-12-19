@@ -1,3 +1,4 @@
+cellOdeSystem/cellOdeModel.C
 cellOdeSystem/cellOdeSystem.C
 cellOdeSystem/cellIntegrationGroup.C
 cellIntegrators/cellIntegrator.C

@@ -147,7 +147,7 @@ void Foam::TWorldBatched::publishBatch(const cellBatch& batch) const
 
 void Foam::TWorldBatched::batchRates(const cellBatch& batch) const
 {
-    if (batch.pointMap)
+    if (batch.view->pointMap)
     {
         FatalErrorInFunction
             << "TWorldBatched evaluates contiguous native ranges only"

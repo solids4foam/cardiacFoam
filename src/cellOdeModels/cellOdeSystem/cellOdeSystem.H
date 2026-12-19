@@ -47,8 +47,8 @@ class cellOdeSystem
         const cellOdeModel* model;
         label offset;
         unsigned required;
-        const labelList* pointMap;
-        label point(label i) const { return pointMap ? (*pointMap)[i] : i; }
+        cellStateView view;
+        label point(label i) const { return view.point(i); }
     };
     std::vector<block> blocks_, order_, observations_;
     const unsigned exchanges_;

@@ -34,8 +34,6 @@ template<class Model>
 class ionicReactionBlock final : public cellOdeModel
 {
     Model& model_;
-    mutable scalarField y_, rates_;
-    mutable List<cellGate> gates_;
 
     label calcium() const
     {
@@ -73,16 +71,6 @@ public:
     void publishCell(const scalar* y, cellSignals& stage) const override
     {
         publish([&](label j) { return y[j]; }, stage);
-    }
-
-    void publishBatch(const cellBatch& batch) const override
-    {
-        const auto view = model_.cellStorage(0);
-        for (label k=0; k<batch.count; ++k)
-        {
-            const label i = batch.point(k);
-            publish([&](label j) { return view.value(i, j); }, batch.signals[k]);
-        }
     }
 
     void prepare(label i, scalar volts, cellOdeInputs& input) const
@@ -124,32 +112,6 @@ public:
         {
             rates[u.voltageStateI] = input.voltageRate/u.spanMv;
             if (gates) gates[u.voltageStateI] = {};
-        }
-    }
-
-    void batchRates(const cellBatch& batch) const override
-    {
-        const auto view = model_.cellStorage(0);
-        scalarField& y = y_;
-        scalarField& rates = rates_;
-        List<cellGate>& gates = gates_;
-        y.setSize(view.width);
-        rates.setSize(view.width);
-        gates.setSize(batch.gates ? view.width : 0);
-        for (label k=0; k<batch.count; ++k)
-        {
-            const label i = batch.point(k);
-            forAll(y, j) y[j] = view.value(i, j);
-            cellRates
-            (
-                i, batch.time, y.cdata(), rates.data(), batch.inputs[k],
-                batch.signals[k], batch.exchanges, batch.gates ? gates.data() : nullptr
-            );
-            forAll(y, j)
-            {
-                view.rates[view.offset(i,j)] = rates[j];
-                if (batch.gates) batch.gates[j*batch.count+k] = gates[j];
-            }
         }
     }
 };
