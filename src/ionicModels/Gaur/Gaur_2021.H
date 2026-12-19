@@ -906,7 +906,10 @@ GaurcomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STATE
     RATES[nass] = ALGEBRAIC[AV_diff_nass];
     ALGEBRAIC[AV_diff_cacsr] = ALGEBRAIC[AV_Bcacsr] * (ALGEBRAIC[AV_Jtr2] - STATES[CICR_Jrel2]);
     ALGEBRAIC[AV_diff_cai] = ALGEBRAIC[AV_Bcai] * (-(ALGEBRAIC[AV_IpCa_IpCa] + ALGEBRAIC[AV_ICab_ICab] - 2.0 * ALGEBRAIC[AV_INaCa_i_INaCa_i]) * CONSTANTS[AC_Acap] / (2.0 * 2.0 * CONSTANTS[AC_F] * CONSTANTS[AC_vmyo1]) - ALGEBRAIC[AV_Jup] * CONSTANTS[AC_vnsr1] / CONSTANTS[AC_vmyo1] + ALGEBRAIC[AV_Jdiff] * CONSTANTS[AC_vss] / CONSTANTS[AC_vmyo1] - ALGEBRAIC[AV_Jgap]);
-    ALGEBRAIC[AV_diff_cai2] = ALGEBRAIC[AV_Bcai2] * (STATES[CICR_Jrel2] * (CONSTANTS[AC_vcsr] / CONSTANTS[AC_vmyo2]) + ALGEBRAIC[AV_Jgap] * CONSTANTS[AC_vmyo2] / CONSTANTS[AC_vmyo1] - ALGEBRAIC[AV_Jup2] * CONSTANTS[AC_vnsr2] / CONSTANTS[AC_vmyo2]);
+    // The gap flux leaves cai per volume vmyo1 and enters cai2 per volume
+    // vmyo2, so cytosolic calcium is conserved. The published CellML scales
+    // it by vmyo2/vmyo1.
+    ALGEBRAIC[AV_diff_cai2] = ALGEBRAIC[AV_Bcai2] * (STATES[CICR_Jrel2] * (CONSTANTS[AC_vcsr] / CONSTANTS[AC_vmyo2]) + ALGEBRAIC[AV_Jgap] * CONSTANTS[AC_vmyo1] / CONSTANTS[AC_vmyo2] - ALGEBRAIC[AV_Jup2] * CONSTANTS[AC_vnsr2] / CONSTANTS[AC_vmyo2]);
     ALGEBRAIC[AV_diff_cajsr] = ALGEBRAIC[AV_Bcajsr] * (ALGEBRAIC[AV_Jtr] - ALGEBRAIC[AV_Jrel]);
     ALGEBRAIC[AV_diff_cass] = ALGEBRAIC[AV_Bcass] * (-(ALGEBRAIC[AV_ICaL_ICaL] - 2.0 * ALGEBRAIC[AV_INaCa_ss_INaCa_ss]) * CONSTANTS[AC_Acap] / (2.0 * 2.0 * CONSTANTS[AC_F] * CONSTANTS[AC_vss]) + ALGEBRAIC[AV_Jrel] * CONSTANTS[AC_vjsr] / CONSTANTS[AC_vss] - ALGEBRAIC[AV_Jdiff]);
     RATES[cacsr] = ALGEBRAIC[AV_diff_cacsr];

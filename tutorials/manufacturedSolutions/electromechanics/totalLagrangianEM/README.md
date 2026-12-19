@@ -93,7 +93,7 @@ the test points of `verification/verify_B_expr_harness.cpp` (which compiles
   entry of `constant/electroMechanicalProperties`
 
 The solid relies on two solids4foam features: `electroMechanicalLaw` reads the
-runtime `Ta` and the fibre fields `f0` and `f0f` (`0/solid/f0`, `0/solid/f0f`),
+runtime `Ta` and the fibre field `f0` (`0/solid/f0`),
 and `nonLinearGeometryTotalLagrangianTotalDisplacement` applies `fvOptions` in
 its residual.
 

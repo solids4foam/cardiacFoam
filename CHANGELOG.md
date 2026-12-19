@@ -126,6 +126,11 @@ breaks existing cases with **Breaking**.
 - Batched `RL1`: a gate whose time constant underflows to 0 now takes
   its steady state, the limit of the exact update, instead of a forward
   Euler step with an infinite rate.
+- `Gaur` conserves cytosolic calcium across the gap between its t-tubular
+  (`cai`) and non-t-tubular (`cai2`) regions: the gap flux now enters `cai2`
+  scaled by `vmyo1/vmyo2`. The published CellML scales it by `vmyo2/vmyo1`,
+  which creates calcium whenever `cai` exceeds `cai2`. Gaur results change,
+  scalar and batched.
 - Electromechanics runs can be restarted without copying `f0` by hand:
   `sequentialElectroMechanical` reads `f0` from `0` when it is not in the
   start time, as solids4foam does. The solid still needs `restart yes;` from
@@ -141,11 +146,20 @@ breaks existing cases with **Breaking**.
   forms (#114).
 - Coupled electromechanical runs write the electro model's own output: the
   verification fields and the potential-domain fields (#101).
+- Monodomain, bidomain and eikonal runs whose `ionicHeterogeneity` reads a
+  field (the `field` of `namedRegions`, or of a `gradientAxes` axis) can be
+  restarted from a later time: the field is read from the latest time
+  directory that holds it, usually `0`, instead of the start time, where
+  nothing writes it. Pre-pacing reads its region map the same way.
 
 ### Removed
 
 - **Breaking:** key-level checks of the electro dictionaries in C++. A
   misspelled optional key is not reported by the solver (#117).
+- **Breaking:** the face fibre field `f0f`, which nothing reads:
+  `setFibreField` no longer writes it, the utility `interpolateFibreField`,
+  which only made it from `f0`, is removed, and the tutorials no longer ship
+  or make it (#129).
 
 ## [0.1] - 2026-12-10
 
