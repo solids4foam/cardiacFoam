@@ -23,11 +23,6 @@ A restart restores the saved tension states. On a fresh start, regions
 selected for single-cell pre-pacing use the final paced states. All other
 cells start from the model defaults with any `initialStates` overrides.
 
-Scalar and batched Land-2017 also support checkpoint/restore of their state
-(`checkpointCouplingState`, `restoreCouplingState`), for a coupling scheme that
-repeats a tension update within a time step. CUDA rollback keeps the checkpoint
-on the device.
-
 `batchedBackend` selects the execution, as for the batched ionic models:
 `auto` (default) uses a CUDA device when the build has one visible, `host`
 keeps the host-batched path, `cuda` stops when no device is available.

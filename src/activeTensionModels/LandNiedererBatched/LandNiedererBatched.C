@@ -210,19 +210,6 @@ void LandNiedererBatched::calculateTension
     batchedActiveTensionModel::calculateTension(t, dt, lambda, Ta);
 }
 
-void LandNiedererBatched::checkpointCouplingState()
-{
-    checkpointBatchedCouplingState();
-    couplingPrevLambda_ = prevLambda_;
-}
-
-void LandNiedererBatched::restoreCouplingState()
-{
-    restoreBatchedCouplingState();
-    prevLambda_ = couplingPrevLambda_;
-}
-
-
 void LandNiedererBatched::evaluateReaction
 (
     label, scalar t, const cellOdeInputs& input, const cellSignals& stage,

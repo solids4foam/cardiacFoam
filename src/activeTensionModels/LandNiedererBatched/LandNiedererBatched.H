@@ -56,7 +56,6 @@ class LandNiedererBatched
         return max(min(stage[CouplingSignal::STRETCH_RATE], limit), -limit);
     }
     mutable scalarField restartTa_;
-    scalarField couplingPrevLambda_;
 
     void updateDerivedConstants();
 
@@ -139,10 +138,6 @@ public:
     LandNiedererBatched(const dictionary& dict, const label num);
 
     virtual ~LandNiedererBatched() = default;
-
-    virtual bool supportsCouplingIterations() const override { return true; }
-    virtual void checkpointCouplingState() override;
-    virtual void restoreCouplingState() override;
 
     virtual Requirements requirements() const override
     {

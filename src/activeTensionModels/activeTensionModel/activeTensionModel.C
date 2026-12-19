@@ -89,69 +89,6 @@ void activeTensionModel::validateProvider() const
 }
 
 
-wordList activeTensionModel::availableFieldNames() const
-{
-    if (!hasIOMetadata())
-        return wordList();
-
-    const label nStates = ioNumStates();
-    const label nAlg    = ioNumAlgebraic();
-    const char* const* stateNames = ioStateNames();
-    const char* const* algNames   = ioAlgebraicNames();
-
-    wordList names(nStates + nAlg + nStates);
-
-    for (label s = 0; s < nStates; ++s)
-        names[s] = stateNames[s];
-
-    for (label a = 0; a < nAlg; ++a)
-        names[nStates + a] = algNames[a];
-
-    for (label s = 0; s < nStates; ++s)
-        names[nStates + nAlg + s] = word("RATES_") + word(stateNames[s]);
-
-    return names;
-}
-
-
-void activeTensionModel::fieldValues
-(
-    const label integrationPtI,
-    scalarField& values
-) const
-{
-    if (!hasIOMetadata())
-    {
-        values.clear();
-        return;
-    }
-
-    const auto* statesPtr = ioStatesPtr();
-    const auto* algPtr    = ioAlgebraicPtr();
-    const auto* ratesPtr  = ioRatesPtr();
-
-    if (!statesPtr || !algPtr || !ratesPtr)
-    {
-        values.clear();
-        return;
-    }
-
-    const label nStates = ioNumStates();
-    const label nAlg    = ioNumAlgebraic();
-
-    values.setSize(nStates + nAlg + nStates);
-
-    for (label s = 0; s < nStates; ++s)
-        values[s] = (*statesPtr)[integrationPtI][s];
-
-    for (label a = 0; a < nAlg; ++a)
-        values[nStates + a] = (*algPtr)[integrationPtI][a];
-
-    for (label r = 0; r < nStates; ++r)
-        values[nStates + nAlg + r] = (*ratesPtr)[integrationPtI][r];
-}
-
-
 void activeTensionModel::writeHeader(OFstream& os) const
 {
     if (!hasIOMetadata())

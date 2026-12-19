@@ -310,24 +310,6 @@ void LandNiederer::solveAtPoint
     Ta = algebraic[AV_Ta];
 }
 
-
-void LandNiederer::checkpointCouplingState()
-{
-    couplingStates_.setSize(STATES_.size());
-    forAll(STATES_, i) couplingStates_[i] = STATES_[i];
-    couplingPrevLambda_ = prevLambda_;
-}
-
-void LandNiederer::restoreCouplingState()
-{
-    if (couplingStates_.size() != STATES_.size())
-    {
-        FatalErrorInFunction << "No Land coupling checkpoint." << exit(FatalError);
-    }
-    forAll(STATES_, i) STATES_[i] = couplingStates_[i];
-    prevLambda_ = couplingPrevLambda_;
-}
-
 bool LandNiederer::readRestartState(const fvMesh& mesh)
 {
     const fileName statePath = restartStateIO::path(mesh, "LandNiedererState");
