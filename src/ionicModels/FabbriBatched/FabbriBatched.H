@@ -56,8 +56,6 @@ class FabbriBatched final
 
 protected:
 
-    mutable StimulusProtocolPOD stimulusPOD_;
-
     virtual scalar ionicCurrentFromEvaluation
     (
         const scalarUList& algebraicValues
@@ -66,10 +64,11 @@ protected:
         return algebraicValues[Iion_cm];
     }
 
-    virtual scalar ionicCurrentFromHotPathSupport
-    (
-        const scalarUList& supportValues
-    ) const override final;
+    //- The clamp modes make the gate inputs depend on more than the voltage
+    virtual bool voltageGateSupportReusable() const override final
+    {
+        return CONSTANTS_[AC_clamp_mode] < 1.0;
+    }
 
     virtual void evaluateState
     (
@@ -97,47 +96,12 @@ protected:
         scalarUList& supportValues
     ) const override final;
 
-    virtual bool selfDerivativeFromHotPathSupport
-    (
-        const label stateI,
-        const scalarUList& supportValues,
-        scalar& selfDerivative
-    ) const override final;
-
-    virtual bool rushLarsenParametersFromHotPathSupport
-    (
-        const label cellI,
-        const label stateI,
-        const scalarUList& stateValues,
-        const scalarUList& rateValues,
-        const scalarUList& supportValues,
-        scalar& steadyState,
-        scalar& tau
-    ) const override final;
-
-#ifdef HAS_CUDA
-    virtual void solveOnDevice
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    ) override;
-#endif
-
 public:
 
     OverrideTypeName("FabbricompactBatched");
 
     virtual List<word> supportedTissueTypes() const override final;
 
-    virtual void initConsts
-    (
-        double* constants,
-        double* rates,
-        double* states,
-        const label tissueFlag
-    ) const override final;
     virtual List<word> supportedDimensions() const override final
     {
         return {};
