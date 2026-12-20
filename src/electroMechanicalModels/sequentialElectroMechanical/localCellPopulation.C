@@ -54,7 +54,7 @@ localCellPopulation::localCellPopulation
     checkpointName_
     (
         "localCellState_v1_" + ionic_->type() + "_" + tension.type()
-      + (cellModelAssembly::selectedExchanges(tension) ? "_feedback" : "_oneWay")
+      + (tension.selectedExchanges() ? "_feedback" : "_oneWay")
     ),
     previous_(mesh.nCells(), 1)
 {
@@ -95,7 +95,7 @@ localCellPopulation::localCellPopulation
         {{&ionic_(), nullptr}, {&tension, nullptr}}, mesh.nCells(), dict,
         couplingSignalBit(CouplingSignal::STRETCH)
       | couplingSignalBit(CouplingSignal::STRETCH_RATE),
-        cellModelAssembly::selectedExchanges(tension)
+        tension.selectedExchanges()
     );
 }
 

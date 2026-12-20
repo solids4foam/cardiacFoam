@@ -89,6 +89,15 @@ void activeTensionModel::validateProvider() const
 }
 
 
+couplingSignalSet activeTensionModel::selectedExchanges() const
+{
+    return
+        dict_.lookupOrDefault<Switch>("troponinFeedback", false)
+      ? couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE)
+      : couplingSignalSet(0);
+}
+
+
 void activeTensionModel::writeHeader(OFstream& os) const
 {
     if (!hasIOMetadata())

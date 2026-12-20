@@ -18,119 +18,13 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "cellModelAssembly.H"
-#include "ionicModel.H"
-#include "activeTensionModel.H"
+#include "electromechanicalSignalProvider.H"
 
 namespace Foam
 {
 
 namespace cellModelAssembly
 {
-
-void checkRestart(bool ionicLoaded, bool tensionLoaded)
-{
-    if (ionicLoaded != tensionLoaded)
-    {
-        FatalErrorInFunction
-            << "Incomplete coupled restart. Missing "
-            << (ionicLoaded ? "active tension" : "ionic")
-            << " state. Restore both model files from the same time."
-            << exit(FatalError);
-    }
-}
-
-
-couplingSignalSet selectedExchanges(const activeTensionModel& tension)
-{
-    return
-        tension.dict().lookupOrDefault<Switch>("troponinFeedback", false)
-      ? couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE)
-      : couplingSignalSet(0);
-}
-
-void mountReaction
-(
-    ionicModel& ionic, activeTensionModel& tension, const dictionary& dict,
-    reactionBlocks& blocks
-)
-{
-    if (!blocks.empty() || ionic.step().size() != tension.nIntegrationPoints())
-        FatalIOErrorInFunction(dict) << "Invalid reaction population" << exit(FatalIOError);
-
-    // Stretch and its rate come from the domain at every step.
-    const couplingSignalSet stretch =
-        couplingSignalBit(CouplingSignal::STRETCH)
-      | couplingSignalBit(CouplingSignal::STRETCH_RATE);
-    const couplingSignalSet exchanges = selectedExchanges(tension);
-
-    ionic.visitPopulations([&](ionicModel& member, const labelList* points)
-    {
-        // Validate every member even when its region is empty on this rank.
-        blocks.append(new reactionBlock(member, points));
-        auto& cells = blocks.last().cells;
-        cells = mount
-        (
-            {{&member, nullptr}, {&tension, points}}, member.step().size(),
-            dict, stretch, exchanges
-        );
-        // The first adaptive step of every cell is the model's own.
-        for (label k=0; k<cells->size(); ++k)
-        {
-            cells->step(k, member.step()[k]);
-        }
-    });
-    Info<< "Shared cellular reaction: " << ionic.type() << " + " << tension.type()
-        << ", troponin feedback " << Switch(exchanges != 0) << nl;
-}
-
-void advanceReaction
-(
-    reactionBlocks& blocks, ionicModel& ionic,
-    activeTensionModel& tension, scalar start, scalar dt,
-    const scalarField& voltage, scalarField& current,
-    const scalarField& stretch, scalarField& ta
-)
-{
-    const label n = tension.nIntegrationPoints();
-    if
-    (
-        voltage.size() != n || current.size() != n || stretch.size() != n
-     || ta.size() != n || ionic.step().size() != n || dt <= 0
-     || blocks.empty()
-    )
-    {
-        FatalErrorInFunction << "Invalid reaction fields or interval" << exit(FatalError);
-    }
-
-    const scalar from = 1000*start, to = 1000*(start+dt);
-    for (auto& block : blocks)
-    {
-        auto& member = block.member;
-        auto& cells = *block.cells;
-        for (label local=0; local<cells.size(); ++local)
-        {
-            const label i = block.point(local);
-            auto& input = cells.inputs(local);
-            input = cellOdeInputs();
-            member.prepareReaction(local, voltage[i], input);
-            // Voltage ramps are in domain order (V/s equals mV/ms).
-            if (input.prescribedVoltage)
-                input.voltageRate = ionic.VmRateSI(i);
-            input.prescribed[CouplingSignal::STRETCH] = stretch[i];
-            input.prescribed[CouplingSignal::STRETCH_RATE] =
-                (stretch[i]-tension.previousStretch(i))/(1000*dt);
-        }
-        cells.advance(0, cells.size(), from, to);
-        for (label local=0; local<cells.size(); ++local)
-        {
-            const label i = block.point(local);
-            const auto stage = cells.observe(local, to);
-            current[i] = member.reactionCurrent(local, to, stage, cells.exchanges());
-            tension.acceptReaction(i, to, cells.inputs(local), stage);
-            ta[i] = stage[CouplingSignal::ACTIVE_TENSION];
-        }
-    }
-}
 
 autoPtr<cellPopulation> mount
 (

@@ -31,7 +31,7 @@ Author
 #include "myocardiumDomainInterface.H"
 #include "electromechanicalSignalProvider.H"
 #include "ionicModel.H"
-#include "cellModelAssembly.H"
+#include "cellReaction.H"
 #include "electroVerificationModel.H"
 #include "dimVoltage.H"
 #include "electroVolumeFieldDomain.H"
@@ -75,11 +75,7 @@ protected:
     wordList postProcessFieldNames_;
     PtrList<volScalarField> postProcessFields_;
     ionicModel& ionicModel_;
-    cellModelAssembly::reactionBlocks reactionBlocks_;
-    bool ionicLoaded_ = false;
-    activeTensionModel* tension_ = nullptr;
-    const scalarField* stretch_ = nullptr;
-    scalarField* activeStress_ = nullptr;
+    cellReaction reaction_;
     const dictionary& myocardiumDict_;
     const dimensionedScalar chi_;
     const dimensionedScalar Cm_;

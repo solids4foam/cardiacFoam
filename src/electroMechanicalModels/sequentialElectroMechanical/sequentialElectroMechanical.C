@@ -382,7 +382,7 @@ sequentialElectroMechanical::sequentialElectroMechanical
     if
     (
         !sharedReaction_ && !localCells_
-     && cellModelAssembly::selectedExchanges(activeTensionModel_())
+     && activeTensionModel_->selectedExchanges()
     )
         FatalIOErrorInFunction(activeTensionModel_->dict())
             << "troponinFeedback requires the ionic and tension models"

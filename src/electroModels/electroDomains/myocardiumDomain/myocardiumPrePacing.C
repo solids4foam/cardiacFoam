@@ -18,7 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "myocardiumPrePacing.H"
-#include "cellModelAssembly.H"
+#include "cellReaction.H"
 #include "activeTensionModel.H"
 #include "ionicHeterogeneity.H"
 
@@ -450,11 +450,10 @@ void Foam::myocardiumPrePacing::pace
 {
     class isometricCell : public prePacingCoupling
     {
-        ionicModel& ionic_;
         autoPtr<activeTensionModel> tension_;
-        cellModelAssembly::reactionBlocks blocks_;
         const scalarField lambda_;
         scalarField ta_;
+        cellReaction reaction_;
 
     public:
         isometricCell
@@ -462,30 +461,24 @@ void Foam::myocardiumPrePacing::pace
             ionicModel& ionic, const dictionary& properties, const dictionary& settings
         )
         :
-            ionic_(ionic),
             tension_(activeTensionModel::New(properties, 1)),
             lambda_(1, 1.0),
-            ta_(1, 0.0)
+            ta_(1, 0.0),
+            reaction_(ionic)
         {
-            tension_->setElectromechanicalSignalProvider(ionic_);
+            tension_->setElectromechanicalSignalProvider(ionic);
             tension_->validateProvider();
             if (!tension_->states() || tension_->states()->size() != 1)
             {
                 FatalErrorInFunction << "Missing tension states for pre-pacing"
                     << exit(FatalError);
             }
-            cellModelAssembly::mountReaction
-            (
-                ionic_, tension_(), settings, blocks_
-            );
+            reaction_.bind(tension_(), settings, lambda_, ta_, false);
         }
 
         void advance(scalar t, scalar dt, scalarField& Vm, scalarField& Im) override
         {
-            cellModelAssembly::advanceReaction
-            (
-                blocks_, ionic_, tension_(), t, dt, Vm, Im, lambda_, ta_
-            );
+            reaction_.advance(t, dt, Vm, Im);
         }
 
         scalarField state() const override
