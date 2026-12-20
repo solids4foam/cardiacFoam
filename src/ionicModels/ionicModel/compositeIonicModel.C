@@ -70,10 +70,11 @@ Foam::compositeIonicModel::compositeIonicModel
     const wordList& blockNames,
     const UPtrList<const dictionary>& memberDicts,
     const labelList& blockOfPoint,
-    const scalar initialDeltaT
+    const scalar initialDeltaT,
+    const Switch solveVmWithinODESolver
 )
 :
-    ionicModel(dict, blockOfPoint.size(), initialDeltaT),
+    ionicModel(dict, blockOfPoint.size(), initialDeltaT, solveVmWithinODESolver),
     blockNames_(blockNames),
     models_(blockNames.size()),
     points_(blockNames.size()),
@@ -124,7 +125,11 @@ Foam::compositeIonicModel::compositeIonicModel
         models_.set
         (
             k,
-            ionicModel::New(memberDicts[k], nPoints[k], initialDeltaT)
+            ionicModel::New
+            (
+                memberDicts[k], nPoints[k], initialDeltaT,
+                solveVmWithinODESolver
+            )
         );
 
         models_[k].setRestartStateName

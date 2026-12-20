@@ -190,8 +190,11 @@ as well.
 The base class stores a `StimulusProtocol` loaded via
 `stimulusIO::loadStimulusProtocol(dict)`. Standard ionic models typically use
 `singleCellStimulus`-style inputs. A caller that marks a cell as
-stimulated over an interval evaluates the protocol at
-`stimulusIO::localPulseTime`; manufactured models provide their own
+stimulated over an interval evaluates the protocol at `trialTime`, which
+places the trial inside or after the first pulse; `activationPulseDuration`
+gives that pulse's duration in ms for a cell excited at its activation time,
+and stops when the protocol has no such pulse. Manufactured models provide
+their own
 analytical behaviour and generally skip this path. Stimulus setup lives at the
 ionic-model layer, separate from the PDE-level external-stimulus blocks used
 by spatial solvers.

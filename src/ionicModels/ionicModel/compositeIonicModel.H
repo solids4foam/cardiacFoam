@@ -115,7 +115,8 @@ public:
             const wordList& blockNames,
             const UPtrList<const dictionary>& memberDicts,
             const labelList& blockOfPoint,
-            const scalar initialDeltaT
+            const scalar initialDeltaT,
+            const Switch solveVmWithinODESolver = false
         );
 
 
