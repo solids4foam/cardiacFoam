@@ -63,14 +63,7 @@ class TWorldBatched final
 
 protected:
 
-    mutable StimulusProtocolPOD stimulusPOD_;
     mutable scalarField bindingRates_;
-
-#ifdef HAS_CUDA
-    // Keep the separate path as the default until workload-specific validation.
-    bool useRushLarsenFusion_;
-    bool profileCudaPhases_;
-#endif
 
     virtual scalar ionicCurrentFromEvaluation
     (
@@ -79,19 +72,6 @@ protected:
     {
         return algebraicValues[Iion_cm];
     }
-
-    virtual scalar ionicCurrentFromHotPathSupport
-    (
-        const scalarUList& supportValues
-    ) const override final;
-
-    virtual void initConsts
-    (
-        double* constants,
-        double* rates,
-        double* states,
-        const label tissueFlag
-    ) const override final;
 
     virtual scalarField initialStatesForTissue(const label tissueFlag) const
         override final;
@@ -121,45 +101,6 @@ protected:
         scalarUList& rateValues,
         scalarUList& supportValues
     ) const override final;
-
-    virtual bool selfDerivativeFromHotPathSupport
-    (
-        const label stateI,
-        const scalarUList& supportValues,
-        scalar& selfDerivative
-    ) const override final;
-
-    virtual bool coupledPairSupport
-    (
-        const label pairI,
-        label& stateA,
-        label& stateB,
-        label& slotAA,
-        label& slotAB,
-        label& slotBA,
-        label& slotBB
-    ) const override final;
-
-    virtual bool rushLarsenParametersFromHotPathSupport
-    (
-        const label cellI,
-        const label stateI,
-        const scalarUList& stateValues,
-        const scalarUList& rateValues,
-        const scalarUList& supportValues,
-        scalar& steadyState,
-        scalar& tau
-    ) const override final;
-
-#ifdef HAS_CUDA
-    virtual void solveOnDevice
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    ) override;
-#endif
 
 public:
     void batchRates(const cellBatch&) const override;
@@ -210,12 +151,6 @@ public:
         scalarField& Im
     ) override;
 
-    virtual void prepareIOAccess
-    (
-        const wordList& requestedNames,
-        const bool needsAlgebraics
-    ) const override final;
-
     virtual void derivatives
     (
         const scalar t,
@@ -223,7 +158,6 @@ public:
         scalarField& dydt
     ) const override final;
 };
-
 
 
 } // End namespace Foam
