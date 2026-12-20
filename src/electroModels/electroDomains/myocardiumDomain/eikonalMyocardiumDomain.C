@@ -189,8 +189,6 @@ eikonalMyocardiumDomain::eikonalMyocardiumDomain
 {
     sealedWallPolicy::publish(activationTime_, sealedHeartBoundary_);
 
-
-
     verificationModelPtr_ =
         eikonalVerificationModel::New
         (
@@ -288,13 +286,7 @@ void eikonalMyocardiumDomain::newton(const volScalarField& S)
         myocardiumDict_
     );
 
-    const int reason = snes.solve();
-    if (reason < 0)
-    {
-        WarningInFunction
-            << "Newton solve did not converge (SNESConvergedReason "
-            << reason << ")" << endl;
-    }
+    snes.solve();
 #else
     (void)S;
     FatalErrorInFunction

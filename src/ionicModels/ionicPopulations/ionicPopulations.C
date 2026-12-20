@@ -279,6 +279,7 @@ void ionicPopulations::regionTissues
 void ionicPopulations::configure
 (
     const fvMesh& mesh,
+    const labelUList* cells,
     const dictionary& modelDict,
     population& pop,
     const label nPoints
@@ -308,7 +309,7 @@ void ionicPopulations::configure
         (
             pointValues
             (
-                readTransmuralDistance(mesh, cells_, heterogeneityDict),
+                readTransmuralDistance(mesh, cells, heterogeneityDict),
                 pop.points
             )
         );
@@ -333,7 +334,7 @@ void ionicPopulations::configure
             (
                 pointValues
                 (
-                    readNamedScalarField(mesh, cells_, fieldName),
+                    readNamedScalarField(mesh, cells, fieldName),
                     pop.points
                 ),
                 axisDict
@@ -372,8 +373,7 @@ ionicPopulations::ionicPopulations
 )
 :
     model_(),
-    populations_(),
-    cells_(cells)
+    populations_()
 {
     const label nCells = cells ? cells->size() : mesh.nCells();
 
@@ -386,7 +386,7 @@ ionicPopulations::ionicPopulations
             );
         populations_.setSize(1);
         populations_.set(0, new population(model_(), nullptr));
-        configure(mesh, cellModel, populations_[0], nCells);
+        configure(mesh, cells, cellModel, populations_[0], nCells);
         return;
     }
 
@@ -413,7 +413,7 @@ ionicPopulations::ionicPopulations
 
     const labelList blockOfCell
     (
-        readBlockOfCell(mesh, cells_, blocksDict, blockNames)
+        readBlockOfCell(mesh, cells, blocksDict, blockNames)
     );
 
     if (blockOfCell.size() != nCells)
@@ -464,7 +464,7 @@ ionicPopulations::ionicPopulations
         );
         configure
         (
-            mesh, memberDicts[k], populations_[k],
+            mesh, cells, memberDicts[k], populations_[k],
             compositePtr->points(k).size()
         );
     }

@@ -68,7 +68,18 @@ public:
     {
         if (potentialDomain_.valid() && myocardium_.valid())
         {
-            myocardium_().reactionDiffusion()->unbindExternalPhiE();
+            reactionDiffusionDomain* steps = myocardium_().reactionDiffusion();
+
+            if (!steps)
+            {
+                FatalErrorInFunction
+                    << "The selected myocardium domain cannot unbind an "
+                    << "external phiE field. Unified phiE requires a bidomain "
+                    << "myocardium domain."
+                    << exit(FatalError);
+            }
+
+            steps->unbindExternalPhiE();
         }
         potentialDomain_.clear();
     }

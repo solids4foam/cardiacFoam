@@ -457,6 +457,12 @@ int eikonalSnes::solve()
         << its << ", GMRES iterations " << lits << ", residual evaluations "
         << returnReduce(nResidual_, maxOp<label>()) << ", |R|_2 " << Rend
         << ", solve time " << timer.elapsedTime() << " s" << endl;
+    if (reason < 0)
+    {
+        WarningInFunction
+            << "Newton solve did not converge (SNESConvergedReason "
+            << int(reason) << "), |R|_2 " << Rend << endl;
+    }
 
     // Leave psi at the SNES solution and every field consistent with it
     setField(x);

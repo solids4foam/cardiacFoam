@@ -149,6 +149,11 @@ public:
             return Vm_;
         }
 
+        virtual volScalarField& VmRef() override
+        {
+            return Vm_;
+        }
+
         //- Return optional coupling signal provider (e.g. ionic model)
         virtual const ElectromechanicalSignalProvider* provider() const override
         {

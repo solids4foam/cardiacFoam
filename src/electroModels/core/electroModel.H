@@ -155,7 +155,7 @@ public:
   }
 
   //- The myocardium Vm, writable
-  volScalarField& VmRef()
+  virtual volScalarField& VmRef()
   {
       return domainSystem_.myocardium().VmRef();
   }

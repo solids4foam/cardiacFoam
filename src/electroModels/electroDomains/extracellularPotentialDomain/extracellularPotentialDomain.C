@@ -56,6 +56,25 @@ label resolveNonOrthogonalCorrectors(const fvMesh& baseMesh)
 }
 
 
+reactionDiffusionDomain& requireReactionDiffusion
+(
+    myocardiumDomainInterface& heartDomain
+)
+{
+    reactionDiffusionDomain* steps = heartDomain.reactionDiffusion();
+
+    if (!steps)
+    {
+        FatalErrorInFunction
+            << "The selected myocardium domain cannot bind an external phiE "
+            << "field. Unified phiE requires a bidomain myocardium domain."
+            << exit(FatalError);
+    }
+
+    return *steps;
+}
+
+
 const volScalarField& requireHeartVm
 (
     const myocardiumDomainInterface& heartDomain
@@ -87,7 +106,7 @@ extracellularPotentialDomain::extracellularPotentialDomain
 :
     baseMesh_(baseMesh),
     heartDomain_(heartDomain),
-    heartSteps_(*heartDomain.reactionDiffusion()),
+    heartSteps_(requireReactionDiffusion(heartDomain)),
     heartVm_(requireHeartVm(heartDomain)),
     conductorPtr_(),
     heartPhiEPtr_(),

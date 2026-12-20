@@ -83,10 +83,6 @@ private:
 
     autoPtr<ionicModel> model_;
     PtrList<population> populations_;
-
-    //- Support-mesh cell of each myocardium cell; null for all cells
-    const labelUList* cells_ = nullptr;
-
     //- Main tissue of every point of a population without heterogeneity
     //  regions
     void oneTissue(population& pop, const label nPoints);
@@ -104,6 +100,7 @@ private:
     void configure
     (
         const fvMesh& mesh,
+        const labelUList* cells,
         const dictionary& modelDict,
         population& pop,
         const label nPoints

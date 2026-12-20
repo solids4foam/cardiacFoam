@@ -20,6 +20,7 @@ License
 #include "electroDictionaries.H"
 #include "Switch.H"
 #include "dictionaryKeyCheck.H"
+#include "myocardiumDomainInterface.H"
 
 // * * * * * * * * * * * * * * Static Data Members  * * * * * * * * * * * * * //
 
@@ -162,6 +163,15 @@ Foam::electroDictionaries::electroDictionaries
 
         myocardiumPtr_ = read(myocardiumFile, true);
         myocardiumModel_ = myocardiumPtr_().get<word>("myocardiumModel");
+
+        dictionaryKeyCheck::checkValue
+        (
+            myocardiumPtr_(),
+            "myocardiumModel",
+            myocardiumModel_,
+            myocardiumDomainInterface::dictionaryConstructorTablePtr_
+                ->sortedToc()
+        );
     }
     else
     {
