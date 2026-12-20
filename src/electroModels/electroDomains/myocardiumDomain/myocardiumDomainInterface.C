@@ -18,152 +18,45 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "myocardiumDomainInterface.H"
-#include "myocardiumDomain.H"
-#include "eikonalMyocardiumDomain.H"
-#include "eikonalIonicMyocardiumDomain.H"
-#include "electroVerificationModel.H"
-#include "error.H"
-#include "volFields.H"
-#include "prePacingIO.H"
 
 namespace Foam
 {
-
-namespace
-{
-
-//- Single-cell pre-pacing of the myocardium populations when
-//  prePacingProperties enables it. Vm, when given, is seeded too.
-autoPtr<myocardiumPrePacing> newPrePacing
-(
-    const fvMesh& mesh,
-    const fvMesh& myocardiumMesh,
-    const scalar initialDeltaT,
-    const ionicPopulations& populations,
-    volScalarField* VmPtr
-)
-{
-    if (!prePacingIO::configFor(mesh, word::null).enabled)
-    {
-        return nullptr;
-    }
-
-    return autoPtr<myocardiumPrePacing>
-    (
-        new myocardiumPrePacing
-        (
-            myocardiumMesh, initialDeltaT, populations, VmPtr
-        )
-    );
+    defineTypeNameAndDebug(myocardiumDomainInterface, 0);
+    defineRunTimeSelectionTable(myocardiumDomainInterface, dictionary);
 }
 
-} // End anonymous namespace
 
-
-autoPtr<myocardiumDomainInterface> myocardiumDomainInterface::New
+Foam::autoPtr<Foam::myocardiumDomainInterface>
+Foam::myocardiumDomainInterface::New
 (
     const fvMesh& mesh,
     const word& model,
     const dictionary& myocardium,
     const dictionary* cellModelPtr,
     const dictionary& conductionSystem,
-    scalar initialDeltaT,
+    const scalar initialDeltaT,
     const bool externalPhiE
 )
 {
-    if (model == eikonalMyocardiumDomain::modelName)
+    auto* ctorPtr = dictionaryConstructorTable(model);
+
+    if (!ctorPtr)
     {
-        return autoPtr<myocardiumDomainInterface>
+        FatalIOErrorInLookup
         (
-            new eikonalMyocardiumDomain(mesh, myocardium, conductionSystem)
-        );
-    }
-
-    // ionicProperties with the entries of myocardiumProperties
-    const dictionary& cellModel = *cellModelPtr;
-
-    if (model == eikonalIonicMyocardiumDomain::modelName)
-    {
-        // Each myocardium cell integrates its own voltage
-        autoPtr<ionicPopulations> populationsPtr
-        (
-            new ionicPopulations
-            (
-                mesh,
-                cellModel,
-                myocardiumDomain::configuredCellCount(mesh, myocardium),
-                initialDeltaT,
-                true
-            )
-        );
-        const ionicPopulations& populations = populationsPtr();
-
-        autoPtr<eikonalIonicMyocardiumDomain> eikonalPtr
-        (
-            new eikonalIonicMyocardiumDomain
-            (
-                mesh, myocardium, conductionSystem, std::move(populationsPtr)
-            )
-        );
-
-        // Restored cells never enter the single-cell pacing loop.
-        if (!eikonalPtr->readRestartState())
-        {
-            static_cast<myocardiumDomainInterface&>(eikonalPtr()).prePacingPtr_ =
-                newPrePacing
-                (
-                    mesh, eikonalPtr->mesh(), initialDeltaT, populations, nullptr
-                );
-        }
-
-        return autoPtr<myocardiumDomainInterface>(eikonalPtr.ptr());
-    }
-
-    const bool composite = cellModel.found("ionicModels");
-    const label nCells =
-        myocardiumDomain::configuredCellCount(mesh, myocardium);
-
-    autoPtr<ionicPopulations> populationsPtr
-    (
-        new ionicPopulations(mesh, cellModel, nCells, initialDeltaT, false)
-    );
-    const ionicPopulations& populations = populationsPtr();
-
-    autoPtr<electroVerificationModel> verificationModelPtr =
-        electroVerificationModel::New(cellModel);
-
-    if (composite && verificationModelPtr)
-    {
-        FatalErrorInFunction
-            << "A verification model is not available with ionicModels."
-            << exit(FatalError);
-    }
-
-    autoPtr<myocardiumDomain> tissuePtr
-    (
-        myocardiumDomain::New
-        (
-            mesh,
-            model + "Solver",
             myocardium,
-            std::move(populationsPtr),
-            std::move(verificationModelPtr),
-            externalPhiE
-        )
-    );
-
-    // Restored tissue never enters the single-cell pacing loop.
-    if (!tissuePtr->readRestartState())
-    {
-        volScalarField& Vm = tissuePtr->VmRef();
-
-        static_cast<myocardiumDomainInterface&>(tissuePtr()).prePacingPtr_ =
-            newPrePacing(mesh, Vm.mesh(), initialDeltaT, populations, &Vm);
+            "myocardiumModel",
+            model,
+            *dictionaryConstructorTablePtr_
+        ) << exit(FatalIOError);
     }
 
-    return autoPtr<myocardiumDomainInterface>(tissuePtr.ptr());
+    return ctorPtr
+    (
+        mesh, model, myocardium, cellModelPtr, conductionSystem,
+        initialDeltaT, externalPhiE
+    );
 }
 
-} // End namespace Foam
 
 // ************************************************************************* //

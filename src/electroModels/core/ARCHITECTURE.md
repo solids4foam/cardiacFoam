@@ -137,12 +137,13 @@ same top-level wrapper is used for all myocardium-centred spatial workflows.
 `singleCellSolver` is registered under `singleCell` in the same table and
 does not enter the myocardium-domain dispatch.
 
-Inside `electrophysiologyModel`, `myocardiumDomainInterface::New(...)` performs
-the secondary myocardium-domain dispatch on the `myocardiumModel` of
-`myocardiumProperties`. `eikonal` builds `eikonalMyocardiumDomain`; any other
-value builds a reaction-diffusion `myocardiumDomain` whose kernel,
-`<myocardiumModel>Solver` (`monodomainSolver`, `bidomainSolver`), resolves
-through the `myocardiumSolver` table.
+Inside `electrophysiologyModel`, `myocardiumDomainInterface::New(...)` selects
+the myocardium domain from its run-time table by the `myocardiumModel` of
+`myocardiumProperties`: `eikonal` builds `eikonalMyocardiumDomain`,
+`eikonalIonic` `eikonalIonicMyocardiumDomain`, and `monodomain` and
+`bidomain` a reaction-diffusion `myocardiumDomain` whose kernel,
+`<myocardiumModel>Solver`, resolves through the `myocardiumSolver` table.
+Each domain builds its own ionic populations and pre-pacing.
 
 ---
 
@@ -405,30 +406,31 @@ system.advanceECGDomains(t0, dt);
 potential domain was configured via `configureBathPotentialDomain(...)`),
 step 5 above is replaced by a split reaction/diffusion sequence instead of
 the plain `myocardium.advance(...)` call — this requires a myocardium
-domain that `supportsSplitReactionDiffusion()`:
+domain whose `reactionDiffusion()` gives its split steps
+(`reactionDiffusionDomain`, `steps` below):
 
 ```cpp
-myocardium.solveReactionStep(t0, dt);
+steps->solveReactionStep(t0, dt);
 system.preparePotentialDomain(t0, dt);
 
 if (bathPredictorCorrector_)   // default true
 {
     // Predict Vm, then per outer PIMPLE pass: update phiE, correct Vm.
-    myocardium.solveDiffusionStepOnce(t0, dt, pimplePtr);
+    steps->solveDiffusionStepOnce(t0, dt, pimplePtr);
     while (pimplePtr->loop())
     {
         system.advancePotentialDomain(t0, dt);
-        myocardium.solveDiffusionStepOnce(t0, dt, pimplePtr);
+        steps->solveDiffusionStepOnce(t0, dt, pimplePtr);
     }
 }
 else
 {
     // Update phiE, then solve Vm with the updated phiE held fixed.
     system.advancePotentialDomain(t0, dt);
-    myocardium.solveDiffusionStep(t0, dt, pimplePtr);
+    steps->solveDiffusionStep(t0, dt, pimplePtr);
 }
 
-myocardium.finalizeDiffusionStep(t0, dt);
+steps->finalizeDiffusionStep(t0, dt);
 
 ```
 

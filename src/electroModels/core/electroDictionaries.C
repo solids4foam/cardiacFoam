@@ -162,14 +162,6 @@ Foam::electroDictionaries::electroDictionaries
 
         myocardiumPtr_ = read(myocardiumFile, true);
         myocardiumModel_ = myocardiumPtr_().get<word>("myocardiumModel");
-
-        dictionaryKeyCheck::checkValue
-        (
-            myocardiumPtr_(),
-            "myocardiumModel",
-            myocardiumModel_,
-            wordList({"monodomain", "bidomain", "eikonal", "eikonalIonic"})
-        );
     }
     else
     {

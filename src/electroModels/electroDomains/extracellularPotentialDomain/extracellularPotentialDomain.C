@@ -87,6 +87,7 @@ extracellularPotentialDomain::extracellularPotentialDomain
 :
     baseMesh_(baseMesh),
     heartDomain_(heartDomain),
+    heartSteps_(*heartDomain.reactionDiffusion()),
     heartVm_(requireHeartVm(heartDomain)),
     conductorPtr_(),
     heartPhiEPtr_(),
@@ -316,8 +317,8 @@ extracellularPotentialDomain::extracellularPotentialDomain
 
     // The myocardium reads the heart phiE; a verification model writes the
     // manufactured initial global phiE, which the heart phiE then follows
-    heartDomain_.bindExternalPhiE(heartPhiEPtr_());
-    heartDomain_.bindVerificationPhiE
+    heartSteps_.bindExternalPhiE(heartPhiEPtr_());
+    heartSteps_.bindVerificationPhiE
     (
         phiEPtr_(), conductorPtr_->heartCellToBaseCell()
     );
@@ -357,7 +358,7 @@ void extracellularPotentialDomain::scatterHeartVm()
 
 const electroVerificationModel* extracellularPotentialDomain::verifier() const
 {
-    return heartDomain_.verificationModel();
+    return heartSteps_.verificationModel();
 }
 
 

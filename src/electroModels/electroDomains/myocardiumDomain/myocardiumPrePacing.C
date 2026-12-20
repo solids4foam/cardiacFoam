@@ -63,6 +63,29 @@ Foam::myocardiumPrePacing::myocardiumPrePacing
 }
 
 
+// * * * * * * * * * * * * * * * * Selectors * * * * * * * * * * * * * * * //
+
+Foam::autoPtr<Foam::myocardiumPrePacing> Foam::myocardiumPrePacing::New
+(
+    const fvMesh& mesh,
+    const fvMesh& myocardiumMesh,
+    const scalar dt,
+    const ionicPopulations& populations,
+    volScalarField* VmPtr
+)
+{
+    if (!prePacingIO::configFor(mesh, word::null).enabled)
+    {
+        return nullptr;
+    }
+
+    return autoPtr<myocardiumPrePacing>
+    (
+        new myocardiumPrePacing(myocardiumMesh, dt, populations, VmPtr)
+    );
+}
+
+
 // * * * * * * * * * * * * Private Member Functions  * * * * * * * * * * * * //
 
 void Foam::myocardiumPrePacing::setRegions(population& pop)

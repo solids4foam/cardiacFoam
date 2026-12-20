@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "eikonalMyocardiumDomain.H"
+#include "addToRunTimeSelectionTable.H"
 #include "error.H"
 #include "DynamicList.H"
 #include "Switch.H"
@@ -38,8 +39,6 @@ License
 
 namespace Foam
 {
-
-const word eikonalMyocardiumDomain::modelName("eikonal");
 
 namespace
 {
@@ -411,11 +410,24 @@ tmp<volTensorField> eikonalMyocardiumDomain::initialiseConductivity() const
 }
 
 
+addNamedToRunTimeSelectionTable
+(
+    myocardiumDomainInterface,
+    eikonalMyocardiumDomain,
+    dictionary,
+    eikonal
+);
+
+
 eikonalMyocardiumDomain::eikonalMyocardiumDomain
 (
     const fvMesh& supportMesh,
+    const word&,
     const dictionary& myocardiumDict,
-    const dictionary& conductionSystem
+    const dictionary*,
+    const dictionary& conductionSystem,
+    const scalar,
+    const bool
 )
 :
     meshSubsetPtr_(createMyocardiumMeshSubset(supportMesh, myocardiumDict)),

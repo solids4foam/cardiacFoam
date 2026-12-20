@@ -19,25 +19,51 @@ License
 
 #include "eikonalIonicMyocardiumDomain.H"
 #include "ionicModelIO.H"
+#include "myocardiumDomain.H"
+#include "addToRunTimeSelectionTable.H"
 
 namespace Foam
 {
 
-const word eikonalIonicMyocardiumDomain::modelName("eikonalIonic");
+addNamedToRunTimeSelectionTable
+(
+    myocardiumDomainInterface,
+    eikonalIonicMyocardiumDomain,
+    dictionary,
+    eikonalIonic
+);
 
 
 eikonalIonicMyocardiumDomain::eikonalIonicMyocardiumDomain
 (
     const fvMesh& supportMesh,
+    const word& model,
     const dictionary& myocardiumDict,
+    const dictionary* cellModelPtr,
     const dictionary& conductionSystem,
-    autoPtr<ionicPopulations>&& populations
+    const scalar initialDeltaT,
+    const bool externalPhiE
 )
 :
-    eikonalMyocardiumDomain(supportMesh, myocardiumDict, conductionSystem),
-    populationsPtr_(std::move(populations)),
+    eikonalMyocardiumDomain
+    (
+        supportMesh, model, myocardiumDict, cellModelPtr, conductionSystem,
+        initialDeltaT, externalPhiE
+    ),
+    populationsPtr_
+    (
+        new ionicPopulations
+        (
+            supportMesh,
+            *cellModelPtr,
+            myocardiumDomain::configuredCellCount(supportMesh, myocardiumDict),
+            initialDeltaT,
+            true
+        )
+    ),
     reaction_(populationsPtr_(), activationTime().primitiveField()),
-    outFields_()
+    outFields_(),
+    prePacingPtr_()
 {
     const wordList exportedNames =
         populationsPtr_->model().exportedFieldNames();
@@ -62,6 +88,16 @@ eikonalIonicMyocardiumDomain::eikonalIonicMyocardiumDomain
                 "zeroGradient"
             )
         );
+    }
+
+    // Restored cells never enter the single-cell pacing loop.
+    if (!readRestartState())
+    {
+        prePacingPtr_ =
+            myocardiumPrePacing::New
+            (
+                supportMesh, mesh(), initialDeltaT, populationsPtr_(), nullptr
+            );
     }
 }
 

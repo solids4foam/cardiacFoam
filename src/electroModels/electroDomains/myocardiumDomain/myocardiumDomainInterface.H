@@ -35,7 +35,7 @@ Author
 #include "autoPtr.H"
 #include "pimpleControl.H"
 #include "myocardiumMeshSubset.H"
-#include "myocardiumPrePacing.H"
+#include "runTimeSelectionTables.H"
 
 namespace Foam
 {
@@ -44,7 +44,7 @@ class fvMesh;
 class dictionary;
 class ionicModel;
 class activeTensionModel;
-class electroVerificationModel;
+class reactionDiffusionDomain;
 
 class myocardiumDomainInterface
 :
@@ -52,49 +52,36 @@ class myocardiumDomainInterface
     public tissueCouplingEndpoint,
     public electroStateProvider
 {
-    //- Single-cell pre-pacing of the main tissues; null unless
-    //  constant/prePacingProperties enables it for a fresh start
-    autoPtr<myocardiumPrePacing> prePacingPtr_;
-
 public:
 
-    virtual void bindCellReaction
-    (
-        activeTensionModel&, const dictionary& options, const scalarField&, scalarField&, bool
-    )
-    {
-        FatalIOErrorInFunction(options)
-            << "This domain cannot assemble a cell reaction."
-            << exit(FatalIOError);
-    }
+    //- Runtime type information
+    TypeName("myocardiumDomainInterface");
 
-    //- Its cells advance only bound to an active tension model
-    //  (bindCellReaction)
-    virtual bool needsActiveTension() const
-    {
-        return false;
-    }
-
-    //- Solved by the first advance; later advances change none of the
-    //  domain's fields
-    virtual bool solvedOnce() const
-    {
-        return false;
-    }
-
-    //- Pre-pace the main tissues and seed the domain, when enabled
-    void prePace(activeTensionModel* tension, const dictionary& options)
-    {
-        if (prePacingPtr_) prePacingPtr_->pace(tension, options);
-    }
-
-    using electroDomainInterface::advance;
-
-    //- The domain of myocardiumModel model: eikonalMyocardiumDomain, or a
-    //  myocardiumDomain with the kernel <model>Solver, or
-    //  eikonalIonicMyocardiumDomain; cellModelPtr is required unless
-    //  eikonal, and externalPhiE means the bath solves phiE (torsoCoupling
+    //- Domains by myocardiumModel. cellModelPtr is the cell model
+    //  (ionicProperties with the entries of myocardiumProperties), null
+    //  for eikonal; externalPhiE means the bath solves phiE (torsoCoupling
     //  bath)
+    declareRunTimeSelectionTable
+    (
+        autoPtr,
+        myocardiumDomainInterface,
+        dictionary,
+        (
+            const fvMesh& mesh,
+            const word& model,
+            const dictionary& myocardium,
+            const dictionary* cellModelPtr,
+            const dictionary& conductionSystem,
+            const scalar initialDeltaT,
+            const bool externalPhiE
+        ),
+        (
+            mesh, model, myocardium, cellModelPtr, conductionSystem,
+            initialDeltaT, externalPhiE
+        )
+    );
+
+    //- The domain of myocardiumModel model
     static autoPtr<myocardiumDomainInterface> New
     (
         const fvMesh& mesh,
@@ -102,33 +89,54 @@ public:
         const dictionary& myocardium,
         const dictionary* cellModelPtr,
         const dictionary& conductionSystem,
-        scalar initialDeltaT,
+        const scalar initialDeltaT,
         const bool externalPhiE
     );
 
     virtual ~myocardiumDomainInterface() = default;
 
+    //- Bind the cells to an active tension model in one cell system
+    virtual void bindCellReaction
+    (
+        activeTensionModel& tension,
+        const dictionary& options,
+        const scalarField& stretch,
+        scalarField& ta,
+        bool tensionLoaded
+    ) = 0;
+
+    //- Its cells advance only bound to an active tension model
+    //  (bindCellReaction)
+    virtual bool needsActiveTension() const = 0;
+
+    //- Solved by the first advance; later advances change none of the
+    //  domain's fields
+    virtual bool solvedOnce() const = 0;
+
+    //- Pre-pace the main tissues and seed the domain, when enabled
+    virtual void prePace
+    (
+        activeTensionModel* tension,
+        const dictionary& options
+    ) = 0;
+
+    //- The split reaction and diffusion steps, or nullptr when the domain
+    //  does not split its step
+    virtual reactionDiffusionDomain* reactionDiffusion() = 0;
+
+    using electroDomainInterface::advance;
+
     //- Read the tissue's ionic restart state; false when there is none or
     //  the tissue has no ionic model
-    virtual bool readRestartState()
-    {
-        return false;
-    }
+    virtual bool readRestartState() = 0;
 
     //- Write the tissue's ionic restart state (none without an ionic model)
-    virtual void writeRestartState() const
-    {}
+    virtual void writeRestartState() const = 0;
 
     //- Does the tissue model solve an extracellular potential (bidomain)?
-    virtual bool hasExtracellularPotential() const
-    {
-        return false;
-    }
+    virtual bool hasExtracellularPotential() const = 0;
 
-    virtual const ElectromechanicalSignalProvider* provider() const
-    {
-        return nullptr;
-    }
+    virtual const ElectromechanicalSignalProvider* provider() const = 0;
 
     virtual const volScalarField& activationTime() const = 0;
 
@@ -139,106 +147,6 @@ public:
         pimpleControl* pimplePtr
     ) = 0;
 
-    virtual bool supportsSplitReactionDiffusion() const
-    {
-        return false;
-    }
-
-    virtual void solveReactionStep(scalar t0, scalar dt)
-    {
-        (void)t0;
-        (void)dt;
-
-        FatalErrorInFunction
-            << "This myocardium domain does not support split "
-            << "reaction/diffusion advance."
-            << exit(FatalError);
-    }
-
-    virtual void solveDiffusionStep
-    (
-        scalar t0,
-        scalar dt,
-        pimpleControl* pimplePtr
-    )
-    {
-        (void)t0;
-        (void)dt;
-        (void)pimplePtr;
-
-        FatalErrorInFunction
-            << "This myocardium domain does not support split "
-            << "reaction/diffusion advance."
-            << exit(FatalError);
-    }
-
-    //- Solve the implicit diffusion equation once for the opt-in coupled
-    //  bath-PDE predictor/corrector; it must not advance the ionic model or
-    //  physical time.
-    virtual void solveDiffusionStepOnce
-    (
-        scalar t0,
-        scalar dt,
-        pimpleControl* pimplePtr
-    )
-    {
-        (void)t0;
-        (void)dt;
-        (void)pimplePtr;
-
-        FatalErrorInFunction
-            << "This myocardium domain does not support a single diffusion "
-            << "sub-step."
-            << exit(FatalError);
-    }
-
-    //- Complete the split step over [t0, t0+dt] once Vm(t0+dt) is solved
-    virtual void finalizeDiffusionStep(scalar t0, scalar dt)
-    {
-        (void)t0;
-        (void)dt;
-    }
-
-    //- Read the bath domain's heart phiE (heart mesh) in the myocardium
-    //  solver in place of an own phiE
-    virtual void bindExternalPhiE(const volScalarField& heartPhiE)
-    {
-        (void)heartPhiE;
-
-        FatalErrorInFunction
-            << "The selected myocardium domain cannot bind an external phiE "
-            << "field. Unified phiE requires a bidomain myocardium domain."
-            << exit(FatalError);
-    }
-
-    //- Verification only: grant the bath's global phiE (base mesh) to this
-    //  domain's verification model, which writes the manufactured initial
-    //  values into it; heartCellMap maps heart to base cells. Nothing to do
-    //  without a verification model.
-    virtual void bindVerificationPhiE
-    (
-        volScalarField& globalPhiE,
-        const labelUList& heartCellMap
-    )
-    {
-        (void)globalPhiE;
-        (void)heartCellMap;
-    }
-
-    virtual void unbindExternalPhiE()
-    {
-        FatalErrorInFunction
-            << "The selected myocardium domain cannot unbind an external phiE "
-            << "field. Unified phiE requires a bidomain myocardium domain."
-            << exit(FatalError);
-    }
-
-    //- Verification model of this domain, or nullptr.
-    virtual const electroVerificationModel* verificationModel() const
-    {
-        return nullptr;
-    }
-
     virtual scalar suggestExplicitDeltaT(scalar maxCo) const = 0;
 
     virtual bool shouldPostProcess() const = 0;
@@ -247,11 +155,8 @@ public:
 
     virtual void postProcess() = 0;
 
-    virtual bool applyModelTimeControls(Time& runTime)
-    {
-        (void)runTime;
-        return false;
-    }
+    //- Apply the model's own time controls; true when it set them
+    virtual bool applyModelTimeControls(Time& runTime) = 0;
 };
 
 

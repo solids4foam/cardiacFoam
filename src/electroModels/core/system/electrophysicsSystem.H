@@ -35,6 +35,7 @@ Author
 #include "electroStateDomain.H"
 #include "electroDomainCoupler.H"
 #include "myocardiumDomainInterface.H"
+#include "reactionDiffusionDomain.H"
 #include "electrophysicsAdvanceScheme.H"
 
 namespace Foam
@@ -67,7 +68,7 @@ public:
     {
         if (potentialDomain_.valid() && myocardium_.valid())
         {
-            myocardium_().unbindExternalPhiE();
+            myocardium_().reactionDiffusion()->unbindExternalPhiE();
         }
         potentialDomain_.clear();
     }

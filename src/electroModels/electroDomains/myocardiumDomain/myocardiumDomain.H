@@ -29,6 +29,8 @@ Author
 #define myocardiumDomain_H
 
 #include "myocardiumDomainInterface.H"
+#include "reactionDiffusionDomain.H"
+#include "myocardiumPrePacing.H"
 #include "electromechanicalSignalProvider.H"
 #include "ionicModel.H"
 #include "cellReaction.H"
@@ -47,6 +49,7 @@ namespace Foam
 class myocardiumDomain
 :
     public myocardiumDomainInterface,
+    public reactionDiffusionDomain,
     public electroVolumeFieldDomain
 {
 protected:
@@ -87,6 +90,10 @@ protected:
 
     //- Null without an 'electroporation' sub-dictionary
     autoPtr<electroporation> electroporationPtr_;
+
+    //- Single-cell pre-pacing; null unless constant/prePacingProperties
+    //  enables it for a fresh start
+    autoPtr<myocardiumPrePacing> prePacingPtr_;
 
     void updateExternalStimulusCurrent
     (
@@ -144,32 +151,24 @@ public:
 
     using myocardiumDomainInterface::advance;
 
-    //- Factory: builds the heart sub-mesh and the myocardiumSolver kernel
-    //  solverType, then delegates to the injecting constructor below
-    static autoPtr<myocardiumDomain> New
-    (
-        const fvMesh& mesh,
-        const word& solverType,
-        const dictionary& myocardiumDict,
-        autoPtr<ionicPopulations> populations,
-        autoPtr<electroVerificationModel> verifier,
-        const bool externalPhiE
-    );
-
+    //- Number of myocardium cells: those of the cellZone, or all
     static label configuredCellCount
     (
         const fvMesh& mesh,
         const dictionary& myocardiumDict
     );
 
+    //- Construct the heart sub-mesh, the ionic populations of the cell
+    //  model and the myocardiumSolver kernel <model>Solver
     myocardiumDomain
     (
         const fvMesh& supportMesh,
+        const word& model,
         const dictionary& myocardiumDict,
-        autoPtr<ionicPopulations> populations,
-        autoPtr<electroVerificationModel> verifier,
-        autoPtr<myocardiumSolver> diffusionSolverPtr,
-        autoPtr<fvMeshSubset> meshSubsetPtr
+        const dictionary* cellModelPtr,
+        const dictionary& conductionSystem,
+        const scalar initialDeltaT,
+        const bool externalPhiE
     );
 
     virtual ~myocardiumDomain() = default;
@@ -349,9 +348,28 @@ public:
 
     virtual void writeRestartState() const override;
 
-    virtual bool supportsSplitReactionDiffusion() const override
+    virtual bool needsActiveTension() const override
     {
-        return true;
+        return false;
+    }
+
+    virtual bool solvedOnce() const override
+    {
+        return false;
+    }
+
+    virtual void prePace
+    (
+        activeTensionModel* tension,
+        const dictionary& options
+    ) override
+    {
+        if (prePacingPtr_) prePacingPtr_->pace(tension, options);
+    }
+
+    virtual reactionDiffusionDomain* reactionDiffusion() override
+    {
+        return this;
     }
 
     virtual void solveReactionStep(scalar t0, scalar dt) override;

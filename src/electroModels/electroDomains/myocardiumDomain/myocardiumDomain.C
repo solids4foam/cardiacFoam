@@ -22,6 +22,7 @@ License
 #include "nonOrthogonalCorrectorLoop.H"
 #include "sealedWallPolicy.H"
 #include "dictionaryKeyCheck.H"
+#include "addToRunTimeSelectionTable.H"
 #ifdef OPENFOAM_COM
 #include "profiling.H"
 #endif
@@ -81,56 +82,41 @@ void writeMappedCellField
 }
 
 
+//- The verification model of the cell model, which a composite cannot have
+autoPtr<electroVerificationModel> newVerifier(const dictionary& cellModel)
+{
+    autoPtr<electroVerificationModel> verifierPtr =
+        electroVerificationModel::New(cellModel);
+
+    if (cellModel.found("ionicModels") && verifierPtr)
+    {
+        FatalErrorInFunction
+            << "A verification model is not available with ionicModels."
+            << exit(FatalError);
+    }
+
+    return verifierPtr;
+}
+
+
 } // End anonymous namespace
 
 
-autoPtr<myocardiumDomain> myocardiumDomain::New
+addNamedToRunTimeSelectionTable
 (
-    const fvMesh& supportMesh,
-    const word& solverType,
-    const dictionary& myocardiumDict,
-    autoPtr<ionicPopulations> populations,
-    autoPtr<electroVerificationModel> verifier,
-    const bool externalPhiE
-)
-{
-    autoPtr<fvMeshSubset> meshSubsetPtr
-    (
-        createMyocardiumMeshSubset(supportMesh, myocardiumDict)
-    );
-    const fvMesh& myocardiumMesh =
-        resolveMyocardiumMesh(supportMesh, meshSubsetPtr);
+    myocardiumDomainInterface,
+    myocardiumDomain,
+    dictionary,
+    monodomain
+);
 
-    // Build the solver before meshSubsetPtr is handed to the domain: the
-    // order in which a call evaluates its arguments is unspecified, and
-    // passing the autoPtr empties it, so the solver could otherwise receive
-    // the sub-mesh with a null subset.
-    autoPtr<myocardiumSolver> solverPtr
-    (
-        myocardiumSolver::New
-        (
-            myocardiumMesh,
-            supportMesh,
-            meshSubsetPtr.get(),
-            solverType,
-            myocardiumDict,
-            externalPhiE
-        )
-    );
-
-    return autoPtr<myocardiumDomain>
-    (
-        new myocardiumDomain
-        (
-            supportMesh,
-            myocardiumDict,
-            std::move(populations),
-            std::move(verifier),
-            std::move(solverPtr),
-            std::move(meshSubsetPtr)
-        )
-    );
-}
+addNamedToRunTimeSelectionTable
+(
+    myocardiumDomainInterface,
+    myocardiumDomain,
+    dictionary,
+    bidomain
+);
 
 
 label myocardiumDomain::configuredCellCount
@@ -162,19 +148,41 @@ label myocardiumDomain::configuredCellCount
 myocardiumDomain::myocardiumDomain
 (
     const fvMesh& supportMesh,
+    const word& model,
     const dictionary& myocardiumDict,
-    autoPtr<ionicPopulations> populations,
-    autoPtr<electroVerificationModel> verifier,
-    autoPtr<myocardiumSolver> diffusionSolverPtr,
-    autoPtr<fvMeshSubset> meshSubsetPtr
+    const dictionary* cellModelPtr,
+    const dictionary&,
+    const scalar initialDeltaT,
+    const bool externalPhiE
 )
 :
-    populationsPtr_(std::move(populations)),
-    verificationModelPtr_(std::move(verifier)),
-    meshSubsetPtr_(std::move(meshSubsetPtr)),
+    populationsPtr_
+    (
+        new ionicPopulations
+        (
+            supportMesh,
+            *cellModelPtr,
+            configuredCellCount(supportMesh, myocardiumDict),
+            initialDeltaT,
+            false
+        )
+    ),
+    verificationModelPtr_(newVerifier(*cellModelPtr)),
+    meshSubsetPtr_(createMyocardiumMeshSubset(supportMesh, myocardiumDict)),
     supportMesh_(supportMesh),
     myocardiumMesh_(resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_)),
-    diffusionSolverPtr_(std::move(diffusionSolverPtr)),
+    diffusionSolverPtr_
+    (
+        myocardiumSolver::New
+        (
+            myocardiumMesh_,
+            supportMesh_,
+            meshSubsetPtr_.get(),
+            model + "Solver",
+            myocardiumDict,
+            externalPhiE
+        )
+    ),
     Vm_
     (
         IOobject
@@ -345,7 +353,8 @@ myocardiumDomain::myocardiumDomain
             myocardiumMesh_,
             myocardiumFieldReadOption(meshSubsetPtr_.get())
         )
-    )
+    ),
+    prePacingPtr_()
 {
     sealedWallPolicy::publish(Vm_, diffusionSolverPtr_->sealedHeartBoundary());
 
@@ -454,6 +463,17 @@ myocardiumDomain::myocardiumDomain
     diffusionSolverPtr_->bindVerifier(verificationModelPtr_.get());
 
     initialiseProcessing();
+
+    // Restored tissue never enters the single-cell pacing loop.
+    if (!readRestartState())
+    {
+        prePacingPtr_ =
+            myocardiumPrePacing::New
+            (
+                supportMesh_, myocardiumMesh_, initialDeltaT,
+                populationsPtr_(), &Vm_
+            );
+    }
 }
 
 
