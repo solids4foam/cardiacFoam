@@ -124,28 +124,6 @@ protected:
         return true;
     }
 
-    //- Write the gate steady states and time constants of a scalar
-    //  evaluation (algebraics) to their support slots
-    template<class Constants>
-    void projectGatesToSupport
-    (
-        const Constants& constants,
-        const scalarUList& algebraics,
-        scalarUList& supportValues
-    ) const
-    {
-        for (label gateI = 0; gateI < metadata_.nGates; ++gateI)
-        {
-            projectScalarRushLarsenEntryToSupport
-            (
-                metadata_.gates[gateI].entry,
-                constants,
-                algebraics,
-                supportValues
-            );
-        }
-    }
-
     virtual scalar ionicCurrentFromHotPathSupport
     (
         const scalarUList& supportValues

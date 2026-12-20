@@ -259,66 +259,6 @@ Foam::scalarField Foam::TWorldBatched::initialStatesForTissue
 }
 
 
-namespace
-{
-    //- Write the fast-state self-derivatives into the hot-path support
-    void writeTWorldFastStateDerivatives
-    (
-        const double* constants,
-        const Foam::scalarUList& stateValues,
-        const Foam::scalarField& algebraics,
-        Foam::scalarUList& supportValues
-    )
-    {
-        using namespace Foam;
-
-        const TWorldFastStateDerivatives dfdy =
-            TWorldFastStateSelfDerivatives
-            (
-                constants,
-                stateValues[cai],
-                stateValues[casr],
-                stateValues[caj],
-                stateValues[buffers_Csqn],
-                stateValues[buffers_SLLj],
-                stateValues[buffers_SLHj],
-                stateValues[buffers_SLLsl],
-                stateValues[buffers_SLHsl],
-                stateValues[ryr_O],
-                stateValues[ryr_O_p],
-                stateValues[camk_f_RyR],
-                algebraics[AV_Vmax_mult],
-                algebraics[AV_phosphorylationTotal],
-                TWorldIKrRates
-                {
-                    algebraics[AV_IKr_alpha],
-                    algebraics[AV_IKr_beta],
-                    algebraics[AV_alpha_2],
-                    algebraics[AV_beta_2],
-                    algebraics[AV_alpha_i],
-                    algebraics[AV_beta_i],
-                    algebraics[AV_alpha_C2ToI],
-                    algebraics[AV_beta_ItoC2]
-                }
-            );
-
-        supportValues[TWORLD_BATCH_SUPPORT_dfdy_caj] = dfdy.caj;
-        supportValues[TWORLD_BATCH_SUPPORT_dfdy_casl] = dfdy.casl;
-        supportValues[TWORLD_BATCH_SUPPORT_dfdy_casr] = dfdy.casr;
-        supportValues[TWORLD_BATCH_SUPPORT_dfdy_buffers_Csqn] = dfdy.buffers_Csqn;
-        supportValues[TWORLD_BATCH_SUPPORT_dfdy_C0] = dfdy.C0;
-        supportValues[TWORLD_BATCH_SUPPORT_dfdy_C1] = dfdy.C1;
-        supportValues[TWORLD_BATCH_SUPPORT_dfdy_C2] = dfdy.C2;
-        supportValues[TWORLD_BATCH_SUPPORT_dfdy_O] = dfdy.O;
-        supportValues[TWORLD_BATCH_SUPPORT_dfdy_I] = dfdy.I;
-        supportValues[TWORLD_BATCH_SUPPORT_dfdy_casr_buffers_Csqn] =
-            dfdy.casr_buffers_Csqn;
-        supportValues[TWORLD_BATCH_SUPPORT_dfdy_buffers_Csqn_casr] =
-            dfdy.buffers_Csqn_casr;
-    }
-}
-
-
 void Foam::TWorldBatched::evaluateState
 (
     const scalar modelTime,
@@ -373,18 +313,19 @@ void Foam::TWorldBatched::evaluateHotPathState
     scalarUList& supportValues
 ) const
 {
-    scalarField& cellConstants = constants(cellI);
-    scalarField algebraics(NUM_ALGEBRAIC, 0.0);
-    evaluateState(cellI, modelTime, stateValues, rateValues, algebraics);
-
-    projectGatesToSupport(cellConstants, algebraics, supportValues);
-    supportValues[Foam::TWORLD_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
-    writeTWorldFastStateDerivatives
+    TWorldComputeVariablesBatch
     (
-        cellConstants.cdata(),
-        stateValues,
-        algebraics,
-        supportValues
+        modelTime,
+        constants(cellI).data(),
+        1,
+        0,
+        1,
+        const_cast<scalarUList&>(stateValues).data(),
+        rateValues.data(),
+        supportValues.data(),
+        solveVmWithinODESolver(),
+        stimulusIO::toPOD(stimulusProtocol()),
+        nullptr
     );
 }
 

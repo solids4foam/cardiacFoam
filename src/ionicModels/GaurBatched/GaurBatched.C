@@ -176,22 +176,19 @@ void Foam::GaurBatched::evaluateHotPathState
     scalarUList& supportValues
 ) const
 {
-    scalarField& cellConstants = constants(cellI);
-    scalarField algebraics(NUM_ALGEBRAIC, 0.0);
-    evaluateState(cellI, modelTime, stateValues, rateValues, algebraics);
-
-    projectGatesToSupport(cellConstants, algebraics, supportValues);
-
-    const scalar alpha = algebraics[AV_alpha_aa];
-    const scalar beta = algebraics[AV_beta_aa];
-    const scalar sum = alpha + beta;
-    if (sum > VSMALL && std::isfinite(sum))
-    {
-        supportValues[GAUR_BATCH_SUPPORT_tau_aa] = 1.0/sum;
-        supportValues[GAUR_BATCH_SUPPORT_gInf_aa] = alpha/sum;
-    }
-
-    supportValues[GAUR_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
+    GaurComputeVariablesBatch
+    (
+        modelTime,
+        constants(cellI).data(),
+        1,
+        0,
+        1,
+        const_cast<scalarUList&>(stateValues).data(),
+        rateValues.data(),
+        supportValues.data(),
+        solveVmWithinODESolver(),
+        stimulusIO::toPOD(stimulusProtocol())
+    );
 }
 
 
