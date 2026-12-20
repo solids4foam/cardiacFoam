@@ -56,9 +56,8 @@ eikonalECG::eikonalECG
     outputPtr_(),
     leadField_(dict),
     weightsCalculated_(false),
-    regionWeights_(),
+    templatesPtr_(),
     regionWeightGradients_(),
-    compiledCurveIndex_(),
     checkGradVm_(dict.lookupOrDefault<Switch>("checkGradVm", false)),
     personalizedTemplatesEnabled_(false),
     personalizedTemplatesGenerated_(false),
@@ -131,75 +130,10 @@ eikonalECG::eikonalECG
 }
 
 
-void eikonalECG::evaluateRegionTemplate
-(
-    label regionI,
-    scalar localTime,
-    scalar& value,
-    scalar& slope
-) const
-{
-    // Templates are stored in mV; fields use dimVoltage (V).
-    if (personalizedTemplatesEnabled_)
-    {
-        const ionicTemplates::DynamicTemplate& tpl =
-            personalizedTemplates_[regionI];
-        const label n = tpl.times.size();
-        value = 1e-3*ionicTemplates::evaluateTemplate
-        (
-            localTime, tpl.times.cdata(), tpl.valuesMv.cdata(), n
-        );
-        slope = 1e-3*eikonalECG_templates::evaluateTemplateDerivative
-        (
-            localTime, tpl.times.cdata(), tpl.valuesMv.cdata(), n
-        );
-        return;
-    }
-
-    // Compiled fallback: 3 fixed curves [endo, mid, epi], selected by
-    // the region's name (compiledCurveIndex_), not by its position.
-    const scalar* times = nullptr;
-    const scalar* values = nullptr;
-    int n = 0;
-
-    switch (compiledCurveIndex_[regionI])
-    {
-        case 0:
-            times = eikonalECG_templates::endoTimes;
-            values = eikonalECG_templates::endoValues;
-            n = eikonalECG_templates::numEndoSamples;
-            break;
-        case 1:
-            times = eikonalECG_templates::midTimes;
-            values = eikonalECG_templates::midValues;
-            n = eikonalECG_templates::numMidSamples;
-            break;
-        case 2:
-            times = eikonalECG_templates::epiTimes;
-            values = eikonalECG_templates::epiValues;
-            n = eikonalECG_templates::numEpiSamples;
-            break;
-        default:
-            FatalErrorInFunction
-                << "Compiled eikonalECG templates have 3 regions "
-                << "[endo, mid, epi]; region " << regionI << " requested."
-                << exit(FatalError);
-    }
-
-    value = 1e-3*ionicTemplates::evaluateTemplate
-    (
-        localTime, times, values, n
-    );
-    slope = 1e-3*eikonalECG_templates::evaluateTemplateDerivative
-    (
-        localTime, times, values, n
-    );
-}
-
-
 void eikonalECG::calculateRegionWeightGradients(const fvMesh& mesh)
 {
-    regionWeightGradients_.setSize(regionWeights_.size());
+    const templateSignalProvider& templates = templatesPtr_();
+    regionWeightGradients_.setSize(templates.nRegions());
 
     volScalarField w
     (
@@ -216,9 +150,9 @@ void eikonalECG::calculateRegionWeightGradients(const fvMesh& mesh)
         zeroGradientFvPatchScalarField::typeName
     );
 
-    forAll(regionWeights_, i)
+    forAll(regionWeightGradients_, i)
     {
-        w.primitiveFieldRef() = regionWeights_[i];
+        w.primitiveFieldRef() = templates.weights(i);
         w.correctBoundaryConditions();
         regionWeightGradients_[i] = fvc::grad(w)().primitiveField();
     }
@@ -233,6 +167,7 @@ void eikonalECG::reconstructGradVm
     volVectorField& gradVm
 ) const
 {
+    const templateSignalProvider* templatesPtr = templatesPtr_.get();
     const scalarField& activationValues = activationTime.primitiveField();
     const vectorField& gradTauValues = gradActivationTime.primitiveField();
     vectorField& gradVmValues = gradVm.primitiveFieldRef();
@@ -259,17 +194,16 @@ void eikonalECG::reconstructGradVm
 
         // Vm(x,t) = sum_k w_k(x) U_k(t - tau(x))
         //   => gradVm = -sum_k w_k dU_k/ds gradTau + sum_k U_k grad(w_k)
-        scalar weightedSlope = 0.0;
+        // Templates are in mV, fields in V.
+        const scalar weightedSlope =
+            1e-3*templatesPtr->slope(cellI, CouplingSignal::VM, localTime);
         vector weightTerm = Zero;
 
-        forAll(regionWeights_, i)
+        forAll(regionWeightGradients_, i)
         {
-            scalar value = 0.0;
-            scalar slope = 0.0;
-            evaluateRegionTemplate(i, localTime, value, slope);
-
-            weightedSlope += regionWeights_[i][cellI]*slope;
-            weightTerm += value*regionWeightGradients_[i][cellI];
+            weightTerm +=
+                1e-3*templatesPtr->regionValue(i, CouplingSignal::VM, localTime)
+               *regionWeightGradients_[i][cellI];
         }
 
         gradVmValues[cellI] = -weightedSlope*gradTauValues[cellI] + weightTerm;
@@ -284,6 +218,7 @@ void eikonalECG::reconstructVm
     volScalarField& Vm
 ) const
 {
+    const templateSignalProvider* templatesPtr = templatesPtr_.get();
     const scalarField& activationValues = activationTime.primitiveField();
     scalarField& VmValues = Vm.primitiveFieldRef();
 
@@ -303,15 +238,8 @@ void eikonalECG::reconstructVm
             continue;
         }
 
-        scalar v = 0.0;
-        forAll(regionWeights_, i)
-        {
-            scalar value = 0.0;
-            scalar slope = 0.0;
-            evaluateRegionTemplate(i, localTime, value, slope);
-            v += regionWeights_[i][cellI]*value;
-        }
-        VmValues[cellI] = v;
+        VmValues[cellI] =
+            1e-3*templatesPtr->value(cellI, CouplingSignal::VM, localTime);
     }
 
     Vm.correctBoundaryConditions();
@@ -360,7 +288,8 @@ void eikonalECG::calculateTransmuralWeights(const ecgDomain& domain)
             << exit(FatalError);
     }
 
-    regionWeights_ = ionicTemplates::regionWeights(mesh, hetDict);
+    List<scalarField> regionWeights =
+        ionicTemplates::regionWeights(mesh, hetDict);
 
     // Compiled-template path: map each region to one of the 3 compiled
     // curves [endo, mid, epi] by name, in the order regionWeights uses
@@ -372,21 +301,31 @@ void eikonalECG::calculateTransmuralWeights(const ecgDomain& domain)
             hetDict.subDict("regions")
         );
 
-    compiledCurveIndex_.setSize(regions.size());
+    List<ionicTemplates::DynamicTemplate> templates(regions.size());
     forAll(regions, i)
     {
         const word& name = regions[i].name;
+        const scalar* times = nullptr;
+        const scalar* values = nullptr;
+        label n = 0;
+
         if (name == "endocardialCells")
         {
-            compiledCurveIndex_[i] = 0;
+            times = eikonalECG_templates::endoTimes;
+            values = eikonalECG_templates::endoValues;
+            n = eikonalECG_templates::numEndoSamples;
         }
         else if (name == "mCells")
         {
-            compiledCurveIndex_[i] = 1;
+            times = eikonalECG_templates::midTimes;
+            values = eikonalECG_templates::midValues;
+            n = eikonalECG_templates::numMidSamples;
         }
         else if (name == "epicardialCells")
         {
-            compiledCurveIndex_[i] = 2;
+            times = eikonalECG_templates::epiTimes;
+            values = eikonalECG_templates::epiValues;
+            n = eikonalECG_templates::numEpiSamples;
         }
         else
         {
@@ -397,7 +336,17 @@ void eikonalECG::calculateTransmuralWeights(const ecgDomain& domain)
                 << "personalizedTemplates for other regions."
                 << exit(FatalError);
         }
+
+        templates[i].times = scalarField(n);
+        templates[i].valuesMv = scalarField(n);
+        for (label k = 0; k < n; ++k)
+        {
+            templates[i].times[k] = times[k];
+            templates[i].valuesMv[k] = values[k];
+        }
     }
+
+    templatesPtr_.reset(new templateSignalProvider(templates, regionWeights));
 }
 
 
@@ -405,14 +354,17 @@ void eikonalECG::generatePersonalizedTemplates(const ecgDomain& domain)
 {
     const fvMesh& mesh = domain.mesh();
 
+    List<ionicTemplates::DynamicTemplate> templates;
+    List<scalarField> regionWeights;
     ionicTemplates::generateWithWeights
     (
         mesh,
         personalizedTemplatesDict_,
         hasHeterogeneity_ ? &heterogeneityDict_ : nullptr,
-        personalizedTemplates_,
-        regionWeights_
+        templates,
+        regionWeights
     );
+    templatesPtr_.reset(new templateSignalProvider(templates, regionWeights));
 
     personalizedTemplatesGenerated_ = true;
     weightsCalculated_ = true;
@@ -475,7 +427,7 @@ void eikonalECG::solve
     if
     (
         !useManufacturedTemplate_
-     && regionWeightGradients_.size() != regionWeights_.size()
+     && regionWeightGradients_.size() != templatesPtr_->nRegions()
     )
     {
         calculateRegionWeightGradients(domain.mesh());
