@@ -63,8 +63,6 @@ class GaurBatched final
 
 protected:
 
-    mutable StimulusProtocolPOD stimulusPOD_;
-
     virtual scalar ionicCurrentFromEvaluation
     (
         const scalarUList& algebraicValues
@@ -72,11 +70,6 @@ protected:
     {
         return algebraicValues[Iion_cm];
     }
-
-    virtual scalar ionicCurrentFromHotPathSupport
-    (
-        const scalarUList& supportValues
-    ) const override final;
 
     virtual void evaluateState
     (
@@ -104,40 +97,12 @@ protected:
         scalarUList& supportValues
     ) const override final;
 
-    virtual bool rushLarsenParametersFromHotPathSupport
-    (
-        const label cellI,
-        const label stateI,
-        const scalarUList& stateValues,
-        const scalarUList& rateValues,
-        const scalarUList& supportValues,
-        scalar& steadyState,
-        scalar& tau
-    ) const override final;
-
-#ifdef HAS_CUDA
-    virtual void solveOnDevice
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    ) override;
-#endif
-
 public:
 
     OverrideTypeName("GaurcompactBatched");
 
     virtual List<word> supportedTissueTypes() const override final;
 
-    virtual void initConsts
-    (
-        double* constants,
-        double* rates,
-        double* states,
-        const label tissueFlag
-    ) const override final;
     virtual List<word> supportedDimensions() const override final
     {
         return {};
@@ -167,7 +132,6 @@ public:
         const scalarField& y,
         scalarField& dydt
     ) const override final;
-
 
 };
 
