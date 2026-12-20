@@ -45,9 +45,16 @@ Author
 #include <cstring>
 #include <vector>
 #include "error.H"
+#include "batchedDeviceKernel.H"
 
 namespace Foam
 {
+
+//- Explicit Euler step over args.dt of every state but a prescribed voltage
+void launchBatchedEulerStepKernel(const batchedDeviceArgs& args);
+
+//- Im = IionScale*support[IionSlot]
+void launchBatchedScaleIonKernel(const batchedDeviceArgs& args);
 
 // Apply the tissue solver's linearly extrapolated voltage to the voltage
 // slice of a device-resident SoA state array before evaluating ionic rates.

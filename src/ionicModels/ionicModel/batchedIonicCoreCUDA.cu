@@ -92,6 +92,73 @@ namespace
     }
 }
 
+namespace
+{
+    __global__ void batchedEulerStepKernel
+    (
+        double* __restrict__ STATES,
+        const double* __restrict__ RATES,
+        const double dt,
+        const int N,
+        const int nStates,
+        const bool solveVm,
+        const int vmStateI
+    )
+    {
+        const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
+        if (cellI >= N) return;
+
+        for (int stateI = 0; stateI < nStates; ++stateI)
+        {
+            if (!solveVm && stateI == vmStateI) continue;
+            const int idx = stateI*N + cellI;
+            STATES[idx] += dt*RATES[idx];
+        }
+    }
+
+    __global__ void batchedScaleIonKernel
+    (
+        const double* __restrict__ SUPPORT,
+        double* __restrict__ Im,
+        const double scale,
+        const int N,
+        const int IionSlot
+    )
+    {
+        const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
+        if (cellI >= N) return;
+
+        Im[cellI] = scale*SUPPORT[IionSlot*N + cellI];
+    }
+
+    inline int nBlocks(const int N)
+    {
+        return (N + blockSize - 1)/blockSize;
+    }
+}
+
+
+void launchBatchedEulerStepKernel(const batchedDeviceArgs& args)
+{
+    batchedEulerStepKernel<<<nBlocks(args.N), blockSize>>>
+    (
+        args.states, args.rates, args.dt, args.N, args.nStates, args.solveVm,
+        args.vmStateI
+    );
+    CARDIAC_CUDA_CHECK(cudaGetLastError());
+}
+
+
+void launchBatchedScaleIonKernel(const batchedDeviceArgs& args)
+{
+    batchedScaleIonKernel<<<nBlocks(args.N), blockSize>>>
+    (
+        args.support, args.Im, args.IionScale, args.N, args.IionSlot
+    );
+    CARDIAC_CUDA_CHECK(cudaGetLastError());
+}
+
+
 void launchBatchedMidpointRateCorrectionKernel
 (
     double* d_rates,

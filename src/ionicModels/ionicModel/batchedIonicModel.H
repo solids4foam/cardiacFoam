@@ -101,6 +101,8 @@ class batchedIonicModel
         mutable label solveScratchSupportSize_;
         mutable bool solveScratchGates_;
 
+protected:
+
         //- Per-cell linear Vm extrapolant, in model state/time units
         mutable scalarField vmStateStart_;
         mutable scalarField vmStateRate_;
@@ -127,6 +129,8 @@ class batchedIonicModel
                     (mag(dtModel) > VSMALL) ? (vmEnd - vmStart)/dtModel : 0.0;
             }
         }
+
+private:
 
         static label maxCellLoopThreads()
         {
@@ -834,8 +838,8 @@ protected:
         //  On entry d_states holds the start state and d_rates, d_support
         //  its evaluation at tSub. step(dt) advances d_states in place with
         //  the current rates and support; evaluateMidpoint(t) evaluates
-        //  d_states at time t. fastStates: (state, support slot of its
-        //  self-derivative) of the states with the exponential update.
+        //  d_states at time t. fast: the states whose rate at the start
+        //  state comes from the linearisation about the midpoint.
         template<class EvaluateMidpoint, class Step>
         void rushLarsen2SubstepOnDevice
         (
@@ -843,45 +847,11 @@ protected:
             const scalar dtSubstep,
             const scalar tStart,
             const bool useVmExtrapolant,
-            std::initializer_list<std::pair<int, int>> fastStates,
+            const BatchedFastStateMap& fast,
             EvaluateMidpoint&& evaluateMidpoint,
-            Step&& step,
-            // (state, other state, support slot of d rate[state]/d other)
-            // of the states that are advanced together
-            std::initializer_list<std::array<int, 3>> coupledTerms = {}
+            Step&& step
         )
         {
-            BatchedFastStateMap fast;
-            fast.nCoupled = 0;
-            for (const std::array<int, 3>& term : coupledTerms)
-            {
-                if (fast.nCoupled == maxBatchedCoupledTerms)
-                {
-                    FatalErrorInFunction
-                        << "More than " << maxBatchedCoupledTerms
-                        << " coupled terms in ionic model " << type()
-                        << exit(FatalError);
-                }
-                fast.coupledState[fast.nCoupled] = term[0];
-                fast.coupledOther[fast.nCoupled] = term[1];
-                fast.coupledSlot[fast.nCoupled] = term[2];
-                ++fast.nCoupled;
-            }
-            fast.n = 0;
-            for (const std::pair<int, int>& entry : fastStates)
-            {
-                if (fast.n == maxBatchedFastStates)
-                {
-                    FatalErrorInFunction
-                        << "More than " << maxBatchedFastStates
-                        << " fast states in ionic model " << type()
-                        << exit(FatalError);
-                }
-                fast.state[fast.n] = entry.first;
-                fast.slot[fast.n] = entry.second;
-                ++fast.n;
-            }
-
             const scalar tMid = tSub + 0.5*dtSubstep;
 
             // Half step to the midpoint

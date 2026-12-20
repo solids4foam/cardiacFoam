@@ -66,10 +66,24 @@ protected:
     mutable PtrList<scalarField> HETEROGENEOUS_INITIAL_STATES_;
     ionicModelFamilyInfo metadata_;
 
+    //- Per state: its gate entry (none for other states), the support slot
+    //  of its self-derivative (fast states and coupled-pair members) or -1
+    List<batchedRushLarsenEntry> gateOfState_;
+    labelList selfDerivativeSlot_;
+
+    //- Stimulus protocol of the current step, for the batch kernels
+    mutable StimulusProtocolPOD stimulusPOD_;
+
 #ifdef HAS_CUDA
     mutable scalarField flattenedCellConstants_;
     std::uint64_t cellConstantsRevision_ = 0;
     mutable bool cellConstantsNeedFlattening_ = true;
+
+    BatchedFastStateMap deviceMidpointStates_;
+    bool deviceFusedEuler_ = false;
+    bool deviceFusedRushLarsen_ = false;
+    //- Profiling scopes around the phases of a device step
+    bool profileCudaPhases_ = false;
 #endif
 
     configuredBatchedIonicModel
@@ -96,7 +110,138 @@ protected:
         HETEROGENEOUS_CONSTANTS_(),
         HETEROGENEOUS_INITIAL_STATES_(),
         metadata_(metadata)
-    {}
+    {
+        describeStateUpdates();
+    }
+
+    //- Per-state tables of the host and device updates from the description
+    void describeStateUpdates();
+
+    //- Whether the model's inputs to the voltage-only gate support stay
+    //  fixed over a step with fixed voltage
+    virtual bool voltageGateSupportReusable() const
+    {
+        return true;
+    }
+
+    //- Write the gate steady states and time constants of a scalar
+    //  evaluation (algebraics) to their support slots
+    template<class Constants>
+    void projectGatesToSupport
+    (
+        const Constants& constants,
+        const scalarUList& algebraics,
+        scalarUList& supportValues
+    ) const
+    {
+        for (label gateI = 0; gateI < metadata_.nGates; ++gateI)
+        {
+            projectScalarRushLarsenEntryToSupport
+            (
+                metadata_.gates[gateI].entry,
+                constants,
+                algebraics,
+                supportValues
+            );
+        }
+    }
+
+    virtual scalar ionicCurrentFromHotPathSupport
+    (
+        const scalarUList& supportValues
+    ) const override
+    {
+        return metadata_.IionScale*supportValues[metadata_.IionSlot];
+    }
+
+    virtual bool rushLarsenParametersFromHotPathSupport
+    (
+        const label stateI,
+        const scalarUList&,
+        const scalarUList&,
+        const scalarUList& supportValues,
+        scalar& steadyState,
+        scalar& tau
+    ) const override
+    {
+        if (stateI < 0 || stateI >= gateOfState_.size()) return false;
+
+        return resolveSupportRushLarsenEntry
+        (
+            gateOfState_[stateI], CONSTANTS_, supportValues, VSMALL,
+            steadyState, tau
+        );
+    }
+
+    __attribute__((always_inline))
+    virtual bool rushLarsenParametersFromHotPathSupport
+    (
+        const label,
+        const label stateI,
+        const scalarUList& stateValues,
+        const scalarUList& rateValues,
+        const scalarUList& supportValues,
+        scalar& steadyState,
+        scalar& tau
+    ) const override
+    {
+        return configuredBatchedIonicModel::rushLarsenParametersFromHotPathSupport
+        (
+            stateI, stateValues, rateValues, supportValues, steadyState, tau
+        );
+    }
+
+    virtual bool selfDerivativeFromHotPathSupport
+    (
+        const label stateI,
+        const scalarUList& supportValues,
+        scalar& selfDerivative
+    ) const override
+    {
+        if (stateI < 0 || stateI >= selfDerivativeSlot_.size()) return false;
+        const label slot = selfDerivativeSlot_[stateI];
+        if (slot < 0) return false;
+        selfDerivative = supportValues[slot];
+        return true;
+    }
+
+    virtual bool coupledPairSupport
+    (
+        const label pairI,
+        label& stateA,
+        label& stateB,
+        label& slotAA,
+        label& slotAB,
+        label& slotBA,
+        label& slotBB
+    ) const override
+    {
+        if (pairI < 0 || pairI >= metadata_.nCoupledPairs) return false;
+        const ionicCoupledPair& p = metadata_.coupledPairs[pairI];
+        stateA = p.a;
+        stateB = p.b;
+        slotAA = p.slotAA;
+        slotAB = p.slotAB;
+        slotBA = p.slotBA;
+        slotBB = p.slotBB;
+        return true;
+    }
+
+#ifdef HAS_CUDA
+    virtual void solveOnDevice
+    (
+        const scalar stepStartTime,
+        const scalar deltaT,
+        const scalarField& Vm,
+        scalarField& Im
+    ) override;
+
+    virtual void prepareIOAccess
+    (
+        const wordList& requestedNames,
+        const bool needsAlgebraics
+    ) const override;
+#endif
 
     //- Constants, initial rates and initial states of the model for a
     //  tissue
@@ -106,10 +251,18 @@ protected:
         double* rates,
         double* states,
         const label tissueFlag
-    ) const = 0;
+    ) const
+    {
+        metadata_.initConsts(constants, rates, states, tissueFlag, sex(), dict());
+    }
 
     //- Last step of a model constructor: tissue and sex, the constants and
     //  initial states of every cell, the stimulus and the IO rows
+    void initialise()
+    {
+        initialise(metadata_.nSupport);
+    }
+
     void initialise(const label nHotPathSupport)
     {
         setTissueFromDict();
