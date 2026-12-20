@@ -140,6 +140,9 @@ public:
 
     virtual const volScalarField& activationTime() const = 0;
 
+    //- The membrane potential, writable
+    virtual volScalarField& VmRef() = 0;
+
     virtual void advance
     (
         scalar t0,

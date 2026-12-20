@@ -154,6 +154,12 @@ public:
       return domainSystem_.myocardium().Vm();
   }
 
+  //- The myocardium Vm, writable
+  volScalarField& VmRef()
+  {
+      return domainSystem_.myocardium().VmRef();
+  }
+
   void bindCellReaction
     (
         activeTensionModel& tension, const dictionary& options,

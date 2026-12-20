@@ -490,6 +490,13 @@ const volScalarField& eikonalMyocardiumDomain::Vm() const
 }
 
 
+volScalarField& eikonalMyocardiumDomain::VmRef()
+{
+    (void)Vm();
+    return activationTime_;
+}
+
+
 scalar eikonalMyocardiumDomain::suggestExplicitDeltaT(scalar maxCo) const
 {
     (void)maxCo;

@@ -155,6 +155,8 @@ public:
     //- Fatal: the eikonal myocardium has no membrane potential
     virtual const volScalarField& Vm() const override;
 
+    virtual volScalarField& VmRef() override;
+
     virtual const volScalarField& activationTime() const override
     {
         return activationTime_;
