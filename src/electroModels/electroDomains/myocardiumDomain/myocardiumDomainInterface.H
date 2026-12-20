@@ -35,6 +35,7 @@ Author
 #include "autoPtr.H"
 #include "pimpleControl.H"
 #include "myocardiumMeshSubset.H"
+#include "myocardiumPrePacing.H"
 
 namespace Foam
 {
@@ -51,6 +52,10 @@ class myocardiumDomainInterface
     public tissueCouplingEndpoint,
     public electroStateProvider
 {
+    //- Single-cell pre-pacing of the main tissues; null unless
+    //  constant/prePacingProperties enables it for a fresh start
+    autoPtr<myocardiumPrePacing> prePacingPtr_;
+
 public:
 
     virtual void bindCellReaction
@@ -75,6 +80,12 @@ public:
     virtual bool solvedOnce() const
     {
         return false;
+    }
+
+    //- Pre-pace the main tissues and seed the domain, when enabled
+    void prePace(activeTensionModel* tension, const dictionary& options)
+    {
+        if (prePacingPtr_) prePacingPtr_->pace(tension, options);
     }
 
     using electroDomainInterface::advance;

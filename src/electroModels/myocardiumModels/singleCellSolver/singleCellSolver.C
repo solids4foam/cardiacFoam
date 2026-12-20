@@ -54,15 +54,12 @@ singleCellSolver::singleCellSolver
 )
 :
     electroModel(modelType, runTime, region),
-    ionicModelPtr_
+    populations_
     (
-        ionicModel::New
-        (
-            dictionaries().cellModel(),
-            1,
-            runTime.deltaTValue(),
-            true
-        )
+        dictionaries().cellModel(),
+        1,
+        runTime.deltaTValue(),
+        true
     ),
     verificationModelPtr_
     (
@@ -72,14 +69,14 @@ singleCellSolver::singleCellSolver
         )
     ),
     activeTensionModelPtr_(),
-    reaction_(ionicModelPtr_()),
+    reaction_(populations_),
     outputTaPtr_(),
     lambdaField_(1, 1.0),
     TaField_(1, 0.0),
     preProcessFieldNames_
     (
         verificationModelPtr_
-            ? verificationModelPtr_->preProcessFieldNames(*ionicModelPtr_)
+            ? verificationModelPtr_->preProcessFieldNames(populations_.model())
             : wordList()
     ),
     preProcessFields_(),
@@ -87,7 +84,7 @@ singleCellSolver::singleCellSolver
     (
         verificationModelPtr_
             ? verificationModelPtr_
-                ->requiredPostProcessFieldNames(*ionicModelPtr_)
+                ->requiredPostProcessFieldNames(populations_.model())
             : wordList()
     ),
     postProcessFields_(),
@@ -117,7 +114,10 @@ singleCellSolver::singleCellSolver
             *activeTensionPtr,
             1
         );
-        activeTensionModelPtr_->setElectromechanicalSignalProvider(*ionicModelPtr_);
+        activeTensionModelPtr_->setElectromechanicalSignalProvider
+        (
+            populations_.model()
+        );
         activeTensionModelPtr_->validateProvider();
         reaction_.bind
         (
@@ -134,9 +134,9 @@ singleCellSolver::singleCellSolver
         ionicModelIO::constantOverrideOutputSuffix(dictionaries().ionic());
 
     word outputName =
-        ionicModelPtr_->type()
+        populations_.model().type()
       + "_"
-      + ionicModelPtr_->tissueName()
+      + populations_.model().tissueName()
       + "_"
       + stimulusIO::protocolSuffix(dictionaries().root());
 
@@ -158,7 +158,7 @@ singleCellSolver::singleCellSolver
     output.setf(std::ios::fixed);
     output.precision(7);
 
-    const wordList exportNames = ionicModelPtr_->exportedFieldNames();
+    const wordList exportNames = populations_.model().exportedFieldNames();
 
     if (!exportNames.empty())
     {
@@ -214,10 +214,10 @@ singleCellSolver::singleCellSolver
 
         verificationModelPtr_->preProcess
         (
-            *ionicModelPtr_, Vm_, preProcessFields_
+            populations_.model(), Vm_, preProcessFields_
         );
     }
-    ionicModelPtr_->writeHeader(output);
+    populations_.model().writeHeader(output);
 
     if (activeTensionModelPtr_)
     {
@@ -241,8 +241,8 @@ void singleCellSolver::updateVmFromState()
 {
     if
     (
-        ionicModelPtr_->verificationFamily().empty()
-     && ionicModelPtr_->VmFromState(Vm_.primitiveFieldRef())
+        populations_.model().verificationFamily().empty()
+     && populations_.model().VmFromState(Vm_.primitiveFieldRef())
     )
     {
         Vm_.correctBoundaryConditions();
@@ -263,19 +263,19 @@ bool singleCellSolver::evolve()
 
     const bool shouldPostProcess =
         verificationModelPtr_
-      ? verificationModelPtr_->shouldPostProcess(*ionicModelPtr_, Vm_)
+      ? verificationModelPtr_->shouldPostProcess(populations_.model(), Vm_)
       : false;
 
     if ((runTime().outputTime() || shouldPostProcess) && !outFields_.empty())
     {
-        ionicModelPtr_->exportStates(outFields_);
+        populations_.model().exportStates(outFields_);
     }
 
     if (shouldPostProcess && verificationModelPtr_)
     {
         if (!postProcessFields_.empty())
         {
-            ionicModelPtr_->exportFields
+            populations_.model().exportFields
             (
                 postProcessFieldNames_,
                 postProcessFields_
@@ -284,7 +284,7 @@ bool singleCellSolver::evolve()
 
         verificationModelPtr_->postProcess
         (
-            *ionicModelPtr_,
+            populations_.model(),
             Vm_,
             postProcessFields_
         );
@@ -298,7 +298,7 @@ bool singleCellSolver::evolve()
         )
     )
     {
-        ionicModelPtr_->write(runTime().value(), outputPtr_.ref());
+        populations_.model().write(runTime().value(), outputPtr_.ref());
         if (activeTensionModelPtr_)
         {
             activeTensionModelPtr_->write(runTime().value(), outputTaPtr_.ref());
@@ -311,7 +311,7 @@ bool singleCellSolver::evolve()
 
 void singleCellSolver::writeRestartState() const
 {
-    ionicModelPtr_->writeRestartState(mesh());
+    populations_.model().writeRestartState(mesh());
     if (activeTensionModelPtr_) activeTensionModelPtr_->writeRestartState(mesh());
 }
 

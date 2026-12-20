@@ -22,18 +22,18 @@ License
 #define cellReaction_H
 
 #include "cellPopulation.H"
+#include "ionicPopulations.H"
 #include "PtrList.H"
 #include "autoPtr.H"
 
 namespace Foam
 {
 class fvMesh;
-class ionicModel;
 class activeTensionModel;
 
-// The reaction of the cells of a domain: the ionic model and, once bound,
-// an active tension model in the same cell system. The ionic model, the
-// tension model and the bound fields must outlive it.
+// The reaction of the cells of a domain: its ionic populations and, once
+// bound, an active tension model in the same cell system. The populations,
+// the tension model and the bound fields must outlive it.
 class cellReaction
 {
     // One native ionic population per block. The optional point list maps
@@ -54,11 +54,12 @@ class cellReaction
         label point(label i) const { return points ? (*points)[i] : i; }
     };
 
+    ionicPopulations& populations_;
     ionicModel& ionic_;
     //- Activation time of every point (s), when the points are excited
     //  at it instead of reading a voltage
     const scalarField* activation_ = nullptr;
-    //- Pulse of each ionic population, in visit order (ms)
+    //- Pulse of each ionic population (ms)
     scalarField pulses_;
     PtrList<block> blocks_;
     bool ionicLoaded_ = false;
@@ -74,12 +75,16 @@ class cellReaction
 
 public:
 
-    explicit cellReaction(ionicModel& ionic) : ionic_(ionic) {}
+    explicit cellReaction(ionicPopulations& populations)
+    :
+        populations_(populations),
+        ionic_(populations.model())
+    {}
 
     //- Points that integrate their own voltage, each excited at its
     //  activation time (s) by the first pulse of its ionic model's
     //  singleCellStimulus; a negative time never excites
-    cellReaction(ionicModel& ionic, const scalarField& activation);
+    cellReaction(ionicPopulations& populations, const scalarField& activation);
 
     cellReaction(const cellReaction&) = delete;
     void operator=(const cellReaction&) = delete;

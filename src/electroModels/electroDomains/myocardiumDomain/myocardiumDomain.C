@@ -89,7 +89,7 @@ autoPtr<myocardiumDomain> myocardiumDomain::New
     const fvMesh& supportMesh,
     const word& solverType,
     const dictionary& myocardiumDict,
-    autoPtr<ionicModel> ionic,
+    autoPtr<ionicPopulations> populations,
     autoPtr<electroVerificationModel> verifier,
     const bool externalPhiE
 )
@@ -124,7 +124,7 @@ autoPtr<myocardiumDomain> myocardiumDomain::New
         (
             supportMesh,
             myocardiumDict,
-            std::move(ionic),
+            std::move(populations),
             std::move(verifier),
             std::move(solverPtr),
             std::move(meshSubsetPtr)
@@ -163,13 +163,13 @@ myocardiumDomain::myocardiumDomain
 (
     const fvMesh& supportMesh,
     const dictionary& myocardiumDict,
-    autoPtr<ionicModel> ionic,
+    autoPtr<ionicPopulations> populations,
     autoPtr<electroVerificationModel> verifier,
     autoPtr<myocardiumSolver> diffusionSolverPtr,
     autoPtr<fvMeshSubset> meshSubsetPtr
 )
 :
-    ionicModelPtr_(std::move(ionic)),
+    populationsPtr_(std::move(populations)),
     verificationModelPtr_(std::move(verifier)),
     meshSubsetPtr_(std::move(meshSubsetPtr)),
     supportMesh_(supportMesh),
@@ -309,8 +309,8 @@ myocardiumDomain::myocardiumDomain
     preProcessFields_(),
     postProcessFieldNames_(),
     postProcessFields_(),
-    ionicModel_(*ionicModelPtr_),
-    reaction_(ionicModel_),
+    ionicModel_(populationsPtr_->model()),
+    reaction_(populationsPtr_()),
     myocardiumDict_(myocardiumDict),
     chi_("chi", dimArea/dimVolume, myocardiumDict_),
     Cm_("cm", dimCurrent*dimTime/(dimVoltage*dimArea), myocardiumDict_),

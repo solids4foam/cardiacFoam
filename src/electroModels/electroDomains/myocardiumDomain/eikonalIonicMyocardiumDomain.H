@@ -33,7 +33,7 @@ SourceFiles
 
 #include "eikonalMyocardiumDomain.H"
 #include "cellReaction.H"
-#include "ionicModel.H"
+#include "ionicPopulations.H"
 
 namespace Foam
 {
@@ -42,7 +42,7 @@ class eikonalIonicMyocardiumDomain
 :
     public eikonalMyocardiumDomain
 {
-    autoPtr<ionicModel> ionicModelPtr_;
+    autoPtr<ionicPopulations> populationsPtr_;
     cellReaction reaction_;
     PtrList<volScalarField> outFields_;
 
@@ -54,26 +54,26 @@ public:
     using eikonalMyocardiumDomain::advance;
 
     //- Construct from myocardiumProperties and conductionSystemProperties,
-    //  and an ionic model that integrates its own voltage, with one point
-    //  per myocardium cell
+    //  and ionic populations that integrate their own voltage, with one
+    //  point per myocardium cell
     eikonalIonicMyocardiumDomain
     (
         const fvMesh& supportMesh,
         const dictionary& myocardiumDict,
         const dictionary& conductionSystem,
-        autoPtr<ionicModel>&& ionic
+        autoPtr<ionicPopulations>&& populations
     );
 
     virtual ~eikonalIonicMyocardiumDomain() = default;
 
     virtual ionicModel* ionicModelPtr() override
     {
-        return ionicModelPtr_.get();
+        return &populationsPtr_->model();
     }
 
     virtual const ElectromechanicalSignalProvider* provider() const override
     {
-        return ionicModelPtr_.get();
+        return &populationsPtr_->model();
     }
 
     virtual bool needsActiveTension() const override

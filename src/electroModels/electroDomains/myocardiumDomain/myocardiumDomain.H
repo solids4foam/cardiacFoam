@@ -51,9 +51,9 @@ class myocardiumDomain
 {
 protected:
 
-    //- The ionic model and the verification model (null without one),
-    //  owned here and declared first: the members below refer to them
-    autoPtr<ionicModel> ionicModelPtr_;
+    //- The ionic populations and the verification model (null without
+    //  one), owned here and declared first: the members below refer to them
+    autoPtr<ionicPopulations> populationsPtr_;
     autoPtr<electroVerificationModel> verificationModelPtr_;
 
     autoPtr<fvMeshSubset> meshSubsetPtr_;
@@ -151,7 +151,7 @@ public:
         const fvMesh& mesh,
         const word& solverType,
         const dictionary& myocardiumDict,
-        autoPtr<ionicModel> ionic,
+        autoPtr<ionicPopulations> populations,
         autoPtr<electroVerificationModel> verifier,
         const bool externalPhiE
     );
@@ -166,7 +166,7 @@ public:
     (
         const fvMesh& supportMesh,
         const dictionary& myocardiumDict,
-        autoPtr<ionicModel> ionic,
+        autoPtr<ionicPopulations> populations,
         autoPtr<electroVerificationModel> verifier,
         autoPtr<myocardiumSolver> diffusionSolverPtr,
         autoPtr<fvMeshSubset> meshSubsetPtr

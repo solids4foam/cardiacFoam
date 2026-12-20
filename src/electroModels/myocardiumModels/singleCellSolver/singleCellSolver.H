@@ -55,8 +55,8 @@ class singleCellSolver
 :
     public electroModel
 {
-    //- Run-time selectable ionic model
-    autoPtr<ionicModel> ionicModelPtr_;
+    //- The run-time selected ionic model, one population of one point
+    ionicPopulations populations_;
 
     //- Optional ionic-model pre/post processor selected from the ionic model
     //  type
@@ -152,7 +152,7 @@ public:
         //- Return optional coupling signal provider (e.g. ionic model)
         virtual const ElectromechanicalSignalProvider* provider() const override
         {
-            return ionicModelPtr_.operator->();
+            return &populations_.model();
         }
 };
 

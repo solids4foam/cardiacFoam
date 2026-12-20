@@ -32,6 +32,7 @@ electroDomains/ecgDomain/ecgElectrodeCells.C
 electroDomains/myocardiumDomain/myocardiumDomainInterface.C
 electroDomains/myocardiumDomain/myocardiumMeshSubset.C
 electroDomains/myocardiumDomain/myocardiumPrePacing.C
+electroDomains/myocardiumDomain/prePaceToConvergence.C
 electroDomains/myocardiumDomain/myocardiumDomain.C
 electroDomains/myocardiumDomain/electroporation/electroporation.C
 electroDomains/myocardiumDomain/eikonalMyocardiumDomain.C
