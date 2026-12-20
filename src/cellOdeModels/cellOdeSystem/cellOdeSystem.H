@@ -63,12 +63,11 @@ public:
 
     label size() const { return width_; }
     void evaluateBatch(cellBatch batch) const;
-    void initialise(label point, scalarField& y) const;
 
     cellSignals evaluate
     (
         label point, scalar t, const scalarField& y, scalarField& rates,
-        const cellOdeInputs& input, bool observeOnly = false, cellGate* gates = nullptr
+        const cellOdeInputs& input, bool observeOnly = false
     ) const;
 };
 

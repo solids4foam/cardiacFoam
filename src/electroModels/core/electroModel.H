@@ -172,11 +172,6 @@ public:
       return domainSystem_.myocardium().provider();
   }
 
-  //- Return a named coupling signal as a volScalarField on the electro mesh.
-  //  Supported field names: "Vm", "Cai".
-  //  Values are in the ionic model's native units (mV for Vm, mM for Cai).
-  virtual tmp<volScalarField> couplingField(const word& fieldName) const;
-
   //- Default electrophysiology state channels; derived models override the
   //  fields they actually expose.
   virtual const volScalarField *VmPtr() const
@@ -227,11 +222,6 @@ public:
   //  whose partner already calls runTime.write() calls this instead of
   //  writeFields, to avoid a second runTime.write().
   virtual void writeElectroOutput();
-
-  virtual bool readRestartState()
-  {
-      return false;
-  }
 
   virtual void writeRestartState() const
   {}

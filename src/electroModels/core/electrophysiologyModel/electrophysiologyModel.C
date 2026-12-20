@@ -91,14 +91,6 @@ Foam::electrophysiologyModel::electrophysiologyModel
 }
 
 
-bool Foam::electrophysiologyModel::readRestartState()
-{
-    return
-        domainSystem_.hasMyocardium()
-     && domainSystem_.myocardium().readRestartState();
-}
-
-
 void Foam::electrophysiologyModel::writeRestartState() const
 {
     if (domainSystem_.hasMyocardium())

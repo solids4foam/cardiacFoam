@@ -64,12 +64,6 @@ struct cellIntegrationPlan
     }
 
     // Finish every component evaluation before any state is advanced.
-    template<class Evaluate, class Update>
-    scalar advanceFixed(scalar from, scalar to, Evaluate evaluate, Update update) const
-    {
-        return advanceSubsteps(from, (to-from)/substeps, evaluate, update);
-    }
-
     // Native kernels already have a step in model time units. Keep it
     // directly to avoid subtracting two rounded absolute times.
     template<class Evaluate, class Update>
@@ -92,15 +86,6 @@ struct cellIntegrationPlan
     );
 };
 
-class cellStageSystem : public ODESystem
-{
-public:
-    virtual void stage
-    (
-        scalar, const scalarField&, scalarField&, cellGate*
-    ) const = 0;
-};
-
 // One instance per independently advanced system. The caller owns the
 // accepted state, time units and next step estimate for each point.
 class cellIntegrator
@@ -116,7 +101,7 @@ public:
 
     static autoPtr<cellIntegrator> New
     (
-        const cellStageSystem& equations, const dictionary& settings,
+        const ODESystem& equations, const dictionary& settings,
         const cellIntegrationPlan& plan
     );
 

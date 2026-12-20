@@ -30,13 +30,6 @@ cellOdeSystem::cellOdeSystem
 :
     exchanges_(layout.exchanges)
 {
-    if (models.empty() || (!layout.storage.empty() && layout.storage.size() != models.size()))
-    {
-        FatalErrorInFunction << "A cell system needs at least one model and"
-            << " one storage view per model; got " << label(models.size())
-            << " models and " << label(layout.storage.size()) << " views"
-            << exit(FatalError);
-    }
     couplingSignalSet available = layout.prescribed, provided = available, needed = 0;
     for (const auto* m : models)
     {
@@ -129,25 +122,12 @@ void cellOdeSystem::evaluateBatch(cellBatch batch) const
     }
 }
 
-void cellOdeSystem::initialise(label point, scalarField& y) const
-{
-    y.setSize(width_);
-    for (const auto& b : blocks_)
-    {
-        b.model->initialiseCell(b.point(point), y.data()+b.offset, exchanges_);
-    }
-}
-
 cellSignals cellOdeSystem::evaluate
 (
     label point, scalar t, const scalarField& y, scalarField& rates,
-    const cellOdeInputs& input, bool observeOnly, cellGate* gates
+    const cellOdeInputs& input, bool observeOnly
 ) const
 {
-    if (y.size() != width_ || rates.size() != width_)
-    {
-        FatalErrorInFunction << "Invalid cell state or rate size" << exit(FatalError);
-    }
     cellSignals stage = input.prescribed;
     for (const auto& b : blocks_)
     {
@@ -158,7 +138,7 @@ cellSignals cellOdeSystem::evaluate
         b.model->cellRates
         (
             b.point(point), t, y.cdata()+b.offset, rates.data()+b.offset,
-            input, stage, exchanges_, gates ? gates+b.offset : nullptr
+            input, stage, exchanges_, nullptr
         );
     }
     return stage;

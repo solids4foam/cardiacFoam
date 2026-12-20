@@ -31,7 +31,7 @@ namespace Foam
 // its adaptive error norm cover exactly one cell, including all its blocks.
 class cellIntegrationGroup
 {
-    class pointEquations final : public cellStageSystem
+    class pointEquations final : public ODESystem
     {
         const cellOdeSystem& system_;
         const cellOdeInputs* input_ = nullptr;
@@ -49,13 +49,6 @@ class cellIntegrationGroup
         {
             system_.evaluate(point_, t, y, r, *input_);
         }
-        void stage
-        (
-            scalar t, const scalarField& y, scalarField& rates, cellGate* gates
-        ) const override
-        {
-            system_.evaluate(point_, t, y, rates, *input_, false, gates);
-        }
         void jacobian
         (
             scalar, const scalarField&, scalarField&, scalarSquareMatrix&
@@ -68,8 +61,7 @@ class cellIntegrationGroup
     const cellOdeLayout layout_;
     const cellOdeSystem system_;
     List<cellOdeInputs> inputs_;
-    PtrList<scalarField> owned_;
-    PtrList<scalarField>& states_;
+    PtrList<scalarField>* accepted_;
     scalarField scratch_;
     //- Next adaptive step of every point, in ms
     scalarField steps_;
@@ -124,13 +116,6 @@ public:
     scalar stepEstimate(label k) const { return steps_[k]; }
     //- Set the next adaptive step of a point, in ms
     void stepEstimate(label k, scalar step) { steps_[k] = step; }
-
-    void derivatives(scalar t, const scalarField& y, scalarField& r, label lane=0) const
-    {
-        cellOdeInputs trial = inputs_[lane];
-        if (layout_.sample) layout_.sample(firstPoint()+lane, trial.prescribed);
-        system_.evaluate(point(lane), t, y, r, trial);
-    }
 
     //- Advance one point with the step estimate kept for it
     void advancePoint(label lane, scalar from, scalar to);

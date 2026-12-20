@@ -127,17 +127,7 @@ void advanceReaction
                     input.prescribed[CouplingSignal::STRETCH_RATE] =
                         (stretch[i]-tension.previousStretch(i))/(1000*dt);
                 }
-                if (cells.fixedBatch())
-                {
-                    cells.advance(from, to);
-                }
-                else
-                {
-                    for (label j=0; j<cells.lanes(); ++j)
-                    {
-                        cells.advancePoint(j, from, to);
-                    }
-                }
+                cells.advance(from, to);
                 for (label j=0; j<cells.lanes(); ++j)
                 {
                     const label local = cells.firstPoint()+j;
@@ -159,21 +149,15 @@ void mount
     couplingSignalSet exchanges, const ElectromechanicalSignalProvider* provider
 )
 {
-    if (members.empty())
-    {
-        FatalIOErrorInFunction(dict)
-            << "Select at least one cell model" << exit(FatalIOError);
-    }
-
     std::vector<const cellOdeModel*> components;
     std::vector<const dictionary*> settings;
     std::string names;
     for (const mountedModel& m : members)
     {
-        if (!m.model || !m.model->cellOde())
+        if (!m.model->cellOde())
         {
             FatalIOErrorInFunction(dict)
-                << (m.model ? m.model->cellName() : word("A selected model"))
+                << m.model->cellName()
                 << " cannot be mounted in a shared cell system: it does not"
                 << " provide cellOde()" << exit(FatalIOError);
         }
@@ -244,14 +228,6 @@ void mount
             }
         };
     }
-    if (needed & ~supplied & ~layout.prescribed)
-    {
-        FatalIOErrorInFunction(dict)
-            << "No model, caller or provider supplies "
-            << couplingSignalNames(needed & ~supplied & ~layout.prescribed)
-            << " to " << names << exit(FatalIOError);
-    }
-
     cellIntegrationPlan plan;
     const auto& solver = plan.configure(components, settings, layout.exchanges, batched);
 

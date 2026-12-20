@@ -33,26 +33,16 @@ cellIntegrationGroup::cellIntegrationGroup
 :
     layout_(layout),
     system_(models, layout),
-    states_(accepted ? *accepted : owned_),
+    accepted_(accepted),
     scratch_(system_.size()),
     steps_(layout.lanes*layout.groups, GREAT),
     equations_(system_)
 {
-    if (layout.first < 0 || lanes() < 1 || groups() < 1)
-    {
-        FatalErrorInFunction << "Invalid cell population" << exit(FatalError);
-    }
     inputs_.setSize(lanes());
     if (!layout.storage.empty())
     {
-        if (accepted || layout.storage.size() != models.size())
-            FatalErrorInFunction << "Ambiguous state ownership" << exit(FatalError);
-
         const bool fixed = !plan.components.empty()
             && plan.components.front().scheme != cellComponentIntegrator::adaptive;
-        if (fixed && (plan.substeps < 1 || plan.components.size() != models.size()))
-            FatalErrorInFunction << "Invalid fixed-step plan" << exit(FatalError);
-        label offset = 0;
         for (size_t b=0; b<models.size(); ++b)
         {
             const auto& v = layout.storage[b];
@@ -66,14 +56,6 @@ cellIntegrationGroup::cellIntegrationGroup
              || v.size() != n
             )
                 FatalErrorInFunction << "Invalid model storage" << exit(FatalError);
-            if (fixed)
-            {
-                const auto& component = plan.components[b];
-                if (component.offset != offset || component.size != n
-                 || component.scheme == cellComponentIntegrator::adaptive)
-                    FatalErrorInFunction << "Invalid fixed state slice" << exit(FatalError);
-            }
-            offset += n;
             if (v.rows || v.pointMap)
             {
                 for (label i=layout.first; i<layout.first+lanes()*groups(); ++i)
@@ -100,21 +82,14 @@ cellIntegrationGroup::cellIntegrationGroup
             return;
         }
     }
-    if (accepted && accepted->size() != lanes()*groups())
+    if (accepted_)
     {
-        FatalErrorInFunction << "Wrong number of accepted states" << exit(FatalError);
-    }
-    if (!accepted && layout.storage.empty()) owned_.setSize(lanes()*groups());
-    forAll(states_, i)
-    {
-        if (!accepted)
+        forAll(*accepted_, i)
         {
-            owned_.set(i, new scalarField);
-            system_.initialise(layout.first+i, owned_[i]);
-        }
-        else if (!states_.set(i) || states_[i].size() != nEqns())
-        {
-            FatalErrorInFunction << "Invalid accepted state " << i << exit(FatalError);
+            if (!accepted_->set(i) || (*accepted_)[i].size() != nEqns())
+            {
+                FatalErrorInFunction << "Invalid accepted state " << i << exit(FatalError);
+            }
         }
     }
     solver_ = cellIntegrator::New(equations_, solver, plan);
@@ -122,9 +97,7 @@ cellIntegrationGroup::cellIntegrationGroup
 
 const scalarField& cellIntegrationGroup::acceptedPoint(label k) const
 {
-    if (k < 0 || k >= groups()*lanes())
-        FatalErrorInFunction << "Invalid point" << exit(FatalError);
-    if (layout_.storage.empty()) return states_[k];
+    if (layout_.storage.empty()) return (*accepted_)[k];
     label offset = 0;
     for (const auto& v : layout_.storage)
         for (label j=0; j<v.size(); ++j)
@@ -148,27 +121,18 @@ void cellIntegrationGroup::restorePoint
     label k, const UList<scalar>& y, scalar step
 )
 {
-    if (k < 0 || k >= groups()*lanes() || y.size() != nEqns())
-        FatalErrorInFunction << "Invalid restart state" << exit(FatalError);
-    if (layout_.storage.empty()) states_[k] = y;
+    if (layout_.storage.empty()) (*accepted_)[k] = y;
     else scatter(k, y);
     steps_[k] = step;
 }
 
 void cellIntegrationGroup::selectGroup(label group)
 {
-    if (group < 0 || group >= groups())
-    {
-        FatalErrorInFunction << "Invalid cell group " << group << exit(FatalError);
-    }
     group_ = group;
 }
 
 void cellIntegrationGroup::advancePoint(label lane, scalar from, scalar to)
 {
-    if (lane < 0 || lane >= lanes())
-        FatalErrorInFunction << "Lane " << lane << " is outside 0.."
-            << lanes()-1 << exit(FatalError);
     scalar& step = steps_[index(lane)];
     step = min(step, to-from);
     advancePoint(lane, from, to, step);
@@ -179,8 +143,6 @@ void cellIntegrationGroup::advancePoint
     label lane, scalar from, scalar to, scalar& step
 )
 {
-    if (lane < 0 || lane >= lanes())
-        FatalErrorInFunction << "Invalid lane" << exit(FatalError);
     if (!fixed_.components.empty())
     {
         advanceBatch(lane, 1, from, to);
@@ -189,7 +151,7 @@ void cellIntegrationGroup::advancePoint
     }
     if (layout_.sample) layout_.sample(firstPoint()+lane, inputs_[lane].prescribed);
     equations_.bind(point(lane), inputs_[lane]);
-    if (layout_.storage.empty()) solver_->solve(from, to, states_[index(lane)], step);
+    if (layout_.storage.empty()) solver_->solve(from, to, (*accepted_)[index(lane)], step);
     else
     {
         acceptedPoint(index(lane));
@@ -205,8 +167,6 @@ void cellIntegrationGroup::advance(scalar from, scalar to)
 
 void cellIntegrationGroup::advanceRange(label lane, label count, scalar from, scalar to)
 {
-    if (lane < 0 || count < 1 || lane+count > lanes())
-        FatalErrorInFunction << "Invalid batch range" << exit(FatalError);
     if (!fixed_.components.empty()) advanceBatch(lane, count, from, to);
     else for (label j=0; j<count; ++j) advancePoint(lane+j, from, to);
 }
@@ -222,9 +182,9 @@ void cellIntegrationGroup::advanceBatch(label lane, label count, scalar from, sc
         first, count, inputs_.cdata()+lane, signals_.data(),
         gates_.empty() ? nullptr : gates_.data(), layout_.exchanges, from
     };
-    fixed_.advanceFixed
+    fixed_.advanceSubsteps
     (
-        from, to,
+        from, (to-from)/fixed_.substeps,
         [&](scalar t)
         {
             batch.time = t;
