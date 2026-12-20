@@ -46,19 +46,17 @@ SourceFiles
 namespace Foam
 {
 
-class TNNPBatched
+class TNNPBatched final
 :
     public configuredBatchedIonicModel
 {
-    template<class Model>
-    friend class BatchedKernelModelHooksView;
+    template<class Model, class FieldBuffer>
+    friend class BatchedKernelModelPolicy;
 
     TNNPBatched(const TNNPBatched&) = delete;
     void operator=(const TNNPBatched&) = delete;
 
 protected:
-
-    mutable StimulusProtocolPOD stimulusPOD_;
 
     virtual scalar ionicCurrentFromEvaluation
     (
@@ -67,17 +65,6 @@ protected:
     {
         return algebraicValues[Iion_cm];
     }
-
-    virtual scalar ionicCurrentFromHotPathSupport
-    (
-        const scalarUList& supportValues
-    ) const override final;
-
-    virtual scalarField constantsForTissue(const label tissueFlag) const
-        override final;
-
-    virtual scalarField initialStatesForTissue(const label tissueFlag) const
-        override final;
 
     virtual void evaluateState
     (
@@ -105,20 +92,9 @@ protected:
         scalarUList& supportValues
     ) const override final;
 
-    virtual bool rushLarsenParametersFromHotPathSupport
-    (
-        const label cellI,
-        const label stateI,
-        const scalarUList& stateValues,
-        const scalarUList& rateValues,
-        const scalarUList& supportValues,
-        scalar& steadyState,
-        scalar& tau
-    ) const override final;
-
 public:
 
-    OverrideTypeName("TNNPBatched");
+    OverrideTypeName("TNNPcompactBatched");
 
     virtual List<word> supportedTissueTypes() const override final;
     virtual List<word> supportedDimensions() const override final
@@ -136,7 +112,7 @@ public:
 
     virtual ~TNNPBatched();
 
-    virtual void solveODE
+    virtual void solveOnHost
     (
         const scalar stepStartTime,
         const scalar deltaT,
@@ -154,48 +130,6 @@ public:
 
 };
 
-
-class TNNPcompactBatched final
-:
-    public TNNPBatched
-{
-    TNNPcompactBatched(const TNNPcompactBatched&) = delete;
-    void operator=(const TNNPcompactBatched&) = delete;
-
-public:
-
-    OverrideTypeName("TNNPcompactBatched");
-
-    TNNPcompactBatched
-    (
-        const dictionary& dict,
-        const label nIntegrationPoints,
-        const scalar initialDeltaT,
-        const Switch solveVmWithinODESolver = false
-    );
-
-    virtual ~TNNPcompactBatched() = default;
-
-    virtual void solveODE
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    ) override;
-
-protected:
-
-#ifdef HAS_CUDA
-    void solveOnDevice
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    );
-#endif
-};
 
 } // End namespace Foam
 

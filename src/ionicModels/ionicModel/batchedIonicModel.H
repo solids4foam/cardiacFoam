@@ -33,7 +33,8 @@ Author
 #include <initializer_list>
 #include <utility>
 #include "rushLarsenUpdate.H"
-#include "ionicModelGPU.H"
+#include "ionicModel.H"
+#include "ionicVariableCompatibility.H"
 #include "../ionicModel/batchedIonicCore.H"
 #include "../ionicModel/batchedKernelExecution.H"
 #include "restartStateIO.H"
@@ -51,13 +52,13 @@ namespace Foam
 
 class batchedIonicModel
 :
-    public ionicModelGPU,
+    public ionicModel,
     private cellPointRates
 {
-    template<class Model>
-    friend class BatchedKernelModelHooksView;
-    template<class StorageBackend, class ModelPolicy, class FieldBuffer, class StepBuffer>
-    friend class BatchedKernelHostBackend;
+    template<class Model, class FieldBuffer>
+    friend class BatchedKernelModelPolicy;
+    template<class Model, class KernelConfig, class CellScratch>
+    friend class BatchedKernelExecutor;
 
     // Private Data
 
@@ -92,20 +93,15 @@ class batchedIonicModel
     // Private Member Functions
 
         using SolveFieldBuffer = scalarField;
-        using SolveStepBuffer = scalarList;
         using SolveKernelConfig = BatchedKernelConfig;
-        using SolveStorageBackend =
-            BatchedKernelSoAStorageView<SolveFieldBuffer, SolveStepBuffer>;
         using CellScratch = BatchedKernelScratchT<SolveFieldBuffer>;
-        using SolveModelHooks = BatchedKernelModelHooksView<batchedIonicModel>;
-
-        using SolveModelPolicy =
-            BatchedKernelModelPolicy<SolveModelHooks, SolveFieldBuffer>;
 
         mutable PtrList<CellScratch> solveScratch_;
         mutable label solveScratchThreads_;
         mutable label solveScratchSupportSize_;
         mutable bool solveScratchGates_;
+
+protected:
 
         //- Per-cell linear Vm extrapolant, in model state/time units
         mutable scalarField vmStateStart_;
@@ -134,6 +130,8 @@ class batchedIonicModel
             }
         }
 
+private:
+
         static label maxCellLoopThreads()
         {
 #ifdef _OPENMP
@@ -160,6 +158,198 @@ class batchedIonicModel
             );
         }
 
+
+        const ionicModelIO::SelectionPlan& selectedPlanForIO
+        (
+            const wordList& names,
+            ionicModelIO::SelectedMapCache& cache
+        ) const
+        {
+            const char* const* stateNames = ioStateNames();
+            const char* const* algNames = ioAlgebraicNames();
+            const label nStates = ioNumStates();
+            const label nAlg = ioNumAlgebraic();
+
+            const bool cacheHit =
+                   cache.valid
+                && cache.stateNamesPtr == static_cast<const void*>(stateNames)
+                && cache.algNamesPtr == static_cast<const void*>(algNames)
+                && cache.nStates == nStates
+                && cache.nAlg == nAlg
+                && ionicVariableCompatibility::sameWordList
+                   (
+                       cache.exportedNames,
+                       names
+                   );
+
+            if (!cacheHit)
+            {
+                cache.stateNamesPtr = static_cast<const void*>(stateNames);
+                cache.algNamesPtr = static_cast<const void*>(algNames);
+                cache.nStates = nStates;
+                cache.nAlg = nAlg;
+                cache.exportedNames = names;
+
+                List<label> stateIndex;
+                List<label> algIndex;
+                List<label> rateIndex;
+                ionicModelIO::mapVariableNames
+                (
+                    names,
+                    stateNames,
+                    nStates,
+                    algNames,
+                    nAlg,
+                    stateIndex,
+                    algIndex,
+                    rateIndex
+                );
+
+                cache.plan.names = names;
+                cache.plan.source.setSize(names.size());
+                cache.plan.index.setSize(names.size());
+
+                forAll(names, k)
+                {
+                    if
+                    (
+                        names[k] == "Vm"
+                     || ionicVariableCompatibility::isVmLikeName(names[k])
+                    )
+                    {
+                        cache.plan.source[k] = ionicModelIO::COL_VM;
+                        cache.plan.index[k] = 0;
+                    }
+                    else if (stateIndex[k] >= 0)
+                    {
+                        cache.plan.source[k] = ionicModelIO::COL_STATE;
+                        cache.plan.index[k] = stateIndex[k];
+                    }
+                    else if (rateIndex[k] >= 0)
+                    {
+                        cache.plan.source[k] = ionicModelIO::COL_RATE;
+                        cache.plan.index[k] = rateIndex[k];
+                    }
+                    else
+                    {
+                        cache.plan.source[k] = ionicModelIO::COL_ALGEBRAIC;
+                        cache.plan.index[k] = algIndex[k];
+                    }
+                }
+
+                cache.valid = true;
+            }
+
+            return cache.plan;
+        }
+
+        scalar transformedVmForCellWrite(const label cellI) const
+        {
+            const auto transformVm = ioVmTransform();
+
+            if (!transformVm)
+            {
+                return state(cellI, voltageStateIndex());
+            }
+
+            scalarField stateValues(ioNumStates(), 0.0);
+            gatherCellState(cellI, stateValues);
+            return transformVm(stateValues);
+        }
+
+        scalar transformedVmForCell
+        (
+            const label cellI,
+            scalarField& stateValues
+        ) const
+        {
+            const auto transformVm = ioVmTransform();
+
+            if (!transformVm)
+            {
+                return state(cellI, voltageStateIndex());
+            }
+
+            gatherCellState(cellI, stateValues);
+            return transformVm(stateValues);
+        }
+
+        scalar selectedCellValueForIO
+        (
+            const label cellI,
+            const label source,
+            const label index
+        ) const
+        {
+            if (source == ionicModelIO::COL_STATE)
+            {
+                return state(cellI, index);
+            }
+
+            if (source == ionicModelIO::COL_RATE)
+            {
+                return rate(cellI, index);
+            }
+
+            FatalErrorInFunction
+                << "Direct GPU-aware I/O does not support source id "
+                << source << " for ionic model " << type() << "."
+                << exit(FatalError);
+
+            return 0.0;
+        }
+
+        //- Fill outFields from the selected state and rate columns; false
+        //  when the selection is empty or needs algebraics, in which case
+        //  the generic ionicModel export applies
+        bool exportSelected
+        (
+            const wordList& names,
+            ionicModelIO::SelectedMapCache& cache,
+            PtrList<volScalarField>& outFields
+        ) const
+        {
+            const bool needsAlgebraics =
+                !names.size() || gpuSelectionNeedsAlgebraics(names);
+            prepareIOAccess(names, needsAlgebraics);
+
+            if (!names.size() || needsAlgebraics)
+            {
+                return false;
+            }
+
+            const ionicModelIO::SelectionPlan& plan =
+                selectedPlanForIO(names, cache);
+            scalarField stateValues(ioNumStates(), 0.0);
+
+            if (outFields.size() != plan.source.size())
+            {
+                FatalErrorInFunction
+                    << "Mismatch between selected export variables ("
+                    << plan.source.size() << ") and allocated output fields ("
+                    << outFields.size() << ")."
+                    << exit(FatalError);
+            }
+
+            forAll(outFields, fieldI)
+            {
+                const label source = plan.source[fieldI];
+                const label index = plan.index[fieldI];
+                volScalarField& outField = outFields[fieldI];
+
+                for (label cellI = 0; cellI < nCells_; ++cellI)
+                {
+                    outField[cellI] =
+                        (source == ionicModelIO::COL_VM)
+                      ? transformedVmForCell(cellI, stateValues)
+                      : selectedCellValueForIO(cellI, source, index);
+                }
+
+                outField.correctBoundaryConditions();
+            }
+
+            return true;
+        }
 
 protected:
 
@@ -303,6 +493,87 @@ protected:
 #endif
         }
 
+        bool gpuSelectionNeedsAlgebraics(const wordList& names) const
+        {
+            if (!names.size())
+            {
+                return false;
+            }
+
+            return selectionNeedsAlgebraics(names);
+        }
+
+        bool gpuSelectionNeedsRates(const wordList& names) const
+        {
+            if (!names.size())
+            {
+                return true;
+            }
+
+            if (!hasIOMetadata())
+            {
+                return false;
+            }
+
+            List<label> stateIndex;
+            List<label> algIndex;
+            List<label> rateIndex;
+            ionicModelIO::mapVariableNames
+            (
+                names,
+                ioStateNames(),
+                ioNumStates(),
+                ioAlgebraicNames(),
+                ioNumAlgebraic(),
+                stateIndex,
+                algIndex,
+                rateIndex
+            );
+
+            forAll(names, k)
+            {
+                if (rateIndex[k] >= 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        bool selectionNeedsAlgebraics(const wordList& names) const
+        {
+            if (!names.size() || !hasIOMetadata())
+            {
+                return false;
+            }
+
+            List<label> stateIndex;
+            List<label> algIndex;
+            List<label> rateIndex;
+            ionicModelIO::mapVariableNames
+            (
+                names,
+                ioStateNames(),
+                ioNumStates(),
+                ioAlgebraicNames(),
+                ioNumAlgebraic(),
+                stateIndex,
+                algIndex,
+                rateIndex
+            );
+
+            forAll(names, k)
+            {
+                if (stateIndex[k] < 0 && rateIndex[k] < 0 && algIndex[k] >= 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         batchedIonicModel
         (
             const dictionary& dict,
@@ -313,7 +584,7 @@ protected:
             const label nAlgebraics
         )
         :
-            ionicModelGPU
+            ionicModel
             (
                 dict,
                 nIntegrationPoints,
@@ -567,8 +838,8 @@ protected:
         //  On entry d_states holds the start state and d_rates, d_support
         //  its evaluation at tSub. step(dt) advances d_states in place with
         //  the current rates and support; evaluateMidpoint(t) evaluates
-        //  d_states at time t. fastStates: (state, support slot of its
-        //  self-derivative) of the states with the exponential update.
+        //  d_states at time t. fast: the states whose rate at the start
+        //  state comes from the linearisation about the midpoint.
         template<class EvaluateMidpoint, class Step>
         void rushLarsen2SubstepOnDevice
         (
@@ -576,45 +847,11 @@ protected:
             const scalar dtSubstep,
             const scalar tStart,
             const bool useVmExtrapolant,
-            std::initializer_list<std::pair<int, int>> fastStates,
+            const BatchedFastStateMap& fast,
             EvaluateMidpoint&& evaluateMidpoint,
-            Step&& step,
-            // (state, other state, support slot of d rate[state]/d other)
-            // of the states that are advanced together
-            std::initializer_list<std::array<int, 3>> coupledTerms = {}
+            Step&& step
         )
         {
-            BatchedFastStateMap fast;
-            fast.nCoupled = 0;
-            for (const std::array<int, 3>& term : coupledTerms)
-            {
-                if (fast.nCoupled == maxBatchedCoupledTerms)
-                {
-                    FatalErrorInFunction
-                        << "More than " << maxBatchedCoupledTerms
-                        << " coupled terms in ionic model " << type()
-                        << exit(FatalError);
-                }
-                fast.coupledState[fast.nCoupled] = term[0];
-                fast.coupledOther[fast.nCoupled] = term[1];
-                fast.coupledSlot[fast.nCoupled] = term[2];
-                ++fast.nCoupled;
-            }
-            fast.n = 0;
-            for (const std::pair<int, int>& entry : fastStates)
-            {
-                if (fast.n == maxBatchedFastStates)
-                {
-                    FatalErrorInFunction
-                        << "More than " << maxBatchedFastStates
-                        << " fast states in ionic model " << type()
-                        << exit(FatalError);
-                }
-                fast.state[fast.n] = entry.first;
-                fast.slot[fast.n] = entry.second;
-                ++fast.n;
-            }
-
             const scalar tMid = tSub + 0.5*dtSubstep;
 
             // Half step to the midpoint
@@ -874,7 +1111,7 @@ protected:
             return nHotPathSupport_;
         }
 
-        virtual label voltageStateIndex() const override = 0;
+        virtual label voltageStateIndex() const = 0;
         virtual scalar timeScaleFactor() const = 0;
         virtual scalar vmToState(const scalar vm) const = 0;
         virtual scalar ionicCurrentFromEvaluation
@@ -1164,19 +1401,23 @@ protected:
             return &ioAlgebraics_;
         }
 
-#ifdef HAS_CUDA
-        virtual void prepareSignalAccess() const override
+        //- Host states current for signal(); called for every cell, so a
+        //  device model only copies what the signals read (the states)
+        virtual void prepareSignalAccess() const
         {
+#ifdef HAS_CUDA
             // States only: the rates stay on the device
             synchronizeCudaStatesAndSupport();
-        }
+#else
+            prepareIOAccess(wordList(), false);
 #endif
+        }
 
         virtual void prepareIOAccess
         (
             const wordList& requestedNames,
             const bool needsAlgebraics
-        ) const override
+        ) const
         {
 #ifdef HAS_CUDA
             synchronizeCudaStatesAndSupport();
@@ -1213,38 +1454,6 @@ protected:
             return nAlgebraics_;
         }
 
-        virtual label gpuCellCount() const override
-        {
-            return nCells_;
-        }
-
-        virtual scalar gpuStateValue
-        (
-            const label cellI,
-            const label stateI
-        ) const override
-        {
-            return state(cellI, stateI);
-        }
-
-        virtual scalar gpuRateValue
-        (
-            const label cellI,
-            const label stateI
-        ) const override
-        {
-            return rate(cellI, stateI);
-        }
-
-        virtual void gpuGatherCellState
-        (
-            const label cellI,
-            scalarField& stateValues
-        ) const override
-        {
-            gatherCellState(cellI, stateValues);
-        }
-
         void pointRates
         (
             label i, scalar t, const scalarField& y, scalarField& r
@@ -1254,6 +1463,56 @@ protected:
             adaptiveAlgebraics_ = 0;
             evaluateState(i, t, y, r, adaptiveAlgebraics_);
             if (!solveVmWithinODESolver()) r[voltageStateIndex()] = vmStateRate_[i];
+        }
+
+        //- Evaluate the ionic current of every cell at its stored state with
+        //  the supplied Vm; storeEvaluation also keeps Vm in the state and
+        //  the rates
+        void evaluateCurrentAtStates
+        (
+            const scalar modelTime,
+            const scalarField& Vm,
+            scalarField& Im,
+            const bool storeEvaluation
+        ) const
+        {
+            const label vmStateI = voltageStateIndex();
+            const bool useExplicitEuler = nativePlan_.components.front().scheme == cellComponentIntegrator::euler;
+            const label supportSize = activeHotPathSupportSize(useExplicitEuler);
+            scalarField stateValues(nStates_, 0.0);
+            scalarField rateValues(nStates_, 0.0);
+            scalarField supportValues(max(supportSize, label(1)), 0.0);
+
+            for (label cellI = 0; cellI < nCells_; ++cellI)
+            {
+                gatherCellState(cellI, stateValues);
+                if (!solveVmWithinODESolver())
+                {
+                    stateValues[vmStateI] = vmToState(Vm[cellI]);
+                    if (storeEvaluation)
+                    {
+                        state(cellI, vmStateI) = stateValues[vmStateI];
+                    }
+                }
+
+                rateValues = 0.0;
+                supportValues = 0.0;
+                evaluateHotPathStateForCell
+                (
+                    cellI, modelTime, stateValues, rateValues, supportValues
+                );
+
+                if (storeEvaluation)
+                {
+                    for (label stateI = 0; stateI < nStates_; ++stateI)
+                    {
+                        rate(cellI, stateI) = rateValues[stateI];
+                    }
+                }
+
+                Im[cellI] =
+                    ionicCurrentFromHotPathSupportForCell(cellI, supportValues);
+            }
         }
 
         // A standalone batch keeps the full native state (including
@@ -1297,6 +1556,26 @@ protected:
             setIOEvaluationModelTime(to);
         }
 
+        //- Host step of the model: solveODEImpl(*this, ...) in the final
+        //  class, so that the model's overrides are called without dispatch
+        virtual void solveOnHost
+        (
+            const scalar stepStartTime,
+            const scalar deltaT,
+            const scalarField& Vm,
+            scalarField& Im
+        ) = 0;
+
+#ifdef HAS_CUDA
+        virtual void solveOnDevice
+        (
+            const scalar stepStartTime,
+            const scalar deltaT,
+            const scalarField& Vm,
+            scalarField& Im
+        ) = 0;
+#endif
+
         template<class Model>
         void solveODEImpl
         (
@@ -1312,10 +1591,6 @@ protected:
                 advanceAdaptive(stepStartTime, deltaT, Vm, Im);
                 return;
             }
-            using ModelHooks = BatchedKernelModelHooksView<Model>;
-            using ModelPolicy =
-                BatchedKernelModelPolicy<ModelHooks, SolveFieldBuffer>;
-
             const bool emitDebugSample = debugPrintedNames().size();
             const scalar tStart = stepStartTime*timeScaleFactor();
             const scalar dtModel = deltaT*timeScaleFactor();
@@ -1354,40 +1629,8 @@ protected:
                 !kernel.useExplicitEuler
             );
 
-            SolveStorageBackend storageBackend
-            (
-                nCells_,
-                nStates_,
-                core_.statesField(),
-                step()
-            );
-            ModelHooks modelHooks(model);
-            ModelPolicy modelPolicy(modelHooks);
-            BatchedKernelHostBackend
-            <
-                SolveStorageBackend,
-                ModelPolicy,
-                SolveFieldBuffer,
-                SolveStepBuffer
-            > backend(storageBackend, modelPolicy);
-            BatchedKernelExecutor
-            <
-                BatchedKernelHostBackend
-                <
-                    SolveStorageBackend,
-                    ModelPolicy,
-                    SolveFieldBuffer,
-                    SolveStepBuffer
-                >,
-                SolveKernelConfig,
-                CellScratch
-            > executor
-            (
-                backend,
-                kernel,
-                parallelCellLoops,
-                solveScratch_
-            );
+            BatchedKernelExecutor<Model, SolveKernelConfig, CellScratch>
+                executor(model, step(), kernel, parallelCellLoops, solveScratch_);
 
             executor.syncVmInputs(Vm);
 
@@ -1459,37 +1702,8 @@ public:
             prepareIOAccess(wordList(), false);
             scalarField Im(Vm.size(), 0.0);
             const scalar modelTime = t*timeScaleFactor();
-            const label vmStateI = voltageStateIndex();
-            const bool useExplicitEuler = nativePlan_.components.front().scheme == cellComponentIntegrator::euler;
-            const label supportSize = activeHotPathSupportSize(useExplicitEuler);
-            scalarField stateValues(nStates_, 0.0);
-            scalarField rateValues(nStates_, 0.0);
-            scalarField supportValues(max(supportSize, label(1)), 0.0);
 
-            for (label cellI = 0; cellI < nCells_; ++cellI)
-            {
-                gatherCellState(cellI, stateValues);
-                if (!solveVmWithinODESolver())
-                {
-                    stateValues[vmStateI] = vmToState(Vm[cellI]);
-                    state(cellI, vmStateI) = stateValues[vmStateI];
-                }
-
-                rateValues = 0.0;
-                supportValues = 0.0;
-                evaluateHotPathStateForCell
-                (
-                    cellI, modelTime, stateValues, rateValues, supportValues
-                );
-
-                for (label stateI = 0; stateI < nStates_; ++stateI)
-                {
-                    rate(cellI, stateI) = rateValues[stateI];
-                }
-
-                Im[cellI] =
-                    ionicCurrentFromHotPathSupportForCell(cellI, supportValues);
-            }
+            evaluateCurrentAtStates(modelTime, Vm, Im, true);
 
             hostStatesModified();
             markIODirty();
@@ -1522,40 +1736,7 @@ public:
             // derived GPU models synchronize it to the host in this hook.
             prepareIOAccess(wordList(), false);
 
-            const scalar modelTime = t*timeScaleFactor();
-            const label vmStateI = voltageStateIndex();
-            const bool useExplicitEuler = nativePlan_.components.front().scheme == cellComponentIntegrator::euler;
-            const label supportSize =
-                activeHotPathSupportSize(useExplicitEuler);
-
-            scalarField stateValues(nStates_, 0.0);
-            scalarField rateValues(nStates_, 0.0);
-            scalarField supportValues(max(supportSize, label(1)), 0.0);
-
-            for (label cellI = 0; cellI < nCells_; ++cellI)
-            {
-                gatherCellState(cellI, stateValues);
-
-                if (!solveVmWithinODESolver())
-                {
-                    stateValues[vmStateI] = vmToState(Vm[cellI]);
-                }
-
-                rateValues = 0.0;
-                supportValues = 0.0;
-
-                evaluateHotPathStateForCell
-                (
-                    cellI,
-                    modelTime,
-                    stateValues,
-                    rateValues,
-                    supportValues
-                );
-
-                Im[cellI] =
-                    ionicCurrentFromHotPathSupportForCell(cellI, supportValues);
-            }
+            evaluateCurrentAtStates(t*timeScaleFactor(), Vm, Im, false);
         }
 
 
@@ -1587,7 +1768,179 @@ public:
             scalarField& Im
         ) override
         {
-            solveODEImpl(*this, stepStartTime, deltaT, Vm, Im);
+#ifdef HAS_CUDA
+            if (useDevice_ && !utilitiesMode())
+            {
+                solveOnDevice(stepStartTime, deltaT, Vm, Im);
+                return;
+            }
+#endif
+            solveOnHost(stepStartTime, deltaT, Vm, Im);
+        }
+
+        virtual void write(const scalar t, OFstream& os) const override
+        {
+            const wordList names = exportedFieldNames();
+            const bool needsAlgebraics =
+                !names.size() || gpuSelectionNeedsAlgebraics(names);
+            prepareIOAccess(names, needsAlgebraics);
+
+            if (!names.size() || needsAlgebraics)
+            {
+                ionicModel::write(t, os);
+                return;
+            }
+
+            const ionicModelIO::SelectionPlan& plan =
+                selectedPlanForIO(names, writeSelectedPlanCache_);
+            scalar transformedVm = 0.0;
+            bool hasTransformedVm = false;
+
+            os << t;
+
+            forAll(plan.source, k)
+            {
+                const label source = plan.source[k];
+                const label index = plan.index[k];
+
+                if (source == ionicModelIO::COL_VM)
+                {
+                    if (!hasTransformedVm)
+                    {
+                        transformedVm = transformedVmForCellWrite(0);
+                        hasTransformedVm = true;
+                    }
+
+                    os << " " << transformedVm;
+                }
+                else
+                {
+                    os << " " << selectedCellValueForIO(0, source, index);
+                }
+            }
+
+            os << nl;
+        }
+
+        virtual void exportStates
+        (
+            PtrList<volScalarField>& outFields
+        ) override
+        {
+            const wordList names = exportedFieldNames();
+            if (!exportSelected(names, exportSelectedPlanCache_, outFields))
+            {
+                ionicModel::exportStates(outFields);
+            }
+        }
+
+        virtual void exportFields
+        (
+            const wordList& fieldNames,
+            PtrList<volScalarField>& outFields
+        ) const override
+        {
+            if
+            (
+                !exportSelected
+                (
+                    fieldNames,
+                    exportTransferSelectedPlanCache_,
+                    outFields
+                )
+            )
+            {
+                ionicModel::exportFields(fieldNames, outFields);
+            }
+        }
+
+        virtual void debugPrintFields
+        (
+            label cellI,
+            scalar t1,
+            scalar t2,
+            scalar step
+        ) const override
+        {
+            const wordList names = debugPrintedNames();
+
+            if (!names.size())
+            {
+                return;
+            }
+
+            const bool needsAlgebraics = gpuSelectionNeedsAlgebraics(names);
+            prepareIOAccess(names, needsAlgebraics);
+
+            if (needsAlgebraics)
+            {
+                ionicModel::debugPrintFields(cellI, t1, t2, step);
+                return;
+            }
+
+            const ionicModelIO::SelectionPlan& plan =
+                selectedPlanForIO(names, debugSelectedPlanCache_);
+            scalarField stateValues(ioNumStates(), 0.0);
+
+            Info<< "DEBUG cell=" << cellI
+                << " t=" << t1 << "->" << t2;
+
+            if (step >= 0)
+            {
+                Info<< " step=" << step;
+            }
+
+            forAll(names, k)
+            {
+                const label source = plan.source[k];
+                const label index = plan.index[k];
+
+                Info<< " " << names[k]
+                    << "="
+                    << (
+                        source == ionicModelIO::COL_VM
+                      ? transformedVmForCell(cellI, stateValues)
+                      : selectedCellValueForIO(cellI, source, index)
+                    );
+            }
+
+            Info<< nl;
+        }
+
+        virtual scalar signal
+        (
+            const label i,
+            const CouplingSignal s
+        ) const override
+        {
+            if (i < 0 || i >= nCells_)
+            {
+                FatalErrorInFunction
+                    << "Requested coupling signal index i=" << i
+                    << " but valid integration-point range is [0, "
+                    << (nCells_ - 1) << "]."
+                    << abort(FatalError);
+            }
+
+            prepareSignalAccess();
+
+            if (s == CouplingSignal::VM)
+            {
+                scalarField stateValues(ioNumStates(), 0.0);
+                return transformedVmForCell(i, stateValues);
+            }
+
+            if (s == CouplingSignal::CAI)
+            {
+                const label caiIdx = calciumStateIndex();
+
+                if (caiIdx >= 0 && caiIdx < ioNumStates())
+                {
+                    return state(i, caiIdx);
+                }
+            }
+
+            return ionicModel::signal(i, s);
         }
 };
 

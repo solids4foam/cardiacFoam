@@ -2,7 +2,8 @@
 
 `GrandicompactBatched`: the batch header `Grandi_2011Batch.H` (shared by the
 host loop and the CUDA kernels), the fast-state derivatives
-`Grandi_2011FastStates.H`, the model class and `GrandiBatched_cuda.cu`.
+`Grandi_2011FastStates.H`, the state tables `GrandiStateTables.H`, the model class
+and `GrandiBatched_cuda.cu`.
 
 ## Fast states in `RL1` and `RL2`
 

@@ -42,15 +42,17 @@ Grouped by the tissue each model represents. "Biophysical" models describe the i
 
 Each of the 12 physiological models has a batched implementation in addition
 to its scalar implementation. Select the registered `<Model>compactBatched`
-runtime name, for example `TWorldcompactBatched`. The `<Model>Batched` classes
-provide internal implementation support and are not registered runtime choices.
+runtime name, for example `TWorldcompactBatched`; the class implementing it
+is `<Model>Batched`.
 
 The batched implementation stores cell variables in Structure-of-Arrays (SoA)
 layout. Each model's `.Batch.H` contains the host/device equation evaluator,
-shared by the batched CPU loop and CUDA kernels. The model's `.cu` file defines
-CUDA launches and device updates. Shared allocation, integration dispatch,
-transfers, and current coupling live in `ionicModel/` and the batched model
-support layer. This keeps the CPU-batched and CUDA paths on the same batched
+shared by the batched CPU loop and CUDA kernels. Its `<Model>StateTables.H`
+lists the gates, fast states and coupled pairs, read by the host update and
+compiled into the device Rush-Larsen step. The model's `.cu` file gives the
+device kernels its equations. Shared allocation, integration dispatch, the
+device step, transfers, and current coupling live in `ionicModel/` and the
+batched model support layer. This keeps the CPU-batched and CUDA paths on the same batched
 equations; scalar generated CellML equations remain in the scalar model folder
 as the independent reference.
 

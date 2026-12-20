@@ -39,8 +39,8 @@ class monodomainFDAManufacturedBatched
 :
     public configuredBatchedIonicModel
 {
-    template<class Model>
-    friend class BatchedKernelModelHooksView;
+    template<class Model, class FieldBuffer>
+    friend class BatchedKernelModelPolicy;
 
     monodomainFDAManufacturedBatched
     (
@@ -90,6 +90,14 @@ protected:
     {
         return {"1D", "2D", "3D"};
     }
+
+    virtual void initConsts
+    (
+        double* constants,
+        double* rates,
+        double* states,
+        const label dimension
+    ) const override final;
 
     virtual scalarField constantsForTissue(const label dimension) const
         override final;
@@ -168,6 +176,14 @@ public:
         scalarField& Im
     ) override;
 
+    virtual void solveOnHost
+    (
+        const scalar stepStartTime,
+        const scalar deltaT,
+        const scalarField& Vm,
+        scalarField& Im
+    ) override;
+
     virtual void evaluateIonicCurrent
     (
         const scalar t,
@@ -191,13 +207,13 @@ public:
     ) const override;
 
 #ifdef HAS_CUDA
-    void solveOnDevice
+    virtual void solveOnDevice
     (
         const scalar stepStartTime,
         const scalar deltaT,
         const scalarField& Vm,
         scalarField& Im
-    );
+    ) override;
 
     void setDeviceVmExtrapolant
     (

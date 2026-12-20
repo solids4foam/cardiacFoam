@@ -23,8 +23,8 @@ Description
 
     The class exposes the common batched-model architecture: cell-major
     scalar evaluation, optional state-major SoA/CUDA evaluation,
-    Rush-Larsen tau/steady-state dispatch, compact support slots, and a thin
-    GaurcompactBatched runtime alias that forces compact support.
+    Rush-Larsen tau/steady-state dispatch and compact support slots. It is
+    selected at run time as GaurcompactBatched.
 
 Author
     Simao Nieto de Castro, UCD.
@@ -51,19 +51,17 @@ SourceFiles
 namespace Foam
 {
 
-class GaurBatched
+class GaurBatched final
 :
     public configuredBatchedIonicModel
 {
-    template<class Model>
-    friend class BatchedKernelModelHooksView;
+    template<class Model, class FieldBuffer>
+    friend class BatchedKernelModelPolicy;
 
     GaurBatched(const GaurBatched&) = delete;
     void operator=(const GaurBatched&) = delete;
 
 protected:
-
-    mutable StimulusProtocolPOD stimulusPOD_;
 
     virtual scalar ionicCurrentFromEvaluation
     (
@@ -72,11 +70,6 @@ protected:
     {
         return algebraicValues[Iion_cm];
     }
-
-    virtual scalar ionicCurrentFromHotPathSupport
-    (
-        const scalarUList& supportValues
-    ) const override final;
 
     virtual void evaluateState
     (
@@ -104,28 +97,12 @@ protected:
         scalarUList& supportValues
     ) const override final;
 
-    virtual bool rushLarsenParametersFromHotPathSupport
-    (
-        const label cellI,
-        const label stateI,
-        const scalarUList& stateValues,
-        const scalarUList& rateValues,
-        const scalarUList& supportValues,
-        scalar& steadyState,
-        scalar& tau
-    ) const override final;
-
 public:
 
-    OverrideTypeName("GaurBatched");
+    OverrideTypeName("GaurcompactBatched");
 
     virtual List<word> supportedTissueTypes() const override final;
 
-    //- Constants and initial states of a tissue, for region heterogeneity
-    virtual scalarField constantsForTissue(const label tissueFlag) const
-        override final;
-    virtual scalarField initialStatesForTissue(const label tissueFlag) const
-        override final;
     virtual List<word> supportedDimensions() const override final
     {
         return {};
@@ -141,7 +118,7 @@ public:
 
     virtual ~GaurBatched();
 
-    virtual void solveODE
+    virtual void solveOnHost
     (
         const scalar stepStartTime,
         const scalar deltaT,
@@ -156,50 +133,8 @@ public:
         scalarField& dydt
     ) const override final;
 
-
 };
 
-class GaurcompactBatched final
-:
-    public GaurBatched
-{
-    GaurcompactBatched(const GaurcompactBatched&) = delete;
-    void operator=(const GaurcompactBatched&) = delete;
-
-public:
-
-    OverrideTypeName("GaurcompactBatched");
-
-    GaurcompactBatched
-    (
-        const dictionary& dict,
-        const label nIntegrationPoints,
-        const scalar initialDeltaT,
-        const Switch solveVmWithinODESolver = false
-    );
-
-    virtual ~GaurcompactBatched() = default;
-
-    virtual void solveODE
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    ) override;
-
-protected:
-
-#ifdef HAS_CUDA
-    void solveOnDevice
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    );
-#endif
-};
 
 } // End namespace Foam
 

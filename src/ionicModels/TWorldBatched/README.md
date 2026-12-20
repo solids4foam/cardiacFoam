@@ -2,7 +2,8 @@
 
 `TWorldcompactBatched`: the batch header `TWorld_2025Batch.H` (shared by the
 host loop and the CUDA kernels), the fast-state derivatives
-`TWorld_2025FastStates.H`, the model class and `TWorldBatched_cuda.cu`.
+`TWorld_2025FastStates.H`, the state tables `TWorldStateTables.H`, the model class
+and `TWorldBatched_cuda.cu`.
 
 ## Fast states in `RL1` and `RL2`
 

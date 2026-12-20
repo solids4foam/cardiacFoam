@@ -44,19 +44,17 @@ SourceFiles
 namespace Foam
 {
 
-class GrandiBatched
+class GrandiBatched final
 :
     public configuredBatchedIonicModel
 {
-    template<class Model>
-    friend class BatchedKernelModelHooksView;
+    template<class Model, class FieldBuffer>
+    friend class BatchedKernelModelPolicy;
 
     GrandiBatched(const GrandiBatched&) = delete;
     void operator=(const GrandiBatched&) = delete;
 
 protected:
-
-    mutable StimulusProtocolPOD stimulusPOD_;
 
     virtual scalar ionicCurrentFromEvaluation
     (
@@ -65,11 +63,6 @@ protected:
     {
         return algebraicValues[Iion_cm];
     }
-
-    virtual scalar ionicCurrentFromHotPathSupport
-    (
-        const scalarUList& supportValues
-    ) const override final;
 
     virtual void evaluateState
     (
@@ -97,46 +90,12 @@ protected:
         scalarUList& supportValues
     ) const override final;
 
-    virtual bool rushLarsenParametersFromHotPathSupport
-    (
-        const label cellI,
-        const label stateI,
-        const scalarUList& stateValues,
-        const scalarUList& rateValues,
-        const scalarUList& supportValues,
-        scalar& steadyState,
-        scalar& tau
-    ) const override final;
-
-    virtual bool coupledPairSupport
-    (
-        const label pairI,
-        label& stateA,
-        label& stateB,
-        label& slotAA,
-        label& slotAB,
-        label& slotBA,
-        label& slotBB
-    ) const override final;
-
-    virtual bool selfDerivativeFromHotPathSupport
-    (
-        const label stateI,
-        const scalarUList& supportValues,
-        scalar& selfDerivative
-    ) const override final;
-
 public:
 
-    OverrideTypeName("GrandiBatched");
+    OverrideTypeName("GrandicompactBatched");
 
     virtual List<word> supportedTissueTypes() const override final;
 
-    //- Constants and initial states of a tissue, for region heterogeneity
-    virtual scalarField constantsForTissue(const label tissueFlag) const
-        override final;
-    virtual scalarField initialStatesForTissue(const label tissueFlag) const
-        override final;
     virtual List<word> supportedDimensions() const override final
     {
         return {};
@@ -152,7 +111,7 @@ public:
 
     virtual ~GrandiBatched();
 
-    virtual void solveODE
+    virtual void solveOnHost
     (
         const scalar stepStartTime,
         const scalar deltaT,
@@ -168,47 +127,6 @@ public:
     ) const override final;
 };
 
-class GrandicompactBatched final
-:
-    public GrandiBatched
-{
-    GrandicompactBatched(const GrandicompactBatched&) = delete;
-    void operator=(const GrandicompactBatched&) = delete;
-
-public:
-
-    OverrideTypeName("GrandicompactBatched");
-
-    GrandicompactBatched
-    (
-        const dictionary& dict,
-        const label nIntegrationPoints,
-        const scalar initialDeltaT,
-        const Switch solveVmWithinODESolver = false
-    );
-
-    virtual ~GrandicompactBatched() = default;
-
-    virtual void solveODE
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    ) override;
-
-protected:
-
-#ifdef HAS_CUDA
-    void solveOnDevice
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    );
-#endif
-};
 
 } // End namespace Foam
 

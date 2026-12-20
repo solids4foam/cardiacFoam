@@ -47,7 +47,7 @@ SourceFiles
 namespace Foam
 {
 
-class TWorldBatched
+class TWorldBatched final
 :
     public TWorldCell,
     public configuredBatchedIonicModel
@@ -55,22 +55,15 @@ class TWorldBatched
     scalarField& ionicConstants(label i) const override { return constants(i); }
     const StimulusProtocol& cellPulse() const override { return stimulusProtocol(); }
 
-    template<class Model>
-    friend class BatchedKernelModelHooksView;
+    template<class Model, class FieldBuffer>
+    friend class BatchedKernelModelPolicy;
 
     TWorldBatched(const TWorldBatched&) = delete;
     void operator=(const TWorldBatched&) = delete;
 
 protected:
 
-    mutable StimulusProtocolPOD stimulusPOD_;
     mutable scalarField bindingRates_;
-
-#ifdef HAS_CUDA
-    // Keep the separate path as the default until workload-specific validation.
-    bool useRushLarsenFusion_;
-    bool profileCudaPhases_;
-#endif
 
     virtual scalar ionicCurrentFromEvaluation
     (
@@ -79,14 +72,6 @@ protected:
     {
         return algebraicValues[Iion_cm];
     }
-
-    virtual scalar ionicCurrentFromHotPathSupport
-    (
-        const scalarUList& supportValues
-    ) const override final;
-
-    virtual scalarField constantsForTissue(const label tissueFlag) const
-        override final;
 
     virtual scalarField initialStatesForTissue(const label tissueFlag) const
         override final;
@@ -117,35 +102,6 @@ protected:
         scalarUList& supportValues
     ) const override final;
 
-    virtual bool selfDerivativeFromHotPathSupport
-    (
-        const label stateI,
-        const scalarUList& supportValues,
-        scalar& selfDerivative
-    ) const override final;
-
-    virtual bool coupledPairSupport
-    (
-        const label pairI,
-        label& stateA,
-        label& stateB,
-        label& slotAA,
-        label& slotAB,
-        label& slotBA,
-        label& slotBB
-    ) const override final;
-
-    virtual bool rushLarsenParametersFromHotPathSupport
-    (
-        const label cellI,
-        const label stateI,
-        const scalarUList& stateValues,
-        const scalarUList& rateValues,
-        const scalarUList& supportValues,
-        scalar& steadyState,
-        scalar& tau
-    ) const override final;
-
 public:
     void batchRates(const cellBatch&) const override;
     void publishBatch(const cellBatch&) const override;
@@ -168,7 +124,7 @@ public:
     }
     const cellOdeModel* cellOde() const override { return this; }
 
-    OverrideTypeName("TWorldBatched");
+    OverrideTypeName("TWorldcompactBatched");
 
     virtual List<word> supportedTissueTypes() const override final;
     virtual List<word> supportedSexTypes() const override final;
@@ -187,19 +143,13 @@ public:
 
     virtual ~TWorldBatched();
 
-    virtual void solveODE
+    virtual void solveOnHost
     (
         const scalar stepStartTime,
         const scalar deltaT,
         const scalarField& Vm,
         scalarField& Im
     ) override;
-
-    virtual void prepareIOAccess
-    (
-        const wordList& requestedNames,
-        const bool needsAlgebraics
-    ) const override final;
 
     virtual void derivatives
     (
@@ -209,48 +159,6 @@ public:
     ) const override final;
 };
 
-
-class TWorldcompactBatched final
-:
-    public TWorldBatched
-{
-    TWorldcompactBatched(const TWorldcompactBatched&) = delete;
-    void operator=(const TWorldcompactBatched&) = delete;
-
-public:
-
-    OverrideTypeName("TWorldcompactBatched");
-
-    TWorldcompactBatched
-    (
-        const dictionary& dict,
-        const label nIntegrationPoints,
-        const scalar initialDeltaT,
-        const Switch solveVmWithinODESolver = false
-    );
-
-    virtual ~TWorldcompactBatched() = default;
-
-    virtual void solveODE
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    ) override;
-
-protected:
-
-#ifdef HAS_CUDA
-    void solveOnDevice
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    );
-#endif
-};
 
 } // End namespace Foam
 

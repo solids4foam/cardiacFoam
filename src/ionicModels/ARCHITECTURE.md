@@ -81,7 +81,6 @@ addToRunTimeSelectionTable(ionicModel, MyModel, dictionary);
 ## `ionicModel/` support layers
 
 - `ionicSelector` — shared tissue/dimension selection logic
-- `ionicModelGPU` — GPU-oriented ionic-model layer
 - `ionicModelFamilyInfo` — state, voltage and clock metadata shared by the
   scalar and batched form of a model
 - `ionicReactionBlock` — the `cellOdeModel` of a configured scalar or
@@ -92,7 +91,7 @@ addToRunTimeSelectionTable(ionicModel, MyModel, dictionary);
 - `configuredIonicModel` — shared scalar integration, accepted states and heterogeneity support
 - `batchedIonicCore` — compact SoA storage helpers for batched execution
 - `batchedIonicModel` — reusable batched execution base
-- `configuredBatchedIonicModel` — heterogeneity support layer for batched models (provides `HETEROGENEOUS_CONSTANTS_` and forwarding overrides)
+- `configuredBatchedIonicModel` — heterogeneity support layer for batched models (provides `HETEROGENEOUS_CONSTANTS_` and forwarding overrides) and the shared model construction: a model supplies `initConsts`, the base builds its constants, initial states and per-tissue constants
 - `batchedKernelExecution` — batched execution helpers
 
 These headers are the shared infrastructure behind all 12 `<Model>Batched`
@@ -302,12 +301,17 @@ vectorised and GPU execution:
 
 - `<Model>ComputeVariablesBatch` — the single `CARDIAC_HOST_DEVICE inline`
   function in `<Model>Batch.H` that processes a range `[beginCell, endCell)`.
-- `<Model>RushLarsenDispatch` — a static dispatch table mapping each state
-  index to its effective Rush-Larsen parameters via `rlScalarAlgAndSupport`
-  or `rlNone()`.
+- `<Model>StateTables.H` — the compile-time gate table (state, `tau` and
+  steady-state support slots via `rlScalarAlgAndSupport`), fast-state and
+  coupled-pair tables of the model. The host update reads them, and the
+  device Rush-Larsen step is generated from them at compile time.
+- `<Model>BatchedInfo()` — the `ionicModelFamilyInfo` description of the
+  batched model: support size, `Iion` slot and scale, the state tables,
+  `initConsts` and the device variants. `configuredBatchedIonicModel` builds
+  the host state updates from it and runs the device step for every model.
+- `<Model>Batched_cuda.cu` — the rates function the device kernels call and
+  its state tables, instantiated through `batchedDeviceLaunch`.
 - Compact support — a `<MODEL>_BATCH_SUPPORT_INDEX` enum defining a tight
   per-cell buffer holding effective `tau`/`gInf` pairs plus `Iion_cm`.
 
-Runtime-selectable compact variants (`<Model>compactBatched`) are aliases that
-enable compact support through `useCompactSupport_` without changing the
-integration equations.
+Each batched model is registered as `<Model>compactBatched`.

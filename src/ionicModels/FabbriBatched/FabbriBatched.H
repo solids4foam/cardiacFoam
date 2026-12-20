@@ -44,19 +44,17 @@ SourceFiles
 namespace Foam
 {
 
-class FabbriBatched
+class FabbriBatched final
 :
     public configuredBatchedIonicModel
 {
-    template<class Model>
-    friend class BatchedKernelModelHooksView;
+    template<class Model, class FieldBuffer>
+    friend class BatchedKernelModelPolicy;
 
     FabbriBatched(const FabbriBatched&) = delete;
     void operator=(const FabbriBatched&) = delete;
 
 protected:
-
-    mutable StimulusProtocolPOD stimulusPOD_;
 
     virtual scalar ionicCurrentFromEvaluation
     (
@@ -66,10 +64,11 @@ protected:
         return algebraicValues[Iion_cm];
     }
 
-    virtual scalar ionicCurrentFromHotPathSupport
-    (
-        const scalarUList& supportValues
-    ) const override final;
+    //- The clamp modes make the gate inputs depend on more than the voltage
+    virtual bool voltageGateSupportReusable() const override final
+    {
+        return CONSTANTS_[AC_clamp_mode] < 1.0;
+    }
 
     virtual void evaluateState
     (
@@ -97,35 +96,12 @@ protected:
         scalarUList& supportValues
     ) const override final;
 
-    virtual bool selfDerivativeFromHotPathSupport
-    (
-        const label stateI,
-        const scalarUList& supportValues,
-        scalar& selfDerivative
-    ) const override final;
-
-    virtual bool rushLarsenParametersFromHotPathSupport
-    (
-        const label cellI,
-        const label stateI,
-        const scalarUList& stateValues,
-        const scalarUList& rateValues,
-        const scalarUList& supportValues,
-        scalar& steadyState,
-        scalar& tau
-    ) const override final;
-
 public:
 
-    OverrideTypeName("FabbriBatched");
+    OverrideTypeName("FabbricompactBatched");
 
     virtual List<word> supportedTissueTypes() const override final;
 
-    //- Constants and initial states of a tissue, for region heterogeneity
-    virtual scalarField constantsForTissue(const label tissueFlag) const
-        override final;
-    virtual scalarField initialStatesForTissue(const label tissueFlag) const
-        override final;
     virtual List<word> supportedDimensions() const override final
     {
         return {};
@@ -141,7 +117,7 @@ public:
 
     virtual ~FabbriBatched();
 
-    virtual void solveODE
+    virtual void solveOnHost
     (
         const scalar stepStartTime,
         const scalar deltaT,
@@ -157,47 +133,6 @@ public:
     ) const override final;
 };
 
-class FabbricompactBatched final
-:
-    public FabbriBatched
-{
-    FabbricompactBatched(const FabbricompactBatched&) = delete;
-    void operator=(const FabbricompactBatched&) = delete;
-
-public:
-
-    OverrideTypeName("FabbricompactBatched");
-
-    FabbricompactBatched
-    (
-        const dictionary& dict,
-        const label nIntegrationPoints,
-        const scalar initialDeltaT,
-        const Switch solveVmWithinODESolver = false
-    );
-
-    virtual ~FabbricompactBatched() = default;
-
-    virtual void solveODE
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    ) override;
-
-protected:
-
-#ifdef HAS_CUDA
-    void solveOnDevice
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    );
-#endif
-};
 
 } // End namespace Foam
 
