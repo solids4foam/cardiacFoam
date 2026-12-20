@@ -301,9 +301,16 @@ vectorised and GPU execution:
 
 - `<Model>ComputeVariablesBatch` — the single `CARDIAC_HOST_DEVICE inline`
   function in `<Model>Batch.H` that processes a range `[beginCell, endCell)`.
-- `<Model>RushLarsenDispatch` — a static dispatch table mapping each state
-  index to its effective Rush-Larsen parameters via `rlScalarAlgAndSupport`
-  or `rlNone()`.
+- `<Model>StateTables.H` — the compile-time gate table (state, `tau` and
+  steady-state support slots via `rlScalarAlgAndSupport`), fast-state and
+  coupled-pair tables of the model. The host update reads them, and the
+  device Rush-Larsen step is generated from them at compile time.
+- `<Model>BatchedInfo()` — the `ionicModelFamilyInfo` description of the
+  batched model: support size, `Iion` slot and scale, the state tables,
+  `initConsts` and the device variants. `configuredBatchedIonicModel` builds
+  the host state updates from it and runs the device step for every model.
+- `<Model>Batched_cuda.cu` — the rates function the device kernels call and
+  its state tables, instantiated through `batchedDeviceLaunch`.
 - Compact support — a `<MODEL>_BATCH_SUPPORT_INDEX` enum defining a tight
   per-cell buffer holding effective `tau`/`gInf` pairs plus `Iion_cm`.
 
