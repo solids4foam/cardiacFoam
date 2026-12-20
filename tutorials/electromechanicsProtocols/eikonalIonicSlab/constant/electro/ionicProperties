@@ -1,0 +1,59 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| cardiacFoam: the OpenFOAM heart project                                     |
+| Version:     v0.1                                                           |
+| Web:         https://cardiacFoam.github.io                                  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant/electro";
+    object      ionicProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Two cell types, one ionicModels block each, split by t = z/7 mm
+ionicModels
+{
+    endocardium
+    {
+        field         t;
+        range         (0 0.5);
+        ionicModel    TNNP;
+        tissue        endocardialCells;
+    }
+    epicardium
+    {
+        field         t;
+        range         (0.5 1);
+        ionicModel    TNNP;
+        tissue        epicardialCells;
+    }
+}
+
+// The pulse each cell fires at its activation time: the first pulse of this
+// protocol (amplitude and duration); stim_start and the period are not used
+singleCellStimulus
+{
+    stim_start      0;      // ms
+    stim_duration   1;      // ms
+    stim_amplitude  60;     // TNNP stimulus units
+    stim_period_S1  1000;   // ms
+    nstim1          1;
+    stim_period_S2  0;
+    nstim2          0;
+}
+
+outputVariables
+{
+    export (V Ca_i);
+}
+
+ODESolver
+{
+    solver      RKF45;
+    maxSteps    1000000000;
+}
+
+// ************************************************************************* //

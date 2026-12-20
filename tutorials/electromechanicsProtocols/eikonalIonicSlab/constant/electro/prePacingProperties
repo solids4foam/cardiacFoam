@@ -1,0 +1,30 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v2412                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant/electro";
+    object      prePacingProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Pace the coupled ionic and tension cell until its beat-end states stop
+// changing; the tissue starts from the diastolic state of the last beat.
+singleCellStimulus
+{
+    stim_start      20;     // ms
+    stim_duration   1;      // ms
+    stim_amplitude  60;     // TNNP stimulus units
+    stim_period_S1  1000;   // ms: pacing cycle length
+    stim_period_S2  0;
+    nstim2          0;
+}
+
+// ************************************************************************* //
