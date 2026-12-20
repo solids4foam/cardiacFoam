@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "Grandi.H"
+#include "ionicConstantOverrides.H"
 #include "Grandi_2011.H"
 #include "HashTable.H"
 #include "addToRunTimeSelectionTable.H"
@@ -137,7 +138,7 @@ Foam::scalarField Foam::Grandi::constantsForTissue
         constants.data(), rates.data(), states.data(), tissueFlag, dict()
     );
 
-    ionicModelIO::applyConstantOverrides
+    ionicConstantOverrides::apply
     (
         constants, GrandiCONSTANTS_NAMES, NUM_CONSTANTS, dict(), type(),
         tissueFlag

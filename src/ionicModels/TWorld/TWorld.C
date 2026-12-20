@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "TWorld.H"
+#include "ionicConstantOverrides.H"
 #include "TWorld_2025.H"
 #include "addToRunTimeSelectionTable.H"
 #include "ionicModel.H"
@@ -172,7 +173,7 @@ Foam::scalarField Foam::TWorld::constantsForTissue
         constants.data(), rates.data(), states.data(), tissueFlag, sex(), dict()
     );
 
-    ionicModelIO::applyConstantOverrides
+    ionicConstantOverrides::apply
     (
         constants,
         TWorldCONSTANTS_NAMES,

@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "PerisYague.H"
+#include "ionicConstantOverrides.H"
 #include "PerisYague_2022.H"
 #include "HashTable.H"
 #include "addToRunTimeSelectionTable.H"
@@ -136,7 +137,7 @@ Foam::scalarField Foam::PerisYague::constantsForTissue
         constants.data(), rates.data(), states.data(), tissueFlag, dict()
     );
 
-    ionicModelIO::applyConstantOverrides
+    ionicConstantOverrides::apply
     (
         constants, PerisYagueCONSTANTS_NAMES, NUM_CONSTANTS, dict(),
         type(), tissueFlag

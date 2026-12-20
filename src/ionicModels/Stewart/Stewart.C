@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "Stewart.H"
+#include "ionicConstantOverrides.H"
 #include "Stewart_2009.H"
 #include "HashTable.H"
 #include "addToRunTimeSelectionTable.H"
@@ -137,7 +138,7 @@ Foam::scalarField Foam::Stewart::constantsForTissue
         constants.data(), rates.data(), states.data(), tissueFlag, dict()
     );
 
-    ionicModelIO::applyConstantOverrides
+    ionicConstantOverrides::apply
     (
         constants, StewartCONSTANTS_NAMES, NUM_CONSTANTS, dict(), type(),
         tissueFlag

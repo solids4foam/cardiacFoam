@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "ionicModel.H"
+#include "ionicConstantOverrides.H"
 #include "ionicHeterogeneityOrchestrator.H"
 #include "ionicSelector.H"
 #include "ionicVariableCompatibility.H"
@@ -89,7 +90,7 @@ void ::Foam::ionicModel::applyIonicConstantOverrides() const
             << exit(FatalError);
     }
 
-    ionicModelIO::applyConstantOverrides
+    ionicConstantOverrides::apply
     (
         *constantsPtr,
         ioConstantNames(),

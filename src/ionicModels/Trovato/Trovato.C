@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "Trovato.H"
+#include "ionicConstantOverrides.H"
 #include "Trovato_2020.H"
 #include "HashTable.H"
 #include "addToRunTimeSelectionTable.H"
@@ -137,7 +138,7 @@ Foam::scalarField Foam::Trovato::constantsForTissue
         constants.data(), rates.data(), states.data(), tissueFlag, dict()
     );
 
-    ionicModelIO::applyConstantOverrides
+    ionicConstantOverrides::apply
     (
         constants, TrovatoCONSTANTS_NAMES, NUM_CONSTANTS, dict(), type(),
         tissueFlag

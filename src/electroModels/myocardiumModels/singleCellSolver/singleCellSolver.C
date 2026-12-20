@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "singleCellSolver.H"
+#include "ionicConstantOverrides.H"
 #include "addToRunTimeSelectionTable.H"
 #include "ionicFieldExport.H"
 #include "dimVoltage.H"
@@ -132,7 +133,7 @@ singleCellSolver::singleCellSolver
     mkDir(outputDir);
 
     const word outputSuffix =
-        ionicModelIO::constantOverrideOutputSuffix(dictionaries().ionic());
+        ionicConstantOverrides::outputSuffix(dictionaries().ionic());
 
     word outputName =
         populations_.model().type()
