@@ -15,7 +15,6 @@ License
     You should have received a copy of the GNU General Public License
     along with cardiacFoam.  If not, see <http://www.gnu.org/licenses/>.
 
-
 Function
     Foam::writeMappedCellField
 
@@ -24,7 +23,6 @@ Description
 
 SourceFiles
     mappedCellFieldIO.C
-
 \*---------------------------------------------------------------------------*/
 
 #ifndef mappedCellFieldIO_H

@@ -21,7 +21,6 @@ Class
 Description
     Interface of a myocardium domain whose step splits into a reaction and a
     diffusion part, for a bath that solves phiE between them.
-
 \*---------------------------------------------------------------------------*/
 
 #ifndef reactionDiffusionDomain_H

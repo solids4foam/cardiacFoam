@@ -15,7 +15,6 @@ License
     You should have received a copy of the GNU General Public License
     along with cardiacFoam.  If not, see <http://www.gnu.org/licenses/>.
 
-
 Namespace
     Foam::ionicConstantOverrides
 
@@ -25,7 +24,6 @@ Description
 
 SourceFiles
     ionicConstantOverrides.C
-
 \*---------------------------------------------------------------------------*/
 
 #ifndef ionicConstantOverrides_H
