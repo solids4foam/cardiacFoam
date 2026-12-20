@@ -33,9 +33,9 @@ struct cellOdeLayout
     unsigned exchanges = 0;       // selected optional exchanges
     unsigned prescribed = 0;  // external signal providers
     std::function<void(label, cellSignals&)> sample;
-    label first = 0;
-    label lanes = 1;
-    label groups = 1;
+    label points = 0;
+    //- Points advanced together by a fixed-step plan
+    label batch = 1;
 };
 
 // Local mathematical evaluator. Components outlive this non-owning assembly.
@@ -47,8 +47,8 @@ class cellOdeSystem
         const cellOdeModel* model;
         label offset;
         unsigned required;
-        const labelList* pointMap;
-        label point(label i) const { return pointMap ? (*pointMap)[i] : i; }
+        cellStateView view;
+        label point(label i) const { return view.point(i); }
     };
     std::vector<block> blocks_, order_, observations_;
     const unsigned exchanges_;

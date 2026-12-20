@@ -52,7 +52,6 @@ class TWorldBatched
     public TWorldCell,
     public configuredBatchedIonicModel
 {
-    scalar ionicInitial(label i, label j) const override { return state(i, j); }
     scalarField& ionicConstants(label i) const override { return constants(i); }
     const StimulusProtocol& cellPulse() const override { return stimulusProtocol(); }
 

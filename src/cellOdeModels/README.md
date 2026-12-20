@@ -10,11 +10,11 @@ includes the other.
 
 | Class | What it is |
 |---|---|
-| [`cellOdeModel`](cellOdeSystem/cellOdeModel.H) | The interface a model implements to take part in a local system: state width, signals, initial state and rates. |
+| [`cellOdeModel`](cellOdeSystem/cellOdeModel.H) | The interface a model implements to take part in a local system: state width, signals and rates. A model overrides `batchRates` and `publishBatch` only with a native kernel; the defaults call `cellRates` and `publishCell` one cell at a time. |
 | [`cellComponent`](cellOdeSystem/cellComponent.H) | What a model family exposes to be mounted: its `cellOdeModel`, its state storage, its `ODESolver` dictionary and whether it is batched. `ionicModel` and `activeTensionModel` both implement it. |
 | [`cellOdeSystem`](cellOdeSystem/cellOdeSystem.H) | The equations of one cell assembled from one or more components, evaluated in dependency order. |
-| [`cellIntegrationGroup`](cellOdeSystem/cellIntegrationGroup.H) | Advances a range of cells of one system, adaptively one cell at a time or in fixed steps over a range. |
-| [`cellIntegrator`](cellIntegrators/cellIntegrator.H) | The integration methods: OpenFOAM's adaptive solvers, explicit `euler` and `RL1`. |
+| [`cellPopulation`](cellOdeSystem/cellPopulation.H) | The cells of one system over a population: advances any range, adaptively one cell at a time or in fixed steps over batches, and observes and restores single cells. |
+| [`cellIntegrator`](cellIntegrators/cellIntegrator.H) | The integration methods: OpenFOAM's adaptive solvers, explicit `euler` and `RL1`. `cellPointEquations` binds one point of a `cellPointRates` to an adaptive solver. |
 | [`cellIntegrationPlan`](cellIntegrators/cellIntegrator.H) | The method, tolerances and substeps of each component, read from the models' `ODESolver` blocks. |
 
 ## Components
@@ -55,7 +55,7 @@ and current never come from a rejected trial.
 ## Integration
 
 **Adaptive.** Any OpenFOAM `ODESolver` without a Jacobian (for example
-`RKF45`). Each cell is one solve with its own error test. The group
+`RKF45`). Each cell is one solve with its own error test. The population
 keeps the step estimate of every cell from one interval to the next; every component keeps its own `absTol` and `relTol` for its
 slice of the state.
 
@@ -114,16 +114,17 @@ use adaptive methods or both fixed ones.
 ## State ownership
 
 The models keep their own state storage. A
-[`cellStateView`](cellOdeSystem/cellOdeModel.H) lends it to the group:
+[`cellStateView`](cellOdeSystem/cellOdeModel.H) lends it to the population:
 rows for scalar models, state-major arrays for batched ones, an optional
 list of active state slots and an optional map from population index to
 the model's own point index. The models and their storage must outlive
-the group.
+the population.
 
-For an adaptive solve the group gathers a cell into a work vector and
-writes the accepted result back. A fixed step updates the model's arrays
-in place. `states(lane)` and `acceptedPoint(k)` return that shared work
-vector; copy it before the next read or advance.
+For an adaptive solve the population gathers a cell into a work vector
+and writes the accepted result back. A fixed step updates the model's
+arrays in place, `batchSize` cells at a time in batches aligned to the
+population. `state(i)` returns that shared work vector; copy it before
+the next read or advance.
 
 ## Local pulses
 

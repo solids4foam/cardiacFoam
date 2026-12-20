@@ -169,10 +169,6 @@ public:
     {
         return couplingSignalBit(CouplingSignal::ACTIVE_TENSION);
     }
-    void initialiseCell(label i, scalar* y, unsigned) const override
-    {
-        forAll(STATES_[i], j) y[j] = STATES_[i][j];
-    }
     void cellRates
     (
         label, scalar, const scalar*, scalar*, const cellOdeInputs&,

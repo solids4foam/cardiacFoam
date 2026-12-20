@@ -20,7 +20,7 @@ License
 #ifndef cellModelAssembly_H
 #define cellModelAssembly_H
 
-#include "cellIntegrationGroup.H"
+#include "cellPopulation.H"
 #include "cellComponent.H"
 #include "PtrList.H"
 
@@ -42,7 +42,7 @@ struct reactionBlock
 {
     ionicModel& member;
     const labelList* points;
-    PtrList<cellIntegrationGroup> groups;
+    autoPtr<cellPopulation> cells;
 
     reactionBlock(ionicModel& model, const labelList* map)
     :
@@ -87,12 +87,11 @@ struct mountedModel
 // signals it prescribes in the inputs at every step and the optional
 // exchanges between the models that are switched on; a provider supplies
 // any signal still missing. The models, their backing arrays and the
-// provider must outlive the groups.
-void mount
+// provider must outlive the population.
+autoPtr<cellPopulation> mount
 (
     const std::vector<mountedModel>& members, label count, const dictionary& dict,
-    PtrList<cellIntegrationGroup>& groups, couplingSignalSet prescribed = 0,
-    couplingSignalSet exchanges = 0,
+    couplingSignalSet prescribed = 0, couplingSignalSet exchanges = 0,
     const ElectromechanicalSignalProvider* provider = nullptr
 );
 

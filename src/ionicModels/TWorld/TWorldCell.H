@@ -30,7 +30,6 @@ namespace Foam
 // native buffer occupancy survives when no binding rate is returned.
 class TWorldCell : public cellOdeModel
 {
-    virtual scalar ionicInitial(label, label) const = 0;
     virtual scalarField& ionicConstants(label) const = 0;
     virtual const StimulusProtocol& cellPulse() const = 0;
 
@@ -53,7 +52,6 @@ public:
     {
         return exchanges & couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE);
     }
-    void initialiseCell(label, scalar*, unsigned) const override;
     void publishCell(const scalar*, cellSignals&) const override;
     void cellRates
     (

@@ -73,7 +73,7 @@ batchedActiveTensionModel::batchedActiveTensionModel
     cudaProfileTotalSeconds_(0.0)
 #endif
 {
-    nativePlan_.configureNative(dict, nStates_, false);
+    nativePlan_.configure({{dict, nStates_, false}}, true);
     if (parallelMinCells_ < 1) parallelMinCells_ = 1;
 
 #ifndef _OPENMP
@@ -504,14 +504,6 @@ bool batchedActiveTensionModel::restartTension(scalarField& Ta) const
 }
 
 
-void batchedActiveTensionModel::reactionBlock::initialiseCell
-(
-    label i, scalar* y, unsigned
-) const
-{
-    for (label j=0; j<model_.nStates_; ++j) y[j] = model_.state(i,j);
-}
-
 void batchedActiveTensionModel::evaluateReaction
 (
     label i, scalar t, const cellOdeInputs& input, const cellSignals& stage,
@@ -542,17 +534,17 @@ void batchedActiveTensionModel::reactionBlock::cellRates
     forAll(r, j) r[j] *= scale;
 }
 
-void batchedActiveTensionModel::reactionBlock::batchRates(const cellBatch& batch) const
+void batchedActiveTensionModel::pointRates
+(
+    label i, scalar t, const scalarField& y, scalarField& r
+) const
 {
-    scalarField y(model_.nStates_), r(model_.nStates_);
-    for (label k=0; k<batch.count; ++k)
-    {
-        const label i = batch.point(k);
-        initialiseCell(i, y.data(), batch.exchanges);
-        cellRates(i, batch.time, y.cdata(), r.data(), batch.inputs[k],
-                  batch.signals[k], batch.exchanges, nullptr);
-        forAll(r, j) model_.rate(i,j) = r[j];
-    }
+    r = 0;
+    adaptiveAlgebraics_ = 0;
+    evaluateHotPathStateForCell
+    (
+        i, t, driveSignals_[i], adaptiveStretch_, y, r, adaptiveAlgebraics_
+    );
 }
 
 void batchedActiveTensionModel::acceptReaction
@@ -617,17 +609,7 @@ void batchedActiveTensionModel::calculateTension
             adaptiveAlgebraics_.setSize(nAlgebraics_);
             adaptive_.reset(new cellPointEquations
             (
-                nStates_,
-                [this](label i, scalar time, const scalarField& y, scalarField& r)
-                {
-                    r = 0;
-                    adaptiveAlgebraics_ = 0;
-                    evaluateHotPathStateForCell
-                    (
-                        i, time, driveSignals_[i], adaptiveStretch_, y, r, adaptiveAlgebraics_
-                    );
-                },
-                dict_.subDict("ODESolver")
+                *this, nStates_, dict_.subDict("ODESolver")
             ));
         }
         CellScratch scratch(nStates_, nAlgebraics_);

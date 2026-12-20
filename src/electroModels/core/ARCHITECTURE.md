@@ -183,14 +183,14 @@ electrophysiology system.
 Mounts the selected models as one `cellOdeSystem` per point and advances
 them.
 
-- `mount(models, count, dict, groups, prescribed, exchanges, provider)`
+- `mount(models, count, dict, prescribed, exchanges, provider)`
   takes a list of models, each seen through `cellComponent`. It checks
   that every model provides `cellOde()`, that all are scalar or all
   batched, that a model, the caller or the provider supplies every
   required signal, and that each selected exchange has a model that
   provides it and one that consumes it. It reads the
-  integration plan from the models' `ODESolver` blocks and builds
-  `cellIntegrationGroup`s of `batchSize` cells plus one for the remainder.
+  integration plan from the models' `ODESolver` blocks and returns one
+  `cellPopulation` that advances fixed steps `batchSize` cells at a time.
 - `mountReaction(ionic, tension, dict, blocks)` mounts one block per
   population of the ionic model; a composite contributes one block per
   member with its point map.
@@ -558,7 +558,7 @@ system/electrophysicsSystemBuilder.H
   └─ electroStateProvider.H
 
 cellModelAssembly.H
-  └─ cellIntegrationGroup.H  (cellOdeModels)
+  └─ cellPopulation.H  (cellOdeModels)
 
 overrideTypeName.H  (used by all polymorphic solver classes)
 dimVoltage.H / electroVolumeFieldDomain.H  (used by the myocardium domain

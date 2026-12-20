@@ -115,11 +115,9 @@ struct cellBatch
     cellGate* gates;   // state-major, local to the range
     unsigned exchanges;
     scalar time;
-    const labelList* pointMap = nullptr;
-    label point(label lane) const
-    {
-        return pointMap ? (*pointMap)[first+lane] : first+lane;
-    }
+    // Storage of the evaluated model, set by the system for each model
+    const cellStateView* view = nullptr;
+    label point(label lane) const { return view->point(first+lane); }
 };
 
 // Components expose state signals before any rates are evaluated.
@@ -130,11 +128,13 @@ public:
     virtual ~cellOdeModel() = default;
 
     virtual label cellSize(unsigned exchanges) const = 0;
-    virtual void publishBatch(const cellBatch&) const {}
-    virtual void batchRates(const cellBatch&) const
-    {
-        FatalErrorInFunction << "Missing native batch evaluator" << exit(FatalError);
-    }
+    //- Publish the state signals of a range. The default gathers each
+    //  lane from the storage view and calls publishCell.
+    virtual void publishBatch(const cellBatch&) const;
+    //- Rates and gates of a range, written to the storage view. The
+    //  default gathers each lane and calls cellRates; a model overrides it
+    //  only with a native kernel.
+    virtual void batchRates(const cellBatch&) const;
     virtual bool hasGates() const { return false; }
     //- Signals read from the state, known before any rate
     virtual couplingSignalSet stateSignals() const { return 0; }
@@ -143,7 +143,6 @@ public:
     //- Signals another component or the caller must supply
     virtual couplingSignalSet requiredSignals(unsigned exchanges) const = 0;
 
-    virtual void initialiseCell(label point, scalar* y, unsigned exchanges) const = 0;
     virtual void publishCell(const scalar*, cellSignals&) const {}
 
     virtual void cellRates

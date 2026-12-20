@@ -358,15 +358,6 @@ Foam::label Foam::TWorldCell::cellSize(unsigned exchanges) const
     return contraction_TmBlocked + (requiredSignals(exchanges) ? 0 : 1);
 }
 
-void Foam::TWorldCell::initialiseCell(label point, scalar* y, unsigned exchanges) const
-{
-    for (label j=0; j<contraction_TmBlocked; ++j) y[j] = ionicInitial(point, j);
-    if (!requiredSignals(exchanges))
-    {
-        y[contraction_TmBlocked] = ionicInitial(point, contraction_Ca_TRPN);
-    }
-}
-
 void Foam::TWorldCell::publishCell(const scalar* y, cellSignals& stage) const
 {
     stage[CouplingSignal::CAI] = y[cai];

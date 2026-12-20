@@ -141,31 +141,19 @@ static cellComponentIntegrator component
     };
 }
 
-void cellIntegrationPlan::configureNative(const dictionary& model, label size, bool gates)
-{
-    const auto& ode = settings(model);
-    substeps = ode.lookupOrDefault<label>("substeps", 1);
-    components.push_back(component(ode, 0, size, gates));
-}
-
 const dictionary& cellIntegrationPlan::configure
 (
-    const std::vector<const cellOdeModel*>& models,
-    const std::vector<const dictionary*>& configs, unsigned exchanges, bool batched
+    const std::vector<block>& blocks, bool batched
 )
 {
     dictionary& controller = shared;
     label offset = 0;
-    for (size_t i=0; i<models.size(); ++i)
+    for (size_t i=0; i<blocks.size(); ++i)
     {
-        const auto& ode = batched ? settings(*configs[i]) : adaptiveSettings(*configs[i]);
-        const label n = models[i]->cellSize(exchanges);
-        components.push_back(component(ode, offset, n, models[i]->hasGates()));
-        if (components.back().scheme == cellComponentIntegrator::rushLarsen2)
-            FatalIOErrorInFunction(ode)
-                << "RL2 is available only for a batched ionic model"
-                << " integrated on its own; use RL1 in a shared"
-                << " cell system" << exit(FatalIOError);
+        const auto& ode =
+            batched ? settings(blocks[i].model) : adaptiveSettings(blocks[i].model);
+        const label n = blocks[i].size;
+        components.push_back(component(ode, offset, n, blocks[i].gates));
         offset += n;
         if (i == 0) controller = ode;
         if (adaptive() != (scheme(ode) == cellComponentIntegrator::adaptive))
@@ -249,19 +237,9 @@ autoPtr<cellIntegrator> cellIntegrator::New
     const cellIntegrationPlan& plan
 )
 {
-    if (plan.components.empty()) return New(equations, settings);
     autoPtr<standardCellIntegrator> solver(new standardCellIntegrator(equations, settings));
     solver->configure(plan);
     return autoPtr<cellIntegrator>(solver.ptr());
-}
-
-autoPtr<cellIntegrator> cellIntegrator::New
-(
-    const ODESystem& equations,
-    const dictionary& settings
-)
-{
-    return autoPtr<cellIntegrator>(new standardCellIntegrator(equations, settings));
 }
 
 }

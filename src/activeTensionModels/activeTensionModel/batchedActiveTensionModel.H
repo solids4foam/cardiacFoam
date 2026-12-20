@@ -41,7 +41,8 @@ namespace Foam
 
 class batchedActiveTensionModel
 :
-    public activeTensionModel
+    public activeTensionModel,
+    private cellPointRates
 {
     // Ordinary one-way tension models reuse their native point evaluator.
     // Components publishing extra signals can supply a specialised block.
@@ -67,15 +68,18 @@ class batchedActiveTensionModel
         {
             return couplingSignalBit(CouplingSignal::ACTIVE_TENSION);
         }
-        void initialiseCell(label, scalar*, unsigned) const override;
         void cellRates
         (
             label, scalar, const scalar*, scalar*, const cellOdeInputs&,
             cellSignals&, unsigned, cellGate*
         ) const override;
-        void batchRates(const cellBatch&) const override;
     };
     reactionBlock reaction_{*this};
+
+    void pointRates
+    (
+        label, scalar, const scalarField&, scalarField&
+    ) const override;
 
 protected:
 
@@ -92,7 +96,7 @@ protected:
         label nAlgebraics_;
         cellIntegrationPlan nativePlan_;
         autoPtr<cellPointEquations> adaptive_;
-        scalarField adaptiveAlgebraics_;
+        mutable scalarField adaptiveAlgebraics_;
         scalar adaptiveStretch_ = 1;
         bool persistAlgebraics_;
         Switch parallelCellUpdates_;

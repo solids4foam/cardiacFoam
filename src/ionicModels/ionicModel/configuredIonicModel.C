@@ -18,28 +18,9 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "configuredIonicModel.H"
-#include <algorithm>
 
 namespace Foam
 {
-
-void configuredIonicModel::standaloneBlock::initialiseCell
-(
-    label i, scalar* y, unsigned
-) const
-{
-    const auto& state = model_.STATES_[i];
-    std::copy(state.begin(), state.end(), y);
-}
-
-void configuredIonicModel::standaloneBlock::cellRates
-(
-    label i, scalar t, const scalar* y, scalar* rates,
-    const cellOdeInputs&, cellSignals&, unsigned, cellGate*
-) const
-{
-    model_.nativeRates(i, t, y, rates);
-}
 
 void configuredIonicModel::derivatives
 (
@@ -54,24 +35,13 @@ void configuredIonicModel::solveODE
     scalar start, scalar dt, const scalarField& Vm, scalarField& Im
 )
 {
-    const label count = STATES_.size();
-    if (count && !group_)
-    {
-        cellOdeLayout layout;
-        layout.groups = count;
-        group_.reset(new cellIntegrationGroup
-        (
-            {&standalone_}, cellIntegrationPlan::adaptiveSettings(dict()), layout, &STATES_
-        ));
-    }
     const auto& u = familyInfo();
     const scalar from = u.modelTime(start);
     const scalar to = u.modelTime(start+dt);
     const scalar interval = u.modelTime(dt);
-    const label sample = sampleIntegrationPoint(count);
+    const label sample = sampleIntegrationPoint(STATES_.size());
     forAll(STATES_, i)
     {
-        group_->selectGroup(i);
         activeIntegrationPoint_ = i;
         if (!solveVmWithinODESolver())
         {
@@ -80,7 +50,7 @@ void configuredIonicModel::solveODE
         setActiveVmRate(i, u.vmInputScale(), u.timeScale());
         scalar& h = step()[i];
         h = min(h, interval);
-        group_->advancePoint(0, from, to, h);
+        odeSolver().solve(from, to, STATES_[i], h);
         Im[i] = finishPoint(i, to);
         if (i == sample) debugPrintFields(i, from, to, h);
     }
