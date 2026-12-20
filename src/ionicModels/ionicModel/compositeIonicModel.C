@@ -166,6 +166,27 @@ Foam::wordList Foam::compositeIonicModel::blockNames
 }
 
 
+Foam::dictionary Foam::compositeIonicModel::blockDictionary
+(
+    const dictionary& shared,
+    const dictionary& blocksDict,
+    const word& name
+)
+{
+    dictionary blockDict(shared);
+    blockDict.remove("ionicModels");
+    const dictionary& region = blocksDict.subDict(name);
+    // Replace the whole solver to avoid inheriting options for another method.
+    if (region.found("ODESolver")) blockDict.remove("ODESolver");
+    blockDict.merge(region);
+    blockDict.remove("cellZone");
+    blockDict.remove("field");
+    blockDict.remove("range");
+
+    return blockDict;
+}
+
+
 Foam::labelList Foam::compositeIonicModel::cellBlocks
 (
     const fvMesh& mesh,

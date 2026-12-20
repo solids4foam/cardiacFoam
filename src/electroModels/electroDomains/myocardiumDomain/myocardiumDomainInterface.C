@@ -82,44 +82,18 @@ scalarField readTransmuralDistance
 
     if (mode == "cellZoneRegions")
     {
-        fullValues.setSize(mesh.nCells(), -1.0);
-        const dictionary& regionsDict = heterogeneityDict.subDict("regions");
+        const labelList regionOfCell
+        (
+            ionicHeterogeneity::cellZoneRegionOfCell
+            (
+                mesh, heterogeneityDict.subDict("regions")
+            )
+        );
 
-        // Parse cellZone regions with the shared validator.
-        const List<ionicHeterogeneity::NamedCellZoneRegion> regions =
-            ionicHeterogeneity::parseNamedCellZoneRegions(regionsDict);
-
-        forAll(regions, regionIndex)
+        fullValues.setSize(regionOfCell.size());
+        forAll(regionOfCell, celli)
         {
-            const word& zoneName = regions[regionIndex].cellZone;
-            const label zoneId = mesh.cellZones().findZoneID(zoneName);
-
-            if (zoneId < 0)
-            {
-                FatalErrorInFunction
-                    << "ionicHeterogeneity region '"
-                    << regions[regionIndex].name << "' specifies cellZone '"
-                    << zoneName << "' but it does not exist on mesh '"
-                    << mesh.name() << "'."
-                    << exit(FatalError);
-            }
-
-            const labelList& zoneCells = mesh.cellZones()[zoneId];
-            forAll(zoneCells, i)
-            {
-                if (fullValues[zoneCells[i]] >= 0.0)
-                {
-                    FatalErrorInFunction
-                        << "ionicHeterogeneity cellZoneRegions: cell "
-                        << zoneCells[i] << " belongs to more than one "
-                        << "region's cellZone ('"
-                        << regions[regionIndex].name << "' and an earlier "
-                        << "region both claim it)."
-                        << exit(FatalError);
-                }
-
-                fullValues[zoneCells[i]] = scalar(regionIndex);
-            }
+            fullValues[celli] = scalar(regionOfCell[celli]);
         }
     }
     else
@@ -343,15 +317,14 @@ autoPtr<ionicModel> newCompositeIonicModel
 
     forAll(blockNames, k)
     {
-        dictionary* memberDictPtr = new dictionary(cellModel);
-        memberDictPtr->remove("ionicModels");
-        const dictionary& region = blocksDict.subDict(blockNames[k]);
-        // Replace the whole solver to avoid inheriting options for another method.
-        if (region.found("ODESolver")) memberDictPtr->remove("ODESolver");
-        memberDictPtr->merge(region);
-        memberDictPtr->remove("cellZone");
-        memberDictPtr->remove("field");
-        memberDictPtr->remove("range");
+        dictionary* memberDictPtr =
+            new dictionary
+            (
+                compositeIonicModel::blockDictionary
+                (
+                    cellModel, blocksDict, blockNames[k]
+                )
+            );
 
         memberDicts.set(k, memberDictPtr);
         memberDictRefs.set(k, memberDictPtr);

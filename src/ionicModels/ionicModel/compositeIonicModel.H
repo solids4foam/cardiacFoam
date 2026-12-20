@@ -144,6 +144,15 @@ public:
             //- Names of the sub-dictionaries of an ionicModels dictionary
             static wordList blockNames(const dictionary& blocksDict);
 
+            //- Settings shared by the blocks, with the entries of block name
+            //  over them and without its cell selection
+            static dictionary blockDictionary
+            (
+                const dictionary& shared,
+                const dictionary& blocksDict,
+                const word& name
+            );
+
             //- Block of every mesh cell from each block's cellZone or field range, -1 for none
             static labelList cellBlocks
             (

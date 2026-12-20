@@ -31,9 +31,13 @@ Author
 #include "word.H"
 #include "List.H"
 #include "dictionary.H"
+#include "labelList.H"
 
 namespace Foam
 {
+
+class fvMesh;
+
 namespace ionicHeterogeneity
 {
 
@@ -94,6 +98,15 @@ List<NamedFieldRegion> parseNamedFieldRegions(const dictionary& regionsDict);
 //  entries. 'baseline' follows the same required-unless-anatomical rule
 //  as NamedFieldRegion. Fatals if any region is missing 'cellZone'.
 List<NamedCellZoneRegion> parseNamedCellZoneRegions(const dictionary& regionsDict);
+
+//- Region of every mesh cell from the cellZone of each region of an
+//  ionicHeterogeneity of mode cellZoneRegions, -1 for a cell in none.
+//  Fatals on a missing zone or a cell claimed twice.
+labelList cellZoneRegionOfCell
+(
+    const fvMesh& mesh,
+    const dictionary& regionsDict
+);
 
 //- Per-cell region weights (sum to 1) for field value t against a
 //  pre-sorted, contiguous region list. transitionWidth <= SMALL or
