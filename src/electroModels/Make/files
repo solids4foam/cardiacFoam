@@ -35,6 +35,9 @@ electroDomains/myocardiumDomain/myocardiumPrePacing.C
 electroDomains/myocardiumDomain/prePaceToConvergence.C
 electroDomains/myocardiumDomain/myocardiumDomain.C
 electroDomains/myocardiumDomain/electroporation/electroporation.C
+electroDomains/myocardiumDomain/eikonalEquation.C
+electroDomains/myocardiumDomain/eikonalSeeds.C
+electroDomains/myocardiumDomain/eikonalSnes.C
 electroDomains/myocardiumDomain/eikonalMyocardiumDomain.C
 electroDomains/myocardiumDomain/eikonalIonicMyocardiumDomain.C
 electroDomains/myocardiumDomain/myocardiumSolver.C

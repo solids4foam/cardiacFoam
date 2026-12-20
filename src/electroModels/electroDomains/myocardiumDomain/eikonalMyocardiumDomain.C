@@ -20,22 +20,14 @@ License
 #include "eikonalMyocardiumDomain.H"
 #include "addToRunTimeSelectionTable.H"
 #include "error.H"
-#include "DynamicList.H"
 #include "Switch.H"
 #include "fixedValueFvPatchFields.H"
 #include "conductivityFieldIO.H"
 #include "eikonalVerificationModel.H"
 #include "zeroGradientFvPatchFields.H"
-#include "insulatedFaceConductivity.H"
-#include "conormalStabilisation.H"
-#include "facePeclet.H"
 #include "sealedWallPolicy.H"
-#include "regionSplit.H"
-#include "stimulusIO.H"
 #include "eikonalSnes.H"
 
-#include <cmath>
-#include <limits>
 
 namespace Foam
 {
@@ -140,255 +132,6 @@ void writeMappedCellField
 }
 
 
-void collectActivationConstraints
-(
-    const volScalarField& activationTime,
-    labelList& constrainedCells,
-    scalarField& constrainedValues
-)
-{
-    DynamicList<label> cells;
-    DynamicList<scalar> values;
-
-    const scalarField& activationValues = activationTime.primitiveField();
-
-    forAll(activationValues, cellI)
-    {
-        if (activationValues[cellI] >= 0.0)
-        {
-            cells.append(cellI);
-            values.append(activationValues[cellI]);
-        }
-    }
-
-    constrainedCells = cells;
-    constrainedValues = values;
-}
-
-
-// First arrival: a seed holds its time unless the equation reaches the cell
-// earlier, and a released cell returns to its seed once it activates later.
-// Fills the cells and values held in the next solve.
-void updateHeldSeeds
-(
-    const fvScalarMatrix& activationEqn,
-    const volScalarField& activationTime,
-    const labelUList& seedCells,
-    const scalarField& seedTimes,
-    boolList& held,
-    labelList& heldCells,
-    scalarField& heldTimes
-)
-{
-    const scalarField arrival
-    (
-        activationEqn.H()().primitiveField()
-       /activationEqn.A()().primitiveField()
-    );
-    const scalarField& T = activationTime.primitiveField();
-
-    // Only an earlier neighbour can reach a cell first; a centred row also
-    // sees later cells downstream
-    scalarField earliestNeighbour(T.size(), GREAT);
-    const labelUList& own = activationTime.mesh().owner();
-    const labelUList& nei = activationTime.mesh().neighbour();
-
-    forAll(own, faceI)
-    {
-        earliestNeighbour[own[faceI]] = min(earliestNeighbour[own[faceI]], T[nei[faceI]]);
-        earliestNeighbour[nei[faceI]] = min(earliestNeighbour[nei[faceI]], T[own[faceI]]);
-    }
-
-    forAll(activationTime.boundaryField(), patchI)
-    {
-        const fvPatchScalarField& pT = activationTime.boundaryField()[patchI];
-
-        if (pT.coupled())
-        {
-            const scalarField neighbourT(pT.patchNeighbourField());
-            const labelUList& faceCells = pT.patch().faceCells();
-
-            forAll(faceCells, faceI)
-            {
-                earliestNeighbour[faceCells[faceI]] =
-                    min(earliestNeighbour[faceCells[faceI]], neighbourT[faceI]);
-            }
-        }
-    }
-
-    DynamicList<label> cells(seedCells.size());
-    DynamicList<scalar> times(seedCells.size());
-
-    forAll(seedCells, i)
-    {
-        const label cellI = seedCells[i];
-
-        held[i] =
-            held[i]
-          ? arrival[cellI] >= seedTimes[i] || earliestNeighbour[cellI] >= seedTimes[i]
-          : T[cellI] >= seedTimes[i];
-
-        if (held[i])
-        {
-            cells.append(cellI);
-            times.append(seedTimes[i]);
-        }
-    }
-
-    heldCells = cells;
-    heldTimes = times;
-}
-
-
-// Warns of connected mesh regions with no constrained cell and no
-// fixed-value boundary face.
-void warnUnconstrainedRegions
-(
-    const volScalarField& activationTime,
-    const labelUList& constrainedCells
-)
-{
-    const fvMesh& mesh = activationTime.mesh();
-    const regionSplit regions(mesh);
-
-    labelList constrained(regions.nRegions(), Zero);
-
-    for (const label cellI : constrainedCells)
-    {
-        constrained[regions[cellI]] = 1;
-    }
-
-    for (const fvPatchScalarField& patchField : activationTime.boundaryField())
-    {
-        if (!patchField.patch().coupled() && patchField.fixesValue())
-        {
-            for (const label cellI : patchField.patch().faceCells())
-            {
-                constrained[regions[cellI]] = 1;
-            }
-        }
-    }
-
-    Pstream::listCombineReduce(constrained, maxEqOp<label>());
-
-    label nUnconstrained = 0;
-    for (const label c : constrained)
-    {
-        nUnconstrained += (c == 0);
-    }
-
-    if (nUnconstrained)
-    {
-        WarningInFunction
-            << nUnconstrained << " of " << regions.nRegions()
-            << " connected regions of mesh '" << mesh.name() << "' have no "
-            << "constrained activationTime cell or fixed-value boundary face"
-            << endl;
-    }
-}
-
-
-// Fills one field of the metric G = sqrt(Q), Q = g & (M & g), and of the
-// direction a = (M & g)/G, given w = M & g.
-//
-// Q is non-negative for positive-definite M. Evaluated in floating point
-// (the matrix-vector product w, then the inner product g & w) it differs from
-// the exact value by at most gamma_6 (|g| & (|M| & |g|)), with
-// gamma_k = k u/(1 - k u) and u the unit roundoff (Higham, Accuracy and
-// Stability of Numerical Algorithms, 2nd ed., Sec. 3.1 and 3.5). A negative Q
-// within that bound is rounding of a zero or vanishing Q and is set to zero;
-// a negative Q beyond it means M is not positive definite, and a non-finite Q
-// means g or M is not finite: both are fatal.
-//
-// a = w/G where Q > 0 and a = 0 where Q = 0, so a & g = G everywhere. For
-// symmetric positive-definite M, |a| = |M^1/2 (M^1/2 g)|/|M^1/2 g|
-// <= sqrt(lambda_max(M)).
-void evaluateMetric
-(
-    const vectorField& g,
-    const tensorField& M,
-    const vectorField& w,
-    scalarField& G,
-    vectorField& a,
-    const word& location,
-    const vectorField& centres
-)
-{
-    const scalar u = 0.5*std::numeric_limits<scalar>::epsilon();
-    const scalar gamma6 = 6*u/(1 - 6*u);
-
-    forAll(g, i)
-    {
-        scalar Q = g[i] & w[i];
-
-        if (!std::isfinite(Q))
-        {
-            FatalErrorInFunction
-                << "Non-finite grad(activationTime) & "
-                << "(M & grad(activationTime)) = " << Q << " at "
-                << location << " " << i << ", centre " << centres[i]
-                << ": grad(activationTime) = " << g[i] << ", M = " << M[i]
-                << exit(FatalError);
-        }
-
-        if (Q < 0)
-        {
-            const vector magG(cmptMag(g[i]));
-            const scalar bound = gamma6*(magG & (cmptMag(M[i]) & magG));
-
-            if (-Q > bound)
-            {
-                FatalErrorInFunction
-                    << "grad(activationTime) & (M & grad(activationTime)) = "
-                    << Q << " < -" << bound << " (rounding bound) at "
-                    << location << " " << i << ", centre " << centres[i]
-                    << ": M = " << M[i] << exit(FatalError);
-            }
-
-            Q = 0;
-        }
-
-        G[i] = Foam::sqrt(Q);
-        a[i] = (Q > 0 ? w[i]/G[i] : vector::zero);
-    }
-}
-
-
-void evaluateMetric
-(
-    const volVectorField& g,
-    const volTensorField& M,
-    const volVectorField& w,
-    volScalarField& G,
-    volVectorField& a
-)
-{
-    evaluateMetric
-    (
-        g.primitiveField(),
-        M.primitiveField(),
-        w.primitiveField(),
-        G.primitiveFieldRef(),
-        a.primitiveFieldRef(),
-        "cell",
-        g.mesh().C().primitiveField()
-    );
-
-    forAll(G.boundaryField(), patchI)
-    {
-        evaluateMetric
-        (
-            g.boundaryField()[patchI],
-            M.boundaryField()[patchI],
-            w.boundaryField()[patchI],
-            G.boundaryFieldRef()[patchI],
-            a.boundaryFieldRef()[patchI],
-            "face of patch " + G.mesh().boundary()[patchI].name(),
-            G.mesh().C().boundaryField()[patchI]
-        );
-    }
-}
-
 } // End anonymous namespace
 
 
@@ -458,44 +201,12 @@ eikonalMyocardiumDomain::eikonalMyocardiumDomain
         dimensionedScalar("zero", dimCurrent/dimVolume, 0.0),
         "zeroGradient"
     ),
-    gradActivationTime_
-    (
-        IOobject
-        (
-            "grad(" + activationTime_.name() + ")",
-            resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_).time().timeName(),
-            resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_),
-            IOobject::NO_READ,
-            IOobject::NO_WRITE
-        ),
-        resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_),
-        dimensionedVector("0", dimTime/dimLength, vector::zero)
-    ),
-    stimulusCellIDs_(0),
     myocardiumDict_(myocardiumDict),
     chi_("chi", dimArea/dimVolume, myocardiumDict),
     Cm_("cm", dimCurrent*dimTime/(dimVoltage*dimArea), myocardiumDict),
     conductivity_(initialiseConductivity()),
     M_("M", conductivity_/(chi_*Cm_)),
-    w_("w", M_ & gradActivationTime_),
-    G_("G", sqrt(gradActivationTime_ & w_)),
     c0_("c0", myocardiumDict),
-    a_
-    (
-        IOobject
-        (
-            "a",
-            mesh().time().timeName(),
-            mesh(),
-            IOobject::NO_READ,
-            IOobject::NO_WRITE
-        ),
-        mesh(),
-        dimensionedVector("a", w_.dimensions()/G_.dimensions(), Zero)
-    ),
-    u_("u", c0_*a_),
-    phiU_("phiU", (fvc::interpolate(u_) & mesh().Sf())),
-    divPhiU_("divPhiU", fvc::div(phiU_)),
     eikonalAdvectionDiffusionApproach_
     (
         myocardiumDict.lookup("eikonalAdvectionDiffusionApproach")
@@ -512,50 +223,21 @@ eikonalMyocardiumDomain::eikonalMyocardiumDomain
     (
         myocardiumDict.get<Switch>("sealedHeartBoundary")
     ),
+    equation_
+    (
+        activationTime_,
+        M_,
+        c0_,
+        eikonalAdvectionDiffusionApproach_,
+        conormalStabilisation_,
+        sealedHeartBoundary_
+    ),
+    seeds_(activationTime_, myocardiumDict),
     verificationModelPtr_(),
     solved_(false)
 {
     sealedWallPolicy::publish(activationTime_, sealedHeartBoundary_);
 
-    // Optional seed boxes: one (stimulusLocationMin/Max) or several
-    // (stimulusLocationMinList/MaxList), read as for the external stimulus.
-    // Without a box the activation comes from other seeds, e.g. the
-    // junctions of a coupled conduction network; advance() stops if a step
-    // has no seed at all.
-    List<boundBox> stimulusBoxes;
-    if
-    (
-        myocardiumDict.found("stimulusLocationMin")
-     || myocardiumDict.found("stimulusLocationMax")
-     || myocardiumDict.found("stimulusLocationMinList")
-     || myocardiumDict.found("stimulusLocationMaxList")
-    )
-    {
-        stimulusIO::readStimulusBoxes(myocardiumDict, stimulusBoxes);
-    }
-
-    labelHashSet stimCellSet;
-    const vectorField& centres = mesh().C();
-
-    forAll(stimulusBoxes, boxI)
-    {
-        label nBoxCells = 0;
-
-        forAll(centres, cellI)
-        {
-            if (stimulusBoxes[boxI].contains(centres[cellI]))
-            {
-                stimCellSet.insert(cellI);
-                ++nBoxCells;
-            }
-        }
-
-        Info<< "Eikonal stimulus box " << boxI << " " << stimulusBoxes[boxI]
-            << ": " << returnReduce(nBoxCells, sumOp<label>()) << " cells"
-            << endl;
-    }
-
-    stimulusCellIDs_ = stimCellSet.sortedToc();
 
 
     verificationModelPtr_ =
@@ -589,90 +271,6 @@ eikonalMyocardiumDomain::eikonalMyocardiumDomain
 eikonalMyocardiumDomain::~eikonalMyocardiumDomain() = default;
 
 
-void eikonalMyocardiumDomain::preInitialiseFromSeeds
-(
-    const labelList& constrainedCells,
-    const scalarField& constrainedValues
-)
-{
-    scalarField& T = activationTime_.primitiveFieldRef();
-
-    // Upper-bound CV from the fastest propagation direction of M
-    scalar maxMdiag = 0;
-    forAll(M_, cellI)
-    {
-        maxMdiag = max(maxMdiag, max(M_[cellI].xx(), max(M_[cellI].yy(), M_[cellI].zz())));
-    }
-    reduce(maxMdiag, maxOp<scalar>());
-    const scalar CV_est = c0_.value() * Foam::sqrt(maxMdiag + SMALL);
-
-    // Seed cells keep their constrained values; all others go to GREAT
-    forAll(T, cellI) { if (T[cellI] < 0) T[cellI] = GREAT; }
-    activationTime_.correctBoundaryConditions();
-
-    // Bellman-Ford relay: propagate minimum arrival time across face connectivity.
-    // Each pass reduces T for cells reachable from seeds; parallel-safe because
-    // correctBoundaryConditions syncs processor patches after every pass.
-    const vectorField& cc = mesh().cellCentres();
-    const label nIntFaces  = mesh().nInternalFaces();
-    const labelList& own   = mesh().faceOwner();
-    const labelList& nei   = mesh().faceNeighbour();
-
-    bool changed = true;
-    while (changed)
-    {
-        changed = false;
-        for (label faceI = 0; faceI < nIntFaces; ++faceI)
-        {
-            const label o = own[faceI];
-            const label n = nei[faceI];
-            const scalar dt = mag(cc[o] - cc[n]) / CV_est;
-
-            if (T[o] < GREAT/2 && T[o] + dt < T[n]) { T[n] = T[o] + dt; changed = true; }
-            if (T[n] < GREAT/2 && T[n] + dt < T[o]) { T[o] = T[n] + dt; changed = true; }
-        }
-
-        forAll(activationTime_.boundaryField(), patchI)
-        {
-            const fvPatchScalarField& pT = activationTime_.boundaryField()[patchI];
-            if (pT.coupled())
-            {
-                const coupledFvPatchScalarField& cpT = refCast<const coupledFvPatchScalarField>(pT);
-                tmp<scalarField> tneiT = cpT.patchNeighbourField();
-                const scalarField& nT = tneiT();
-
-                const labelUList& faceCells = pT.patch().faceCells();
-                tmp<vectorField> tdelta = pT.patch().delta();
-                const vectorField& delta = tdelta();
-
-                forAll(faceCells, faceI)
-                {
-                    const label cellI = faceCells[faceI];
-                    const scalar dt = mag(delta[faceI]) / CV_est;
-
-                    if (nT[faceI] < GREAT/2 && nT[faceI] + dt < T[cellI])
-                    {
-                        T[cellI] = nT[faceI] + dt;
-                        changed = true;
-                    }
-                }
-            }
-        }
-
-        activationTime_.correctBoundaryConditions();
-        reduce(changed, orOp<bool>());
-    }
-
-    // Re-enforce exact seed values (BF may have relaxed them from a closer seed)
-    forAll(constrainedCells, i) { T[constrainedCells[i]] = constrainedValues[i]; }
-
-    // Cells with no path to any seed (disconnected regions) → restore sentinel
-    forAll(T, cellI) { if (T[cellI] >= GREAT/2) T[cellI] = -1; }
-
-    activationTime_.correctBoundaryConditions();
-}
-
-
 void eikonalMyocardiumDomain::advance
 (
     scalar t0,
@@ -680,6 +278,78 @@ void eikonalMyocardiumDomain::advance
 )
 {
     advance(t0, dt, nullptr);
+}
+
+
+void eikonalMyocardiumDomain::picard
+(
+    const volScalarField& S,
+    const bool release,
+    label& sweep
+)
+{
+    tmp<fvScalarMatrix> tEqn = equation_.assemble(S);
+    fvScalarMatrix& eqn = tEqn.ref();
+
+    // The first solve has every seed held: it replaces the prepopulated field
+    if (release && sweep > 0)
+    {
+        seeds_.release(eqn);
+    }
+    ++sweep;
+
+    eqn.relax();
+    seeds_.hold(eqn);
+    equation_.solve(eqn);
+}
+
+
+void eikonalMyocardiumDomain::newton(const volScalarField& S)
+{
+#ifdef USE_PETSC
+    if (!equation_.advection())
+    {
+        FatalErrorInFunction
+            << "eikonalNonlinearSolver newton needs "
+            << "eikonalAdvectionDiffusionApproach true" << exit(FatalError);
+    }
+
+    const label nPicard =
+        myocardiumDict_.lookupOrDefault<label>
+        (
+            "eikonalNewtonPicardIterations", 1
+        );
+    label sweep = 0;
+    for (label i = 0; i < nPicard; ++i)
+    {
+        picard(S, false, sweep);
+    }
+
+    eikonalSnes snes
+    (
+        activationTime_,
+        [&]() -> tmp<fvScalarMatrix>
+        {
+            tmp<fvScalarMatrix> tEqn = equation_.assemble(S);
+            seeds_.hold(tEqn.ref());
+            return tEqn;
+        },
+        myocardiumDict_
+    );
+
+    const int reason = snes.solve();
+    if (reason < 0)
+    {
+        WarningInFunction
+            << "Newton solve did not converge (SNESConvergedReason "
+            << reason << ")" << endl;
+    }
+#else
+    (void)S;
+    FatalErrorInFunction
+        << "eikonalNonlinearSolver newton needs cardiacFoam built with "
+        << "PETSc (PETSC_DIR set)" << exit(FatalError);
+#endif
 }
 
 
@@ -699,42 +369,17 @@ void eikonalMyocardiumDomain::advance
     }
     solved_ = true;
 
-    scalarField& activationValues = activationTime_.primitiveFieldRef();
-    forAll(stimulusCellIDs_, i)
-    {
-        activationValues[stimulusCellIDs_[i]] = 0.0;
-    }
-    activationTime_.correctBoundaryConditions();
+    seeds_.setBoxes();
 
     if (verificationModelPtr_.valid())
     {
         verificationModelPtr_->applyConstraints(activationTime_);
     }
 
-    labelList constrainedCells;
-    scalarField constrainedValues;
-    collectActivationConstraints
-    (
-        activationTime_,
-        constrainedCells,
-        constrainedValues
-    );
+    seeds_.collect();
+    seeds_.warnUnconstrainedRegions();
 
-    if (returnReduce(constrainedCells.size(), sumOp<label>()) == 0)
-    {
-        FatalErrorInFunction
-            << "The eikonal myocardium has no activation seed: give a seed "
-            << "box (stimulusLocationMin/Max or stimulusLocationMinList/"
-            << "MaxList) or couple a conduction network whose junctions "
-            << "seed the myocardium."
-            << exit(FatalError);
-    }
-
-    warnUnconstrainedRegions(activationTime_, constrainedCells);
-
-    if (useGraphPrePopulation_) preInitialiseFromSeeds(constrainedCells, constrainedValues);
-
-    const dimensionedScalar one("one", dimless, 1.0);
+    if (useGraphPrePopulation_) seeds_.prePopulate(M_, c0_);
 
     tmp<volScalarField> tSmms;
     if (verificationModelPtr_.valid() && verificationModelPtr_->enabled())
@@ -775,34 +420,11 @@ void eikonalMyocardiumDomain::advance
 
     // Newton keeps the same constraints even during its Picard sweeps.
     const bool releaseSeeds = nonlinearSolver == "picard" && firstArrivalSeeds;
-    boolList heldSeeds(constrainedCells.size(), true);
-    labelList heldCells(constrainedCells);
-    scalarField heldTimes(constrainedValues);
-    label outerIteration = 0;
-
-    auto updateSeeds = [&](const fvScalarMatrix& activationEqn)
-    {
-        // The first solve has every seed held: it replaces the prepopulated field
-        if (releaseSeeds && outerIteration > 0)
-        {
-            updateHeldSeeds
-            (
-                activationEqn,
-                activationTime_,
-                constrainedCells,
-                constrainedValues,
-                heldSeeds,
-                heldCells,
-                heldTimes
-            );
-        }
-        ++outerIteration;
-    };
 
     if
     (
         releaseSeeds
-     && gMax(constrainedValues) > gMin(constrainedValues)
+     && gMax(seeds_.times()) > gMin(seeds_.times())
      && (!pimplePtr || pimplePtr->nCorrPIMPLE() < 2)
     )
     {
@@ -813,115 +435,19 @@ void eikonalMyocardiumDomain::advance
     }
 
     // Constant during the step: M and the sealed patches do not change
-    const tmp<surfaceTensorField> tMf
-    (
-        insulatedFaceConductivity(M_, activationTime_, sealedHeartBoundary_)
-    );
-
-    // Newton (eikonalNonlinearSolver newton): assemble the equation at the
-    // current field, without relaxing or solving, for the residual
-    bool assembleOnly = false;
-    autoPtr<fvScalarMatrix> assembledEqn;
-
-    auto solveActivationEqn = [&]()
-    {
-        gradActivationTime_ = fvc::grad(activationTime_);
-        w_ = M_ & gradActivationTime_;
-        evaluateMetric(gradActivationTime_, M_, w_, G_, a_);
-
-        if (eikonalAdvectionDiffusionApproach_)
-        {
-            u_ = c0_*a_;
-            phiU_ = (fvc::interpolate(u_) & mesh().Sf());
-            divPhiU_ = fvc::div(phiU_);
-
-            fvScalarMatrix activationEqn
-            (
-               -fvm::laplacian(tMf(), activationTime_)
-              + fvm::div(phiU_, activationTime_)
-              + fvm::SuSp(-divPhiU_, activationTime_)
-             == one + Smms
-            );
-
-            if (conormalStabilisation_)
-            {
-                activationEqn -= conormalStabilisation(tMf(), activationTime_);
-            }
-
-            if (assembleOnly)
-            {
-                activationEqn.setValues(heldCells, heldTimes);
-                assembledEqn.reset(new fvScalarMatrix(activationEqn));
-                return;
-            }
-
-            // c0 |grad psi|_M = u & grad psi with u lagged; a bounded div scheme keeps the transport monotone
-            updateSeeds(activationEqn);
-
-            activationEqn.relax();
-            activationEqn.setValues(heldCells, heldTimes);
-            activationEqn.solve("asymmetric_" + activationTime_.name());
-        }
-        else
-        {
-            fvScalarMatrix activationEqn
-            (
-               -fvm::laplacian(tMf(), activationTime_)
-              + c0_*G_
-             == one
-              + Smms
-            );
-
-            updateSeeds(activationEqn);
-
-            activationEqn.relax();
-            activationEqn.setValues(heldCells, heldTimes);
-            activationEqn.solve();
-        }
-    };
+    equation_.beginStep();
 
     if (nonlinearSolver == "newton")
     {
 #ifdef USE_PETSC
-        if (!eikonalAdvectionDiffusionApproach_)
-        {
-            FatalErrorInFunction
-                << "eikonalNonlinearSolver newton needs "
-                << "eikonalAdvectionDiffusionApproach true" << exit(FatalError);
-        }
-        if (firstArrivalSeeds)
+        if (equation_.advection() && firstArrivalSeeds)
         {
             WarningInFunction
                 << "eikonalNonlinearSolver newton keeps the seeds held "
                 << "throughout (no first-arrival release)" << endl;
         }
-        const label nPicard =
-            myocardiumDict_.lookupOrDefault<label>
-            (
-                "eikonalNewtonPicardIterations", 1
-            );
-        for (label i = 0; i < nPicard; ++i)
-        {
-            solveActivationEqn();
-        }
-        eikonalSnes newton
-        (
-            activationTime_,
-            [&]() -> tmp<fvScalarMatrix>
-            {
-                assembleOnly = true;
-                solveActivationEqn();
-                assembleOnly = false;
-                return tmp<fvScalarMatrix>(assembledEqn.ptr());
-            },
-            myocardiumDict_
-        );
-        newton.solve();
-#else
-        FatalErrorInFunction
-            << "eikonalNonlinearSolver newton needs cardiacFoam built with "
-            << "PETSc (PETSC_DIR set)" << exit(FatalError);
 #endif
+        newton(Smms);
     }
     else if (nonlinearSolver != "picard")
     {
@@ -929,25 +455,27 @@ void eikonalMyocardiumDomain::advance
             << "eikonalNonlinearSolver " << nonlinearSolver
             << " is not picard or newton" << exit(FatalError);
     }
-    else if (pimplePtr)
-    {
-        while (pimplePtr->loop())
-        {
-            solveActivationEqn();
-        }
-    }
     else
     {
-        solveActivationEqn();
+        label sweep = 0;
+        if (pimplePtr)
+        {
+            while (pimplePtr->loop())
+            {
+                picard(Smms, releaseSeeds, sweep);
+            }
+        }
+        else
+        {
+            picard(Smms, releaseSeeds, sweep);
+        }
     }
 
-    Info<< "Activation seeds: " << returnReduce(constrainedCells.size(), sumOp<label>())
-        << " cells, " << returnReduce(heldCells.size(), sumOp<label>())
-        << " held, the equation reaches the others first" << endl;
+    seeds_.report();
 
-    if (eikonalAdvectionDiffusionApproach_)
+    if (equation_.advection())
     {
-        reportFacePeclet(facePeclet(phiU_, tMf())(), activationTime_.name());
+        equation_.reportPeclet();
     }
 }
 
