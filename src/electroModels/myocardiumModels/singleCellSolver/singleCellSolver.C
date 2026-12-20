@@ -20,7 +20,6 @@ License
 #include "singleCellSolver.H"
 #include "ionicConstantOverrides.H"
 #include "addToRunTimeSelectionTable.H"
-#include "ionicFieldExport.H"
 #include "dimVoltage.H"
 #include "stimulusIO.H"
 #include "ionicModelIO.H"
@@ -167,21 +166,26 @@ singleCellSolver::singleCellSolver
         Info<< "Exporting fields: " << exportNames << nl;
     }
 
-    ionicFieldExport::allocate
+    ionicModelIO::allocateExportFields
     (
-        populations_.model(), mesh(), IOobject::AUTO_WRITE, outFields_
+        populations_.model().exportedFieldNames(),
+        mesh(),
+        IOobject::AUTO_WRITE,
+        outFields_
     );
 
-    ionicFieldExport::allocateVerification
-    (
-        verificationModelPtr_.get(),
-        populations_.model(),
-        Vm_,
-        preProcessFieldNames_,
-        preProcessFields_,
-        postProcessFieldNames_,
-        postProcessFields_
-    );
+    if (verificationModelPtr_)
+    {
+        verificationModelPtr_->allocateProcessFields
+        (
+            populations_.model(),
+            Vm_,
+            preProcessFieldNames_,
+            preProcessFields_,
+            postProcessFieldNames_,
+            postProcessFields_
+        );
+    }
     populations_.model().writeHeader(output);
 
     if (activeTensionModelPtr_)

@@ -23,7 +23,7 @@ License
 #include "sealedWallPolicy.H"
 #include "dictionaryKeyCheck.H"
 #include "addToRunTimeSelectionTable.H"
-#include "ionicFieldExport.H"
+#include "ionicModelIO.H"
 #ifdef OPENFOAM_COM
 #include "profiling.H"
 #endif
@@ -512,21 +512,26 @@ void myocardiumDomain::initialiseProcessing()
         }
     }
 
-    ionicFieldExport::allocate
+    ionicModelIO::allocateExportFields
     (
-        ionicModel_, mesh(), IOobject::AUTO_WRITE, outFields_
+        ionicModel_.exportedFieldNames(),
+        mesh(),
+        IOobject::AUTO_WRITE,
+        outFields_
     );
 
-    ionicFieldExport::allocateVerification
-    (
-        verificationModelPtr_.get(),
-        ionicModel_,
-        Vm_,
-        preProcessFieldNames_,
-        preProcessFields_,
-        postProcessFieldNames_,
-        postProcessFields_
-    );
+    if (verificationModelPtr_)
+    {
+        verificationModelPtr_->allocateProcessFields
+        (
+            ionicModel_,
+            Vm_,
+            preProcessFieldNames_,
+            preProcessFields_,
+            postProcessFieldNames_,
+            postProcessFields_
+        );
+    }
 }
 
 

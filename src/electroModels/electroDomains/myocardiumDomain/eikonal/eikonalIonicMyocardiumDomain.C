@@ -18,7 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "eikonalIonicMyocardiumDomain.H"
-#include "ionicFieldExport.H"
+#include "ionicModelIO.H"
 #include "addToRunTimeSelectionTable.H"
 
 namespace Foam
@@ -64,9 +64,12 @@ eikonalIonicMyocardiumDomain::eikonalIonicMyocardiumDomain
     outFields_(),
     prePacingPtr_()
 {
-    ionicFieldExport::allocate
+    ionicModelIO::allocateExportFields
     (
-        populationsPtr_->model(), mesh(), IOobject::NO_WRITE, outFields_
+        populationsPtr_->model().exportedFieldNames(),
+        mesh(),
+        IOobject::NO_WRITE,
+        outFields_
     );
 
     // Restored cells never enter the single-cell pacing loop.

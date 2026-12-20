@@ -385,6 +385,45 @@ namespace Foam
     }
 
 
+    void Foam::ionicModelIO::allocateExportFields
+    (
+        const wordList& exportedNames,
+        const fvMesh& mesh,
+        const IOobject::writeOption w,
+        PtrList<volScalarField>& fields
+    )
+    {
+        fields.setSize(exportedNames.size());
+        forAll(exportedNames, i)
+        {
+            fields.set
+            (
+                i,
+                new volScalarField
+                (
+                    IOobject
+                    (
+                        exportFieldName(exportedNames[i]),
+                        mesh.time().timeName(),
+                        mesh,
+                        IOobject::NO_READ,
+                        w
+                    ),
+                    mesh,
+                    dimless,
+                    "zeroGradient"
+                )
+            );
+
+            if (fields[i].name() != exportedNames[i])
+            {
+                Info<< "Export " << exportedNames[i] << " written as "
+                    << fields[i].name() << nl;
+            }
+        }
+    }
+
+
     const Foam::wordList& Foam::ionicModelIO::exportedFieldNamesRef
     (
         const wordList& userList,
