@@ -115,48 +115,9 @@ static const char* LandNiedererTWorldCONSTANTS_NAMES[NUM_CONSTANTS] =
 };
 
 
-// =========================================================================
-//  initConsts
-//  Set default parameter values and initial state conditions.
-//  Called once per model instantiation.
-// =========================================================================
-inline void LandNiedererTWorld2025initConsts
-(
-    double* CONSTANTS,
-    double* RATES,
-    double* STATES
-)
+//- Constants derived from the user-facing parameters
+inline void LandNiedererTWorld2025deriveConstants(double* CONSTANTS)
 {
-    // -----------------------------------------------------------------
-    // User-facing parameters
-    // (All values from the TWorld contraction block, Land 2017 defaults)
-    // -----------------------------------------------------------------
-
-    CONSTANTS[AC_TOT_A]         = 25.0;
-    CONSTANTS[AC_TRPN_n]        = 1.65;
-    CONSTANTS[AC_Tref]          = 80.0;
-    CONSTANTS[AC_beta_0]        = 2.3;
-    CONSTANTS[AC_beta_1]        = -2.4;
-    CONSTANTS[AC_dr]            = 0.25;
-    CONSTANTS[AC_fracTnIpo]     = 0.0031;
-    CONSTANTS[AC_contraction_gamma] = 0.0085;
-    CONSTANTS[AC_gamma_wu]      = 0.615;
-    CONSTANTS[AC_koff]          = 0.07854;
-    CONSTANTS[AC_ktm_unblock]   = 0.02626;
-    CONSTANTS[AC_lambda_max]    = 1.2;
-    CONSTANTS[AC_lambda_min]    = 0.87;
-    CONSTANTS[AC_mu]            = 3.94046;
-    CONSTANTS[AC_nperm]         = 2.036;
-    CONSTANTS[AC_nu]            = 10.15996;
-    CONSTANTS[AC_perm50]        = 0.35;
-    CONSTANTS[AC_phi]           = 2.23;
-    CONSTANTS[AC_wfrac]         = 0.5;
-    CONSTANTS[AC_fMyBPC_PKA]    = 0.0;
-    CONSTANTS[AC_fTnI_PKA]      = 0.0;
-
-    // -----------------------------------------------------------------
-    // Derived constants (computed once from user-facing parameters)
-    // -----------------------------------------------------------------
 
     // fPKA_TnI: effective TnI phosphorylation factor
     //   fPKA_TnI = 1.45 - 0.45 * (1 - fTnI_PKA) / (1 - fracTnIpo)
@@ -213,6 +174,48 @@ inline void LandNiedererTWorld2025initConsts
       * std::pow(CONSTANTS[AC_perm50], CONSTANTS[AC_nperm])
       * 0.5
       / (0.5 - CONSTANTS[AC_XSSS] - CONSTANTS[AC_XWSS]);
+}
+
+// =========================================================================
+//  initConsts
+//  Set default parameter values and initial state conditions.
+//  Called once per model instantiation.
+// =========================================================================
+inline void LandNiedererTWorld2025initConsts
+(
+    double* CONSTANTS,
+    double* RATES,
+    double* STATES
+)
+{
+    // -----------------------------------------------------------------
+    // User-facing parameters
+    // (All values from the TWorld contraction block, Land 2017 defaults)
+    // -----------------------------------------------------------------
+
+    CONSTANTS[AC_TOT_A]         = 25.0;
+    CONSTANTS[AC_TRPN_n]        = 1.65;
+    CONSTANTS[AC_Tref]          = 80.0;
+    CONSTANTS[AC_beta_0]        = 2.3;
+    CONSTANTS[AC_beta_1]        = -2.4;
+    CONSTANTS[AC_dr]            = 0.25;
+    CONSTANTS[AC_fracTnIpo]     = 0.0031;
+    CONSTANTS[AC_contraction_gamma] = 0.0085;
+    CONSTANTS[AC_gamma_wu]      = 0.615;
+    CONSTANTS[AC_koff]          = 0.07854;
+    CONSTANTS[AC_ktm_unblock]   = 0.02626;
+    CONSTANTS[AC_lambda_max]    = 1.2;
+    CONSTANTS[AC_lambda_min]    = 0.87;
+    CONSTANTS[AC_mu]            = 3.94046;
+    CONSTANTS[AC_nperm]         = 2.036;
+    CONSTANTS[AC_nu]            = 10.15996;
+    CONSTANTS[AC_perm50]        = 0.35;
+    CONSTANTS[AC_phi]           = 2.23;
+    CONSTANTS[AC_wfrac]         = 0.5;
+    CONSTANTS[AC_fMyBPC_PKA]    = 0.0;
+    CONSTANTS[AC_fTnI_PKA]      = 0.0;
+
+    LandNiedererTWorld2025deriveConstants(CONSTANTS);
 
     // -----------------------------------------------------------------
     // Initial state conditions

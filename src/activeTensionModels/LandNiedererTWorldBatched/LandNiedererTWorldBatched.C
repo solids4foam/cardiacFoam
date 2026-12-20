@@ -19,8 +19,6 @@ License
 
 #include "LandNiedererTWorldBatched.H"
 #include "addToRunTimeSelectionTable.H"
-#include "fvcGrad.H"
-#include "restartStateIO.H"
 #include "../LandNiedererTWorld/LandNiedererTWorld_2025Names.H"
 #include "../LandNiedererTWorld/LandNiedererTWorld_2025.H"
 
@@ -69,119 +67,6 @@ const char* const* Foam::LandNiedererTWorldBatched::ioAlgebraicNames() const
 }
 
 
-bool Foam::LandNiedererTWorldBatched::readRestartState(const fvMesh& mesh)
-{
-    const fileName statePath = restartStateIO::path(mesh, type() + "State");
-    if (!isFile(statePath))
-    {
-        return false;
-    }
-
-    syncAllToIO();
-    std::ifstream is(statePath.c_str(), std::ios::binary);
-    if (!is)
-    {
-        FatalErrorInFunction
-            << "Cannot read restart state file " << statePath
-            << exit(FatalError);
-    }
-
-    restartStateIO::validateHeader
-    (
-        type(), nStates_ + 1, nCells_, is, statePath
-    );
-
-    for (label cellI = 0; cellI < nCells_; ++cellI)
-    {
-        for (label stateI = 0; stateI < nStates_; ++stateI)
-        {
-            ioStates_[cellI][stateI] =
-                restartStateIO::readScalar(is, statePath);
-            restartStateIO::checkValue(ioStates_[cellI][stateI], statePath);
-        }
-
-        prevLambda_[cellI] = restartStateIO::readScalar(is, statePath);
-        restartStateIO::checkValue(prevLambda_[cellI], statePath);
-    }
-
-    syncStatesFromIO();
-    core_.clearTransientSolveData(persistAlgebraics_);
-    lambdaRate_ = 0.0;
-    return true;
-}
-
-
-void Foam::LandNiedererTWorldBatched::writeRestartState(const fvMesh& mesh) const
-{
-    const fileName statePath = restartStateIO::path(mesh, type() + "State");
-    syncAllToIO();
-    std::ofstream os(statePath.c_str(), std::ios::binary | std::ios::trunc);
-    if (!os)
-    {
-        FatalErrorInFunction
-            << "Cannot write restart state file " << statePath
-            << exit(FatalError);
-    }
-
-    restartStateIO::writeHeader(type(), nStates_ + 1, nCells_, os);
-    for (label cellI = 0; cellI < nCells_; ++cellI)
-    {
-        for (label stateI = 0; stateI < nStates_; ++stateI)
-        {
-            restartStateIO::checkValue(ioStates_[cellI][stateI], statePath);
-            restartStateIO::writeScalar(os, ioStates_[cellI][stateI], statePath);
-        }
-        restartStateIO::checkValue(prevLambda_[cellI], statePath);
-        restartStateIO::writeScalar(os, prevLambda_[cellI], statePath);
-    }
-}
-
-
-void Foam::LandNiedererTWorldBatched::refreshRestartState(const fvMesh& mesh)
-{
-    syncAllToIO();
-    const volVectorField& D = mesh.lookupObject<volVectorField>("D");
-    const volVectorField& f0 = mesh.lookupObject<volVectorField>("f0");
-    const volTensorField gradD(fvc::grad(D));
-    CellScratch scratch(nStates_, nAlgebraics_);
-    BatchedTensionBackend backend(*this);
-    lambdaRate_ = 0.0;
-    for (label cellI = 0; cellI < nCells_; ++cellI)
-    {
-        const tensor F(I + gradD[cellI].T());
-        backend.gatherCellState(cellI, scratch.stateValues);
-        scratch.resetPrimary();
-        backend.evaluateScratchAtTime
-        (
-            cellI,
-            mesh.time().value()*timeScaleFactor(),
-            coupledDriveSignal(cellI),
-            mag(F & f0[cellI]),
-            scratch
-        );
-        backend.syncEvaluatedOutputs(cellI, scratch);
-        restartTa_[cellI] = backend.activeTensionFromScratch(cellI, scratch);
-    }
-
-    ioSynchronized_ = false;
-}
-
-
-bool Foam::LandNiedererTWorldBatched::restartTension(scalarField& Ta) const
-{
-    if (Ta.size() != nCells_)
-    {
-        return false;
-    }
-
-    for (label cellI = 0; cellI < nCells_; ++cellI)
-    {
-        Ta[cellI] = restartTa_[cellI];
-    }
-
-    return true;
-}
-
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
 Foam::LandNiedererTWorldBatched::LandNiedererTWorldBatched
@@ -192,10 +77,8 @@ Foam::LandNiedererTWorldBatched::LandNiedererTWorldBatched
 :
     batchedActiveTensionModel(dict, num, NUM_STATES, NUM_ALGEBRAIC),
     CONSTANTS_(NUM_CONSTANTS, 0.0),
-    prevLambda_(num, 1.0),
     lambdaRate_(num, 0.0),
-    maxLambdaRate_(readMaxLambdaRate(dict, "LandNiedererTWorldBatched")),
-    restartTa_(num, 0.0)
+    maxLambdaRate_(readMaxLambdaRate(dict, "LandNiedererTWorldBatched"))
 {
     const word requestedSignal = dict_.lookupOrDefault<word>("couplingSignal", "Cai");
 
@@ -220,41 +103,21 @@ Foam::LandNiedererTWorldBatched::LandNiedererTWorldBatched
         protoStates.data()
     );
 
-    if (dict.found("constants"))
+    if
+    (
+        readOverrides
+        (
+            dict, "constants", ioConstantNames(), NUM_CONSTANTS,
+            CONSTANTS_.data()
+        )
+    )
     {
-        const dictionary& cDict = dict.subDict("constants");
-        for (label k = 0; k < NUM_CONSTANTS; ++k)
-        {
-            const word name(ioConstantNames()[k]);
-            if (cDict.found(name)) CONSTANTS_[k] = cDict.get<scalar>(name);
-        }
-
-        // Re-derive dependent constants
-        CONSTANTS_[AC_fPKA_TnI] =
-            1.45 - 0.45 * (1.0 - CONSTANTS_[AC_fTnI_PKA]) / (1.0 - CONSTANTS_[AC_fracTnIpo]);
-        CONSTANTS_[AC_XSSS] = CONSTANTS_[AC_dr] * 0.5;
-        CONSTANTS_[AC_XWSS] = (1.0 - CONSTANTS_[AC_dr]) * CONSTANTS_[AC_wfrac] * 0.5;
-        CONSTANTS_[AC_A] = CONSTANTS_[AC_TOT_A] * CONSTANTS_[AC_dr] /
-                           ((1.0 - CONSTANTS_[AC_dr]) * CONSTANTS_[AC_wfrac] + CONSTANTS_[AC_dr]);
-        CONSTANTS_[AC_PKAForceMultiplier] = 1.0 + 0.26 * CONSTANTS_[AC_fMyBPC_PKA];
-        CONSTANTS_[AC_k_uw] = 0.026 * CONSTANTS_[AC_nu];
-        CONSTANTS_[AC_k_ws] = 0.004 * (1.0 + CONSTANTS_[AC_fMyBPC_PKA] / 2.0) * CONSTANTS_[AC_mu];
-        CONSTANTS_[AC_k_wu] = CONSTANTS_[AC_k_uw] * (1.0 / CONSTANTS_[AC_wfrac] - 1.0) - CONSTANTS_[AC_k_ws];
-        CONSTANTS_[AC_k_su] = CONSTANTS_[AC_k_ws] * (1.0 / CONSTANTS_[AC_dr] - 1.0) * CONSTANTS_[AC_wfrac];
-        CONSTANTS_[AC_cds] = CONSTANTS_[AC_phi] * CONSTANTS_[AC_k_ws] * CONSTANTS_[AC_wfrac] * (1.0 - CONSTANTS_[AC_dr]) / CONSTANTS_[AC_dr];
-        CONSTANTS_[AC_cdw] = CONSTANTS_[AC_phi] * CONSTANTS_[AC_k_uw] * (1.0 - CONSTANTS_[AC_wfrac]) / CONSTANTS_[AC_wfrac];
-        CONSTANTS_[AC_ktm_block] = CONSTANTS_[AC_ktm_unblock] * std::pow(CONSTANTS_[AC_perm50], CONSTANTS_[AC_nperm]) * 0.5 / (0.5 - CONSTANTS_[AC_XSSS] - CONSTANTS_[AC_XWSS]);
+        LandNiedererTWorld2025deriveConstants(CONSTANTS_.data());
     }
-
-    if (dict.found("initialStates"))
-    {
-        const dictionary& sDict = dict.subDict("initialStates");
-        for (label k = 0; k < NUM_STATES; ++k)
-        {
-            const word name(ioStateNames()[k]);
-            if (sDict.found(name)) protoStates[k] = sDict.get<scalar>(name);
-        }
-    }
+    readOverrides
+    (
+        dict, "initialStates", ioStateNames(), NUM_STATES, protoStates.data()
+    );
 
     for (label cellI = 0; cellI < nCells_; ++cellI)
     {
@@ -302,6 +165,22 @@ void Foam::LandNiedererTWorldBatched::calculateTension
     batchedActiveTensionModel::calculateTension(t, dt, lambda, Ta);
 }
 
+
+void Foam::LandNiedererTWorldBatched::evaluateReaction
+(
+    label, scalar t, const cellOdeInputs&, const cellSignals& stage,
+    const scalarUList& y, scalarUList& rates, scalarUList& a
+) const
+{
+    a[AV_Cai] = stage[CouplingSignal::CAI];
+    a[AV_lambda] = stage[CouplingSignal::STRETCH];
+    a[AV_lambda_rate] = limitedStretchRate(stage, maxLambdaRate_);
+    LandNiedererTWorld2025computeVariables
+    (
+        t, CONSTANTS_.data(), rates.begin(), const_cast<scalar*>(y.begin()),
+        a.begin()
+    );
+}
 
 void Foam::LandNiedererTWorldBatched::evaluateHotPathStateForCell
 (
@@ -389,12 +268,12 @@ void Foam::LandNiedererTWorldBatched::acceptReaction
 )
 {
     prevLambda_[i] = stage[CouplingSignal::STRETCH];
-    lambdaRate_[i] = 1000*limitedStretchRate(stage);
+    lambdaRate_[i] = 1000*limitedStretchRate(stage, maxLambdaRate_);
     scalar y[NUM_STATES], rates[NUM_STATES], a[NUM_ALGEBRAIC] = {};
     for (label j=0; j<NUM_STATES; ++j) y[j] = state(i, j);
     a[AV_Cai] = stage[CouplingSignal::CAI];
     a[AV_lambda] = stage[CouplingSignal::STRETCH];
-    a[AV_lambda_rate] = limitedStretchRate(stage);
+    a[AV_lambda_rate] = limitedStretchRate(stage, maxLambdaRate_);
     LandNiedererTWorld2025computeVariables(t, CONSTANTS_.data(), rates, y, a);
     for (label j=0; j<NUM_STATES; ++j) rate(i, j) = rates[j];
     if (persistAlgebraics_)

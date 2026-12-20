@@ -19,8 +19,6 @@ License
 
 #include "LandNiedererBatched.H"
 #include "addToRunTimeSelectionTable.H"
-#include "fvcGrad.H"
-#include "restartStateIO.H"
 
 #include "../LandNiederer/LandNiederer_2017.H"
 
@@ -66,53 +64,6 @@ const char* const* LandNiedererBatched::ioAlgebraicNames() const
 }
 
 
-void LandNiedererBatched::updateDerivedConstants()
-{
-    CONSTANTS_[AC_k_ws] = 0.004 * CONSTANTS_[AC_mu];
-    CONSTANTS_[AC_k_uw] = 0.026 * CONSTANTS_[AC_nu];
-
-    CONSTANTS_[AC_cdw] =
-        CONSTANTS_[AC_phi]
-      * CONSTANTS_[AC_k_uw]
-      * (1.0 - CONSTANTS_[AC_dr])
-      * (1.0 - CONSTANTS_[AC_wfrac])
-      / ((1.0 - CONSTANTS_[AC_dr]) * CONSTANTS_[AC_wfrac]);
-
-    CONSTANTS_[AC_cds] =
-        CONSTANTS_[AC_phi]
-      * CONSTANTS_[AC_k_ws]
-      * (1.0 - CONSTANTS_[AC_dr])
-      * CONSTANTS_[AC_wfrac]
-      / CONSTANTS_[AC_dr];
-
-    CONSTANTS_[AC_k_wu] =
-        CONSTANTS_[AC_k_uw]
-      * (1.0 / CONSTANTS_[AC_wfrac] - 1.0)
-      - CONSTANTS_[AC_k_ws];
-
-    CONSTANTS_[AC_k_su] =
-        CONSTANTS_[AC_k_ws]
-      * (1.0 / CONSTANTS_[AC_dr] - 1.0)
-      * CONSTANTS_[AC_wfrac];
-
-    CONSTANTS_[AC_A] =
-        (0.25 * CONSTANTS_[AC_TOT_A])
-      / ((1.0 - CONSTANTS_[AC_dr]) * CONSTANTS_[AC_wfrac]
-         + CONSTANTS_[AC_dr])
-      * (CONSTANTS_[AC_dr] / 0.25);
-
-    CONSTANTS_[AC_XSSS] = CONSTANTS_[AC_dr] * 0.5;
-    CONSTANTS_[AC_XWSS] =
-        (1.0 - CONSTANTS_[AC_dr]) * CONSTANTS_[AC_wfrac] * 0.5;
-
-    CONSTANTS_[AC_ktm_block] =
-        CONSTANTS_[AC_ktm_unblock]
-      * std::pow(CONSTANTS_[AC_perm50], CONSTANTS_[AC_nperm])
-      * 0.5
-      / (0.5 - CONSTANTS_[AC_XSSS] - CONSTANTS_[AC_XWSS]);
-}
-
-
 LandNiedererBatched::LandNiedererBatched
 (
     const dictionary& dict,
@@ -121,10 +72,8 @@ LandNiedererBatched::LandNiedererBatched
 :
     batchedActiveTensionModel(dict, num, NUM_STATES, NUM_ALGEBRAIC),
     CONSTANTS_(NUM_CONSTANTS, 0.0),
-    prevLambda_(num, 1.0),
     lambdaRate_(num, 0.0),
-    maxLambdaRate_(readMaxLambdaRate(dict, "LandNiedererBatched")),
-    restartTa_(num, 0.0)
+    maxLambdaRate_(readMaxLambdaRate(dict, "LandNiedererBatched"))
 {
     const word requestedSignal = dict_.lookupOrDefault<word>("couplingSignal", "Cai");
     if (!(requestedSignal == "Cai" || requestedSignal == "cai"))
@@ -144,32 +93,22 @@ LandNiedererBatched::LandNiedererBatched
         protoStates.data()
     );
 
-    if (dict_.found("constants"))
+    if
+    (
+        readOverrides
+        (
+            dict_, "constants", LandNiedererCONSTANTS_NAMES, NUM_CONSTANTS,
+            CONSTANTS_.data()
+        )
+    )
     {
-        const dictionary& constants = dict_.subDict("constants");
-        for (label constantI = 0; constantI < NUM_CONSTANTS; ++constantI)
-        {
-            const word name(LandNiedererCONSTANTS_NAMES[constantI]);
-            if (constants.found(name))
-            {
-                CONSTANTS_[constantI] = constants.get<scalar>(name);
-            }
-        }
-        updateDerivedConstants();
+        LandNiederer2017deriveConstants(CONSTANTS_.data());
     }
-
-    if (dict_.found("initialStates"))
-    {
-        const dictionary& initialStates = dict_.subDict("initialStates");
-        for (label stateI = 0; stateI < NUM_STATES; ++stateI)
-        {
-            const word name(LandNiedererSTATES_NAMES[stateI]);
-            if (initialStates.found(name))
-            {
-                protoStates[stateI] = initialStates.get<scalar>(name);
-            }
-        }
-    }
+    readOverrides
+    (
+        dict_, "initialStates", LandNiedererSTATES_NAMES, NUM_STATES,
+        protoStates.data()
+    );
 
     for (label cellI = 0; cellI < nCells_; ++cellI)
     {
@@ -209,7 +148,7 @@ void LandNiedererBatched::evaluateReaction
     LandNiederer2017evaluate
     (
         t, CONSTANTS_.data(), y.begin(), rates.begin(), a.begin(),
-        scaledDriveSignal(stage[CouplingSignal::CAI]), stage[CouplingSignal::STRETCH], limitedStretchRate(stage)
+        scaledDriveSignal(stage[CouplingSignal::CAI]), stage[CouplingSignal::STRETCH], limitedStretchRate(stage, maxLambdaRate_)
     );
 }
 
@@ -219,7 +158,7 @@ void LandNiedererBatched::acceptReaction
 )
 {
     prevLambda_[i] = stage[CouplingSignal::STRETCH];
-    lambdaRate_[i] = 1000*limitedStretchRate(stage);
+    lambdaRate_[i] = 1000*limitedStretchRate(stage, maxLambdaRate_);
     batchedActiveTensionModel::acceptReaction(i, t, input, stage);
 }
 
@@ -302,114 +241,6 @@ void LandNiedererBatched::downloadCUDATension(scalarField& Ta) const
     cuda_.downloadAlgebraicRow(Ta.data(), AV_Ta, nCells_);
 }
 #endif
-
-
-bool LandNiedererBatched::readRestartState(const fvMesh& mesh)
-{
-    const fileName statePath = restartStateIO::path(mesh, type() + "State");
-    if (!isFile(statePath))
-    {
-        return false;
-    }
-
-    syncAllToIO();
-    std::ifstream input(statePath.c_str(), std::ios::binary);
-    if (!input)
-    {
-        FatalErrorInFunction
-            << "Cannot read restart state file " << statePath << exit(FatalError);
-    }
-    restartStateIO::validateHeader
-    (
-        type(), nStates_ + 1, nCells_, input, statePath
-    );
-
-    for (label cellI = 0; cellI < nCells_; ++cellI)
-    {
-        for (label stateI = 0; stateI < nStates_; ++stateI)
-        {
-            ioStates_[cellI][stateI] = restartStateIO::readScalar(input, statePath);
-            restartStateIO::checkValue(ioStates_[cellI][stateI], statePath);
-        }
-        prevLambda_[cellI] = restartStateIO::readScalar(input, statePath);
-        restartStateIO::checkValue(prevLambda_[cellI], statePath);
-    }
-
-    syncStatesFromIO();
-    core_.clearTransientSolveData(persistAlgebraics_);
-    lambdaRate_ = 0.0;
-    return true;
-}
-
-
-void LandNiedererBatched::writeRestartState(const fvMesh& mesh) const
-{
-    const fileName statePath = restartStateIO::path(mesh, type() + "State");
-    syncAllToIO();
-    std::ofstream output(statePath.c_str(), std::ios::binary | std::ios::trunc);
-    if (!output)
-    {
-        FatalErrorInFunction
-            << "Cannot write restart state file " << statePath << exit(FatalError);
-    }
-    restartStateIO::writeHeader(type(), nStates_ + 1, nCells_, output);
-
-    for (label cellI = 0; cellI < nCells_; ++cellI)
-    {
-        for (label stateI = 0; stateI < nStates_; ++stateI)
-        {
-            restartStateIO::checkValue(ioStates_[cellI][stateI], statePath);
-            restartStateIO::writeScalar(output, ioStates_[cellI][stateI], statePath);
-        }
-        restartStateIO::checkValue(prevLambda_[cellI], statePath);
-        restartStateIO::writeScalar(output, prevLambda_[cellI], statePath);
-    }
-}
-
-
-void LandNiedererBatched::refreshRestartState(const fvMesh& mesh)
-{
-    syncAllToIO();
-    const volVectorField& D = mesh.lookupObject<volVectorField>("D");
-    const volVectorField& f0 = mesh.lookupObject<volVectorField>("f0");
-    const volTensorField gradD(fvc::grad(D));
-    CellScratch scratch(nStates_, nAlgebraics_);
-    BatchedTensionBackend backend(*this);
-    lambdaRate_ = 0.0;
-    for (label cellI = 0; cellI < nCells_; ++cellI)
-    {
-        const tensor F(I + gradD[cellI].T());
-        backend.gatherCellState(cellI, scratch.stateValues);
-        scratch.resetPrimary();
-        backend.evaluateScratchAtTime
-        (
-            cellI,
-            mesh.time().value()*timeScaleFactor(),
-            coupledDriveSignal(cellI),
-            mag(F & f0[cellI]),
-            scratch
-        );
-        backend.syncEvaluatedOutputs(cellI, scratch);
-        restartTa_[cellI] = backend.activeTensionFromScratch(cellI, scratch);
-    }
-
-    ioSynchronized_ = false;
-}
-
-
-bool LandNiedererBatched::restartTension(scalarField& Ta) const
-{
-    if (Ta.size() != nCells_)
-    {
-        return false;
-    }
-
-    for (label cellI = 0; cellI < nCells_; ++cellI)
-    {
-        Ta[cellI] = restartTa_[cellI];
-    }
-    return true;
-}
 
 } // End namespace Foam
 

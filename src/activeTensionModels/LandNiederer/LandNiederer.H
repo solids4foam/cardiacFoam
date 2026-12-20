@@ -62,20 +62,11 @@ class LandNiederer
     PtrList<scalarField> RATES_;
 
     mutable scalarField CONSTANTS_;
-    scalarField prevLambda_;
     //- Fibre stretch-rate cap [1/s], as in LandNiedererTWorld
     scalar maxLambdaRate_;
 
-    //- Stretch rate (1/ms) of a coupled stage, within the cap
-    scalar limitedStretchRate(const cellSignals& stage) const
-    {
-        return limitStretchRate(stage[CouplingSignal::STRETCH_RATE], 1e-3*maxLambdaRate_);
-    }
-
     mutable scalar currentLambda_;
     mutable scalar currentLambdaRate_;
-
-    void updateDerivedConstants();
 
 protected:
 
@@ -120,6 +111,11 @@ protected:
         return NUM_ALGEBRAIC;
     }
 
+    virtual bool storesStretch() const override
+    {
+        return true;
+    }
+
     virtual CouplingSignal driveSignal() const override
     {
         return CouplingSignal::CAI;
@@ -148,7 +144,6 @@ public:
 
     OverrideTypeName("LandNiederer");
 
-    scalar previousStretch(label i) const override { return prevLambda_[i]; }
     const cellOdeModel* cellOde() const override { return this; }
     cellStateView cellStorage(unsigned) override
     {
@@ -167,7 +162,7 @@ public:
     }
     couplingSignalSet rateSignals() const override
     {
-        return couplingSignalBit(CouplingSignal::ACTIVE_TENSION);
+        return tensionRateSignals();
     }
     void cellRates
     (
@@ -191,6 +186,12 @@ public:
     virtual bool readRestartState(const fvMesh& mesh) override;
 
     virtual void writeRestartState(const fvMesh& mesh) const override;
+
+    virtual void refreshRestartState
+    (
+        const fvMesh& mesh,
+        const scalarField& lambda
+    ) override;
 
     virtual bool restartTension(scalarField& Ta) const override;
 

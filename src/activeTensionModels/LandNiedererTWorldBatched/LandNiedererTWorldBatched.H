@@ -29,8 +29,8 @@ Author
 #ifndef LandNiedererTWorldBatched_H
 #define LandNiedererTWorldBatched_H
 
-#include "LandTWorldCell.H"
 #include "batchedActiveTensionModel.H"
+#include "landStretchRate.H"
 #include "../LandNiedererTWorld/LandNiedererTWorld_2025Names.H"
 #include "overrideTypeName.H"
 
@@ -39,22 +39,16 @@ namespace Foam
 
 class LandNiedererTWorldBatched
 :
-    public LandTWorldCell,
     public batchedActiveTensionModel
 {
-    scalarField& tensionConstants() const override { return CONSTANTS_; }
-    scalar stretchRateLimit() const override { return 1e-3*maxLambdaRate_; }
-
     LandNiedererTWorldBatched(const LandNiedererTWorldBatched&) = delete;
     void operator=(const LandNiedererTWorldBatched&) = delete;
 
     mutable scalarField CONSTANTS_;
-    mutable scalarField prevLambda_;
     mutable scalarField lambdaRate_;
 
     //- Cap of the stretch rate passed to the model
     scalar maxLambdaRate_;
-    mutable scalarField restartTa_;
 
 protected:
 
@@ -70,6 +64,11 @@ protected:
     virtual label ioNumConstants() const override
     {
         return NUM_CONSTANTS;
+    }
+
+    virtual bool storesStretch() const override
+    {
+        return true;
     }
 
     virtual CouplingSignal driveSignal() const override
@@ -113,12 +112,16 @@ protected:
 #endif
 
 public:
-    scalar previousStretch(label i) const override { return prevLambda_[i]; }
+    label troponinStateIndex() const override { return Ca_TRPN; }
+    void evaluateReaction
+    (
+        label, scalar, const cellOdeInputs&, const cellSignals&,
+        const scalarUList&, scalarUList&, scalarUList&
+    ) const override;
     void acceptReaction
     (
         label, scalar, const cellOdeInputs&, const cellSignals&
     ) override;
-    const cellOdeModel* cellOde() const override { return this; }
 
     OverrideTypeName("LandNiedererTWorldBatched");
 
@@ -148,13 +151,6 @@ public:
         scalarField& Ta
     ) override;
 
-    virtual bool readRestartState(const fvMesh& mesh) override;
-
-    virtual void writeRestartState(const fvMesh& mesh) const override;
-
-    virtual void refreshRestartState(const fvMesh& mesh) override;
-
-    virtual bool restartTension(scalarField& Ta) const override;
 };
 
 } // End namespace Foam

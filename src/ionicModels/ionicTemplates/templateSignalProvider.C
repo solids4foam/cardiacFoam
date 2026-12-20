@@ -46,7 +46,8 @@ templateSignalProvider::templateSignalProvider
     const dictionary* heterogeneityDictPtr
 )
 :
-    activationTime_(lookupActivationTime(mesh)),
+    activationTime_(&lookupActivationTime(mesh).primitiveField()),
+    clock_(&mesh.time().value()),
     templates_(),
     weights_()
 {
@@ -54,6 +55,170 @@ templateSignalProvider::templateSignalProvider
     (
         mesh, templatesDict, heterogeneityDictPtr, templates_, weights_
     );
+}
+
+
+templateSignalProvider::templateSignalProvider
+(
+    const List<ionicTemplates::DynamicTemplate>& templates,
+    const List<scalarField>& weights,
+    const scalarField* activationTime,
+    const scalar* clock
+)
+:
+    activationTime_(activationTime),
+    clock_(clock),
+    templates_(templates),
+    weights_(weights)
+{}
+
+
+scalar templateSignalProvider::interpolate
+(
+    scalar localTime,
+    const scalar* times,
+    const scalar* values,
+    label numSamples
+)
+{
+    if (numSamples < 2) return 0.0;
+    if (localTime <= times[0]) return values[0];
+    if (localTime >= times[numSamples - 1]) return values[numSamples - 1];
+
+    // Direct index for a uniform time step, a bisection where it is not
+    const scalar dt = times[1] - times[0];
+    label lo = static_cast<label>((localTime - times[0]) / dt);
+
+    if (lo < 0) lo = 0;
+    if (lo >= numSamples - 1) lo = numSamples - 2;
+
+    if (localTime < times[lo] || localTime > times[lo + 1])
+    {
+        label hi = numSamples - 1;
+        lo = 0;
+        while (hi - lo > 1)
+        {
+            const label mid = (lo + hi)/2;
+            if (times[mid] <= localTime) lo = mid;
+            else hi = mid;
+        }
+    }
+
+    const scalar alpha =
+        (localTime - times[lo])/(times[lo + 1] - times[lo]);
+
+    return (1.0 - alpha)*values[lo] + alpha*values[lo + 1];
+}
+
+
+scalar templateSignalProvider::interpolateSlope
+(
+    scalar localTime,
+    const scalar* times,
+    const scalar* values,
+    label numSamples
+)
+{
+    if (numSamples < 2) return 0.0;
+    if (localTime <= times[0]) return 0.0;
+    if (localTime >= times[numSamples - 1]) return 0.0;
+
+    const scalar dt = times[1] - times[0];
+    label lo = static_cast<label>((localTime - times[0]) / dt);
+
+    if (lo < 0) lo = 0;
+    if (lo >= numSamples - 1) lo = numSamples - 2;
+
+    if (localTime < times[lo] || localTime > times[lo + 1])
+    {
+        label hi = numSamples - 1;
+        lo = 0;
+        while (hi - lo > 1)
+        {
+            const label mid = (lo + hi)/2;
+            if (times[mid] <= localTime) lo = mid;
+            else hi = mid;
+        }
+    }
+
+    return (values[lo + 1] - values[lo])/(times[lo + 1] - times[lo]);
+}
+
+
+scalar templateSignalProvider::localTime(const label i) const
+{
+    const scalar tau = (*activationTime_)[i];
+    return tau < 0 ? -GREAT : *clock_ - tau;
+}
+
+
+scalar templateSignalProvider::regionValue
+(
+    const label r,
+    const CouplingSignal s,
+    const scalar localTime
+) const
+{
+    const scalarField& values = series(r, s);
+    return interpolate
+    (
+        localTime, templates_[r].times.cdata(), values.cdata(), values.size()
+    );
+}
+
+
+scalar templateSignalProvider::regionSlope
+(
+    const label r,
+    const CouplingSignal s,
+    const scalar localTime
+) const
+{
+    const scalarField& values = series(r, s);
+    return interpolateSlope
+    (
+        localTime, templates_[r].times.cdata(), values.cdata(), values.size()
+    );
+}
+
+
+scalar templateSignalProvider::value
+(
+    const label i,
+    const CouplingSignal s,
+    const scalar localTime
+) const
+{
+    scalar sum = 0;
+    forAll(templates_, r)
+    {
+        const scalar w = weights_[r][i];
+        if (w != 0)
+        {
+            sum += w*regionValue(r, s, localTime);
+        }
+    }
+    return sum;
+}
+
+
+scalar templateSignalProvider::slope
+(
+    const label i,
+    const CouplingSignal s,
+    const scalar localTime
+) const
+{
+    scalar sum = 0;
+    forAll(templates_, r)
+    {
+        const scalar w = weights_[r][i];
+        if (w != 0)
+        {
+            sum += w*regionSlope(r, s, localTime);
+        }
+    }
+    return sum;
 }
 
 
@@ -70,32 +235,7 @@ scalar templateSignalProvider::signal
             << exit(FatalError);
     }
 
-    const scalar tau = activationTime_[i];
-    const scalar localTime =
-        tau < 0 ? -GREAT : activationTime_.time().value() - tau;
-
-    scalar value = 0;
-    forAll(templates_, r)
-    {
-        const scalar w = weights_[r][i];
-        if (w == 0)
-        {
-            continue;
-        }
-        const ionicTemplates::DynamicTemplate& tpl = templates_[r];
-        const scalarField& values =
-            s == CouplingSignal::CAI ? tpl.valuesCai : tpl.valuesMv;
-        value +=
-            w
-           *ionicTemplates::evaluateTemplate
-            (
-                localTime,
-                tpl.times.cdata(),
-                values.cdata(),
-                values.size()
-            );
-    }
-    return value;
+    return value(i, s, localTime(i));
 }
 
 } // End namespace Foam

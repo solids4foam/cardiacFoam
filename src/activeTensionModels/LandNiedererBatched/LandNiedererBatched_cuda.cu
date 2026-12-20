@@ -8,86 +8,33 @@ License
     option) any later version.
 \*---------------------------------------------------------------------------*/
 
-#include <cuda_runtime.h>
-#include <cstdio>
-
 #ifndef CARDIAC_HOST_DEVICE
 #define CARDIAC_HOST_DEVICE __host__ __device__
 #endif
 
 #include "../LandNiederer/LandNiederer_2017.H"
-
-#define CUDA_LAND_NIEDERER_CHECK()                                           \
-    do                                                                        \
-    {                                                                         \
-        const cudaError_t error = cudaGetLastError();                         \
-        if (error != cudaSuccess)                                             \
-        {                                                                     \
-            fprintf                                                           \
-            (                                                                 \
-                stderr,                                                       \
-                "[cardiacFoam CUDA] kernel error at %s:%d: %s\\n",         \
-                __FILE__, __LINE__, cudaGetErrorString(error)                \
-            );                                                                \
-            abort();                                                          \
-        }                                                                     \
-    } while (0)
+#include "../activeTensionModel/batchedActiveTensionKernel.cuh"
 
 namespace Foam
 {
 namespace
 {
 
-constexpr int landNiedererBlockSize = 256;
-
-__global__ void landNiedererBatchedKernel
-(
-    const double* __restrict__ constants,
-    const int nCells,
-    const double* __restrict__ states,
-    double* __restrict__ rates,
-    double* __restrict__ algebraics
-)
+struct landNiedererRates
 {
-    const int cellI = blockIdx.x * blockDim.x + threadIdx.x;
-    if (cellI >= nCells)
-    {
-        return;
-    }
+    const double* constants;
 
-    double localStates[NUM_STATES];
-    double localRates[NUM_STATES];
-    double localAlgebraics[NUM_ALGEBRAIC];
-
-    for (int stateI = 0; stateI < NUM_STATES; ++stateI)
-    {
-        localStates[stateI] = states[stateI * nCells + cellI];
-    }
-    for (int algebraicI = 0; algebraicI < NUM_ALGEBRAIC; ++algebraicI)
-    {
-        localAlgebraics[algebraicI] = algebraics[algebraicI * nCells + cellI];
-    }
-
-    LandNiederer2017computeVariables
+    __device__ void operator()
     (
-        0.0,
-        const_cast<double*>(constants),
-        localRates,
-        localStates,
-        localAlgebraics
-    );
-
-    for (int stateI = 0; stateI < NUM_STATES; ++stateI)
+        int, double* states, double* rates, double* algebraics
+    ) const
     {
-        // Keep ODE rates in model units (ms^-1), as the host batched
-        // executor does before its time-scaled Euler update.
-        rates[stateI * nCells + cellI] = localRates[stateI];
+        LandNiederer2017computeVariables
+        (
+            0.0, const_cast<double*>(constants), rates, states, algebraics
+        );
     }
-    for (int algebraicI = 0; algebraicI < NUM_ALGEBRAIC; ++algebraicI)
-    {
-        algebraics[algebraicI * nCells + cellI] = localAlgebraics[algebraicI];
-    }
-}
+};
 
 } // End unnamed namespace
 
@@ -101,17 +48,11 @@ void launchLandNiedererBatchedKernel
     double* deviceAlgebraics
 )
 {
-    const int nBlocks =
-        (nCells + landNiedererBlockSize - 1) / landNiedererBlockSize;
-    landNiedererBatchedKernel<<<nBlocks, landNiedererBlockSize>>>
+    launchGatherRatesScatter<NUM_STATES, NUM_ALGEBRAIC>
     (
-        deviceConstants,
-        nCells,
-        deviceStates,
-        deviceRates,
-        deviceAlgebraics
+        nCells, deviceStates, deviceRates, deviceAlgebraics,
+        landNiedererRates{deviceConstants}
     );
-    CUDA_LAND_NIEDERER_CHECK();
 }
 
 } // End namespace Foam

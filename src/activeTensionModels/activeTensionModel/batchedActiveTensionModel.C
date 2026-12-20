@@ -57,6 +57,7 @@ batchedActiveTensionModel::batchedActiveTensionModel
     ioRates_(nIntegrationPoints),
     ioAlgebraics_(nIntegrationPoints),
     ioSynchronized_(false),
+    restartTa_(nIntegrationPoints, 0.0),
     solveScratch_(),
     solveScratchThreads_(-1)
 #ifdef HAS_CUDA
@@ -412,7 +413,7 @@ bool batchedActiveTensionModel::supportsRestartState() const
 bool batchedActiveTensionModel::readRestartState(const fvMesh& mesh)
 {
     syncAllToIO();
-    if (!restartStateIO::readStates(mesh, type(), nStates_, ioStates_))
+    if (!readStateFile(mesh, ioStates_))
     {
         return false;
     }
@@ -446,11 +447,15 @@ bool batchedActiveTensionModel::setStates(const UList<scalarField>& states)
 void batchedActiveTensionModel::writeRestartState(const fvMesh& mesh) const
 {
     syncAllToIO();
-    restartStateIO::writeStates(mesh, type(), nStates_, ioStates_);
+    writeStateFile(mesh, ioStates_);
 }
 
 
-void batchedActiveTensionModel::refreshRestartState(const fvMesh& mesh)
+void batchedActiveTensionModel::refreshRestartState
+(
+    const fvMesh& mesh,
+    const scalarField& lambda
+)
 {
     syncAllToIO();
     CellScratch scratch(nStates_, nAlgebraics_);
@@ -465,10 +470,11 @@ void batchedActiveTensionModel::refreshRestartState(const fvMesh& mesh)
             cellI,
             mesh.time().value()*timeScaleFactor(),
             coupledDriveSignal(cellI),
-            1.0,
+            lambda[cellI],
             scratch
         );
         backend.syncEvaluatedOutputs(cellI, scratch);
+        restartTa_[cellI] = backend.activeTensionFromScratch(cellI, scratch);
     }
 
     ioSynchronized_ = false;
@@ -482,24 +488,7 @@ bool batchedActiveTensionModel::restartTension(scalarField& Ta) const
         return false;
     }
 
-    CellScratch scratch(nStates_, nAlgebraics_);
-    BatchedTensionBackend backend(*this);
-
-    for (label cellI = 0; cellI < nCells_; ++cellI)
-    {
-        backend.gatherCellState(cellI, scratch.stateValues);
-        scratch.resetPrimary();
-        backend.evaluateScratchAtTime
-        (
-            cellI,
-            0.0,
-            coupledDriveSignal(cellI),
-            1.0,
-            scratch
-        );
-        Ta[cellI] = backend.activeTensionFromScratch(cellI, scratch);
-    }
-
+    Ta = restartTa_;
     return true;
 }
 
@@ -532,6 +521,7 @@ void batchedActiveTensionModel::reactionBlock::cellRates
     model_.evaluateReaction(i, t*scale, input, stage, values, r, a);
     stage[CouplingSignal::ACTIVE_TENSION] = model_.activeTensionFromHotPath(i, values, a);
     forAll(r, j) r[j] *= scale;
+    model_.publishTroponinRate(rates, stage);
 }
 
 void batchedActiveTensionModel::pointRates

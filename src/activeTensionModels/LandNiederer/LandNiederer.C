@@ -21,10 +21,6 @@ License
 #include "LandNiederer_2017.H"
 #include "addToRunTimeSelectionTable.H"
 #include "error.H"
-#include "fvcGrad.H"
-#include "restartStateIO.H"
-
-#include <fstream>
 
 namespace Foam
 {
@@ -51,53 +47,6 @@ const char* const* LandNiederer::ioAlgebraicNames() const
 }
 
 
-void LandNiederer::updateDerivedConstants()
-{
-    CONSTANTS_[AC_k_ws] = 0.004 * CONSTANTS_[AC_mu];
-    CONSTANTS_[AC_k_uw] = 0.026 * CONSTANTS_[AC_nu];
-
-    CONSTANTS_[AC_cdw] =
-        CONSTANTS_[AC_phi]
-      * CONSTANTS_[AC_k_uw]
-      * (1.0 - CONSTANTS_[AC_dr])
-      * (1.0 - CONSTANTS_[AC_wfrac])
-      / ((1.0 - CONSTANTS_[AC_dr]) * CONSTANTS_[AC_wfrac]);
-
-    CONSTANTS_[AC_cds] =
-        CONSTANTS_[AC_phi]
-      * CONSTANTS_[AC_k_ws]
-      * (1.0 - CONSTANTS_[AC_dr])
-      * CONSTANTS_[AC_wfrac]
-      / CONSTANTS_[AC_dr];
-
-    CONSTANTS_[AC_k_wu] =
-        CONSTANTS_[AC_k_uw]
-      * (1.0 / CONSTANTS_[AC_wfrac] - 1.0)
-      - CONSTANTS_[AC_k_ws];
-
-    CONSTANTS_[AC_k_su] =
-        CONSTANTS_[AC_k_ws]
-      * (1.0 / CONSTANTS_[AC_dr] - 1.0)
-      * CONSTANTS_[AC_wfrac];
-
-    CONSTANTS_[AC_A] =
-        (0.25 * CONSTANTS_[AC_TOT_A])
-      / ((1.0 - CONSTANTS_[AC_dr]) * CONSTANTS_[AC_wfrac]
-         + CONSTANTS_[AC_dr])
-      * (CONSTANTS_[AC_dr] / 0.25);
-
-    CONSTANTS_[AC_XSSS] = CONSTANTS_[AC_dr] * 0.5;
-    CONSTANTS_[AC_XWSS] =
-        (1.0 - CONSTANTS_[AC_dr]) * CONSTANTS_[AC_wfrac] * 0.5;
-
-    CONSTANTS_[AC_ktm_block] =
-        CONSTANTS_[AC_ktm_unblock]
-      * std::pow(CONSTANTS_[AC_perm50], CONSTANTS_[AC_nperm])
-      * 0.5
-      / (0.5 - CONSTANTS_[AC_XSSS] - CONSTANTS_[AC_XWSS]);
-}
-
-
 LandNiederer::LandNiederer
 (
     const dictionary& dict,
@@ -110,7 +59,6 @@ LandNiederer::LandNiederer
     ALGEBRAIC_(nIntegrationPoints),
     RATES_(nIntegrationPoints),
     CONSTANTS_(NUM_CONSTANTS, 0.0),
-    prevLambda_(nIntegrationPoints, 1.0),
     maxLambdaRate_(readMaxLambdaRate(dict, "LandNiederer")),
     currentLambda_(1.0),
     currentLambdaRate_(0.0)
@@ -125,32 +73,22 @@ LandNiederer::LandNiederer
         protoStates.data()
     );
 
-    if (dict_.found("constants"))
+    if
+    (
+        readOverrides
+        (
+            dict_, "constants", LandNiedererCONSTANTS_NAMES, NUM_CONSTANTS,
+            CONSTANTS_.data()
+        )
+    )
     {
-        const dictionary& constants = dict_.subDict("constants");
-        for (label constantI = 0; constantI < NUM_CONSTANTS; ++constantI)
-        {
-            const word name(LandNiedererCONSTANTS_NAMES[constantI]);
-            if (constants.found(name))
-            {
-                CONSTANTS_[constantI] = constants.get<scalar>(name);
-            }
-        }
-        updateDerivedConstants();
+        LandNiederer2017deriveConstants(CONSTANTS_.data());
     }
-
-    if (dict_.found("initialStates"))
-    {
-        const dictionary& initialStates = dict_.subDict("initialStates");
-        for (label stateI = 0; stateI < NUM_STATES; ++stateI)
-        {
-            const word name(LandNiedererSTATES_NAMES[stateI]);
-            if (initialStates.found(name))
-            {
-                protoStates[stateI] = initialStates.get<scalar>(name);
-            }
-        }
-    }
+    readOverrides
+    (
+        dict_, "initialStates", LandNiedererSTATES_NAMES, NUM_STATES,
+        protoStates.data()
+    );
 
     forAll(STATES_, integrationPtI)
     {
@@ -188,7 +126,7 @@ void LandNiederer::cellRates
     LandNiederer2017evaluate
     (
         t, CONSTANTS_.data(), y, rates, a, scaledDriveSignal(stage[CouplingSignal::CAI]),
-        stage[CouplingSignal::STRETCH], limitedStretchRate(stage)
+        stage[CouplingSignal::STRETCH], limitedStretchRate(stage, maxLambdaRate_)
     );
     stage[CouplingSignal::ACTIVE_TENSION] = a[AV_Ta];
 }
@@ -208,7 +146,7 @@ void LandNiederer::acceptReaction
     LandNiederer2017evaluate
     (
         t, CONSTANTS_.data(), STATES_[i].cdata(), RATES_[i].data(), ALGEBRAIC_[i].data(),
-        scaledDriveSignal(stage[CouplingSignal::CAI]), stage[CouplingSignal::STRETCH], limitedStretchRate(stage)
+        scaledDriveSignal(stage[CouplingSignal::CAI]), stage[CouplingSignal::STRETCH], limitedStretchRate(stage, maxLambdaRate_)
     );
 }
 
@@ -305,57 +243,25 @@ void LandNiederer::solveAtPoint
 
 bool LandNiederer::readRestartState(const fvMesh& mesh)
 {
-    const fileName statePath = restartStateIO::path(mesh, "LandNiedererState");
-    if (!isFile(statePath))
-    {
-        return false;
-    }
+    return readStateFile(mesh, STATES_);
+}
 
-    std::ifstream input(statePath.c_str(), std::ios::binary);
-    if (!input)
-    {
-        FatalErrorInFunction
-            << "Cannot read restart state file " << statePath << exit(FatalError);
-    }
-    restartStateIO::validateHeader
-    (
-        "LandNiederer", NUM_STATES + 1, STATES_.size(), input, statePath
-    );
 
-    forAll(STATES_, integrationPtI)
-    {
-        forAll(STATES_[integrationPtI], stateI)
-        {
-            STATES_[integrationPtI][stateI] =
-                restartStateIO::readScalar(input, statePath);
-            restartStateIO::checkValue(STATES_[integrationPtI][stateI], statePath);
-        }
-        prevLambda_[integrationPtI] = restartStateIO::readScalar(input, statePath);
-        restartStateIO::checkValue(prevLambda_[integrationPtI], statePath);
-    }
-
-    scalarField stretch(prevLambda_);
-    if (mesh.foundObject<volVectorField>("D"))
-    {
-        const auto& D = mesh.lookupObject<volVectorField>("D");
-        const auto& f0 = mesh.lookupObject<volVectorField>("f0");
-        const volTensorField gradD(fvc::grad(D));
-        forAll(stretch, i)
-        {
-            const tensor F(I + gradD[i].T());
-            stretch[i] = mag(F & f0[i]);
-        }
-    }
+void LandNiederer::refreshRestartState
+(
+    const fvMesh& mesh,
+    const scalarField& lambda
+)
+{
     const scalar t = scaledTime(mesh.time().value());
 
     forAll(STATES_, integrationPtI)
     {
-        const scalar lambda = stretch[integrationPtI];
         const scalar cai = coupledDriveSignal(integrationPtI);
         scalarField& algebraic = ALGEBRAIC_[integrationPtI];
 
         algebraic[AV_Cai] = cai;
-        algebraic[AV_lambda] = lambda;
+        algebraic[AV_lambda] = lambda[integrationPtI];
         algebraic[AV_lambda_rate] = 0.0;
         LandNiederer2017computeVariables
         (
@@ -366,38 +272,12 @@ bool LandNiederer::readRestartState(const fvMesh& mesh)
             algebraic.data()
         );
     }
-
-    return true;
 }
 
 
 void LandNiederer::writeRestartState(const fvMesh& mesh) const
 {
-    const fileName statePath = restartStateIO::path(mesh, "LandNiedererState");
-    std::ofstream output(statePath.c_str(), std::ios::binary | std::ios::trunc);
-    if (!output)
-    {
-        FatalErrorInFunction
-            << "Cannot write restart state file " << statePath << exit(FatalError);
-    }
-    restartStateIO::writeHeader
-    (
-        "LandNiederer", NUM_STATES + 1, STATES_.size(), output
-    );
-
-    forAll(STATES_, integrationPtI)
-    {
-        forAll(STATES_[integrationPtI], stateI)
-        {
-            restartStateIO::checkValue(STATES_[integrationPtI][stateI], statePath);
-            restartStateIO::writeScalar
-            (
-                output, STATES_[integrationPtI][stateI], statePath
-            );
-        }
-        restartStateIO::checkValue(prevLambda_[integrationPtI], statePath);
-        restartStateIO::writeScalar(output, prevLambda_[integrationPtI], statePath);
-    }
+    writeStateFile(mesh, STATES_);
 }
 
 

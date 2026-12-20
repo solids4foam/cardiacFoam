@@ -45,19 +45,10 @@ class LandNiedererBatched
     void operator=(const LandNiedererBatched&) = delete;
 
     mutable scalarField CONSTANTS_;
-    mutable scalarField prevLambda_;
     mutable scalarField lambdaRate_;
     //- Fibre stretch-rate cap [1/s], as in LandNiedererTWorld
     scalar maxLambdaRate_;
 
-    //- Stretch rate (1/ms) of a coupled stage, within the cap
-    scalar limitedStretchRate(const cellSignals& stage) const
-    {
-        return limitStretchRate(stage[CouplingSignal::STRETCH_RATE], 1e-3*maxLambdaRate_);
-    }
-    mutable scalarField restartTa_;
-
-    void updateDerivedConstants();
 
 protected:
 
@@ -73,6 +64,11 @@ protected:
     virtual label ioNumConstants() const override
     {
         return NUM_CONSTANTS;
+    }
+
+    virtual bool storesStretch() const override
+    {
+        return true;
     }
 
     virtual CouplingSignal driveSignal() const override
@@ -124,7 +120,6 @@ public:
 
     OverrideTypeName("LandNiedererBatched");
 
-    scalar previousStretch(label i) const override { return prevLambda_[i]; }
     void evaluateReaction
     (
         label, scalar, const cellOdeInputs&, const cellSignals&,
@@ -160,13 +155,6 @@ public:
         scalarField& Ta
     ) override;
 
-    virtual bool readRestartState(const fvMesh& mesh) override;
-
-    virtual void writeRestartState(const fvMesh& mesh) const override;
-
-    virtual void refreshRestartState(const fvMesh& mesh) override;
-
-    virtual bool restartTension(scalarField& Ta) const override;
 };
 
 } // End namespace Foam

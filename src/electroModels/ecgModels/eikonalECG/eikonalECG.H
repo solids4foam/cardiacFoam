@@ -36,7 +36,7 @@ Author
 #include "dictionary.H"
 #include "overrideTypeName.H"
 #include "volFields.H"
-#include "ionicTemplates.H"
+#include "templateSignalProvider.H"
 
 namespace Foam
 {
@@ -59,29 +59,21 @@ class eikonalECG
 
     infiniteMediumLeadField leadField_;
 
-    //- Index-aligned: regionWeights_[i] is the per-cell weight for
-    //  personalizedTemplates_[i] (personalized path) or for the i'th of
-    //  the 3 fixed compiled tissueTemplates.H curves, in
-    //  [endo, mid, epi] order (compiled/no-personalization path). Sized
-    //  and populated by generatePersonalizedTemplates() or
+    //- Region i of templatesPtr_ is the i'th of personalizedTemplates, or
+    //  of the 3 fixed compiled tissueTemplates.H curves selected by region
+    //  name (compiled/no-personalization path), with its per-cell weight.
+    //  Built by generatePersonalizedTemplates() or
     //  calculateTransmuralWeights().
     bool weightsCalculated_;
-    List<scalarField> regionWeights_;
+    autoPtr<templateSignalProvider> templatesPtr_;
 
-    //- Cell gradients of regionWeights_, index-aligned with it. With
+    //- Cell gradients of the region weights, index-aligned with them. With
     //  Vm = sum_k w_k U_k(t - tau), grad(Vm) has a second product-rule
     //  term, sum_k U_k(t - tau) grad(w_k), which carries the voltage
     //  difference between templates (e.g. transmural repolarisation
     //  heterogeneity). Computed once, after the weights. Empty on the
     //  manufactured-template path, which uses one template.
     List<vectorField> regionWeightGradients_;
-
-    //- Compiled-template path only: which of the 3 compiled curves
-    //  [endo, mid, epi] region i uses, matched by region name
-    //  (endocardialCells, mCells, epicardialCells), so any subset of
-    //  regions (e.g. endocardial and epicardial only) selects the right
-    //  curves.
-    labelList compiledCurveIndex_;
 
     //- Optional diagnostic: also evaluate the ECG from fvc::grad of the
     //  reconstructed Vm and report the largest difference from the
@@ -92,7 +84,6 @@ class eikonalECG
     bool personalizedTemplatesEnabled_;
     bool personalizedTemplatesGenerated_;
     dictionary personalizedTemplatesDict_;
-    List<ionicTemplates::DynamicTemplate> personalizedTemplates_;
 
     //- The ionicHeterogeneity the templates are weighted with
     dictionary heterogeneityDict_;
@@ -100,19 +91,9 @@ class eikonalECG
 
     void calculateTransmuralWeights(const ecgDomain& domain);
 
-    //- Fill regionWeightGradients_ from regionWeights_ (zero-gradient
+    //- Fill regionWeightGradients_ from the region weights (zero-gradient
     //  walls, so no spurious wall gradient).
     void calculateRegionWeightGradients(const fvMesh& mesh);
-
-    //- Template i value [V] and slope [V/s] at local time s, for the
-    //  personalized or compiled template set.
-    void evaluateRegionTemplate
-    (
-        label regionI,
-        scalar localTime,
-        scalar& value,
-        scalar& slope
-    ) const;
 
     //- Reconstructed Vm [V] (diagnostic only).
     void reconstructVm

@@ -20,8 +20,6 @@ License
 #include "LandNiedererTWorld.H"
 #include "addToRunTimeSelectionTable.H"
 #include "error.H"
-#include "fvcGrad.H"
-#include "restartStateIO.H"
 
 #include "LandNiedererTWorld_2025.H"
 
@@ -59,61 +57,27 @@ const char* const* LandNiedererTWorld::ioAlgebraicNames() const
 
 bool LandNiedererTWorld::readRestartState(const fvMesh& mesh)
 {
-    const fileName statePath =
-        restartStateIO::path(mesh, "LandNiedererTWorldState");
+    return readStateFile(mesh, STATES_);
+}
 
-    if (!isFile(statePath))
-    {
-        return false;
-    }
 
-    std::ifstream is(statePath.c_str(), std::ios::binary);
-    if (!is)
-    {
-        FatalErrorInFunction
-            << "Cannot read restart state file " << statePath
-            << exit(FatalError);
-    }
-    restartStateIO::validateHeader
-    (
-        "LandNiedererTWorld", NUM_STATES + 1, STATES_.size(), is, statePath
-    );
-
-    forAll(STATES_, integrationPtI)
-    {
-        forAll(STATES_[integrationPtI], stateI)
-        {
-            STATES_[integrationPtI][stateI] =
-                restartStateIO::readScalar(is, statePath);
-            restartStateIO::checkValue
-            (
-                STATES_[integrationPtI][stateI], statePath
-            );
-        }
-
-        prevLambda_[integrationPtI] =
-            restartStateIO::readScalar(is, statePath);
-        restartStateIO::checkValue(prevLambda_[integrationPtI], statePath);
-    }
-
-    // Isometric single cells have no solid fields.
-    if (!mesh.foundObject<volVectorField>("D")) return true;
-    const volVectorField& D = mesh.lookupObject<volVectorField>("D");
-    const volVectorField& f0 = mesh.lookupObject<volVectorField>("f0");
-    const volTensorField gradD(fvc::grad(D));
+void LandNiedererTWorld::refreshRestartState
+(
+    const fvMesh& mesh,
+    const scalarField& lambda
+)
+{
     const scalar t = scaledTime(mesh.time().value());
 
     forAll(STATES_, integrationPtI)
     {
-        const tensor F(I + gradD[integrationPtI].T());
-        const scalar lambda = mag(F & f0[integrationPtI]);
         const scalar driveVal = coupledDriveSignal(integrationPtI);
 
         currentDriveSignal_ = driveVal;
-        currentLambda_ = lambda;
+        currentLambda_ = lambda[integrationPtI];
         currentLambdaRate_ = 0.0;
         ALGEBRAIC_[integrationPtI][AV_Cai] = driveVal;
-        ALGEBRAIC_[integrationPtI][AV_lambda] = lambda;
+        ALGEBRAIC_[integrationPtI][AV_lambda] = lambda[integrationPtI];
         ALGEBRAIC_[integrationPtI][AV_lambda_rate] = 0.0;
 
         LandNiedererTWorld2025computeVariables
@@ -125,43 +89,12 @@ bool LandNiedererTWorld::readRestartState(const fvMesh& mesh)
             ALGEBRAIC_[integrationPtI].data()
         );
     }
-
-    return true;
 }
 
 
 void LandNiedererTWorld::writeRestartState(const fvMesh& mesh) const
 {
-    const fileName statePath =
-        restartStateIO::path(mesh, "LandNiedererTWorldState");
-    std::ofstream os(statePath.c_str(), std::ios::binary | std::ios::trunc);
-    if (!os)
-    {
-        FatalErrorInFunction
-            << "Cannot write restart state file " << statePath
-            << exit(FatalError);
-    }
-    restartStateIO::writeHeader
-    (
-        "LandNiedererTWorld", NUM_STATES + 1, STATES_.size(), os
-    );
-
-    forAll(STATES_, integrationPtI)
-    {
-        forAll(STATES_[integrationPtI], stateI)
-        {
-            restartStateIO::checkValue
-            (
-                STATES_[integrationPtI][stateI], statePath
-            );
-            restartStateIO::writeScalar
-            (
-                os, STATES_[integrationPtI][stateI], statePath
-            );
-        }
-        restartStateIO::checkValue(prevLambda_[integrationPtI], statePath);
-        restartStateIO::writeScalar(os, prevLambda_[integrationPtI], statePath);
-    }
+    writeStateFile(mesh, STATES_);
 }
 
 
@@ -196,7 +129,6 @@ LandNiedererTWorld::LandNiedererTWorld
     ALGEBRAIC_(nIntegrationPoints),
     RATES_(nIntegrationPoints),
     CONSTANTS_(NUM_CONSTANTS, 0.0),
-    prevLambda_(nIntegrationPoints, 1.0),
     maxLambdaRate_(readMaxLambdaRate(dict, "LandNiedererTWorld")),
     currentLambda_(1.0),
     currentLambdaRate_(0.0)
@@ -212,85 +144,22 @@ LandNiedererTWorld::LandNiedererTWorld
         protoStates.data()
     );
 
-    // Allow the user to override individual constants from the dictionary
-    if (dict.found("constants"))
+    if
+    (
+        readOverrides
+        (
+            dict, "constants", LandNiedererTWorldCONSTANTS_NAMES,
+            NUM_CONSTANTS, CONSTANTS_.data()
+        )
+    )
     {
-        const dictionary& cDict = dict.subDict("constants");
-
-        for (label k = 0; k < NUM_CONSTANTS; ++k)
-        {
-            const word name(LandNiedererTWorldCONSTANTS_NAMES[k]);
-            if (cDict.found(name))
-            {
-                CONSTANTS_[k] = cDict.get<scalar>(name);
-            }
-        }
-
-        // Re-derive dependent constants after any user override
-        // (mirrors the dependency logic in LandNiedererTWorld2025initConsts)
-        CONSTANTS_[AC_fPKA_TnI] =
-            1.45
-          - 0.45 * (1.0 - CONSTANTS_[AC_fTnI_PKA])
-                 / (1.0 - CONSTANTS_[AC_fracTnIpo]);
-
-        CONSTANTS_[AC_XSSS] = CONSTANTS_[AC_dr] * 0.5;
-        CONSTANTS_[AC_XWSS] =
-            (1.0 - CONSTANTS_[AC_dr]) * CONSTANTS_[AC_wfrac] * 0.5;
-
-        CONSTANTS_[AC_A] =
-            CONSTANTS_[AC_TOT_A] * CONSTANTS_[AC_dr]
-          / (  (1.0 - CONSTANTS_[AC_dr]) * CONSTANTS_[AC_wfrac]
-             + CONSTANTS_[AC_dr]);
-
-        CONSTANTS_[AC_PKAForceMultiplier] =
-            1.0 + 0.26 * CONSTANTS_[AC_fMyBPC_PKA];
-
-        CONSTANTS_[AC_k_uw] = 0.026 * CONSTANTS_[AC_nu];
-
-        CONSTANTS_[AC_k_ws] =
-            0.004
-          * (1.0 + CONSTANTS_[AC_fMyBPC_PKA] / 2.0)
-          * CONSTANTS_[AC_mu];
-
-        CONSTANTS_[AC_k_wu] =
-            CONSTANTS_[AC_k_uw] * (1.0 / CONSTANTS_[AC_wfrac] - 1.0)
-          - CONSTANTS_[AC_k_ws];
-
-        CONSTANTS_[AC_k_su] =
-            CONSTANTS_[AC_k_ws]
-          * (1.0 / CONSTANTS_[AC_dr] - 1.0)
-          * CONSTANTS_[AC_wfrac];
-
-        CONSTANTS_[AC_cds] =
-            CONSTANTS_[AC_phi] * CONSTANTS_[AC_k_ws]
-          * CONSTANTS_[AC_wfrac] * (1.0 - CONSTANTS_[AC_dr])
-          / CONSTANTS_[AC_dr];
-
-        CONSTANTS_[AC_cdw] =
-            CONSTANTS_[AC_phi] * CONSTANTS_[AC_k_uw]
-          * (1.0 - CONSTANTS_[AC_wfrac]) / CONSTANTS_[AC_wfrac];
-
-        CONSTANTS_[AC_ktm_block] =
-            CONSTANTS_[AC_ktm_unblock]
-          * std::pow(CONSTANTS_[AC_perm50], CONSTANTS_[AC_nperm])
-          * 0.5
-          / (0.5 - CONSTANTS_[AC_XSSS] - CONSTANTS_[AC_XWSS]);
+        LandNiedererTWorld2025deriveConstants(CONSTANTS_.data());
     }
-
-    // Allow the user to override initial state values from the dictionary
-    if (dict.found("initialStates"))
-    {
-        const dictionary& sDict = dict.subDict("initialStates");
-
-        for (label k = 0; k < NUM_STATES; ++k)
-        {
-            const word name(LandNiedererTWorldSTATES_NAMES[k]);
-            if (sDict.found(name))
-            {
-                protoStates[k] = sDict.get<scalar>(name);
-            }
-        }
-    }
+    readOverrides
+    (
+        dict, "initialStates", LandNiedererTWorldSTATES_NAMES, NUM_STATES,
+        protoStates.data()
+    );
 
     // Allocate and initialise per-integration-point storage
     forAll(STATES_, i)
@@ -429,12 +298,7 @@ void LandNiedererTWorld::solveAtPoint
 
 // ************************************************************************* //
 
-Foam::label Foam::LandTWorldCell::cellSize(unsigned) const
-{
-    return NUM_STATES;
-}
-
-void Foam::LandTWorldCell::cellRates
+void Foam::LandNiedererTWorld::cellRates
 (
     label, scalar t, const scalar* y, scalar* rates,
     const cellOdeInputs& input, cellSignals& stage, unsigned, cellGate*
@@ -443,14 +307,15 @@ void Foam::LandTWorldCell::cellRates
     scalar a[NUM_ALGEBRAIC] = {};
     a[AV_Cai] = stage[CouplingSignal::CAI];
     a[AV_lambda] = stage[CouplingSignal::STRETCH];
-    a[AV_lambda_rate] = limitedStretchRate(stage);
+    a[AV_lambda_rate] = limitedStretchRate(stage, maxLambdaRate_);
     LandNiedererTWorld2025computeVariables
     (
-        t, tensionConstants().data(), rates, const_cast<scalar*>(y), a
+        t, CONSTANTS_.data(), rates, const_cast<scalar*>(y), a
     );
-    stage[CouplingSignal::TROPONIN_BINDING_RATE] = rates[Ca_TRPN];
+    publishTroponinRate(rates, stage);
     stage[CouplingSignal::ACTIVE_TENSION] = a[AV_Ta];
 }
+
 
 void Foam::LandNiedererTWorld::acceptReaction
 (
@@ -463,6 +328,6 @@ void Foam::LandNiedererTWorld::acceptReaction
     auto* y = STATES_[i].data();
     a[AV_Cai] = stage[CouplingSignal::CAI];
     a[AV_lambda] = stage[CouplingSignal::STRETCH];
-    a[AV_lambda_rate] = limitedStretchRate(stage);
+    a[AV_lambda_rate] = limitedStretchRate(stage, maxLambdaRate_);
     LandNiedererTWorld2025computeVariables(t, CONSTANTS_.data(), rates, y, a);
 }

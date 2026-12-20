@@ -234,15 +234,13 @@ dictionary blockTemplatesDict
     const word& blockName
 )
 {
-    dictionary blockDict(templatesDict);
-    blockDict.remove("ionicModels");
-    const dictionary& region = templatesDict.subDict("ionicModels").subDict(blockName);
-    // Replace the whole solver to avoid inheriting options for another method.
-    if (region.found("ODESolver")) blockDict.remove("ODESolver");
-    blockDict.merge(region);
-    blockDict.remove("cellZone");
-    blockDict.remove("field");
-    blockDict.remove("range");
+    dictionary blockDict
+    (
+        compositeIonicModel::blockDictionary
+        (
+            templatesDict, templatesDict.subDict("ionicModels"), blockName
+        )
+    );
     blockDict.remove("ionicHeterogeneity");
 
     return blockDict;
@@ -422,6 +420,7 @@ List<DynamicTemplate> generatePersonalizedTemplates
 
     for (label p = 0; p < nPoints; ++p)
     {
+        result[p].name = anchorNames[p];
         result[p].times.setSize(nSamples);
         result[p].valuesMv.setSize(nSamples);
         result[p].valuesCai.setSize(hasCai ? nSamples : 0);
@@ -636,50 +635,27 @@ List<scalarField> regionWeights
                 hetDict.subDict("regions")
             );
 
+        const labelList regionOfCell
+        (
+            ionicHeterogeneity::cellZoneRegionOfCell
+            (
+                mesh, hetDict.subDict("regions")
+            )
+        );
+
         weights.setSize(czRegions.size());
         forAll(weights, i)
         {
             weights[i].setSize(mesh.nCells(), 0.0);
         }
 
-        boolList claimed(mesh.nCells(), false);
-
-        forAll(czRegions, regionIndex)
+        forAll(regionOfCell, cellI)
         {
-            const word& zoneName = czRegions[regionIndex].cellZone;
-            const label zoneId = mesh.cellZones().findZoneID(zoneName);
-
-            if (zoneId < 0)
+            if (regionOfCell[cellI] >= 0)
             {
-                FatalErrorInFunction
-                    << "cellZone '" << zoneName << "' (region '"
-                    << czRegions[regionIndex].name << "') not found in "
-                    << "this mesh."
-                    << exit(FatalError);
+                weights[regionOfCell[cellI]][cellI] = 1.0;
             }
-
-            const labelList& zoneCells = mesh.cellZones()[zoneId];
-
-            forAll(zoneCells, i)
-            {
-                const label cellI = zoneCells[i];
-
-                if (claimed[cellI])
-                {
-                    FatalErrorInFunction
-                        << "Cell " << cellI << " is claimed by more than "
-                        << "one cellZoneRegions entry."
-                        << exit(FatalError);
-                }
-
-                claimed[cellI] = true;
-                weights[regionIndex][cellI] = 1.0;
-            }
-        }
-
-        forAll(claimed, cellI)
-        {
-            if (!claimed[cellI] && (selected.empty() || selected[cellI]))
+            else if (selected.empty() || selected[cellI])
             {
                 FatalErrorInFunction
                     << "Cell " << cellI << " is not claimed by any "
@@ -876,12 +852,18 @@ void generateWithWeights
                 blockTemplatesDict(templatesDict, names[k])
             );
 
+            const label first = templates.size();
+
             if (blockHetPtr)
             {
                 templates.push_back
                 (
                     generate(blockDict, *blockHetPtr, mesh.time())
                 );
+                for (label j = first; j < templates.size(); ++j)
+                {
+                    templates[j].name = names[k] + '.' + templates[j].name;
+                }
                 weights.push_back
                 (
                     regionWeights(mesh, *blockHetPtr, selected)
@@ -906,6 +888,11 @@ void generateWithWeights
                     }
                 }
                 weights.push_back(uniformWeight);
+            }
+
+            for (label j = first; j < templates.size(); ++j)
+            {
+                templates[j].block = names[k];
             }
         }
     }
