@@ -185,8 +185,10 @@ electrophysiology system.
   tension model (`eikonalIonic`). `New` refuses such a myocardium in a run
   without a coupled model, and electromechanics refuses it unless the
   signal is `electro`.
-- `prePace` finds the pre-pacing on the myocardium mesh; it seeds the
-  myocardium `Vm` only where the domain has one.
+- `prePace` runs the pre-pacing the myocardium domain owns; it seeds the
+  myocardium `Vm` only where the domain has one. `prePaceToConvergence`
+  paces one single cell through its cell reaction, with the tension model
+  when one is bound.
 
 ---
 
@@ -207,10 +209,10 @@ Mounts the selected models as one `cellOdeSystem` per point.
 
 ### `cellReaction.H/C`
 
-The reaction of a domain's cells: the ionic model and, once bound, an
-active tension model in the same cell system. The myocardium domain, the
-eikonal-ionic domain, the single-cell solver and the isometric cell of
-tissue pre-pacing each hold one.
+The reaction of a domain's cells: its `ionicPopulations` and, once bound,
+an active tension model in the same cell system. The myocardium domain, the
+eikonal-ionic domain, the single-cell solver and each isometric cell of
+tissue pre-pacing hold one.
 
 - Constructed from the ionic model alone, its points read a voltage.
   Constructed with an activation-time field, every point integrates its
@@ -219,8 +221,7 @@ tissue pre-pacing each hold one.
   (`ionicModel::activationPulseDuration`); a negative time never excites.
 - `readRestartState(mesh)` reads the ionic restart state.
 - `bind(tension, dict, stretch, Ta, tensionLoaded)` mounts one system per
-  population of the ionic model; a composite contributes one per member
-  with its point map. The exchanges are the tension model's
+  population, with its point map. The exchanges are the tension model's
   `selectedExchanges()`. It rejects a restart that holds only one of the
   two model states.
 - `advance(start, dt, Vm, Iion)` takes domain time in seconds and voltage

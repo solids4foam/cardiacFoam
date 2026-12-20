@@ -25,6 +25,7 @@ Verification models: `monodomainFDAManufactured`, `bidomainFDAManufactured`,
 ```text
 src/ionicModels/
 ├── ionicModel/                    # Base class, factory, selectors, batched/GPU support headers
+├── ionicPopulations/              # The ionic populations of a domain, built from ionicProperties
 ├── ionicTemplates/                # Per-region Vm and Cai single-cell templates, templateSignalProvider
 ├── verificationModels/
 │   ├── monodomainFDAManufactured/     # Manufactured monodomain ionic wrapper
@@ -273,9 +274,26 @@ members can be combined.
   heterogeneity belongs to each member.
 
 The composite is not in the run-time selection table, since it needs the
-point-to-block map. `myocardiumDomainInterface` builds it from the
-`ionicModels` block, assigns cells to blocks from each block's `cellZone` or
-`field` range, and configures each block's `ionicHeterogeneity` on its member.
+point-to-block map. `ionicPopulations` builds it from the `ionicModels`
+block, assigns cells to blocks from each block's `cellZone` or `field`
+range, and configures each block's `ionicHeterogeneity` on its member.
+
+## Ionic populations
+
+`ionicPopulations` builds and owns the ionic model of a domain and lists
+its populations: each model with its points and the main tissue of every
+point. The myocardium, the eikonal-ionic myocardium, a conduction network,
+the single-cell solver and each pre-paced single cell are built through it.
+
+- From a dictionary alone: one model, one population of one tissue (its
+  `tissue` entry).
+- From `ionicProperties` on the myocardium: one model, or a composite with
+  one population per `ionicModels` block. Each population's
+  `ionicHeterogeneity` is configured on its model; with `namedRegions` or
+  `cellZoneRegions` its main tissues are the regions, and each point's is
+  its region (the dominant one inside a blend transition).
+- The cell reaction mounts one system per population, and pre-pacing paces
+  one single cell per main tissue and seeds each point from its own.
 
 ## Manufactured ionic models
 
