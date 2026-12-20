@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "myocardiumDomain.H"
+#include "mappedCellFieldIO.H"
 #include "fvc.H"
 #include "nonOrthogonalCorrectorLoop.H"
 #include "sealedWallPolicy.H"

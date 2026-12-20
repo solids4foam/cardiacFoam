@@ -15,6 +15,7 @@ All the output logic, shared by the ionic, active-tension and electro libraries:
 | `purkinjeModelIO` | Purkinje-network time series |
 | `restartStateIO.H` | saves and restores internal model state as binary files in the time directory, for restarts: one file per processor, with one row per cell of the model's mesh (for a myocardium on a `cellZone`, one per cell of the zone), or one file in the case root for a conduction network (header-only) |
 | `conductivityFieldIO` | resolves the conductivity used by the tissue solvers |
+| `mappedCellFieldIO` | writes a cell field of a sub-mesh (such as the myocardium on a `cellZone`) on its support mesh, zero outside it |
 
 ## Folders
 

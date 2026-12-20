@@ -4,6 +4,7 @@ dictionaryKeyCheck.C
 ecgModelIO.C
 ionicModelIO.C
 ionicVariableCompatibility.C
+mappedCellFieldIO.C
 purkinjeModelIO.C
 stimulusIO.C
 

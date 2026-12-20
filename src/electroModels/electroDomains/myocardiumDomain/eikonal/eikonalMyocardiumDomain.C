@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "eikonalMyocardiumDomain.H"
+#include "mappedCellFieldIO.H"
 #include "addToRunTimeSelectionTable.H"
 #include "error.H"
 #include "Switch.H"
