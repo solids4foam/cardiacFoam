@@ -17,9 +17,15 @@ breaks existing cases with **Breaking**.
   myocardium reaction step (monodomain, bidomain), the single-cell solver
   and tissue pre-pacing. `troponinFeedback yes` in
   `activeTensionProperties` returns the troponin binding rate of
-  `LandNiedererTWorld` to `TWorld` within each stage. `activeTensionSignal
-  localCells` runs ionic and tension cells driven by an eikonal activation
-  (#134).
+  `LandNiedererTWorld` to `TWorld` within each stage (#134).
+- `myocardiumModel eikonalIonic`: the eikonal myocardium with one ionic
+  cell per cell, from `ionicProperties` as for monodomain (`ionicModels`
+  blocks, `ionicHeterogeneity`, pre-pacing, restart). In electromechanics
+  with `activeTensionSignal electro` the cells and the active tension
+  advance as one cell system; each cell integrates its own voltage and
+  fires the first `singleCellStimulus` pulse at its activation time. The
+  `electromechanicsProtocols/eikonalIonicSlab` tutorial runs it with two cell
+  types.
 - Tutorial `electrophysiologyProtocols/batchedBackends`: one slab run with the
   scalar ionic model, the batched model on the CPU and the batched model on a
   CUDA device, with a comparison of results and times.

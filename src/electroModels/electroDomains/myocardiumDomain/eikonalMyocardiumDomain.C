@@ -500,7 +500,8 @@ eikonalMyocardiumDomain::eikonalMyocardiumDomain
     (
         myocardiumDict.get<Switch>("sealedHeartBoundary")
     ),
-    verificationModelPtr_()
+    verificationModelPtr_(),
+    solved_(false)
 {
     sealedWallPolicy::publish(activationTime_, sealedHeartBoundary_);
 
@@ -679,6 +680,12 @@ void eikonalMyocardiumDomain::advance
 {
     (void)t0;
     (void)dt;
+
+    if (solved_)
+    {
+        return;
+    }
+    solved_ = true;
 
     scalarField& activationValues = activationTime_.primitiveFieldRef();
     forAll(stimulusCellIDs_, i)
@@ -976,16 +983,21 @@ void eikonalMyocardiumDomain::postProcess()
 }
 
 
-void eikonalMyocardiumDomain::write()
+void eikonalMyocardiumDomain::writeField(const volScalarField& field) const
 {
     if (meshSubsetPtr_.valid() && meshSubsetPtr_->hasSubMesh())
     {
-        const labelUList& cellMap = meshSubsetPtr_->cellMap();
-        writeMappedCellField(activationTime_, supportMesh_, cellMap);
+        writeMappedCellField(field, supportMesh_, meshSubsetPtr_->cellMap());
         return;
     }
 
-    activationTime_.write();
+    field.write();
+}
+
+
+void eikonalMyocardiumDomain::write()
+{
+    writeField(activationTime_);
 }
 
 } // End namespace Foam

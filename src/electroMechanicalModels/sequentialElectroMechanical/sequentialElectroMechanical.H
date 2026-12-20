@@ -35,10 +35,8 @@ SourceFiles
 
 #include "electroMechanicalModel.H"
 #include "activeTensionModel.H"
-#include "myocardiumPrePacing.H"
 #include "electromechanicalVerificationModel.H"
 #include "templateSignalProvider.H"
-#include "localCellPopulation.H"
 #include "overrideTypeName.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
@@ -84,12 +82,6 @@ class sequentialElectroMechanical
         //- Active tension signal from templates (activeTensionSignal templates)
         autoPtr<templateSignalProvider> templateProviderPtr_;
 
-        //- Template signals with eikonal tissue: activation solved once, controlDict deltaT
-        autoPtr<localCellPopulation> localCells_;
-        bool staticActivation_;
-
-        bool activationSolved_;
-
 
     // Private Member Functions
 
@@ -131,9 +123,6 @@ public:
     // Member Functions
 
         // Edit
-
-            //- Electro deltaT unless the activation is static
-            virtual void setDeltaT(Time& runTime) override;
 
             //- Evolve the electro-mechanical model
             virtual bool evolve() override;

@@ -168,7 +168,7 @@ Foam::electroDictionaries::electroDictionaries
             myocardiumPtr_(),
             "myocardiumModel",
             myocardiumModel_,
-            wordList({"monodomain", "bidomain", "eikonal"})
+            wordList({"monodomain", "bidomain", "eikonal", "eikonalIonic"})
         );
     }
     else

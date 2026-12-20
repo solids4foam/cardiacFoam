@@ -66,6 +66,8 @@ class eikonalMyocardiumDomain
     const Switch useGraphPrePopulation_; // Initial guess by graph relaxation from the constrained cells
     const Switch sealedHeartBoundary_;
     autoPtr<eikonalVerificationModel> verificationModelPtr_;
+    //- The activation is solved, or was read with a restored state
+    bool solved_;
 
     tmp<volTensorField> initialiseConductivity() const;
 
@@ -77,6 +79,17 @@ class eikonalMyocardiumDomain
 
     eikonalMyocardiumDomain(const eikonalMyocardiumDomain&) = delete;
     void operator=(const eikonalMyocardiumDomain&) = delete;
+
+protected:
+
+    //- Keep the activation read at start-up: it belongs to a restored state
+    void activationRestored()
+    {
+        solved_ = true;
+    }
+
+    //- Write a field of the myocardium mesh on the support mesh
+    void writeField(const volScalarField& field) const;
 
 public:
 
@@ -220,6 +233,11 @@ public:
     virtual void postProcess() override;
 
     virtual bool applyModelTimeControls(Time& runTime) override;
+
+    virtual bool solvedOnce() const override
+    {
+        return true;
+    }
 };
 
 } // End namespace Foam

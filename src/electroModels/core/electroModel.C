@@ -87,6 +87,7 @@ Foam::electroModel::electroModel
     ),
     pimplePtr_(),
     advanceTimings_(),
+    evolved_(false),
     domainSystem_()
 {}
 
@@ -120,6 +121,13 @@ Foam::autoPtr<Foam::electroModel> Foam::electroModel::New
         autoPtr<electroModel> model(ctorPtr(modelType, runTime, region));
         if (!deferPrePacing)
         {
+            if (model->needsActiveTension())
+            {
+                FatalErrorInFunction
+                    << "The myocardium cells advance only with an active "
+                    << "tension model: run them in an electromechanical model "
+                    << "with activeTensionSignal electro." << exit(FatalError);
+            }
             model->prePace(nullptr, dictionary::null);
         }
         return model;
@@ -148,9 +156,11 @@ Foam::autoPtr<Foam::electroModel> Foam::electroModel::New
 void Foam::electroModel::prePace(activeTensionModel* tension, const dictionary& options)
 {
     if (!domainSystem_.hasMyocardium()) return;
-    const auto* voltage = domainSystem_.myocardium().VmPtr();
-    if (!voltage) return;
-    const auto& mesh = voltage->mesh();
+    const fvMesh& mesh =
+        static_cast<const electroStateProvider&>
+        (
+            domainSystem_.myocardium()
+        ).mesh();
     const word& name = myocardiumPrePacing::typeName;
     if (mesh.foundObject<myocardiumPrePacing>(name))
     {
@@ -217,6 +227,12 @@ void Foam::electroModel::setDeltaT(Time& runTime)
 
 bool Foam::electroModel::evolve()
 {
+    if (evolved_ && solvedOnce())
+    {
+        return true;
+    }
+    evolved_ = true;
+
     const scalar dt = runTime().deltaTValue();
     const scalar t0 = runTime().value() - dt;
 
