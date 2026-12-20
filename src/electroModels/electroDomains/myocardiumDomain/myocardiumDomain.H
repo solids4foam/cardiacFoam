@@ -54,12 +54,13 @@ class myocardiumDomain
 {
 protected:
 
-    //- The ionic populations and the verification model (null without
-    //  one), owned here and declared first: the members below refer to them
+    //- The heart sub-mesh (null without cellZone), the ionic populations on
+    //  its cells and the verification model (null without one), owned here
+    //  and declared first: the members below refer to them
+    autoPtr<fvMeshSubset> meshSubsetPtr_;
     autoPtr<ionicPopulations> populationsPtr_;
     autoPtr<electroVerificationModel> verificationModelPtr_;
 
-    autoPtr<fvMeshSubset> meshSubsetPtr_;
     const fvMesh& supportMesh_;
     const fvMesh& myocardiumMesh_;
     autoPtr<myocardiumSolver> diffusionSolverPtr_;
@@ -150,13 +151,6 @@ protected:
 public:
 
     using myocardiumDomainInterface::advance;
-
-    //- Number of myocardium cells: those of the cellZone, or all
-    static label configuredCellCount
-    (
-        const fvMesh& mesh,
-        const dictionary& myocardiumDict
-    );
 
     //- Construct the heart sub-mesh, the ionic populations of the cell
     //  model and the myocardiumSolver kernel <model>Solver

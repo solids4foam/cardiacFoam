@@ -2,6 +2,7 @@
 core/electroModel.C
 core/cellModelAssembly.C
 core/cellReaction.C
+core/ionicFieldExport.C
 core/electroDictionaries.C
 core/electroStateDomain.C
 core/verificationModels/electroVerificationModel.C

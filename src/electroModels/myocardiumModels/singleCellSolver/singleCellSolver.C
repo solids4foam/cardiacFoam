@@ -19,6 +19,7 @@ License
 
 #include "singleCellSolver.H"
 #include "addToRunTimeSelectionTable.H"
+#include "ionicFieldExport.H"
 #include "dimVoltage.H"
 #include "stimulusIO.H"
 #include "ionicModelIO.H"
@@ -165,58 +166,21 @@ singleCellSolver::singleCellSolver
         Info<< "Exporting fields: " << exportNames << nl;
     }
 
-    outFields_.setSize(exportNames.size());
-    forAll(exportNames, i)
-    {
-        outFields_.set
-        (
-            i,
-            new volScalarField
-            (
-                IOobject
-                (
-                    ionicModelIO::exportFieldName(exportNames[i]),
-                    runTime.timeName(),
-                    mesh(),
-                    IOobject::NO_READ,
-                    IOobject::AUTO_WRITE
-                ),
-                mesh(),
-                dimless,
-                "zeroGradient"
-            )
-        );
+    ionicFieldExport::allocate
+    (
+        populations_.model(), mesh(), IOobject::AUTO_WRITE, outFields_
+    );
 
-        if (outFields_[i].name() != exportNames[i])
-        {
-            Info<< "Export " << exportNames[i] << " written as "
-                << outFields_[i].name() << nl;
-        }
-    }
-
-    if (verificationModelPtr_)
-    {
-        electroVerificationModel::allocateFields
-        (
-            preProcessFieldNames_,
-            mesh(),
-            "preProcess_",
-            preProcessFields_
-        );
-
-        electroVerificationModel::allocateFields
-        (
-            postProcessFieldNames_,
-            mesh(),
-            "postProcess_",
-            postProcessFields_
-        );
-
-        verificationModelPtr_->preProcess
-        (
-            populations_.model(), Vm_, preProcessFields_
-        );
-    }
+    ionicFieldExport::allocateVerification
+    (
+        verificationModelPtr_.get(),
+        populations_.model(),
+        Vm_,
+        preProcessFieldNames_,
+        preProcessFields_,
+        postProcessFieldNames_,
+        postProcessFields_
+    );
     populations_.model().writeHeader(output);
 
     if (activeTensionModelPtr_)

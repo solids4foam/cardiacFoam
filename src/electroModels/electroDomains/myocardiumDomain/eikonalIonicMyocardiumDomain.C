@@ -18,8 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "eikonalIonicMyocardiumDomain.H"
-#include "ionicModelIO.H"
-#include "myocardiumDomain.H"
+#include "ionicFieldExport.H"
 #include "addToRunTimeSelectionTable.H"
 
 namespace Foam
@@ -56,7 +55,7 @@ eikonalIonicMyocardiumDomain::eikonalIonicMyocardiumDomain
         (
             supportMesh,
             *cellModelPtr,
-            myocardiumDomain::configuredCellCount(supportMesh, myocardiumDict),
+            subsetCellMapPtr(),
             initialDeltaT,
             true
         )
@@ -65,30 +64,10 @@ eikonalIonicMyocardiumDomain::eikonalIonicMyocardiumDomain
     outFields_(),
     prePacingPtr_()
 {
-    const wordList exportedNames =
-        populationsPtr_->model().exportedFieldNames();
-    outFields_.setSize(exportedNames.size());
-    forAll(exportedNames, i)
-    {
-        outFields_.set
-        (
-            i,
-            new volScalarField
-            (
-                IOobject
-                (
-                    ionicModelIO::exportFieldName(exportedNames[i]),
-                    mesh().time().timeName(),
-                    mesh(),
-                    IOobject::NO_READ,
-                    IOobject::NO_WRITE
-                ),
-                mesh(),
-                dimless,
-                "zeroGradient"
-            )
-        );
-    }
+    ionicFieldExport::allocate
+    (
+        populationsPtr_->model(), mesh(), IOobject::NO_WRITE, outFields_
+    );
 
     // Restored cells never enter the single-cell pacing loop.
     if (!readRestartState())

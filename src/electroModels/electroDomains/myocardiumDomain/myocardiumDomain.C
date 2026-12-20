@@ -23,6 +23,7 @@ License
 #include "sealedWallPolicy.H"
 #include "dictionaryKeyCheck.H"
 #include "addToRunTimeSelectionTable.H"
+#include "ionicFieldExport.H"
 #ifdef OPENFOAM_COM
 #include "profiling.H"
 #endif
@@ -32,55 +33,6 @@ namespace Foam
 
 namespace
 {
-
-const fvMesh& resolveMyocardiumMesh
-(
-    const fvMesh& supportMesh,
-    const autoPtr<fvMeshSubset>& subsetPtr
-)
-{
-    return
-    (
-        subsetPtr.valid() && subsetPtr->hasSubMesh()
-      ? subsetPtr->subMesh()
-      : supportMesh
-    );
-}
-
-
-void writeMappedCellField
-(
-    const volScalarField& subField,
-    const fvMesh& supportMesh,
-    const labelUList& cellMap
-)
-{
-    volScalarField fullField
-    (
-        IOobject
-        (
-            subField.name(),
-            supportMesh.time().timeName(),
-            supportMesh,
-            IOobject::NO_READ,
-            IOobject::AUTO_WRITE
-        ),
-        supportMesh,
-        dimensionedScalar("zero", subField.dimensions(), 0.0),
-        "zeroGradient"
-    );
-
-    scalarField& fullValues = fullField.primitiveFieldRef();
-    const scalarField& subValues = subField.primitiveField();
-
-    forAll(cellMap, subCelli)
-    {
-        fullValues[cellMap[subCelli]] = subValues[subCelli];
-    }
-
-    fullField.write();
-}
-
 
 //- The verification model of the cell model, which a composite cannot have
 autoPtr<electroVerificationModel> newVerifier(const dictionary& cellModel)
@@ -119,32 +71,6 @@ addNamedToRunTimeSelectionTable
 );
 
 
-label myocardiumDomain::configuredCellCount
-(
-    const fvMesh& mesh,
-    const dictionary& myocardiumDict
-)
-{
-    if (!myocardiumDict.found("cellZone"))
-    {
-        return mesh.nCells();
-    }
-
-    const word cellZoneName(myocardiumDict.lookup("cellZone"));
-    const label zoneId = mesh.cellZones().findZoneID(cellZoneName);
-
-    if (zoneId < 0)
-    {
-        FatalErrorInFunction
-            << "Cannot find myocardium cellZone '" << cellZoneName
-            << "' on mesh '" << mesh.name() << "'."
-            << exit(FatalError);
-    }
-
-    return mesh.cellZones()[zoneId].size();
-}
-
-
 myocardiumDomain::myocardiumDomain
 (
     const fvMesh& supportMesh,
@@ -156,19 +82,19 @@ myocardiumDomain::myocardiumDomain
     const bool externalPhiE
 )
 :
+    meshSubsetPtr_(createMyocardiumMeshSubset(supportMesh, myocardiumDict)),
     populationsPtr_
     (
         new ionicPopulations
         (
             supportMesh,
             *cellModelPtr,
-            configuredCellCount(supportMesh, myocardiumDict),
+            meshSubsetPtr_.valid() ? &meshSubsetPtr_->cellMap() : nullptr,
             initialDeltaT,
             false
         )
     ),
     verificationModelPtr_(newVerifier(*cellModelPtr)),
-    meshSubsetPtr_(createMyocardiumMeshSubset(supportMesh, myocardiumDict)),
     supportMesh_(supportMesh),
     myocardiumMesh_(resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_)),
     diffusionSolverPtr_
@@ -586,57 +512,21 @@ void myocardiumDomain::initialiseProcessing()
         }
     }
 
-    const wordList exportedNames = ionicModel_.exportedFieldNames();
+    ionicFieldExport::allocate
+    (
+        ionicModel_, mesh(), IOobject::AUTO_WRITE, outFields_
+    );
 
-    outFields_.setSize(exportedNames.size());
-    forAll(exportedNames, i)
-    {
-        outFields_.set
-        (
-            i,
-            new volScalarField
-            (
-                IOobject
-                (
-                    ionicModelIO::exportFieldName(exportedNames[i]),
-                    mesh().time().timeName(),
-                    mesh(),
-                    IOobject::NO_READ,
-                    IOobject::AUTO_WRITE
-                ),
-                mesh(),
-                dimless,
-                "zeroGradient"
-            )
-        );
-
-        if (outFields_[i].name() != exportedNames[i])
-        {
-            Info<< "Export " << exportedNames[i] << " written as "
-                << outFields_[i].name() << nl;
-        }
-    }
-
-    if (verificationModelPtr_)
-    {
-        electroVerificationModel::allocateFields
-        (
-            preProcessFieldNames_,
-            mesh(),
-            "preProcess_",
-            preProcessFields_
-        );
-
-        electroVerificationModel::allocateFields
-        (
-            postProcessFieldNames_,
-            mesh(),
-            "postProcess_",
-            postProcessFields_
-        );
-
-        verificationModelPtr_->preProcess(ionicModel_, Vm_, preProcessFields_);
-    }
+    ionicFieldExport::allocateVerification
+    (
+        verificationModelPtr_.get(),
+        ionicModel_,
+        Vm_,
+        preProcessFieldNames_,
+        preProcessFields_,
+        postProcessFieldNames_,
+        postProcessFields_
+    );
 }
 
 

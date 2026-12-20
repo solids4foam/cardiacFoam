@@ -35,21 +35,6 @@ namespace Foam
 namespace
 {
 
-const fvMesh& resolveMyocardiumMesh
-(
-    const fvMesh& supportMesh,
-    const autoPtr<fvMeshSubset>& subsetPtr
-)
-{
-    return
-    (
-        subsetPtr.valid() && subsetPtr->hasSubMesh()
-      ? subsetPtr->subMesh()
-      : supportMesh
-    );
-}
-
-
 // activationTime's boundary conditions come from 0/activationTime like any
 // other field's.
 //
@@ -95,40 +80,6 @@ void checkVerificationBoundaryTypes
                 << exit(FatalError);
         }
     }
-}
-
-
-void writeMappedCellField
-(
-    const volScalarField& subField,
-    const fvMesh& supportMesh,
-    const labelUList& cellMap
-)
-{
-    volScalarField fullField
-    (
-        IOobject
-        (
-            subField.name(),
-            supportMesh.time().timeName(),
-            supportMesh,
-            IOobject::NO_READ,
-            IOobject::AUTO_WRITE
-        ),
-        supportMesh,
-        dimensionedScalar("zero", subField.dimensions(), 0.0),
-        "zeroGradient"
-    );
-
-    scalarField& fullValues = fullField.primitiveFieldRef();
-    const scalarField& subValues = subField.primitiveField();
-
-    forAll(cellMap, subCelli)
-    {
-        fullValues[cellMap[subCelli]] = subValues[subCelli];
-    }
-
-    fullField.write();
 }
 
 

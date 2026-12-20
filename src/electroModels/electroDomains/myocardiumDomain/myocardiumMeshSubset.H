@@ -33,6 +33,7 @@ Author
 #include "fvMeshSubset.H"
 #include "dictionary.H"
 #include "autoPtr.H"
+#include "volFields.H"
 
 namespace Foam
 {
@@ -53,6 +54,22 @@ autoPtr<fvMeshSubset> createMyocardiumMeshSubset
 (
     const fvMesh& supportMesh,
     const dictionary& myocardiumDict
+);
+
+//- The sub-mesh of subsetPtr, or supportMesh without one
+const fvMesh& resolveMyocardiumMesh
+(
+    const fvMesh& supportMesh,
+    const autoPtr<fvMeshSubset>& subsetPtr
+);
+
+//- Write a field of the myocardium sub-mesh on the support mesh, zero
+//  outside it; cellMap is the support-mesh cell of each sub-mesh cell
+void writeMappedCellField
+(
+    const volScalarField& subField,
+    const fvMesh& supportMesh,
+    const labelUList& cellMap
 );
 
 } // End namespace Foam
