@@ -58,9 +58,18 @@ torso
 ```text
 src/electroModels/electroDomains/
 ├── myocardiumDomain/
+│   ├── eikonal/          # eikonal and eikonalIonic domains
+│   └── electroporation/
 ├── conductionSystemDomain/
 ├── ecgDomain/
 └── extracellularPotentialDomain/
 ```
+
+In `myocardiumDomain/eikonal/`, `eikonalMyocardiumDomain` advances the
+activation time with two pieces: `eikonalEquation` holds the metric and
+assembles the discrete eikonal equation (diffusion or advection form), and
+`eikonalSeeds` holds the seed boxes, the first-arrival release and the graph
+pre-population. The domain solves it with Picard sweeps or, with PETSc, with
+the Newton solve of `eikonalSnes`.
 
 The solvers these domains use are in [myocardiumModels](../myocardiumModels/README.md), [conductionSystemModels](../conductionSystemModels/README.md) and [ecgModels](../ecgModels/README.md); the couplers are in [electroCouplers](../electroCouplers/README.md).
