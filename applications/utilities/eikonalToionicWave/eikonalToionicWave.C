@@ -74,6 +74,7 @@ Author
 #include "dimVoltage.H"
 #include "electroDictionaries.H"
 #include "ionicTemplates.H"
+#include "templateSignalProvider.H"
 #include "ionicHeterogeneity.H"
 #include "compositeIonicModel.H"
 #include "activeTensionModel.H"
@@ -118,38 +119,6 @@ word ionicModelName(const dictionary& templatesDict, const word& block)
 
     return
         templatesDict.subDict("ionicModelConfig").get<word>("ionicModel");
-}
-
-
-//- Region names of an ionicHeterogeneity, in the order of its templates
-wordList regionNames(const dictionary& hetDict)
-{
-    wordList names;
-    const word mode(hetDict.get<word>("mode"));
-    const dictionary& regionsDict = hetDict.subDict("regions");
-
-    if (mode == "namedRegions")
-    {
-        const auto regions =
-            ionicHeterogeneity::parseNamedFieldRegions(regionsDict);
-
-        for (const auto& r : regions)
-        {
-            names.push_back(r.name);
-        }
-    }
-    else
-    {
-        const auto regions =
-            ionicHeterogeneity::parseNamedCellZoneRegions(regionsDict);
-
-        for (const auto& r : regions)
-        {
-            names.push_back(r.name);
-        }
-    }
-
-    return names;
 }
 
 
@@ -332,93 +301,6 @@ void checkTimeStep
 }
 
 
-//- Value of one signal in a cell, NaN where no chosen template has weight
-scalar waveValue
-(
-    const List<waveTemplate>& templates,
-    const List<const scalarField*>& series,
-    const label celli,
-    const scalar tau,
-    const scalar t
-)
-{
-    const scalar localTime = tau < 0 ? -GREAT : t - tau;
-
-    scalar value = 0;
-    scalar weightSum = 0;
-    forAll(templates, j)
-    {
-        const scalar w = (*templates[j].weight)[celli];
-        if (w == 0)
-        {
-            continue;
-        }
-        const scalarField& values = *series[j];
-        value +=
-            w
-           *ionicTemplates::evaluateTemplate
-            (
-                localTime,
-                templates[j].tpl->times.cdata(),
-                values.cdata(),
-                values.size()
-            );
-        weightSum += w;
-    }
-    return weightSum > 0 ? value : noValue;
-}
-
-
-//- Vm and Cai of template i at the time s, which the caller advances
-class templateDrive
-:
-    public ElectromechanicalSignalProvider
-{
-    const List<waveTemplate>& templates_;
-    const scalar& s_;
-
-public:
-
-    templateDrive(const List<waveTemplate>& templates, const scalar& s)
-    :
-        templates_(templates),
-        s_(s)
-    {}
-
-    virtual bool hasSignal(const CouplingSignal sig) const override
-    {
-        return
-            sig == CouplingSignal::VM
-         || (
-                sig == CouplingSignal::CAI
-             && !templates_[0].tpl->valuesCai.empty()
-            );
-    }
-
-    virtual scalar signal
-    (
-        const label i,
-        const CouplingSignal sig
-    ) const override
-    {
-        if (!hasSignal(sig))
-        {
-            FatalErrorInFunction
-                << "The templates hold no " << couplingSignalName(sig)
-                << exit(FatalError);
-        }
-        const ionicTemplates::DynamicTemplate& tpl = *templates_[i].tpl;
-        const scalarField& values =
-            sig == CouplingSignal::CAI ? tpl.valuesCai : tpl.valuesMv;
-        return
-            ionicTemplates::evaluateTemplate
-            (
-                s_, tpl.times.cdata(), values.cdata(), values.size()
-            );
-    }
-};
-
-
 //- Isometric active tension (Pa) on each template's time axis
 List<scalarField> activeTensionTables
 (
@@ -443,8 +325,21 @@ List<scalarField> activeTensionTables
         activeTensionModel::New(modelDict, nTpl)
     );
 
+    // Each template is a cell of its own, at the time s on its own axis
+    List<ionicTemplates::DynamicTemplate> driveTemplates(nTpl);
+    List<scalarField> driveWeights(nTpl, scalarField(nTpl, 0.0));
+    forAll(templates, i)
+    {
+        driveTemplates[i] = *templates[i].tpl;
+        driveWeights[i][i] = 1.0;
+    }
+
+    const scalarField noActivationDelay(nTpl, 0.0);
     scalar s = 0;
-    templateDrive drive(templates, s);
+    templateSignalProvider drive
+    (
+        driveTemplates, driveWeights, &noActivationDelay, &s
+    );
     model->setElectromechanicalSignalProvider(drive);
     model->validateProvider();
 
@@ -697,50 +592,10 @@ int main(int argc, char *argv[])
 
     // Name and block of each template, in the order of generateWithWeights
     wordList blockNames;
-    wordList tplNames;
-    wordList tplBlocks;
-    wordList tplModels;
     if (templatesDict.found("ionicModels"))
     {
-        const dictionary& blocksDict = templatesDict.subDict("ionicModels");
-        blockNames = compositeIonicModel::blockNames(blocksDict);
-
-        for (const word& block : blockNames)
-        {
-            const dictionary* hetPtr =
-                blocksDict.subDict(block).findDict("ionicHeterogeneity");
-
-            const wordList regions
-            (
-                hetPtr ? regionNames(*hetPtr) : wordList(1, word::null)
-            );
-
-            for (const word& region : regions)
-            {
-                tplNames.push_back
-                (
-                    region.empty() ? block : word(block + '.' + region)
-                );
-                tplBlocks.push_back(block);
-                tplModels.push_back(ionicModelName(templatesDict, block));
-            }
-        }
-    }
-    else
-    {
-        tplNames = regionNames(dictionaries.heterogeneity());
-        tplBlocks.setSize(tplNames.size(), word::null);
-        tplModels.setSize
-        (
-            tplNames.size(), ionicModelName(templatesDict, word::null)
-        );
-    }
-
-    if (tplNames.size() != allTemplates.size())
-    {
-        FatalErrorInFunction
-            << allTemplates.size() << " templates for the " << tplNames.size()
-            << " regions " << tplNames << exit(FatalError);
+        blockNames =
+            compositeIonicModel::blockNames(templatesDict.subDict("ionicModels"));
     }
 
     word chosenBlock;
@@ -758,14 +613,14 @@ int main(int argc, char *argv[])
     wordList noCells;
     forAll(allTemplates, j)
     {
-        if (oneBlock && tplBlocks[j] != chosenBlock)
+        if (oneBlock && allTemplates[j].block != chosenBlock)
         {
             continue;
         }
 
         if (max(allWeights[j]) <= 0)
         {
-            noCells.push_back(tplNames[j]);
+            noCells.push_back(allTemplates[j].name);
             continue;
         }
 
@@ -773,7 +628,10 @@ int main(int argc, char *argv[])
         (
             waveTemplate
             {
-                tplNames[j], tplModels[j], &allTemplates[j], &allWeights[j]
+                allTemplates[j].name,
+                ionicModelName(templatesDict, allTemplates[j].block),
+                &allTemplates[j],
+                &allWeights[j]
             }
         );
     }
@@ -963,20 +821,43 @@ int main(int argc, char *argv[])
         }
     }
 
-    List<List<const scalarField*>> series(fieldNames.size());
+    // One provider per field: Ta is a table on the template's time axis
+    List<ionicTemplates::DynamicTemplate> chosenTemplates(templates.size());
+    List<scalarField> chosenWeights(templates.size());
+    forAll(templates, j)
+    {
+        chosenTemplates[j] = *templates[j].tpl;
+        chosenWeights[j] = *templates[j].weight;
+    }
+
+    scalar t = 0;
+    PtrList<templateSignalProvider> providers(fieldNames.size());
+    List<CouplingSignal> signals(fieldNames.size(), CouplingSignal::VM);
     scalarList scales(fieldNames.size(), 1.0);
     forAll(fieldNames, fieldi)
     {
-        series[fieldi].setSize(templates.size());
-        forAll(templates, j)
+        const word& name = fieldNames[fieldi];
+        List<ionicTemplates::DynamicTemplate> fieldTemplates(chosenTemplates);
+        if (name == "Ta")
         {
-            const word& name = fieldNames[fieldi];
-            series[fieldi][j] =
-                name == "Vm"  ? &templates[j].tpl->valuesMv
-              : name == "Cai" ? &templates[j].tpl->valuesCai
-              :                 &taTables[j];
+            forAll(fieldTemplates, j)
+            {
+                fieldTemplates[j].valuesMv = taTables[j];
+            }
         }
-        if (fieldNames[fieldi] == "Vm")
+        providers.set
+        (
+            fieldi,
+            new templateSignalProvider
+            (
+                fieldTemplates, chosenWeights, &tau, &t
+            )
+        );
+        if (name == "Cai")
+        {
+            signals[fieldi] = CouplingSignal::CAI;
+        }
+        if (name == "Vm")
         {
             scales[fieldi] = 1e-3;                  // template mV to V
         }
@@ -1017,7 +898,7 @@ int main(int argc, char *argv[])
 
     for (label step = 0; step < nSteps; ++step)
     {
-        const scalar t = tStart + scalar(step)*dt;
+        t = tStart + scalar(step)*dt;
         waveTime.setTime(t, step + 1);
 
         Info<< "t = " << waveTime.timeName();
@@ -1034,11 +915,7 @@ int main(int argc, char *argv[])
                 if (valued[celli])
                 {
                     values[celli] =
-                        scale
-                       *waveValue
-                        (
-                            templates, series[fieldi], celli, tau[celli], t
-                        );
+                        scale*providers[fieldi].signal(celli, signals[fieldi]);
                     // A comparison with NaN raises the trapped FE_INVALID
                     if (!std::isnan(values[celli]))
                     {
