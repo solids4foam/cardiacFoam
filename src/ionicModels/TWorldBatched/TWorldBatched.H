@@ -92,11 +92,6 @@ protected:
     virtual scalarField initialStatesForTissue(const label tissueFlag) const
         override final;
 
-    virtual bool usesCompactSupport() const override final
-    {
-        return true;
-    }
-
     virtual void evaluateState
     (
         const scalar modelTime,
@@ -116,29 +111,11 @@ protected:
 
     virtual void evaluateHotPathState
     (
-        const scalar modelTime,
-        const scalarUList& stateValues,
-        scalarUList& rateValues,
-        scalarUList& supportValues
-    ) const override final;
-
-    virtual void evaluateHotPathState
-    (
         const label cellI,
         const scalar modelTime,
         const scalarUList& stateValues,
         scalarUList& rateValues,
         scalarUList& supportValues
-    ) const override final;
-
-    virtual bool rushLarsenParametersFromHotPathSupport
-    (
-        const label stateI,
-        const scalarUList& stateValues,
-        const scalarUList& rateValues,
-        const scalarUList& supportValues,
-        scalar& steadyState,
-        scalar& tau
     ) const override final;
 
     virtual bool selfDerivativeFromHotPathSupport

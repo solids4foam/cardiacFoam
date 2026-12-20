@@ -310,53 +310,6 @@ Foam::scalar Foam::PerisYagueBatched::ionicCurrentFromHotPathSupport
 
 void Foam::PerisYagueBatched::evaluateHotPathState
 (
-    const scalar modelTime,
-    const scalarUList& stateValues,
-    scalarUList& rateValues,
-    scalarUList& supportValues
-) const
-{
-    scalarField algebraics(NUM_ALGEBRAIC, 0.0);
-    evaluateState(modelTime, stateValues, rateValues, algebraics);
-
-    for (const auto& entry : PerisYagueRushLarsenDispatch)
-    {
-        projectScalarRushLarsenEntryToSupport
-        (
-            entry,
-            CONSTANTS_,
-            algebraics,
-            supportValues
-        );
-    }
-
-    const scalar Irel =
-        CONSTANTS_[AC_krel]
-       *stateValues[ryr_u]*stateValues[ryr_u]
-       *stateValues[ryr_v]
-       *stateValues[ryr_w]
-       *(stateValues[calcium_CaRel] - stateValues[calcium_Cai]);
-
-    const scalar Fn =
-        1e-12*CONSTANTS_[AC_V_rel]*Irel
-      - 5e-13/CONSTANTS_[AC_F]
-       *(0.5*algebraics[AV_ICaL] - 0.2*algebraics[AV_INaCa])
-       *CONSTANTS_[AC_Cm];
-
-    // Same expressions as PerisYague_2022Batch.H (v_inf_ryr, v_tau_ryr)
-    supportValues[PERISYAGUE_BATCH_SUPPORT_gInf_ryr_v] =
-        1.0 - divOnePlusExp(1.0, -(Fn - 6.835e-14)/CONSTANTS_[AC_c2]);
-
-    supportValues[PERISYAGUE_BATCH_SUPPORT_tau_ryr_v] =
-        1.91
-      + divOnePlusExp(2.09, -(Fn - CONSTANTS_[AC_c1])/CONSTANTS_[AC_c2]);
-
-    supportValues[PERISYAGUE_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
-}
-
-
-void Foam::PerisYagueBatched::evaluateHotPathState
-(
     const label cellI,
     const scalar modelTime,
     const scalarUList& stateValues,
@@ -402,38 +355,6 @@ void Foam::PerisYagueBatched::evaluateHotPathState
 
     supportValues[PERISYAGUE_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
 }
-
-bool Foam::PerisYagueBatched::rushLarsenParametersFromHotPathSupport
-(
-    const label stateI,
-    const scalarUList& stateValues,
-    const scalarUList& rateValues,
-    const scalarUList& supportValues,
-    scalar& steadyState,
-    scalar& tau
-) const
-{
-    if (stateI < 0 || stateI >= NUM_STATES) return false;
-
-    if (stateI == ryr_v)
-    {
-        tau = supportValues[PERISYAGUE_BATCH_SUPPORT_tau_ryr_v];
-        steadyState = supportValues[PERISYAGUE_BATCH_SUPPORT_gInf_ryr_v];
-        return validRushLarsenParameters(tau, steadyState);
-    }
-
-    const auto& entry = PerisYagueRushLarsenDispatch[stateI];
-    return resolveSupportRushLarsenEntry
-    (
-        entry,
-        CONSTANTS_,
-        supportValues,
-        VSMALL,
-        steadyState,
-        tau
-    );
-}
-
 
 bool Foam::PerisYagueBatched::rushLarsenParametersFromHotPathSupport
 (

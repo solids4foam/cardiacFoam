@@ -76,7 +76,6 @@ namespace Foam
         const double* d_STATES,
         double* d_RATES,
         double* d_SUPPORT,
-        int tissueFlag,
         bool solveVm,
         StimulusProtocolPOD stimulus
     );
@@ -91,7 +90,6 @@ namespace Foam
         const double* d_STATES,
         double* d_RATES,
         double* d_SUPPORT,
-        int tissueFlag,
         bool solveVm,
         StimulusProtocolPOD stimulus
     );
@@ -281,7 +279,6 @@ void Foam::BuenoOroviocompactBatched::solveOnDevice
               : 0.0;
         }
     }
-    const int tFlag = static_cast<int>(tissue());
 
     stimulusPOD_ = stimulusIO::toPOD(stimulusProtocol());
 
@@ -362,7 +359,7 @@ void Foam::BuenoOroviocompactBatched::solveOnDevice
                 tSub, cuda_.d_constants, cuda_.d_cellConstants,
                 hasHeterogeneousConstants(), static_cast<int>(N),
                 cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-                tFlag, solveVm, stimulusPOD_
+                solveVm, stimulusPOD_
             );
             if (useEulerIntegrator())
             {
@@ -394,7 +391,7 @@ void Foam::BuenoOroviocompactBatched::solveOnDevice
                         {
                             (fixedVoltageRushLarsen ? launchBuenoFixedVoltageBatchKernel : launchBuenoBatchKernel)
                             (
-                                tMid, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N), cuda_.d_states, cuda_.d_rates, cuda_.d_support, tFlag, solveVm, stimulusPOD_
+                                tMid, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N), cuda_.d_states, cuda_.d_rates, cuda_.d_support, solveVm, stimulusPOD_
                             );
                         },
                         rushLarsenStep
@@ -441,7 +438,7 @@ void Foam::BuenoOroviocompactBatched::solveOnDevice
             hasHeterogeneousConstants(),
             static_cast<int>(N),
             cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-            tFlag, solveVm, stimulusPOD_
+            solveVm, stimulusPOD_
         );
         launchBuenoScaleIonKernel
         (
@@ -588,30 +585,6 @@ Foam::scalar Foam::BuenoOrovioBatched::ionicCurrentFromHotPathSupport
 
 void Foam::BuenoOrovioBatched::evaluateHotPathState
 (
-    const scalar modelTime,
-    const scalarUList& stateValues,
-    scalarUList& rateValues,
-    scalarUList& supportValues
-) const
-{
-    BuenoOrovioComputeVariablesBatch
-    (
-        modelTime,
-        CONSTANTS_.data(),
-        1,
-        0,
-        1,
-        const_cast<scalarUList&>(stateValues).data(),
-        rateValues.data(),
-        supportValues.data(),
-        solveVmWithinODESolver(),
-        stimulusPOD_
-    );
-}
-
-
-void Foam::BuenoOrovioBatched::evaluateHotPathState
-(
     const label cellI,
     const scalar modelTime,
     const scalarUList& stateValues,
@@ -632,30 +605,6 @@ void Foam::BuenoOrovioBatched::evaluateHotPathState
         supportValues.data(),
         solveVmWithinODESolver(),
         stimulusPOD_
-    );
-}
-
-
-bool Foam::BuenoOrovioBatched::rushLarsenParametersFromHotPathSupport
-(
-    const label stateI,
-    const scalarUList& stateValues,
-    const scalarUList& rateValues,
-    const scalarUList& supportValues,
-    scalar& steadyState,
-    scalar& tau
-) const
-{
-    if (stateI < 0 || stateI >= NUM_STATES) return false;
-
-    return resolveSupportRushLarsenEntry
-    (
-        BuenoOrovioRushLarsenDispatch[stateI],
-        CONSTANTS_,
-        supportValues,
-        VSMALL,
-        steadyState,
-        tau
     );
 }
 

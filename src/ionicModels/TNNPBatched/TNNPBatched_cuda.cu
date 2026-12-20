@@ -66,36 +66,6 @@ namespace
     }
 
 
-    __global__ void tnnpEulerStepKernel
-    (
-        double* __restrict__ STATES,
-        const double* __restrict__ RATES,
-        const double dt,
-        const int N,
-        const int nStates,
-        const bool solveVm,
-        const int vmStateI
-    )
-    {
-        const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
-        if (cellI >= N)
-        {
-            return;
-        }
-
-        for (int stateI = 0; stateI < nStates; ++stateI)
-        {
-            if (!solveVm && stateI == vmStateI)
-            {
-                continue;
-            }
-
-            const int idx = stateI*N + cellI;
-            STATES[idx] += dt*RATES[idx];
-        }
-    }
-
-
     // Each cell is independent: retain the RHS/update ordering while avoiding
     // a separate launch and global synchronization between those operations.
     template<bool advanceEuler>
@@ -184,12 +154,10 @@ void launchTnnpBatchKernel
     double* d_STATES,
     double* d_RATES,
     double* d_SUPPORT,
-    int tissueFlag,
     bool solveVm,
     StimulusProtocolPOD stimulus
 )
 {
-    (void)tissueFlag;
     tnnpBatchKernel<false><<<nBlocks(N), blockSize>>>
     (
         t, d_CONSTANTS, d_CELL_CONSTANTS, useCellConstants, N,
@@ -210,37 +178,15 @@ void launchTnnpFixedVoltageBatchKernel
     double* d_STATES,
     double* d_RATES,
     double* d_SUPPORT,
-    int tissueFlag,
     bool solveVm,
     StimulusProtocolPOD stimulus
 )
 {
-    (void)tissueFlag;
     tnnpBatchKernel<true><<<nBlocks(N), blockSize>>>
     (
         t, d_CONSTANTS, d_CELL_CONSTANTS, useCellConstants, N,
         d_STATES, d_RATES, d_SUPPORT,
         solveVm, stimulus
-    );
-    CUDA_LAUNCH_CHECK();
-}
-
-
-void launchTnnpEulerStepKernel
-(
-    double* d_STATES,
-    const double* d_RATES,
-    double dt,
-    int N,
-    int nStates,
-    bool solveVm,
-    int vmStateI
-)
-{
-    tnnpEulerStepKernel<<<nBlocks(N), blockSize>>>
-    (
-        d_STATES, d_RATES, dt,
-        N, nStates, solveVm, vmStateI
     );
     CUDA_LAUNCH_CHECK();
 }

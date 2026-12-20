@@ -310,53 +310,6 @@ Foam::scalar Foam::CourtemancheBatched::ionicCurrentFromHotPathSupport
 
 void Foam::CourtemancheBatched::evaluateHotPathState
 (
-    const scalar modelTime,
-    const scalarUList& stateValues,
-    scalarUList& rateValues,
-    scalarUList& supportValues
-) const
-{
-    scalarField algebraics(NUM_ALGEBRAIC, 0.0);
-    evaluateState(modelTime, stateValues, rateValues, algebraics);
-
-    for (const auto& entry : CourtemancheRushLarsenDispatch)
-    {
-        projectScalarRushLarsenEntryToSupport
-        (
-            entry,
-            CONSTANTS_,
-            algebraics,
-            supportValues
-        );
-    }
-
-    const scalar Irel =
-        CONSTANTS_[AC_K_rel]
-       *stateValues[cajsr_u]*stateValues[cajsr_u]
-       *stateValues[cajsr_v]
-       *stateValues[cajsr_w]
-       *(stateValues[calcium_CaRel] - stateValues[calcium_Cai]);
-
-    const scalar Fn =
-        1e-12*CONSTANTS_[AC_V_rel]*Irel
-      - 5e-13/CONSTANTS_[AC_F]
-       *(0.5*algebraics[AV_ICaL] - 0.2*algebraics[AV_INaCa])
-       *CONSTANTS_[AC_Cm];
-
-    supportValues[COURTEMANCHE_BATCH_SUPPORT_gInf_cajsr_v] =
-        1.0 - 1.0
-       /(1.0 + std::exp(-(Fn - 0.2*CONSTANTS_[AC_c1])/CONSTANTS_[AC_c2]));
-
-    supportValues[COURTEMANCHE_BATCH_SUPPORT_tau_cajsr_v] =
-        1.91 + 2.09
-       /(1.0 + std::exp(-(Fn - CONSTANTS_[AC_c1])/CONSTANTS_[AC_c2]));
-
-    supportValues[COURTEMANCHE_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
-}
-
-
-void Foam::CourtemancheBatched::evaluateHotPathState
-(
     const label cellI,
     const scalar modelTime,
     const scalarUList& stateValues,
@@ -381,38 +334,6 @@ void Foam::CourtemancheBatched::evaluateHotPathState
         stimulus
     );
 }
-
-bool Foam::CourtemancheBatched::rushLarsenParametersFromHotPathSupport
-(
-    const label stateI,
-    const scalarUList& stateValues,
-    const scalarUList& rateValues,
-    const scalarUList& supportValues,
-    scalar& steadyState,
-    scalar& tau
-) const
-{
-    if (stateI < 0 || stateI >= NUM_STATES) return false;
-
-    if (stateI == cajsr_v)
-    {
-        tau = supportValues[COURTEMANCHE_BATCH_SUPPORT_tau_cajsr_v];
-        steadyState = supportValues[COURTEMANCHE_BATCH_SUPPORT_gInf_cajsr_v];
-        return validRushLarsenParameters(tau, steadyState);
-    }
-
-    const auto& entry = CourtemancheRushLarsenDispatch[stateI];
-    return resolveSupportRushLarsenEntry
-    (
-        entry,
-        CONSTANTS_,
-        supportValues,
-        VSMALL,
-        steadyState,
-        tau
-    );
-}
-
 
 bool Foam::CourtemancheBatched::rushLarsenParametersFromHotPathSupport
 (

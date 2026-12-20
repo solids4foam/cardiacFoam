@@ -132,14 +132,12 @@ void launchGaurBatchKernel
     const double* d_STATES,
     double* d_RATES,
     double* d_SUPPORT,
-    int tissueFlag,
     bool solveVm,
     StimulusProtocolPOD stimulus
 )
 {
     // GPU path requires homogeneous single-tissue mesh.
     // Per-cell tissue heterogeneity is not yet implemented on GPU.
-    (void)tissueFlag;
     gaurBatchKernel<false><<<nBlocks(N), blockSize>>>
     (
         t, d_CONSTANTS, d_CELL_CONSTANTS, useCellConstants, N,
@@ -159,14 +157,12 @@ void launchGaurFixedVoltageBatchKernel
     const double* d_STATES,
     double* d_RATES,
     double* d_SUPPORT,
-    int tissueFlag,
     bool solveVm,
     StimulusProtocolPOD stimulus
 )
 {
     // GPU path requires homogeneous single-tissue mesh.
     // Per-cell tissue heterogeneity is not yet implemented on GPU.
-    (void)tissueFlag;
     gaurBatchKernel<true><<<nBlocks(N), blockSize>>>
     (
         t, d_CONSTANTS, d_CELL_CONSTANTS, useCellConstants, N,

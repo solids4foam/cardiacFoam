@@ -98,7 +98,6 @@ namespace Foam
         const double* d_STATES,
         double* d_RATES,
         double* d_SUPPORT,
-        int tissueFlag,
         bool solveVm,
         StimulusProtocolPOD stimulus
     );
@@ -113,7 +112,6 @@ namespace Foam
         const double* d_STATES,
         double* d_RATES,
         double* d_SUPPORT,
-        int tissueFlag,
         bool solveVm,
         StimulusProtocolPOD stimulus
     );
@@ -313,7 +311,6 @@ void Foam::ToRORd_dynClcompactBatched::solveOnDevice
               : 0.0;
         }
     }
-    const int tFlag = static_cast<int>(tissue());
 
     stimulusPOD_ = stimulusIO::toPOD(stimulusProtocol());
 
@@ -385,7 +382,7 @@ void Foam::ToRORd_dynClcompactBatched::solveOnDevice
             hasHeterogeneousConstants(),
             static_cast<int>(N),
             cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-            tFlag, solveVm, stimulusPOD_
+            solveVm, stimulusPOD_
         );
         if (useEulerIntegrator())
         {
@@ -420,7 +417,7 @@ void Foam::ToRORd_dynClcompactBatched::solveOnDevice
                     {
                         (fixedVoltageRushLarsen ? launchToRORd_dynClFixedVoltageBatchKernel : launchToRORd_dynClBatchKernel)
                         (
-                            tMid, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N), cuda_.d_states, cuda_.d_rates, cuda_.d_support, tFlag, solveVm, stimulusPOD_
+                            tMid, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N), cuda_.d_states, cuda_.d_rates, cuda_.d_support, solveVm, stimulusPOD_
                         );
                     },
                     rushLarsenStep
@@ -454,7 +451,7 @@ void Foam::ToRORd_dynClcompactBatched::solveOnDevice
         hasHeterogeneousConstants(),
         static_cast<int>(N),
         cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-        tFlag, solveVm, stimulusPOD_
+        solveVm, stimulusPOD_
     );
     launchToRORd_dynClScaleIonKernel
     (
@@ -602,33 +599,6 @@ Foam::scalar Foam::ToRORd_dynClBatched::ionicCurrentFromHotPathSupport
 
 void Foam::ToRORd_dynClBatched::evaluateHotPathState
 (
-    const scalar modelTime,
-    const scalarUList& stateValues,
-    scalarUList& rateValues,
-    scalarUList& supportValues
-) const
-{
-    scalarField algebraics(NUM_ALGEBRAIC, 0.0);
-    evaluateState(modelTime, stateValues, rateValues, algebraics);
-
-    for (label stateI = 0; stateI < NUM_STATES; ++stateI)
-    {
-        projectScalarRushLarsenEntryToSupport
-        (
-            ToRORd_dynClRushLarsenDispatch[stateI],
-            CONSTANTS_,
-            algebraics,
-            supportValues
-        );
-    }
-    supportValues[Foam::TORORD_DYNCL_BATCH_SUPPORT_Iion_cm] =
-        algebraics[Iion_cm];
-    writeToRORdIKrChainDerivatives(CONSTANTS_.cdata(), algebraics, supportValues);
-}
-
-
-void Foam::ToRORd_dynClBatched::evaluateHotPathState
-(
     const label cellI,
     const scalar modelTime,
     const scalarUList& stateValues,
@@ -702,30 +672,6 @@ bool Foam::ToRORd_dynClBatched::selfDerivativeFromHotPathSupport
         default:
             return false;
     }
-}
-
-
-bool Foam::ToRORd_dynClBatched::rushLarsenParametersFromHotPathSupport
-(
-    const label stateI,
-    const scalarUList& stateValues,
-    const scalarUList& rateValues,
-    const scalarUList& supportValues,
-    scalar& steadyState,
-    scalar& tau
-) const
-{
-    if (stateI < 0 || stateI >= NUM_STATES) return false;
-
-    return resolveSupportRushLarsenEntry
-    (
-        ToRORd_dynClRushLarsenDispatch[stateI],
-        CONSTANTS_,
-        supportValues,
-        VSMALL,
-        steadyState,
-        tau
-    );
 }
 
 

@@ -115,12 +115,9 @@ class batchedIonicModel
         (
             const scalar deltaT,
             const scalar dtModel,
-            const scalarField& Vm,
-            const label vmStateI
+            const scalarField& Vm
         ) const
         {
-            (void)vmStateI;
-
             vmStateStart_.setSize(nCells_);
             vmStateRate_.setSize(nCells_);
 
@@ -142,15 +139,6 @@ class batchedIonicModel
             return omp_get_max_threads();
 #else
             return 1;
-#endif
-        }
-
-        static label cellLoopThreadIndex()
-        {
-#ifdef _OPENMP
-            return omp_get_thread_num();
-#else
-            return 0;
 #endif
         }
 
@@ -920,11 +908,6 @@ protected:
             return ionicCurrentFromHotPathSupport(cellI, supportValues);
         }
 
-        virtual bool usesCompactSupport() const
-        {
-            return false;
-        }
-
         virtual void evaluateState
         (
             const scalar modelTime,
@@ -1130,12 +1113,6 @@ protected:
             );
         }
 
-        virtual void stabilizeStateValues(scalarUList& stateValues) const
-        {}
-
-        virtual void stabilizeCellState(const label cellI) const
-        {}
-
         virtual const PtrList<scalarField>* ioStatesPtr() const override
         {
             if (!ioSynchronized_)
@@ -1279,7 +1256,7 @@ protected:
             const scalar to = from+interval;
             const label v = voltageStateIndex();
             const bool prescribed = !solveVmWithinODESolver();
-            if (prescribed) buildVmExtrapolant(dt, interval, Vm, v);
+            if (prescribed) buildVmExtrapolant(dt, interval, Vm);
             if (!adaptive_)
             {
                 adaptiveAlgebraics_.setSize(nAlgebraics_);
@@ -1304,7 +1281,6 @@ protected:
                 scalar& h = step()[i];
                 h = min(h, interval);
                 adaptive_->solve(i, from, to, y, h);
-                stabilizeStateValues(y);
                 rates = 0;
                 adaptiveAlgebraics_ = 0;
                 evaluateState(i, to, y, rates, adaptiveAlgebraics_);
@@ -1353,7 +1329,7 @@ protected:
 
             if (hasVmRate() && !kernel.solveVm)
             {
-                buildVmExtrapolant(deltaT, dtModel, Vm, vmStateI);
+                buildVmExtrapolant(deltaT, dtModel, Vm);
                 kernel.vmStateStart = vmStateStart_.cdata();
                 kernel.vmStateRate = vmStateRate_.cdata();
                 kernel.tStartModel = tStart;

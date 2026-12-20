@@ -336,31 +336,6 @@ Foam::scalar Foam::TrovatoBatched::ionicCurrentFromHotPathSupport
 
 void Foam::TrovatoBatched::evaluateHotPathState
 (
-    const scalar modelTime,
-    const scalarUList& stateValues,
-    scalarUList& rateValues,
-    scalarUList& supportValues
-) const
-{
-    scalarField algebraics(NUM_ALGEBRAIC, 0.0);
-    evaluateState(modelTime, stateValues, rateValues, algebraics);
-
-    for (label stateI = 0; stateI < NUM_STATES; ++stateI)
-    {
-        projectScalarRushLarsenEntryToSupport
-        (
-            TrovatoRushLarsenDispatch[stateI],
-            CONSTANTS_,
-            algebraics,
-            supportValues
-        );
-    }
-    supportValues[Foam::TROVATO_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
-}
-
-
-void Foam::TrovatoBatched::evaluateHotPathState
-(
     const label cellI,
     const scalar modelTime,
     const scalarUList& stateValues,
@@ -604,30 +579,6 @@ void Foam::TrovatocompactBatched::solveOnDevice
     clearVmRate();
 }
 #endif // HAS_CUDA
-
-
-bool Foam::TrovatoBatched::rushLarsenParametersFromHotPathSupport
-(
-    const label stateI,
-    const scalarUList& stateValues,
-    const scalarUList& rateValues,
-    const scalarUList& supportValues,
-    scalar& steadyState,
-    scalar& tau
-) const
-{
-    if (stateI < 0 || stateI >= NUM_STATES) return false;
-
-    return resolveSupportRushLarsenEntry
-    (
-        TrovatoRushLarsenDispatch[stateI],
-        CONSTANTS_,
-        supportValues,
-        VSMALL,
-        steadyState,
-        tau
-    );
-}
 
 
 bool Foam::TrovatoBatched::rushLarsenParametersFromHotPathSupport

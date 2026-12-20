@@ -314,47 +314,6 @@ Foam::scalar Foam::FabbriBatched::ionicCurrentFromHotPathSupport
 
 void Foam::FabbriBatched::evaluateHotPathState
 (
-    const scalar modelTime,
-    const scalarUList& stateValues,
-    scalarUList& rateValues,
-    scalarUList& supportValues
-) const
-{
-    scalarField algebraics(NUM_ALGEBRAIC, 0.0);
-    evaluateState(modelTime, stateValues, rateValues, algebraics);
-
-    for (const auto& entry : FabbriRushLarsenDispatch)
-    {
-        projectScalarRushLarsenEntryToSupport
-        (
-            entry,
-            CONSTANTS_,
-            algebraics,
-            supportValues
-        );
-    }
-
-    supportValues[FABBRI_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
-
-    const FabbriFastStateDerivatives dfdy =
-        FabbriFastStateSelfDerivatives
-        (
-            CONSTANTS_.cdata(),
-            stateValues[Ca_i],
-            stateValues[Buffer_fCMi],
-            stateValues[Buffer_fCMs],
-            stateValues[Buffer_fTC],
-            stateValues[Buffer_fTMC],
-            stateValues[Buffer_fTMM],
-            stateValues[SR_O]
-        );
-    supportValues[FABBRI_BATCH_SUPPORT_dfdy_Ca_i] = dfdy.Ca_i;
-    supportValues[FABBRI_BATCH_SUPPORT_dfdy_Ca_sub] = dfdy.Ca_sub;
-}
-
-
-void Foam::FabbriBatched::evaluateHotPathState
-(
     const label cellI,
     const scalar modelTime,
     const scalarUList& stateValues,
@@ -414,31 +373,6 @@ bool Foam::FabbriBatched::selfDerivativeFromHotPathSupport
             return false;
     }
 }
-
-bool Foam::FabbriBatched::rushLarsenParametersFromHotPathSupport
-(
-    const label stateI,
-    const scalarUList& stateValues,
-    const scalarUList& rateValues,
-    const scalarUList& supportValues,
-    scalar& steadyState,
-    scalar& tau
-) const
-{
-    if (stateI < 0 || stateI >= NUM_STATES) return false;
-
-    const auto& entry = FabbriRushLarsenDispatch[stateI];
-    return resolveSupportRushLarsenEntry
-    (
-        entry,
-        CONSTANTS_,
-        supportValues,
-        VSMALL,
-        steadyState,
-        tau
-    );
-}
-
 
 bool Foam::FabbriBatched::rushLarsenParametersFromHotPathSupport
 (

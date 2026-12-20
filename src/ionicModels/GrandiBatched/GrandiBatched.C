@@ -312,52 +312,6 @@ Foam::scalar Foam::GrandiBatched::ionicCurrentFromHotPathSupport
 
 void Foam::GrandiBatched::evaluateHotPathState
 (
-    const scalar modelTime,
-    const scalarUList& stateValues,
-    scalarUList& rateValues,
-    scalarUList& supportValues
-) const
-{
-    scalarField algebraics(NUM_ALGEBRAIC, 0.0);
-    evaluateState(modelTime, stateValues, rateValues, algebraics);
-
-    for (const auto& entry : GrandiRushLarsenDispatch)
-    {
-        projectScalarRushLarsenEntryToSupport
-        (
-            entry,
-            CONSTANTS_,
-            algebraics,
-            supportValues
-        );
-    }
-
-    supportValues[GRANDI_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
-
-    const GrandiFastStateDerivatives dfdy =
-        GrandiFastStateSelfDerivatives
-        (
-            CONSTANTS_.cdata(),
-            stateValues[Ca_i],
-            stateValues[Ca_sr],
-            stateValues[Csqn],
-            stateValues[buffCa_SLL_jn],
-            stateValues[buffCa_SLH_jn],
-            stateValues[buffCa_SLL_sl],
-            stateValues[buffCa_SLH_sl],
-            stateValues[ryr_o]
-        );
-    supportValues[GRANDI_BATCH_SUPPORT_dfdy_Ca_jn] = dfdy.Ca_jn;
-    supportValues[GRANDI_BATCH_SUPPORT_dfdy_Ca_sl] = dfdy.Ca_sl;
-    supportValues[GRANDI_BATCH_SUPPORT_dfdy_Ca_sr] = dfdy.Ca_sr;
-    supportValues[GRANDI_BATCH_SUPPORT_dfdy_Csqn] = dfdy.Csqn;
-    supportValues[GRANDI_BATCH_SUPPORT_dfdy_Ca_sr_Csqn] = dfdy.Ca_sr_Csqn;
-    supportValues[GRANDI_BATCH_SUPPORT_dfdy_Csqn_Ca_sr] = dfdy.Csqn_Ca_sr;
-}
-
-
-void Foam::GrandiBatched::evaluateHotPathState
-(
     const label cellI,
     const scalar modelTime,
     const scalarUList& stateValues,
@@ -456,31 +410,6 @@ bool Foam::GrandiBatched::selfDerivativeFromHotPathSupport
             return false;
     }
 }
-
-bool Foam::GrandiBatched::rushLarsenParametersFromHotPathSupport
-(
-    const label stateI,
-    const scalarUList& stateValues,
-    const scalarUList& rateValues,
-    const scalarUList& supportValues,
-    scalar& steadyState,
-    scalar& tau
-) const
-{
-    if (stateI < 0 || stateI >= NUM_STATES) return false;
-
-    const auto& entry = GrandiRushLarsenDispatch[stateI];
-    return resolveSupportRushLarsenEntry
-    (
-        entry,
-        CONSTANTS_,
-        supportValues,
-        VSMALL,
-        steadyState,
-        tau
-    );
-}
-
 
 bool Foam::GrandiBatched::rushLarsenParametersFromHotPathSupport
 (
