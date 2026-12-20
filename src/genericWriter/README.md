@@ -1,6 +1,6 @@
 # genericWriter
 
-All the output logic, shared by the ionic, active-tension and electro libraries: writing traces and time series, and reading stimuli.
+All the output logic, shared by the ionic, active-tension and electro libraries: writing traces and time series, and reading stimuli. Model configuration, such as the ionic constant overrides, lives with the models.
 
 ## What's available
 

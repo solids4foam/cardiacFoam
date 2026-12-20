@@ -452,8 +452,9 @@ purkinjeNetwork
 
 electroDomainInterface
     ├── myocardiumDomainInterface + electroStateProvider + tissueCouplingEndpoint
-    │     ├── myocardiumDomain (+ electroVolumeFieldDomain)
+    │     ├── myocardiumDomain (+ reactionDiffusionDomain, electroVolumeFieldDomain)
     │     └── eikonalMyocardiumDomain
+    │           └── eikonalIonicMyocardiumDomain
     ├── ecgDomain + electroStateProvider
     ├── electroStateDomain + electroStateProvider
     │     └── extracellularPotentialDomain
