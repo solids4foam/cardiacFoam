@@ -26,6 +26,17 @@ License
 namespace Foam
 {
 
+cellReaction::cellReaction(ionicModel& ionic, const scalarField& activation)
+:
+    ionic_(ionic),
+    activation_(&activation)
+{
+    ionic_.visitPopulations([&](ionicModel& member, const labelList*)
+    {
+        pulses_.append(member.activationPulseDuration());
+    });
+}
+
 bool cellReaction::readRestartState(const fvMesh& mesh)
 {
     ionicLoaded_ = ionic_.readRestartState(mesh);
@@ -51,6 +62,7 @@ void cellReaction::bind
     {
         // Validate every member even when its region is empty on this rank.
         blocks_.append(new block(member, points));
+        if (activation_) blocks_.last().pulse = pulses_[blocks_.size()-1];
         auto& cells = blocks_.last().cells;
         cells = cellModelAssembly::mount
         (
@@ -90,20 +102,35 @@ void cellReaction::advance
         ionic_.advanceReaction(start, dt, voltage, current);
         return;
     }
+    advanceBound(start, dt, &voltage, &current);
+}
 
-    activeTensionModel& tension = *tension_;
-    const scalarField& stretch = *stretch_;
-    scalarField& ta = *ta_;
+void cellReaction::advance(scalar start, scalar dt)
+{
+    advanceBound(start, dt, nullptr, nullptr);
+}
 
-    const label n = tension.nIntegrationPoints();
+void cellReaction::advanceBound
+(
+    scalar start, scalar dt, const scalarField* voltage, scalarField* current
+)
+{
+    const label n = tension_ ? tension_->nIntegrationPoints() : -1;
     if
     (
-        voltage.size() != n || current.size() != n || stretch.size() != n
-     || ta.size() != n || ionic_.step().size() != n || dt <= 0
+        !tension_
+     || (voltage ? voltage->size() != n || current->size() != n : !activation_)
+     || (activation_ && activation_->size() != n)
+     || stretch_->size() != n || ta_->size() != n
+     || ionic_.step().size() != n || dt <= 0
     )
     {
         FatalErrorInFunction << "Invalid reaction fields or interval" << exit(FatalError);
     }
+
+    activeTensionModel& tension = *tension_;
+    const scalarField& stretch = *stretch_;
+    scalarField& ta = *ta_;
 
     const scalar from = 1000*start, to = 1000*(start+dt);
     for (auto& b : blocks_)
@@ -115,22 +142,79 @@ void cellReaction::advance
             const label i = b.point(local);
             auto& input = cells.inputs(local);
             input = cellOdeInputs();
-            member.prepareReaction(local, voltage[i], input);
-            // Voltage ramps are in domain order (V/s equals mV/ms).
-            if (input.prescribedVoltage)
-                input.voltageRate = ionic_.VmRateSI(i);
+            if (voltage)
+            {
+                member.prepareReaction(local, (*voltage)[i], input);
+                // Voltage ramps are in domain order (V/s equals mV/ms).
+                if (input.prescribedVoltage)
+                    input.voltageRate = ionic_.VmRateSI(i);
+            }
             input.prescribed[CouplingSignal::STRETCH] = stretch[i];
             input.prescribed[CouplingSignal::STRETCH_RATE] =
                 (stretch[i]-tension.previousStretch(i))/(1000*dt);
         }
-        cells.advance(0, cells.size(), from, to);
+
+        // Advance uninterrupted points together; split a point only where
+        // its own pulse starts or ends inside the interval.
+        label begin = 0;
+        for (label local=0; activation_ && local<cells.size(); ++local)
+        {
+            auto& input = cells.inputs(local);
+            const scalar at = (*activation_)[b.point(local)];
+            const scalar on = at < 0 ? GREAT : 1000*at;
+            const scalar off = on + b.pulse;
+            input.stimulated = from >= on && from < off;
+            if (!((on > from && on < to) || (off > from && off < to)))
+            {
+                continue;
+            }
+            if (begin < local) cells.advance(begin, local-begin, from, to);
+            begin = local+1;
+            scalar edgeFrom = from;
+            for (const scalar edge : {on, off, to})
+            {
+                const scalar edgeTo = min(edge, to);
+                if (edgeTo <= edgeFrom) continue;
+                input.stimulated = edgeFrom >= on && edgeFrom < off;
+                if (edgeTo > edgeFrom+SMALL)
+                {
+                    cells.advance(local, 1, edgeFrom, edgeTo);
+                }
+                edgeFrom = edgeTo;
+            }
+        }
+        if (begin < cells.size())
+        {
+            cells.advance(begin, cells.size()-begin, from, to);
+        }
+
         for (label local=0; local<cells.size(); ++local)
         {
             const label i = b.point(local);
             const auto stage = cells.observe(local, to);
-            current[i] = member.reactionCurrent(local, to, stage, cells.exchanges());
+            if (current)
+            {
+                (*current)[i] =
+                    member.reactionCurrent(local, to, stage, cells.exchanges());
+            }
             tension.acceptReaction(i, to, cells.inputs(local), stage);
             ta[i] = stage[CouplingSignal::ACTIVE_TENSION];
+        }
+    }
+}
+
+void cellReaction::refreshIonicOutputs(scalar t)
+{
+    const scalar time = 1000*t;
+    for (auto& b : blocks_)
+    {
+        auto& cells = *b.cells;
+        for (label local=0; local<cells.size(); ++local)
+        {
+            (void)b.member.reactionCurrent
+            (
+                local, time, cells.observe(local, time), cells.exchanges()
+            );
         }
     }
 }

@@ -43,6 +43,8 @@ class cellReaction
         ionicModel& member;
         const labelList* points;
         autoPtr<cellPopulation> cells;
+        //- Pulse fired at the activation time, in ms
+        scalar pulse = 0;
 
         block(ionicModel& model, const labelList* map)
         :
@@ -53,15 +55,31 @@ class cellReaction
     };
 
     ionicModel& ionic_;
+    //- Activation time of every point (s), when the points are excited
+    //  at it instead of reading a voltage
+    const scalarField* activation_ = nullptr;
+    //- Pulse of each ionic population, in visit order (ms)
+    scalarField pulses_;
     PtrList<block> blocks_;
     bool ionicLoaded_ = false;
     activeTensionModel* tension_ = nullptr;
     const scalarField* stretch_ = nullptr;
     scalarField* ta_ = nullptr;
 
+    void advanceBound
+    (
+        scalar start, scalar dt, const scalarField* voltage,
+        scalarField* current
+    );
+
 public:
 
     explicit cellReaction(ionicModel& ionic) : ionic_(ionic) {}
+
+    //- Points that integrate their own voltage, each excited at its
+    //  activation time (s) by the first pulse of its ionic model's
+    //  singleCellStimulus; a negative time never excites
+    cellReaction(ionicModel& ionic, const scalarField& activation);
 
     cellReaction(const cellReaction&) = delete;
     void operator=(const cellReaction&) = delete;
@@ -87,6 +105,14 @@ public:
     (
         scalar start, scalar dt, const scalarField& voltage, scalarField& current
     );
+
+    // Advance the bound points excited at their activation time once, and
+    // publish the tension from the accepted state.
+    void advance(scalar start, scalar dt);
+
+    // Recompute the ionic model's outputs of the bound points from their
+    // accepted state at time t (s).
+    void refreshIonicOutputs(scalar t);
 };
 
 }
