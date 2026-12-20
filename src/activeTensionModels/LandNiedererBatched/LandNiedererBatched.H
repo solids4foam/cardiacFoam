@@ -29,6 +29,7 @@ Author
 #define LandNiedererBatched_H
 
 #include "batchedActiveTensionModel.H"
+#include "landStretchRate.H"
 #include "overrideTypeName.H"
 
 #include "../LandNiederer/LandNiederer_2017Names.H"
@@ -52,11 +53,9 @@ class LandNiedererBatched
     //- Stretch rate (1/ms) of a coupled stage, within the cap
     scalar limitedStretchRate(const cellSignals& stage) const
     {
-        const scalar limit = 1e-3*maxLambdaRate_;
-        return max(min(stage[CouplingSignal::STRETCH_RATE], limit), -limit);
+        return limitStretchRate(stage[CouplingSignal::STRETCH_RATE], 1e-3*maxLambdaRate_);
     }
     mutable scalarField restartTa_;
-    scalarField couplingPrevLambda_;
 
     void updateDerivedConstants();
 
@@ -139,10 +138,6 @@ public:
     LandNiedererBatched(const dictionary& dict, const label num);
 
     virtual ~LandNiedererBatched() = default;
-
-    virtual bool supportsCouplingIterations() const override { return true; }
-    virtual void checkpointCouplingState() override;
-    virtual void restoreCouplingState() override;
 
     virtual Requirements requirements() const override
     {

@@ -194,16 +194,9 @@ Foam::LandNiedererTWorldBatched::LandNiedererTWorldBatched
     CONSTANTS_(NUM_CONSTANTS, 0.0),
     prevLambda_(num, 1.0),
     lambdaRate_(num, 0.0),
-    maxLambdaRate_(dict.lookupOrDefault<scalar>("maxLambdaRate", 20.0)),
+    maxLambdaRate_(readMaxLambdaRate(dict, "LandNiedererTWorldBatched")),
     restartTa_(num, 0.0)
 {
-    if (maxLambdaRate_ <= 0.0)
-    {
-        FatalErrorInFunction
-            << "LandNiedererTWorldBatched maxLambdaRate must be positive, got "
-            << maxLambdaRate_ << exit(FatalError);
-    }
-
     const word requestedSignal = dict_.lookupOrDefault<word>("couplingSignal", "Cai");
 
     if (!(requestedSignal == "Cai" || requestedSignal == "cai"))
@@ -296,11 +289,7 @@ void Foam::LandNiedererTWorldBatched::calculateTension
             // predictor can transiently produce an unphysical stretch-rate;
             // without this cap its velocity-distortion states destabilise the
             // coupled solid solve on the following time step.
-            lambdaRate_[i] = max
-            (
-                min(lambdaRate_[i], maxLambdaRate_),
-                -maxLambdaRate_
-            );
+            lambdaRate_[i] = limitStretchRate(lambdaRate_[i], maxLambdaRate_);
         }
         else
         {

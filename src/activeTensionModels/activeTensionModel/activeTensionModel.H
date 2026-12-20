@@ -384,30 +384,6 @@ public:
         return result;
     }
 
-    scalarField algebraicVariableValues(const label integrationPtI = 0) const
-    {
-        const auto* algebraicPtr = ioAlgebraicPtr();
-        if (!algebraicPtr || algebraicPtr->empty())
-        {
-            return scalarField();
-        }
-
-        if
-        (
-            integrationPtI < 0
-         || integrationPtI >= algebraicPtr->size()
-        )
-        {
-            FatalErrorInFunction
-                << "Requested integration point " << integrationPtI
-                << " but valid range is [0, "
-                << (algebraicPtr->size() - 1) << "]."
-                << exit(FatalError);
-        }
-
-        return (*algebraicPtr)[integrationPtI];
-    }
-
     wordList rateVariableNames() const
     {
         const label nStates = ioNumStates();
@@ -484,23 +460,12 @@ public:
         );
     }
 
-    // Flat list of all available variable names (states + algebraic + rates).
-    // Implemented in base using io* hooks; derived classes may override.
-    virtual wordList availableFieldNames() const;
-
-    // Flat field values at the given integration point.
-    // Implemented in base using io* hooks; derived classes may override.
-    virtual void fieldValues(const label integrationPtI, scalarField& values) const;
-
     //- Return the CouplingSignal this model reads as its drive input.
     //  Active-tension feedback accepts Vm or Cai.
     virtual CouplingSignal driveSignal() const = 0;
 
-    //- Scale the canonical coupling signal for this model.
-    //  Models whose kernel converts the signal internally leave this at 1.0;
-    //  models whose kernel expects the converted unit override it here. Both
-    //  are valid - see the input-convention block at the top of each model's
-    //  maths header for which contract that model follows.
+    //- Scale of the canonical coupling signal in this model's input unit;
+    //  1.0 when the kernel converts the signal itself.
     virtual scalar driveSignalScaleFactor() const
     {
         return 1.0;
@@ -513,10 +478,6 @@ public:
 
     //- Multiplier converting OpenFOAM time (seconds) into this model's own
     //  time unit, e.g. 1000 for a model formulated in ms.
-    //  Deliberately pure virtual, mirroring batchedIonicModel: a defaulted
-    //  1.0 cannot distinguish "this model runs on the OpenFOAM clock" from
-    //  "nobody thought about it", and that ambiguity has already cost us
-    //  once. Every model states its own scale, even when that scale is 1.0.
     virtual scalar timeScaleFactor() const = 0;
 
     //- Convert an OpenFOAM time or interval into model time.
@@ -585,20 +546,6 @@ public:
         scalar step
     ) const;
 
-    // Trial advances must restore both ODE state and model-specific history.
-    virtual bool supportsCouplingIterations() const { return false; }
-
-    virtual void checkpointCouplingState()
-    {
-        FatalErrorInFunction << type() << " does not support coupling rollback."
-            << exit(FatalError);
-    }
-
-    virtual void restoreCouplingState()
-    {
-        FatalErrorInFunction << type() << " does not support coupling rollback."
-            << exit(FatalError);
-    }
 };
 
 } // End namespace Foam

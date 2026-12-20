@@ -32,6 +32,7 @@ Author
 #define LandNiederer_H
 
 #include "activeTensionModel.H"
+#include "landStretchRate.H"
 #include "autoPtr.H"
 #include "cellIntegrator.H"
 #include "ODESystem.H"
@@ -62,16 +63,13 @@ class LandNiederer
 
     mutable scalarField CONSTANTS_;
     scalarField prevLambda_;
-    List<scalarField> couplingStates_;
-    scalarField couplingPrevLambda_;
     //- Fibre stretch-rate cap [1/s], as in LandNiedererTWorld
     scalar maxLambdaRate_;
 
     //- Stretch rate (1/ms) of a coupled stage, within the cap
     scalar limitedStretchRate(const cellSignals& stage) const
     {
-        const scalar limit = 1e-3*maxLambdaRate_;
-        return max(min(stage[CouplingSignal::STRETCH_RATE], limit), -limit);
+        return limitStretchRate(stage[CouplingSignal::STRETCH_RATE], 1e-3*maxLambdaRate_);
     }
 
     mutable scalar currentLambda_;
@@ -188,10 +186,6 @@ public:
     LandNiederer(const dictionary& dict, const label nIntegrationPoints);
 
     virtual ~LandNiederer() = default;
-
-    virtual bool supportsCouplingIterations() const override { return true; }
-    virtual void checkpointCouplingState() override;
-    virtual void restoreCouplingState() override;
 
     virtual bool supportsRestartState() const override
     {
