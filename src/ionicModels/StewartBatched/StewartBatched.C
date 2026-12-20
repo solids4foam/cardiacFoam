@@ -18,9 +18,8 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "StewartBatched.H"
+#include "StewartStateTables.H"
 #include "Stewart_2009Batch.H"
-#include "batchedRushLarsenEntry.H"
-#include <array>
 #include <cmath>
 
 namespace Foam
@@ -28,103 +27,21 @@ namespace Foam
     const ionicModelFamilyInfo& StewartFamilyInfo();
 }
 
-namespace
-{
-    const std::array<Foam::batchedRushLarsenEntry, NUM_STATES>
-    StewartRushLarsenDispatch = []()
-    {
-        std::array<Foam::batchedRushLarsenEntry, NUM_STATES> t{};
-        t.fill(Foam::rlNone());
-
-        t[Ihyperpolarization_activated_current_y_gate_y]          = Foam::rlScalarAlgAndSupport(AV_tau_y,     AV_y_inf,     Foam::STEWART_BATCH_SUPPORT_tau_y,     Foam::STEWART_BATCH_SUPPORT_gInf_y);
-        t[Irapid_time_dependent_potassium_current_Xr1_gate_Xr1]   = Foam::rlScalarAlgAndSupport(AV_tau_xr1,   AV_xr1_inf,   Foam::STEWART_BATCH_SUPPORT_tau_xr1,   Foam::STEWART_BATCH_SUPPORT_gInf_xr1);
-        t[Irapid_time_dependent_potassium_current_Xr2_gate_Xr2]   = Foam::rlScalarAlgAndSupport(AV_tau_xr2,   AV_xr2_inf,   Foam::STEWART_BATCH_SUPPORT_tau_xr2,   Foam::STEWART_BATCH_SUPPORT_gInf_xr2);
-        t[Islow_time_dependent_potassium_current_Xs_gate_Xs]      = Foam::rlScalarAlgAndSupport(AV_tau_xs,    AV_xs_inf,    Foam::STEWART_BATCH_SUPPORT_tau_xs,    Foam::STEWART_BATCH_SUPPORT_gInf_xs);
-        t[Ifast_sodium_current_m_gate_m]                          = Foam::rlScalarAlgAndSupport(AV_tau_m,     AV_m_inf,     Foam::STEWART_BATCH_SUPPORT_tau_m,     Foam::STEWART_BATCH_SUPPORT_gInf_m);
-        t[Ifast_sodium_current_h_gate_h]                          = Foam::rlScalarAlgAndSupport(AV_tau_h,     AV_h_inf,     Foam::STEWART_BATCH_SUPPORT_tau_h,     Foam::STEWART_BATCH_SUPPORT_gInf_h);
-        t[Ifast_sodium_current_j_gate_j]                          = Foam::rlScalarAlgAndSupport(AV_tau_j,     AV_j_inf,     Foam::STEWART_BATCH_SUPPORT_tau_j,     Foam::STEWART_BATCH_SUPPORT_gInf_j);
-        t[IL_type_Ca_current_d_gate_d]                            = Foam::rlScalarAlgAndSupport(AV_tau_d,     AV_d_inf,     Foam::STEWART_BATCH_SUPPORT_tau_d,     Foam::STEWART_BATCH_SUPPORT_gInf_d);
-        t[IL_type_Ca_current_f_gate_f]                            = Foam::rlScalarAlgAndSupport(AV_tau_f,     AV_f_inf,     Foam::STEWART_BATCH_SUPPORT_tau_f,     Foam::STEWART_BATCH_SUPPORT_gInf_f);
-        t[IL_type_Ca_current_f2_gate_f2]                          = Foam::rlScalarAlgAndSupport(AV_tau_f2,    AV_f2_inf,    Foam::STEWART_BATCH_SUPPORT_tau_f2,    Foam::STEWART_BATCH_SUPPORT_gInf_f2);
-        t[IL_type_Ca_current_fCass_gate_fCass]                    = Foam::rlScalarAlgAndSupport(AV_tau_fCass, AV_fCass_inf, Foam::STEWART_BATCH_SUPPORT_tau_fCass, Foam::STEWART_BATCH_SUPPORT_gInf_fCass);
-        t[Itransient_outward_current_s_gate_s]                    = Foam::rlScalarAlgAndSupport(AV_tau_s,     AV_s_inf,     Foam::STEWART_BATCH_SUPPORT_tau_s,     Foam::STEWART_BATCH_SUPPORT_gInf_s);
-        t[Itransient_outward_current_r_gate_r]                    = Foam::rlScalarAlgAndSupport(AV_tau_r,     AV_r_inf,     Foam::STEWART_BATCH_SUPPORT_tau_r,     Foam::STEWART_BATCH_SUPPORT_gInf_r);
-
-        return t;
-    }();
-}
 
 #include "addToRunTimeSelectionTable.H"
 #include "Pstream.H"
 #include "stimulusIO.H"
 
 #ifdef HAS_CUDA
-#include <cuda_runtime.h>
-
 namespace Foam
 {
-    void launchStewartBatchKernel
+    void launchStewartDevice
     (
-        double t,
-        const double* d_CONSTANTS,
-        const double* d_CELL_CONSTANTS,
-        bool useCellConstants,
-        int N,
-        const double* d_STATES,
-        double* d_RATES,
-        double* d_SUPPORT,
-        bool solveVm,
-        StimulusProtocolPOD stimulus
-    );
-
-    void launchStewartFixedVoltageBatchKernel
-    (
-        double t,
-        const double* d_CONSTANTS,
-        const double* d_CELL_CONSTANTS,
-        bool useCellConstants,
-        int N,
-        const double* d_STATES,
-        double* d_RATES,
-        double* d_SUPPORT,
-        bool solveVm,
-        StimulusProtocolPOD stimulus
-    );
-
-    void launchStewartEulerStepKernel
-    (
-        double* d_STATES,
-        const double* d_RATES,
-        double dt,
-        int N,
-        int nStates,
-        bool solveVm,
-        int vmStateI
-    );
-
-    void launchStewartRushLarsenStepKernel
-    (
-        double* d_STATES,
-        const double* d_RATES,
-        const double* d_SUPPORT,
-        double dt,
-        int N,
-        int nStates,
-        bool solveVm,
-        int vmStateI
-    );
-
-    void launchStewartScaleIonKernel
-    (
-        const double* d_SUPPORT,
-        double* d_Im,
-        double scale,
-        int N,
-        int IionSlot
+        batchedDeviceKernel kernel,
+        const batchedDeviceArgs& args
     );
 }
-
-#endif // HAS_CUDA
+#endif
 
 namespace Foam
 {
@@ -135,6 +52,31 @@ namespace Foam
         StewartBatched,
         dictionary
     );
+}
+
+namespace Foam
+{
+    const ionicModelFamilyInfo& StewartBatchedInfo()
+    {
+        static const ionicModelFamilyInfo info = []
+        {
+            ionicModelFamilyInfo i = StewartFamilyInfo();
+            i.nSupport = NUM_STEWART_BATCH_SUPPORT;
+            i.IionSlot = STEWART_BATCH_SUPPORT_Iion_cm;
+            i.setStateTables<StewartStateTables>();
+            i.initConsts =
+                [](double* c, double* r, double* y, label tissue, label, const dictionary& dict)
+                {
+                    StewartinitConsts(c, r, y, tissue, dict);
+                };
+#ifdef HAS_CUDA
+            i.deviceLauncher = launchStewartDevice;
+#endif
+            i.deviceVariants = batchedDeviceVariant::reuseVoltageGateSupport;
+            return i;
+        }();
+        return info;
+    }
 }
 
 Foam::StewartBatched::StewartBatched
@@ -153,11 +95,10 @@ Foam::StewartBatched::StewartBatched
         solveVmWithinODESolver,
         NUM_STATES,
         NUM_ALGEBRAIC,
-        StewartFamilyInfo()
-    ),
-    stimulusPOD_()
+        StewartBatchedInfo()
+    )
 {
-    initialise(NUM_STEWART_BATCH_SUPPORT);
+    initialise();
 }
 
 Foam::StewartBatched::~StewartBatched() = default;
@@ -168,20 +109,6 @@ Foam::List<Foam::word> Foam::StewartBatched::supportedTissueTypes() const
     return {"myocyte"};
 }
 
-
-void Foam::StewartBatched::initConsts
-(
-    double* constants,
-    double* rates,
-    double* states,
-    const label tissueFlag
-) const
-{
-    StewartinitConsts
-    (
-        constants, rates, states, tissueFlag, dict()
-    );
-}
 
 void Foam::StewartBatched::evaluateState
 (
@@ -228,13 +155,6 @@ void Foam::StewartBatched::evaluateState
     );
 }
 
-Foam::scalar Foam::StewartBatched::ionicCurrentFromHotPathSupport
-(
-    const scalarUList& supportValues
-) const
-{
-    return supportValues[STEWART_BATCH_SUPPORT_Iion_cm];
-}
 
 void Foam::StewartBatched::evaluateHotPathState
 (
@@ -249,44 +169,9 @@ void Foam::StewartBatched::evaluateHotPathState
     scalarField algebraics(NUM_ALGEBRAIC, 0.0);
     evaluateState(cellI, modelTime, stateValues, rateValues, algebraics);
 
-    for (const auto& entry : StewartRushLarsenDispatch)
-    {
-        projectScalarRushLarsenEntryToSupport
-        (
-            entry,
-            cellConstants,
-            algebraics,
-            supportValues
-        );
-    }
+    projectGatesToSupport(cellConstants, algebraics, supportValues);
 
     supportValues[STEWART_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
-}
-
-bool Foam::StewartBatched::rushLarsenParametersFromHotPathSupport
-(
-    const label cellI,
-    const label stateI,
-    const scalarUList& stateValues,
-    const scalarUList& rateValues,
-    const scalarUList& supportValues,
-    scalar& steadyState,
-    scalar& tau
-) const
-{
-    scalarField& cellConstants = constants(cellI);
-    if (stateI < 0 || stateI >= NUM_STATES) return false;
-
-    const auto& entry = StewartRushLarsenDispatch[stateI];
-    return resolveSupportRushLarsenEntry
-    (
-        entry,
-        cellConstants,
-        supportValues,
-        VSMALL,
-        steadyState,
-        tau
-    );
 }
 
 
@@ -300,193 +185,6 @@ void Foam::StewartBatched::solveOnHost
 {
     solveODEImpl(*this, stepStartTime, deltaT, Vm, Im);
 }
-
-#ifdef HAS_CUDA
-void Foam::StewartBatched::solveOnDevice
-(
-    const scalar stepStartTime,
-    const scalar deltaT,
-    const scalarField& Vm,
-    scalarField& Im
-)
-{
-    const label N = nCells();
-    if (N == 0)
-    {
-        clearVmRate();
-        return;
-    }
-    announceCudaExecution();
-    const label nSub = nSubsteps();
-    const scalar dtModel = deltaT*timeScaleFactor();
-    const scalar dtSubstep = dtModel/scalar(nSub);
-    const scalar tStart = stepStartTime*timeScaleFactor();
-    const bool solveVm = solveVmWithinODESolver();
-    const bool useVmExtrapolant = hasVmRate() && !solveVm;
-    const bool fixedVoltageRushLarsen = canReuseVoltageGateSupport();
-    scalarField vmStateStart;
-    scalarField vmStateRate;
-
-    if (useVmExtrapolant)
-    {
-        vmStateStart.setSize(N);
-        vmStateRate.setSize(N);
-        for (label cellI = 0; cellI < N; ++cellI)
-        {
-            const scalar vmStart = vmToState(Vm[cellI]);
-            const scalar vmEnd =
-                vmToState(Vm[cellI] + VmRateSI(cellI)*deltaT);
-            vmStateStart[cellI] = vmStart;
-            vmStateRate[cellI] =
-                (mag(dtModel) > VSMALL)
-              ? (vmEnd - vmStart)/dtModel
-              : 0.0;
-        }
-    }
-
-    stimulusPOD_ = stimulusIO::toPOD(stimulusProtocol());
-
-    if (!solveVm)
-    {
-        for (label cellI = 0; cellI < N; ++cellI)
-        {
-            state(cellI, membrane_V) = vmToState(Vm[cellI]);
-        }
-    }
-
-    markIODirty();
-    setIOEvaluationModelTime(tStart);
-
-    prepareCudaStorage(CONSTANTS_);
-    uploadHeterogeneousConstants(cuda_);
-    if (useVmExtrapolant)
-    {
-        cuda_.uploadVmExtrapolant
-        (
-            vmStateStart.cdata(),
-            vmStateRate.cdata(),
-            static_cast<std::size_t>(N)
-        );
-    }
-
-    if (cuda_.hostDirty)
-    {
-        cuda_.syncStatesHostToDevice
-        (
-            statesSoAData(),
-            static_cast<std::size_t>(NUM_STATES),
-            static_cast<std::size_t>(N)
-        );
-    }
-    else if (!solveVm)
-    {
-        const std::size_t vmStateI =
-            static_cast<std::size_t>(voltageStateIndex());
-        cuda_.syncStateSliceHostToDevice
-        (
-            statesSoAData() + vmStateI*static_cast<std::size_t>(N),
-            vmStateI,
-            static_cast<std::size_t>(N)
-        );
-    }
-
-    for (label sub = 0; sub < nSub; ++sub)
-    {
-        const scalar tSub = tStart + scalar(sub)*dtSubstep;
-        if (useVmExtrapolant)
-        {
-            cuda_.applyVmExtrapolant
-            (
-                static_cast<double>(tSub),
-                static_cast<double>(tStart),
-                static_cast<std::size_t>(voltageStateIndex()),
-                static_cast<std::size_t>(N)
-            );
-        }
-        const auto launch = fixedVoltageRushLarsen && sub > 0
-            ? launchStewartFixedVoltageBatchKernel : launchStewartBatchKernel;
-        launch
-        (
-            tSub, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N),
-            cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-            solveVm, stimulusPOD_
-        );
-        if (useEulerIntegrator())
-        {
-            launchStewartEulerStepKernel
-            (
-                cuda_.d_states, cuda_.d_rates,
-                static_cast<double>(dtSubstep),
-                static_cast<int>(N),
-                static_cast<int>(NUM_STATES),
-                solveVm,
-                static_cast<int>(membrane_V)
-            );
-        }
-        else
-        {
-            const auto rushLarsenStep = [&](const scalar dtStage)
-            {
-                launchStewartRushLarsenStepKernel
-                (
-                    cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-                    static_cast<double>(dtStage), static_cast<int>(N), static_cast<int>(NUM_STATES), solveVm, static_cast<int>(membrane_V)
-                );
-            };
-            if (useRushLarsen2())
-            {
-                // Half step, rates at the midpoint, full step from the start state
-                rushLarsen2SubstepOnDevice
-                (
-                    tSub, dtSubstep, tStart, useVmExtrapolant,
-                    {},
-                    [&](const scalar tMid)
-                    {
-                        (fixedVoltageRushLarsen ? launchStewartFixedVoltageBatchKernel : launchStewartBatchKernel)
-                        (
-                            tMid, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N), cuda_.d_states, cuda_.d_rates, cuda_.d_support, solveVm, stimulusPOD_
-                        );
-                    },
-                    rushLarsenStep
-                );
-            }
-            else
-            {
-                rushLarsenStep(dtSubstep);
-            }
-        }
-    }
-
-    if (useVmExtrapolant)
-    {
-        cuda_.applyVmExtrapolant
-        (
-            static_cast<double>(tStart + dtModel),
-            static_cast<double>(tStart),
-            static_cast<std::size_t>(voltageStateIndex()),
-            static_cast<std::size_t>(N)
-        );
-    }
-    const auto launchEndpoint = fixedVoltageRushLarsen
-        ? launchStewartFixedVoltageBatchKernel : launchStewartBatchKernel;
-    launchEndpoint
-    (
-        tStart + dtModel, cuda_.d_constants, cuda_.d_cellConstants, hasHeterogeneousConstants(), static_cast<int>(N),
-        cuda_.d_states, cuda_.d_rates, cuda_.d_support,
-        solveVm, stimulusPOD_
-    );
-    launchStewartScaleIonKernel
-    (
-        cuda_.d_support, cuda_.d_Im, 1.0,
-        static_cast<int>(N),
-        static_cast<int>(STEWART_BATCH_SUPPORT_Iion_cm)
-    );
-    cuda_.downloadIm(Im.data(), static_cast<std::size_t>(N));
-    cuda_.deviceDirty = true;
-    setIOEvaluationModelTime(tStart + dtModel);
-    clearVmRate();
-}
-#endif // HAS_CUDA
 
 
 void Foam::StewartBatched::derivatives
