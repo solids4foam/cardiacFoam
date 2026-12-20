@@ -233,15 +233,6 @@ void Foam::monodomainFDAManufactured::setManufacturedSourceTerm
 }
 
 
-void Foam::monodomainFDAManufactured::clearManufacturedSourceTerm()
-{
-    manufacturedSourceTermPtr_ = nullptr;
-    manufacturedSourceChi_ = 1.0;
-    manufacturedSourceCm_ = 1.0;
-    manufacturedSourceStart_ = 0;
-}
-
-
 void Foam::monodomainFDAManufactured::derivatives
 (
     const scalar t,

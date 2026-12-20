@@ -275,9 +275,7 @@ inline scalar evaluatePurkinjeVmTemplate(scalar localTime)
         return purkinjeVmValues[numPurkinjeVmSamples - 1];
     }
 
-    // Binary search or simply linear search, but since it's 1000 points evenly spaced,
-    // we can optimize it or just use upper_bound. Let's just do a simple upper_bound lookup.
-    // For simplicity, since dT = 0.001, idx = floor(localTime / 0.001).
+    // The samples are evenly spaced by 0.001
     label idx = localTime * 1000.0;
     if (idx < 0) idx = 0;
     if (idx >= numPurkinjeVmSamples - 1) idx = numPurkinjeVmSamples - 2;
