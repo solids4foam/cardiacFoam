@@ -145,6 +145,8 @@ breaks existing cases with **Breaking**.
 
 ### Fixed
 
+- `purkinjeRestitution2D/retrograde`: the full-tier reference takes the
+  second-beat activation times the code gives (15 µs later).
 - `AlievPanfilov` (scalar): a prescribed SBDF2 voltage ramp now moves
   `Vm` by the full rate times the step; it was 12.9 times too small (#134).
 - Batched `AlievPanfilov`, `Courtemanche`, `Fabbri`, `Gaur`, `Grandi`,
