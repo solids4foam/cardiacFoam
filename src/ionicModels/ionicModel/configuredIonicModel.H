@@ -67,9 +67,8 @@ protected:
 
     virtual const ionicModelFamilyInfo& familyInfo() const = 0;
 
-    //- Rates of point i at native time t. signals holds the values of the
-    //  cell system's signals (indexed by CouplingSignal) when the case
-    //  selects one of the family's takesSignals, else it is null.
+    //- Rates of point i at native time t; signals holds the cell system's
+    //  signals (CouplingSignal) for takesSignals, else null
     virtual void nativeRates
     (
         label i, scalar t, const scalar* y, scalar* rates,

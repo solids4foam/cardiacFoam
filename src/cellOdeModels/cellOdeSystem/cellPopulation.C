@@ -197,8 +197,6 @@ void cellPopulation::advanceDevice(scalar from, scalar to)
         for (label i=0; i<n; ++i) row[i] = inputs_[i].prescribed.value[s];
         device_->upload(CouplingSignal(s), row);
     }
-    // Cells excited at a given time are stimulated in their pulse windows;
-    // all cells of a population share how they are stimulated.
     pulses_ = !inputs_[0].useProtocol && !inputs_[0].prescribedVoltage;
     if (pulses_)
     {

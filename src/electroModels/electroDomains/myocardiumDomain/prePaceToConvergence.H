@@ -33,12 +33,8 @@ namespace Foam
 
 class activeTensionModel;
 
-//- Pace cell (one point, its own voltage) through reaction until every
-//  state, and every state of tension when given, changes by less than the
-//  absolute plus relative tolerance for two consecutive beats. Beats are
-//  compared every stimulusProtocol().stimPeriodS1. Fatal without
-//  convergence within maxBeats. Units: dt in s; stimPeriodS1 in ms.
-//  Returns the number of beats.
+//- Pace cell through reaction until every state (and tension state) is
+//  converged on consecutive beats; returns the number of beats. dt in s
 label prePaceToConvergence
 (
     const ionicModel& cell,

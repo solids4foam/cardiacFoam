@@ -17,7 +17,10 @@ The brain of the electrophysiology: it builds the system of domains a case needs
   activation time, and the fibre stretch. The myocardium's reaction step,
   the eikonal-ionic domain, the single-cell solver and tissue pre-pacing
   hold one. A composite ionic model mounts one system per member, against
-  the members' points of the mesh-order tension model.
+  the members' points of the mesh-order tension model. Every member is
+  validated on every rank, also when its region is empty there. `report` is
+  collective: every rank calls it. `bind` communicates nothing, so a rank may
+  bind a cell of its own (pre-pacing).
 - The abstract verifier bases, which the concrete verifiers in [src/verificationModels](../../verificationModels/README.md) inherit from.
 - `electroDictionaries`: the single reader of the electro dictionaries of a case, in the `constant` directory of the electro mesh (`constant/`, or `constant/<electroRegion>/` in electromechanics). It reads `electroProperties` first and, from its entries, decides which other files it reads:
 

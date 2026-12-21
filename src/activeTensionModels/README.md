@@ -57,6 +57,24 @@ The tension models keep a clamp only where a run can reach it. Those that remain
 | the same four models | stretch rate limited to `+-maxLambdaRate` (`activeTensionModel/landStretchRate.H`) | the mechanics predictor can produce unphysical stretch rates that destabilise the coupled solve |
 | `LandNiederer` | `XS`, `XW`, `TRPN >= 0`, `lambda <= 1.2`, `Lfac >= 0`, `dl <= 0.2` | published (Land 2017) |
 
+## Device functor of a mounted model
+
+A batched tension model mounted in a cell system supplies a `__device__`
+functor
+
+```cpp
+double operator()
+(
+    double t, double* states, double* rates, double* algebraics,
+    double cai, double vm, double stretch, double stretchRate
+) const
+```
+
+It evaluates the rates in model units from the coupling signals and returns
+the active tension. A static `int troponinState` gives the troponin state
+index, -1 for none. Lane k writes its rates times `scale` (per ms), the
+algebraics, the active tension and, with a troponin state, the binding rate.
+
 ## Folders
 
 ```text

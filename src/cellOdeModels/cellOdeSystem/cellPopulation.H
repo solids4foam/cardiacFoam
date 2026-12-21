@@ -90,9 +90,8 @@ public:
     void advance(label first, label count, scalar from, scalar to);
     //- Signals of the accepted state of a point at time t, in ms
     cellSignals observe(label i, scalar t);
-    //- Whether a fixed-step plan advances all the points on the device.
-    //  advance then takes the whole population and the accepted state stays
-    //  in the models' device storage.
+    //- Whether a fixed-step plan advances all the points on the device;
+    //  advance then takes the whole population
     bool onDevice() const { return device_.valid(); }
     //- Rate signals of the accepted states at time t, in ms, on the device
     void observeDevice(scalar t);

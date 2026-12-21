@@ -338,8 +338,6 @@ void configuredBatchedIonicModel::deviceSubstep(const label sub) const
             };
             if (useRushLarsen2())
             {
-                // Half step, rates at the midpoint, full step from the
-                // start state
                 rushLarsen2SubstepOnDevice
                 (
                     tSub, s.dtSubstep, s.tStart, s.useVmExtrapolant,
@@ -400,9 +398,6 @@ void configuredBatchedIonicModel::solveOnDevice
 {
     if (beginDeviceInterval(stepStartTime, deltaT, &Vm))
     {
-        // Submission timing excludes asynchronous kernel execution; use a
-        // CUDA trace for kernel durations. The final blocking download waits
-        // for completion.
         cudaPhase submit(profileCudaPhases_, "cardiac::ionic.cuda.submit");
         const deviceInterval& s = interval_;
         for (label sub = 0; sub < s.nSub; ++sub)

@@ -107,9 +107,8 @@ public:
         const scalarField& stretch, scalarField& ta, bool tensionLoaded
     );
 
-    // Log the bound models, the feedback and the backend over all ranks.
-    // Collective: every rank calls it. bind itself communicates nothing,
-    // so a rank may bind a cell of its own (pre-pacing).
+    // Log the bound models, the feedback and the backend; collective over
+    // all ranks
     void report() const;
 
     // Domain time is in seconds and voltage in V. Advance the cells once

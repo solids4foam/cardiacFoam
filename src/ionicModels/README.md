@@ -243,6 +243,10 @@ rate replaces the model's own troponin binding in the calcium balance.
 For any other ionic model `troponinFeedback` stops at set-up, because no
 model consumes the rate.
 
+A batched model integrates its mounted block on fixed steps itself, with the
+time arithmetic, linear `Vm` extrapolant, per-cell substep and end
+evaluation of its own `solveODE` step.
+
 For example, pair `TNNP` with `LandNiederer` for calcium drive or with
 `NashPanfilov` for voltage drive. The CPU batch equivalents use
 `TNNPcompactBatched` with `LandNiedererBatched` or `NashPanfilovBatched`.
@@ -262,6 +266,6 @@ batchedCudaDetailedProfiling true;  // Default false: diagnostic runs only.
 For four Godunov ionic substeps, RL fusion reduces ten launches to five.
 OpenFOAM profiling records detailed `cardiac::ionic.cuda.*` host scopes when
 the diagnostic switch is enabled. Submission time excludes asynchronous kernel
-execution; `waitAndCurrentDownload` includes waiting for GPU work. Nested
-profile sections are not additive. Keep instrumented runs separate from
-unprofiled benchmarks.
+execution; use a CUDA trace for kernel durations. `waitAndCurrentDownload`
+includes waiting for GPU work. Nested profile sections are not additive.
+Keep instrumented runs separate from unprofiled benchmarks.

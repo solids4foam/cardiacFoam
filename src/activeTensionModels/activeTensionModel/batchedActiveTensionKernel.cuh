@@ -97,17 +97,8 @@ void launchGatherRatesScatter
     CARDIAC_ACTIVE_TENSION_CUDA_CHECK(cudaGetLastError());
 }
 
-//- Rates of the lanes of a mounted block (mountedTensionArgs). A model
-//  supplies a functor
-//
-//      __device__ double operator()
-//      (
-//          double t, double* states, double* rates, double* algebraics,
-//          double cai, double vm, double stretch, double stretchRate
-//      ) const
-//
-//  that evaluates its rates in model units from the coupling signals and
-//  returns the active tension, and a static int troponinState (-1: none).
+//- Rates of the lanes of a mounted block; Rates is the model's device functor
+//  (see activeTensionModels/README.md)
 template<int nStates, int nAlgebraics, class Rates>
 __global__ void mountedTensionRatesKernel
 (

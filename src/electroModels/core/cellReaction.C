@@ -90,13 +90,10 @@ void cellReaction::bind
     };
     for (label k=0; k<populations_.size(); ++k)
     {
-        // Validate every member even when its region is empty on this rank.
         blocks_.append(new block(populations_[k].model, populations_[k].points));
         if (activation_) blocks_.last().pulse = pulses_[k];
         mount(blocks_.last());
     }
-    // The tension model is shared: once a population runs on the host, so do
-    // the populations mounted on the device before it.
     for (auto& b : blocks_)
     {
         if (b.cells->onDevice() && !tension.onDevice()) mount(b);
@@ -177,7 +174,6 @@ void cellReaction::advanceBound
                 (stretch[i]-tension.previousStretch(i))/(1000*dt);
         }
 
-        // The member's own interval, as the composite model hands it over
         if (voltage)
         {
             b.voltage.setSize(cells.size());
@@ -192,8 +188,6 @@ void cellReaction::advanceBound
         }
         member.beginReaction(start, dt, voltage ? &b.voltage : nullptr);
 
-        // A point excited at its activation time is stimulated at the trial
-        // times inside its pulse window.
         for (label local=0; activation_ && local<cells.size(); ++local)
         {
             auto& input = cells.inputs(local);
@@ -205,8 +199,6 @@ void cellReaction::advanceBound
 
         if (cells.onDevice())
         {
-            // The rate signals of the accepted states, then the current; the
-            // tension model keeps its stretch history on the host.
             cells.observeDevice(to);
             member.endReactions(b.current);
             b.tension.setSize(cells.size());

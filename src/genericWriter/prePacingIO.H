@@ -19,24 +19,8 @@ Class
     prePacingIO
 
 Description
-    Reader for the optional, opt-in constant/prePacingProperties
-    dictionary. Absence of the file disables prePacing everywhere.
-
-    Every region of every ionicModels block is pre-paced as one single cell,
-    which is that region's tissue cell: the model, tissue, constants and
-    ODESolver of its block in ionicProperties, at the case deltaT, and in
-    electromechanics the activeTensionModel of activeTensionProperties
-    (isometric, stretch 1). Its converged state seeds every tissue cell of
-    the region.
-
-    The cell is paced with singleCellStimulus from this file, else the one
-    in ionicProperties, and its states are compared at the end of each beat
-    of stim_period_S1. A region left unpaced (e.g. a self-beating node)
-    takes stim_amplitude 0, with stim_period_S1 its cycle length.
-
-    Top-level entries apply to every tissue region; regions.<name>
-    overrides them for one region, where <name> is an ionicHeterogeneity
-    region name, or the 'tissue' entry when there is no heterogeneity.
+    Reader of the opt-in constant/prePacingProperties; absence of the file
+    disables pre-pacing everywhere.
 
         tolerance               1e-3;    // default with tension, 1e-4 ionic only
         absoluteTolerance       1e-10;

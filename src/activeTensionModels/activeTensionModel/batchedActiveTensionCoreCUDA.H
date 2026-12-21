@@ -64,10 +64,8 @@ void launchBatchedActiveTensionMappedEulerKernel
     double h
 );
 
-//- Rates of the cells of a mounted block on the device. Lane k evaluates
-//  cell map[k] (cell k without a map) at model time t from the signal rows
-//  of the cell system, writes its rates times scale (per ms), algebraics,
-//  active tension and, for a model with a troponin state, its binding rate.
+//- Rates of a mounted block on the device: lane k evaluates cell map[k]
+//  (cell k without a map) from the signal rows
 struct mountedTensionArgs
 {
     const double* constants = nullptr;

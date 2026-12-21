@@ -1182,8 +1182,7 @@ protected:
         }
 
         //- Hot-path evaluation with the signals of the other models of a
-        //  shared cell system. A model whose equations read none of them
-        //  keeps this default.
+        //  shared cell system; the default ignores them
         virtual void evaluateHotPathStateWithSignals
         (
             const label cellI,
@@ -1536,9 +1535,7 @@ protected:
 
 public:
 
-        // Mounted fixed-step interval: the cells take the steps of
-        // solveODEImpl, with its time arithmetic, Vm extrapolant, per-cell
-        // substep and end evaluation (BatchedKernelModelPolicy).
+        //- Mounted fixed-step interval: the cells take the steps of solveODEImpl
 
         void beginReaction
         (
@@ -1597,9 +1594,8 @@ public:
             }
         }
 
-        //- One substep of the lanes, with the signals the other models
-        //  published for it: reactionAdvanceImpl(*this, batch) in the final
-        //  class, so that the model's overrides are called without dispatch
+        //- One substep of the lanes with the signals the other models
+        //  published; implemented by reactionAdvanceImpl in the final class
         virtual void reactionAdvance(const cellBatch& batch) const = 0;
 
         //- End of the interval of cell i: endReactionImpl(*this, ...) in the

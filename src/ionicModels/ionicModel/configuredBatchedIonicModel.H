@@ -464,9 +464,8 @@ public:
     void beginReaction(scalar start, scalar dt, const scalarField* Vm) override;
     void endReactions(scalarField& current) override;
     void finishReaction() override;
-    //- Device stages of the mounted block: the voltage and the published
-    //  signals of a substep or of the end, and the update of a substep. The
-    //  block covers all points of the model, unmapped (lane = point).
+    //- Device stages of the mounted block (voltage, signals, update of a
+    //  substep) over all points of the model, lane = point
     bool supportsReactionDevice(cellOdeMethods::method, unsigned exchanges) const;
     void reactionPublishDevice(const cellDeviceBatch&) const;
     void reactionAdvanceDevice(const cellDeviceBatch&) const;
@@ -537,13 +536,8 @@ public:
 
 protected:
 
-    //- Evaluate the rates and support slots of one cell with the Batch
-    //  kernel of the model, as a batch of one. kernel forwards its arguments
-    //  to <Model>ComputeVariablesBatch, which fixes the model; it is the call
-    //  the device makes, so host and device evaluate the same expressions.
-    //- Hot path with the values of the cell system's signals (indexed by
-    //  CouplingSignal). A model with takesSignals overrides it and passes
-    //  the values its equations read to its kernel.
+    //- Hot path with the cell system's signals (indexed by CouplingSignal);
+    //  a takesSignals model overrides it to pass them to its kernel
     virtual void evaluateHotPathWithSignals
     (
         const label cellI,
@@ -587,6 +581,8 @@ protected:
         );
     }
 
+    //- Rates and support slots of one cell from the model's Batch kernel
+    //  (<Model>ComputeVariablesBatch), the same call the device makes
     template<class Kernel>
     void evaluateHotPathKernel
     (

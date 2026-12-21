@@ -56,10 +56,8 @@ void launchBatchedEulerStepKernel(const batchedDeviceArgs& args);
 //- Im = IionScale*support[IionSlot]
 void launchBatchedScaleIonKernel(const batchedDeviceArgs& args);
 
-//- Voltage (mV, state*span - offset) and calcium of every cell into the
-//  signal rows vm and cai of a cell system; no calcium when caiStateI < 0.
-//  With cai2StateI >= 0 the calcium is the volume mix
-//  cai1Fraction*cai + (1 - cai1Fraction)*cai2.
+//- Voltage (mV) and calcium of every cell into the signal rows vm and cai;
+//  calcium is the volume mix of cai and cai2 when cai2StateI >= 0
 void launchBatchedPublishKernel
 (
     const double* d_states,

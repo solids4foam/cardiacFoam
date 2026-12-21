@@ -63,7 +63,8 @@ slice of the state.
 **Fixed.** `euler`, `RL1` and `RL2`. Each model advances its own block
 with its own rule (`cellOdeModel::advanceBatch`, explicit Euler by
 default). A model whose substep would read a signal of another model
-refuses that method in the system (`supports`). A batched
+refuses that method in the system (`supports`). A model with state signals
+only may evaluate its rates inside `advanceBatch`. A batched
 ionic model uses the update of its own step: Rush-Larsen gates, the
 exponential update of its fast states and coupled pairs, and `RL2`, which
 evaluates the model at the midpoint and so needs no signal of another
@@ -148,8 +149,12 @@ same stages as on the host: each model publishes its state signals
 (`publishDevice`), the rates follow in dependency order (`ratesDevice`), then
 each model updates its own block (`advanceDevice`). The population owns the
 shared device arrays (`cellDeviceMemory`, built with CUDA only): one row of
-cells per coupling signal and each block's point map. Each model keeps its
-states in its own device storage. The prescribed signals are uploaded once
+cells per coupling signal and each block's point map. The rows are
+signal-major: the row of signal `s` starts at `signals + s*count`. `pointMap`
+(device) takes a lane to the model's point, and is `nullptr` when lane and
+point coincide. Each model keeps its states in its own device storage. The
+tension model is shared, so when one population runs on the host, the
+populations mounted before it do too. The prescribed signals are uploaded once
 per step; `observeDevice` evaluates the rate signals of the accepted states
 at the end, and `deviceSignal` downloads a row.
 
@@ -166,7 +171,9 @@ A caller that excites cells at their activation time (the ionic cells of
 `myocardiumModel eikonalIonic`) leaves `useProtocol` and
 `prescribedVoltage` off and sets each cell's pulse window
 (`cellOdeInputs::stimulusOn`, `stimulusOff`, in ms). All cells advance
-together over the step; the ionic component evaluates its own protocol at
+together over the step. All cells of a population are stimulated the same
+way: by pulse windows, or all by the protocol or a prescribed voltage. The
+ionic component evaluates its own protocol at
 `ionicModel::trialTime`: inside the first pulse when the trial time is in
 the window and after it otherwise. A fixed method sees the window at its
 trial times, so that the pulse is resolved to the substep.
