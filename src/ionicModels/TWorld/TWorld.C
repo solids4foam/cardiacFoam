@@ -355,8 +355,8 @@ Foam::wordList Foam::TWorld::availableSweepCurrents() const
 
 Foam::label Foam::TWorldCell::cellSize(unsigned exchanges) const
 {
-    static_assert(contraction_TmBlocked + 6 == NUM_STATES, "TWorld layout");
-    return contraction_TmBlocked + (requiredSignals(exchanges) ? 0 : 1);
+    static_assert(contraction_Ca_TRPN + 1 == NUM_STATES, "TWorld layout");
+    return contraction_Ca_TRPN + (requiredSignals(exchanges) ? 0 : 1);
 }
 
 void Foam::TWorldCell::publishCell(const scalar* y, cellSignals& stage) const
@@ -373,16 +373,16 @@ void Foam::TWorldCell::cellRates
 {
     scalar a[NUM_ALGEBRAIC];
     const bool feedback = requiredSignals(exchanges);
-    const scalar native = feedback ? 0 : y[contraction_TmBlocked];
+    const scalar noOccupancy = 0;
     TWorldcomputeVariables
     (
         ionicModel::trialTime(cellPulse(), input, t, t),
         ionicConstants(point).data(), rates,
         const_cast<scalar*>(y), a, !input.prescribedVoltage, cellPulse(),
-        &native, feedback ? &stage.value[int(CouplingSignal::TROPONIN_BINDING_RATE)] : nullptr
+        feedback ? &noOccupancy : nullptr,
+        feedback ? &stage.value[int(CouplingSignal::TROPONIN_BINDING_RATE)] : nullptr
     );
     if (input.prescribedVoltage) rates[v] = input.voltageRate;
-    if (!feedback) rates[contraction_TmBlocked] = a[AV_d_contraction_Ca_TRPN];
 }
 
 void Foam::TWorld::prepareReaction(label i, scalar volts, cellOdeInputs& input)

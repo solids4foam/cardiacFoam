@@ -134,9 +134,10 @@ used when the core integrates the ionic model together with a tension
 model. `ionicReactionBlock` provides it for every configured scalar and
 batched model: the full native state, voltage as a state signal and
 calcium when the model has a cytosolic calcium state. T-World provides its
-own block without the contraction states; its troponin occupancy comes
-from its own extra slot, or from `LandNiedererTWorld` with troponin
-feedback.
+own block. It has no cross-bridge states and no tension of its own (a
+tension model provides them); its troponin occupancy is its own state,
+left out with troponin feedback, when `LandNiedererTWorld` returns the
+binding rate.
 
 The core calls further hooks:
 

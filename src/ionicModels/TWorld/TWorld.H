@@ -133,7 +133,6 @@ public:
         view.points = STATES_.size();
         view.active.setSize(cellSize(exchanges));
         forAll(view.active, j) view.active[j] = j;
-        if (!requiredSignals(exchanges)) view.active.last() = contraction_Ca_TRPN;
         return view;
     }
     const cellOdeModel* cellOde() const override { return this; }
