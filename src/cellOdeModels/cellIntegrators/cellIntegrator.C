@@ -135,11 +135,13 @@ static cellComponentIntegrator component
         FatalIOErrorInFunction(ode)
             << "RL1 and RL2 require a model with a Rush-Larsen update"
             << exit(FatalIOError);
-    return
-    {
-        {}, method, offset, size, ode.lookupOrDefault<scalar>("absTol", SMALL),
-        ode.lookupOrDefault<scalar>("relTol", 1e-4)
-    };
+    cellComponentIntegrator c;
+    c.scheme = method;
+    c.offset = offset;
+    c.size = size;
+    c.absTol = ode.lookupOrDefault<scalar>("absTol", SMALL);
+    c.relTol = ode.lookupOrDefault<scalar>("relTol", 1e-4);
+    return c;
 }
 
 const dictionary& cellIntegrationPlan::configure
