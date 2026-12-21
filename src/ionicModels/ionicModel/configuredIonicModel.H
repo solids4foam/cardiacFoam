@@ -31,6 +31,8 @@ Author
 #define configuredIonicModel_H
 
 #include "ionicModel.H"
+#include "ionicModelFamilyInfo.H"
+#include "ionicReactionBlock.H"
 #include "ionicHeterogeneityOrchestrator.H"
 #include "restartStateIO.H"
 
@@ -47,6 +49,25 @@ class configuredIonicModel
 :
     public ionicModel
 {
+    friend class ionicReactionBlock<configuredIonicModel>;
+    ionicReactionBlock<configuredIonicModel> reaction_{*this};
+
+    void trialRates(label i, scalar t, const scalar* y, scalar* r, cellGate*) const
+    {
+        nativeRates(i, t, y, r);
+    }
+    scalar& nativeState(label i, label j) { return STATES_[i][j]; }
+
+protected:
+    mutable PtrList<scalarField> STATES_;
+
+    virtual const ionicModelFamilyInfo& familyInfo() const = 0;
+    virtual void nativeRates(label, scalar, const scalar*, scalar*) const = 0;
+    virtual scalar finishPoint(label, scalar) = 0;
+
+private:
+    label activeIntegrationPoint_ = 0;
+
 protected:
 
     //- Per-integration-point constants when transmural/named-region/
@@ -54,9 +75,51 @@ protected:
     mutable PtrList<scalarField> HETEROGENEOUS_CONSTANTS_;
 
 public:
+    label calciumStateIndex() const override
+    {
+        return familyInfo().calciumStateI;
+    }
+    scalar protocolTimeUnit() const override
+    {
+        return familyInfo().timeDivisor;
+    }
+    const cellOdeModel* cellOde() const override { return &reaction_; }
+    void prepareReaction(label i, scalar volts, cellOdeInputs& input) override
+    {
+        reaction_.prepare(i, volts, input);
+    }
+    cellStateView cellStorage(unsigned) override
+    {
+        cellStateView view;
+        view.width = familyInfo().nStates;
+        view.points = STATES_.size();
+        view.rows = &STATES_;
+        return view;
+    }
+    scalar reactionCurrent(label i, scalar t, const cellSignals&, unsigned) override
+    {
+        return finishPoint(i, t/familyInfo().timeDivisor);
+    }
 
-    //- Inherit ionicModel's constructor unchanged
-    using ionicModel::ionicModel;
+
+    configuredIonicModel
+    (
+        const dictionary& dict, label count, scalar dt, Switch internalVm = false
+    )
+    :
+        ionicModel(dict, count, dt, internalVm),
+        STATES_(count)
+    {}
+
+    const PtrList<scalarField>* ioStatesPtr() const override { return &STATES_; }
+
+    ionicModelIO::VmTransform ioVmTransform() const override
+    {
+        return familyInfo().vmTransform;
+    }
+
+    void solveODE(scalar, scalar, const scalarField&, scalarField&) override;
+    void derivatives(scalar, const scalarField&, scalarField&) const override;
 
     virtual bool supportsRestartState() const override
     {

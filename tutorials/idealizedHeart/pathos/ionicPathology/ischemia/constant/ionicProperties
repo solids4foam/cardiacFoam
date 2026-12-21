@@ -49,7 +49,10 @@ ionicConstantOverrides
     }
 }
 
-solver            RKF45;
-maxSteps          1000000000;
+ODESolver
+{
+    solver      RKF45;
+    maxSteps    1000000000;
+}
 
 // ************************************************************************* //

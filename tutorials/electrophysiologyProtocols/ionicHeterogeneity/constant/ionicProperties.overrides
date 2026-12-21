@@ -19,10 +19,13 @@ FoamFile
 ionicModel    BuenoOrovio;
 tissue        endocardialCells;
 
-solver          RKF45;
-maxSteps        1000000000;
-absTol          1e-6;
-relTol          1e-4;
+ODESolver
+{
+    solver      RKF45;
+    maxSteps    1000000000;
+    absTol      1e-6;
+    relTol      1e-4;
+}
 
 ionicHeterogeneity
 {

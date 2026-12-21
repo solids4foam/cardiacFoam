@@ -24,7 +24,7 @@ Author
 
 #include "ionicHeterogeneityOrchestrator.H"
 #include "ionicModel.H"
-#include "ionicModelIO.H"
+#include "ionicConstantOverrides.H"
 #include "ionicSelector.H"
 #include "error.H"
 
@@ -466,7 +466,7 @@ Foam::scalarField Foam::ionicHeterogeneityOrchestrator::constantsForRegion
         return constants;
     }
 
-    ionicModelIO::applyConstantOverrides
+    ionicConstantOverrides::apply
     (
         constants,
         model.ioConstantNames(),

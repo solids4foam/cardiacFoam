@@ -19,6 +19,7 @@ License
 
 #include "ionicHeterogeneity.H"
 #include "error.H"
+#include "fvMesh.H"
 #include <cmath>
 #include <algorithm>
 #include "DynamicList.H"
@@ -335,6 +336,53 @@ Foam::ionicHeterogeneity::parseNamedCellZoneRegions
     }
 
     return List<NamedCellZoneRegion>(regions);
+}
+
+
+Foam::labelList Foam::ionicHeterogeneity::cellZoneRegionOfCell
+(
+    const fvMesh& mesh,
+    const dictionary& regionsDict
+)
+{
+    const List<NamedCellZoneRegion> regions
+    (
+        parseNamedCellZoneRegions(regionsDict)
+    );
+
+    labelList regionOfCell(mesh.nCells(), -1);
+
+    forAll(regions, regionIndex)
+    {
+        const word& zoneName = regions[regionIndex].cellZone;
+        const label zoneId = mesh.cellZones().findZoneID(zoneName);
+
+        if (zoneId < 0)
+        {
+            FatalErrorInFunction
+                << "ionicHeterogeneity region '" << regions[regionIndex].name
+                << "' specifies cellZone '" << zoneName
+                << "' but it does not exist on mesh '" << mesh.name() << "'."
+                << exit(FatalError);
+        }
+
+        for (const label celli : mesh.cellZones()[zoneId])
+        {
+            if (regionOfCell[celli] >= 0)
+            {
+                FatalErrorInFunction
+                    << "ionicHeterogeneity cellZoneRegions: cell " << celli
+                    << " belongs to more than one region's cellZone ('"
+                    << regions[regionIndex].name << "' and an earlier "
+                    << "region both claim it)."
+                    << exit(FatalError);
+            }
+
+            regionOfCell[celli] = regionIndex;
+        }
+    }
+
+    return regionOfCell;
 }
 
 

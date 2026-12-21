@@ -18,10 +18,13 @@ FoamFile
 ionicModel    Stewart;
 tissue    myocyte;
 
-solver             Euler;
-absTol    1e-06;
-relTol    0.0001;
-maxSteps           1000000000;
+ODESolver
+{
+    solver      Euler;
+    absTol      1e-06;
+    relTol      0.0001;
+    maxSteps    1000000000;
+}
 
 outputVariables
 {

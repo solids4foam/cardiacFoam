@@ -16,7 +16,7 @@ License
     along with cardiacFoam.  If not, see <http://www.gnu.org/licenses/>.
 
 Class
-    Foam::BatchedKernelHostBackend
+    Foam::BatchedKernelModelPolicy
     Foam::BatchedKernelExecutor
 
 Description
@@ -28,6 +28,8 @@ Author
 
 #ifndef batchedKernelExecution_H
 #define batchedKernelExecution_H
+
+#include "rushLarsenUpdate.H"
 
 #include <cmath>
 #ifdef _OPENMP
@@ -45,6 +47,9 @@ struct BatchedKernelConfig
     bool useExplicitEuler;
     bool useRushLarsen;
 
+    //- Second-order Rush-Larsen (RL2)
+    bool useRushLarsen2;
+
     //- Linear Vm extrapolant across the step; null holds Vm frozen
     const scalar* vmStateStart;
     const scalar* vmStateRate;
@@ -57,80 +62,11 @@ struct BatchedKernelConfig
         solveVm(false),
         useExplicitEuler(false),
         useRushLarsen(false),
+        useRushLarsen2(false),
         vmStateStart(nullptr),
         vmStateRate(nullptr),
         tStartModel(0.0)
     {}
-};
-
-
-template<class FieldBuffer, class StepBuffer>
-class BatchedKernelSoAStorageView
-{
-    label nCells_;
-    label nStates_;
-    FieldBuffer& statesSoA_;
-    StepBuffer& stepField_;
-
-    inline label offset(const label cellI, const label stateI) const
-    {
-        return stateI*nCells_ + cellI;
-    }
-
-public:
-
-    BatchedKernelSoAStorageView
-    (
-        const label nCells,
-        const label nStates,
-        FieldBuffer& statesSoA,
-        StepBuffer& stepField
-    )
-    :
-        nCells_(nCells),
-        nStates_(nStates),
-        statesSoA_(statesSoA),
-        stepField_(stepField)
-    {}
-
-    label nCells() const
-    {
-        return nCells_;
-    }
-
-    scalar& stateRef(const label cellI, const label stateI) const
-    {
-        return statesSoA_[offset(cellI, stateI)];
-    }
-
-    void gatherCellState
-    (
-        const label cellI,
-        FieldBuffer& stateValues
-    ) const
-    {
-        for (label stateI = 0; stateI < nStates_; ++stateI)
-        {
-            stateValues[stateI] = statesSoA_[offset(cellI, stateI)];
-        }
-    }
-
-    void scatterCellState
-    (
-        const label cellI,
-        const FieldBuffer& stateValues
-    ) const
-    {
-        for (label stateI = 0; stateI < nStates_; ++stateI)
-        {
-            statesSoA_[offset(cellI, stateI)] = stateValues[stateI];
-        }
-    }
-
-    StepBuffer& stepField() const
-    {
-        return stepField_;
-    }
 };
 
 
@@ -142,7 +78,6 @@ struct BatchedKernelScratchT
     FieldBuffer algebraicValues;
     FieldBuffer supportValues;
     FieldBuffer predictorStateValues;
-    FieldBuffer predictorRLApplies;
 
     BatchedKernelScratchT
     (
@@ -156,8 +91,7 @@ struct BatchedKernelScratchT
         rateValues(nStates, 0.0),
         algebraicValues(0, 0.0),
         supportValues(nSupport, 0.0),
-        predictorStateValues(usePredictorState ? nStates : 0, 0.0),
-        predictorRLApplies(usePredictorState ? nStates : 0, 0.0)
+        predictorStateValues(usePredictorState ? nStates : 0, 0.0)
     {}
 
     void resetPrimary()
@@ -169,142 +103,10 @@ struct BatchedKernelScratchT
 };
 
 
-template<class Model>
-class BatchedKernelModelHooksView
-{
-    const Model& model_;
-
-public:
-
-    explicit BatchedKernelModelHooksView(const Model& model)
-    :
-        model_(model)
-    {}
-
-    label nSubsteps() const
-    {
-        return model_.nSubsteps_;
-    }
-
-    scalar vmInputToState(const scalar vm) const
-    {
-        return model_.vmToState(vm);
-    }
-
-    void evaluateHotPathState
-    (
-        const label cellI,
-        const scalar modelTime,
-        const scalarUList& stateValues,
-        scalarUList& rateValues,
-        scalarUList& supportValues
-    ) const
-    {
-        model_.evaluateHotPathStateForCell
-        (
-            cellI,
-            modelTime,
-            stateValues,
-            rateValues,
-            supportValues
-        );
-    }
-
-    bool rushLarsenParametersFromHotPathSupport
-    (
-        const label cellI,
-        const label stateI,
-        const scalarUList& stateValues,
-        const scalarUList& rateValues,
-        const scalarUList& supportValues,
-        scalar& steadyState,
-        scalar& tau
-    ) const
-    {
-        return model_.rushLarsenParametersFromHotPathSupportForCell
-        (
-            cellI,
-            stateI,
-            stateValues,
-            rateValues,
-            supportValues,
-            steadyState,
-            tau
-        );
-    }
-
-    void scatterCellRates
-    (
-        const label cellI,
-        const scalarUList& rateValues
-    ) const
-    {
-        model_.scatterCellRates(cellI, rateValues);
-    }
-
-    void scatterCellSupport
-    (
-        const label cellI,
-        const scalarUList& supportValues
-    ) const
-    {
-        model_.scatterCellSupport(cellI, supportValues);
-    }
-
-    scalar ionicCurrentFromHotPathSupport
-    (
-        const label cellI,
-        const scalarUList& supportValues
-    ) const
-    {
-        return model_.ionicCurrentFromHotPathSupportForCell(cellI, supportValues);
-    }
-
-    scalar ionicCurrentFromEvaluation
-    (
-        const scalarUList& algebraicValues
-    ) const
-    {
-        return model_.ionicCurrentFromEvaluation(algebraicValues);
-    }
-
-    void stabilizeCellState(const label cellI) const
-    {
-        model_.stabilizeCellState(cellI);
-    }
-
-    void stabilizeStateValues(scalarUList& stateValues) const
-    {
-        model_.stabilizeStateValues(stateValues);
-    }
-
-    void setIOEvaluationModelTime(const scalar modelTime) const
-    {
-        model_.setIOEvaluationModelTime(modelTime);
-    }
-
-    void debugPrintFields
-    (
-        const label cellI,
-        const scalar t1,
-        const scalar t2,
-        const scalar step
-    ) const
-    {
-        model_.debugPrintFields(cellI, t1, t2, step);
-    }
-
-    void markTransientAlgebraicsDirty() const
-    {
-        model_.transientAlgebraicsSynchronized_ = false;
-    }
-};
-
-
-template<class Hooks, class FieldBuffer>
+template<class Model, class FieldBuffer>
 class BatchedKernelModelPolicy
 {
-    const Hooks& hooks_;
+    const Model& model_;
 
     template<class CellScratch, class KernelConfig>
     bool rushLarsenEnabledForState
@@ -323,7 +125,7 @@ class BatchedKernelModelPolicy
         }
 
         const bool hasParameters =
-            hooks_.rushLarsenParametersFromHotPathSupport
+            model_.rushLarsenParametersFromHotPathSupportForCell
             (
                 cellI,
                 stateI,
@@ -335,26 +137,46 @@ class BatchedKernelModelPolicy
             );
 
         return hasParameters
-            && tau > VSMALL
-            && std::isfinite(steadyState)
-            && std::isfinite(tau);
+            && validRushLarsenParameters(tau, steadyState);
     }
 
 public:
 
-    explicit BatchedKernelModelPolicy(const Hooks& hooks)
+    explicit BatchedKernelModelPolicy(const Model& model)
     :
-        hooks_(hooks)
+        model_(model)
     {}
-
-    label nSubsteps() const
-    {
-        return hooks_.nSubsteps();
-    }
 
     scalar vmInputToState(const scalar vm) const
     {
-        return hooks_.vmInputToState(vm);
+        return model_.vmToState(vm);
+    }
+
+    //- Whether a non-gate state takes the exponential update
+    template<class CellScratch, class KernelConfig>
+    bool exponentialEnabledForState
+    (
+        const label cellI,
+        const label stateI,
+        const CellScratch& scratch,
+        const KernelConfig& kernel,
+        scalar& selfDerivative
+    ) const
+    {
+        if (!kernel.useRushLarsen)
+        {
+            return false;
+        }
+
+        return
+            model_.selfDerivativeFromHotPathSupportForCell
+            (
+                cellI,
+                stateI,
+                scratch.supportValues,
+                selfDerivative
+            )
+         && std::isfinite(selfDerivative);
     }
 
     template<class CellScratch, class KernelConfig>
@@ -373,7 +195,7 @@ public:
               + kernel.vmStateRate[cellI]*(modelTime - kernel.tStartModel);
         }
 
-        hooks_.evaluateHotPathState
+        model_.evaluateHotPathStateForCell
         (
             cellI,
             modelTime,
@@ -407,21 +229,126 @@ public:
         }
     }
 
-    template<class CellScratch, class KernelConfig>
-    void buildPredictorState
+    //- Coupled pair pairI of fast states, advanced together over dt from
+    //  (startA, startB); the result goes to result[], where the per-state
+    //  loop already wrote its own values for the two states.
+    //  fromMidpoint (RL2 full step): scratch.stateValues and
+    //  scratch.rateValues hold the midpoint, and the rates at the start
+    //  state come from the linearisation there.
+    template<class CellScratch, class KernelConfig, class Buffer>
+    void applyCoupledPair
+    (
+        const label pairI,
+        CellScratch& scratch,
+        const KernelConfig& kernel,
+        const scalar startA,
+        const scalar startB,
+        Buffer& result,
+        const scalar dt,
+        const bool fromMidpoint
+    ) const
+    {
+        label a = -1, b = -1, sAA = -1, sAB = -1, sBA = -1, sBB = -1;
+        if
+        (
+            !kernel.useRushLarsen
+         || !model_.coupledPairSupport(pairI, a, b, sAA, sAB, sBA, sBB)
+        )
+        {
+            return;
+        }
+
+        const scalar jaa = scratch.supportValues[sAA];
+        const scalar jab = scratch.supportValues[sAB];
+        const scalar jba = scratch.supportValues[sBA];
+        const scalar jbb = scratch.supportValues[sBB];
+
+        scalar ra = scratch.rateValues[a];
+        scalar rb = scratch.rateValues[b];
+        scalar ya = startA;
+        scalar yb = startB;
+
+        if (fromMidpoint)
+        {
+            // Same order as the device rate correction: the two
+            // self-derivatives, then the two cross terms
+            const scalar da = ya - scratch.stateValues[a];
+            const scalar db = yb - scratch.stateValues[b];
+            if (std::isfinite(jaa)) ra += jaa*da;
+            if (std::isfinite(jbb)) rb += jbb*db;
+            if (std::isfinite(jab)) ra += jab*db;
+            if (std::isfinite(jba)) rb += jba*da;
+        }
+
+        coupledPairStep(ya, yb, ra, rb, jaa, jab, jba, jbb, dt);
+        result[a] = ya;
+        result[b] = yb;
+    }
+
+    //- Start values of pair pairI in a buffer; false when there is no pair
+    template<class Buffer>
+    bool coupledPairStart
+    (
+        const label pairI,
+        const Buffer& values,
+        scalar& startA,
+        scalar& startB
+    ) const
+    {
+        label a = -1, b = -1, sAA = -1, sAB = -1, sBA = -1, sBB = -1;
+        if (!model_.coupledPairSupport(pairI, a, b, sAA, sAB, sBA, sBB))
+        {
+            return false;
+        }
+        startA = values[a];
+        startB = values[b];
+        return true;
+    }
+
+    //- One explicit update over dt of every state from the values in start,
+    //  written to result (which may be start itself). The rates, support and
+    //  state in scratch are those of the evaluation the update is taken
+    //  from: the start state, or the midpoint when fromMidpoint (RL2 full
+    //  step), where the rates at the start state come from the
+    //  linearisation about the midpoint.
+    template<class CellScratch, class KernelConfig, class Buffer>
+    void advanceStates
     (
         const label cellI,
         CellScratch& scratch,
-        const KernelConfig& kernel
+        const KernelConfig& kernel,
+        const scalar dt,
+        const Buffer& start,
+        Buffer& result,
+        const bool fromMidpoint
     ) const
     {
+        // Start values of the coupled pairs, before the loop overwrites them
+        constexpr label maxPairs = 4;
+        scalar pairStartA[maxPairs], pairStartB[maxPairs];
+        label nPairs = 0;
+        while
+        (
+            nPairs < maxPairs
+         && coupledPairStart
+            (
+                nPairs,
+                start,
+                pairStartA[nPairs],
+                pairStartB[nPairs]
+            )
+        )
+        {
+            ++nPairs;
+        }
+
         forAll(scratch.stateValues, stateI)
         {
+            const scalar y0 = start[stateI];
+
             if (!kernel.solveVm && stateI == kernel.vmStateI)
             {
-                scratch.predictorStateValues[stateI] =
-                    scratch.stateValues[stateI];
-                scratch.predictorRLApplies[stateI] = 0.0;
+                result[stateI] = y0;
                 continue;
             }
 
@@ -438,207 +365,85 @@ public:
                     tau
                 );
 
-            scratch.predictorRLApplies[stateI] = useRLForState ? 1.0 : 0.0;
+            scalar selfDerivative = 0.0;
 
             if (useRLForState)
             {
-                scratch.predictorStateValues[stateI] =
-                    steadyState
-                  + (scratch.stateValues[stateI] - steadyState)
-                   * std::exp(-kernel.dtSubstep/tau);
+                result[stateI] = rushLarsenStep(y0, steadyState, tau, dt);
+            }
+            else if
+            (
+                exponentialEnabledForState
+                (
+                    cellI,
+                    stateI,
+                    scratch,
+                    kernel,
+                    selfDerivative
+                )
+            )
+            {
+                const scalar startRate =
+                    fromMidpoint
+                  ? scratch.rateValues[stateI]
+                  + selfDerivative*(y0 - scratch.stateValues[stateI])
+                  : scalar(scratch.rateValues[stateI]);
+
+                result[stateI] =
+                    exponentialStep(y0, startRate, selfDerivative, dt);
             }
             else
             {
-                scratch.predictorStateValues[stateI] =
-                    scratch.stateValues[stateI]
-                  + kernel.dtSubstep*scratch.rateValues[stateI];
+                result[stateI] = y0 + dt*scratch.rateValues[stateI];
             }
         }
-    }
 
-    template<class CellScratch, class KernelConfig>
-    void applyCorrectorState
-    (
-        CellScratch& scratch,
-        const KernelConfig& kernel
-    ) const
-    {
-        forAll(scratch.stateValues, stateI)
+        for (label pairI = 0; pairI < nPairs; ++pairI)
         {
-            if (!kernel.solveVm && stateI == kernel.vmStateI)
-            {
-                continue;
-            }
-
-            const bool useRLForState =
-                scratch.predictorRLApplies[stateI] != 0.0;
-
-            if (useRLForState)
-            {
-                scratch.stateValues[stateI] =
-                    scratch.predictorStateValues[stateI];
-            }
-            else
-            {
-                scratch.stateValues[stateI] =
-                    scratch.predictorStateValues[stateI];
-            }
+            applyCoupledPair
+            (
+                pairI, scratch, kernel, pairStartA[pairI], pairStartB[pairI],
+                result, dt, fromMidpoint
+            );
         }
     }
 
+    //- RL1 step, or the RL2 half step to the midpoint: the predictor becomes
+    //  the state and the start state moves to the predictor
     template<class CellScratch, class KernelConfig>
-    void syncEvaluatedOutputs
-    (
-        const label cellI,
-        const CellScratch& scratch,
-        const KernelConfig& kernel
-    ) const
-    {
-        hooks_.scatterCellRates(cellI, scratch.rateValues);
-        hooks_.scatterCellSupport(cellI, scratch.supportValues);
-    }
-
-    template<class CellScratch, class KernelConfig>
-    scalar ionicCurrentFromScratch
-    (
-        const label cellI,
-        const CellScratch& scratch,
-        const KernelConfig& kernel
-    ) const
-    {
-        return hooks_.ionicCurrentFromHotPathSupport(cellI, scratch.supportValues);
-    }
-
-    void stabilizeCellState(const label cellI) const
-    {
-        hooks_.stabilizeCellState(cellI);
-    }
-
-    void stabilizeStateValues(scalarUList& stateValues) const
-    {
-        hooks_.stabilizeStateValues(stateValues);
-    }
-
-    void setIOEvaluationModelTime(const scalar modelTime) const
-    {
-        hooks_.setIOEvaluationModelTime(modelTime);
-    }
-
-    void debugPrintFields
-    (
-        const label cellI,
-        const scalar t1,
-        const scalar t2,
-        const scalar step
-    ) const
-    {
-        hooks_.debugPrintFields(cellI, t1, t2, step);
-    }
-
-    void markTransientAlgebraicsDirty() const
-    {
-        hooks_.markTransientAlgebraicsDirty();
-    }
-};
-
-
-template<class StorageBackend, class ModelPolicy, class FieldBuffer, class StepBuffer>
-class BatchedKernelHostBackend
-{
-    const StorageBackend& storage_;
-    const ModelPolicy& policy_;
-
-public:
-
-    BatchedKernelHostBackend
-    (
-        const StorageBackend& storage,
-        const ModelPolicy& policy
-    )
-    :
-        storage_(storage),
-        policy_(policy)
-    {}
-
-    label nCells() const
-    {
-        return storage_.nCells();
-    }
-
-    label nSubsteps() const
-    {
-        return policy_.nSubsteps();
-    }
-
-    scalar vmInputToState(const scalar vm) const
-    {
-        return policy_.vmInputToState(vm);
-    }
-
-    scalar& stateRef(const label cellI, const label stateI) const
-    {
-        return storage_.stateRef(cellI, stateI);
-    }
-
-    void gatherCellState
-    (
-        const label cellI,
-        FieldBuffer& stateValues
-    ) const
-    {
-        storage_.gatherCellState(cellI, stateValues);
-    }
-
-    void scatterCellState
-    (
-        const label cellI,
-        const FieldBuffer& stateValues
-    ) const
-    {
-        storage_.scatterCellState(cellI, stateValues);
-    }
-
-    template<class CellScratch, class KernelConfig>
-    void evaluateScratchAtTime
-    (
-        const label cellI,
-        const scalar modelTime,
-        CellScratch& scratch,
-        const KernelConfig& kernel
-    ) const
-    {
-        policy_.evaluateScratchAtTime(cellI, modelTime, scratch, kernel);
-    }
-
-    template<class CellScratch, class KernelConfig>
-    void applyExplicitEulerStep
-    (
-        CellScratch& scratch,
-        const KernelConfig& kernel
-    ) const
-    {
-        policy_.applyExplicitEulerStep(scratch, kernel);
-    }
-
-    template<class CellScratch, class KernelConfig>
-    void buildPredictorState
+    void advanceToPredictor
     (
         const label cellI,
         CellScratch& scratch,
-        const KernelConfig& kernel
+        const KernelConfig& kernel,
+        const scalar dt
     ) const
     {
-        policy_.buildPredictorState(cellI, scratch, kernel);
+        advanceStates
+        (
+            cellI, scratch, kernel, dt,
+            scratch.stateValues, scratch.predictorStateValues, false
+        );
+        scratch.stateValues.swap(scratch.predictorStateValues);
     }
 
+    //- RL2 full step from the start state held in the predictor, with the
+    //  rates of the midpoint held in the scratch
     template<class CellScratch, class KernelConfig>
-    void applyCorrectorState
+    void advanceFromMidpoint
     (
+        const label cellI,
         CellScratch& scratch,
-        const KernelConfig& kernel
+        const KernelConfig& kernel,
+        const scalar dt
     ) const
     {
-        policy_.applyCorrectorState(scratch, kernel);
+        advanceStates
+        (
+            cellI, scratch, kernel, dt,
+            scratch.predictorStateValues, scratch.predictorStateValues, true
+        );
+        scratch.stateValues.swap(scratch.predictorStateValues);
     }
 
     template<class CellScratch, class KernelConfig>
@@ -649,7 +454,8 @@ public:
         const KernelConfig& kernel
     ) const
     {
-        policy_.syncEvaluatedOutputs(cellI, scratch, kernel);
+        model_.scatterCellRates(cellI, scratch.rateValues);
+        model_.scatterCellSupport(cellI, scratch.supportValues);
     }
 
     template<class CellScratch, class KernelConfig>
@@ -660,51 +466,17 @@ public:
         const KernelConfig& kernel
     ) const
     {
-        return policy_.ionicCurrentFromScratch(cellI, scratch, kernel);
-    }
-
-    void stabilizeCellState(const label cellI) const
-    {
-        policy_.stabilizeCellState(cellI);
-    }
-
-    void stabilizeStateValues(scalarUList& stateValues) const
-    {
-        policy_.stabilizeStateValues(stateValues);
-    }
-
-    StepBuffer& stepField() const
-    {
-        return storage_.stepField();
-    }
-
-    void setIOEvaluationModelTime(const scalar modelTime) const
-    {
-        policy_.setIOEvaluationModelTime(modelTime);
-    }
-
-    void debugPrintFields
-    (
-        const label cellI,
-        const scalar t1,
-        const scalar t2,
-        const scalar step
-    ) const
-    {
-        policy_.debugPrintFields(cellI, t1, t2, step);
-    }
-
-    void markTransientAlgebraicsDirty() const
-    {
-        policy_.markTransientAlgebraicsDirty();
+        return model_.ionicCurrentFromHotPathSupportForCell(cellI, scratch.supportValues);
     }
 };
 
 
-template<class Backend, class KernelConfig, class CellScratch>
+template<class Model, class KernelConfig, class CellScratch>
 class BatchedKernelExecutor
 {
-    const Backend& backend_;
+    const Model& model_;
+    BatchedKernelModelPolicy<Model, scalarField> policy_;
+    scalarList& stepField_;
     const KernelConfig& kernel_;
     const bool parallelCellLoops_;
     PtrList<CellScratch>& threadScratch_;
@@ -722,13 +494,16 @@ public:
 
     BatchedKernelExecutor
     (
-        const Backend& backend,
+        const Model& model,
+        scalarList& stepField,
         const KernelConfig& kernel,
         const bool parallelCellLoops,
         PtrList<CellScratch>& threadScratch
     )
     :
-        backend_(backend),
+        model_(model),
+        policy_(model),
+        stepField_(stepField),
         kernel_(kernel),
         parallelCellLoops_(parallelCellLoops),
         threadScratch_(threadScratch)
@@ -740,12 +515,12 @@ public:
 #ifdef _OPENMP
 #pragma omp parallel for if (parallelCellLoops_)
 #endif
-        for (label cellI = 0; cellI < backend_.nCells(); ++cellI)
+        for (label cellI = 0; cellI < model_.nCells(); ++cellI)
         {
             if (!kernel_.solveVm)
             {
-                backend_.stateRef(cellI, kernel_.vmStateI) =
-                    backend_.vmInputToState(Vm[cellI]);
+                model_.state(cellI, kernel_.vmStateI) =
+                    policy_.vmInputToState(Vm[cellI]);
             }
         }
     }
@@ -758,22 +533,22 @@ public:
         const scalar dtModel
     ) const
     {
-        if (sampleCell < 0 || sampleCell >= backend_.nCells())
+        if (sampleCell < 0 || sampleCell >= model_.nCells())
         {
             return;
         }
 
         CellScratch& scratch = threadScratch_[0];
-        backend_.gatherCellState(sampleCell, scratch.stateValues);
+        model_.gatherCellState(sampleCell, scratch.stateValues);
         scratch.resetPrimary();
 
-        backend_.evaluateScratchAtTime(sampleCell, tStart, scratch, kernel_);
+        policy_.evaluateScratchAtTime(sampleCell, tStart, scratch, kernel_);
 
-        backend_.syncEvaluatedOutputs(sampleCell, scratch, kernel_);
-        backend_.stepField()[sampleCell] = dtModel;
-        backend_.setIOEvaluationModelTime(tStart);
-        backend_.debugPrintFields(sampleCell, tStart, tEnd, dtModel);
-        backend_.markTransientAlgebraicsDirty();
+        policy_.syncEvaluatedOutputs(sampleCell, scratch, kernel_);
+        stepField_[sampleCell] = dtModel;
+        model_.setIOEvaluationModelTime(tStart);
+        model_.debugPrintFields(sampleCell, tStart, tEnd, dtModel);
+        model_.transientAlgebraicsSynchronized_ = false;
     }
 
     template<class ImBuffer>
@@ -784,14 +559,14 @@ public:
         ImBuffer& Im
     ) const
     {
-        const label nSubsteps = backend_.nSubsteps();
+        const label nSubsteps = model_.nSubsteps();
 #ifdef _OPENMP
 #pragma omp parallel for if (parallelCellLoops_)
 #endif
-        for (label cellI = 0; cellI < backend_.nCells(); ++cellI)
+        for (label cellI = 0; cellI < model_.nCells(); ++cellI)
         {
             CellScratch& scratch = threadScratch_[cellLoopThreadIndex()];
-            backend_.gatherCellState(cellI, scratch.stateValues);
+            model_.gatherCellState(cellI, scratch.stateValues);
 
             for (label substepI = 0; substepI < nSubsteps; ++substepI)
             {
@@ -799,29 +574,48 @@ public:
                     tStart + scalar(substepI)*kernel_.dtSubstep;
 
                 scratch.resetPrimary();
-                backend_.evaluateScratchAtTime(cellI, substepTime, scratch, kernel_);
-                backend_.stepField()[cellI] = kernel_.dtSubstep;
+                policy_.evaluateScratchAtTime(cellI, substepTime, scratch, kernel_);
+                stepField_[cellI] = kernel_.dtSubstep;
 
                 if (kernel_.useExplicitEuler)
                 {
-                    backend_.applyExplicitEulerStep(scratch, kernel_);
+                    policy_.applyExplicitEulerStep(scratch, kernel_);
+                }
+                else if (kernel_.useRushLarsen2)
+                {
+                    policy_.advanceToPredictor
+                    (
+                        cellI, scratch, kernel_, 0.5*kernel_.dtSubstep
+                    );
+                    scratch.resetPrimary();
+                    policy_.evaluateScratchAtTime
+                    (
+                        cellI,
+                        substepTime + 0.5*kernel_.dtSubstep,
+                        scratch,
+                        kernel_
+                    );
+                    policy_.advanceFromMidpoint
+                    (
+                        cellI, scratch, kernel_, kernel_.dtSubstep
+                    );
                 }
                 else
                 {
-                    backend_.buildPredictorState(cellI, scratch, kernel_);
-                    backend_.applyCorrectorState(scratch, kernel_);
+                    policy_.advanceToPredictor
+                    (
+                        cellI, scratch, kernel_, kernel_.dtSubstep
+                    );
                 }
-
-                backend_.stabilizeStateValues(scratch.stateValues);
             }
 
             scratch.resetPrimary();
-            backend_.evaluateScratchAtTime(cellI, tEnd, scratch, kernel_);
+            policy_.evaluateScratchAtTime(cellI, tEnd, scratch, kernel_);
 
-            backend_.syncEvaluatedOutputs(cellI, scratch, kernel_);
-            Im[cellI] = backend_.ionicCurrentFromScratch(cellI, scratch, kernel_);
+            policy_.syncEvaluatedOutputs(cellI, scratch, kernel_);
+            Im[cellI] = policy_.ionicCurrentFromScratch(cellI, scratch, kernel_);
 
-            backend_.scatterCellState(cellI, scratch.stateValues);
+            model_.scatterCellState(cellI, scratch.stateValues);
         }
     }
 };

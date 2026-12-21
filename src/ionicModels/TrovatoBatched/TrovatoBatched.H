@@ -44,24 +44,17 @@ SourceFiles
 namespace Foam
 {
 
-class TrovatoBatched
+class TrovatoBatched final
 :
     public configuredBatchedIonicModel
 {
-    template<class Model>
-    friend class BatchedKernelModelHooksView;
+    template<class Model, class FieldBuffer>
+    friend class BatchedKernelModelPolicy;
 
     TrovatoBatched(const TrovatoBatched&) = delete;
     void operator=(const TrovatoBatched&) = delete;
 
 protected:
-
-    mutable StimulusProtocolPOD stimulusPOD_;
-
-#ifdef HAS_CUDA
-    bool useDevice_;
-    mutable batchedIonicCoreCUDA cuda_;
-#endif
 
     virtual scalar ionicCurrentFromEvaluation
     (
@@ -69,16 +62,6 @@ protected:
     ) const override final
     {
         return algebraicValues[Iion_cm];
-    }
-
-    virtual scalar ionicCurrentFromHotPathSupport
-    (
-        const scalarUList& supportValues
-    ) const override final;
-
-    virtual bool usesCompactSupport() const override final
-    {
-        return true;
     }
 
     virtual void evaluateState
@@ -89,29 +72,30 @@ protected:
         scalarUList& algebraicValues
     ) const override final;
 
+    virtual void evaluateState
+    (
+        const label cellI,
+        const scalar modelTime,
+        const scalarUList& stateValues,
+        scalarUList& rateValues,
+        scalarUList& algebraicValues
+    ) const override final;
+
     virtual void evaluateHotPathState
     (
+        const label cellI,
         const scalar modelTime,
         const scalarUList& stateValues,
         scalarUList& rateValues,
         scalarUList& supportValues
     ) const override final;
 
-    virtual bool rushLarsenParametersFromHotPathSupport
-    (
-        const label stateI,
-        const scalarUList& stateValues,
-        const scalarUList& rateValues,
-        const scalarUList& supportValues,
-        scalar& steadyState,
-        scalar& tau
-    ) const override final;
-
 public:
 
-    OverrideTypeName("TrovatoBatched");
+    OverrideTypeName("TrovatocompactBatched");
 
     virtual List<word> supportedTissueTypes() const override final;
+
     virtual List<word> supportedDimensions() const override final
     {
         return {};
@@ -127,26 +111,13 @@ public:
 
     virtual ~TrovatoBatched();
 
-    virtual void solveODE
+    virtual void solveOnHost
     (
         const scalar stepStartTime,
         const scalar deltaT,
         const scalarField& Vm,
         scalarField& Im
     ) override;
-
-    virtual void prepareIOAccess
-    (
-        const wordList& requestedNames,
-        const bool needsAlgebraics
-    ) const override final;
-
-    virtual void importFields
-    (
-        const volScalarField& Vm,
-        const wordList& fieldNames,
-        const PtrList<volScalarField>& inFields
-    ) override final;
 
     virtual void derivatives
     (
@@ -156,47 +127,6 @@ public:
     ) const override final;
 };
 
-class TrovatocompactBatched final
-:
-    public TrovatoBatched
-{
-    TrovatocompactBatched(const TrovatocompactBatched&) = delete;
-    void operator=(const TrovatocompactBatched&) = delete;
-
-public:
-
-    OverrideTypeName("TrovatocompactBatched");
-
-    TrovatocompactBatched
-    (
-        const dictionary& dict,
-        const label nIntegrationPoints,
-        const scalar initialDeltaT,
-        const Switch solveVmWithinODESolver = false
-    );
-
-    virtual ~TrovatocompactBatched() = default;
-
-    virtual void solveODE
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    ) override;
-
-protected:
-
-#ifdef HAS_CUDA
-    void solveOnDevice
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    );
-#endif
-};
 
 } // End namespace Foam
 

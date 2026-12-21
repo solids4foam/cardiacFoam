@@ -100,8 +100,9 @@ isSelected()
 # preparation, so that a preparation step such as buildLeadFields sees the
 # variant's own dictionaries: "<file>:<path>=<value>" sets an entry of
 # constant/<file>, "<file>:<path>!" removes it and "<file>!" removes
-# constant/<file>. The run options "np=N", "post=<script>", "skip=<version>"
-# and "needs=solids4foam" are handled by runCheck and skipped here. An edit
+# constant/<file>. The run options "np=N", "post=<script>", "skip=<version>",
+# "needs=solids4foam" and "needs=cuda" are handled by runCheck and skipped
+# here. An edit
 # that names a file that does not exist, or that foamDictionary cannot
 # apply, returns 1.
 applyEdits()
@@ -151,6 +152,25 @@ applyEdits()
 }
 
 # runCheck <name> <base> <variant> <expect> [edit ...]
+# True when libionicModels carries the CUDA kernels (CARDIAC_ENABLE_CUDA
+# build) and nvidia-smi lists a device
+cudaAvailable()
+{
+    local dir lib=""
+    for dir in "${FOAM_USER_LIBBIN:-}" "${FOAM_MODULE_LIBBIN:-}" \
+        "${FOAM_SITE_LIBBIN:-}" "${FOAM_LIBBIN:-}"; do
+        if [[ -n "${dir}" && -f "${dir}/libionicModels.so" ]]; then
+            lib="${dir}/libionicModels.so"
+            break
+        fi
+    done
+    [[ -n "${lib}" ]] || return 1
+    nm -D --defined-only "${lib}" 2>/dev/null \
+        | grep -q launchBatchedVmExtrapolantKernel || return 1
+    command -v nvidia-smi > /dev/null 2>&1 || return 1
+    nvidia-smi -L 2>/dev/null | grep -q '^GPU '
+}
+
 runCheck()
 {
     local name="$1" base="$2" variant="$3" expect="$4"
@@ -169,9 +189,16 @@ runCheck()
     # needs=solids4foam: the check needs cardiacFoam built with solids4foam
     # (the lead-field conductor solve goes through its PETSc layer); skipped
     # in lightweight mode
+    # needs=cuda: the check needs libionicModels built with
+    # CARDIAC_ENABLE_CUDA and a visible NVIDIA device
     for edit in "$@"; do
-        if [[ "${edit}" == needs=* && "${edit}" != needs=solids4foam ]]; then
+        if [[ "${edit}" == needs=* && "${edit}" != needs=solids4foam \
+            && "${edit}" != needs=cuda ]]; then
             regression_record fail "${name}" "unknown requirement ${edit}"
+            return 0
+        fi
+        if [[ "${edit}" == needs=cuda ]] && ! cudaAvailable; then
+            regression_record skip "${name}" "needs a CUDA build and device"
             return 0
         fi
         if [[ "${edit}" == needs=solids4foam \

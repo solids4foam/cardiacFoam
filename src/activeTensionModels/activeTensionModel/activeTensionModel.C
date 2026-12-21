@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "activeTensionModel.H"
+#include "restartStateIO.H"
 
 namespace Foam
 {
@@ -66,6 +67,12 @@ void activeTensionModel::validateProvider() const
     if (!providerPtr_) return;
 
     const ElectromechanicalSignalProvider& p = *providerPtr_;
+    if (!p.supportsCellExecution(isBatched()))
+    {
+        FatalErrorInFunction
+            << "Select matching scalar or batched ionic and tension models for "
+            << type() << exit(FatalError);
+    }
 
     auto require = [&](const CouplingSignal s, const char* name)
     {
@@ -83,66 +90,12 @@ void activeTensionModel::validateProvider() const
 }
 
 
-wordList activeTensionModel::availableFieldNames() const
+couplingSignalSet activeTensionModel::selectedExchanges() const
 {
-    if (!hasIOMetadata())
-        return wordList();
-
-    const label nStates = ioNumStates();
-    const label nAlg    = ioNumAlgebraic();
-    const char* const* stateNames = ioStateNames();
-    const char* const* algNames   = ioAlgebraicNames();
-
-    wordList names(nStates + nAlg + nStates);
-
-    for (label s = 0; s < nStates; ++s)
-        names[s] = stateNames[s];
-
-    for (label a = 0; a < nAlg; ++a)
-        names[nStates + a] = algNames[a];
-
-    for (label s = 0; s < nStates; ++s)
-        names[nStates + nAlg + s] = word("RATES_") + word(stateNames[s]);
-
-    return names;
-}
-
-
-void activeTensionModel::fieldValues
-(
-    const label integrationPtI,
-    scalarField& values
-) const
-{
-    if (!hasIOMetadata())
-    {
-        values.clear();
-        return;
-    }
-
-    const auto* statesPtr = ioStatesPtr();
-    const auto* algPtr    = ioAlgebraicPtr();
-    const auto* ratesPtr  = ioRatesPtr();
-
-    if (!statesPtr || !algPtr || !ratesPtr)
-    {
-        values.clear();
-        return;
-    }
-
-    const label nStates = ioNumStates();
-    const label nAlg    = ioNumAlgebraic();
-
-    values.setSize(nStates + nAlg + nStates);
-
-    for (label s = 0; s < nStates; ++s)
-        values[s] = (*statesPtr)[integrationPtI][s];
-
-    for (label a = 0; a < nAlg; ++a)
-        values[nStates + a] = (*algPtr)[integrationPtI][a];
-
-    for (label r = 0; r < nStates; ++r)
-        values[nStates + nAlg + r] = (*ratesPtr)[integrationPtI][r];
+    return
+        dict_.lookupOrDefault<Switch>("troponinFeedback", false)
+      ? couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE)
+      : couplingSignalSet(0);
 }
 
 
@@ -298,6 +251,66 @@ void activeTensionModel::debugPrintFields
         cellI, t1, t2, step
     );
 }
+
+bool activeTensionModel::readStateFile
+(
+    const fvMesh& mesh,
+    PtrList<scalarField>& states
+)
+{
+    if (!storesStretch())
+    {
+        return restartStateIO::readStates(mesh, type(), ioNumStates(), states);
+    }
+
+    const label nStates = ioNumStates();
+    PtrList<scalarField> rows(states.size());
+    forAll(rows, i)
+    {
+        rows.set(i, new scalarField(nStates + 1, 0.0));
+    }
+    if (!restartStateIO::readStates(mesh, type(), nStates + 1, rows))
+    {
+        return false;
+    }
+    forAll(rows, i)
+    {
+        for (label j = 0; j < nStates; ++j)
+        {
+            states[i][j] = rows[i][j];
+        }
+        prevLambda_[i] = rows[i][nStates];
+    }
+    return true;
+}
+
+
+void activeTensionModel::writeStateFile
+(
+    const fvMesh& mesh,
+    const PtrList<scalarField>& states
+) const
+{
+    if (!storesStretch())
+    {
+        restartStateIO::writeStates(mesh, type(), ioNumStates(), states);
+        return;
+    }
+
+    const label nStates = ioNumStates();
+    PtrList<scalarField> rows(states.size());
+    forAll(rows, i)
+    {
+        rows.set(i, new scalarField(nStates + 1, 0.0));
+        for (label j = 0; j < nStates; ++j)
+        {
+            rows[i][j] = states[i][j];
+        }
+        rows[i][nStates] = prevLambda_[i];
+    }
+    restartStateIO::writeStates(mesh, type(), nStates + 1, rows);
+}
+
 
 bool activeTensionModel::setStates(const UList<scalarField>& states)
 {

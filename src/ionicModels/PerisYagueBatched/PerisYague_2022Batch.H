@@ -25,6 +25,7 @@ Author
 
 #include "PerisYague_2022Names.H"
 #include "StimulusProtocolPOD.H"
+#include "ionicNumerics.H"
 #include "safeSigmoid.H"
 #include <cmath>
 
@@ -70,6 +71,7 @@ enum PERISYAGUE_BATCH_SUPPORT_INDEX
 
 static_assert(NUM_PERISYAGUE_BATCH_SUPPORT == 31, "PerisYague compact support layout drift");
 
+template<bool reuseVoltageGateSupport = false>
 CARDIAC_HOST_DEVICE inline void PerisYagueComputeVariablesBatch
 (
     const double t,
@@ -84,6 +86,8 @@ CARDIAC_HOST_DEVICE inline void PerisYagueComputeVariablesBatch
     const StimulusProtocolPOD& stimulus
 )
 {
+    // First-full evaluation and fixed effective voltage/constants are required.
+
     const double Istim = computeStimulusPOD(t, stimulus);
 
     const double c_RTF          = CONSTANTS[AC_RTF];
@@ -194,21 +198,29 @@ CARDIAC_HOST_DEVICE inline void PerisYagueComputeVariablesBatch
         const double ECa = 0.5 * c_RTF * std::log(c_Cao / Cai);
         const double ECl = -c_RTF * std::log(c_Clo / Cli);
 
-        const double am = (std::fabs(V + 47.13) < 1e-6)
-                          ? 3.2
-                          : 0.32 * (V + 47.13) / (1.0 - std::exp(-0.1 * (V + 47.13)));
+        const double am = (::fabs(-.1*(V + 47.13)) < 1.0e-4)
+                ? 3.2*Foam::xOverExpm1(-.1*(V + 47.13))
+                : (0.32 * (V + 47.13) / (1.0 - std::exp(-0.1 * (V + 47.13))));
         const double bm = 0.08 * std::exp(-V / 11.0);
-        const double m_inf = divOnePlusExp(1.0, -(V + 43.0) / 7.7); // S24
-        const double m_tau = 1.7 / (am + bm);
+        const double m_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[PERISYAGUE_BATCH_SUPPORT_gInf_m*N + cellI]
+            : divOnePlusExp(1.0, -(V + 43.0) / 7.7);
+        const double m_tau = reuseVoltageGateSupport
+            ? SUPPORT_SoA[PERISYAGUE_BATCH_SUPPORT_tau_m*N + cellI]
+            : 1.7 / (am + bm);
 
         const double ah = (V < -40.0)
                           ? 0.135 * std::exp(-(V + 80.0) / 6.8)
                           : 0.0;
         const double bh = (V < -40.0)
                           ? 3.56 * std::exp(0.079 * V) + 3.1e5 * std::exp(0.35 * V)
-                          : 1.0 / (0.13 * (1.0 + std::exp(-(V + 10.66) / 11.1))); // S19
-        const double h_inf = divOnePlusExp(1.0, (V + 66.5) / 4.4); // S25
-        const double h_tau = 2.0 / (ah + bh);
+                          : 1.0 / (0.13 * (1.0 + std::exp(-(V + 10.66) / 11.1)));
+        const double h_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[PERISYAGUE_BATCH_SUPPORT_gInf_h*N + cellI]
+            : divOnePlusExp(1.0, (V + 66.5) / 4.4);
+        const double h_tau = reuseVoltageGateSupport
+            ? SUPPORT_SoA[PERISYAGUE_BATCH_SUPPORT_tau_h*N + cellI]
+            : 2.0 / (ah + bh);
 
         const double aj = (V < -40.0)
                           ? (-127140.0 * std::exp(0.2444 * V) - 3.474e-5 * std::exp(-0.04391 * V))
@@ -217,53 +229,91 @@ CARDIAC_HOST_DEVICE inline void PerisYagueComputeVariablesBatch
         const double bj = (V < -40.0)
                           ? divOnePlusExp(0.1212 * std::exp(-0.01052 * V), -0.1378 * (V + 40.14))
                           : 0.3 * std::exp(-2.535e-7 * V) / (1.0 + std::exp(-0.1 * (V + 32.0)));
-        const double j_inf = divOnePlusExp(1.0, (V + 66.5) / 4.1); // S26
-        const double j_tau = 2.0 / (aj + bj);
+        const double j_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[PERISYAGUE_BATCH_SUPPORT_gInf_j*N + cellI]
+            : divOnePlusExp(1.0, (V + 66.5) / 4.1);
+        const double j_tau = reuseVoltageGateSupport
+            ? SUPPORT_SoA[PERISYAGUE_BATCH_SUPPORT_tau_j*N + cellI]
+            : 2.0 / (aj + bj);
 
         const double INa = c_gNa * s_m * s_m * s_m * s_h * s_j * (V - ENa);
 
         const double IK1 = c_gK1 * (V - EK - 5.0) / (1.0 + std::exp(0.063 * (V + 70.0)));
 
-        const double axr = 0.0003 * (V + 14.1) / (1.0 - std::exp(-(V + 14.1) / 5.0));
-        const double bxr = 7.3898e-5 * (V - 3.3328) / (std::exp((V - 3.3328) / 5.1237) - 1.0);
-        const double xr_inf = divOnePlusExp(1.0, -(V - 4.445095) / 9.33047); // S44
-        const double xr_tau = 1.0 / (axr + bxr);
-        const double IKr = divOnePlusExp(c_gKr * s_xr * (V - EK), (V - 79.4825) / 8.2217); // S40
+        const double axr = (::fabs(-(V + 14.1)/5.0) < 1.0e-4)
+                ? .0003*5.0*Foam::xOverExpm1(-(V + 14.1)/5.0)
+                : (0.0003 * (V + 14.1) / (1.0 - std::exp(-(V + 14.1) / 5.0)));
+        const double bxr = (::fabs((V - 3.3328)/5.1237) < 1.0e-4)
+                ? 7.3898e-5*5.1237*Foam::xOverExpm1((V - 3.3328)/5.1237)
+                : (7.3898e-5 * (V - 3.3328) / (std::exp((V - 3.3328) / 5.1237) - 1.0));
+        const double xr_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[PERISYAGUE_BATCH_SUPPORT_gInf_xr*N + cellI]
+            : divOnePlusExp(1.0, -(V - 4.445095) / 9.33047);
+        const double xr_tau = reuseVoltageGateSupport
+            ? SUPPORT_SoA[PERISYAGUE_BATCH_SUPPORT_tau_xr*N + cellI]
+            : 1.0 / (axr + bxr);
+        const double IKr = divOnePlusExp(c_gKr * s_xr * (V - EK), (V - 79.4825) / 8.2217);
 
-        const double axs = 4e-5 * (V - 18.80816) / (1.0 - std::exp(-(V - 18.80816) / 17.0));
-        const double bxs = 3.5e-5 * (V - 18.80816) / (std::exp((V - 18.80816) / 9.0) - 1.0);
-        const double xs_inf = divSqrtOnePlusExp(1.0, -(V - 18.80816) / 12.6475); // S49
-        const double xs_tau = 0.5 / (axs + bxs);
+        const double axs = (::fabs(-(V - 18.80816)/17.0) < 1.0e-4)
+                ? 4e-5*17.0*Foam::xOverExpm1(-(V - 18.80816)/17.0)
+                : (4e-5 * (V - 18.80816) / (1.0 - std::exp(-(V - 18.80816) / 17.0)));
+        const double bxs = (::fabs((V - 18.80816)/9.0) < 1.0e-4)
+                ? 3.5e-5*9.0*Foam::xOverExpm1((V - 18.80816)/9.0)
+                : (3.5e-5 * (V - 18.80816) / (std::exp((V - 18.80816) / 9.0) - 1.0));
+        const double xs_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[PERISYAGUE_BATCH_SUPPORT_gInf_xs*N + cellI]
+            : divSqrtOnePlusExp(1.0, -(V - 18.80816) / 12.6475);
+        const double xs_tau = reuseVoltageGateSupport
+            ? SUPPORT_SoA[PERISYAGUE_BATCH_SUPPORT_tau_xs*N + cellI]
+            : 0.5 / (axs + bxs);
         const double IKs = c_gKs * s_xs * s_xs * (V - EK);
 
         const double gKur = c_gKur_amp * (0.005 + divOnePlusExp(0.05, -(V - 15.0) / 13.0));
-        const double ua_inf = divOnePlusExp(1.0, -(V + 30.3) / 9.6);
+        const double ua_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[PERISYAGUE_BATCH_SUPPORT_gInf_ua*N + cellI]
+            : divOnePlusExp(1.0, -(V + 30.3) / 9.6);
         const double aua = divExpSum(0.65, 1.0, -(V + 10.0) / 8.5, 1.0, -(V - 30.0) / 59.0);
         const double bua = 0.65 / (2.5 + std::exp((V + 82.0) / 17.0));
-        const double ua_tau = 1.0 / (c_KQ10 * (aua + bua));
+        const double ua_tau = reuseVoltageGateSupport
+            ? SUPPORT_SoA[PERISYAGUE_BATCH_SUPPORT_tau_ua*N + cellI]
+            : 1.0 / (c_KQ10 * (aua + bua));
 
-        const double uif_inf = divOnePlusExp(1.0, (V + 17.358) / 5.849); // S39
+        const double uif_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[PERISYAGUE_BATCH_SUPPORT_gInf_uif*N + cellI]
+            : divOnePlusExp(1.0, (V + 17.358) / 5.849);
         const double V_over_50 = V / 50.0;
-        const double uif_tau = 400.0 + 1068.0 * std::exp(-V_over_50 * V_over_50);
+        const double uif_tau = reuseVoltageGateSupport
+            ? SUPPORT_SoA[PERISYAGUE_BATCH_SUPPORT_tau_uif*N + cellI]
+            : 400.0 + 1068.0 * std::exp(-V_over_50 * V_over_50);
 
         const double uis_inf = uif_inf;
         const double V_plus_39_3_over_30 = (V + 39.3) / 30.0;
-        const double uis_tau =
-            2000.0 + 60000.0 * std::exp(-V_plus_39_3_over_30 * V_plus_39_3_over_30);
+        const double uis_tau =reuseVoltageGateSupport
+            ? SUPPORT_SoA[PERISYAGUE_BATCH_SUPPORT_tau_uis*N + cellI]
+            : 2000.0 + 60000.0 * std::exp(-V_plus_39_3_over_30 * V_plus_39_3_over_30);
 
         const double IKur =
             gKur * s_ua * s_ua * s_ua * (0.25 * s_uif + 0.75 * s_uis) * (V - EK);
 
-        const double d_inf = divOnePlusExp(1.0, -(V + 5.0) / 8.0);
+        const double d_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[PERISYAGUE_BATCH_SUPPORT_gInf_d*N + cellI]
+            : divOnePlusExp(1.0, -(V + 5.0) / 8.0);
         const double V_plus_5 = V + 5.0;
-        const double d_tau = (std::fabs(V_plus_5) < 1e-6)
-                             ? 1.0
-                             : (1.0 - std::exp(-V_plus_5 / 6.24))
-                               / (0.035 * V_plus_5 * (1.0 + std::exp(-V_plus_5 / 6.24)));
+        const double d_tau = reuseVoltageGateSupport
+            ? SUPPORT_SoA[PERISYAGUE_BATCH_SUPPORT_tau_d*N + cellI]
+            :
+                (::fabs((V + 5.0)/6.24) < 1.0e-4)
+                ? 1.0/(.035*6.24*(Foam::xOverExpm1(-(V + 5.0)/6.24) + Foam::xOverExpm1((V + 5.0)/6.24)))
+                : ((1.0 - std::exp(-V_plus_5 / 6.24))
+                               / (0.035 * V_plus_5 * (1.0 + std::exp(-V_plus_5 / 6.24))));
 
-        const double f_inf = divOnePlusExp(1.0, (V + 28.0) / 6.9);
-        const double f_tau = 9.0
-                             / (0.0197 * std::exp(-0.0337 * 0.0337 * V_plus_5 * V_plus_5) + 0.02); // S53
+        const double f_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[PERISYAGUE_BATCH_SUPPORT_gInf_f*N + cellI]
+            : divOnePlusExp(1.0, (V + 28.0) / 6.9);
+        const double f_tau = reuseVoltageGateSupport
+            ? SUPPORT_SoA[PERISYAGUE_BATCH_SUPPORT_tau_f*N + cellI]
+            : 9.0
+                             / (0.0197 * std::exp(-0.0337 * 0.0337 * V_plus_5 * V_plus_5) + 0.02);
 
         const double fCa_inf = 1.0 / (1.0 + Cai / 0.00035);
 
@@ -307,13 +357,18 @@ CARDIAC_HOST_DEVICE inline void PerisYagueComputeVariablesBatch
         const double qCa_tau = 2.0;
         const double IClCa   = c_gClCa * s_qCa * (V - ECl);
 
-        const double w_inf = divOnePlusExp(1.0, (V - 70.0) / 8.0); // S69
+        const double w_inf = reuseVoltageGateSupport
+            ? SUPPORT_SoA[PERISYAGUE_BATCH_SUPPORT_gInf_ryr_w*N + cellI]
+            : divOnePlusExp(1.0, (V - 70.0) / 8.0);
         const double V_minus_7_9 = V - 7.9;
-        const double w_tau = 6.0
-                             * ((std::fabs(V_minus_7_9) < 1e-6)
-                                ? 2.0 / 13.0
-                                : (1.0 - std::exp(-V_minus_7_9 / 5.0))
-                                  / ((1.0 + 0.3 * std::exp(-V_minus_7_9 / 5.0)) * V_minus_7_9));
+        const double w_tau = reuseVoltageGateSupport
+            ? SUPPORT_SoA[PERISYAGUE_BATCH_SUPPORT_tau_ryr_w*N + cellI]
+            :
+                (::fabs((V - 7.9)/5.0) < 1.0e-4)
+                ? 6.0/(5.0*(Foam::xOverExpm1(-(V - 7.9)/5.0) + .3*Foam::xOverExpm1((V - 7.9)/5.0)))
+                : (6.0
+                             * ((1.0 - std::exp(-V_minus_7_9 / 5.0))
+                                  / ((1.0 + 0.3 * std::exp(-V_minus_7_9 / 5.0)) * V_minus_7_9)));
 
         const double u_inf_ryr = divOnePlusExp(1.0, -(Fn - c_c1) / c_c2);
         const double v_inf_ryr = 1.0 - divOnePlusExp(1.0, -(Fn - 6.835e-14) / c_c2); // S67
@@ -361,9 +416,10 @@ CARDIAC_HOST_DEVICE inline void PerisYagueComputeVariablesBatch
         RATES_SoA[Nai_BASE   + cellI] =
             (-3.0 * INaK - (3.0 * INaCa + IbNa + INa)) * c_Cm / (c_V_i * c_F);
         RATES_SoA[Ki_BASE    + cellI] =
-            (2.0 * INaK - (IK1 + IKur + IKr + IKs + IbK)) * c_Cm / (c_V_i * c_F);
+            (2.0 * INaK - (IK1 + IKur + IKr + IKs)) * c_Cm / (c_V_i * c_F);
         RATES_SoA[Cli_BASE   + cellI] = IClCa * c_Cm / (c_V_i * c_F);
 
+        RATES_SoA[V_BASE + cellI] = 0.0;
         if (solveVm)
         {
             RATES_SoA[V_BASE + cellI] = -Iion_cm_val - Istim;

@@ -205,8 +205,6 @@ public:
         label sourceStart = 0
     ) override;
 
-    virtual void clearManufacturedSourceTerm() override;
-
     //- Vm is advanced linearly across the step from the supplied rate
     virtual bool supportsVmRateCoupling() const override
     {

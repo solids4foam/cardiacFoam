@@ -16,8 +16,8 @@ License
     along with cardiacFoam.  If not, see <http://www.gnu.org/licenses/>.
 
 Description
-    Abstract interface for per-cell electromechanical coupling signals
-    (Vm, Cai) and the CouplingSignal enum.
+    Abstract interface of a source of per-cell coupling signals outside
+    the cell system. The providers in the code supply Vm, Cai or both.
 
 Author
     Simao Nieto de Castro, UCD.
@@ -28,17 +28,10 @@ Author
 
 #include "scalar.H"
 #include "label.H"
+#include "couplingSignal.H"
 
 namespace Foam
 {
-
-//- Signals that an electromechanical provider can supply.
-//  Can be expanded for mechanobiology feedback in the future.
-enum class CouplingSignal
-{
-    VM,     //- Membrane potential (mV)
-    CAI,    //- Intracellular Ca concentration (mM)
-};
 
 /*---------------------------------------------------------------------------*\
               Class ElectromechanicalSignalProvider Declaration
@@ -52,6 +45,9 @@ public:
     virtual ~ElectromechanicalSignalProvider() = default;
 
     // Member Functions
+
+        //- Prescribed inputs are independent of the cell execution mode.
+        virtual bool supportsCellExecution(bool) const { return true; }
 
         //- Does this provider support the requested signal?
         virtual bool hasSignal(const CouplingSignal s) const = 0;

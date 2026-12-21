@@ -18,10 +18,13 @@ FoamFile
 ionicModel    BuenoOrovio;
 tissue    epicardialCells;
 
-solver Euler;
-maxSteps 1000000000;
-absTol 1e-6;
-relTol 1e-4;
+ODESolver
+{
+    solver      Euler;
+    maxSteps    1000000000;
+    absTol      1e-6;
+    relTol      1e-4;
+}
 
 outputVariables
 {

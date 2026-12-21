@@ -212,19 +212,22 @@ void conductionSystemDomain::initialiseState(const scalar initialDeltaT)
 
     if (solverPtr_->requiresIonicModel())
     {
-        ionicModelPtr_ = ionicModel::New
+        populationsPtr_.reset
         (
-            coeffsDict_.subDict("ionic"),
-            nLocalNodes_,
-            initialDeltaT,
-            false
+            new ionicPopulations
+            (
+                coeffsDict_.subDict("ionic"),
+                nLocalNodes_,
+                initialDeltaT,
+                false
+            )
         );
 
-        ionicModelPtr_->setRestartStateName
+        populationsPtr_->model().setRestartStateName
         (
             IOobject::groupName
             (
-                ionicModelPtr_->restartStateName(),
+                populationsPtr_->model().restartStateName(),
                 Vm1D_.group()
             )
         );
@@ -235,22 +238,22 @@ void conductionSystemDomain::initialiseState(const scalar initialDeltaT)
         block.global = true;
         block.start = localStartNode_;
         block.nGlobal = N;
-        ionicModelPtr_->setRestartStateBlock(block);
+        populationsPtr_->model().setRestartStateBlock(block);
 
-        ionicModelPtr_->readRestartState(supportMesh_);
+        populationsPtr_->model().readRestartState(supportMesh_);
     }
 
     // Node Vm from the ionic model's initial state or the network solver
     scalarField initialVm(graph_.nNodes, Zero);
 
-    if (ionicModelPtr_.valid())
+    if (populationsPtr_.valid())
     {
         scalarField localVm(nLocalNodes_, Zero);
 
-        if (!ionicModelPtr_->VmFromState(localVm))
+        if (!populationsPtr_->model().VmFromState(localVm))
         {
             FatalErrorInFunction
-                << "Network ionic model " << ionicModelPtr_->type()
+                << "Network ionic model " << populationsPtr_->model().type()
                 << " does not expose its initial state." << exit(FatalError);
         }
 
@@ -294,10 +297,10 @@ void conductionSystemDomain::initialiseState(const scalar initialDeltaT)
     terminalTissueVm_.setSize(terminalNodes_.size(), 0.0);
     terminalActivationObservations_.setSize(terminalNodes_.size(), -1.0);
 
-    if (ionicModelPtr_.valid())
+    if (populationsPtr_.valid())
     {
         Info<< "conductionSystemDomain ionic model: "
-            << ionicModelPtr_->type() << nl << endl;
+            << populationsPtr_->model().type() << nl << endl;
     }
 }
 
@@ -315,15 +318,15 @@ void conductionSystemDomain::initialiseOutputControls()
       : wordList{"IcouplingSource"}
     );
 
-    if (ionicModelPtr_.valid())
+    if (populationsPtr_.valid())
     {
         purkinjeModelIO::ResolvedTokens resolved = purkinjeModelIO::filterTokens
         (
             userExport,
-            ionicModelPtr_->ioStateNames(),
-            ionicModelPtr_->ioNumStates(),
-            ionicModelPtr_->ioAlgebraicNames(),
-            ionicModelPtr_->ioNumAlgebraic()
+            populationsPtr_->model().ioStateNames(),
+            populationsPtr_->model().ioNumStates(),
+            populationsPtr_->model().ioAlgebraicNames(),
+            populationsPtr_->model().ioNumAlgebraic()
         );
 
         exportVars_ = resolved.networkTokens;
@@ -335,10 +338,10 @@ void conductionSystemDomain::initialiseOutputControls()
             (
                 ionicVariableCompatibility::variableNames
                 (
-                    ionicModelPtr_->ioStateNames(),
-                    ionicModelPtr_->ioNumStates(),
-                    ionicModelPtr_->ioAlgebraicNames(),
-                    ionicModelPtr_->ioNumAlgebraic()
+                    populationsPtr_->model().ioStateNames(),
+                    populationsPtr_->model().ioNumStates(),
+                    populationsPtr_->model().ioAlgebraicNames(),
+                    populationsPtr_->model().ioNumAlgebraic()
                 )
             );
             valid.append(purkinjeModelIO::networkTokenNames());
@@ -362,10 +365,10 @@ void conductionSystemDomain::initialiseOutputControls()
             ionicVariableCompatibility::resolveVariable
             (
                 var,
-                ionicModelPtr_->ioStateNames(),
-                ionicModelPtr_->ioNumStates(),
-                ionicModelPtr_->ioAlgebraicNames(),
-                ionicModelPtr_->ioNumAlgebraic(),
+                populationsPtr_->model().ioStateNames(),
+                populationsPtr_->model().ioNumStates(),
+                populationsPtr_->model().ioAlgebraicNames(),
+                populationsPtr_->model().ioNumAlgebraic(),
                 isVmDummy,
                 sIdx,
                 aIdx,
@@ -593,7 +596,7 @@ conductionSystemDomain::conductionSystemDomain
         ),
         0
     ),
-    ionicModelPtr_(nullptr),
+    populationsPtr_(nullptr),
     verificationModelPtr_(nullptr),
     localStartNode_(-1),
     nLocalNodes_(0),
@@ -633,7 +636,7 @@ void conductionSystemDomain::preProcess()
         verificationModelPtr_->preProcess
         (
             time(),
-            ionicModelPtr_.valid() ? &ionicModelPtr_() : nullptr,
+            populationsPtr_.valid() ? &populationsPtr_->model() : nullptr,
             Vm1D_,
             nodeLocations_,
             localStartNode_
@@ -831,7 +834,7 @@ void conductionSystemDomain::end()
         verificationModelPtr_->postProcess
         (
             time(),
-            ionicModelPtr_.valid() ? &ionicModelPtr_() : nullptr,
+            populationsPtr_.valid() ? &populationsPtr_->model() : nullptr,
             Vm1D_,
             nodeLocations_,
             localStartNode_
@@ -847,14 +850,14 @@ void conductionSystemDomain::write()
         return;
     }
 
-    if (ionicModelPtr_.valid())
+    if (populationsPtr_.valid())
     {
         purkinjeModelIO::writeGlobalField(Vm1D_);
         purkinjeModelIO::writeGlobalField(Iion1D_);
 
-        if (ionicModelPtr_->supportsRestartState())
+        if (populationsPtr_->model().supportsRestartState())
         {
-            ionicModelPtr_->writeRestartState(supportMesh_);
+            populationsPtr_->model().writeRestartState(supportMesh_);
         }
     }
     purkinjeModelIO::writeGlobalField(activationTime_);
@@ -907,10 +910,10 @@ void conductionSystemDomain::write()
 
     PtrList<scalarField> ionicFields(ionicExport_.size());
 
-    if (ionicModelPtr_.valid() && ionicExport_.size() > 0)
+    if (populationsPtr_.valid() && ionicExport_.size() > 0)
     {
-        const auto* statesPtr = ionicModelPtr_->ioStatesPtr();
-        const auto* algebraicPtr = ionicModelPtr_->ioAlgebraicPtr();
+        const auto* statesPtr = populationsPtr_->model().ioStatesPtr();
+        const auto* algebraicPtr = populationsPtr_->model().ioAlgebraicPtr();
 
         forAll(ionicExport_, i)
         {

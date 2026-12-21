@@ -137,12 +137,13 @@ same top-level wrapper is used for all myocardium-centred spatial workflows.
 `singleCellSolver` is registered under `singleCell` in the same table and
 does not enter the myocardium-domain dispatch.
 
-Inside `electrophysiologyModel`, `myocardiumDomainInterface::New(...)` performs
-the secondary myocardium-domain dispatch on the `myocardiumModel` of
-`myocardiumProperties`. `eikonal` builds `eikonalMyocardiumDomain`; any other
-value builds a reaction-diffusion `myocardiumDomain` whose kernel,
-`<myocardiumModel>Solver` (`monodomainSolver`, `bidomainSolver`), resolves
-through the `myocardiumSolver` table.
+Inside `electrophysiologyModel`, `myocardiumDomainInterface::New(...)` selects
+the myocardium domain from its run-time table by the `myocardiumModel` of
+`myocardiumProperties`: `eikonal` builds `eikonalMyocardiumDomain`,
+`eikonalIonic` `eikonalIonicMyocardiumDomain`, and `monodomain` and
+`bidomain` a reaction-diffusion `myocardiumDomain` whose kernel,
+`<myocardiumModel>Solver`, resolves through the `myocardiumSolver` table.
+Each domain builds its own ionic populations and pre-pacing.
 
 ---
 
@@ -165,6 +166,79 @@ electrophysiology system.
   interface takes no arguments; timing comes from the shared `Time` object)
 
 - Collects per-phase performance timings
+
+- `New(runTime, region, deferPrePacing)` runs the tissue pre-pacing after
+  construction unless deferred; electromechanics defers it and calls
+  `prePace(tension, options)` once the tension model exists, so the paced
+  cell includes its tension states. A myocardium restored from a restart
+  is not pre-paced.
+
+- `bindCellReaction(tension, options, stretch, Ta)` mounts the shared
+  reaction on the myocardium: from then on its reaction step advances the
+  ionic and the tension model together. `eikonalIonicMyocardiumDomain`
+  mounts its cells excited at the activation time.
+- `solvedOnce()`: the eikonal myocardium solves its activation in its first
+  advance. `evolve()` of a system with such a myocardium returns at once
+  after the first, and an electromechanical model does not take its time
+  step. `eikonalIonic` is not solved once: its activation is, but its
+  cells advance at every step.
+- `needsActiveTension()`: the myocardium cells advance only bound to a
+  tension model (`eikonalIonic`). `New` refuses such a myocardium in a run
+  without a coupled model, and electromechanics refuses it unless the
+  signal is `electro`.
+- `prePace` runs the pre-pacing the myocardium domain owns; it seeds the
+  myocardium `Vm` only where the domain has one. `prePaceToConvergence`
+  paces one single cell through its cell reaction, with the tension model
+  when one is bound.
+
+---
+
+### `cellModelAssembly.H/C` (namespace)
+
+Mounts the selected models as one `cellOdeSystem` per point.
+
+- `mount(models, count, dict, prescribed, exchanges, provider)`
+  takes a list of models, each seen through `cellComponent`. It checks
+  that every model provides `cellOde()`, that all are scalar or all
+  batched, that a model, the caller or the provider supplies every
+  required signal, and that each selected exchange has a model that
+  provides it and one that consumes it. It reads the
+  integration plan from the models' `ODESolver` blocks and returns one
+  `cellPopulation` that advances fixed steps `batchSize` cells at a time.
+
+---
+
+### `cellReaction.H/C`
+
+The reaction of a domain's cells: its `ionicPopulations` and, once bound,
+an active tension model in the same cell system. The myocardium domain, the
+eikonal-ionic domain, the single-cell solver and each isometric cell of
+tissue pre-pacing hold one.
+
+- Constructed from the ionic model alone, its points read a voltage.
+  Constructed with an activation-time field, every point integrates its
+  own voltage and is excited at its activation time by the first pulse of
+  its population's `singleCellStimulus`
+  (`ionicModel::activationPulseDuration`); a negative time never excites.
+- `readRestartState(mesh)` reads the ionic restart state.
+- `bind(tension, dict, stretch, Ta, tensionLoaded)` mounts one system per
+  population, with its point map. The exchanges are the tension model's
+  `selectedExchanges()`. It rejects a restart that holds only one of the
+  two model states.
+- `advance(start, dt, Vm, Iion)` takes domain time in seconds and voltage
+  in volts. Without a tension model it advances the ionic model alone.
+  Otherwise, per cell it sets the prescribed voltage and its SBDF2 rate,
+  the stretch and the stretch rate, advances the pair over the step, then
+  evaluates the accepted state for `Iion` and the unscaled tension, and
+  lets the tension model store the accepted stretch.
+- `advance(start, dt)` is the same step for points excited at their
+  activation time: instead of the voltage, each point's input is its
+  stimulus window. A point whose pulse starts or ends inside the step is
+  advanced alone over the parts between those instants, `stimulated` on
+  inside the pulse, while the others advance together. It publishes the
+  unscaled tension and no current.
+- `refreshIonicOutputs(t)` recomputes the ionic model's output variables
+  from the accepted states, for export.
 
 ---
 
@@ -332,30 +406,31 @@ system.advanceECGDomains(t0, dt);
 potential domain was configured via `configureBathPotentialDomain(...)`),
 step 5 above is replaced by a split reaction/diffusion sequence instead of
 the plain `myocardium.advance(...)` call — this requires a myocardium
-domain that `supportsSplitReactionDiffusion()`:
+domain whose `reactionDiffusion()` gives its split steps
+(`reactionDiffusionDomain`, `steps` below):
 
 ```cpp
-myocardium.solveReactionStep(t0, dt);
+steps->solveReactionStep(t0, dt);
 system.preparePotentialDomain(t0, dt);
 
 if (bathPredictorCorrector_)   // default true
 {
     // Predict Vm, then per outer PIMPLE pass: update phiE, correct Vm.
-    myocardium.solveDiffusionStepOnce(t0, dt, pimplePtr);
+    steps->solveDiffusionStepOnce(t0, dt, pimplePtr);
     while (pimplePtr->loop())
     {
         system.advancePotentialDomain(t0, dt);
-        myocardium.solveDiffusionStepOnce(t0, dt, pimplePtr);
+        steps->solveDiffusionStepOnce(t0, dt, pimplePtr);
     }
 }
 else
 {
     // Update phiE, then solve Vm with the updated phiE held fixed.
     system.advancePotentialDomain(t0, dt);
-    myocardium.solveDiffusionStep(t0, dt, pimplePtr);
+    steps->solveDiffusionStep(t0, dt, pimplePtr);
 }
 
-myocardium.finalizeDiffusionStep(t0, dt);
+steps->finalizeDiffusionStep(t0, dt);
 
 ```
 
@@ -519,6 +594,12 @@ electroModel.H
 system/electrophysicsSystemBuilder.H
   ├─ system/electrophysicsSystem.H  (as above)
   └─ electroStateProvider.H
+
+cellModelAssembly.H
+  └─ cellPopulation.H  (cellOdeModels)
+
+cellReaction.H
+  └─ cellPopulation.H  (cellOdeModels)
 
 overrideTypeName.H  (used by all polymorphic solver classes)
 dimVoltage.H / electroVolumeFieldDomain.H  (used by the myocardium domain

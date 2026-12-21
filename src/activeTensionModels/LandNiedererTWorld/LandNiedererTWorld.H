@@ -54,10 +54,12 @@ SourceFiles
 #define LandNiedererTWorld_H
 
 #include "activeTensionModel.H"
+#include "cellOdeModel.H"
+#include "landStretchRate.H"
 #include "overrideTypeName.H"
 
 #include "ODESystem.H"
-#include "ODESolver.H"
+#include "cellIntegrator.H"
 #include "autoPtr.H"
 #include "PtrList.H"
 #include "scalarField.H"
@@ -71,12 +73,14 @@ namespace Foam
 class LandNiedererTWorld
 :
     public activeTensionModel,
+    public cellOdeModel,
     public ODESystem
 {
     // Private data
 
         //- ODE solver
-        autoPtr<ODESolver> odeSolver_;
+        autoPtr<cellIntegrator> odeSolver_;
+        cellIntegrator& standaloneSolver();
 
         //- Per-integration-point ODE state storage
         PtrList<scalarField> STATES_;
@@ -90,8 +94,8 @@ class LandNiedererTWorld
         //- Shared (broadcast) constant storage
         mutable scalarField CONSTANTS_;
 
-        //- Per-integration-point previous lambda (for lambda_rate computation)
-        scalarField prevLambda_;
+        //- Fibre stretch-rate cap [1/s]
+        scalar maxLambdaRate_;
 
         //- Lambda at current integration point (for derivatives() sub-steps)
         mutable scalar currentLambda_;
@@ -154,7 +158,18 @@ protected:
 
         virtual void writeRestartState(const fvMesh& mesh) const override;
 
+        virtual void refreshRestartState
+        (
+            const fvMesh& mesh,
+            const scalarField& lambda
+        ) override;
+
         virtual bool restartTension(scalarField& Ta) const override;
+
+        virtual bool storesStretch() const override
+        {
+            return true;
+        }
 
         //- This model is driven by intracellular calcium.
         virtual CouplingSignal driveSignal() const override
@@ -187,6 +202,37 @@ protected:
 
 
 public:
+    void acceptReaction
+    (
+        label, scalar, const cellOdeInputs&, const cellSignals&
+    ) override;
+    cellStateView cellStorage(unsigned) override
+    {
+        cellStateView view;
+        view.width = NUM_STATES;
+        view.rows = &STATES_;
+        view.points = STATES_.size();
+        return view;
+    }
+    const cellOdeModel* cellOde() const override { return this; }
+
+    label troponinStateIndex() const override { return Ca_TRPN; }
+    label cellSize(unsigned) const override { return NUM_STATES; }
+    couplingSignalSet requiredSignals(unsigned) const override
+    {
+        return couplingSignalBit(CouplingSignal::CAI)
+             | couplingSignalBit(CouplingSignal::STRETCH)
+             | couplingSignalBit(CouplingSignal::STRETCH_RATE);
+    }
+    couplingSignalSet rateSignals() const override
+    {
+        return tensionRateSignals();
+    }
+    void cellRates
+    (
+        label, scalar, const scalar*, scalar*, const cellOdeInputs&,
+        cellSignals&, unsigned, cellGate*
+    ) const override;
 
     OverrideTypeName("LandNiedererTWorld");
 
@@ -207,12 +253,6 @@ public:
 
         //- Declare that this model needs [Ca2+]_i from the provider
         virtual Requirements requirements() const override;
-
-        //- Run the ODE to resting steady state at the given Ca_i [mM].
-        //  Called automatically by sequentialElectroMechanical after the
-        //  ionic signal provider is wired, so that all integration points
-        //  start from the correct resting equilibrium.
-        virtual void preconditionToRestingState(const scalarField& restingCai) override;
 
         //- Number of ODEs (= NUM_STATES = 6)
         virtual label nEqns() const override;

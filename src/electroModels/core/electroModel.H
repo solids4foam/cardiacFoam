@@ -69,6 +69,9 @@ private:
   //- Performance timings for the advance step
   electrophysicsAdvanceTimings advanceTimings_;
 
+  //- The system has advanced at least once in this run
+  bool evolved_;
+
   // Private Member Functions
 
   //- Make the pimple control
@@ -114,9 +117,14 @@ public:
 
   // Selectors
 
-  //- Select constructed from mesh
+  //- Select constructed from mesh. With deferPrePacing, a coupled model
+  //  pre-paces and binds the cell reaction; otherwise the model runs alone.
   static autoPtr<electroModel> New(Time &runTime,
-                                   const word &region = "region0");
+                                   const word &region = "region0",
+                                   bool deferPrePacing = false);
+
+  //- Called once the participating cell models are available.
+  void prePace(activeTensionModel*, const dictionary&);
 
   // Destructor
 
@@ -146,16 +154,49 @@ public:
       return domainSystem_.myocardium().Vm();
   }
 
+  //- The myocardium Vm, writable
+  virtual volScalarField& VmRef()
+  {
+      return domainSystem_.myocardium().VmRef();
+  }
+
+  void bindCellReaction
+    (
+        activeTensionModel& tension, const dictionary& options,
+        const scalarField& stretch, scalarField& ta, bool tensionLoaded
+    )
+    {
+        if (!domainSystem_.hasMyocardium())
+            FatalIOErrorInFunction(options)
+                << "A shared cell reaction requires a myocardium domain"
+                << exit(FatalIOError);
+        domainSystem_.myocardium().bindCellReaction
+        (
+            tension, options, stretch, ta, tensionLoaded
+        );
+    }
+
+  //- The myocardium cells advance only bound to an active tension model
+  bool needsActiveTension() const
+  {
+      return
+          domainSystem_.hasMyocardium()
+       && domainSystem_.myocardium().needsActiveTension();
+  }
+
+  //- The myocardium is solved by the first advance
+  bool solvedOnce() const
+  {
+      return
+          domainSystem_.hasMyocardium()
+       && domainSystem_.myocardium().solvedOnce();
+  }
+
   //- Return optional coupling signal provider (e.g. ionic model)
   virtual const ElectromechanicalSignalProvider *provider() const
   {
       return domainSystem_.myocardium().provider();
   }
-
-  //- Return a named coupling signal as a volScalarField on the electro mesh.
-  //  Supported field names: "Vm", "Cai".
-  //  Values are in the ionic model's native units (mV for Vm, mM for Cai).
-  virtual tmp<volScalarField> couplingField(const word& fieldName) const;
 
   //- Default electrophysiology state channels; derived models override the
   //  fields they actually expose.
@@ -207,11 +248,6 @@ public:
   //  whose partner already calls runTime.write() calls this instead of
   //  writeFields, to avoid a second runTime.write().
   virtual void writeElectroOutput();
-
-  virtual bool readRestartState()
-  {
-      return false;
-  }
 
   virtual void writeRestartState() const
   {}

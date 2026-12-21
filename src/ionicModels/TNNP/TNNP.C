@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "TNNP.H"
+#include "ionicConstantOverrides.H"
 #include "TNNP_2004.H"
 #include "HashTable.H"
 #include "addToRunTimeSelectionTable.H"
@@ -42,6 +43,25 @@ namespace Foam
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
+namespace Foam
+{
+    const ionicModelFamilyInfo& TNNPFamilyInfo()
+    {
+        static const ionicModelFamilyInfo info
+        {
+            NUM_CONSTANTS,
+            NUM_STATES,
+            NUM_ALGEBRAIC,
+            TNNP_CONSTANTS_NAMES,
+            TNNP_STATES_NAMES,
+            TNNP_ALGEBRAIC_NAMES,
+            V,
+            Ca_i
+        };
+        return info;
+    }
+}
+
 Foam::TNNP::TNNP
 (
     const dictionary& dict,
@@ -51,7 +71,6 @@ Foam::TNNP::TNNP
 )
 :
     configuredIonicModel(dict, num, initialDeltaT, solveVmWithinODESolver),
-    STATES_(num),
     CONSTANTS_(NUM_CONSTANTS, 0.0),
     ALGEBRAIC_(num),
     RATES_(num)
@@ -198,7 +217,7 @@ Foam::scalarField Foam::TNNP::constantsForTissue
         constants.data(), rates.data(), states.data(), tissueFlag, dict()
     );
 
-    ionicModelIO::applyConstantOverrides
+    ionicConstantOverrides::apply
     (
         constants,
         TNNP_CONSTANTS_NAMES,
@@ -212,66 +231,39 @@ Foam::scalarField Foam::TNNP::constantsForTissue
 }
 
 
-//  Solve the cell ODE over [tStart, tEnd], converting time bounds to ms for the model
-void Foam::TNNP::solveODE
-(
-    const scalar stepStartTime,
-    const scalar deltaT,
-    const scalarField& Vm,
-    scalarField& Im
-)
+//  Native voltage units and end-of-step current
+const Foam::ionicModelFamilyInfo& Foam::TNNP::familyInfo() const
 {
-    const scalar tStart = stepStartTime * 1000;
-    const scalar tEnd   = (stepStartTime + deltaT) * 1000;
-    const label sampleCell = sampleIntegrationPoint(STATES_.size());
+    return TNNPFamilyInfo();
+}
 
-    forAll(STATES_, integrationPtI)
-    {
-        scalarField& STATESI    = STATES_[integrationPtI];
-        scalarField& ALGEBRAICI = ALGEBRAIC_[integrationPtI];
-        scalarField& RATESI     = RATES_[integrationPtI];
+Foam::scalar Foam::TNNP::finishPoint(label i, scalar tEnd)
+{
+    scalarField& STATESI = STATES_[i];
+    scalarField& ALGEBRAICI = ALGEBRAIC_[i];
+    scalarField& RATESI = RATES_[i];
 
-        scalar& step = ionicModel::step()[integrationPtI];
-
-        if (!solveVmWithinODESolver())
-        {
-            STATESI[0] = Vm[integrationPtI]*1000.0;
-        }
-
-        step = min(step, deltaT * 1000.0);
-        activeIntegrationPoint_ = integrationPtI;
-        setActiveVmRate(integrationPtI);
-        odeSolver().solve(tStart, tEnd, STATESI, step);
-
-        ::TNNPcomputeVariables
-        (
-            tEnd,
-            constants(integrationPtI).data(),
-            RATESI.data(),
-            STATESI.data(),
-            ALGEBRAICI.data(),
-            solveVmWithinODESolver()
-        ,
-            stimulusProtocol()
-        );
-        ::TNNPcomputeRates
-        (
-            tEnd,
-            constants(integrationPtI).data(),
-            RATESI.data(),
-            STATESI.data(),
-            ALGEBRAICI.data(),
-            solveVmWithinODESolver()
-        ,
-            stimulusProtocol()
-        );
-        if (integrationPtI == sampleCell)
-        {debugPrintFields(integrationPtI, tStart, tEnd, step);}
-
-        Im[integrationPtI] = ALGEBRAICI[Iion_cm] ;
-    }
-
-    clearVmRate();
+    ::TNNPcomputeVariables
+    (
+        tEnd,
+        constants(i).data(),
+        RATESI.data(),
+        STATESI.data(),
+        ALGEBRAICI.data(),
+        solveVmWithinODESolver(),
+        stimulusProtocol()
+    );
+    ::TNNPcomputeRates
+    (
+        tEnd,
+        constants(i).data(),
+        RATESI.data(),
+        STATESI.data(),
+        ALGEBRAICI.data(),
+        solveVmWithinODESolver(),
+        stimulusProtocol()
+    );
+    return ALGEBRAICI[Iion_cm];
 }
 
 
@@ -289,7 +281,8 @@ void Foam::TNNP::evaluateIonicCurrent
     forAll(STATES_, integrationPtI)
     {
         S = STATES_[integrationPtI];
-        S[0] = Vm[integrationPtI]*1000.0;
+        const auto& units = familyInfo();
+        S[units.voltageStateI] = units.prescribedVm(Vm[integrationPtI]);
         A = 0.0;
         R = 0.0;
 
@@ -309,11 +302,9 @@ void Foam::TNNP::evaluateIonicCurrent
     }
 }
 
-void Foam::TNNP::derivatives
+void Foam::TNNP::nativeRates
 (
-    const scalar t,
-    const scalarField& y,
-    scalarField& dydt
+    label i, scalar t, const scalar* y, scalar* dydt
 ) const
 {
     scalarField ALGEBRAIC_TMP(NUM_ALGEBRAIC, 0.0);
@@ -321,14 +312,13 @@ void Foam::TNNP::derivatives
     ::TNNPcomputeRates
     (
         t,
-        constants(activeIntegrationPoint_).data(),
-        dydt.data(),                              // RATES (output)
-        const_cast<scalarField&>(y).data(),       // STATES (input)
-        ALGEBRAIC_TMP.data(),                     // ALGEBRAIC (scratch)
-        solveVmWithinODESolver()
-    ,
-            stimulusProtocol()
-        );
+        constants(i).data(),
+        dydt,
+        const_cast<scalar*>(y),
+        ALGEBRAIC_TMP.data(),
+        solveVmWithinODESolver(),
+        stimulusProtocol()
+    );
 
     if (!solveVmWithinODESolver())
     {

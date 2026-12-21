@@ -6,6 +6,7 @@ EXE_INC = \
     -I../../../src/activeTensionModels/lnInclude \
     -I../../../src/ionicModels/lnInclude \
     -I../../../src/couplingModels/lnInclude \
+    -I../../../src/cellOdeModels/lnInclude \
     -I../../../src/electroModels/lnInclude
 
 EXE_LIBS = \

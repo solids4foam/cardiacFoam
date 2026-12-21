@@ -1,0 +1,108 @@
+/*---------------------------------------------------------------------------*\
+License
+    This file is part of cardiacFoam.
+
+    cardiacFoam is free software: you can redistribute it and/or modify it
+    under the terms of the GNU General Public License as published by the
+    Free Software Foundation, either version 3 of the License, or (at your
+    option) any later version.
+
+    cardiacFoam is distributed in the hope that it will be useful, but
+    WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+    General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with cardiacFoam.  If not, see <http://www.gnu.org/licenses/>.
+
+\*---------------------------------------------------------------------------*/
+
+#ifndef ionicReactionBlock_H
+#define ionicReactionBlock_H
+
+#include "cellOdeModel.H"
+#include "ionicModelFamilyInfo.H"
+#include "ionicVariableCompatibility.H"
+#include "stimulusIO.H"
+
+namespace Foam
+{
+
+// Full-state adapter for configured families. Trial time is in ms and
+// signals use mV and mM, independently of native state normalization.
+template<class Model>
+class ionicReactionBlock final : public cellOdeModel
+{
+    Model& model_;
+
+    label calcium() const
+    {
+        return model_.familyInfo().calciumStateI;
+    }
+
+    template<class Read>
+    void publish(Read read, cellSignals& stage) const
+    {
+        const auto& u = model_.familyInfo();
+        stage[CouplingSignal::VM] = read(u.voltageStateI)*u.spanMv - u.offsetMv;
+        if (calcium() >= 0) stage[CouplingSignal::CAI] = read(calcium());
+    }
+
+public:
+    explicit ionicReactionBlock(Model& model) : model_(model) {}
+
+    label cellSize(unsigned) const override { return model_.familyInfo().nStates; }
+    // A model takes a signal of another model only where its own
+    // equations have the switch for it.
+    couplingSignalSet requiredSignals(unsigned) const override { return 0; }
+    unsigned stateSignals() const override
+    {
+        return couplingSignalBit(CouplingSignal::VM)
+             | (calcium() >= 0 ? couplingSignalBit(CouplingSignal::CAI) : 0u);
+    }
+    bool hasGates() const override { return model_.isBatched(); }
+
+    void publishCell(const scalar* y, cellSignals& stage) const override
+    {
+        publish([&](label j) { return y[j]; }, stage);
+    }
+
+    void prepare(label i, scalar volts, cellOdeInputs& input) const
+    {
+        const auto& u = model_.familyInfo();
+        input.prescribedVoltage = !model_.solveVmWithinODESolver();
+        input.useProtocol = !input.prescribedVoltage;
+        if (input.prescribedVoltage)
+        {
+            model_.nativeState(i, u.voltageStateI) = u.prescribedVm(volts);
+        }
+    }
+
+    void cellRates
+    (
+        label i, scalar t, const scalar* y, scalar* rates,
+        const cellOdeInputs& input, cellSignals&, unsigned, cellGate* gates
+    ) const override
+    {
+        const auto& u = model_.familyInfo();
+        const scalar nativeTime =
+            Model::trialTime(model_.stimulusProtocol(), input, t/u.timeDivisor);
+        model_.trialRates(i, nativeTime, y, rates, gates);
+        if (u.timeDivisor != 1)
+        {
+            for (label j=0; j<u.nStates; ++j)
+            {
+                rates[j] /= u.timeDivisor;
+                if (gates) gates[j].tau *= u.timeDivisor;
+            }
+        }
+        if (input.prescribedVoltage)
+        {
+            rates[u.voltageStateI] = input.voltageRate/u.spanMv;
+            if (gates) gates[u.voltageStateI] = {};
+        }
+    }
+};
+
+}
+#endif

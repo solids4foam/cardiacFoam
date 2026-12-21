@@ -20,7 +20,32 @@ ODESolver
 }
 ```
 
-The active tension reads `Vm` or `Cai` from the electrophysiology's ionic model. With `activeTensionSignal templates;` it reads them instead from single-cell templates, one per `ionicHeterogeneity` region (that of `ionicProperties`, or of `myocardiumProperties` for an eikonal heart), evaluated at `t - activationTime` in each cell. This drives the mechanics from an eikonal activation: the activation is solved once in the first step and the controlDict `deltaT` drives the run. `activeTensionTemplates` takes the same entries as `eikonalECG`'s `personalizedTemplates` ([eikonalECG README](../electroModels/ecgModels/eikonalECG/README.md)):
+## Where the tension model gets its signal
+
+The solid receives one field from the cell models, the active tension
+`Ta`, and returns the fibre stretch of the previous step. That is the same
+on every path. `activeTensionSignal` selects only where the tension model
+reads `Vm` or `Cai`:
+
+| `activeTensionSignal` | `Vm` and `Cai` come from | Ionic ODE in the tissue | Feedback to calcium |
+|---|---|---|---|
+| `electro` (default) | the ionic model of monodomain, bidomain or `eikonalIonic`, in the same cell system as the tension model | yes | with `troponinFeedback yes;` |
+| `templates` | a trace computed once per region, read at `t - activationTime` | no | no |
+
+`templates` is the cheap path. At set-up one single cell per
+`ionicHeterogeneity` region (that of `ionicProperties`, or of
+`myocardiumProperties` for an eikonal heart) is paced and its `Vm` and
+`Cai` over one beat are stored. During the run no ionic model is
+integrated: each cell reads its region's trace at `t - activationTime`,
+the tension model integrates its own states with that calcium and the
+fibre stretch, and `Ta` goes to the solid. With an eikonal heart the
+activation is solved once in the first step and the controlDict `deltaT`
+drives the run. The trace is fixed before the mechanics starts, so
+stretch changes the tension but not the calcium.
+
+`activeTensionTemplates` takes the same entries as `eikonalECG`'s
+`personalizedTemplates`
+([eikonalECG README](../electroModels/ecgModels/eikonalECG/README.md)):
 
 ```cpp
 // constant/electroMechanicalProperties
@@ -31,7 +56,7 @@ solidRegion          solid;
 activeTensionSignal  templates;   // electro (default) | templates
 activeTensionTemplates
 {
-    ionicModelConfig { ionicModel TNNP; tissue epicardialCells; solver RKF45; singleCellStimulus { ... } }
+    ionicModelConfig { ionicModel TNNP; tissue epicardialCells; ODESolver { solver RKF45; } singleCellStimulus { ... } }
     nBeats     1;
     duration   0.5;
     dt         1e-5;
@@ -57,3 +82,108 @@ src/electroMechanicalModels/
 - The active-tension models: [activeTensionModels](../activeTensionModels/README.md).
 - The electrophysiology: [electroModels](../electroModels/README.md).
 - The solid solver and its constitutive law (`electroMechanicalLaw`): solids4foam.
+
+## Shared reaction in monodomain and bidomain
+
+With `activeTensionSignal electro;` (the default), a compatible pair
+advances together during the myocardial reaction. All twelve configured
+ionic families supply trial voltage to `NashPanfilov`. Families that expose
+cytosolic calcium can also drive `LandNiederer` or `LandNiedererTWorld`.
+Choose two scalar models or two batched models. The log identifies the
+mounted models. The assembled batched reaction runs on the CPU.
+A physical pair that cannot assemble fails during setup, including when
+feedback is off. Template-driven tension and manufactured verification
+remain explicit alternatives.
+
+With `ionicModels`, each member advances with the tension states belonging
+to its own cells. All members must support the selected drive, feedback and
+execution mode. A single tension model retains its mesh-order state and
+restart files. Pre-pacing paces one single cell per member and main
+tissue, and seeds each member's cells and their tension states.
+
+Set `troponinFeedback yes;` in `constant/activeTensionProperties`
+for same-stage binding feedback from `LandNiedererTWorld` to `TWorld`.
+The default is off. TNNP drives tension one way, even with the same
+integration stages.
+An incompatible feedback request fails at setup. `batchSize` sets the
+CPU traversal width. Each model retains its integration settings.
+
+Stretch comes from the previous converged deformation. The reaction
+uses its backward difference and updates stretch history after acceptance.
+`LandNiedererTWorld` limits the stretch rate to ±20 per second. The coupling then applies `TaScale`
+once. The solid solve remains sequential.
+
+For a fresh monodomain, bidomain or `eikonalIonic` run,
+`prePacingProperties` on the electrical region selects which tissues to
+pace. Each enabled region
+paces one ionic cell with its tension model at unit stretch. Supported
+pairs use the same assembled reaction and feedback setting as the slab.
+The convergence test includes both state vectors. The final beat supplies
+the ionic states and tension states together, and the tissue voltage
+where the myocardium has a `Vm` field. Unpaced
+cells retain their configured initial states. A restart restores saved
+states and skips pre-pacing. An assembled reaction rejects a checkpoint
+that contains only one of the two model states.
+
+The pre-pacing test compares each state at the same phase of consecutive
+beats. For previous value `a` and current value `b`, the criterion is
+`abs(b - a) <= absoluteTolerance + tolerance * max(abs(a), abs(b))`.
+It must hold for every state on two consecutive checks beginning at
+`minBeats`. Coupled pre-pacing defaults to `tolerance 1e-3` (0.1%).
+Ionic-only pre-pacing retains `tolerance 1e-4`. Both default to
+`absoluteTolerance 1e-10`. An explicit regional or global tolerance
+overrides the default.
+The absolute allowance uses the native units of each state. Both entries
+can be set per region in `prePacingProperties`. They govern beat convergence
+independently of the integration error tolerances.
+
+## Ionic cells of an eikonal heart
+
+`myocardiumModel eikonal` solves activation times only.
+`myocardiumModel eikonalIonic` solves the same activation and also owns one
+ionic cell per myocardium cell, read from `constant/electro/ionicProperties`
+exactly as for monodomain: one `ionicModel` or several `ionicModels` blocks, each with
+its `ionicHeterogeneity`. With `activeTensionSignal electro;` these cells
+and the tension model advance as one cell system, as in the monodomain
+reaction, except that no tissue equation supplies the voltage: each cell
+integrates its own voltage, and the eikonal supplies only when it is
+excited.
+
+```foam
+// constant/electro/myocardiumProperties
+myocardiumModel  eikonalIonic;
+...             // the entries of myocardiumModel eikonal
+
+// constant/electro/ionicProperties
+ionicModel  TWorld;
+tissue      endocardialCells;
+singleCellStimulus
+{
+    stim_start 0; stim_duration 1; stim_amplitude 60;
+    stim_period_S1 1000; nstim1 1; stim_period_S2 0; nstim2 0;
+}
+ODESolver { solver RKF45; absTol 1e-8; relTol 1e-6; }
+```
+
+An ionic model fires the first pulse of its `singleCellStimulus` (amplitude
+and duration) at its cell's activation time; the start time,
+the period and the other pulses are not used, and a model without such a
+pulse stops at set-up. A step in which a cell's pulse starts or ends is
+split at those instants for that cell alone. A cell with a negative
+activation time is never excited. Every cell is integrated from t = 0 at
+every step, so the stretch reaches it before its activation.
+
+The activation is solved once, in the first step, and the controlDict
+`deltaT` drives the run. A restart reads the written `activationTime`.
+The ionic and tension states restart from their usual files (`<Model>State`
+and the tension model's own); pre-pacing works as for monodomain and seeds
+the states only, since the eikonal heart has no `Vm` field. The cells' output
+variables (`outputVariables { export (...); }` in `ionicProperties`) are
+written with the other electro fields. The adaptive step of each cell is not
+stored, so a restarted run matches a continuous one within the integration
+tolerance.
+
+`eikonalIonic` needs an electromechanics run with `activeTensionSignal
+electro`; any other run with it stops when the case is read.
+The [eikonalIonicSlab](../../tutorials/electromechanicsProtocols/eikonalIonicSlab/README.md)
+tutorial runs it in the Niederer slab with two cell types.

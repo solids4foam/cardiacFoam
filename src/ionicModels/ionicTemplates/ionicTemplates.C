@@ -117,10 +117,8 @@ void validateTemplate(const DynamicTemplate& tpl, const word& anchor)
 
 //- tPoints/anchorNames for mode namedRegions: one anchor per region, at
 //  the midpoint of that region's "pure" sub-range (the part of its range
-//  not eaten into by a blend zone with the PREVIOUS region -- mirroring
-//  transmuralBandAnchors' own mid-band treatment, generalized to N
-//  regions). Region 0 has no left neighbour, so its pure range is its
-//  full range.
+//  not eaten into by a blend zone with the previous region). Region 0 has
+//  no left neighbour, so its pure range is its full range.
 void namedRegionAnchors
 (
     const dictionary& heterogeneityDict,
@@ -142,29 +140,12 @@ void namedRegionAnchors
             heterogeneityDict.subDict("regions")
         );
 
-    if (!heterogeneityDict.found("transitionMode"))
-    {
-        FatalErrorInFunction
-            << "ionicTemplates: ionicHeterogeneity mode "
-            << "namedRegions requires a 'transitionMode' entry."
-            << exit(FatalError);
-    }
-
     const word transitionMode(heterogeneityDict.get<word>("transitionMode"));
 
     scalar transitionWidth = 0.0;
 
     if (transitionMode == "blend")
     {
-        if (!heterogeneityDict.found("transitionWidth"))
-        {
-            FatalErrorInFunction
-                << "ionicTemplates: ionicHeterogeneity mode "
-                << "namedRegions with transitionMode blend requires a "
-                << "'transitionWidth' entry."
-                << exit(FatalError);
-        }
-
         transitionWidth = heterogeneityDict.get<scalar>("transitionWidth");
     }
     else if (transitionMode != "hard")
@@ -253,12 +234,13 @@ dictionary blockTemplatesDict
     const word& blockName
 )
 {
-    dictionary blockDict(templatesDict);
-    blockDict.remove("ionicModels");
-    blockDict.merge(templatesDict.subDict("ionicModels").subDict(blockName));
-    blockDict.remove("cellZone");
-    blockDict.remove("field");
-    blockDict.remove("range");
+    dictionary blockDict
+    (
+        compositeIonicModel::blockDictionary
+        (
+            templatesDict, templatesDict.subDict("ionicModels"), blockName
+        )
+    );
     blockDict.remove("ionicHeterogeneity");
 
     return blockDict;
@@ -310,14 +292,6 @@ List<DynamicTemplate> generatePersonalizedTemplates
     }
 
     const bool uniform = heterogeneityDict.empty() && !uniformName.empty();
-
-    if (!uniform && !heterogeneityDict.found("mode"))
-    {
-        FatalErrorInFunction
-            << "ionicTemplates requires ionicHeterogeneity 'mode' "
-            << "to be set: 'namedRegions' or 'cellZoneRegions'."
-            << exit(FatalError);
-    }
 
     const word mode
     (
@@ -427,7 +401,7 @@ List<DynamicTemplate> generatePersonalizedTemplates
     const label nFullPreSteps = label(std::floor(tCapture/dt + 1e-9));
     for (label s = 0; s < nFullPreSteps; ++s)
     {
-        model.solveODE(t, dt, Vm, Im);
+        model.advanceReaction(t, dt, Vm, Im);
         t += dt;
     }
 
@@ -435,7 +409,7 @@ List<DynamicTemplate> generatePersonalizedTemplates
     const scalar remainder = tCapture - t;
     if (remainder > SMALL)
     {
-        model.solveODE(t, remainder, Vm, Im);
+        model.advanceReaction(t, remainder, Vm, Im);
         t = tCapture;
     }
 
@@ -446,6 +420,7 @@ List<DynamicTemplate> generatePersonalizedTemplates
 
     for (label p = 0; p < nPoints; ++p)
     {
+        result[p].name = anchorNames[p];
         result[p].times.setSize(nSamples);
         result[p].valuesMv.setSize(nSamples);
         result[p].valuesCai.setSize(hasCai ? nSamples : 0);
@@ -460,7 +435,7 @@ List<DynamicTemplate> generatePersonalizedTemplates
 
     for (label k = 1; k < nSamples; ++k)
     {
-        model.solveODE(t, dt, Vm, Im);
+        model.advanceReaction(t, dt, Vm, Im);
         t += dt;
 
         for (label p = 0; p < nPoints; ++p)
@@ -606,8 +581,6 @@ List<DynamicTemplate> generate
     const word& uniformName
 )
 {
-    checkControls(templatesDict);
-
     // Region states in the setIonicRestartStateDict format
     autoPtr<dictionary> regionStatesPtr;
     if (templatesDict.found("regionStates"))
@@ -662,50 +635,27 @@ List<scalarField> regionWeights
                 hetDict.subDict("regions")
             );
 
+        const labelList regionOfCell
+        (
+            ionicHeterogeneity::cellZoneRegionOfCell
+            (
+                mesh, hetDict.subDict("regions")
+            )
+        );
+
         weights.setSize(czRegions.size());
         forAll(weights, i)
         {
             weights[i].setSize(mesh.nCells(), 0.0);
         }
 
-        boolList claimed(mesh.nCells(), false);
-
-        forAll(czRegions, regionIndex)
+        forAll(regionOfCell, cellI)
         {
-            const word& zoneName = czRegions[regionIndex].cellZone;
-            const label zoneId = mesh.cellZones().findZoneID(zoneName);
-
-            if (zoneId < 0)
+            if (regionOfCell[cellI] >= 0)
             {
-                FatalErrorInFunction
-                    << "cellZone '" << zoneName << "' (region '"
-                    << czRegions[regionIndex].name << "') not found in "
-                    << "this mesh."
-                    << exit(FatalError);
+                weights[regionOfCell[cellI]][cellI] = 1.0;
             }
-
-            const labelList& zoneCells = mesh.cellZones()[zoneId];
-
-            forAll(zoneCells, i)
-            {
-                const label cellI = zoneCells[i];
-
-                if (claimed[cellI])
-                {
-                    FatalErrorInFunction
-                        << "Cell " << cellI << " is claimed by more than "
-                        << "one cellZoneRegions entry."
-                        << exit(FatalError);
-                }
-
-                claimed[cellI] = true;
-                weights[regionIndex][cellI] = 1.0;
-            }
-        }
-
-        forAll(claimed, cellI)
-        {
-            if (!claimed[cellI] && (selected.empty() || selected[cellI]))
+            else if (selected.empty() || selected[cellI])
             {
                 FatalErrorInFunction
                     << "Cell " << cellI << " is not claimed by any "
@@ -729,14 +679,6 @@ List<scalarField> regionWeights
             << exit(FatalError);
     }
 
-    if (!hetDict.found("transitionMode"))
-    {
-        FatalErrorInFunction
-            << "ionicHeterogeneity mode namedRegions requires a "
-            << "'transitionMode' entry. Supported: blend, hard."
-            << exit(FatalError);
-    }
-
     const word transitionMode(hetDict.get<word>("transitionMode"));
 
     word smoothing;
@@ -744,15 +686,6 @@ List<scalarField> regionWeights
 
     if (transitionMode == "blend")
     {
-        if (!hetDict.found("transitionWidth") || !hetDict.found("smoothing"))
-        {
-            FatalErrorInFunction
-                << "ionicHeterogeneity mode namedRegions with "
-                << "transitionMode blend requires both 'transitionWidth' "
-                << "and 'smoothing' entries."
-                << exit(FatalError);
-        }
-
         transitionWidth = hetDict.get<scalar>("transitionWidth");
         smoothing = hetDict.get<word>("smoothing");
     }
@@ -769,14 +702,6 @@ List<scalarField> regionWeights
         (
             hetDict.subDict("regions")
         );
-
-    if (!hetDict.found("field"))
-    {
-        FatalErrorInFunction
-            << "ionicHeterogeneity mode namedRegions requires a "
-            << "'field' entry."
-            << exit(FatalError);
-    }
 
     const word fieldName(hetDict.get<word>("field"));
     autoPtr<volScalarField> tReadPtr;
@@ -859,6 +784,8 @@ void generateWithWeights
     List<scalarField>& weights
 )
 {
+    checkControls(templatesDict);
+
     if (!templatesDict.found("ionicModels"))
     {
         if (!hetDictPtr)
@@ -925,12 +852,18 @@ void generateWithWeights
                 blockTemplatesDict(templatesDict, names[k])
             );
 
+            const label first = templates.size();
+
             if (blockHetPtr)
             {
                 templates.push_back
                 (
                     generate(blockDict, *blockHetPtr, mesh.time())
                 );
+                for (label j = first; j < templates.size(); ++j)
+                {
+                    templates[j].name = names[k] + '.' + templates[j].name;
+                }
                 weights.push_back
                 (
                     regionWeights(mesh, *blockHetPtr, selected)
@@ -955,6 +888,11 @@ void generateWithWeights
                     }
                 }
                 weights.push_back(uniformWeight);
+            }
+
+            for (label j = first; j < templates.size(); ++j)
+            {
+                templates[j].block = names[k];
             }
         }
     }

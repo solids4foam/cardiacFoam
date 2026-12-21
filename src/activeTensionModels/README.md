@@ -11,7 +11,49 @@ Cell-level models of the mechanical response: the same kind of model as the ioni
 | `LandNiedererTWorld` / `LandNiedererTWorldBatched` | the six-state contraction subsystem of T-World, driven by `Cai` | Tomek et al. (2025), bioRxiv, [doi:10.1101/2025.03.24.645031](https://doi.org/10.1101/2025.03.24.645031) |
 | `ManufacturedElectromechanics` | manufactured-solution model for verification, driven by `Vm` | — |
 
-Each model reads its one signal through `ElectromechanicalSignalProvider` in [couplingModels](../couplingModels/README.md). The batched versions run on the CPU, with an optional CUDA path.
+In an assembled reaction, tension reads trial voltage or calcium at each
+stage. For prescribed signals, the model reads its drive through
+`ElectromechanicalSignalProvider` in [couplingModels](../couplingModels/README.md).
+Standalone CPU batches support fixed `euler` substeps and per-point adaptive integration. See [model settings](../cellOdeModels/README.md#model-settings).
+The tension model owns the native clock, rate evaluations and tension output.
+
+## Initial states in tissue
+
+A restart restores the saved tension states. On a fresh start, regions
+selected for single-cell pre-pacing use the final paced states. All other
+cells start from the model defaults with any `initialStates` overrides.
+
+`batchedBackend` selects the execution, as for the batched ionic models:
+`auto` (default) uses a CUDA device when the build has one visible, `host`
+keeps the host-batched path, `cuda` stops when no device is available.
+`substeps` in the model's `ODESolver` block controls explicit-Euler substeps
+in model time. A batched tension model integrated together with an ionic
+model runs on the host: `auto` selects the host there and `cuda` stops.
+`maxLambdaRate` bounds the fibre stretch rate supplied to the Land models
+in s^-1. It defaults to `20`: the rate is computed explicitly from the previous
+step, and without the cap the coupled solve can become unstable. Set
+`maxLambdaRate 1e15` for the uncapped model.
+After the first CUDA update, batched state/rate/algebraic arrays remain on the
+device; each coupled update transfers only its current inputs and `Ta`.
+Restart and exported-state requests deliberately synchronize the complete
+arrays back to the host.
+
+Set `batchedCUDAProfile true` for an aggregate diagnostic at solver shutdown.
+It reports steady-state H2D input, ODE-kernel, D2H `Ta`, and total wrapper
+time; the one-time allocation/initial-state upload is excluded from the H2D
+subtotal but remains in total time. It is for characterization, not a normal
+production setting.
+
+## Clamps and guards
+
+The tension models keep a clamp only where a run can reach it. Those that remain:
+
+| Where | What | Why it stays |
+| --- | --- | --- |
+| `NashPanfilov` | `u = (Vm - Vr)/(Vp - Vr)` clamped to [0, 1] | reached every beat: the resting `Vm` of TNNP, ToRORd and Grandi is below `Vr = -80 mV` (negative tension without the clamp) and the upstroke overshoots `Vp = +20 mV` |
+| `LandNiederer`, `LandNiedererTWorld` (scalar and batched) | `TRPN` (`Ca_TRPN`) floored at 1e-15 (1e-12) before `TRPN^(-nperm/2)` | reached at the start: `TRPN` starts at 0, where the power is undefined; the published `min(100, ...)` then gives the same factor |
+| the same four models | stretch rate limited to `+-maxLambdaRate` (`activeTensionModel/landStretchRate.H`) | the mechanics predictor can produce unphysical stretch rates that destabilise the coupled solve |
+| `LandNiederer` | `XS`, `XW`, `TRPN >= 0`, `lambda <= 1.2`, `Lfac >= 0`, `dl <= 0.2` | published (Land 2017) |
 
 ## Folders
 

@@ -64,8 +64,6 @@ Foam::electrophysiologyModel::electrophysiologyModel
         runTime.deltaTValue()
     );
 
-    readRestartState();
-
     electrophysicsSystemBuilder::configureAdvanceScheme
     (
         domainSystem_,
@@ -90,14 +88,6 @@ Foam::electrophysiologyModel::electrophysiologyModel
     configureECGDomains();
 
 #   include "printElectrophysiologySummary.H"
-}
-
-
-bool Foam::electrophysiologyModel::readRestartState()
-{
-    return
-        domainSystem_.hasMyocardium()
-     && domainSystem_.myocardium().readRestartState();
 }
 
 

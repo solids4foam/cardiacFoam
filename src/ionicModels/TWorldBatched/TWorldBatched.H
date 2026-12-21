@@ -31,6 +31,7 @@ SourceFiles
 #ifndef TWorldBatched_H
 #define TWorldBatched_H
 
+#include "TWorldCell.H"
 #include "configuredBatchedIonicModel.H"
 #include "TWorld_2025Batch.H"
 #include "StimulusProtocolPOD.H"
@@ -46,24 +47,23 @@ SourceFiles
 namespace Foam
 {
 
-class TWorldBatched
+class TWorldBatched final
 :
+    public TWorldCell,
     public configuredBatchedIonicModel
 {
-    template<class Model>
-    friend class BatchedKernelModelHooksView;
+    scalarField& ionicConstants(label i) const override { return constants(i); }
+    const StimulusProtocol& cellPulse() const override { return stimulusProtocol(); }
+
+    template<class Model, class FieldBuffer>
+    friend class BatchedKernelModelPolicy;
 
     TWorldBatched(const TWorldBatched&) = delete;
     void operator=(const TWorldBatched&) = delete;
 
 protected:
 
-    mutable StimulusProtocolPOD stimulusPOD_;
-
-#ifdef HAS_CUDA
-    bool useDevice_;
-    mutable batchedIonicCoreCUDA cuda_;
-#endif
+    mutable scalarField bindingRates_;
 
     virtual scalar ionicCurrentFromEvaluation
     (
@@ -73,22 +73,9 @@ protected:
         return algebraicValues[Iion_cm];
     }
 
-    virtual scalar ionicCurrentFromHotPathSupport
-    (
-        const scalarUList& supportValues
-    ) const override final;
-
-    virtual scalarField constantsForTissue(const label tissueFlag) const
-        override final;
-
     virtual scalarField initialStatesForTissue(const label tissueFlag) const
         override final;
 
-    virtual bool usesCompactSupport() const override final
-    {
-        return true;
-    }
-
     virtual void evaluateState
     (
         const scalar modelTime,
@@ -108,45 +95,36 @@ protected:
 
     virtual void evaluateHotPathState
     (
-        const scalar modelTime,
-        const scalarUList& stateValues,
-        scalarUList& rateValues,
-        scalarUList& supportValues
-    ) const override final;
-
-    virtual void evaluateHotPathState
-    (
         const label cellI,
         const scalar modelTime,
         const scalarUList& stateValues,
         scalarUList& rateValues,
         scalarUList& supportValues
-    ) const override final;
-
-    virtual bool rushLarsenParametersFromHotPathSupport
-    (
-        const label stateI,
-        const scalarUList& stateValues,
-        const scalarUList& rateValues,
-        const scalarUList& supportValues,
-        scalar& steadyState,
-        scalar& tau
-    ) const override final;
-
-    virtual bool rushLarsenParametersFromHotPathSupport
-    (
-        const label cellI,
-        const label stateI,
-        const scalarUList& stateValues,
-        const scalarUList& rateValues,
-        const scalarUList& supportValues,
-        scalar& steadyState,
-        scalar& tau
     ) const override final;
 
 public:
+    void batchRates(const cellBatch&) const override;
+    void publishBatch(const cellBatch&) const override;
+    void prepareReaction(label, scalar, cellOdeInputs&) override;
+    scalar reactionCurrent(label, scalar, const cellSignals&, unsigned) override;
+    cellStateView cellStorage(unsigned exchanges) override
+    {
+        releaseDeviceForSharedCellSystem();
+        cellStateView view;
+        view.width = NUM_STATES;
+        view.points = nCells();
+        view.stateStride = view.points;
+        view.changed = [this]() { markIODirty(); };
+        view.states = statesSoAData();
+        view.rates = ratesSoAData();
+        view.active.setSize(cellSize(exchanges));
+        forAll(view.active, j) view.active[j] = j;
+        if (!requiredSignals(exchanges)) view.active.last() = contraction_Ca_TRPN;
+        return view;
+    }
+    const cellOdeModel* cellOde() const override { return this; }
 
-    OverrideTypeName("TWorldBatched");
+    OverrideTypeName("TWorldcompactBatched");
 
     virtual List<word> supportedTissueTypes() const override final;
     virtual List<word> supportedSexTypes() const override final;
@@ -165,26 +143,13 @@ public:
 
     virtual ~TWorldBatched();
 
-    virtual void solveODE
+    virtual void solveOnHost
     (
         const scalar stepStartTime,
         const scalar deltaT,
         const scalarField& Vm,
         scalarField& Im
     ) override;
-
-    virtual void prepareIOAccess
-    (
-        const wordList& requestedNames,
-        const bool needsAlgebraics
-    ) const override final;
-
-    virtual void importFields
-    (
-        const volScalarField& Vm,
-        const wordList& fieldNames,
-        const PtrList<volScalarField>& inFields
-    ) override final;
 
     virtual void derivatives
     (
@@ -194,48 +159,6 @@ public:
     ) const override final;
 };
 
-
-class TWorldcompactBatched final
-:
-    public TWorldBatched
-{
-    TWorldcompactBatched(const TWorldcompactBatched&) = delete;
-    void operator=(const TWorldcompactBatched&) = delete;
-
-public:
-
-    OverrideTypeName("TWorldcompactBatched");
-
-    TWorldcompactBatched
-    (
-        const dictionary& dict,
-        const label nIntegrationPoints,
-        const scalar initialDeltaT,
-        const Switch solveVmWithinODESolver = false
-    );
-
-    virtual ~TWorldcompactBatched() = default;
-
-    virtual void solveODE
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    ) override;
-
-protected:
-
-#ifdef HAS_CUDA
-    void solveOnDevice
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    );
-#endif
-};
 
 } // End namespace Foam
 

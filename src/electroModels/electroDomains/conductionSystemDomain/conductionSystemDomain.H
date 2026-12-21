@@ -39,7 +39,7 @@ Author
 #include "fvMesh.H"
 #include "graphVerificationModel.H"
 #include "globalIOFields.H"
-#include "ionicModel.H"
+#include "ionicPopulations.H"
 #include "labelList.H"
 #include "OFstream.H"
 #include "pointField.H"
@@ -82,7 +82,7 @@ class conductionSystemDomain
     scalarGlobalIOField Iion1D_;
     scalarGlobalIOField activationTime_;
 
-    autoPtr<ionicModel> ionicModelPtr_;
+    autoPtr<ionicPopulations> populationsPtr_;
     autoPtr<graphVerificationModel> verificationModelPtr_;
 
     label localStartNode_;
@@ -257,7 +257,7 @@ public:
 
     ionicModel& ionicModelRef()
     {
-        if (!ionicModelPtr_.valid())
+        if (!populationsPtr_.valid())
         {
             FatalErrorInFunction
                 << "This conduction-system solver requires an ionic model, "
@@ -265,12 +265,12 @@ public:
                 << exit(FatalError);
         }
 
-        return ionicModelPtr_();
+        return populationsPtr_->model();
     }
 
     ionicModel* ionicModelPtr()
     {
-        return ionicModelPtr_.valid() ? &ionicModelPtr_() : nullptr;
+        return populationsPtr_.valid() ? &populationsPtr_->model() : nullptr;
     }
 
     const labelList& edgeStartNodes() const

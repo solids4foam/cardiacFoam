@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "Gaur.H"
+#include "ionicConstantOverrides.H"
 #include "Gaur_2021.H"
 #include "HashTable.H"
 #include "addToRunTimeSelectionTable.H"
@@ -41,6 +42,25 @@ namespace Foam
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
+namespace Foam
+{
+    const ionicModelFamilyInfo& GaurFamilyInfo()
+    {
+        static const ionicModelFamilyInfo info
+        {
+            NUM_CONSTANTS,
+            NUM_STATES,
+            NUM_ALGEBRAIC,
+            GaurCONSTANTS_NAMES,
+            GaurSTATES_NAMES,
+            GaurALGEBRAIC_NAMES,
+            cell_v,
+            cai
+        };
+        return info;
+    }
+}
+
 Foam::Gaur::Gaur
 (
     const dictionary& dict,
@@ -50,7 +70,6 @@ Foam::Gaur::Gaur
 )
 :
     configuredIonicModel(dict, num, initialDeltaT, solveVmWithinODESolver),
-    STATES_(num),
     CONSTANTS_(NUM_CONSTANTS, 0.0),
     ALGEBRAIC_(num),
     RATES_(num)
@@ -126,7 +145,7 @@ Foam::scalarField Foam::Gaur::constantsForTissue
         constants.data(), rates.data(), states.data(), tissueFlag, dict()
     );
 
-    ionicModelIO::applyConstantOverrides
+    ionicConstantOverrides::apply
     (
         constants, GaurCONSTANTS_NAMES, NUM_CONSTANTS, dict(), type(),
         tissueFlag
@@ -158,56 +177,30 @@ Foam::scalarField Foam::Gaur::initialStatesForTissue
 
 
 // ------------------------------------------------------------------------- //
-//  Solve the cell ODE over [tStart, tEnd], converting time bounds to ms for the model
+//  Native voltage units and end-of-step current
 // ------------------------------------------------------------------------- //
-void Foam::Gaur::solveODE
-(
-    const scalar stepStartTime,
-    const scalar deltaT,
-    const scalarField& Vm,
-    scalarField& Im
-)
+const Foam::ionicModelFamilyInfo& Foam::Gaur::familyInfo() const
 {
-    const scalar tStart = stepStartTime * 1000;
-    const scalar tEnd   = (stepStartTime + deltaT) * 1000;
-    const label sampleCell = sampleIntegrationPoint(STATES_.size());
+    return GaurFamilyInfo();
+}
 
-    forAll(STATES_, integrationPtI)
-    {
-        scalarField& STATESI    = STATES_[integrationPtI];
-        scalarField& ALGEBRAICI = ALGEBRAIC_[integrationPtI];
-        scalarField& RATESI     = RATES_[integrationPtI];
+Foam::scalar Foam::Gaur::finishPoint(label i, scalar tEnd)
+{
+    scalarField& STATESI = STATES_[i];
+    scalarField& ALGEBRAICI = ALGEBRAIC_[i];
+    scalarField& RATESI = RATES_[i];
 
-        scalar& step = ionicModel::step()[integrationPtI];
-
-        if (!solveVmWithinODESolver())
-        {
-            STATESI[cell_v] = Vm[integrationPtI]*1000.0;
-        }
-
-        step = min(step, deltaT * 1000.0);
-        activeIntegrationPoint_ = integrationPtI;
-        setActiveVmRate(integrationPtI);
-        odeSolver().solve(tStart, tEnd, STATESI, step);
-
-        ::GaurcomputeVariables
-        (
-            tEnd,
-            constants(integrationPtI).data(),
-            RATESI.data(),
-            STATESI.data(),
-            ALGEBRAICI.data(),
-            solveVmWithinODESolver()
-        ,
-            stimulusProtocol()
-        );
-        if (integrationPtI == sampleCell)
-        {debugPrintFields(integrationPtI, tStart, tEnd, step);}
-
-        Im[integrationPtI] = ALGEBRAICI[Iion_cm] ;
-    }
-
-    clearVmRate();
+    ::GaurcomputeVariables
+    (
+        tEnd,
+        constants(i).data(),
+        RATESI.data(),
+        STATESI.data(),
+        ALGEBRAICI.data(),
+        solveVmWithinODESolver(),
+        stimulusProtocol()
+    );
+    return ALGEBRAICI[Iion_cm];
 }
 
 
@@ -225,7 +218,8 @@ void Foam::Gaur::evaluateIonicCurrent
     forAll(STATES_, integrationPtI)
     {
         S = STATES_[integrationPtI];
-        S[cell_v] = Vm[integrationPtI]*1000.0;
+        const auto& units = familyInfo();
+        S[units.voltageStateI] = units.prescribedVm(Vm[integrationPtI]);
         A = 0.0;
         R = 0.0;
 
@@ -245,11 +239,9 @@ void Foam::Gaur::evaluateIonicCurrent
     }
 }
 
-void Foam::Gaur::derivatives
+void Foam::Gaur::nativeRates
 (
-    const scalar t,
-    const scalarField& y,
-    scalarField& dydt
+    label i, scalar t, const scalar* y, scalar* dydt
 ) const
 {
     scalarField ALGEBRAIC_TMP(NUM_ALGEBRAIC, 0.0);
@@ -257,14 +249,13 @@ void Foam::Gaur::derivatives
     ::GaurcomputeVariables
     (
         t,
-        constants(activeIntegrationPoint_).data(),
-        dydt.data(),                              // RATES (output)
-        const_cast<scalarField&>(y).data(),       // STATES (input)
-        ALGEBRAIC_TMP.data(),                     // ALGEBRAIC (scratch)
-        solveVmWithinODESolver()
-    ,
-            stimulusProtocol()
-        );
+        constants(i).data(),
+        dydt,
+        const_cast<scalar*>(y),
+        ALGEBRAIC_TMP.data(),
+        solveVmWithinODESolver(),
+        stimulusProtocol()
+    );
 
     if (!solveVmWithinODESolver())
     {

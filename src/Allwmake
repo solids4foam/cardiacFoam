@@ -23,6 +23,7 @@ export WM_CXXFLAGS="$WM_CXXFLAGS -Wno-inconsistent-missing-override"
 
 wmake lnInclude couplingModels
 wmake $targetType libso genericWriter
+wmake $targetType libso cellOdeModels
 wmake $targetType libso ionicModels
 wmake $targetType libso activeTensionModels
 wmake $targetType libso numericsModels

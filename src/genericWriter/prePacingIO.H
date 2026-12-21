@@ -26,13 +26,14 @@ Description
     overrides them for one region, where <name> is an ionicHeterogeneity
     region name, or the 'tissue' entry when there is no heterogeneity.
 
-        tolerance               1e-4;
+        tolerance               1e-3;    // default with tension, 1e-4 ionic only
+        absoluteTolerance       1e-10;
         minBeats                10;
         maxBeats                3000;
         singleCellStimulus      { stim_start ...; stim_period_S1 ...; ... }
         beatComparisonInterval  800;    // ms, only without a stimulus
         singleCellIonicModel    TNNPcompactBatched;  // single cell only
-        batchedIntegrator       rushLarsen;
+        ODESolver { solver RL1; }
         deltaT                  5e-5;   // s, single cell only
         regions { endocardialCells { maxBeats 5000; } }
 \*---------------------------------------------------------------------------*/
@@ -52,7 +53,15 @@ namespace prePacingIO
 struct PrePacingConfig
 {
     bool enabled = false;
-    scalar tolerance = 1e-4;
+    bool toleranceSet = false;
+    scalar tolerance = 0;
+
+    scalar relativeTolerance(bool coupled) const
+    {
+        return toleranceSet ? tolerance : (coupled ? 1e-3 : 1e-4);
+    }
+
+    scalar absoluteTolerance = 1e-10;
     label minBeats = 10;
     label maxBeats = 3000;
 
@@ -66,7 +75,7 @@ struct PrePacingConfig
     //- Single-cell integration; empty/0 = the tissue's ionic model, its
     //  integrator and the case deltaT
     word singleCellIonicModel;
-    word batchedIntegrator;
+    dictionary odeSolver;
     scalar deltaT = 0;     // s
 };
 
@@ -74,7 +83,13 @@ struct PrePacingConfig
 inline void readEntries(const dictionary& dict, PrePacingConfig& cfg)
 {
     cfg.enabled = dict.lookupOrDefault<bool>("enabled", cfg.enabled);
-    cfg.tolerance = dict.lookupOrDefault<scalar>("tolerance", cfg.tolerance);
+    if (dict.found("tolerance"))
+    {
+        cfg.tolerance = dict.get<scalar>("tolerance");
+        cfg.toleranceSet = true;
+    }
+    cfg.absoluteTolerance =
+        dict.lookupOrDefault<scalar>("absoluteTolerance", cfg.absoluteTolerance);
     cfg.minBeats = dict.lookupOrDefault<label>("minBeats", cfg.minBeats);
     cfg.maxBeats = dict.lookupOrDefault<label>("maxBeats", cfg.maxBeats);
 
@@ -96,8 +111,14 @@ inline void readEntries(const dictionary& dict, PrePacingConfig& cfg)
         (
             "singleCellIonicModel", cfg.singleCellIonicModel
         );
-    cfg.batchedIntegrator =
-        dict.lookupOrDefault<word>("batchedIntegrator", cfg.batchedIntegrator);
+    if (dict.found("batchedIntegrator") || dict.found("batchedSubsteps"))
+        FatalIOErrorInFunction(dict)
+            << "Use ODESolver for pacing overrides" << exit(FatalIOError);
+    if (dict.found("ODESolver"))
+    {
+        cfg.odeSolver = dict.subDict("ODESolver");
+        cfg.odeSolver.get<word>("solver");
+    }
     cfg.deltaT = dict.lookupOrDefault<scalar>("deltaT", cfg.deltaT);
 }
 

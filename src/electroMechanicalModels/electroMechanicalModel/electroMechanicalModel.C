@@ -106,7 +106,7 @@ Foam::electroMechanicalModel::electroMechanicalModel
     Info<< "Electro-mechanical model: electro region = " << electroRegion
         << ", solid region = " << solidRegion << endl;
 
-    electro_ = electroModel::New(runTime, electroRegion);
+    electro_ = electroModel::New(runTime, electroRegion, true);
     solid_ = solidModel::New(runTime, solidRegion);
 }
 
@@ -145,7 +145,6 @@ Foam::electroMechanicalModel::New
 
     Info<< "Selecting electroMechanicalModel " << modelType << endl;
 
-#if (OPENFOAM >= 2112)
     auto* ctorPtr = dictionaryConstructorTable(modelType);
 
     if (!ctorPtr)
@@ -159,25 +158,6 @@ Foam::electroMechanicalModel::New
         ) << exit(FatalIOError);
     }
 
-#else
-    dictionaryConstructorTable::iterator cstrIter =
-        dictionaryConstructorTablePtr_->find(modelType);
-
-    if (cstrIter == dictionaryConstructorTablePtr_->end())
-    {
-        FatalErrorIn
-        (
-            "electroMechanicalModel::New(Time&, const word&)"
-        )   << "Unknown electroMechanicalModel type " << modelType
-            << endl << endl
-            << "Valid electroMechanicalModel types are :" << endl
-            << dictionaryConstructorTablePtr_->toc()
-            << exit(FatalError);
-    }
-
-    auto* ctorPtr = cstrIter();
-#endif
-
     return autoPtr<electroMechanicalModel>(ctorPtr(runTime, region));
 }
 
@@ -186,8 +166,12 @@ Foam::electroMechanicalModel::New
 
 void Foam::electroMechanicalModel::setDeltaT(Time& runTime)
 {
-    // The electro model typically requires the smallest time-step
-    electro().setDeltaT(runTime);
+    // The electro model typically requires the smallest time-step. A
+    // myocardium solved once sets none.
+    if (!electro().solvedOnce())
+    {
+        electro().setDeltaT(runTime);
+    }
 }
 
 

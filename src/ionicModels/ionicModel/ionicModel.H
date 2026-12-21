@@ -32,9 +32,11 @@ Authors
 #ifndef ionicModel_H
 #define ionicModel_H
 
+#include <functional>
 #include "runTimeSelectionTables.H"
+#include "cellComponent.H"
 #include "ODESystem.H"
-#include "ODESolver.H"
+#include "cellIntegrator.H"
 #include "word.H"
 #include "Switch.H"
 #include "OFstream.H"
@@ -51,23 +53,6 @@ Authors
 namespace Foam
 {
 
-
-//- A system advanced in lockstep with a pre-paced single ionic cell and
-//  included in its convergence check.
-class prePacingCoupling
-{
-public:
-
-    virtual ~prePacingCoupling() = default;
-
-    //- Advance over (t - dt, t], after the ionic cell's step
-    virtual void advance(const scalar t, const scalar dt) = 0;
-
-    //- Current state vector
-    virtual scalarField state() const = 0;
-};
-
-
 /*---------------------------------------------------------------------------*\
                          Class ionicModel Declaration
 \*---------------------------------------------------------------------------*/
@@ -75,11 +60,12 @@ public:
 class ionicModel
 :
     public ODESystem,
-    public ElectromechanicalSignalProvider
+    public ElectromechanicalSignalProvider,
+    public cellComponent
 {
     // Private Data
         //- ODE solver
-        autoPtr<ODESolver> odeSolver_;
+        autoPtr<cellIntegrator> odeSolver_;
 
         //- Copy of the model dictionary
         dictionary dict_;
@@ -141,6 +127,62 @@ class ionicModel
         mutable ionicModelIO::ExportedNamesCache debugNamesCache_;
 
     public:
+        // Visit native populations once at assembly. A null point map
+        // means that the model already uses domain order.
+        using populationVisitor = std::function<void(ionicModel&, const labelList*)>;
+        virtual void visitPopulations(const populationVisitor& visit)
+        {
+            visit(*this, nullptr);
+        }
+
+        // Optional capability for local ODE assembly.
+        // Boundary hooks for mounted reactions. PDE voltages are in V.
+        virtual void prepareReaction(label, scalar, cellOdeInputs&)
+        {
+            NotImplemented;
+        }
+        virtual scalar reactionCurrent(label, scalar, const cellSignals&, unsigned)
+        {
+            NotImplemented;
+            return 0;
+        }
+        //- State of intracellular calcium (mM) as the model declares it,
+        //  or -1 for a model without calcium
+        virtual label calciumStateIndex() const { return -1; }
+
+        //- Milliseconds per unit of the model's own time, in which its
+        //  stimulus protocol is given
+        virtual scalar protocolTimeUnit() const { return 1; }
+
+        //- Duration (ms) of the pulse a cell fires at its activation time:
+        //  the first pulse of singleCellStimulus, with its amplitude. Fatal
+        //  without one.
+        virtual scalar activationPulseDuration() const;
+
+        //- Model time at which a mounted reaction evaluates the protocol
+        //  for a trial at model time t: t itself under the native protocol
+        //  or a prescribed voltage, otherwise a time inside the first pulse
+        //  when stimulated and after it when not
+        static scalar trialTime
+        (
+            const StimulusProtocol& protocol,
+            const cellOdeInputs& input,
+            const scalar t
+        )
+        {
+            return
+                (input.useProtocol || input.prescribedVoltage)
+              ? t
+              : stimulusIO::localPulseTime(protocol, input.stimulated);
+        }
+
+        const dictionary& cellSettings() const override { return dict_; }
+        word cellName() const override { return type(); }
+        bool supportsCellExecution(bool batch) const override
+        {
+            return batch == isBatched();
+        }
+
         //- Overwrite the state vector of every integration point; false when
         //  the model does not expose its states
         virtual bool setStates(const UList<scalarField>& states);
@@ -268,9 +310,6 @@ class ionicModel
             (void)sourceStart;
         }
 
-        virtual void clearManufacturedSourceTerm()
-        {}
-
         virtual ionicModelIO::VmTransform ioVmTransform() const
         {
             return nullptr;
@@ -347,11 +386,11 @@ public:
 
 
         //- ODE solver
-        ODESolver& odeSolver()
+        cellIntegrator& odeSolver()
         {
             if (!odeSolver_)
             {
-                odeSolver_.reset(ODESolver::New(*this, dict_));
+                odeSolver_.reset(cellIntegrator::New(*this, cellIntegrationPlan::adaptiveSettings(dict_)));
             }
             return odeSolver_();
         }
@@ -362,6 +401,11 @@ public:
             return step_;
         }
 
+        //- Advance one standalone population in SI time, consuming one Vm ramp.
+        void advanceReaction(scalar, scalar, const scalarField&, scalarField&);
+
+    protected:
+        //- Native execution hook for scalar, batched and manufactured models.
         virtual void solveODE
         (
             const scalar stepStartTime,
@@ -371,6 +415,7 @@ public:
         ) = 0;
 
 
+    public:
     // Semi-implicit (SBDF2) reaction-diffusion coupling
 
         //- Does solveODE honour a supplied Vm rate?
@@ -479,27 +524,6 @@ public:
 
         virtual scalarField initialStatesForTissue(const label tissueFlag) const;
 
-        //- Pace this ionic model (nIntegrationPoints == 1,
-        //  solveVmWithinODESolver == true) until its full state vector
-        //  reaches a periodic limit cycle: the normalized max-component
-        //  relative change between successive beats falls below tolerance
-        //  for two consecutive beats. Beats are compared every
-        //  stimulusProtocol().stimPeriodS1, or every beatComparisonInterval
-        //  when stimPeriodS1 <= SMALL (unpaced, self-beating models).
-        //  Fatals if convergence is not reached within maxBeats.
-        //  Units: dt in s; stimPeriodS1 and beatComparisonInterval in ms.
-        //  A coupling, when given, is stepped after every ionic step and
-        //  its state must converge too. Returns the number of beats.
-        label prePaceToConvergence
-        (
-            const scalar dt,
-            const scalar tolerance,
-            const label minBeats,
-            const label maxBeats,
-            const scalar beatComparisonInterval,
-            prePacingCoupling* coupling = nullptr
-        );
-
         //- Number of ODE's to solve
         virtual label nEqns() const override = 0;
 
@@ -539,14 +563,6 @@ public:
         label sex() const
         {
             return sex_;
-        }
-
-        virtual word sexName() const
-        {
-            const label s = sex_;
-            return (s == 1) ? "male" :
-                   (s == 2) ? "female" :
-                              "neutral";
         }
 
         //- Getter for 1 cell inside the CellML ODE
@@ -680,27 +696,6 @@ public:
                 result[i] = word(names[i]);
             }
             return result;
-        }
-
-        //- Return algebraic values at an integration point
-        scalarField algebraicVariableValues
-        (const label integrationPtI = 0) const
-        {
-            const auto* algebraicPtr = ioAlgebraicPtr();
-            if (!algebraicPtr || algebraicPtr->empty())
-            {
-                return scalarField();
-            }
-
-            if (integrationPtI < 0 || integrationPtI >= algebraicPtr->size())
-            {
-                FatalErrorInFunction
-                    << "Requested integration point " << integrationPtI
-                    << " but valid range is [0, " << (algebraicPtr->size() - 1)
-                    << "]." << exit(FatalError);
-            }
-
-            return (*algebraicPtr)[integrationPtI];
         }
 
         virtual List<word> supportedTissueTypes() const

@@ -64,7 +64,7 @@ its model directly, and a domain or model is named once.
 | `conductionSystemProperties` | one named entry per network: graph, `conductionSystemSolver` and the keywords that solver reads, root stimulus, outputs, its cell model in `ionic { }` (for `monodomain1DSolver`) and its coupling to the myocardium in `coupling { }`, which selects its coupler with `type` and holds that coupler's keywords | with `conductionSystem yes` |
 | `torsoProperties` | the torso conductor: cell zones, conductivity field, interface interpolation, ground and surface-current patches, and the potential pin when no patch is grounded | with `torsoCoupling bath` or `leadField` |
 | `ecgProperties` | one named entry per ECG domain, each with its `ecgSolver`, and the shared `electrodePositions` | with `ecg yes` |
-| `activeTensionProperties` | the cell-level active-tension model: `activeTensionModel`, `constants`, `initialStates`, `couplingSignal`, `preconditioningTime`, its ODE and batched settings, `outputVariables` | single cell: with `activeTension yes`; electromechanics: always |
+| `activeTensionProperties` | the cell-level active-tension model: `activeTensionModel`, `constants`, `initialStates`, `couplingSignal`, its ODE and batched settings, `outputVariables` | single cell: with `activeTension yes`; electromechanics: always |
 
 - **Location.** An electrophysiology case keeps these files in `constant/`.
   An electromechanics case keeps them in `constant/electro/`, the region of
@@ -136,6 +136,7 @@ Single-cell and meshless cases: an ionic model integrated without a spatial PDE.
 | --- | --- | --- | --- |
 | [`electrophysiologyProtocols/cableProtocol/monodomain1DCableCV`](electrophysiologyProtocols/cableProtocol/monodomain1DCableCV/README.md) | Measure and refine 1D conduction velocity | lightweight or full | `none` (monodomain: `monodomain/cube`, Niederer) |
 | [`electrophysiologyProtocols/rotorInstability`](electrophysiologyProtocols/rotorInstability/README.md) | Exercise sustained re-entry and activation-time behavior | lightweight or full | `full` |
+| [`electrophysiologyProtocols/batchedBackends`](electrophysiologyProtocols/batchedBackends/README.md) | Run one slab with the scalar ionic model, the batched model on the CPU and the batched model on a CUDA device, and compare results and times | lightweight or full | `none` (batched and CUDA: `configurationChecks`) |
 | [`electrophysiologyProtocols/purkinjeRestitution2D/antegrade`](electrophysiologyProtocols/purkinjeRestitution2D/antegrade/README.md) | Pace a restitution Purkinje network coupled to a 2D slab from its root over several beats: escape, capture and block | lightweight or full | `full` |
 | [`electrophysiologyProtocols/purkinjeRestitution2D/retrograde`](electrophysiologyProtocols/purkinjeRestitution2D/retrograde/README.md) | Activate the same network from the tissue through one junction, twice | lightweight or full | `full` |
 | [`electrophysiologyProtocols/purkinjeRestitution2D/monodomain`](electrophysiologyProtocols/purkinjeRestitution2D/monodomain/README.md) | Pace a monodomain cable network on the same slab, with the implicit reaction-diffusion coupling | lightweight or full | `full` |
@@ -203,6 +204,7 @@ differs from its siblings only in the dictionaries of its models.
 | Case | Purpose | Build mode | Regression |
 | --- | --- | --- | --- |
 | [`electromechanicsProtocols/springSupportedSlab`](electromechanicsProtocols/springSupportedSlab/README.md) | Show spring (Robin) supports: slab shortening from isometric to free as the end-spring stiffness drops | full only | `full` (expected skip in lightweight mode) |
+| [`electromechanicsProtocols/eikonalIonicSlab`](electromechanicsProtocols/eikonalIonicSlab/README.md) | Drive ionic cells and active tension from an eikonal activation (`myocardiumModel eikonalIonic`), with two cell types in two `ionicModels` blocks | full only | `full` (expected skip in lightweight mode) |
 | [`manufacturedSolutions/electromechanics/totalLagrangianEM`](manufacturedSolutions/electromechanics/totalLagrangianEM/README.md) | Verify coupled monodomain and nonlinear solid mechanics | full only | `regression` (expected skip in lightweight mode) |
 | [`idealizedHeart/electroMechHeart/monodomain`](idealizedHeart/electroMechHeart/monodomain/README.md) | Couple whole-ventricle electrophysiology to the solid on the same anatomy, with `Cai` from each cell's ionic model | full only | `full` (expected skip in lightweight mode) |
 | [`idealizedHeart/electroMechHeart/eikonal`](idealizedHeart/electroMechHeart/eikonal/README.md) | The same with an eikonal tissue and `Cai` from single-cell templates | full only | `none` (the coupling: `electroMechHeart/monodomain`) |
@@ -317,6 +319,7 @@ Every skip prints its reason. Any other exit 77 of a regression script fails
 the run.
 
 Today the solids4foam cases are `electromechanicsProtocols/springSupportedSlab`,
+`electromechanicsProtocols/eikonalIonicSlab`,
 `manufacturedSolutions/electromechanics/totalLagrangianEM`,
 `idealizedHeart/electroMechHeart/*`, `idealizedHeart/idealizedTorso/leadField` and the two
 `manufacturedSolutions/leadFieldECG` cases, whose conductor solve goes through

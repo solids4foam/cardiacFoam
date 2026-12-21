@@ -18,10 +18,16 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "myocardiumDomain.H"
+#include "mappedCellFieldIO.H"
 #include "fvc.H"
 #include "nonOrthogonalCorrectorLoop.H"
 #include "sealedWallPolicy.H"
 #include "dictionaryKeyCheck.H"
+#include "addToRunTimeSelectionTable.H"
+#include "ionicModelIO.H"
+#ifdef OPENFOAM_COM
+#include "profiling.H"
+#endif
 
 namespace Foam
 {
@@ -29,159 +35,92 @@ namespace Foam
 namespace
 {
 
-const fvMesh& resolveMyocardiumMesh
-(
-    const fvMesh& supportMesh,
-    const autoPtr<fvMeshSubset>& subsetPtr
-)
+//- The verification model of the cell model, which a composite cannot have
+autoPtr<electroVerificationModel> newVerifier(const dictionary& cellModel)
 {
-    return
-    (
-        subsetPtr.valid() && subsetPtr->hasSubMesh()
-      ? subsetPtr->subMesh()
-      : supportMesh
-    );
-}
+    autoPtr<electroVerificationModel> verifierPtr =
+        electroVerificationModel::New(cellModel);
 
-
-void writeMappedCellField
-(
-    const volScalarField& subField,
-    const fvMesh& supportMesh,
-    const labelUList& cellMap
-)
-{
-    volScalarField fullField
-    (
-        IOobject
-        (
-            subField.name(),
-            supportMesh.time().timeName(),
-            supportMesh,
-            IOobject::NO_READ,
-            IOobject::AUTO_WRITE
-        ),
-        supportMesh,
-        dimensionedScalar("zero", subField.dimensions(), 0.0),
-        "zeroGradient"
-    );
-
-    scalarField& fullValues = fullField.primitiveFieldRef();
-    const scalarField& subValues = subField.primitiveField();
-
-    forAll(cellMap, subCelli)
+    if (cellModel.found("ionicModels") && verifierPtr)
     {
-        fullValues[cellMap[subCelli]] = subValues[subCelli];
+        FatalErrorInFunction
+            << "A verification model is not available with ionicModels."
+            << exit(FatalError);
     }
 
-    fullField.write();
+    return verifierPtr;
 }
 
 
 } // End anonymous namespace
 
 
-autoPtr<myocardiumDomain> myocardiumDomain::New
+addNamedToRunTimeSelectionTable
 (
-    const fvMesh& supportMesh,
-    const word& solverType,
-    const dictionary& myocardiumDict,
-    autoPtr<ionicModel> ionic,
-    autoPtr<electroVerificationModel> verifier,
-    const bool externalPhiE
-)
-{
-    autoPtr<fvMeshSubset> meshSubsetPtr
-    (
-        createMyocardiumMeshSubset(supportMesh, myocardiumDict)
-    );
-    const fvMesh& myocardiumMesh =
-        resolveMyocardiumMesh(supportMesh, meshSubsetPtr);
+    myocardiumDomainInterface,
+    myocardiumDomain,
+    dictionary,
+    monodomain
+);
 
-    // Build the solver before meshSubsetPtr is handed to the domain: the
-    // order in which a call evaluates its arguments is unspecified, and
-    // passing the autoPtr empties it, so the solver could otherwise receive
-    // the sub-mesh with a null subset.
-    autoPtr<myocardiumSolver> solverPtr
-    (
-        myocardiumSolver::New
-        (
-            myocardiumMesh,
-            supportMesh,
-            meshSubsetPtr.get(),
-            solverType,
-            myocardiumDict,
-            externalPhiE
-        )
-    );
-
-    return autoPtr<myocardiumDomain>
-    (
-        new myocardiumDomain
-        (
-            supportMesh,
-            myocardiumDict,
-            std::move(ionic),
-            std::move(verifier),
-            std::move(solverPtr),
-            std::move(meshSubsetPtr)
-        )
-    );
-}
-
-
-label myocardiumDomain::configuredCellCount
+addNamedToRunTimeSelectionTable
 (
-    const fvMesh& mesh,
-    const dictionary& myocardiumDict
-)
-{
-    if (!myocardiumDict.found("cellZone"))
-    {
-        return mesh.nCells();
-    }
-
-    const word cellZoneName(myocardiumDict.lookup("cellZone"));
-    const label zoneId = mesh.cellZones().findZoneID(cellZoneName);
-
-    if (zoneId < 0)
-    {
-        FatalErrorInFunction
-            << "Cannot find myocardium cellZone '" << cellZoneName
-            << "' on mesh '" << mesh.name() << "'."
-            << exit(FatalError);
-    }
-
-    return mesh.cellZones()[zoneId].size();
-}
+    myocardiumDomainInterface,
+    myocardiumDomain,
+    dictionary,
+    bidomain
+);
 
 
 myocardiumDomain::myocardiumDomain
 (
     const fvMesh& supportMesh,
+    const word& model,
     const dictionary& myocardiumDict,
-    autoPtr<ionicModel> ionic,
-    autoPtr<electroVerificationModel> verifier,
-    autoPtr<myocardiumSolver> diffusionSolverPtr,
-    autoPtr<fvMeshSubset> meshSubsetPtr
+    const dictionary* cellModelPtr,
+    const dictionary&,
+    const scalar initialDeltaT,
+    const bool externalPhiE
 )
 :
-    ionicModelPtr_(std::move(ionic)),
-    verificationModelPtr_(std::move(verifier)),
-    meshSubsetPtr_(std::move(meshSubsetPtr)),
+    meshSubsetPtr_(createMyocardiumMeshSubset(supportMesh, myocardiumDict)),
+    populationsPtr_
+    (
+        new ionicPopulations
+        (
+            supportMesh,
+            *cellModelPtr,
+            meshSubsetPtr_.valid() ? &meshSubsetPtr_->cellMap() : nullptr,
+            initialDeltaT,
+            false
+        )
+    ),
+    verificationModelPtr_(newVerifier(*cellModelPtr)),
     supportMesh_(supportMesh),
-    diffusionSolverPtr_(std::move(diffusionSolverPtr)),
+    myocardiumMesh_(resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_)),
+    diffusionSolverPtr_
+    (
+        myocardiumSolver::New
+        (
+            myocardiumMesh_,
+            supportMesh_,
+            meshSubsetPtr_.get(),
+            model + "Solver",
+            myocardiumDict,
+            externalPhiE
+        )
+    ),
     Vm_
     (
         IOobject
         (
             "Vm",
-            resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_).time().timeName(),
-            resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_),
+            myocardiumMesh_.time().timeName(),
+            myocardiumMesh_,
             myocardiumFieldReadOption(meshSubsetPtr_.get()),
             IOobject::AUTO_WRITE
         ),
-        resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_),
+        myocardiumMesh_,
         dimensionedScalar(dimVoltage, Zero),
         "zeroGradient"
     ),
@@ -190,12 +129,12 @@ myocardiumDomain::myocardiumDomain
         IOobject
         (
             "externalStimulusCurrent",
-            resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_).time().timeName(),
-            resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_),
+            myocardiumMesh_.time().timeName(),
+            myocardiumMesh_,
             myocardiumFieldReadOption(meshSubsetPtr_.get()),
             IOobject::AUTO_WRITE
         ),
-        resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_),
+        myocardiumMesh_,
         dimensionedScalar("zero", dimCurrent/dimVolume, 0.0),
         "zeroGradient"
     ),
@@ -204,12 +143,12 @@ myocardiumDomain::myocardiumDomain
         IOobject
         (
             "implicitSourceCoeff",
-            resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_).time().timeName(),
-            resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_),
+            myocardiumMesh_.time().timeName(),
+            myocardiumMesh_,
             IOobject::NO_READ,
             IOobject::NO_WRITE
         ),
-        resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_),
+        myocardiumMesh_,
         dimensionedScalar
         (
             "zero",
@@ -223,12 +162,12 @@ myocardiumDomain::myocardiumDomain
         IOobject
         (
             "ionicCurrent",
-            resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_).time().timeName(),
-            resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_),
+            myocardiumMesh_.time().timeName(),
+            myocardiumMesh_,
             IOobject::NO_READ,
             IOobject::AUTO_WRITE
         ),
-        resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_),
+        myocardiumMesh_,
         dimensionedScalar("zero", dimVoltage/dimTime, 0.0),
         "zeroGradient"
     ),
@@ -237,12 +176,12 @@ myocardiumDomain::myocardiumDomain
         IOobject
         (
             "ionicCurrentOld",
-            resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_).time().timeName(),
-            resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_),
+            myocardiumMesh_.time().timeName(),
+            myocardiumMesh_,
             IOobject::NO_READ,
             IOobject::NO_WRITE
         ),
-        resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_),
+        myocardiumMesh_,
         dimensionedScalar("zero", dimVoltage/dimTime, 0.0),
         "zeroGradient"
     ),
@@ -251,12 +190,12 @@ myocardiumDomain::myocardiumDomain
         IOobject
         (
             "ionicCurrentOldOld",
-            resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_).time().timeName(),
-            resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_),
+            myocardiumMesh_.time().timeName(),
+            myocardiumMesh_,
             IOobject::NO_READ,
             IOobject::NO_WRITE
         ),
-        resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_),
+        myocardiumMesh_,
         dimensionedScalar("zero", dimVoltage/dimTime, 0.0),
         "zeroGradient"
     ),
@@ -265,8 +204,8 @@ myocardiumDomain::myocardiumDomain
         IOobject
         (
             "VmPrevious",
-            resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_).time().timeName(),
-            resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_),
+            myocardiumMesh_.time().timeName(),
+            myocardiumMesh_,
             IOobject::NO_READ,
             IOobject::NO_WRITE
         ),
@@ -277,12 +216,12 @@ myocardiumDomain::myocardiumDomain
         IOobject
         (
             "VmRate",
-            resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_).time().timeName(),
-            resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_),
+            myocardiumMesh_.time().timeName(),
+            myocardiumMesh_,
             IOobject::NO_READ,
             IOobject::NO_WRITE
         ),
-        resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_),
+        myocardiumMesh_,
         dimensionedScalar("zero", dimVoltage/dimTime, 0.0),
         "zeroGradient"
     ),
@@ -291,12 +230,12 @@ myocardiumDomain::myocardiumDomain
         IOobject
         (
             "activationTime",
-            resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_).time().timeName(),
-            resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_),
+            myocardiumMesh_.time().timeName(),
+            myocardiumMesh_,
             myocardiumFieldReadOption(meshSubsetPtr_.get()),
             IOobject::AUTO_WRITE
         ),
-        resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_),
+        myocardiumMesh_,
         dimensionedScalar("unactivated", dimTime, -1.0),
         "zeroGradient"
     ),
@@ -305,7 +244,8 @@ myocardiumDomain::myocardiumDomain
     preProcessFields_(),
     postProcessFieldNames_(),
     postProcessFields_(),
-    ionicModel_(*ionicModelPtr_),
+    ionicModel_(populationsPtr_->model()),
+    reaction_(populationsPtr_()),
     myocardiumDict_(myocardiumDict),
     chi_("chi", dimArea/dimVolume, myocardiumDict_),
     Cm_("cm", dimCurrent*dimTime/(dimVoltage*dimArea), myocardiumDict_),
@@ -337,10 +277,11 @@ myocardiumDomain::myocardiumDomain
         electroporation::New
         (
             myocardiumDict_,
-            resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_),
+            myocardiumMesh_,
             myocardiumFieldReadOption(meshSubsetPtr_.get())
         )
-    )
+    ),
+    prePacingPtr_()
 {
     sealedWallPolicy::publish(Vm_, diffusionSolverPtr_->sealedHeartBoundary());
 
@@ -449,6 +390,17 @@ myocardiumDomain::myocardiumDomain
     diffusionSolverPtr_->bindVerifier(verificationModelPtr_.get());
 
     initialiseProcessing();
+
+    // Restored tissue never enters the single-cell pacing loop.
+    if (!readRestartState())
+    {
+        prePacingPtr_ =
+            myocardiumPrePacing::New
+            (
+                supportMesh_, myocardiumMesh_, initialDeltaT,
+                populationsPtr_(), &Vm_
+            );
+    }
 }
 
 
@@ -561,56 +513,25 @@ void myocardiumDomain::initialiseProcessing()
         }
     }
 
-    const wordList exportedNames = ionicModel_.exportedFieldNames();
-
-    outFields_.setSize(exportedNames.size());
-    forAll(exportedNames, i)
-    {
-        outFields_.set
-        (
-            i,
-            new volScalarField
-            (
-                IOobject
-                (
-                    ionicModelIO::exportFieldName(exportedNames[i]),
-                    mesh().time().timeName(),
-                    mesh(),
-                    IOobject::NO_READ,
-                    IOobject::AUTO_WRITE
-                ),
-                mesh(),
-                dimless,
-                "zeroGradient"
-            )
-        );
-
-        if (outFields_[i].name() != exportedNames[i])
-        {
-            Info<< "Export " << exportedNames[i] << " written as "
-                << outFields_[i].name() << nl;
-        }
-    }
+    ionicModelIO::allocateExportFields
+    (
+        ionicModel_.exportedFieldNames(),
+        mesh(),
+        IOobject::AUTO_WRITE,
+        outFields_
+    );
 
     if (verificationModelPtr_)
     {
-        electroVerificationModel::allocateFields
+        verificationModelPtr_->allocateProcessFields
         (
+            ionicModel_,
+            Vm_,
             preProcessFieldNames_,
-            mesh(),
-            "preProcess_",
-            preProcessFields_
-        );
-
-        electroVerificationModel::allocateFields
-        (
+            preProcessFields_,
             postProcessFieldNames_,
-            mesh(),
-            "postProcess_",
             postProcessFields_
         );
-
-        verificationModelPtr_->preProcess(ionicModel_, Vm_, preProcessFields_);
     }
 }
 
@@ -684,13 +605,14 @@ void myocardiumDomain::prepareTimeStep(scalar t0, scalar dt)
 }
 
 
-void myocardiumDomain::solveIonicCurrent(scalar t0, scalar dt)
+void myocardiumDomain::bindCellReaction
+(
+    activeTensionModel& tension, const dictionary& options,
+    const scalarField& stretch, scalarField& ta, bool tensionLoaded
+)
 {
-    ionicModel_.solveODE(t0, dt, Vm_, Iion_);
-
-    Iion_.correctBoundaryConditions();
+    reaction_.bind(tension, options, stretch, ta, tensionLoaded);
 }
-
 
 tmp<volScalarField> myocardiumDomain::ionicCurrentForImplicitDiffusion() const
 {
@@ -709,6 +631,9 @@ tmp<volScalarField> myocardiumDomain::ionicCurrentForImplicitDiffusion() const
 
 void myocardiumDomain::refreshIonicCurrent(scalar t)
 {
+#ifdef OPENFOAM_COM
+    addProfiling(ionicRefresh, "cardiac::ionic.refresh");
+#endif
     ionicModel_.evaluateIonicCurrent(t, Vm_, Iion_);
     Iion_.correctBoundaryConditions();
 }
@@ -721,33 +646,13 @@ void myocardiumDomain::advance
     pimpleControl* pimplePtr
 )
 {
-    // sourceField_ was already set by prepareTimeStep (external stimulus)
-    // and then augmented by the PVJ coupler (preparePrimaryCoupling).
-    // Do NOT reset it here.
-
-    reactionStep(t0, dt);
-
-    if (useExplicitAlgorithm_)
-    {
-        diffusionSolverPtr_->solveDiffusionExplicit(*this, dt);
-    }
-    else if (pimplePtr)
-    {
-        diffusionSolverPtr_->solveDiffusionImplicit(*this, dt, *pimplePtr);
-    }
-    else
-    {
-        FatalErrorInFunction
-            << "advance() requires a pimpleControl instance "
-               "for implicit algorithms."
-            << exit(FatalError);
-    }
-
-    finishStep(t0 + dt);
+    solveReactionStep(t0, dt);
+    solveDiffusionStep(t0, dt, pimplePtr);
+    finalizeDiffusionStep(t0, dt);
 }
 
 
-void myocardiumDomain::reactionStep(scalar t0, scalar dt)
+void myocardiumDomain::solveReactionStep(scalar t0, scalar dt)
 {
     // The constructor admits sbdf2 only with an ionic model that takes the
     // Vm rate
@@ -756,26 +661,13 @@ void myocardiumDomain::reactionStep(scalar t0, scalar dt)
         ionicModel_.setVmRate(VmRate_);
     }
 
-    solveIonicCurrent(t0, dt);
+#ifdef OPENFOAM_COM
+    addProfiling(ionicAdvance, "cardiac::ionic.advance");
+#endif
+    reaction_.advance(t0, dt, Vm_.primitiveField(), Iion_.primitiveFieldRef());
+
+    Iion_.correctBoundaryConditions();
     ionicModel_.clearVmRate();
-}
-
-
-void myocardiumDomain::finishStep(scalar t)
-{
-    // Move Iion onto its own time level now that Vm(t) is known
-    if (usesSbdf2Scheme())
-    {
-        refreshIonicCurrent(t);
-    }
-
-    updateActivationTime();
-}
-
-
-void myocardiumDomain::solveReactionStep(scalar t0, scalar dt)
-{
-    reactionStep(t0, dt);
 }
 
 
@@ -846,7 +738,13 @@ void myocardiumDomain::solveDiffusionStepOnce
 
 void myocardiumDomain::finalizeDiffusionStep(scalar t0, scalar dt)
 {
-    finishStep(t0 + dt);
+    // Move Iion onto its own time level now that Vm(t) is known
+    if (usesSbdf2Scheme())
+    {
+        refreshIonicCurrent(t0 + dt);
+    }
+
+    updateActivationTime();
 }
 
 
@@ -989,9 +887,9 @@ void myocardiumDomain::exportPostProcessFields()
 
 bool myocardiumDomain::readRestartState()
 {
-    const bool loaded = ionicModel_.readRestartState(supportMesh_);
+    const bool ionicLoaded = reaction_.readRestartState(supportMesh_);
 
-    if (loaded)
+    if (ionicLoaded)
     {
         setVmFromRestartState();
         ionicModel_.refreshRestartState
@@ -1001,7 +899,7 @@ bool myocardiumDomain::readRestartState()
         );
     }
 
-    return loaded;
+    return ionicLoaded;
 }
 
 

@@ -2,19 +2,20 @@
 # probe <file> <time> <column> <expected> <tolerance>
 # springLaw <time> <tolerance [N]>: force on xMin from the stress field
 #     versus -kEnds * A0 * <Dx> (case-local kind, see regressionTest.sh)
-# Values from solids4foam ed7f957f, whose electroMechanicalLaw pushes the active
-# stress forward with the deformation gradient (#393).
+# Values from the pinned solids4foam (d6e89468), whose electroMechanicalLaw
+# pushes the active stress forward with the deformation gradient (#393), with
+# the tissue pre-paced at 1 Hz (constant/electro/prePacingProperties).
 # Default case (kEnds = 1e7 Pa/m, deltaT = 1e-5 s), stopped at 0.05 s.
 #
 # Far-end Vm: resting at 0.02 s, activated by 0.05 s.
-probe      postProcessing/Vmprobes/electro/0/Vm                 0.02  4  -0.085624      2e-3
-probe      postProcessing/Vmprobes/electro/0/Vm                 0.05  4  0.0135444      3e-3
-# Ta near the stimulus and at the centre, above the resting 5.1-5.6 kPa.
-probe      postProcessing/Taprobes/solid/0/Ta                   0.05  3  10010.8        200.0
-probe      postProcessing/Taprobes/solid/0/Ta                   0.05  5  6621.79        200.0
+probe      postProcessing/Vmprobes/electro/0/Vm                 0.02  4  -0.0862511     2e-3
+probe      postProcessing/Vmprobes/electro/0/Vm                 0.05  4  0.0152223      3e-3
+# Ta near the stimulus and at the centre, above the diastolic 0.16-0.27 kPa.
+probe      postProcessing/Taprobes/solid/0/Ta                   0.05  3  8292.51        200.0
+probe      postProcessing/Taprobes/solid/0/Ta                   0.05  5  3627.16        200.0
 # End displacement: preloaded by the resting Ta, then shortening.
-probe      postProcessing/solid/D_xMin/0/surfaceFieldValue.dat  0.02  2  0.000253817    7e-06
-probe      postProcessing/solid/D_xMin/0/surfaceFieldValue.dat  0.05  2  0.0003272532   7e-06
-probe      postProcessing/solid/D_xMax/0/surfaceFieldValue.dat  0.05  2  -0.0003211842  7e-06
+probe      postProcessing/solid/D_xMin/0/surfaceFieldValue.dat  0.02  2  2.086135e-05   7e-06
+probe      postProcessing/solid/D_xMin/0/surfaceFieldValue.dat  0.05  2  0.0001752956   7e-06
+probe      postProcessing/solid/D_xMax/0/surfaceFieldValue.dat  0.05  2  -0.000167404   7e-06
 springLaw  0.02                                                 1e-4
 springLaw  0.05                                                 1e-4

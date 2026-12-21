@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "PerisYague.H"
+#include "ionicConstantOverrides.H"
 #include "PerisYague_2022.H"
 #include "HashTable.H"
 #include "addToRunTimeSelectionTable.H"
@@ -50,10 +51,7 @@ namespace Foam
             PerisYagueSTATES_NAMES,
             PerisYagueALGEBRAIC_NAMES,
             membrane_V,
-            1000.0,
-            1000.0,
-            0.0,
-            nullptr
+            calcium_Cai
         };
         return info;
     }
@@ -70,7 +68,6 @@ Foam::PerisYague::PerisYague
 )
 :
     configuredIonicModel(dict, num, initialDeltaT, solveVmWithinODESolver),
-    STATES_(num),
     CONSTANTS_(NUM_CONSTANTS, 0.0),
     ALGEBRAIC_(num),
     RATES_(num)
@@ -140,7 +137,7 @@ Foam::scalarField Foam::PerisYague::constantsForTissue
         constants.data(), rates.data(), states.data(), tissueFlag, dict()
     );
 
-    ionicModelIO::applyConstantOverrides
+    ionicConstantOverrides::apply
     (
         constants, PerisYagueCONSTANTS_NAMES, NUM_CONSTANTS, dict(),
         type(), tissueFlag
@@ -168,54 +165,29 @@ Foam::scalarField Foam::PerisYague::initialStatesForTissue
 }
 
 
-void Foam::PerisYague::solveODE
-(
-    const scalar stepStartTime,
-    const scalar deltaT,
-    const scalarField& Vm,
-    scalarField& Im
-)
+const Foam::ionicModelFamilyInfo& Foam::PerisYague::familyInfo() const
 {
-    const scalar tStart = stepStartTime * 1000;
-    const scalar tEnd   = (stepStartTime + deltaT) * 1000;
-    const label sampleCell = sampleIntegrationPoint(STATES_.size());
+    return PerisYagueFamilyInfo();
+}
 
-    forAll(STATES_, integrationPtI)
-    {
-        scalarField& STATESI    = STATES_[integrationPtI];
-        scalarField& ALGEBRAICI = ALGEBRAIC_[integrationPtI];
-        scalarField& RATESI     = RATES_[integrationPtI];
+Foam::scalar Foam::PerisYague::finishPoint(label i, scalar tEnd)
+{
+    scalarField& STATESI = STATES_[i];
+    scalarField& ALGEBRAICI = ALGEBRAIC_[i];
+    scalarField& RATESI = RATES_[i];
 
-        scalar& step = ionicModel::step()[integrationPtI];
-
-        if (!solveVmWithinODESolver())
-        {
-            STATESI[0] = Vm[integrationPtI]*1000.0;
-        }
-
-        step = min(step, deltaT * 1000.0);
-        activeIntegrationPoint_ = integrationPtI;
-        setActiveVmRate(integrationPtI);
-        odeSolver().solve(tStart, tEnd, STATESI, step);
-
-        ::PerisYaguecomputeVariables
-        (
-            tEnd,
-            constants(integrationPtI).data(),
-            RATESI.data(),
-            STATESI.data(),
-            ALGEBRAICI.data(),
-            tissue(),
-            solveVmWithinODESolver(),
-            stimulusProtocol()
-        );
-        if (integrationPtI == sampleCell)
-        {debugPrintFields(integrationPtI, tStart, tEnd, step);}
-
-        Im[integrationPtI] = ALGEBRAICI[Iion_cm];
-    }
-
-    clearVmRate();
+    ::PerisYaguecomputeVariables
+    (
+        tEnd,
+        constants(i).data(),
+        RATESI.data(),
+        STATESI.data(),
+        ALGEBRAICI.data(),
+        tissue(),
+        solveVmWithinODESolver(),
+        stimulusProtocol()
+    );
+    return ALGEBRAICI[Iion_cm];
 }
 
 
@@ -233,7 +205,8 @@ void Foam::PerisYague::evaluateIonicCurrent
     forAll(STATES_, integrationPtI)
     {
         S = STATES_[integrationPtI];
-        S[0] = Vm[integrationPtI]*1000.0;
+        const auto& units = familyInfo();
+        S[units.voltageStateI] = units.prescribedVm(Vm[integrationPtI]);
         A = 0.0;
         R = 0.0;
 
@@ -253,11 +226,9 @@ void Foam::PerisYague::evaluateIonicCurrent
     }
 }
 
-void Foam::PerisYague::derivatives
+void Foam::PerisYague::nativeRates
 (
-    const scalar t,
-    const scalarField& y,
-    scalarField& dydt
+    label i, scalar t, const scalar* y, scalar* dydt
 ) const
 {
     scalarField ALGEBRAIC_TMP(NUM_ALGEBRAIC, 0.0);
@@ -265,10 +236,10 @@ void Foam::PerisYague::derivatives
     ::PerisYaguecomputeVariables
     (
         t,
-        constants(activeIntegrationPoint_).data(),
-        dydt.data(),                              // RATES (output)
-        const_cast<scalarField&>(y).data(),       // STATES (input)
-        ALGEBRAIC_TMP.data(),                     // ALGEBRAIC (scratch)
+        constants(i).data(),
+        dydt,
+        const_cast<scalar*>(y),
+        ALGEBRAIC_TMP.data(),
         tissue(),
         solveVmWithinODESolver(),
         stimulusProtocol()

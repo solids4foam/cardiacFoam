@@ -1,4 +1,6 @@
 electroMechanicalModel/electroMechanicalModel.C
+sequentialElectroMechanical/conformingRegions.C
+sequentialElectroMechanical/fibreStretch.C
 sequentialElectroMechanical/sequentialElectroMechanical.C
 
 LIB = $(FOAM_MODULE_LIBBIN)/libelectroMechanicalModels

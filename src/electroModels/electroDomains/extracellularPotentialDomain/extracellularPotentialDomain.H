@@ -37,6 +37,7 @@ Author
 #include "autoPtr.H"
 #include "electroStateDomain.H"
 #include "myocardiumDomainInterface.H"
+#include "reactionDiffusionDomain.H"
 #include "passiveConductor.H"
 #include "overrideTypeName.H"
 
@@ -51,6 +52,7 @@ class extracellularPotentialDomain
 
     // Heart-side data sources (non-owning).
     myocardiumDomainInterface& heartDomain_;
+    reactionDiffusionDomain& heartSteps_;
 
     // Heart Vm, read from the myocardium
     const volScalarField& heartVm_;

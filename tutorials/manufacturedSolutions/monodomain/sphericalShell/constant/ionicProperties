@@ -17,8 +17,11 @@ FoamFile
 
 ionicModel      monodomainFDAManufactured;
 dimension    "3D";
-solver          RKF45;
-maxSteps        1000000000;
+ODESolver
+{
+    solver      RKF45;
+    maxSteps    1000000000;
+}
 outputVariables
 {
     export          ( u1 u2 u3 );

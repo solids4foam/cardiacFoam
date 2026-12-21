@@ -15,8 +15,7 @@ wave/wave.foam; the solver's time directories are not touched.
 -activeTension <model> also writes Ta (Pa): that activeTensionModel run once per
 template, isometric, driven by the template's Cai, and shifted by each cell's
 activation time like Vm and Cai. The time step is compared with each
-template's sample step and upstroke time, and the size of the series is
-checked against the free disk space.
+template's sample step and upstroke time.
 """
 
 outputs = [

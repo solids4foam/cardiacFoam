@@ -152,37 +152,6 @@ label ionicVariableCompatibility::findVmStateIndex
     return -1;
 }
 
-label ionicVariableCompatibility::findCaiStateIndex
-(
-    const char* const stateNames[],
-    const label nStates
-)
-{
-    if (!stateNames || nStates <= 0)
-    {
-        return -1;
-    }
-
-    for (label i = 0; i < nStates; ++i)
-    {
-        const std::string name = canonicalName(stateNames[i]);
-
-        if
-        (
-               name == "cai"
-            || name == "calciumcai"
-            || name == "intracellularcai"
-            || name == "intracellularcalcium"
-            || name.find("cai") != std::string::npos
-        )
-        {
-            return i;
-        }
-    }
-
-    return -1;
-}
-
 bool ionicVariableCompatibility::isRateNameRelaxed
 (
     const word& name,

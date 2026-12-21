@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "BuenoOrovio.H"
+#include "ionicConstantOverrides.H"
 #include "BuenoOrovio_2008.H"
 #include "HashTable.H"
 #include "addToRunTimeSelectionTable.H"
@@ -64,7 +65,7 @@ Foam::scalarField constantsForTissue
         dict
     );
 
-    Foam::ionicModelIO::applyConstantOverrides
+    Foam::ionicConstantOverrides::apply
     (
         constants,
         BuenoOrovioCONSTANTS_NAMES,
@@ -81,6 +82,30 @@ Foam::scalarField constantsForTissue
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
+namespace Foam
+{
+    const ionicModelFamilyInfo& BuenoOrovioFamilyInfo()
+    {
+        static const ionicModelFamilyInfo info
+        {
+            NUM_CONSTANTS,
+            NUM_STATES,
+            NUM_ALGEBRAIC,
+            BuenoOrovioCONSTANTS_NAMES,
+            BuenoOrovioSTATES_NAMES,
+            BuenoOrovioALGEBRAIC_NAMES,
+            u,
+            -1,
+            1, 85.7, 84,
+            [](const scalarField& state)
+            {
+                return BuenoOrovioFamilyInfo().voltageMv(state);
+            }
+        };
+        return info;
+    }
+}
+
 Foam::BuenoOrovio::BuenoOrovio
 (
     const dictionary& dict,
@@ -90,9 +115,7 @@ Foam::BuenoOrovio::BuenoOrovio
 )
 :
     configuredIonicModel(dict, num, initialDeltaT, solveVmWithinODESolver),
-    STATES_(num),
     CONSTANTS_(NUM_CONSTANTS, 0.0),
-    activeIntegrationPoint_(0),
     ALGEBRAIC_(num),
     RATES_(num)
 
@@ -181,59 +204,29 @@ Foam::scalarField Foam::BuenoOrovio::initialStatesForTissue
 }
 
 
-void Foam::BuenoOrovio::solveODE
-(
-    const scalar stepStartTime,
-    const scalar deltaT,
-    const scalarField& Vm,
-    scalarField& Im
-)
+const Foam::ionicModelFamilyInfo& Foam::BuenoOrovio::familyInfo() const
 {
-    const scalar tStart = stepStartTime * 1000.0;
-    const scalar tEnd   = (stepStartTime + deltaT) * 1000.0;
-    const label sampleCell = sampleIntegrationPoint(STATES_.size());
+    return BuenoOrovioFamilyInfo();
+}
 
-    forAll(STATES_, integrationPtI)
-    {
-        scalarField& STATESI    = STATES_[integrationPtI];
-        scalarField& ALGEBRAICI = ALGEBRAIC_[integrationPtI];
-        scalarField& RATESI     = RATES_[integrationPtI];
+Foam::scalar Foam::BuenoOrovio::finishPoint(label i, scalar tEnd)
+{
+    scalarField& STATESI = STATES_[i];
+    scalarField& ALGEBRAICI = ALGEBRAIC_[i];
+    scalarField& RATESI = RATES_[i];
 
-
-        if (!solveVmWithinODESolver())
-        {
-            STATESI[0] = (Vm[integrationPtI] * 1000.0 + 84)/85.7;
-        }
-        scalar& step = ionicModel::step()[integrationPtI];
-
-        step = min(step, deltaT * 1000.0);
-        if (integrationPtI == sampleCell)
-            {debugPrintFields(integrationPtI, tStart, tEnd, step);}
-
-        activeIntegrationPoint_ = integrationPtI;
-        setActiveVmRate(integrationPtI, 1000.0/85.7, 1000.0);
-        odeSolver().solve(tStart, tEnd, STATESI, step);
-
-        ::BuenoOroviocomputeVariables
-        (
-            tEnd,
-            constants(integrationPtI).data(),
-            RATESI.data(),
-            STATESI.data(),
-            ALGEBRAICI.data(),
-            tissue(),
-            solveVmWithinODESolver()
-        ,
-            stimulusProtocol()
-        );
-
-        if (integrationPtI == sampleCell)
-            {debugPrintFields(integrationPtI, tStart, tEnd, step);}
-
-        Im[integrationPtI] = ALGEBRAICI[Jion] * 85.7;
-    }
-
-    clearVmRate();
+    ::BuenoOroviocomputeVariables
+    (
+        tEnd,
+        constants(i).data(),
+        RATESI.data(),
+        STATESI.data(),
+        ALGEBRAICI.data(),
+        tissue(),
+        solveVmWithinODESolver(),
+        stimulusProtocol()
+    );
+    return ALGEBRAICI[Jion] * 85.7;
 }
 
 
@@ -251,7 +244,8 @@ void Foam::BuenoOrovio::evaluateIonicCurrent
     forAll(STATES_, integrationPtI)
     {
         S = STATES_[integrationPtI];
-        S[0] = (Vm[integrationPtI] * 1000.0 + 84)/85.7;
+        const auto& units = familyInfo();
+        S[units.voltageStateI] = units.prescribedVm(Vm[integrationPtI]);
         A = 0.0;
         R = 0.0;
 
@@ -273,11 +267,9 @@ void Foam::BuenoOrovio::evaluateIonicCurrent
 }
 
 
-void Foam::BuenoOrovio::derivatives
+void Foam::BuenoOrovio::nativeRates
 (
-    const scalar t,
-    const scalarField& y,
-    scalarField& dydt
+    label i, scalar t, const scalar* y, scalar* dydt
 ) const
 {
     scalarField ALGEBRAIC_TMP(NUM_ALGEBRAIC, 0.0);
@@ -285,15 +277,14 @@ void Foam::BuenoOrovio::derivatives
     ::BuenoOroviocomputeVariables
     (
         t,
-        constants(activeIntegrationPoint_).data(),
-        dydt.data(),                              // RATES (output)
-        const_cast<scalarField&>(y).data(),       // STATES (input)
-        ALGEBRAIC_TMP.data(),                     // ALGEBRAIC (scratch)
+        constants(i).data(),
+        dydt,
+        const_cast<scalar*>(y),
+        ALGEBRAIC_TMP.data(),
         tissue(),
-        solveVmWithinODESolver()
-    ,
-            stimulusProtocol()
-        );
+        solveVmWithinODESolver(),
+        stimulusProtocol()
+    );
 
     if (!solveVmWithinODESolver())
     {

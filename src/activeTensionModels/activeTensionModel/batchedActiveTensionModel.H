@@ -32,22 +32,72 @@ Author
 #include "activeTensionModel.H"
 #include "batchedActiveTensionCore.H"
 #include "batchedActiveTensionExecution.H"
+#ifdef HAS_CUDA
+#include "batchedActiveTensionCoreCUDA.H"
+#endif
 
 namespace Foam
 {
 
 class batchedActiveTensionModel
 :
-    public activeTensionModel
+    public activeTensionModel,
+    private cellPointRates
 {
+    // Ordinary one-way tension models reuse their native point evaluator.
+    // Components publishing extra signals can supply a specialised block.
+    class reactionBlock final : public cellOdeModel
+    {
+        const batchedActiveTensionModel& model_;
+        mutable scalarField algebraics_;
+
+    public:
+        explicit reactionBlock(const batchedActiveTensionModel& m) : model_(m) {}
+        label cellSize(unsigned) const override { return model_.nStates_; }
+        couplingSignalSet requiredSignals(unsigned) const override
+        {
+            couplingSignalSet set = couplingSignalBit(model_.driveSignal());
+            if (model_.requirements().needsLambda)
+            {
+                set |= couplingSignalBit(CouplingSignal::STRETCH)
+                     | couplingSignalBit(CouplingSignal::STRETCH_RATE);
+            }
+            return set;
+        }
+        couplingSignalSet rateSignals() const override
+        {
+            return model_.tensionRateSignals();
+        }
+        void cellRates
+        (
+            label, scalar, const scalar*, scalar*, const cellOdeInputs&,
+            cellSignals&, unsigned, cellGate*
+        ) const override;
+    };
+    reactionBlock reaction_{*this};
+
+    void pointRates
+    (
+        label, scalar, const scalarField&, scalarField&
+    ) const override;
+
 protected:
+
+    virtual void evaluateReaction
+    (
+        label, scalar, const cellOdeInputs&, const cellSignals&,
+        const scalarUList&, scalarUList&, scalarUList&
+    ) const;
 
     // Protected Data
 
         label nCells_;
         label nStates_;
         label nAlgebraics_;
-        label nSubsteps_;
+        cellIntegrationPlan nativePlan_;
+        autoPtr<cellPointEquations> adaptive_;
+        mutable scalarField adaptiveAlgebraics_;
+        scalar adaptiveStretch_ = 1;
         bool persistAlgebraics_;
         Switch parallelCellUpdates_;
         label parallelMinCells_;
@@ -60,6 +110,9 @@ protected:
         mutable PtrList<scalarField> ioAlgebraics_;
         mutable bool ioSynchronized_;
 
+        //- Active tension of each cell evaluated by refreshRestartState
+        scalarField restartTa_;
+
         using SolveFieldBuffer = scalarField;
         using CellScratch = BatchedTensionScratchT<SolveFieldBuffer>;
 
@@ -68,6 +121,21 @@ protected:
 
         // Buffer to gather per-cell drive signals (Vm or Cai) before batch dispatch
         mutable scalarField driveSignals_;
+
+#ifdef HAS_CUDA
+        // batchedBackend selects the execution, as for the batched ionic
+        // models: auto uses a visible device, host never, cuda requires one
+        mutable batchedActiveTensionCoreCUDA cuda_;
+        Switch cudaProfile_;
+        bool cudaEnabled_;
+        mutable bool cudaAnnounced_;
+        mutable bool cudaHostStateStale_;
+        mutable label cudaProfileCalls_;
+        mutable double cudaProfileH2DSeconds_;
+        mutable double cudaProfileKernelSeconds_;
+        mutable double cudaProfileD2HSeconds_;
+        mutable double cudaProfileTotalSeconds_;
+#endif
 
         // Private Member Functions
 
@@ -138,6 +206,38 @@ protected:
             const scalarUList& algebraicValues
         ) const = 0;
 
+#ifdef HAS_CUDA
+        // Fill model-specific input algebraics in the host SoA buffer before
+        // it is mirrored to the device.  Land models require Cai, lambda and
+        // lambda-rate; NashPanfilov takes its drive signal separately.
+        virtual void prepareCUDAInputs
+        (
+            const scalarField& driveSignals,
+            const scalarField& lambda
+        ) const = 0;
+
+        // Upload only time-varying input rows after the persistent state has
+        // been established on the device.
+        virtual void uploadCUDAInputs() const = 0;
+
+        // Evaluate one model-specific right-hand side over all device cells.
+        // The shared base applies the Euler state update between invocations.
+        virtual void launchCUDAKernel() const = 0;
+
+        // `Ta` is the only active-tension quantity required by the coupled
+        // solver every step.  Download its model-specific state/algebraic row
+        // without forcing all ODE state and diagnostic arrays back to host.
+        virtual void downloadCUDATension(scalarField& Ta) const = 0;
+
+        bool solveOnCUDA
+        (
+            const scalar t,
+            const scalar dt,
+            const scalarField& lambda,
+            scalarField& Ta
+        ) const;
+#endif
+
         // timeScaleFactor() is declared pure virtual on activeTensionModel;
         // every concrete model states its own scale.
 
@@ -150,7 +250,6 @@ protected:
             BatchedTensionBackend(const batchedActiveTensionModel& model) : model_(model) {}
 
             label nCells() const { return model_.nCells_; }
-            label nSubsteps() const { return model_.nSubsteps_; }
             scalar timeScaleFactor() const { return model_.timeScaleFactor(); }
 
             void gatherCellState(const label cellI, scalarField& stateValues) const
@@ -179,21 +278,6 @@ protected:
                 );
             }
 
-            void advanceSubstep(const label cellI, const scalar dtSubstep, CellScratch& scratch) const
-            {
-                // Explicit Euler. Active-tension states are not stiff: the
-                // fastest Land time constant is ~0.7 ms against a 0.01 ms
-                // timestep, so the Rush-Larsen machinery the ionic models
-                // need buys nothing here. batchedIntegrator is deliberately
-                // not read: it is an ionic-model key, and singleCellSolver
-                // hands both families the same dictionary.
-                forAll(scratch.stateValues, stateI)
-                {
-                    scratch.stateValues[stateI] +=
-                        dtSubstep*scratch.rateValues[stateI];
-                }
-            }
-
             void syncEvaluatedOutputs(const label cellI, const CellScratch& scratch) const
             {
                 model_.core_.scatterCellRatesAndAlgebraics
@@ -209,8 +293,30 @@ protected:
         };
 
 public:
+    bool isBatched() const override { return true; }
+    const cellOdeModel* cellOde() const override { return &reaction_; }
+    void acceptReaction
+    (
+        label, scalar, const cellOdeInputs&, const cellSignals&
+    ) override;
+    // A shared cell system advances the host arrays: the model stays on
+    // the host from then on
+    void releaseDeviceForSharedCellSystem();
+    cellStateView cellStorage(unsigned) override
+    {
+        releaseDeviceForSharedCellSystem();
+        cellStateView view;
+        view.width = nStates_;
+        view.points = nCells_;
+        view.stateStride = view.points;
+        view.changed = [this]() { ioSynchronized_ = false; };
+        view.states = core_.statesSoAData();
+        view.rates = core_.ratesSoAData();
+        return view;
+    }
 
-    virtual ~batchedActiveTensionModel() = default;
+
+    virtual ~batchedActiveTensionModel();
 
     virtual void calculateTension
     (
@@ -226,7 +332,11 @@ public:
 
     virtual void writeRestartState(const fvMesh& mesh) const override;
 
-    virtual void refreshRestartState(const fvMesh& mesh) override;
+    virtual void refreshRestartState
+    (
+        const fvMesh& mesh,
+        const scalarField& lambda
+    ) override;
 
     virtual bool setStates(const UList<scalarField>& states) override;
 

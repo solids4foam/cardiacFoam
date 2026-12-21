@@ -482,3 +482,19 @@ ToRORd_dynClinitConsts(double* CONSTANTS,double* RATES,double* STATES,int tissue
 
 void
 ToRORd_dynClcomputeVariables(double VOI,double* CONSTANTS,double* RATES,double* STATES,double* ALGEBRAIC,bool solveVmWithinODESolver, const Foam::StimulusProtocol& stimulus);
+
+// Project the accepted Markov state in either storage layout.
+template<class Scalar>
+inline void normalizeDynClIKr(Scalar* y, int stride)
+{
+    const Scalar inv = 1.0/
+    (
+        y[IKr_C1*stride] + y[IKr_C2*stride] + y[IKr_C3*stride]
+      + y[IKr_I*stride] + y[IKr_O*stride]
+    );
+    y[IKr_C1*stride] *= inv;
+    y[IKr_C2*stride] *= inv;
+    y[IKr_C3*stride] *= inv;
+    y[IKr_I*stride] *= inv;
+    y[IKr_O*stride] *= inv;
+}

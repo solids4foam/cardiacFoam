@@ -6,7 +6,7 @@ The domains the core builds. Each one owns the state of one physical region and 
 
 | Domain | What it holds |
 |---|---|
-| `myocardiumDomain` | the heart tissue: `Vm`, its ionic model and a tissue solver (monodomain or bidomain). `eikonalMyocardiumDomain` is its eikonal form. |
+| `myocardiumDomain` | the heart tissue: `Vm`, its ionic model and a tissue solver (monodomain or bidomain). `eikonalMyocardiumDomain` is its eikonal form; `eikonalIonicMyocardiumDomain` (`myocardiumModel eikonalIonic`) adds ionic cells excited at their activation time, for electromechanics. |
 | `conductionSystemDomain` | the Purkinje network as a graph, with its ionic model and a Purkinje solver |
 | `ecgDomain` | electrodes and an ECG model; it reads the tissue state and never changes it |
 | `extracellularPotentialDomain` | the global extracellular potential `phiE` over heart and bath, shared with a bidomain myocardium (`torsoCoupling bath`). Its heart+torso operator, `passiveConductor` in [`torso/`](../torso), is also the conductor of the lead fields of `torsoECG`. |
@@ -15,7 +15,7 @@ The domains exchange data only through interfaces: coupling endpoints, used by t
 
 ## Time stepping of `myocardiumDomain`
 
-A step over `[t0, t0+dt]` is a reaction step, the ionic ODE, followed by the diffusion solve of `Vm`. Without a bath `advance` does both. With a bath the advance scheme calls them separately (`solveReactionStep`, the `phiE`/`Vm` solves, `finalizeDiffusionStep`), and both paths share the same reaction and end-of-step code.
+A step over `[t0, t0+dt]` is a reaction step, the ionic ODE, followed by the diffusion solve of `Vm`. In electromechanics with `activeTensionSignal electro`, the reaction step integrates the ionic and the active-tension model together as one cell system (`bindCellReaction`, [core](../core/README.md)). Without a bath `advance` does both. With a bath the advance scheme calls them separately (`solveReactionStep`, the `phiE`/`Vm` solves, `finalizeDiffusionStep`), and both paths share the same reaction and end-of-step code.
 
 `timeCouplingScheme` sets how the ionic current enters the diffusion solve:
 
@@ -58,9 +58,18 @@ torso
 ```text
 src/electroModels/electroDomains/
 ├── myocardiumDomain/
+│   ├── eikonal/          # eikonal and eikonalIonic domains
+│   └── electroporation/
 ├── conductionSystemDomain/
 ├── ecgDomain/
 └── extracellularPotentialDomain/
 ```
+
+In `myocardiumDomain/eikonal/`, `eikonalMyocardiumDomain` advances the
+activation time with two pieces: `eikonalEquation` holds the metric and
+assembles the discrete eikonal equation (diffusion or advection form), and
+`eikonalSeeds` holds the seed boxes, the first-arrival release and the graph
+pre-population. The domain solves it with Picard sweeps or, with PETSc, with
+the Newton solve of `eikonalSnes`.
 
 The solvers these domains use are in [myocardiumModels](../myocardiumModels/README.md), [conductionSystemModels](../conductionSystemModels/README.md) and [ecgModels](../ecgModels/README.md); the couplers are in [electroCouplers](../electroCouplers/README.md).

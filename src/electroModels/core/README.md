@@ -9,6 +9,15 @@ The brain of the electrophysiology: it builds the system of domains a case needs
 - `electrophysicsSystem`: holds the domains and couplers; `electrophysicsSystemBuilder` creates them.
 - `staggeredElectrophysicsAdvanceScheme`: the advance scheme. It advances each domain in turn, with the couplers in between.
 - The interfaces the domains implement: `electroDomainInterface`, `electroStateProvider`, `electroStateDomain`, `electroVolumeFieldDomain`.
+- `cellModelAssembly`: `mount` builds one cell system from a list of
+  models, each seen through `cellComponent`
+  ([cellOdeModels](../../cellOdeModels/README.md)).
+- `cellReaction`: the ionic model of a domain and an optional active-tension
+  model, advanced together with the domain's voltage, or each cell's
+  activation time, and the fibre stretch. The myocardium's reaction step,
+  the eikonal-ionic domain, the single-cell solver and tissue pre-pacing
+  hold one. A composite ionic model mounts one system per member, against
+  the members' points of the mesh-order tension model.
 - The abstract verifier bases, which the concrete verifiers in [src/verificationModels](../../verificationModels/README.md) inherit from.
 - `electroDictionaries`: the single reader of the electro dictionaries of a case, in the `constant` directory of the electro mesh (`constant/`, or `constant/<electroRegion>/` in electromechanics). It reads `electroProperties` first and, from its entries, decides which other files it reads:
 

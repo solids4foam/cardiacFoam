@@ -70,10 +70,11 @@ Foam::compositeIonicModel::compositeIonicModel
     const wordList& blockNames,
     const UPtrList<const dictionary>& memberDicts,
     const labelList& blockOfPoint,
-    const scalar initialDeltaT
+    const scalar initialDeltaT,
+    const Switch solveVmWithinODESolver
 )
 :
-    ionicModel(dict, blockOfPoint.size(), initialDeltaT),
+    ionicModel(dict, blockOfPoint.size(), initialDeltaT, solveVmWithinODESolver),
     blockNames_(blockNames),
     models_(blockNames.size()),
     points_(blockNames.size()),
@@ -124,7 +125,11 @@ Foam::compositeIonicModel::compositeIonicModel
         models_.set
         (
             k,
-            ionicModel::New(memberDicts[k], nPoints[k], initialDeltaT)
+            ionicModel::New
+            (
+                memberDicts[k], nPoints[k], initialDeltaT,
+                solveVmWithinODESolver
+            )
         );
 
         models_[k].setRestartStateName
@@ -163,6 +168,27 @@ Foam::wordList Foam::compositeIonicModel::blockNames
     }
 
     return result;
+}
+
+
+Foam::dictionary Foam::compositeIonicModel::blockDictionary
+(
+    const dictionary& shared,
+    const dictionary& blocksDict,
+    const word& name
+)
+{
+    dictionary blockDict(shared);
+    blockDict.remove("ionicModels");
+    const dictionary& region = blocksDict.subDict(name);
+    // Replace the whole solver to avoid inheriting options for another method.
+    if (region.found("ODESolver")) blockDict.remove("ODESolver");
+    blockDict.merge(region);
+    blockDict.remove("cellZone");
+    blockDict.remove("field");
+    blockDict.remove("range");
+
+    return blockDict;
 }
 
 
@@ -286,8 +312,7 @@ void Foam::compositeIonicModel::solveODE
             model.setVmRate(rate);
         }
 
-        model.solveODE(stepStartTime, deltaT, VmBuf_[k], ImBuf_[k]);
-        model.clearVmRate();
+        model.advanceReaction(stepStartTime, deltaT, VmBuf_[k], ImBuf_[k]);
 
         scatter(ImBuf_[k], k, Im);
     }

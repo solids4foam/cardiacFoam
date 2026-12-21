@@ -32,8 +32,13 @@ Author
 
 #include "batchedIonicModel.H"
 #include "ionicModelFamilyInfo.H"
+#include "ionicReactionBlock.H"
+#include "ionicConstantOverrides.H"
 #include "ionicHeterogeneityOrchestrator.H"
 #include "error.H"
+#ifdef HAS_CUDA
+#include "batchedIonicCoreCUDA.H"
+#endif
 
 namespace Foam
 {
@@ -42,8 +47,18 @@ class configuredBatchedIonicModel
 :
     public batchedIonicModel
 {
-    template<class Model>
-    friend class BatchedKernelModelHooksView;
+    friend class ionicReactionBlock<configuredBatchedIonicModel>;
+    ionicReactionBlock<configuredBatchedIonicModel> reaction_{*this};
+
+    mutable scalarField trialSupport_;
+    scalarField reactionStates_, reactionRates_, reactionAlgebraics_;
+
+    const ionicModelFamilyInfo& familyInfo() const { return metadata_; }
+    void trialRates(label, scalar, const scalar*, scalar*, cellGate*) const;
+    scalar& nativeState(label i, label j) { return state(i, j); }
+
+    template<class Model, class FieldBuffer>
+    friend class BatchedKernelModelPolicy;
 
 protected:
 
@@ -51,6 +66,28 @@ protected:
     mutable PtrList<scalarField> HETEROGENEOUS_CONSTANTS_;
     mutable PtrList<scalarField> HETEROGENEOUS_INITIAL_STATES_;
     ionicModelFamilyInfo metadata_;
+
+    //- Per state: its gate entry (none for other states), the support slot
+    //  of its self-derivative (fast states and coupled-pair members) or -1
+    List<batchedRushLarsenEntry> gateOfState_;
+    labelList selfDerivativeSlot_;
+
+    //- Stimulus protocol of the current step, for the device kernels. The
+    //  host hot path does not read it: evaluateHotPathKernel builds it per
+    //  call, because a rates evaluation can precede the step setup.
+    mutable StimulusProtocolPOD stimulusPOD_;
+
+#ifdef HAS_CUDA
+    mutable scalarField flattenedCellConstants_;
+    std::uint64_t cellConstantsRevision_ = 0;
+    mutable bool cellConstantsNeedFlattening_ = true;
+
+    BatchedFastStateMap deviceMidpointStates_;
+    bool deviceFusedEuler_ = false;
+    bool deviceFusedRushLarsen_ = false;
+    //- Profiling scopes around the phases of a device step
+    bool profileCudaPhases_ = false;
+#endif
 
     configuredBatchedIonicModel
     (
@@ -76,7 +113,211 @@ protected:
         HETEROGENEOUS_CONSTANTS_(),
         HETEROGENEOUS_INITIAL_STATES_(),
         metadata_(metadata)
-    {}
+    {
+        describeStateUpdates();
+    }
+
+    //- Per-state tables of the host and device updates from the description
+    void describeStateUpdates();
+
+    //- Whether the model's inputs to the voltage-only gate support stay
+    //  fixed over a step with fixed voltage
+    virtual bool voltageGateSupportReusable() const
+    {
+        return true;
+    }
+
+    virtual scalar ionicCurrentFromHotPathSupport
+    (
+        const scalarUList& supportValues
+    ) const override
+    {
+        return metadata_.IionScale*supportValues[metadata_.IionSlot];
+    }
+
+    virtual bool rushLarsenParametersFromHotPathSupport
+    (
+        const label stateI,
+        const scalarUList&,
+        const scalarUList&,
+        const scalarUList& supportValues,
+        scalar& steadyState,
+        scalar& tau
+    ) const override
+    {
+        if (stateI < 0 || stateI >= gateOfState_.size()) return false;
+
+        return resolveSupportRushLarsenEntry
+        (
+            gateOfState_[stateI], CONSTANTS_, supportValues,
+            steadyState, tau
+        );
+    }
+
+    __attribute__((always_inline))
+    virtual bool rushLarsenParametersFromHotPathSupport
+    (
+        const label,
+        const label stateI,
+        const scalarUList& stateValues,
+        const scalarUList& rateValues,
+        const scalarUList& supportValues,
+        scalar& steadyState,
+        scalar& tau
+    ) const override
+    {
+        return configuredBatchedIonicModel::rushLarsenParametersFromHotPathSupport
+        (
+            stateI, stateValues, rateValues, supportValues, steadyState, tau
+        );
+    }
+
+    virtual bool selfDerivativeFromHotPathSupport
+    (
+        const label stateI,
+        const scalarUList& supportValues,
+        scalar& selfDerivative
+    ) const override
+    {
+        if (stateI < 0 || stateI >= selfDerivativeSlot_.size()) return false;
+        const label slot = selfDerivativeSlot_[stateI];
+        if (slot < 0) return false;
+        selfDerivative = supportValues[slot];
+        return true;
+    }
+
+    virtual bool coupledPairSupport
+    (
+        const label pairI,
+        label& stateA,
+        label& stateB,
+        label& slotAA,
+        label& slotAB,
+        label& slotBA,
+        label& slotBB
+    ) const override
+    {
+        if (pairI < 0 || pairI >= metadata_.nCoupledPairs) return false;
+        const ionicCoupledPair& p = metadata_.coupledPairs[pairI];
+        stateA = p.a;
+        stateB = p.b;
+        slotAA = p.slotAA;
+        slotAB = p.slotAB;
+        slotBA = p.slotBA;
+        slotBB = p.slotBB;
+        return true;
+    }
+
+#ifdef HAS_CUDA
+    virtual void solveOnDevice
+    (
+        const scalar stepStartTime,
+        const scalar deltaT,
+        const scalarField& Vm,
+        scalarField& Im
+    ) override;
+
+    virtual void prepareIOAccess
+    (
+        const wordList& requestedNames,
+        const bool needsAlgebraics
+    ) const override;
+#endif
+
+    //- Constants, initial rates and initial states of the model for a
+    //  tissue
+    virtual void initConsts
+    (
+        double* constants,
+        double* rates,
+        double* states,
+        const label tissueFlag
+    ) const
+    {
+        metadata_.initConsts(constants, rates, states, tissueFlag, sex(), dict());
+    }
+
+    //- Last step of a model constructor: tissue and sex, the constants and
+    //  initial states of every cell, the stimulus and the IO rows
+    void initialise()
+    {
+        initialise(metadata_.nSupport);
+    }
+
+    void initialise(const label nHotPathSupport)
+    {
+        setTissueFromDict();
+        setSexFromDict();
+        setHotPathSupportSize(nHotPathSupport);
+
+        scalarField initialRates(metadata_.nStates, 0.0);
+        scalarField initialStates(metadata_.nStates, 0.0);
+
+        initConsts
+        (
+            CONSTANTS_.data(),
+            initialRates.data(),
+            initialStates.data(),
+            tissue()
+        );
+
+        applyIonicConstantOverrides();
+
+        for (label cellI = 0; cellI < nCells(); ++cellI)
+        {
+            for (label stateI = 0; stateI < metadata_.nStates; ++stateI)
+            {
+                state(cellI, stateI) = initialStates[stateI];
+                rate(cellI, stateI) = initialRates[stateI];
+            }
+        }
+
+        configurePersistentAlgebraics();
+        syncAllToIO();
+
+        if (!utilitiesMode())
+        {
+            setStimulusProtocolFromDict(dict());
+        }
+    }
+
+    virtual scalarField constantsForTissue
+    (
+        const label tissueFlag
+    ) const override
+    {
+        scalarField constants(metadata_.nConstants, 0.0);
+        scalarField rates(metadata_.nStates, 0.0);
+        scalarField states(metadata_.nStates, 0.0);
+
+        initConsts(constants.data(), rates.data(), states.data(), tissueFlag);
+
+        ionicConstantOverrides::apply
+        (
+            constants,
+            metadata_.constantNames,
+            metadata_.nConstants,
+            dict(),
+            type(),
+            tissueFlag
+        );
+
+        return constants;
+    }
+
+    virtual scalarField initialStatesForTissue
+    (
+        const label tissueFlag
+    ) const override
+    {
+        scalarField constants(metadata_.nConstants, 0.0);
+        scalarField rates(metadata_.nStates, 0.0);
+        scalarField states(metadata_.nStates, 0.0);
+
+        initConsts(constants.data(), rates.data(), states.data(), tissueFlag);
+
+        return states;
+    }
 
     bool hasHeterogeneousConstants() const
     {
@@ -142,7 +383,67 @@ protected:
         }
     }
 
+#ifdef HAS_CUDA
+    // Tissue, sex and gradient parameters are fixed during a run. Only an
+    // explicit configuration call rebuilds this table; ordinary solves do no
+    // per-cell comparisons or packing. The CUDA owner tracks residency.
+    bool uploadHeterogeneousConstants(batchedIonicCoreCUDA& device) const
+    {
+        if (!hasHeterogeneousConstants()) return false;
+
+        if (cellConstantsNeedFlattening_)
+        {
+            if (HETEROGENEOUS_CONSTANTS_.size() != nCells())
+            {
+                FatalErrorInFunction
+                    << "Heterogeneous constants do not match the cell count"
+                    << exit(FatalError);
+            }
+            flattenHeterogeneousConstants(flattenedCellConstants_);
+            cellConstantsNeedFlattening_ = false;
+        }
+        return device.uploadCellConstants
+        (
+            flattenedCellConstants_.cdata(), nCells(), metadata_.nConstants,
+            cellConstantsRevision_
+        );
+    }
+
+    void invalidateHeterogeneousConstants()
+    {
+        cellConstantsNeedFlattening_ = true;
+        ++cellConstantsRevision_;
+    }
+#endif
+
 public:
+    label calciumStateIndex() const override
+    {
+        return familyInfo().calciumStateI;
+    }
+    scalar protocolTimeUnit() const override
+    {
+        return familyInfo().timeDivisor;
+    }
+    const cellOdeModel* cellOde() const override { return &reaction_; }
+    void prepareReaction(label i, scalar volts, cellOdeInputs& input) override
+    {
+        reaction_.prepare(i, volts, input);
+    }
+    cellStateView cellStorage(unsigned) override
+    {
+        releaseDeviceForSharedCellSystem();
+        cellStateView view;
+        view.width = familyInfo().nStates;
+        view.points = nCells();
+        view.stateStride = view.points;
+        view.states = statesSoAData();
+        view.rates = ratesSoAData();
+        view.changed = [this]() { markIODirty(); };
+        return view;
+    }
+    scalar reactionCurrent(label, scalar, const cellSignals&, unsigned) override;
+
 
     virtual void configureIonicHeterogeneity
     (
@@ -150,25 +451,6 @@ public:
         const dictionary& heterogeneityDict
     ) override
     {
-        const wordList tissues = supportedTissueTypes();
-        const bool supportsEndoMCellEpi =
-            tissues.found("endocardialCells")
-         && tissues.found("mCells")
-         && tissues.found("epicardialCells");
-
-        if (!supportsEndoMCellEpi)
-        {
-            FatalErrorInFunction
-                << "ionicHeterogeneity was requested for batched ionic model "
-                << type()
-                << ", but this model does not support endocardial/M/epicardial "
-                << "transmural heterogeneity. Supported batched heterogeneous "
-                << "models are BuenoOroviocompactBatched, TNNPcompactBatched, "
-                << "ToRORd_dynClcompactBatched, and TWorldcompactBatched. "
-                << type() << " supports tissue types " << tissues << "."
-                << exit(FatalError);
-        }
-
         ionicHeterogeneityOrchestrator::configureRegionHeterogeneity
         (
             *this,
@@ -177,6 +459,10 @@ public:
             HETEROGENEOUS_CONSTANTS_,
             &HETEROGENEOUS_INITIAL_STATES_
         );
+
+#ifdef HAS_CUDA
+        invalidateHeterogeneousConstants();
+#endif
 
         if (!HETEROGENEOUS_INITIAL_STATES_.empty())
         {
@@ -188,6 +474,11 @@ public:
                     state(cellI, stateI) = st[stateI];
                 }
             }
+            // The region mapper inspected the old IO rows before assigning
+            // native states. Rebuild them before VmFromState or output.
+            hostStatesModified();
+            clearTransientIOData();
+            markIODirty();
         }
     }
 
@@ -201,9 +492,42 @@ public:
         (
             *this, fieldValues, dict, HETEROGENEOUS_CONSTANTS_
         );
+#ifdef HAS_CUDA
+        invalidateHeterogeneousConstants();
+#endif
     }
 
 protected:
+
+    //- Evaluate the rates and support slots of one cell with the Batch
+    //  kernel of the model, as a batch of one. kernel forwards its arguments
+    //  to <Model>ComputeVariablesBatch, which fixes the model; it is the call
+    //  the device makes, so host and device evaluate the same expressions.
+    template<class Kernel>
+    void evaluateHotPathKernel
+    (
+        const Kernel& kernel,
+        const label cellI,
+        const scalar modelTime,
+        const scalarUList& stateValues,
+        scalarUList& rateValues,
+        scalarUList& supportValues
+    ) const
+    {
+        kernel
+        (
+            modelTime,
+            constants(cellI).data(),
+            1,
+            0,
+            1,
+            stateValues.cdata(),
+            rateValues.data(),
+            supportValues.data(),
+            solveVmWithinODESolver(),
+            stimulusIO::toPOD(stimulusProtocol())
+        );
+    }
 
     virtual ionicModelIO::VmTransform ioVmTransform() const override
     {
@@ -247,12 +571,12 @@ protected:
 
     virtual scalar timeScaleFactor() const override
     {
-        return metadata_.timeScale;
+        return metadata_.timeScale();
     }
 
     virtual scalar vmToState(const scalar vm) const override
     {
-        return metadata_.vmInputScale*vm + metadata_.vmInputOffset;
+        return metadata_.vmInputScale()*vm + metadata_.vmInputOffset();
     }
 };
 

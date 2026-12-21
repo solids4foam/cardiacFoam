@@ -86,6 +86,7 @@ Foam::electroModel::electroModel
     ),
     pimplePtr_(),
     advanceTimings_(),
+    evolved_(false),
     domainSystem_()
 {}
 
@@ -102,7 +103,8 @@ Foam::electroModel::~electroModel()
 Foam::autoPtr<Foam::electroModel> Foam::electroModel::New
 (
     Time& runTime,
-    const word& region
+    const word& region,
+    bool deferPrePacing
 )
 {
     // Pre-read the electroModel of electroProperties alone
@@ -115,7 +117,19 @@ Foam::autoPtr<Foam::electroModel> Foam::electroModel::New
 
     if (ctorPtr)
     {
-        return autoPtr<electroModel>(ctorPtr(modelType, runTime, region));
+        autoPtr<electroModel> model(ctorPtr(modelType, runTime, region));
+        if (!deferPrePacing)
+        {
+            if (model->needsActiveTension())
+            {
+                FatalErrorInFunction
+                    << "The myocardium cells advance only with an active "
+                    << "tension model: run them in an electromechanical model "
+                    << "with activeTensionSignal electro." << exit(FatalError);
+            }
+            model->prePace(nullptr, dictionary::null);
+        }
+        return model;
     }
 
     if (!dictionaryConstructorTablePtr_)
@@ -135,6 +149,15 @@ Foam::autoPtr<Foam::electroModel> Foam::electroModel::New
     ) << exit(FatalError);
 
     return autoPtr<electroModel>();
+}
+
+
+void Foam::electroModel::prePace(activeTensionModel* tension, const dictionary& options)
+{
+    if (domainSystem_.hasMyocardium())
+    {
+        domainSystem_.myocardium().prePace(tension, options);
+    }
 }
 
 
@@ -196,6 +219,12 @@ void Foam::electroModel::setDeltaT(Time& runTime)
 
 bool Foam::electroModel::evolve()
 {
+    if (evolved_ && solvedOnce())
+    {
+        return true;
+    }
+    evolved_ = true;
+
     const scalar dt = runTime().deltaTValue();
     const scalar t0 = runTime().value() - dt;
 
@@ -219,80 +248,6 @@ bool Foam::electroModel::evolve()
     domainSystem_.writeECGDomains();
 
     return converged;
-}
-
-
-Foam::tmp<Foam::volScalarField>
-Foam::electroModel::couplingField(const word& fieldName) const
-{
-    // Map field name to CouplingSignal enum
-    CouplingSignal sig;
-    if (fieldName == "Vm")
-    {
-        sig = CouplingSignal::VM;
-    }
-    else if (fieldName == "Cai")
-    {
-        sig = CouplingSignal::CAI;
-    }
-    else
-    {
-        FatalErrorInFunction
-            << "Unknown coupling field \"" << fieldName << nl
-            << "Valid options are: Vm, Cai."
-            << abort(FatalError);
-        // suppress compiler warning — unreachable
-        sig = CouplingSignal::VM;
-    }
-
-    const ElectromechanicalSignalProvider* p = provider();
-
-    if (!p)
-    {
-        FatalErrorInFunction
-            << "No ElectromechanicalSignalProvider available for electroModel "
-            << type() << nl
-            << "The electro solver does not expose a coupling signal."
-            << abort(FatalError);
-    }
-
-    if (!p->hasSignal(sig))
-    {
-        FatalErrorInFunction
-            << "Coupling signal \"" << fieldName
-            << "\" is not available from the ionic model." << nl
-            << "Check that the ionic model has the corresponding state variable."
-            << abort(FatalError);
-    }
-
-    const fvMesh& msh = refCast<const fvMesh>(mesh());
-
-    tmp<volScalarField> tResult
-    (
-        new volScalarField
-        (
-            IOobject
-            (
-                fieldName,
-                msh.time().timeName(),
-                msh,
-                IOobject::NO_READ,
-                IOobject::NO_WRITE
-            ),
-            msh,
-            dimensionedScalar(fieldName, dimless, scalar(0))
-        )
-    );
-
-    scalarField& resultI = tResult.ref().primitiveFieldRef();
-    forAll(resultI, cellI)
-    {
-        resultI[cellI] = p->signal(cellI, sig);
-    }
-
-    tResult.ref().correctBoundaryConditions();
-
-    return tResult;
 }
 
 

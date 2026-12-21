@@ -35,7 +35,6 @@ SourceFiles
 
 #include "electroMechanicalModel.H"
 #include "activeTensionModel.H"
-#include "myocardiumPrePacing.H"
 #include "electromechanicalVerificationModel.H"
 #include "templateSignalProvider.H"
 #include "overrideTypeName.H"
@@ -72,6 +71,7 @@ class sequentialElectroMechanical
         //  lambda = sqrt(f0.C.f0) computed from the solid deformation
         //  gradient by updateLambda(); 1.0 in the undeformed reference state.
         scalarField lambdaField_;
+        bool sharedReaction_ = false;
 
         //- Runtime-selectable active tension model
         autoPtr<activeTensionModel> activeTensionModel_;
@@ -79,16 +79,8 @@ class sequentialElectroMechanical
         //- Optional coupled electromechanics verification model
         autoPtr<electromechanicalVerificationModel> verificationModelPtr_;
 
-        //- Cached requirements declared by the active tension model at construction
-        activeTensionModel::Requirements activeTensionRequirements_;
-
         //- Active tension signal from templates (activeTensionSignal templates)
         autoPtr<templateSignalProvider> templateProviderPtr_;
-
-        //- Template signals with eikonal tissue: activation solved once, controlDict deltaT
-        bool staticActivation_;
-
-        bool activationSolved_;
 
 
     // Private Member Functions
@@ -96,13 +88,8 @@ class sequentialElectroMechanical
         //- Update lambdaField_ (fibre stretch) from the solid deformation.
         //  lambda = sqrt(f0 & C & f0) = mag(F & f0), with F = I + grad(D)^T.
         //  Uses the displacement from the previous converged step (explicit
-        //  coupling), consistent with the sequential scheme. Falls back to
-        //  1.0 if D or f0 are not available on the solid mesh.
+        //  coupling), consistent with the sequential scheme.
         void updateLambda();
-
-        //- Pace an isometric single tension cell coupled to each pre-paced
-        //  main tissue and seed the tissue's tension states from them
-        void prePaceActiveTension(const myocardiumPrePacing& prePacing);
 
         //- Disallow default bitwise copy construct
         sequentialElectroMechanical(const sequentialElectroMechanical&);
@@ -136,9 +123,6 @@ public:
     // Member Functions
 
         // Edit
-
-            //- Electro deltaT unless the activation is static
-            virtual void setDeltaT(Time& runTime) override;
 
             //- Evolve the electro-mechanical model
             virtual bool evolve() override;

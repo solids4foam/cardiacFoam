@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "TWorld.H"
+#include "ionicConstantOverrides.H"
 #include "TWorld_2025.H"
 #include "addToRunTimeSelectionTable.H"
 #include "ionicModel.H"
@@ -41,6 +42,25 @@ namespace Foam
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
+namespace Foam
+{
+    const ionicModelFamilyInfo& TWorldFamilyInfo()
+    {
+        static const ionicModelFamilyInfo info
+        {
+            NUM_CONSTANTS,
+            NUM_STATES,
+            NUM_ALGEBRAIC,
+            TWorldCONSTANTS_NAMES,
+            TWorldSTATES_NAMES,
+            TWorldALGEBRAIC_NAMES,
+            v,
+            cai
+        };
+        return info;
+    }
+}
+
 Foam::TWorld::TWorld
 (
     const dictionary& dict,
@@ -50,7 +70,6 @@ Foam::TWorld::TWorld
 )
 :
     configuredIonicModel(dict, num, initialDeltaT, solveVmWithinODESolver),
-    STATES_(num),
     CONSTANTS_(NUM_CONSTANTS, 0.0),
     ALGEBRAIC_(num),
     RATES_(num)
@@ -117,6 +136,29 @@ Foam::scalarField& Foam::TWorld::constants(const label integrationPtI) const
 }
 
 
+Foam::scalarField Foam::TWorldCell::tissueStates
+(
+    label tissueFlag, label sex, const dictionary& dict
+)
+{
+    scalarField constants(NUM_CONSTANTS, 0.0);
+    scalarField rates(NUM_STATES, 0.0);
+    scalarField states(NUM_STATES, 0.0);
+
+    TWorldinitConsts
+    (
+        constants.data(),
+        rates.data(),
+        states.data(),
+        tissueFlag,
+        sex,
+        dict
+    );
+
+    return states;
+}
+
+
 Foam::scalarField Foam::TWorld::constantsForTissue
 (
     const label tissueFlag
@@ -131,7 +173,7 @@ Foam::scalarField Foam::TWorld::constantsForTissue
         constants.data(), rates.data(), states.data(), tissueFlag, sex(), dict()
     );
 
-    ionicModelIO::applyConstantOverrides
+    ionicConstantOverrides::apply
     (
         constants,
         TWorldCONSTANTS_NAMES,
@@ -145,55 +187,30 @@ Foam::scalarField Foam::TWorld::constantsForTissue
 }
 
 
-//  Solve the cell ODE over [tStart, tEnd], converting time bounds to ms for the model
+//  Native voltage units and end-of-step current
 // ------------------------------------------------------------------------- //
-void Foam::TWorld::solveODE
-(
-    const scalar stepStartTime,
-    const scalar deltaT,
-    const scalarField& Vm,
-    scalarField& Im
-)
+const Foam::ionicModelFamilyInfo& Foam::TWorld::familyInfo() const
 {
-    const scalar tStart = stepStartTime * 1000;
-    const scalar tEnd   = (stepStartTime + deltaT) * 1000;
-    const label sampleCell = sampleIntegrationPoint(STATES_.size());
+    return TWorldFamilyInfo();
+}
 
-    forAll(STATES_, integrationPtI)
-    {
-        scalarField& STATESI    = STATES_[integrationPtI];
-        scalarField& ALGEBRAICI = ALGEBRAIC_[integrationPtI];
-        scalarField& RATESI     = RATES_[integrationPtI];
+Foam::scalar Foam::TWorld::finishPoint(label i, scalar tEnd)
+{
+    scalarField& STATESI = STATES_[i];
+    scalarField& ALGEBRAICI = ALGEBRAIC_[i];
+    scalarField& RATESI = RATES_[i];
 
-        scalar& step = ionicModel::step()[integrationPtI];
-
-        if (!solveVmWithinODESolver())
-        {
-            STATESI[v] = Vm[integrationPtI]*1000.0;
-        }
-
-        step = min(step, deltaT * 1000.0);
-        activeIntegrationPoint_ = integrationPtI;
-        setActiveVmRate(integrationPtI);
-        odeSolver().solve(tStart, tEnd, STATESI, step);
-
-        ::TWorldcomputeVariables
-        (
-            tEnd,
-            constants(integrationPtI).data(),
-            RATESI.data(),
-            STATESI.data(),
-            ALGEBRAICI.data(),
-            solveVmWithinODESolver(),
-            stimulusProtocol()
-        );
-        if (integrationPtI == sampleCell)
-        {debugPrintFields(integrationPtI, tStart, tEnd, step);}
-
-        Im[integrationPtI] = ALGEBRAICI[Iion_cm] ;
-    }
-
-    clearVmRate();
+    ::TWorldcomputeVariables
+    (
+        tEnd,
+        constants(i).data(),
+        RATESI.data(),
+        STATESI.data(),
+        ALGEBRAICI.data(),
+        solveVmWithinODESolver(),
+        stimulusProtocol()
+    );
+    return ALGEBRAICI[Iion_cm];
 }
 
 
@@ -211,7 +228,8 @@ void Foam::TWorld::evaluateIonicCurrent
     forAll(STATES_, integrationPtI)
     {
         S = STATES_[integrationPtI];
-        S[v] = Vm[integrationPtI]*1000.0;
+        const auto& units = familyInfo();
+        S[units.voltageStateI] = units.prescribedVm(Vm[integrationPtI]);
         A = 0.0;
         R = 0.0;
 
@@ -230,11 +248,9 @@ void Foam::TWorld::evaluateIonicCurrent
     }
 }
 
-void Foam::TWorld::derivatives
+void Foam::TWorld::nativeRates
 (
-    const scalar t,
-    const scalarField& y,
-    scalarField& dydt
+    label i, scalar t, const scalar* y, scalar* dydt
 ) const
 {
     scalarField ALGEBRAIC_TMP(NUM_ALGEBRAIC, 0.0);
@@ -242,10 +258,10 @@ void Foam::TWorld::derivatives
     ::TWorldcomputeVariables
     (
         t,
-        constants(activeIntegrationPoint_).data(),
-        dydt.data(),                              // RATES (output)
-        const_cast<scalarField&>(y).data(),       // STATES (input)
-        ALGEBRAIC_TMP.data(),                     // ALGEBRAIC (scratch)
+        constants(i).data(),
+        dydt,
+        const_cast<scalar*>(y),
+        ALGEBRAIC_TMP.data(),
         solveVmWithinODESolver(),
         stimulusProtocol()
     );
@@ -335,4 +351,68 @@ void Foam::TWorld::sweepCurrent
 Foam::wordList Foam::TWorld::availableSweepCurrents() const
 {
     return TWorldDependencyMap().toc();
+}
+
+Foam::label Foam::TWorldCell::cellSize(unsigned exchanges) const
+{
+    static_assert(contraction_TmBlocked + 6 == NUM_STATES, "TWorld layout");
+    return contraction_TmBlocked + (requiredSignals(exchanges) ? 0 : 1);
+}
+
+void Foam::TWorldCell::publishCell(const scalar* y, cellSignals& stage) const
+{
+    stage[CouplingSignal::CAI] = y[cai];
+    stage[CouplingSignal::VM] = y[v];
+}
+
+void Foam::TWorldCell::cellRates
+(
+    label point, scalar t, const scalar* y, scalar* rates,
+    const cellOdeInputs& input, cellSignals& stage, unsigned exchanges, cellGate* gates
+) const
+{
+    scalar a[NUM_ALGEBRAIC];
+    const bool feedback = requiredSignals(exchanges);
+    const scalar native = feedback ? 0 : y[contraction_TmBlocked];
+    TWorldcomputeVariables
+    (
+        ionicModel::trialTime(cellPulse(), input, t),
+        ionicConstants(point).data(), rates,
+        const_cast<scalar*>(y), a, !input.prescribedVoltage, cellPulse(),
+        &native, feedback ? &stage.value[int(CouplingSignal::TROPONIN_BINDING_RATE)] : nullptr
+    );
+    if (input.prescribedVoltage) rates[v] = input.voltageRate;
+    if (gates)
+    {
+        gateCoefficients(cellSize(exchanges), ionicConstants(point).data(), a, gates);
+        if (input.prescribedVoltage) gates[v] = {};
+    }
+    if (!feedback) rates[contraction_TmBlocked] = a[AV_d_contraction_Ca_TRPN];
+}
+
+void Foam::TWorld::prepareReaction(label i, scalar volts, cellOdeInputs& input)
+{
+    input.prescribedVoltage = !solveVmWithinODESolver();
+    input.useProtocol = !input.prescribedVoltage;
+    if (input.prescribedVoltage)
+    {
+        STATES_[i][v] = familyInfo().prescribedVm(volts);
+    }
+}
+
+Foam::scalar Foam::TWorld::reactionCurrent
+(
+    label i, scalar t, const cellSignals& stage, unsigned exchanges
+)
+{
+    auto* y = STATES_[i].data();
+    auto* rates = RATES_[i].data();
+    auto* a = ALGEBRAIC_[i].data();
+    ::TWorldcomputeVariables
+    (
+        t, constants(i).data(), rates, y, a, solveVmWithinODESolver(),
+        stimulusProtocol(), &y[contraction_Ca_TRPN],
+        requiredSignals(exchanges) ? &stage.value[int(CouplingSignal::TROPONIN_BINDING_RATE)] : nullptr
+    );
+    return a[Iion_cm];
 }

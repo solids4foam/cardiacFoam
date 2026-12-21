@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "ionicModel.H"
+#include "ionicConstantOverrides.H"
 #include "ionicHeterogeneityOrchestrator.H"
 #include "ionicSelector.H"
 #include "ionicVariableCompatibility.H"
@@ -89,7 +90,7 @@ void ::Foam::ionicModel::applyIonicConstantOverrides() const
             << exit(FatalError);
     }
 
-    ionicModelIO::applyConstantOverrides
+    ionicConstantOverrides::apply
     (
         *constantsPtr,
         ioConstantNames(),
@@ -150,12 +151,32 @@ Foam::ionicModel::sampleIntegrationPoint(const label nPoints) const
     return max(label(0), min(requested, nPoints - 1));
 }
 
+void Foam::ionicModel::advanceReaction
+(
+    scalar start, scalar dt, const scalarField& Vm, scalarField& Im
+)
+{
+    const label count = step_.size();
+    if
+    (
+        !(dt > 0) || Im.size() != count
+     || (!solveVmWithinODESolver() && Vm.size() != count)
+     || (VmRatePtr_ && VmRatePtr_->size() != count)
+    )
+    {
+        FatalErrorInFunction << "Invalid ionic fields or step for " << type()
+            << exit(FatalError);
+    }
+    if (count) solveODE(start, dt, Vm, Im);
+    clearVmRate();
+}
+
+
 bool Foam::ionicModel::hasSignal(const CouplingSignal s) const
 {
     const label vmIdx = ionicVariableCompatibility::findVmStateIndex(
         ioStateNames(), ioNumStates());
-    const label caiIdx = ionicVariableCompatibility::findCaiStateIndex(
-        ioStateNames(), ioNumStates());
+    const label caiIdx = calciumStateIndex();
 
     switch (s)
     {
@@ -217,8 +238,7 @@ Foam::scalar Foam::ionicModel::signal(const label i,
     }
     else if (s == CouplingSignal::CAI)
     {
-        const label caiIdx = ionicVariableCompatibility::findCaiStateIndex(
-            ioStateNames(), ioNumStates());
+        const label caiIdx = calciumStateIndex();
         if (caiIdx >= 0 && caiIdx < state.size())
         {
             return state[caiIdx];
@@ -386,6 +406,37 @@ void Foam::ionicModel::configureRegionHeterogeneity
 }
 
 
+Foam::scalar Foam::ionicModel::activationPulseDuration() const
+{
+    const StimulusProtocol& pulse = stimulus_;
+
+    // The first pulse is on halfway through it and off half a pulse later
+    if
+    (
+        !(pulse.stimDuration > 0)
+     || stimulusIO::computeStimulus
+        (
+            stimulusIO::localPulseTime(pulse, true), pulse
+        ) == 0
+     || stimulusIO::computeStimulus
+        (
+            stimulusIO::localPulseTime(pulse, false), pulse
+        ) != 0
+    )
+    {
+        FatalIOErrorInFunction(dict_)
+            << type() << ": a cell excited at its activation time fires the "
+            << "first pulse of singleCellStimulus. Give stim_amplitude, "
+            << "stim_duration (ms), nstim1 of at least 1 and stim_period_S1 "
+            << "longer than 1.5 stim_duration; stim_start and the other "
+            << "pulses are not used."
+            << exit(FatalIOError);
+    }
+
+    return pulse.stimDuration*protocolTimeUnit();
+}
+
+
 bool Foam::ionicModel::VmFromState(scalarField& Vm) const
 {
     const PtrList<scalarField>* statesPtr = ioStatesPtr();
@@ -435,146 +486,3 @@ bool Foam::ionicModel::setStates(const UList<scalarField>& states)
 }
 
 
-Foam::label Foam::ionicModel::prePaceToConvergence
-(
-    const scalar dt,
-    const scalar tolerance,
-    const label minBeats,
-    const label maxBeats,
-    const scalar beatComparisonInterval,
-    prePacingCoupling* coupling
-)
-{
-    const PtrList<scalarField>* statesPtr = ioStatesPtr();
-
-    if (!statesPtr || statesPtr->size() != 1)
-    {
-        FatalErrorInFunction
-            << "prePaceToConvergence requires a single-integration-point "
-            << "ionic model instance (nIntegrationPoints == 1) with "
-            << "generic state-vector access (ioStatesPtr() != nullptr). "
-            << "Got " << (statesPtr ? statesPtr->size() : -1)
-            << " integration point(s) for model '" << type() << "'."
-            << exit(FatalError);
-    }
-
-    // stimPeriodS1 and beatComparisonInterval are ms; t and dt are s.
-    const scalar checkpoint =
-        (
-            (stimulusProtocol().stimPeriodS1 > SMALL)
-          ? stimulusProtocol().stimPeriodS1
-          : beatComparisonInterval
-        )*1e-3;
-
-    scalarField dummyVm(1, 0.0);
-    scalarField dummyIm(1, 0.0);
-
-    // Ionic state followed by the coupled system's state
-    auto fullState = [&]() -> scalarField
-    {
-        // Re-read: batched models hand out a copy synced on access.
-        const scalarField& ionicState = (*ioStatesPtr())[0];
-        if (!coupling)
-        {
-            return ionicState;
-        }
-        const scalarField coupledState = coupling->state();
-        scalarField s(ionicState.size() + coupledState.size());
-        SubList<scalar>(s, ionicState.size()) = ionicState;
-        SubList<scalar>(s, coupledState.size(), ionicState.size()) =
-            coupledState;
-        return s;
-    };
-
-    auto step = [&](const scalar t0, const scalar h)
-    {
-        solveODE(t0, h, dummyVm, dummyIm);
-        if (coupling)
-        {
-            coupling->advance(t0 + h, h);
-        }
-    };
-
-    // Every processor may pace its own single cell in parallel.
-    OSstream& os =
-        Pstream::parRun()
-      ? static_cast<OSstream&>(Pout)
-      : static_cast<OSstream&>(Info);
-
-    scalarField previous(fullState());
-    scalar t = 0.0;
-    label consecutiveConverged = 0;
-
-    for (label beat = 0; beat < maxBeats; ++beat)
-    {
-        // Absolute checkpoint times keep every comparison at the same phase.
-        const scalar beatStart = t;
-        const scalar beatEnd = scalar(beat + 1)*checkpoint;
-        const label nFullSteps =
-            label(std::floor((beatEnd - beatStart)/dt + 1e-9));
-
-        for (label stepI = 0; stepI < nFullSteps; ++stepI)
-        {
-            step(t, dt);
-            t = beatStart + scalar(stepI + 1)*dt;
-        }
-
-        const scalar remainder = beatEnd - t;
-        if (remainder > SMALL)
-        {
-            step(t, remainder);
-        }
-        t = beatEnd;
-
-        const scalarField current(fullState());
-
-        scalar maxRelDelta = 0.0;
-        forAll(current, stateI)
-        {
-            const scalar denom = Foam::max(mag(previous[stateI]), SMALL);
-            maxRelDelta =
-                Foam::max
-                (
-                    maxRelDelta,
-                    mag(current[stateI] - previous[stateI])/denom
-                );
-        }
-
-        previous = current;
-
-        if ((beat + 1) % 100 == 0)
-        {
-            os  << "prePaceToConvergence: " << type() << " beat "
-                << (beat + 1) << ", max relative state change "
-                << maxRelDelta << endl;
-        }
-
-        if (beat + 1 >= minBeats && maxRelDelta < tolerance)
-        {
-            ++consecutiveConverged;
-            if (consecutiveConverged >= 2)
-            {
-                os  << "prePaceToConvergence: " << type()
-                    << " converged after " << (beat + 1)
-                    << " beats (max relative state change "
-                    << maxRelDelta << " < tolerance " << tolerance << ")"
-                    << endl;
-                return beat + 1;
-            }
-        }
-        else
-        {
-            consecutiveConverged = 0;
-        }
-    }
-
-    FatalErrorInFunction
-        << "prePaceToConvergence: " << type() << " did not converge within "
-        << maxBeats << " beats of " << checkpoint*1e3 << " ms (tolerance "
-        << tolerance << "). Increase maxBeats, loosen tolerance, or check "
-        << "for sustained alternans/instability at this pacing rate in "
-        << "constant/prePacingProperties."
-        << exit(FatalError);
-
-    return maxBeats;
-}

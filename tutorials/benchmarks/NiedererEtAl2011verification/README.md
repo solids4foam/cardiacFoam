@@ -7,7 +7,7 @@ benchmark's corner stimulus, probe points and probe diagonal.
 
 | tutorial | myocardium model | what it computes |
 |---|---|---|
-| [`monodomain`](monodomain/README.md) | `myocardiumModel monodomain`, TNNP (`TNNPcompactBatched`, `batchedIntegrator rushLarsen`) | `activationTime` from a published ionic model, with the benchmark's space/time convergence grid |
+| [`monodomain`](monodomain/README.md) | `myocardiumModel monodomain`, TNNP (`TNNPcompactBatched`, `ODESolver { solver RL1; }`) | `activationTime` from a published ionic model, with the benchmark's space/time convergence grid |
 | [`bidomain`](bidomain/README.md) | `myocardiumModel bidomain`, same ionic model | the same, with the published intracellular and extracellular tensors or an equal-anisotropy set that reproduces the monodomain run |
 | [`eikonal`](eikonal/README.md) | `myocardiumModel eikonal` | one steady solve of the activation time, with fibres along x or rotating across the slab and three wall treatments |
 

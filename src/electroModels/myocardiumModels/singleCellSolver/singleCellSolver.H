@@ -38,6 +38,7 @@ SourceFiles
 #include "electroVerificationModel.H"
 #include "scalarField.H"
 #include "overrideTypeName.H"
+#include "cellReaction.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -54,8 +55,8 @@ class singleCellSolver
 :
     public electroModel
 {
-    //- Run-time selectable ionic model
-    autoPtr<ionicModel> ionicModelPtr_;
+    //- The run-time selected ionic model, one population of one point
+    ionicPopulations populations_;
 
     //- Optional ionic-model pre/post processor selected from the ionic model
     //  type
@@ -63,6 +64,8 @@ class singleCellSolver
 
     //- Run-time selectable active tension model
     autoPtr<activeTensionModel> activeTensionModelPtr_;
+
+    cellReaction reaction_;
 
     //- Output file pointer for active tension
     autoPtr<OFstream> outputTaPtr_;
@@ -146,10 +149,15 @@ public:
             return Vm_;
         }
 
+        virtual volScalarField& VmRef() override
+        {
+            return Vm_;
+        }
+
         //- Return optional coupling signal provider (e.g. ionic model)
         virtual const ElectromechanicalSignalProvider* provider() const override
         {
-            return ionicModelPtr_.operator->();
+            return &populations_.model();
         }
 };
 

@@ -15,8 +15,11 @@ FoamFile
 
 activeTensionModel  NashPanfilov;
 
-solver              RKF45;
-absTol              1e-8;
-relTol              1e-6;
+ODESolver
+{
+    solver      RKF45;
+    absTol      1e-8;
+    relTol      1e-6;
+}
 
 // ************************************************************************* //

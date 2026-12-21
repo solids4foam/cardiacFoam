@@ -73,3 +73,17 @@ This produces:
 
 - The utility expects `state_map.txt` to be in the **current working directory**.
 - The `--model` value must be `ModelName_Year` and the year must be numeric.
+
+## T-World 2025 external contraction
+
+Run the optional [compact-kernel generator](src/tworld_compact.py) on the
+native T-World 2025 header pair before installing the pair in the ionic
+model. It retains the full standalone equations and adds a path that
+accepts a separate occupancy or its rate. It checks the expected contraction
+block and stops on incompatible layouts. The input directory must contain
+the original `TWorld_2025.H` and `TWorld_2025Names.H` without the compact
+extension. Keep the output separate and review both files together.
+
+```sh
+python3 src/tworld_compact.py "$native_headers" "$generated_headers"
+```

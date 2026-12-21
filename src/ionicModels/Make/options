@@ -2,19 +2,21 @@ EXE_INC = \
     -I$(LIB_SRC)/ODE/lnInclude \
     -I$(LIB_SRC)/finiteVolume/lnInclude \
     -I$(LIB_SRC)/meshTools/lnInclude \
-    -I$(PWD)/../couplingModels/common \
     -I$(PWD)/../couplingModels \
     -I$(PWD)/../couplingModels/lnInclude \
+    -I$(PWD)/../cellOdeModels/lnInclude \
     -I$(PWD)/../genericWriter/lnInclude \
     $(if $(CARDIAC_ENABLE_CUDA),-DHAS_CUDA -I$(CUDA_HOME)/include)
 
 
 LIB_LIBS = \
     -L$(FOAM_USER_LIBBIN) \
-    -lgenericWriter \
+    -lcellOdeModels -lgenericWriter \
     -lfiniteVolume \
     -lmeshTools \
     -lODE \
     $(if $(CARDIAC_ENABLE_CUDA),-L$(CUDA_HOME)/lib64 -lcudart)
 
 $(if $(CARDIAC_ENABLE_CUDA),$(eval sinclude $(WM_DIR)/rules/General/cuda))
+
+$(if $(CARDIAC_ENABLE_CUDA),$(eval cuFLAGS = $$(if $$(CUDA_HOST_CXX),-ccbin $$(CUDA_HOST_CXX)) $$(if $$(CARDIAC_TWORLD_CUDA_BLOCK_SIZE),-DCARDIAC_TWORLD_CUDA_BLOCK_SIZE=$$(CARDIAC_TWORLD_CUDA_BLOCK_SIZE)) $$(GFLAGS) -DNoRepository $$(cuARCH) $$(cuOPT) $$(cuDBUG) $$(patsubst -iquote%,-I%,$$(LIB_HEADER_DIRS))))

@@ -18,9 +18,24 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "NashPanfilovBatched.H"
-#include "NashPanfilovBatch.H"
+#include "../NashPanfilov/NashPanfilov_2004.H"
 #include "addToRunTimeSelectionTable.H"
 #include "../NashPanfilov/NashPanfilov_2004Names.H"
+
+#ifdef HAS_CUDA
+namespace Foam
+{
+void launchNashPanfilovBatchKernel
+(
+    const double* driveSignals,
+    const double* constants,
+    int nCells,
+    const double* states,
+    double* rates,
+    double* algebraics
+);
+}
+#endif
 
 namespace Foam
 {
@@ -86,25 +101,14 @@ Foam::NashPanfilovBatched::NashPanfilovBatched
 
     scalarField protoStates(NUM_STATES, 0.0);
 
-    if (dict.found("constants"))
-    {
-        const dictionary& cDict = dict.subDict("constants");
-        for (label k = 0; k < NUM_CONSTANTS; ++k)
-        {
-            const word name(ioConstantNames()[k]);
-            if (cDict.found(name)) CONSTANTS_[k] = cDict.get<scalar>(name);
-        }
-    }
-
-    if (dict.found("initialStates"))
-    {
-        const dictionary& sDict = dict.subDict("initialStates");
-        for (label k = 0; k < NUM_STATES; ++k)
-        {
-            const word name(ioStateNames()[k]);
-            if (sDict.found(name)) protoStates[k] = sDict.get<scalar>(name);
-        }
-    }
+    readOverrides
+    (
+        dict, "constants", ioConstantNames(), NUM_CONSTANTS, CONSTANTS_.data()
+    );
+    readOverrides
+    (
+        dict, "initialStates", ioStateNames(), NUM_STATES, protoStates.data()
+    );
 
     for (label cellI = 0; cellI < nCells_; ++cellI)
     {
@@ -130,17 +134,57 @@ void Foam::NashPanfilovBatched::evaluateHotPathStateForCell
     scalarUList& algebraicValues
 ) const
 {
-    NashPanfilovComputeVariablesBatch
+    algebraicValues[AV_u] =
+        NashPanfilovNormalisedVm(driveSignal, CONSTANTS_.data());
+    NashPanfilovcomputeVariables
     (
-        driveSignal,
+        modelTime,
         CONSTANTS_.data(),
-        1,
-        0,
-        const_cast<scalar*>(stateValues.begin()),
         rateValues.begin(),
+        stateValues.begin(),
         algebraicValues.begin()
     );
 }
+
+
+#ifdef HAS_CUDA
+void Foam::NashPanfilovBatched::prepareCUDAInputs
+(
+    const scalarField& driveSignals,
+    const scalarField& lambda
+) const
+{
+    // NashPanfilov receives Vm through its dedicated device drive buffer.
+    (void)driveSignals;
+    (void)lambda;
+}
+
+
+void Foam::NashPanfilovBatched::uploadCUDAInputs() const
+{
+    cuda_.uploadDriveSignals(driveSignals_.data(), nCells_);
+}
+
+
+void Foam::NashPanfilovBatched::launchCUDAKernel() const
+{
+    launchNashPanfilovBatchKernel
+    (
+        cuda_.d_driveSignals,
+        cuda_.d_constants,
+        nCells_,
+        cuda_.d_states,
+        cuda_.d_rates,
+        cuda_.d_algebraics
+    );
+}
+
+
+void Foam::NashPanfilovBatched::downloadCUDATension(scalarField& Ta) const
+{
+    cuda_.downloadStateRow(Ta.data(), ::Ta, nCells_);
+}
+#endif
 
 
 // ************************************************************************* //

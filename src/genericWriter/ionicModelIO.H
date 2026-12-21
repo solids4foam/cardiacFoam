@@ -149,45 +149,18 @@ public:
         bool utilitiesMode
     );
 
-    static void applyConstantOverrides
-    (
-        scalarField& constants,
-        const char* const constantNames[],
-        label nConstants,
-        const dictionary& dict,
-        const word& modelName
-    );
-
-    static void applyConstantOverrides
-    (
-        scalarField& constants,
-        const char* const constantNames[],
-        label nConstants,
-        const dictionary& dict,
-        const word& modelName,
-        label tissueFlag
-    );
-
-    static void applyConstantOverrides
-    (
-        scalarField& constants,
-        const char* const constantNames[],
-        label nConstants,
-        const dictionary& dict,
-        const word& modelName,
-        const word& scopeName,
-        const word& baselineScopeName,
-        const wordList& knownScopeNames
-    );
-
-    static word constantOverrideOutputSuffix
-    (
-        const dictionary& dict
-    );
-
-
     //- Field name of an exported variable: the voltage is written as VmIonic
     static word exportFieldName(const word& name);
+
+    //- One field of mesh per exported variable, named for writing, with
+    //  write option w
+    static void allocateExportFields
+    (
+        const wordList& exportedNames,
+        const fvMesh& mesh,
+        const IOobject::writeOption w,
+        PtrList<volScalarField>& fields
+    );
 
     static const wordList& exportedFieldNamesRef
     (

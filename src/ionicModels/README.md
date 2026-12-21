@@ -14,7 +14,7 @@ Grouped by the tissue each model represents. "Biophysical" models describe the i
 | `BuenoOrovio` | human | phenomenological, four variables | Bueno-Orovio, Cherry and Fenton (2008), Journal of Theoretical Biology, [doi:10.1016/j.jtbi.2008.03.029](https://doi.org/10.1016/j.jtbi.2008.03.029) |
 | `ToRORd_dynCl` | human | biophysical, with dynamic intracellular chloride | Tomek et al. (2020), bioRxiv, [doi:10.1101/2020.06.01.127043](https://doi.org/10.1101/2020.06.01.127043) |
 | `TWorld` | human | biophysical, with calcium handling, contraction and β-adrenergic signalling | Tomek et al. (2025), bioRxiv, [doi:10.1101/2025.03.24.645031](https://doi.org/10.1101/2025.03.24.645031) |
-| `Gaur` | pig | biophysical | Gaur et al. (2021), PLOS Computational Biology, [doi:10.1371/journal.pcbi.1009137](https://doi.org/10.1371/journal.pcbi.1009137) |
+| `Gaur` | pig | biophysical, two cytosolic calcium regions ([differences from the publication](Gaur/README.md)) | Gaur et al. (2021), PLOS Computational Biology, [doi:10.1371/journal.pcbi.1009137](https://doi.org/10.1371/journal.pcbi.1009137) |
 | `AlievPanfilov` | dog | phenomenological, two variables | Aliev and Panfilov (1996), Chaos, Solitons & Fractals, [doi:10.1016/0960-0779(95)00089-5](https://doi.org/10.1016/0960-0779(95)00089-5) |
 
 ### Atrial
@@ -38,23 +38,116 @@ Grouped by the tissue each model represents. "Biophysical" models describe the i
 | `Stewart` | human | biophysical | Stewart et al. (2009), Philosophical Transactions of the Royal Society A, [doi:10.1098/rsta.2008.0283](https://doi.org/10.1098/rsta.2008.0283) |
 | `Trovato` | human | biophysical, automaticity | Trovato et al. (2020), Journal of Molecular and Cellular Cardiology, [doi:10.1016/j.yjmcc.2020.04.001](https://doi.org/10.1016/j.yjmcc.2020.04.001) |
 
-### Batched versions
+### Batched and CUDA implementations
 
-Every model also comes as a GPU-ready batched version: `AlievPanfilovcompactBatched`, `BuenoOroviocompactBatched`, `CourtemanchecompactBatched`, `FabbricompactBatched`, `GaurcompactBatched`, `GrandicompactBatched`, `PerisYaguecompactBatched`, `StewartcompactBatched`, `TNNPcompactBatched`, `TWorldcompactBatched`, `ToRORd_dynClcompactBatched` and `TrovatocompactBatched`. Batched models run on the CPU; building with `CARDIAC_ENABLE_CUDA` set adds a CUDA path.
+Each of the 12 physiological models has a batched implementation in addition
+to its scalar implementation. Select the registered `<Model>compactBatched`
+runtime name, for example `TWorldcompactBatched`; the class implementing it
+is `<Model>Batched`.
+
+The batched implementation stores cell variables in Structure-of-Arrays (SoA)
+layout. Each model's `.Batch.H` contains the host/device equation evaluator,
+shared by the batched CPU loop and CUDA kernels. Its `<Model>StateTables.H`
+lists the gates, fast states and coupled pairs, read by the host update and
+compiled into the device Rush-Larsen step. The model's `.cu` file gives the
+device kernels its equations. Shared allocation, integration dispatch, the
+device step, transfers, and current coupling live in `ionicModel/` and the
+batched model support layer. This keeps the CPU-batched and CUDA paths on the same batched
+equations; scalar generated CellML equations remain in the scalar model folder
+as the independent reference.
+
+Build with `CARDIAC_ENABLE_CUDA=1` to include the model CUDA sources from
+`Make/files-gpu` and link them into `libionicModels`. A batched runtime model
+can then use CUDA when a device is visible, or its host implementation when no
+device is available. The case chooses the scalar or batched model through
+`ionicModel`. Set `batchedBackend auto` (default), `host`, or `cuda` in the ionic
+dictionary. `host` selects CPU execution even in a CUDA build. `cuda` requires
+a CUDA build and visible device and fails instead of falling back. The
+`using CUDA device` log is emitted when a nonempty device solve is dispatched.
+
+The batched integrator is configured separately from the scalar ODE solver.
+Rush--Larsen is applied only to states with a mapped gate form; remaining
+states use Euler. `substeps` in `ODESolver` subdivides the ionic update
+interval within each tissue advance.
+
+Build, keywords, limits and a reference measurement are in
+[docs/gpu-ionic-models.md](../../docs/gpu-ionic-models.md). The scalar, host
+and CUDA forms are compared by the batched checks of
+`tutorials/configurationChecks` and by the `batchedBackends` tutorial.
+
+`solver` in the `ODESolver` block selects the fixed-step update, with
+`substeps` steps per time step (default 1):
+
+- `euler`: forward Euler for every state.
+- `RL1`: first-order Rush–Larsen, the exact exponential update for the
+  gates each model marks as Rush–Larsen, forward Euler for the other states.
+- `RL2`: second-order Rush–Larsen. A half step gives the midpoint state;
+  the full step then uses the rates, gate steady states and time constants
+  evaluated there: the exact exponential update for the marked gates, the
+  explicit midpoint rule for the other states. Two model evaluations per
+  step.
+
+In `RL1` and `RL2`, fast states that are not gates take an exponential
+update from their rate and self-derivative (∂rate/∂state, computed with the
+model's equations) instead of the explicit one: the calcium and buffer states
+of `GrandicompactBatched`, `TWorldcompactBatched` and `FabbricompactBatched`,
+and the IKr Markov chain of `TWorldcompactBatched` and
+`ToRORd_dynClcompactBatched`. Forward Euler limits these states to steps of
+about 12–35 µs; with the exponential update `RL2` runs these models at
+0.1 ms per step (`TWorldcompactBatched` at 0.05 ms).
+
+Fast states that exchange with each other faster than the step are advanced
+together: a model declares the pair (`coupledPairSupport`) and the 2x2
+Jacobian of their rates, and `RL1`/`RL2` take one linearly implicit step for
+the two (`coupledPairStep`), which keeps the exchange balanced.
+`TWorldcompactBatched` and `GrandicompactBatched` do this for SR calcium and
+calsequestrin. Check the
+step of a model with fast states against the scalar model before using it.
+
+Both schemes run on the host and on a CUDA device with the same update
+rules.
+
+Second order carries through to the coupled solution when the ionic step sees
+`Vm` varying within the step (the `sbdf2` scheme with its `Vm` rate); with
+`Vm` held over the step the splitting stays first order.
 
 ### Cell types
 
-`TNNP`, `BuenoOrovio`, `ToRORd_dynCl` and `TWorld` carry their own endocardial, mid-myocardial and epicardial constants. The other eight hold one cell type and support only `myocyte`, scalar and batched alike: heterogeneity there means regions with `baseline myocyte;` plus per-region `ionicConstantOverrides`, since without overrides every region gets identical cells. Cell types can vary across the tissue by named regions (`namedRegions`, from a scalar field) or mesh cell zones (`cellZoneRegions`), with an optional gradient on top.
+`TNNP`, `BuenoOrovio`, `ToRORd_dynCl` and `TWorld` carry endocardial,
+mid-myocardial and epicardial presets; the other eight expose `myocyte`.
+Every model, scalar and batched alike, takes per-cell constants from region
+heterogeneity (`namedRegions` or `cellZoneRegions`, with per-region
+`ionicConstantOverrides`) and from gradient axes, and the two can be combined.
+A region may only name a cell type the model has: a `myocyte` model accepts
+`myocyte` regions with overrides, and stops for any other baseline.
+
+A batched model uses the per-cell constants in its host evaluation, its
+Rush–Larsen support and its CUDA kernels; without heterogeneity it keeps the
+single set of constants. All twelve wrappers share the batched base's backend
+selection, CUDA mirror, constant residency, state invalidation and IO
+synchronization. Model classes retain their equations, kernel launches and
+execution options. The manufactured batched verification wrapper uses the same
+lifecycle.
+
+Heterogeneity and sex are fixed during a run. CUDA flattens and uploads per-cell
+constants once, then reuses them until an explicit region or gradient
+configuration call invalidates the table. Ordinary solves do no per-cell
+constant packing or comparison.
 
 ### Starting state
+
+Scalar and batched T-World use each region's tissue type for both the
+initial state and the constants. The configured transition weights
+apply to both. The initial voltage is read after this mapping.
 
 Each myocardium cell and Purkinje node starts from its ionic model's initial state, `Vm` included; with `ionicModels`, each block from its own model. A `Vm` file at the start time replaces that `Vm`, a restart state replaces the states (and `Vm`, without a `Vm` file), and pre-pacing seeds the paced states. A `restitutionEikonalSolver1D` network starts at its template's resting potential. An eikonal myocardium and an `eikonalSolver1D` network solve activation times only: exporting or coupling their `Vm` stops with an error.
 
 ### Several models in one myocardium
 
-An `ionicModels` block in `ionicProperties`, in place of a top-level `ionicModel`, gives each region its own model, for example atrial and ventricular cells on one mesh. Each block selects its cells by a `cellZone`, or by a `field` and a `range (min max)`; every myocardium cell belongs to exactly one block. A block holds the same keys as a single-model `ionicProperties` (`ionicModel`, `tissue`, `ionicHeterogeneity`, `ionicConstantOverrides`, `outputVariables`), read by that block's model. Keys set outside `ionicModels`, such as the ODE solver settings, apply to every block.
+An `ionicModels` block in `ionicProperties`, in place of a top-level `ionicModel`, gives each region its own model, for example atrial and ventricular cells on one mesh. Each block selects its cells by a `cellZone`, or by a `field` and a `range (min max)`; every myocardium cell belongs to exactly one block. A block holds the same keys as a single-model `ionicProperties` (`ionicModel`, `tissue`, `ionicHeterogeneity`, `ionicConstantOverrides`, `outputVariables`), read by that block's model. Keys set outside `ionicModels`, such as the [ODE solver settings](../cellOdeModels/README.md#model-settings), apply to every block. A regional `ODESolver` replaces the entire inherited solver block.
 
 ```text
+ODESolver { solver RKF45; }
 ionicModels
 {
     atria      { cellZone atria;      ionicModel Courtemanche; tissue myocyte; }
@@ -62,11 +155,37 @@ ionicModels
 }
 ```
 
-Each block writes its restart state to `<Model>State.<block>`, and beside it `ionicModelCells.<block>`, the cell of each of its rows; `redistributeRestartState` moves both, and a restart stops if the two do not match the block's cells. With a myocardium `cellZone`, `redistributeRestartState` does not yet move block states and warns that a restart from that time lacks them. Exported variables are written per cell from that cell's model, and are zero where the model has no such variable. Pre-pacing, verification models and `eikonalMonodomainPvjCoupler` stop with an error when `ionicModels` is set. [purkinjeRestitution2D](../../tutorials/electrophysiologyProtocols/purkinjeRestitution2D/README.md) (`monodomain` variant) runs a Courtemanche half and a BuenoOrovio half.
+Each block writes its restart state to `<Model>State.<block>`, and beside it `ionicModelCells.<block>`, the cell of each of its rows; `redistributeRestartState` moves both, and a restart stops if the two do not match the block's cells. With a myocardium `cellZone`, `redistributeRestartState` does not yet move block states and warns that a restart from that time lacks them. Exported variables are written per cell from that cell's model, and are zero where the model has no such variable. Pre-pacing paces one single cell per block and main tissue, from the block's own dictionary, and seeds that block's cells. Verification models and `eikonalMonodomainPvjCoupler` stop with an error when `ionicModels` is set. [purkinjeRestitution2D](../../tutorials/electrophysiologyProtocols/purkinjeRestitution2D/README.md) (`monodomain` variant) runs a Courtemanche half and a BuenoOrovio half.
+
+### Differences from the published models
+
+Every equation, constant or signal that differs from a model's publication
+is listed here, with the reason in the model's own README.
+
+| Model | Difference | Why |
+| --- | --- | --- |
+| `Gaur` | the gap flux enters `cai2` scaled by `vmyo1/vmyo2` (published: `vmyo2/vmyo1`) | the published scaling creates calcium whenever `cai` exceeds `cai2`; see [Gaur](Gaur/README.md#gap-flux-into-cai2) |
 
 ### Extreme potentials
 
 Under a shock `Vm` can reach volts and `Cai` far exceeds its physiological range, where a gate expression such as `1/(1 + exp(x))` would overflow and `FOAM_SIGFPE` would stop the run. The models evaluate these forms through `ionicModel/safeSigmoid.H`: the original expression wherever it does not overflow, the same value written with `exp(-x)` beyond. Other exponentials still bound the range; in `TNNP`, `alpha_h` overflows below about -4.9 V and the L-type calcium term above about +9.5 V.
+
+### Clamps and guards
+
+The models keep a clamp or guard only where a run can reach it. Those that remain:
+
+| Where | What | Why it stays |
+| --- | --- | --- |
+| `BuenoOrovio` | `wInfty` uses `max(u, 0)` | reached whenever `u < 0`: a hyperpolarising stimulus, a shock or a diffusion undershoot, where `wInfty` would exceed 1 |
+| Courtemanche, Gaur, Grandi, PerisYague, Stewart, TNNP, ToRORd_dynCl, Trovato, TWorld | `fabs(x) < 1e-4` at the removable 0/0 points of rate and GHK expressions, evaluated with `xOverExpm1` and `ghkDrivingForce` | `Vm` passes through these bands during the upstroke; they give the exact limit where the formula gives 0/0 |
+| `ToRORd_dynCl`, `TWorld` | `tau_rel >= 0.001` | published (O'Hara-Rudy) |
+| `TWorld` | the embedded Land limits on `Ca_TRPN`, `lambda`, `Lfac`, `ca50` | published |
+| Rush-Larsen updates (`ionicModel/rushLarsenUpdate.H`) | the series of `exponentialStep` when the self-derivative is near 0 | exact limit, reached by states whose rate does not depend on themselves |
+| Cell integrator (`cellOdeModels`) | `tau > VSMALL` | separates gates from the other states, which carry `tau = 0` and advance with Euler |
+| `safeSigmoid.H` | see [Extreme potentials](#extreme-potentials) | shocks only |
+| `Fabbri` | its guards, `tau_y` and `Ca_jsr` floors included, are left as they are | a sinoatrial and Purkinje model, not part of the audit |
+
+The piecewise gate definitions (`h` and `j` at -40 mV and the like) are the published models, not clamps.
 
 ### Verification models
 
@@ -90,3 +209,47 @@ src/ionicModels/
 - The domains that run these models: [electroModels](../electroModels/README.md).
 - Active tension: [activeTensionModels](../activeTensionModels/README.md), which reads `Vm` or `Cai` through `ElectromechanicalSignalProvider`, implemented by `ionicModel`.
 - The verifiers: [verificationModels](../verificationModels/README.md).
+
+## Shared cellular reaction
+
+`configuredIonicModel` and `configuredBatchedIonicModel` expose the same
+`ionicReactionBlock` interface to the cellular integrator. Each family
+retains its native equations, constants and state layout. The adapter
+converts trial times and rates between the native clock and milliseconds,
+publishes voltage in mV and exposes cytosolic calcium in mM when present.
+The PDE still supplies prescribed voltage in volts. T-World specializes
+the block for its active state subset and optional binding feedback.
+
+Each model names its calcium state in its family information, next to
+the voltage state (`Ca_i`, `Cai`, `cai` or `calcium_Cai`, depending on the
+model). A model that names none provides no `Cai`.
+
+A model takes a signal from another model only where its own equations
+have the switch for it. `TWorld` has one for the troponin binding rate
+of a tension model: with `troponinFeedback` on, that rate replaces the
+model's own troponin binding in the calcium balance. For any other ionic
+model `troponinFeedback` stops at set-up, because no model consumes the
+rate.
+
+For example, pair `TNNP` with `LandNiederer` for calcium drive or with
+`NashPanfilov` for voltage drive. The CPU batch equivalents use
+`TNNPcompactBatched` with `LandNiedererBatched` or `NashPanfilovBatched`.
+See [shared reaction settings](../electroMechanicalModels/README.md#shared-reaction-in-monodomain-and-bidomain).
+
+## TWorld CUDA execution controls
+
+`TWorldcompactBatched` uses fused Euler execution. Rush–Larsen also has an
+opt-in fused path that retains the established gate exponential updates and
+Euler fallbacks. Set these entries inside the ionic-model dictionary:
+
+```foam
+batchedRushLarsenFusion true;       // Default false: validate the workload benefit.
+batchedCudaDetailedProfiling true;  // Default false: diagnostic runs only.
+```
+
+For four Godunov ionic substeps, RL fusion reduces ten launches to five.
+OpenFOAM profiling records detailed `cardiac::ionic.cuda.*` host scopes when
+the diagnostic switch is enabled. Submission time excludes asynchronous kernel
+execution; `waitAndCurrentDownload` includes waiting for GPU work. Nested
+profile sections are not additive. Keep instrumented runs separate from
+unprofiled benchmarks.

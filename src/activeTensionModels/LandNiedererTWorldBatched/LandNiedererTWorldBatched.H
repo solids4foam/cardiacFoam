@@ -30,6 +30,7 @@ Author
 #define LandNiedererTWorldBatched_H
 
 #include "batchedActiveTensionModel.H"
+#include "landStretchRate.H"
 #include "../LandNiedererTWorld/LandNiedererTWorld_2025Names.H"
 #include "overrideTypeName.H"
 
@@ -44,9 +45,10 @@ class LandNiedererTWorldBatched
     void operator=(const LandNiedererTWorldBatched&) = delete;
 
     mutable scalarField CONSTANTS_;
-    mutable scalarField prevLambda_;
     mutable scalarField lambdaRate_;
-    mutable scalarField restartTa_;
+
+    //- Cap of the stretch rate passed to the model
+    scalar maxLambdaRate_;
 
 protected:
 
@@ -62,6 +64,11 @@ protected:
     virtual label ioNumConstants() const override
     {
         return NUM_CONSTANTS;
+    }
+
+    virtual bool storesStretch() const override
+    {
+        return true;
     }
 
     virtual CouplingSignal driveSignal() const override
@@ -90,7 +97,31 @@ protected:
         return algebraicValues[AV_Ta];
     }
 
+#ifdef HAS_CUDA
+    virtual void prepareCUDAInputs
+    (
+        const scalarField& driveSignals,
+        const scalarField& lambda
+    ) const override;
+
+    virtual void uploadCUDAInputs() const override;
+
+    virtual void launchCUDAKernel() const override;
+
+    virtual void downloadCUDATension(scalarField& Ta) const override;
+#endif
+
 public:
+    label troponinStateIndex() const override { return Ca_TRPN; }
+    void evaluateReaction
+    (
+        label, scalar, const cellOdeInputs&, const cellSignals&,
+        const scalarUList&, scalarUList&, scalarUList&
+    ) const override;
+    void acceptReaction
+    (
+        label, scalar, const cellOdeInputs&, const cellSignals&
+    ) override;
 
     OverrideTypeName("LandNiedererTWorldBatched");
 
@@ -98,16 +129,12 @@ public:
 
     virtual ~LandNiedererTWorldBatched() = default;
 
-    virtual void preconditionToRestingState
-    (
-        const scalarField& restingCai
-    ) override;
-
     virtual Requirements requirements() const override
     {
         Requirements r;
         r.needCai = true;
         r.needVm = false;
+        r.needsLambda = true;
         return r;
     }
 
@@ -124,13 +151,6 @@ public:
         scalarField& Ta
     ) override;
 
-    virtual bool readRestartState(const fvMesh& mesh) override;
-
-    virtual void writeRestartState(const fvMesh& mesh) const override;
-
-    virtual void refreshRestartState(const fvMesh& mesh) override;
-
-    virtual bool restartTension(scalarField& Ta) const override;
 };
 
 } // End namespace Foam

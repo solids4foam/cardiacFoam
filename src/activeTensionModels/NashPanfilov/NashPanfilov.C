@@ -50,18 +50,18 @@ const char* const* Foam::NashPanfilov::ioAlgebraicNames() const
     return NashPanfilovALGEBRAIC_NAMES;
 }
 
-void Foam::NashPanfilov::refreshRestartState(const fvMesh& mesh)
+void Foam::NashPanfilov::refreshRestartState
+(
+    const fvMesh& mesh,
+    const scalarField&
+)
 {
     forAll(STATES_, i)
     {
         scalarField& rates = RATES_[i];
         scalarField& algebraic = ALGEBRAIC_[i];
-        const scalar drive = coupledDriveSignal(i);
-        scalar u =
-            (drive - CONSTANTS_[AC_Vr])
-          / (CONSTANTS_[AC_Vp] - CONSTANTS_[AC_Vr]);
-        u = max(scalar(0.0), min(u, scalar(1.0)));
-        algebraic[AV_u] = u;
+        algebraic[AV_u] =
+            NashPanfilovNormalisedVm(coupledDriveSignal(i), CONSTANTS_.data());
         NashPanfilovcomputeVariables
         (
             scaledTime(mesh.time().value()),
@@ -97,7 +97,6 @@ Foam::NashPanfilov::NashPanfilov
 :
     activeTensionModel(dict, num),
     ODESystem(),
-    odeSolver_(ODESolver::New(*this, dict_)),
     STATES_(num),
     ALGEBRAIC_(num),
     RATES_(num),
@@ -128,31 +127,16 @@ Foam::NashPanfilov::NashPanfilov
         protoStates.data()
     );
 
-    if (dict.found("constants"))
-    {
-        const dictionary& cDict = dict.subDict("constants");
-        for (label k = 0; k < NUM_CONSTANTS; ++k)
-        {
-            const word name(NashPanfilovCONSTANTS_NAMES[k]);
-            if (cDict.found(name))
-            {
-                CONSTANTS_[k] = cDict.get<scalar>(name);
-            }
-        }
-    }
-
-    if (dict.found("initialStates"))
-    {
-        const dictionary& sDict = dict.subDict("initialStates");
-        for (label k = 0; k < NUM_STATES; ++k)
-        {
-            const word name(NashPanfilovSTATES_NAMES[k]);
-            if (sDict.found(name))
-            {
-                protoStates[k] = sDict.get<scalar>(name);
-            }
-        }
-    }
+    readOverrides
+    (
+        dict, "constants", NashPanfilovCONSTANTS_NAMES, NUM_CONSTANTS,
+        CONSTANTS_.data()
+    );
+    readOverrides
+    (
+        dict, "initialStates", NashPanfilovSTATES_NAMES, NUM_STATES,
+        protoStates.data()
+    );
 
     forAll(STATES_, integrationPtI)
     {
@@ -180,14 +164,7 @@ void Foam::NashPanfilov::solveAtPoint
 
     scalar& Ta_i = STATESI[::Ta];
 
-    // Map Vm (mV) to normalized activation variable u in [0,1].
-    scalar uSignal =
-        (driveVal - CONSTANTS_[AC_Vr])
-      / (CONSTANTS_[AC_Vp] - CONSTANTS_[AC_Vr]);
-
-    uSignal = max(scalar(0.0), min(uSignal, scalar(1.0)));
-
-    ALGEBRAICI[::AV_u] = uSignal;
+    ALGEBRAICI[::AV_u] = NashPanfilovNormalisedVm(driveVal, CONSTANTS_.data());
 
     // Nash-Panfilov ODE was derived in the same normalized time used by
     // Aliev-Panfilov (t* = t_ms / 12.9), so convert OpenFOAM seconds first.
@@ -195,6 +172,13 @@ void Foam::NashPanfilov::solveAtPoint
     const scalar tEnd   = scaledTime(currentT_ + currentDt_);
     scalar step         = scaledTime(currentDt_);
 
+    if (!odeSolver_)
+    {
+        odeSolver_ = cellIntegrator::New
+        (
+            *this, cellIntegrationPlan::adaptiveSettings(dict_)
+        );
+    }
     odeSolver_->solve(tStart, tEnd, STATESI, step);
 
     NashPanfilovcomputeVariables
@@ -223,12 +207,8 @@ void Foam::NashPanfilov::derivatives
 ) const
 {
     scalarField ALGEBRAIC_TMP(NUM_ALGEBRAIC, 0.0);
-    scalar uSignal =
-        (currentDriveSignal_ - CONSTANTS_[AC_Vr])
-      / (CONSTANTS_[AC_Vp] - CONSTANTS_[AC_Vr]);
-
-    uSignal = max(scalar(0.0), min(uSignal, scalar(1.0)));
-    ALGEBRAIC_TMP[::AV_u] = uSignal;
+    ALGEBRAIC_TMP[::AV_u] =
+        NashPanfilovNormalisedVm(currentDriveSignal_, CONSTANTS_.data());
 
     NashPanfilovcomputeVariables
     (
@@ -238,6 +218,24 @@ void Foam::NashPanfilov::derivatives
         const_cast<scalarField&>(y).data(),
         ALGEBRAIC_TMP.data()
     );
+}
+
+
+void Foam::NashPanfilov::cellRates
+(
+    label, scalar t, const scalar* y, scalar* rates, const cellOdeInputs&,
+    cellSignals& stage, unsigned, cellGate*
+) const
+{
+    scalar algebraic[NUM_ALGEBRAIC] = {};
+    algebraic[::AV_u] =
+        NashPanfilovNormalisedVm(stage[CouplingSignal::VM], CONSTANTS_.data());
+    const scalar nativePerMs = timeScaleFactor()/1000;
+    NashPanfilovcomputeVariables
+    (
+        t*nativePerMs, CONSTANTS_.data(), rates, const_cast<scalar*>(y), algebraic
+    );
+    rates[::Ta] *= nativePerMs;
 }
 
 
@@ -253,3 +251,18 @@ void Foam::NashPanfilov::jacobian
 }
 
 // ************************************************************************* //
+
+void Foam::NashPanfilov::acceptReaction
+(
+    label i, scalar t, const cellOdeInputs&, const cellSignals& stage
+)
+{
+    auto& a = ALGEBRAIC_[i];
+    a[::AV_u] =
+        NashPanfilovNormalisedVm(stage[CouplingSignal::VM], CONSTANTS_.data());
+    NashPanfilovcomputeVariables
+    (
+        t*timeScaleFactor()/1000, CONSTANTS_.data(), RATES_[i].data(),
+        STATES_[i].data(), a.data()
+    );
+}

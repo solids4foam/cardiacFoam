@@ -70,6 +70,18 @@ public:
 
     virtual ~electroVerificationModel() = default;
 
+    //- Allocate the pre- and post-processing fields on the mesh of Vm, then
+    //  pre-process at Vm
+    void allocateProcessFields
+    (
+        ionicModel& model,
+        volScalarField& Vm,
+        const wordList& preNames,
+        PtrList<volScalarField>& preFields,
+        const wordList& postNames,
+        PtrList<volScalarField>& postFields
+    );
+
     virtual void preProcess
     (
         ionicModel& model,

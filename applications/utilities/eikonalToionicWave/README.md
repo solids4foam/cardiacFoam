@@ -29,7 +29,7 @@ ParaView's OpenFOAM reader leaves out the `0` directory. To see the frame at `t 
 
 The utility names each template after its block and region, such as `left.mCells`, or after its block or region alone, and prints the templates in use. A template with no cells, such as a region whose range of the heterogeneity field no cell falls in, is listed and left out.
 
-A time directory holds one field per file, so the series is as large as `nCells x fields x times x 8 bytes` (12 in ascii), plus at least one 4 kB file-system block per file: on 2.1 million cells, 1 ms frames over 0.8 s are about 27 GB. The utility prints this estimate first and stops when the files would take more than 90 % of the free space. Existing time directories in the output folder stop the run unless `-overwrite` is given.
+Existing time directories in the output folder stop the run unless `-overwrite` is given.
 
 ## Active tension
 

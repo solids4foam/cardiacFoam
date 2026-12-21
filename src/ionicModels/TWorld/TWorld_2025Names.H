@@ -735,4 +735,5 @@ void
 TWorldinitConsts(double* CONSTANTS,double* RATES,double* STATES,int tissueFlag,int sexFlag,const Foam::dictionary& stimulus);
 
 void
-TWorldcomputeVariables(double VOI,double* CONSTANTS,double* RATES,double* STATES,double* ALGEBRAIC,bool solveVmWithinODESolver, const Foam::StimulusProtocol& stimulus);
+TWorldcomputeVariables(double VOI,double* CONSTANTS,double* RATES,double* STATES,double* ALGEBRAIC,bool solveVmWithinODESolver, const Foam::StimulusProtocol& stimulus,
+    const double* compactOccupancy = nullptr, const double* bindingRate = nullptr);

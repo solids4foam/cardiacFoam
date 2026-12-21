@@ -1,12 +1,17 @@
+ionicModel/ionicConstantOverrides.C
 ionicModel/ionicModel.C
+ionicModel/configuredIonicModel.C
+ionicModel/configuredBatchedIonicModel.C
 ionicModel/ionicSelector.C
 ionicModel/ionicHeterogeneity.C
 ionicModel/ionicHeterogeneityOrchestrator.C
 ionicModel/compositeIonicModel.C
+ionicPopulations/ionicPopulations.C
 ionicTemplates/ionicTemplates.C
 ionicTemplates/templateSignalProvider.C
 
 verificationModels/monodomainFDAManufactured/monodomainFDAManufactured.C
+verificationModels/monodomainFDAManufactured/monodomainFDAManufacturedBatched.C
 verificationModels/bidomainFDAManufactured/bidomainFDAManufactured.C
 verificationModels/bathBidomainFDAManufactured/bathBidomainFDAManufactured.C
 

@@ -56,14 +56,6 @@ public:
         label nStates
     );
 
-    // Find intracellular-calcium state index from model state names.
-    // Returns -1 if not found.
-    static label findCaiStateIndex
-    (
-        const char* const stateNames[],
-        label nStates
-    );
-
     // Accepts both RATES_<state> and rates_<state>.
     static bool isRateNameRelaxed
     (

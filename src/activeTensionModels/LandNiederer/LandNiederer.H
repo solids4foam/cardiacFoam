@@ -32,8 +32,9 @@ Author
 #define LandNiederer_H
 
 #include "activeTensionModel.H"
+#include "landStretchRate.H"
 #include "autoPtr.H"
-#include "ODESolver.H"
+#include "cellIntegrator.H"
 #include "ODESystem.H"
 #include "overrideTypeName.H"
 #include "PtrList.H"
@@ -48,24 +49,24 @@ namespace Foam
 class LandNiederer
 :
     public activeTensionModel,
+    public cellOdeModel,
     public ODESystem
 {
     LandNiederer(const LandNiederer&) = delete;
     void operator=(const LandNiederer&) = delete;
 
-    autoPtr<ODESolver> odeSolver_;
+    autoPtr<cellIntegrator> odeSolver_;
 
     PtrList<scalarField> STATES_;
     PtrList<scalarField> ALGEBRAIC_;
     PtrList<scalarField> RATES_;
 
     mutable scalarField CONSTANTS_;
-    scalarField prevLambda_;
+    //- Fibre stretch-rate cap [1/s], as in LandNiedererTWorld
+    scalar maxLambdaRate_;
 
     mutable scalar currentLambda_;
     mutable scalar currentLambdaRate_;
-
-    void updateDerivedConstants();
 
 protected:
 
@@ -110,6 +111,11 @@ protected:
         return NUM_ALGEBRAIC;
     }
 
+    virtual bool storesStretch() const override
+    {
+        return true;
+    }
+
     virtual CouplingSignal driveSignal() const override
     {
         return CouplingSignal::CAI;
@@ -138,6 +144,36 @@ public:
 
     OverrideTypeName("LandNiederer");
 
+    const cellOdeModel* cellOde() const override { return this; }
+    cellStateView cellStorage(unsigned) override
+    {
+        cellStateView view;
+        view.rows = &STATES_;
+        view.width = NUM_STATES;
+        view.points = STATES_.size();
+        return view;
+    }
+    label cellSize(unsigned) const override { return NUM_STATES; }
+    couplingSignalSet requiredSignals(unsigned) const override
+    {
+        return couplingSignalBit(CouplingSignal::CAI)
+             | couplingSignalBit(CouplingSignal::STRETCH)
+             | couplingSignalBit(CouplingSignal::STRETCH_RATE);
+    }
+    couplingSignalSet rateSignals() const override
+    {
+        return tensionRateSignals();
+    }
+    void cellRates
+    (
+        label, scalar, const scalar*, scalar*, const cellOdeInputs&,
+        cellSignals&, unsigned, cellGate*
+    ) const override;
+    void acceptReaction
+    (
+        label, scalar, const cellOdeInputs&, const cellSignals&
+    ) override;
+
     LandNiederer(const dictionary& dict, const label nIntegrationPoints);
 
     virtual ~LandNiederer() = default;
@@ -151,11 +187,15 @@ public:
 
     virtual void writeRestartState(const fvMesh& mesh) const override;
 
+    virtual void refreshRestartState
+    (
+        const fvMesh& mesh,
+        const scalarField& lambda
+    ) override;
+
     virtual bool restartTension(scalarField& Ta) const override;
 
     virtual Requirements requirements() const override;
-
-    virtual void preconditionToRestingState(const scalarField& restingCai) override;
 
     virtual label nEqns() const override
     {

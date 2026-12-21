@@ -29,7 +29,7 @@ mode).
 per region) with the default `system/caseParameters` (`kEnds = 1e7`,
 `deltaT = 1e-5`) but `endTime = 0.05` instead of the tutorial's 0.25: by then
 activation has crossed the slab, `Ta` has risen in its middle and both ends
-have moved about 30% beyond their resting preload. The stiffness sweep and
+have moved about eight times their resting preload. The stiffness sweep and
 the `deltaT = 1e-6` reference are not part of it. It compares
 `regression/springSupportedSlab.reference` (9 rows, values frozen from an
 earlier run of the code):
@@ -54,7 +54,7 @@ earlier run of the code):
 tutorials/electromechanicsProtocols/springSupportedSlab/
 ├── 0/solid/
 │   ├── D                       solidSpringDashpot ends (xMin, xMax), free lateral faces
-│   ├── f0, f0f                 fibres along x
+│   └── f0                      fibres along x
 ├── constant/
 │   ├── physicsProperties       electroMechanicalModel
 │   ├── electroMechanicalProperties   the two regions
@@ -234,8 +234,9 @@ shortening against `kEnds`.
   `fixedDisplacement` on both ends. With both ends fixed and a plane-wave
   stimulus, the displacement is exactly zero at the start, and the solid
   solver's relative-residual check cannot be met.
-- Ta is about 5.7 kPa at t = 0, before any stimulation (the resting output of
-  `LandNiedererTWorld`), so the springs are loaded from the first step.
+- Ta is about 0.2 kPa at t = 0, before any stimulation (the diastolic
+  tension of the pre-paced cell), so the springs are loaded from the first
+  step.
 - The twitch (about 200 ms) is slow compared with the spring–mass periods,
   so the response is nearly quasi-static. A dashpot (`cNormal`,
   `cTangential`) has little effect here.
@@ -244,6 +245,11 @@ shortening against `kEnds`.
 
 **Mesh.** `system/blockMeshDict` uses 40 x 6 x 14 hexahedra on the
 20 x 3 x 7 mm slab, a uniform spacing of 0.5 mm.
+
+**Pre-pacing.** `constant/electro/prePacingProperties` paces one TNNP cell
+with its `LandNiedererTWorld` tension at unit stretch, at 1 Hz, until the
+beat-end states stop changing; each heterogeneity region starts from the
+diastolic ionic and tension states of its cell's last beat.
 
 **Active tension.** `0/solid/Ta` is the initial active tension. The
 electromechanical model registers and solves `Ta`, but the solid model builds

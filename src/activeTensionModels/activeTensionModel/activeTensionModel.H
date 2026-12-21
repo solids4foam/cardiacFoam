@@ -43,6 +43,7 @@ SourceFiles
 #include "error.H"
 #include "label.H"
 #include "runTimeSelectionTables.H"
+#include "cellComponent.H"
 #include "scalarField.H"
 #include "volFields.H"
 #include "wordList.H"
@@ -51,6 +52,8 @@ namespace Foam
 {
 
 class activeTensionModel
+:
+    public cellComponent
 {
 protected:
 
@@ -64,6 +67,10 @@ protected:
     //  Set by the base calculateTension() loop before each solveAtPoint() call
     //  so that derivatives() can read it during ODE sub-steps.
     scalar currentDriveSignal_;
+
+    //- Fibre stretch of each integration point at the last accepted step;
+    //  1 for models that do not use the stretch
+    scalarField prevLambda_;
 
     //- Time at start of current timestep (set by base before loop)
     scalar currentT_;
@@ -81,6 +88,51 @@ protected:
     mutable activeTensionIO::SelectedMapCache debugSelectedPlanCache_;
     mutable activeTensionIO::ExportedNamesCache exportedNamesCache_;
     mutable activeTensionIO::ExportedNamesCache debugNamesCache_;
+
+    //- True when the restart file of this model carries the previous stretch
+    //  of each integration point after its states
+    virtual bool storesStretch() const
+    {
+        return false;
+    }
+
+    //- Read the restart file of the model into states (and prevLambda_ when
+    //  storesStretch()); false when the file does not exist
+    bool readStateFile(const fvMesh& mesh, PtrList<scalarField>& states);
+
+    //- Write the restart file of the model
+    void writeStateFile
+    (
+        const fvMesh& mesh,
+        const PtrList<scalarField>& states
+    ) const;
+
+    //- Overwrite values[i] by the entry names[i] of the sub-dictionary key
+    //  of dict; false when dict has no such sub-dictionary
+    static bool readOverrides
+    (
+        const dictionary& dict,
+        const word& key,
+        const char* const* names,
+        const label n,
+        scalar* values
+    )
+    {
+        if (!dict.found(key))
+        {
+            return false;
+        }
+        const dictionary& overrides = dict.subDict(key);
+        for (label i = 0; i < n; ++i)
+        {
+            const word name(names[i]);
+            if (overrides.found(name))
+            {
+                values[i] = overrides.get<scalar>(name);
+            }
+        }
+        return true;
+    }
 
     // ---- Optional metadata hooks for generic I/O ----
     // Derived classes override these to enable base-class write/export/debug.
@@ -106,6 +158,54 @@ protected:
     }
 
 public:
+        const dictionary& dict() const { return dict_; }
+
+        // The optional exchanges with the ionic model selected by the
+        // dictionary: troponinFeedback selects the troponin binding rate.
+        couplingSignalSet selectedExchanges() const;
+
+        // Optional capability for local ODE assembly.
+        scalar previousStretch(label i) const { return prevLambda_[i]; }
+
+        //- State whose rate is the troponin binding rate of a mounted cell
+        //  system, or -1 when the model has none
+        virtual label troponinStateIndex() const
+        {
+            return -1;
+        }
+
+        //- Signals published by the rates of a mounted component
+        couplingSignalSet tensionRateSignals() const
+        {
+            couplingSignalSet signals =
+                couplingSignalBit(CouplingSignal::ACTIVE_TENSION);
+            if (troponinStateIndex() >= 0)
+            {
+                signals |=
+                    couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE);
+            }
+            return signals;
+        }
+
+        //- Publish the troponin binding rate from the model's rates
+        void publishTroponinRate(const scalar* rates, cellSignals& stage) const
+        {
+            const label stateI = troponinStateIndex();
+            if (stateI >= 0)
+            {
+                stage[CouplingSignal::TROPONIN_BINDING_RATE] = rates[stateI];
+            }
+        }
+        virtual void acceptReaction
+        (
+            label, scalar, const cellOdeInputs&, const cellSignals&
+        )
+        {
+            NotImplemented;
+        }
+        const dictionary& cellSettings() const override { return dict_; }
+        word cellName() const override { return type(); }
+
 
     //- State vector of every integration point, or nullptr
     const PtrList<scalarField>* states() const
@@ -130,7 +230,9 @@ public:
     virtual void writeRestartState(const fvMesh&) const
     {}
 
-    virtual void refreshRestartState(const fvMesh&)
+    //- Evaluate the restarted states at the fibre stretch lambda of each
+    //  integration point
+    virtual void refreshRestartState(const fvMesh&, const scalarField& lambda)
     {}
 
     virtual bool restartTension(scalarField&) const
@@ -197,6 +299,7 @@ public:
         nIntegrationPoints_(nIntegrationPoints),
         providerPtr_(nullptr),
         currentDriveSignal_(0.0),
+        prevLambda_(nIntegrationPoints, 1.0),
         currentT_(0.0),
         currentDt_(0.0)
     {
@@ -367,30 +470,6 @@ public:
         return result;
     }
 
-    scalarField algebraicVariableValues(const label integrationPtI = 0) const
-    {
-        const auto* algebraicPtr = ioAlgebraicPtr();
-        if (!algebraicPtr || algebraicPtr->empty())
-        {
-            return scalarField();
-        }
-
-        if
-        (
-            integrationPtI < 0
-         || integrationPtI >= algebraicPtr->size()
-        )
-        {
-            FatalErrorInFunction
-                << "Requested integration point " << integrationPtI
-                << " but valid range is [0, "
-                << (algebraicPtr->size() - 1) << "]."
-                << exit(FatalError);
-        }
-
-        return (*algebraicPtr)[integrationPtI];
-    }
-
     wordList rateVariableNames() const
     {
         const label nStates = ioNumStates();
@@ -467,23 +546,12 @@ public:
         );
     }
 
-    // Flat list of all available variable names (states + algebraic + rates).
-    // Implemented in base using io* hooks; derived classes may override.
-    virtual wordList availableFieldNames() const;
-
-    // Flat field values at the given integration point.
-    // Implemented in base using io* hooks; derived classes may override.
-    virtual void fieldValues(const label integrationPtI, scalarField& values) const;
-
     //- Return the CouplingSignal this model reads as its drive input.
     //  Active-tension feedback accepts Vm or Cai.
     virtual CouplingSignal driveSignal() const = 0;
 
-    //- Scale the canonical coupling signal for this model.
-    //  Models whose kernel converts the signal internally leave this at 1.0;
-    //  models whose kernel expects the converted unit override it here. Both
-    //  are valid - see the input-convention block at the top of each model's
-    //  maths header for which contract that model follows.
+    //- Scale of the canonical coupling signal in this model's input unit;
+    //  1.0 when the kernel converts the signal itself.
     virtual scalar driveSignalScaleFactor() const
     {
         return 1.0;
@@ -496,10 +564,6 @@ public:
 
     //- Multiplier converting OpenFOAM time (seconds) into this model's own
     //  time unit, e.g. 1000 for a model formulated in ms.
-    //  Deliberately pure virtual, mirroring batchedIonicModel: a defaulted
-    //  1.0 cannot distinguish "this model runs on the OpenFOAM clock" from
-    //  "nobody thought about it", and that ambiguity has already cost us
-    //  once. Every model states its own scale, even when that scale is 1.0.
     virtual scalar timeScaleFactor() const = 0;
 
     //- Convert an OpenFOAM time or interval into model time.
@@ -516,13 +580,6 @@ public:
             provider().signal(integrationPtI, driveSignal())
         );
     }
-
-    //- Pre-condition the model to its resting steady state.
-    //  Called by the coupling harness after the signal provider is wired,
-    //  passing the ionic model's initial (resting) Ca_i in mM.
-    //  Base implementation is a no-op; derived classes that need Ca_i
-    //  preconditioning (e.g. LandNiederer) should override.
-    virtual void preconditionToRestingState(const scalarField& /*restingCai*/) {}
 
     //- Advance ODE and write active tension for a single integration point.
     //  Called by the base calculateTension() loop.
@@ -574,6 +631,7 @@ public:
         scalar t2,
         scalar step
     ) const;
+
 };
 
 } // End namespace Foam
