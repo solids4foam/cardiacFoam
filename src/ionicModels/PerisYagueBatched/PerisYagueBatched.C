@@ -29,7 +29,6 @@ namespace Foam
 
 #include "addToRunTimeSelectionTable.H"
 #include "Pstream.H"
-#include "stimulusIO.H"
 
 #ifdef HAS_CUDA
 namespace Foam
@@ -164,34 +163,11 @@ void Foam::PerisYagueBatched::evaluateHotPathState
     scalarUList& supportValues
 ) const
 {
-    scalarField& cellConstants = constants(cellI);
-    scalarField algebraics(NUM_ALGEBRAIC, 0.0);
-    evaluateState(cellI, modelTime, stateValues, rateValues, algebraics);
-
-    projectGatesToSupport(cellConstants, algebraics, supportValues);
-
-    const scalar Irel =
-        cellConstants[AC_krel]
-       *stateValues[ryr_u]*stateValues[ryr_u]
-       *stateValues[ryr_v]
-       *stateValues[ryr_w]
-       *(stateValues[calcium_CaRel] - stateValues[calcium_Cai]);
-
-    const scalar Fn =
-        1e-12*cellConstants[AC_V_rel]*Irel
-      - 5e-13/cellConstants[AC_F]
-       *(0.5*algebraics[AV_ICaL] - 0.2*algebraics[AV_INaCa])
-       *cellConstants[AC_Cm];
-
-    // Same expressions as PerisYague_2022Batch.H (v_inf_ryr, v_tau_ryr)
-    supportValues[PERISYAGUE_BATCH_SUPPORT_gInf_ryr_v] =
-        1.0 - divOnePlusExp(1.0, -(Fn - 6.835e-14)/cellConstants[AC_c2]);
-
-    supportValues[PERISYAGUE_BATCH_SUPPORT_tau_ryr_v] =
-        1.91
-      + divOnePlusExp(2.09, -(Fn - cellConstants[AC_c1])/cellConstants[AC_c2]);
-
-    supportValues[PERISYAGUE_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
+    evaluateHotPathKernel
+    (
+        [](auto&&... a) { PerisYagueComputeVariablesBatch(a...); },
+        cellI, modelTime, stateValues, rateValues, supportValues
+    );
 }
 
 

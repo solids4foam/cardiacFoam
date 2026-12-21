@@ -28,7 +28,6 @@ namespace Foam
 }
 #include "addToRunTimeSelectionTable.H"
 #include "ionicModelIO.H"
-#include "stimulusIO.H"
 #include "Pstream.H"
 
 #ifdef HAS_CUDA
@@ -177,12 +176,11 @@ void Foam::TNNPBatched::evaluateHotPathState
     scalarUList& supportValues
 ) const
 {
-    scalarField& cellConstants = constants(cellI);
-    scalarField algebraics(NUM_ALGEBRAIC, 0.0);
-    evaluateState(cellI, modelTime, stateValues, rateValues, algebraics);
-
-    projectGatesToSupport(cellConstants, algebraics, supportValues);
-    supportValues[TNNP_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
+    evaluateHotPathKernel
+    (
+        [](auto&&... a) { TNNPComputeVariablesBatch(a...); },
+        cellI, modelTime, stateValues, rateValues, supportValues
+    );
 }
 
 
