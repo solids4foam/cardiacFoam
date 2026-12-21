@@ -57,9 +57,9 @@ class sequentialElectroMechanical
 {
     // Private data
 
-        //- Active tension field registered on the solid mesh.
-        //  Populated each time step by activeTensionModel::calculateTension()
-        //  and picked up by electroMechanicalLaw via objectRegistry lookup.
+        //- Active tension field registered on the solid mesh, in Pa.
+        //  Mapped each time step from electroTa_ and picked up by
+        //  electroMechanicalLaw via objectRegistry lookup.
         volScalarField Ta_;
 
         //- Scaling factor applied to activeTensionModel output before writing
@@ -67,7 +67,13 @@ class sequentialElectroMechanical
         //  Default: 1e3 (kPa -> Pa).  Set to 1.0 for dimensionless models.
         scalar TaScale_;
 
-        //- Per-cell fibre stretch passed to calculateTension().
+        //- Active tension of the cells of the electro mesh, in the units of
+        //  the active tension model. Written each time step by the cell
+        //  reaction or by activeTensionModel::calculateTension().
+        scalarField electroTa_;
+
+        //- Fibre stretch of the cells of the electro mesh, read by the active
+        //  tension model.
         //  lambda = sqrt(f0.C.f0) computed from the solid deformation
         //  gradient by updateLambda(); 1.0 in the undeformed reference state.
         scalarField lambdaField_;
@@ -85,7 +91,11 @@ class sequentialElectroMechanical
 
     // Private Member Functions
 
+        //- Map electroTa_ to the solid and scale it into Ta_
+        void updateTa();
+
         //- Update lambdaField_ (fibre stretch) from the solid deformation.
+        //  Evaluated on the solid mesh and mapped to the electro mesh.
         //  lambda = sqrt(f0 & C & f0) = mag(F & f0), with F = I + grad(D)^T.
         //  Uses the displacement from the previous converged step (explicit
         //  coupling), consistent with the sequential scheme.

@@ -26,7 +26,8 @@ Description
     derived classes for the coupling scheme.
 
     constant/electroMechanicalProperties selects the model and holds its
-    coupling flat: electroRegion, solidRegion and the keys the model reads.
+    coupling flat: electroRegion, solidRegion, electroSolidMapping and the
+    keys the model reads.
     constant/activeTensionProperties holds the active-tension model.
 
 Author
@@ -46,6 +47,7 @@ SourceFiles
 #include "runTimeSelectionTables.H"
 #include "electroModel.H"
 #include "solidModel.H"
+#include "electroSolidMapping.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -71,6 +73,9 @@ class electroMechanicalModel
 
         //- Solid solver
         autoPtr<solidModel> solid_;
+
+        //- Mapping of cell values between the electro and solid meshes
+        autoPtr<electroSolidMapping> mapping_;
 
 
     // Private Member Functions
@@ -184,6 +189,12 @@ public:
             solidModel& solid()
             {
                 return solid_();
+            }
+
+            //- Return the mapping between the electro and solid meshes
+            const electroSolidMapping& mapping() const
+            {
+                return mapping_();
             }
 
         // Edit

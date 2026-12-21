@@ -12,6 +12,10 @@ breaks existing cases with **Breaking**.
 
 ### Added
 
+- `electroSolidMapping` in `electroMechanicalProperties` selects how the active
+  tension and the fibre stretch pass between the electro and solid meshes. The
+  default and so far only type, `directMap`, passes them by cell index, as
+  before; existing cases need no change (#97).
 - Coupled cell integration (`cellOdeModels`): an ionic and an active-tension
   model advance as one system per cell, in the same stages, in the
   myocardium reaction step (monodomain, bidomain), the single-cell solver

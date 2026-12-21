@@ -99,7 +99,7 @@ void conformingRegions::check(const fvMesh& electroMesh, const fvMesh& solidMesh
     )
     {
         FatalErrorInFunction
-            << "sequentialElectroMechanical requires conforming meshes "
+            << "electroSolidMapping directMap requires conforming meshes "
             << "(same cell count). Solid has "
             << returnReduce(solidMesh.nCells(), sumOp<label>())
             << " cells, electro has "
@@ -146,8 +146,8 @@ void conformingRegions::check(const fvMesh& electroMesh, const fvMesh& solidMesh
     if (nMismatched)
     {
         FatalErrorInFunction
-            << "sequentialElectroMechanical requires the same mesh, with the "
-            << "same cell order, in both regions: it passes the active "
+            << "electroSolidMapping directMap requires the same mesh, with "
+            << "the same cell order, in both regions: it passes the active "
             << "tension and the fibre stretch by cell index. The cell centres "
             << "of regions " << electroMesh.name() << " and "
             << solidMesh.name() << " differ in " << nMismatched << " of "
