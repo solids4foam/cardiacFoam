@@ -459,9 +459,9 @@ protected:
             return false;
         }
 
-        // A cell system on the host advances the host arrays. From then on
-        // this model stays on the host.
-        void releaseDeviceForSharedCellSystem()
+        //- A cell system on the host advances the host arrays. From then on
+        //  this model stays on the host.
+        void useHost() override
         {
 #ifdef HAS_CUDA
             if (!useDevice_) return;

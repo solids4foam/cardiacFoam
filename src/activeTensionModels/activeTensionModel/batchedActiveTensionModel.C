@@ -318,7 +318,7 @@ void batchedActiveTensionModel::prepareSolveScratch(const label nThreads) const
 }
 
 
-void batchedActiveTensionModel::releaseDeviceForSharedCellSystem()
+void batchedActiveTensionModel::useHost()
 {
 #ifdef HAS_CUDA
     if (!cudaEnabled_) return;

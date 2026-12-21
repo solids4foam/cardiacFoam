@@ -167,12 +167,9 @@ class ionicModel
             return reactionCurrent(i, reactionEnd_, stage, exchanges);
         }
         //- End of the interval of every point of a system on the device, in
-        //  place of endReaction: the current of every point
-        virtual void endReactions(scalarField&)
-        {
-            FatalErrorInFunction << type() << " has no points on the device"
-                << exit(FatalError);
-        }
+        //  place of endReaction: the current of every point. Only a model
+        //  that can be on the device is called.
+        virtual void endReactions(scalarField&) {}
         //- End of the interval of every point, after endReaction
         virtual void finishReaction() {}
 

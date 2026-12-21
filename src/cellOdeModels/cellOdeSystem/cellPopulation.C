@@ -120,9 +120,6 @@ void cellPopulation::advance(label first, label count, scalar from, scalar to)
 {
     if (device_.valid())
     {
-        if (first != 0 || count != size())
-            FatalErrorInFunction << "A population on the device advances all"
-                << " its points" << exit(FatalError);
         advanceDevice(from, to);
         return;
     }

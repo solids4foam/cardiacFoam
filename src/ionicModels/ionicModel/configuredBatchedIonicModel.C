@@ -538,7 +538,7 @@ bool configuredBatchedIonicModel::supportsReactionDevice
     cellOdeMethods::method m, unsigned exchanges
 ) const
 {
-    return onDevice() && metadata_.deviceLauncher
+    return metadata_.deviceLauncher
         && m != cellOdeMethods::adaptive
         && !cellOde()->requiredSignals(exchanges);
 }

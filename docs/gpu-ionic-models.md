@@ -68,8 +68,8 @@ system. It runs on the device when both models are there and their methods
 are fixed (`euler`, `RL1`, `RL2` for the ionic model, `euler` for the tension
 model) and `troponinFeedback no`: the monodomain and bidomain reaction step,
 `eikonalIonic` (each cell evaluated in its pulse window at its own trial
-time), the single-cell solver and pre-pacing. The single cells of pre-pacing run
-on the host, since one cell does not fill a device. Each model keeps its states on the device and runs its
+time) and the single-cell solver. The single cells of pre-pacing run on the
+host, since one cell does not fill a device. Each model keeps its states on the device and runs its
 own kernels; the system holds the signal rows they exchange. The log states
 `Shared cellular reaction: ... on the device`. Troponin feedback and adaptive
 solvers run the system on the host; `auto` selects the host there and `cuda`
