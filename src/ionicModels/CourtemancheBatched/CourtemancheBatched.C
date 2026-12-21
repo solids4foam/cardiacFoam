@@ -29,7 +29,6 @@ namespace Foam
 
 #include "addToRunTimeSelectionTable.H"
 #include "Pstream.H"
-#include "stimulusIO.H"
 
 #ifdef HAS_CUDA
 namespace Foam
@@ -164,21 +163,10 @@ void Foam::CourtemancheBatched::evaluateHotPathState
     scalarUList& supportValues
 ) const
 {
-    const StimulusProtocolPOD stimulus =
-        stimulusIO::toPOD(stimulusProtocol());
-
-    CourtemancheComputeVariablesBatch
+    evaluateHotPathKernel
     (
-        modelTime,
-        constants(cellI).data(),
-        1,
-        0,
-        1,
-        const_cast<scalarUList&>(stateValues).data(),
-        rateValues.data(),
-        supportValues.data(),
-        solveVmWithinODESolver(),
-        stimulus
+        [](auto&&... a) { CourtemancheComputeVariablesBatch(a...); },
+        cellI, modelTime, stateValues, rateValues, supportValues
     );
 }
 

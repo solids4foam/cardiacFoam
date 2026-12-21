@@ -30,7 +30,6 @@ namespace Foam
 
 #include "addToRunTimeSelectionTable.H"
 #include "Pstream.H"
-#include "stimulusIO.H"
 
 #ifdef HAS_CUDA
 namespace Foam
@@ -165,28 +164,11 @@ void Foam::FabbriBatched::evaluateHotPathState
     scalarUList& supportValues
 ) const
 {
-    scalarField& cellConstants = constants(cellI);
-    scalarField algebraics(NUM_ALGEBRAIC, 0.0);
-    evaluateState(cellI, modelTime, stateValues, rateValues, algebraics);
-
-    projectGatesToSupport(cellConstants, algebraics, supportValues);
-
-    supportValues[FABBRI_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
-
-    const FabbriFastStateDerivatives dfdy =
-        FabbriFastStateSelfDerivatives
-        (
-            cellConstants.cdata(),
-            stateValues[Ca_i],
-            stateValues[Buffer_fCMi],
-            stateValues[Buffer_fCMs],
-            stateValues[Buffer_fTC],
-            stateValues[Buffer_fTMC],
-            stateValues[Buffer_fTMM],
-            stateValues[SR_O]
-        );
-    supportValues[FABBRI_BATCH_SUPPORT_dfdy_Ca_i] = dfdy.Ca_i;
-    supportValues[FABBRI_BATCH_SUPPORT_dfdy_Ca_sub] = dfdy.Ca_sub;
+    evaluateHotPathKernel
+    (
+        [](auto&&... a) { FabbriComputeVariablesBatch(a...); },
+        cellI, modelTime, stateValues, rateValues, supportValues
+    );
 }
 
 

@@ -30,7 +30,6 @@ namespace Foam
 
 #include "addToRunTimeSelectionTable.H"
 #include "Pstream.H"
-#include "stimulusIO.H"
 
 #ifdef HAS_CUDA
 namespace Foam
@@ -165,13 +164,11 @@ void Foam::StewartBatched::evaluateHotPathState
     scalarUList& supportValues
 ) const
 {
-    scalarField& cellConstants = constants(cellI);
-    scalarField algebraics(NUM_ALGEBRAIC, 0.0);
-    evaluateState(cellI, modelTime, stateValues, rateValues, algebraics);
-
-    projectGatesToSupport(cellConstants, algebraics, supportValues);
-
-    supportValues[STEWART_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
+    evaluateHotPathKernel
+    (
+        [](auto&&... a) { StewartComputeVariablesBatch(a...); },
+        cellI, modelTime, stateValues, rateValues, supportValues
+    );
 }
 
 

@@ -30,7 +30,6 @@ namespace Foam
 
 #include "addToRunTimeSelectionTable.H"
 #include "Pstream.H"
-#include "stimulusIO.H"
 
 #ifdef HAS_CUDA
 namespace Foam
@@ -165,33 +164,11 @@ void Foam::GrandiBatched::evaluateHotPathState
     scalarUList& supportValues
 ) const
 {
-    scalarField& cellConstants = constants(cellI);
-    scalarField algebraics(NUM_ALGEBRAIC, 0.0);
-    evaluateState(cellI, modelTime, stateValues, rateValues, algebraics);
-
-    projectGatesToSupport(cellConstants, algebraics, supportValues);
-
-    supportValues[GRANDI_BATCH_SUPPORT_Iion_cm] = algebraics[Iion_cm];
-
-    const GrandiFastStateDerivatives dfdy =
-        GrandiFastStateSelfDerivatives
-        (
-            cellConstants.cdata(),
-            stateValues[Ca_i],
-            stateValues[Ca_sr],
-            stateValues[Csqn],
-            stateValues[buffCa_SLL_jn],
-            stateValues[buffCa_SLH_jn],
-            stateValues[buffCa_SLL_sl],
-            stateValues[buffCa_SLH_sl],
-            stateValues[ryr_o]
-        );
-    supportValues[GRANDI_BATCH_SUPPORT_dfdy_Ca_jn] = dfdy.Ca_jn;
-    supportValues[GRANDI_BATCH_SUPPORT_dfdy_Ca_sl] = dfdy.Ca_sl;
-    supportValues[GRANDI_BATCH_SUPPORT_dfdy_Ca_sr] = dfdy.Ca_sr;
-    supportValues[GRANDI_BATCH_SUPPORT_dfdy_Csqn] = dfdy.Csqn;
-    supportValues[GRANDI_BATCH_SUPPORT_dfdy_Ca_sr_Csqn] = dfdy.Ca_sr_Csqn;
-    supportValues[GRANDI_BATCH_SUPPORT_dfdy_Csqn_Ca_sr] = dfdy.Csqn_Ca_sr;
+    evaluateHotPathKernel
+    (
+        [](auto&&... a) { GrandiComputeVariablesBatch(a...); },
+        cellI, modelTime, stateValues, rateValues, supportValues
+    );
 }
 
 
