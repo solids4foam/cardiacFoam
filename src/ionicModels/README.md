@@ -170,6 +170,23 @@ is listed here, with the reason in the model's own README.
 
 Under a shock `Vm` can reach volts and `Cai` far exceeds its physiological range, where a gate expression such as `1/(1 + exp(x))` would overflow and `FOAM_SIGFPE` would stop the run. The models evaluate these forms through `ionicModel/safeSigmoid.H`: the original expression wherever it does not overflow, the same value written with `exp(-x)` beyond. Other exponentials still bound the range; in `TNNP`, `alpha_h` overflows below about -4.9 V and the L-type calcium term above about +9.5 V.
 
+### Clamps and guards
+
+The models keep a clamp or guard only where a run can reach it. Those that remain:
+
+| Where | What | Why it stays |
+| --- | --- | --- |
+| `BuenoOrovio` | `wInfty` uses `max(u, 0)` | reached whenever `u < 0`: a hyperpolarising stimulus, a shock or a diffusion undershoot, where `wInfty` would exceed 1 |
+| Courtemanche, Gaur, Grandi, PerisYague, Stewart, TNNP, Trovato | `fabs(x) < 1e-4` at the removable 0/0 points of rate and GHK expressions, evaluated with `xOverExpm1` and `ghkDrivingForce` | `Vm` passes through these bands during the upstroke; they give the exact limit where the formula gives 0/0 |
+| `ToRORd_dynCl`, `TWorld` | `tau_rel >= 0.001` | published (O'Hara-Rudy) |
+| `TWorld` | the embedded Land limits on `Ca_TRPN`, `lambda`, `Lfac`, `ca50` | published |
+| Rush-Larsen updates (`ionicModel/rushLarsenUpdate.H`) | the series of `exponentialStep` when the self-derivative is near 0 | exact limit, reached by states whose rate does not depend on themselves |
+| Cell integrator (`cellOdeModels`) | `tau > VSMALL` | separates gates from the other states, which carry `tau = 0` and advance with Euler |
+| `safeSigmoid.H` | see [Extreme potentials](#extreme-potentials) | shocks only |
+| `Fabbri` | its guards, `tau_y` and `Ca_jsr` floors included, are left as they are | a sinoatrial and Purkinje model, not part of the audit |
+
+The piecewise gate definitions (`h` and `j` at -40 mV and the like) are the published models, not clamps.
+
 ### Verification models
 
 Three manufactured-solution models, used by [verificationModels](../verificationModels/README.md): `monodomainFDAManufactured`, `bidomainFDAManufactured` and `bathBidomainFDAManufactured`.
