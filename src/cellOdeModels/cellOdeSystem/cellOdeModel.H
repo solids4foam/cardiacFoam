@@ -124,6 +124,24 @@ struct cellBatch
     label point(label lane) const { return view->point(first+lane); }
 };
 
+// Lanes of a population advanced on the device, one thread per lane. The
+// population owns the signal rows on the device, signal-major: the row of
+// signal s holds count values from signals + s*count. A model's states stay
+// in its own device storage; pointMap (device) takes a lane to the model's
+// point, or is nullptr when lane and point coincide.
+struct cellDeviceBatch
+{
+    label count = 0;
+    double* signals = nullptr;
+    const int* pointMap = nullptr;
+    scalar time = 0;
+    label substep = 0;
+    unsigned exchanges = 0;
+    //- Evaluation of the accepted state at the end of the interval
+    bool observe = false;
+    double* row(const CouplingSignal s) const { return signals + int(s)*count; }
+};
+
 // Components expose state signals before any rates are evaluated.
 // Rate dependencies must admit a single pass in some order.
 class cellOdeModel
@@ -152,6 +170,20 @@ public:
     {
         return m == cellOdeMethods::adaptive || m == cellOdeMethods::euler;
     }
+    //- Whether the model integrates its block with method m on the device,
+    //  from its own device storage. The device stages below are called only
+    //  for such a model.
+    virtual bool supportsDevice(cellOdeMethods::method, unsigned) const
+    {
+        return false;
+    }
+    virtual void publishDevice(const cellDeviceBatch&) const {}
+    virtual void ratesDevice(const cellDeviceBatch&) const {}
+    virtual void advanceDevice
+    (
+        const cellDeviceBatch&, scalar h, cellOdeMethods::method
+    ) const {}
+
     //- Signals read from the state, known before any rate
     virtual couplingSignalSet stateSignals() const { return 0; }
     //- Signals computed with the rates

@@ -118,11 +118,25 @@ public:
     void advanceBatch(const cellBatch&, scalar, cellOdeMethods::method) const override;
     bool supports(cellOdeMethods::method, unsigned) const override;
     void publishBatch(const cellBatch&) const override;
+    bool supportsDevice(cellOdeMethods::method m, unsigned exchanges) const override
+    {
+        return supportsReactionDevice(m, exchanges);
+    }
+    void publishDevice(const cellDeviceBatch& batch) const override
+    {
+        reactionPublishDevice(batch);
+    }
+    void advanceDevice
+    (
+        const cellDeviceBatch& batch, scalar, cellOdeMethods::method
+    ) const override
+    {
+        reactionAdvanceDevice(batch);
+    }
     void prepareReaction(label, scalar, cellOdeInputs&) override;
     scalar reactionCurrent(label, scalar, const cellSignals&, unsigned) override;
     cellStateView cellStorage(unsigned exchanges) override
     {
-        releaseDeviceForSharedCellSystem();
         cellStateView view;
         view.width = NUM_STATES;
         view.points = nCells();

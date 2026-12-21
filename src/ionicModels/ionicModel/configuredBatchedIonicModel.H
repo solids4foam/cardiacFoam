@@ -88,6 +88,38 @@ protected:
     bool deviceFusedRushLarsen_ = false;
     //- Profiling scopes around the phases of a device step
     bool profileCudaPhases_ = false;
+
+    //- Interval of a device step, alone or mounted
+    struct deviceInterval
+    {
+        label N = 0;
+        label nSub = 1;
+        label vmStateI = 0;
+        scalar tStart = 0;
+        scalar dtModel = 0;
+        scalar dtSubstep = 0;
+        bool solveVm = false;
+        bool useVmExtrapolant = false;
+        bool reuseVoltageSupport = false;
+        bool euler = false;
+        batchedDeviceArgs args;
+        batchedDeviceKernel ratesKernel = batchedDeviceKernel::rates;
+    };
+    mutable deviceInterval interval_;
+    //- A mounted interval with points on this rank is open
+    bool deviceActive_ = false;
+
+    //- Set up the interval on the device: false without points
+    bool beginDeviceInterval
+    (
+        scalar stepStartTime, scalar deltaT, const scalarField* Vm
+    );
+    //- Voltage of the points at model time t, from the extrapolant
+    void deviceVoltage(scalar t) const;
+    //- Update of substep sub, the voltage of its start already applied
+    void deviceSubstep(label sub) const;
+    //- Current at the end of the interval
+    void endDeviceInterval(scalarField& Im) const;
 #endif
 
     configuredBatchedIonicModel
@@ -433,9 +465,18 @@ public:
         if (adaptiveReaction()) reaction_.prepare(i, volts, input);
         else reaction_.flags(input);
     }
+    bool onDevice() const override;
+    void useHost() override { releaseDeviceForSharedCellSystem(); }
+    void beginReaction(scalar start, scalar dt, const scalarField* Vm) override;
+    void endReactions(scalarField& current) override;
+    void finishReaction() override;
+    //- Device stages of the mounted block: the voltage and the published
+    //  signals of a substep or of the end, and the update of a substep
+    bool supportsReactionDevice(cellOdeMethods::method, unsigned exchanges) const;
+    void reactionPublishDevice(const cellDeviceBatch&) const;
+    void reactionAdvanceDevice(const cellDeviceBatch&) const;
     cellStateView cellStorage(unsigned) override
     {
-        releaseDeviceForSharedCellSystem();
         cellStateView view;
         view.width = familyInfo().nStates;
         view.points = nCells();

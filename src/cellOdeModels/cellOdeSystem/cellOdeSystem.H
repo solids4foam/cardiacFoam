@@ -36,6 +36,8 @@ struct cellOdeLayout
     label points = 0;
     //- Points advanced together by a fixed-step plan
     label batch = 1;
+    //- A fixed-step plan advances all the points on the device
+    bool device = false;
 };
 
 // Local mathematical evaluator. Components outlive this non-owning assembly.
@@ -45,6 +47,7 @@ class cellOdeSystem
     struct block
     {
         const cellOdeModel* model;
+        size_t index;
         label offset;
         unsigned required;
         cellStateView view;
@@ -69,6 +72,17 @@ public:
         size_t b, cellBatch batch, scalar h, cellOdeMethods::method m
     ) const;
 
+    //- Device counterparts of evaluateBatch and advanceBatch; maps holds
+    //  each block's device point map
+    void evaluateDevice
+    (
+        cellDeviceBatch batch, const std::vector<const int*>& maps
+    ) const;
+    void advanceDevice
+    (
+        size_t b, cellDeviceBatch batch, const std::vector<const int*>& maps,
+        scalar h, cellOdeMethods::method m
+    ) const;
     cellSignals evaluate
     (
         label point, scalar t, const scalarField& y, scalarField& rates,

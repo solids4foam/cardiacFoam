@@ -231,7 +231,11 @@ tissue pre-pacing hold one.
   each ionic population its voltage and SBDF2 rate (`beginReaction`),
   advances the pair over the step, then takes `Iion` from the ionic model
   (`endReaction`) and the unscaled tension from the accepted state, and
-  lets the tension model store the accepted stretch.
+  lets the tension model store the accepted stretch. A population on the
+  device advances all its cells at once; the tension comes from the
+  device observation of the accepted states (`observeDevice`), the current
+  from `endReactions`, and the tension model keeps its stretch history on
+  the host.
 - `advance(start, dt)` is the same step for points excited at their
   activation time: instead of the voltage, each point's input is its
   pulse window, evaluated at every trial time; all points advance

@@ -134,6 +134,23 @@ autoPtr<cellPopulation> mount
                 << exit(FatalIOError);
     }
 
+    // One backend for the whole system: the device when every member keeps
+    // its states there and integrates its block there with its method.
+    bool device = !plan.adaptive() && cellDeviceMemory::available();
+    for (size_t i=0; i<members.size(); ++i)
+    {
+        device = device && members[i].model->onDevice()
+            && components[i]->supportsDevice
+               (
+                   plan.components[i].scheme, layout.exchanges
+               );
+    }
+    if (!device)
+    {
+        for (const mountedModel& m : members) m.model->useHost();
+    }
+    layout.device = device;
+
     for (const mountedModel& m : members)
     {
         layout.storage.push_back(m.model->cellStorage(layout.exchanges));

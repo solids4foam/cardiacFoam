@@ -160,57 +160,58 @@ void configuredBatchedIonicModel::prepareIOAccess
 }
 
 
-void configuredBatchedIonicModel::solveOnDevice
+bool configuredBatchedIonicModel::beginDeviceInterval
 (
     const scalar stepStartTime,
     const scalar deltaT,
-    const scalarField& Vm,
-    scalarField& Im
+    const scalarField* Vm
 )
 {
     cudaPhase hostPrepare(profileCudaPhases_, "cardiac::ionic.cuda.hostPrepare");
-    const label N = nCells();
-    if (N == 0)
+    deviceInterval& s = interval_;
+    s.N = nCells();
+    if (s.N == 0)
     {
-        clearVmRate();
-        return;
+        return false;
     }
     announceCudaExecution();
     const ionicModelFamilyInfo& d = metadata_;
-    const label nSub = nSubsteps();
-    const scalar dtModel = deltaT*timeScaleFactor();
-    const scalar dtSubstep = dtModel/scalar(nSub);
-    const scalar tStart = stepStartTime*timeScaleFactor();
-    const bool solveVm = solveVmWithinODESolver();
-    const label vmStateI = voltageStateIndex();
-    const bool useVmExtrapolant = hasVmRate() && !solveVm;
-    const bool reuseVoltageSupport =
+    s.nSub = nSubsteps();
+    s.dtModel = deltaT*timeScaleFactor();
+    s.dtSubstep = s.dtModel/scalar(s.nSub);
+    s.tStart = stepStartTime*timeScaleFactor();
+    s.solveVm = solveVmWithinODESolver();
+    s.vmStateI = voltageStateIndex();
+    s.useVmExtrapolant = hasVmRate() && !s.solveVm;
+    s.reuseVoltageSupport =
         d.hasDeviceVariant(batchedDeviceVariant::reuseVoltageGateSupport)
      && canReuseVoltageGateSupport(voltageGateSupportReusable());
-    const bool euler = useEulerIntegrator();
+    s.euler = useEulerIntegrator();
+    const label N = s.N;
+    const label vmStateI = s.vmStateI;
 
-    if (useVmExtrapolant)
+    if (s.useVmExtrapolant)
     {
-        buildVmExtrapolant(deltaT, dtModel, Vm);
+        buildVmExtrapolant(deltaT, s.dtModel, *Vm);
     }
 
     stimulusPOD_ = stimulusIO::toPOD(stimulusProtocol());
 
-    if (!solveVm)
+    if (!s.solveVm)
     {
         for (label cellI = 0; cellI < N; ++cellI)
         {
-            state(cellI, vmStateI) = vmToState(Vm[cellI]);
+            state(cellI, vmStateI) = vmToState((*Vm)[cellI]);
         }
     }
 
     markIODirty();
-    setIOEvaluationModelTime(tStart);
+    setIOEvaluationModelTime(s.tStart);
 
     hostPrepare.stop();
     cudaPhase constantsUpload(profileCudaPhases_, "cardiac::ionic.cuda.allocateAndConstants");
     prepareCudaStorage(CONSTANTS_);
-    if (useVmExtrapolant)
+    if (s.useVmExtrapolant)
     {
         cuda_.uploadVmExtrapolant
         (
@@ -232,7 +233,7 @@ void configuredBatchedIonicModel::solveOnDevice
             static_cast<std::size_t>(N)
         );
     }
-    else if (!solveVm)
+    else if (!s.solveVm)
     {
         cuda_.syncStateSliceHostToDevice
         (
@@ -243,9 +244,10 @@ void configuredBatchedIonicModel::solveOnDevice
     }
     stateUpload.stop();
 
-    batchedDeviceArgs args;
-    args.t = tStart;
-    args.dt = dtSubstep;
+    batchedDeviceArgs& args = s.args;
+    args = batchedDeviceArgs();
+    args.t = s.tStart;
+    args.dt = s.dtSubstep;
     args.constants = cuda_.d_constants;
     args.cellConstants =
         hasHeterogeneousConstants() ? cuda_.d_cellConstants : nullptr;
@@ -255,133 +257,283 @@ void configuredBatchedIonicModel::solveOnDevice
     args.rates = cuda_.d_rates;
     args.support = cuda_.d_support;
     args.Im = cuda_.d_Im;
-    args.solveVm = solveVm;
+    args.solveVm = s.solveVm;
     args.vmStateI = static_cast<int>(vmStateI);
     args.IionSlot = static_cast<int>(d.IionSlot);
     args.IionScale = d.IionScale;
     args.stimulus = stimulusPOD_;
+    s.ratesKernel = s.reuseVoltageSupport
+        ? batchedDeviceKernel::ratesReusingVoltageSupport
+        : batchedDeviceKernel::rates;
+    return true;
+}
 
+
+void configuredBatchedIonicModel::deviceVoltage(const scalar t) const
+{
+    const deviceInterval& s = interval_;
+    if (!s.useVmExtrapolant) return;
+    cudaPhase predict(profileCudaPhases_, "cardiac::ionic.cuda.voltagePredictSubmit");
+    cuda_.applyVmExtrapolant
+    (
+        static_cast<double>(t),
+        static_cast<double>(s.tStart),
+        static_cast<std::size_t>(s.vmStateI),
+        static_cast<std::size_t>(s.N)
+    );
+}
+
+
+void configuredBatchedIonicModel::deviceSubstep(const label sub) const
+{
+    deviceInterval& s = interval_;
+    const ionicModelFamilyInfo& d = metadata_;
+    batchedDeviceArgs& args = s.args;
+    const scalar tSub = s.tStart + scalar(sub)*s.dtSubstep;
     const auto launch = [&](const batchedDeviceKernel kernel, const scalar t)
     {
         args.t = t;
         d.deviceLauncher(kernel, args);
     };
-    const batchedDeviceKernel ratesKernel = reuseVoltageSupport
-        ? batchedDeviceKernel::ratesReusingVoltageSupport
-        : batchedDeviceKernel::rates;
-    const auto applyVmExtrapolant = [&](const scalar t)
-    {
-        cuda_.applyVmExtrapolant
-        (
-            static_cast<double>(t),
-            static_cast<double>(tStart),
-            static_cast<std::size_t>(vmStateI),
-            static_cast<std::size_t>(N)
-        );
-    };
 
-    // Submission timing excludes asynchronous kernel execution; use a CUDA
-    // trace for kernel durations. The final blocking download waits for
-    // completion.
-    cudaPhase submit(profileCudaPhases_, "cardiac::ionic.cuda.submit");
-    for (label sub = 0; sub < nSub; ++sub)
+    if (s.euler && deviceFusedEuler_)
     {
-        const scalar tSub = tStart + scalar(sub)*dtSubstep;
-        if (useVmExtrapolant)
-        {
-            cudaPhase predict(profileCudaPhases_, "cardiac::ionic.cuda.voltagePredictSubmit");
-            applyVmExtrapolant(tSub);
-        }
-        if (euler && deviceFusedEuler_)
-        {
-            cudaPhase fused(profileCudaPhases_, "cardiac::ionic.cuda.fusedEulerSubmit");
-            args.dt = dtSubstep;
-            launch(batchedDeviceKernel::eulerStep, tSub);
-        }
-        else if (!euler && deviceFusedRushLarsen_ && !useRushLarsen2())
-        {
-            cudaPhase fused(profileCudaPhases_, "cardiac::ionic.cuda.fusedRushLarsenSubmit");
-            args.dt = dtSubstep;
-            launch
-            (
-                reuseVoltageSupport && sub > 0
-              ? batchedDeviceKernel::rushLarsenStepReusingVoltageSupport
-              : batchedDeviceKernel::rushLarsenStep,
-                tSub
-            );
-        }
-        else
-        {
-            cudaPhase rhs(profileCudaPhases_, "cardiac::ionic.cuda.rhsSubmit");
-            launch
-            (
-                sub > 0 ? ratesKernel : batchedDeviceKernel::rates,
-                tSub
-            );
-            rhs.stop();
-            cudaPhase advance(profileCudaPhases_, "cardiac::ionic.cuda.rushLarsenStepSubmit");
-            if (euler)
-            {
-                args.dt = dtSubstep;
-                launchBatchedEulerStepKernel(args);
-            }
-            else
-            {
-                const auto rushLarsenStep = [&](const scalar dtStage)
-                {
-                    args.dt = dtStage;
-                    d.deviceLauncher(batchedDeviceKernel::rushLarsenUpdate, args);
-                };
-                if (useRushLarsen2())
-                {
-                    // Half step, rates at the midpoint, full step from the
-                    // start state
-                    rushLarsen2SubstepOnDevice
-                    (
-                        tSub, dtSubstep, tStart, useVmExtrapolant,
-                        deviceMidpointStates_,
-                        [&](const scalar tMid) { launch(ratesKernel, tMid); },
-                        rushLarsenStep
-                    );
-                }
-                else
-                {
-                    rushLarsenStep(dtSubstep);
-                }
-            }
-        }
+        cudaPhase fused(profileCudaPhases_, "cardiac::ionic.cuda.fusedEulerSubmit");
+        args.dt = s.dtSubstep;
+        launch(batchedDeviceKernel::eulerStep, tSub);
     }
-
-    if (useVmExtrapolant)
+    else if (!s.euler && deviceFusedRushLarsen_ && !useRushLarsen2())
     {
-        applyVmExtrapolant(tStart + dtModel);
-    }
-    cudaPhase finalCurrent(profileCudaPhases_, "cardiac::ionic.cuda.finalCurrentSubmit");
-    if ((euler && deviceFusedEuler_) || deviceFusedRushLarsen_)
-    {
-        args.dt = 0.0;
+        cudaPhase fused(profileCudaPhases_, "cardiac::ionic.cuda.fusedRushLarsenSubmit");
+        args.dt = s.dtSubstep;
         launch
         (
-            reuseVoltageSupport
-          ? batchedDeviceKernel::currentReusingVoltageSupport
-          : batchedDeviceKernel::current,
-            tStart + dtModel
+            s.reuseVoltageSupport && sub > 0
+          ? batchedDeviceKernel::rushLarsenStepReusingVoltageSupport
+          : batchedDeviceKernel::rushLarsenStep,
+            tSub
         );
     }
     else
     {
-        launch(ratesKernel, tStart + dtModel);
+        cudaPhase rhs(profileCudaPhases_, "cardiac::ionic.cuda.rhsSubmit");
+        launch
+        (
+            sub > 0 ? s.ratesKernel : batchedDeviceKernel::rates,
+            tSub
+        );
+        rhs.stop();
+        cudaPhase advance(profileCudaPhases_, "cardiac::ionic.cuda.rushLarsenStepSubmit");
+        if (s.euler)
+        {
+            args.dt = s.dtSubstep;
+            launchBatchedEulerStepKernel(args);
+        }
+        else
+        {
+            const auto rushLarsenStep = [&](const scalar dtStage)
+            {
+                args.dt = dtStage;
+                d.deviceLauncher(batchedDeviceKernel::rushLarsenUpdate, args);
+            };
+            if (useRushLarsen2())
+            {
+                // Half step, rates at the midpoint, full step from the
+                // start state
+                rushLarsen2SubstepOnDevice
+                (
+                    tSub, s.dtSubstep, s.tStart, s.useVmExtrapolant,
+                    deviceMidpointStates_,
+                    [&](const scalar tMid) { launch(s.ratesKernel, tMid); },
+                    rushLarsenStep
+                );
+            }
+            else
+            {
+                rushLarsenStep(s.dtSubstep);
+            }
+        }
+    }
+}
+
+
+void configuredBatchedIonicModel::endDeviceInterval(scalarField& Im) const
+{
+    deviceInterval& s = interval_;
+    const ionicModelFamilyInfo& d = metadata_;
+    batchedDeviceArgs& args = s.args;
+    const scalar tEnd = s.tStart + s.dtModel;
+    deviceVoltage(tEnd);
+    cudaPhase finalCurrent(profileCudaPhases_, "cardiac::ionic.cuda.finalCurrentSubmit");
+    args.t = tEnd;
+    if ((s.euler && deviceFusedEuler_) || deviceFusedRushLarsen_)
+    {
+        args.dt = 0.0;
+        d.deviceLauncher
+        (
+            s.reuseVoltageSupport
+          ? batchedDeviceKernel::currentReusingVoltageSupport
+          : batchedDeviceKernel::current,
+            args
+        );
+    }
+    else
+    {
+        d.deviceLauncher(s.ratesKernel, args);
         launchBatchedScaleIonKernel(args);
     }
     finalCurrent.stop();
-    submit.stop();
     cudaPhase download(profileCudaPhases_, "cardiac::ionic.cuda.waitAndCurrentDownload");
-    cuda_.downloadIm(Im.data(), static_cast<std::size_t>(N));
+    cuda_.downloadIm(Im.data(), static_cast<std::size_t>(s.N));
     cuda_.deviceDirty = true;
-    setIOEvaluationModelTime(tStart + dtModel);
+    setIOEvaluationModelTime(tEnd);
+}
+
+
+void configuredBatchedIonicModel::solveOnDevice
+(
+    const scalar stepStartTime,
+    const scalar deltaT,
+    const scalarField& Vm,
+    scalarField& Im
+)
+{
+    if (beginDeviceInterval(stepStartTime, deltaT, &Vm))
+    {
+        // Submission timing excludes asynchronous kernel execution; use a
+        // CUDA trace for kernel durations. The final blocking download waits
+        // for completion.
+        cudaPhase submit(profileCudaPhases_, "cardiac::ionic.cuda.submit");
+        const deviceInterval& s = interval_;
+        for (label sub = 0; sub < s.nSub; ++sub)
+        {
+            deviceVoltage(s.tStart + scalar(sub)*s.dtSubstep);
+            deviceSubstep(sub);
+        }
+        submit.stop();
+        endDeviceInterval(Im);
+    }
     clearVmRate();
 }
+
+
+bool configuredBatchedIonicModel::onDevice() const
+{
+    return useDevice_;
+}
+
+
+void configuredBatchedIonicModel::beginReaction
+(
+    scalar start, scalar dt, const scalarField* Vm
+)
+{
+    if (!useDevice_)
+    {
+        batchedIonicModel::beginReaction(start, dt, Vm);
+        return;
+    }
+    deviceActive_ = beginDeviceInterval(start, dt, Vm);
+}
+
+
+void configuredBatchedIonicModel::reactionPublishDevice
+(
+    const cellDeviceBatch& batch
+) const
+{
+    if (!deviceActive_) return;
+    const deviceInterval& s = interval_;
+    if (!batch.observe)
+    {
+        deviceVoltage(s.tStart + scalar(batch.substep)*s.dtSubstep);
+    }
+    const ionicModelFamilyInfo& u = familyInfo();
+    launchBatchedPublishKernel
+    (
+        cuda_.d_states, static_cast<int>(s.N),
+        static_cast<int>(u.voltageStateI), u.spanMv, u.offsetMv,
+        static_cast<int>(u.calciumStateI),
+        batch.row(CouplingSignal::VM), batch.row(CouplingSignal::CAI)
+    );
+}
+
+
+void configuredBatchedIonicModel::reactionAdvanceDevice
+(
+    const cellDeviceBatch& batch
+) const
+{
+    if (deviceActive_) deviceSubstep(batch.substep);
+}
+
+
+void configuredBatchedIonicModel::endReactions(scalarField& current)
+{
+    if (!useDevice_)
+    {
+        ionicModel::endReactions(current);
+        return;
+    }
+    current.setSize(nCells());
+    if (deviceActive_) endDeviceInterval(current);
+    deviceActive_ = false;
+}
+
+
+void configuredBatchedIonicModel::finishReaction()
+{
+    if (!useDevice_) batchedIonicModel::finishReaction();
+}
+#else
+
+bool configuredBatchedIonicModel::onDevice() const
+{
+    return false;
+}
+
+
+void configuredBatchedIonicModel::beginReaction
+(
+    scalar start, scalar dt, const scalarField* Vm
+)
+{
+    batchedIonicModel::beginReaction(start, dt, Vm);
+}
+
+
+void configuredBatchedIonicModel::reactionPublishDevice(const cellDeviceBatch&) const
+{}
+
+
+void configuredBatchedIonicModel::reactionAdvanceDevice(const cellDeviceBatch&) const
+{}
+
+
+void configuredBatchedIonicModel::endReactions(scalarField& current)
+{
+    ionicModel::endReactions(current);
+}
+
+
+void configuredBatchedIonicModel::finishReaction()
+{
+    batchedIonicModel::finishReaction();
+}
 #endif
+
+
+bool configuredBatchedIonicModel::supportsReactionDevice
+(
+    cellOdeMethods::method m, unsigned exchanges
+) const
+{
+    return onDevice() && metadata_.deviceLauncher
+        && m != cellOdeMethods::adaptive
+        && !solveVmWithinODESolver()
+        && !cellOde()->requiredSignals(exchanges);
+}
+
 
 void configuredBatchedIonicModel::trialRates
 (

@@ -28,6 +28,7 @@ License
 #ifdef HAS_CUDA
 namespace Foam
 {
+void launchLandNiedererMountedRates(const mountedTensionArgs&);
 void launchLandNiedererBatchedKernel
 (
     const double* constants,
@@ -233,6 +234,13 @@ void LandNiedererBatched::launchCUDAKernel() const
         cuda_.d_rates,
         cuda_.d_algebraics
     );
+}
+
+
+void LandNiedererBatched::launchMountedRates(mountedTensionArgs args) const
+{
+    args.stretchRateCap = 1e-3*maxLambdaRate_;
+    launchLandNiedererMountedRates(args);
 }
 
 

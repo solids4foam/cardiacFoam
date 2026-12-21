@@ -58,7 +58,7 @@ cellOdeSystem::cellOdeSystem
         blocks_.push_back
         (
             {
-                m, width_, m->requiredSignals(layout.exchanges),
+                m, blocks_.size(), width_, m->requiredSignals(layout.exchanges),
                 layout.storage[blocks_.size()]
             }
         );
@@ -131,6 +131,33 @@ void cellOdeSystem::advanceBatch
 {
     batch.view = &blocks_[b].view;
     blocks_[b].model->advanceBatch(batch, h, m);
+}
+
+void cellOdeSystem::evaluateDevice
+(
+    cellDeviceBatch batch, const std::vector<const int*>& maps
+) const
+{
+    for (const auto& b : blocks_)
+    {
+        batch.pointMap = maps[b.index];
+        b.model->publishDevice(batch);
+    }
+    for (const auto& b : (batch.observe ? observations_ : order_))
+    {
+        batch.pointMap = maps[b.index];
+        b.model->ratesDevice(batch);
+    }
+}
+
+void cellOdeSystem::advanceDevice
+(
+    size_t b, cellDeviceBatch batch, const std::vector<const int*>& maps,
+    scalar h, cellOdeMethods::method m
+) const
+{
+    batch.pointMap = maps[b];
+    blocks_[b].model->advanceDevice(batch, h, m);
 }
 
 cellSignals cellOdeSystem::evaluate

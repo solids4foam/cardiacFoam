@@ -40,6 +40,11 @@ public:
     //- Native state storage for the selected exchanges
     virtual cellStateView cellStorage(unsigned) { return {}; }
 
+    //- Whether the model's states are resident on the device
+    virtual bool onDevice() const { return false; }
+    //- Keep the model's states on the host: its cells are mounted in a
+    //  system that runs on the host
+    virtual void useHost() {}
     //- State-major batched storage, or one row per point
     virtual bool isBatched() const { return false; }
 

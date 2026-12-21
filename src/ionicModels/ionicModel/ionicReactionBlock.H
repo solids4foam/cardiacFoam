@@ -147,6 +147,21 @@ public:
     {
         model_.reactionAdvance(batch);
     }
+    bool supportsDevice(cellOdeMethods::method m, unsigned exchanges) const override
+    {
+        return model_.supportsReactionDevice(m, exchanges);
+    }
+    void publishDevice(const cellDeviceBatch& batch) const override
+    {
+        model_.reactionPublishDevice(batch);
+    }
+    void advanceDevice
+    (
+        const cellDeviceBatch& batch, scalar, cellOdeMethods::method
+    ) const override
+    {
+        model_.reactionAdvanceDevice(batch);
+    }
     //- RL2 evaluates the model at the midpoint, where the signals of the
     //  other models are not available
     bool supports(cellOdeMethods::method m, unsigned exchanges) const override
