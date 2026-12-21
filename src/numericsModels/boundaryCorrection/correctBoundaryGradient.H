@@ -44,7 +44,6 @@ Description
 
 SourceFiles
     correctBoundaryGradient.C
-
 \*---------------------------------------------------------------------------*/
 
 #ifndef correctBoundaryGradient_H
