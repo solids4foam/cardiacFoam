@@ -144,20 +144,13 @@ void Foam::LandNiedererTWorldBatched::calculateTension
     // Compute lambdaRate Field
     for (label i = 0; i < nCells_; ++i)
     {
-        if (dt > SMALL)
-        {
-            lambdaRate_[i] = (lambda[i] - prevLambda_[i]) / dt;
-
-            // Match the scalar LandNiedererTWorld safeguard.  The mechanics
-            // predictor can transiently produce an unphysical stretch-rate;
-            // without this cap its velocity-distortion states destabilise the
-            // coupled solid solve on the following time step.
-            lambdaRate_[i] = limitStretchRate(lambdaRate_[i], maxLambdaRate_);
-        }
-        else
-        {
-            lambdaRate_[i] = 0.0;
-        }
+        // The mechanics predictor can transiently produce an unphysical
+        // stretch-rate; without the cap the velocity-distortion states
+        // destabilise the coupled solid solve on the following time step.
+        lambdaRate_[i] = limitStretchRate
+        (
+            (lambda[i] - prevLambda_[i]) / dt, maxLambdaRate_
+        );
         prevLambda_[i] = lambda[i];
     }
 
