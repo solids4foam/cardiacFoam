@@ -116,6 +116,24 @@ void Foam::GaurBatched::solveOnHost
 }
 
 
+void Foam::GaurBatched::reactionAdvance(const cellBatch& batch) const
+{
+    reactionAdvanceImpl(*this, batch);
+}
+
+
+Foam::scalar Foam::GaurBatched::endReaction
+(
+    label i,
+    const cellOdeInputs& input,
+    const cellSignals& stage,
+    unsigned exchanges
+)
+{
+    return endReactionImpl(*this, i, input, stage, exchanges);
+}
+
+
 Foam::List<Foam::word> Foam::GaurBatched::supportedTissueTypes() const
 {
     return {"myocyte"};

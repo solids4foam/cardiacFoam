@@ -183,6 +183,24 @@ void Foam::PerisYagueBatched::solveOnHost
 }
 
 
+void Foam::PerisYagueBatched::reactionAdvance(const cellBatch& batch) const
+{
+    reactionAdvanceImpl(*this, batch);
+}
+
+
+Foam::scalar Foam::PerisYagueBatched::endReaction
+(
+    label i,
+    const cellOdeInputs& input,
+    const cellSignals& stage,
+    unsigned exchanges
+)
+{
+    return endReactionImpl(*this, i, input, stage, exchanges);
+}
+
+
 void Foam::PerisYagueBatched::derivatives
 (
     const scalar t,

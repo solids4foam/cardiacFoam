@@ -68,6 +68,18 @@ public:
     {
         publish([&](label j) { return y[j]; }, stage);
     }
+    void publishBatch(const cellBatch& batch) const override
+    {
+        const cellStateView& view = *batch.view;
+        for (label k=0; k<batch.count; ++k)
+        {
+            publish
+            (
+                [&](label j) { return view.value(batch.first+k, j); },
+                batch.signals[k]
+            );
+        }
+    }
 
     //- How the cell takes its voltage and stimulus
     void flags(cellOdeInputs& input) const
@@ -123,7 +135,7 @@ public:
     void publishBatch(const cellBatch& batch) const override
     {
         model_.reactionVoltage(batch);
-        cellOdeModel::publishBatch(batch);
+        ionicReactionBlock<Model>::publishBatch(batch);
     }
     //- Evaluated with the update: the block provides state signals only
     void batchRates(const cellBatch&) const override

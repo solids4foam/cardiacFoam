@@ -160,8 +160,13 @@ the hot path of its own step and updates them with its own rule (gates,
 fast states, coupled pairs, RL2), with the same time arithmetic, voltage
 and end evaluation: the per-cell substep and end of
 `BatchedKernelModelPolicy` serve both. A model whose equations read a
-signal of another model overrides `evaluateHotPathStateWithSignals`. Mounted with a tension model without feedback, its
-states are those it reaches alone.
+signal of another model overrides `evaluateHotPathStateWithSignals`.
+Mounted with a tension model without feedback, its states are those it
+reaches alone. As with `solveOnHost`, each final class implements
+`reactionAdvance` and `endReaction` with `reactionAdvanceImpl(*this, ...)`
+and `endReactionImpl(*this, ...)`, so that the substep calls the model's
+hot path without dispatch, as its own step does. The block publishes the
+voltage and calcium of a cell from those two states only.
 
 A model integrating a slice of a coupled cell reports voltage in mV and
 calcium in mM, and returns rates per ms.

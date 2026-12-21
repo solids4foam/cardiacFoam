@@ -117,6 +117,24 @@ void Foam::ToRORd_dynClBatched::solveOnHost
 }
 
 
+void Foam::ToRORd_dynClBatched::reactionAdvance(const cellBatch& batch) const
+{
+    reactionAdvanceImpl(*this, batch);
+}
+
+
+Foam::scalar Foam::ToRORd_dynClBatched::endReaction
+(
+    label i,
+    const cellOdeInputs& input,
+    const cellSignals& stage,
+    unsigned exchanges
+)
+{
+    return endReactionImpl(*this, i, input, stage, exchanges);
+}
+
+
 Foam::List<Foam::word> Foam::ToRORd_dynClBatched::supportedTissueTypes() const
 {
     return {"endocardialCells", "mCells", "epicardialCells"};

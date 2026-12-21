@@ -183,6 +183,24 @@ void Foam::CourtemancheBatched::solveOnHost
 }
 
 
+void Foam::CourtemancheBatched::reactionAdvance(const cellBatch& batch) const
+{
+    reactionAdvanceImpl(*this, batch);
+}
+
+
+Foam::scalar Foam::CourtemancheBatched::endReaction
+(
+    label i,
+    const cellOdeInputs& input,
+    const cellSignals& stage,
+    unsigned exchanges
+)
+{
+    return endReactionImpl(*this, i, input, stage, exchanges);
+}
+
+
 void Foam::CourtemancheBatched::derivatives
 (
     const scalar t,

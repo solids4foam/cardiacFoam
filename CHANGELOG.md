@@ -103,6 +103,13 @@ breaks existing cases with **Breaking**.
   fixed-step cases change.
 - `solver RL2` for a batched ionic model mounted with a tension model,
   except with troponin feedback.
+- A batched ionic model mounted with an active-tension model runs its
+  substeps with the hot path of its own class, as on its own, and publishes
+  its voltage and calcium without copying its state. The reaction step with
+  tension costs 1.07-1.11 times the ionic model alone with `NashPanfilov`
+  (was 1.16-1.21) and 1.13-1.21 times with `LandNiedererTWorld` (was
+  1.22-1.31): TNNP and T-World, 4000 cells, `RL1` with 10 substeps, one
+  thread. Results are unchanged, bit for bit.
 - **Breaking:** the substeps of a shared fixed-step cell system are the
   ionic model's (1 when omitted); an active-tension `substeps` that differs
   is refused.
