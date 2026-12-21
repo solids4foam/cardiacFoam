@@ -55,7 +55,7 @@ Foam::myocardiumPrePacing::myocardiumPrePacing
     const scalar dt,
     ionicModel& tissue,
     const List<scalarField>& heterogeneityFieldValues,
-    volScalarField& Vm
+    volScalarField* VmPtr
 )
 :
     regIOobject
@@ -70,7 +70,7 @@ Foam::myocardiumPrePacing::myocardiumPrePacing
         )
     ),
     mesh_(mesh),
-    Vm_(Vm),
+    VmPtr_(VmPtr),
     dt_(dt),
     populations_(),
     nUnits_(0)
@@ -108,7 +108,7 @@ void Foam::myocardiumPrePacing::setRegions
 )
 {
     const dictionary& cellModel = pop.model.dict();
-    const label nCells = pop.points ? pop.points->size() : Vm_.size();
+    const label nCells = pop.points ? pop.points->size() : mesh_.nCells();
 
     pop.regions.setSize(1);
     pop.regions[0].name = cellModel.lookupOrDefault<word>("tissue", "myocyte");
@@ -335,7 +335,6 @@ void Foam::myocardiumPrePacing::seedIonic(const population& pop) const
 {
     ionicModel& tissueModel = pop.model;
     const PtrList<scalarField>* statesPtr = tissueModel.ioStatesPtr();
-    scalarField& VmValues = Vm_.primitiveFieldRef();
 
     if (!statesPtr || statesPtr->size() != pop.cellRegion.size())
     {
@@ -407,7 +406,11 @@ void Foam::myocardiumPrePacing::seedIonic(const population& pop) const
         if (pop.regions[regionI].paced)
         {
             states[cellI] = pop.regions[regionI].ionicState;
-            VmValues[pop.point(cellI)] = seedVmMv[regionI]*1e-3;
+            if (VmPtr_)
+            {
+                VmPtr_->primitiveFieldRef()[pop.point(cellI)] =
+                    seedVmMv[regionI]*1e-3;
+            }
             ++regionCellCount[regionI];
         }
     }
@@ -559,7 +562,7 @@ void Foam::myocardiumPrePacing::pace
     {
         Pstream::listCombineReduce(tensionStates, takeComputed());
         const auto* initial = tension->states();
-        if (!initial || initial->size() != Vm_.size())
+        if (!initial || initial->size() != mesh_.nCells())
         {
             FatalErrorInFunction << "Missing tissue tension states for pre-pacing"
                 << exit(FatalError);
@@ -602,7 +605,10 @@ void Foam::myocardiumPrePacing::pace
     {
         seedIonic(populations_[popI]);
     }
-    Vm_.correctBoundaryConditions();
+    if (VmPtr_)
+    {
+        VmPtr_->correctBoundaryConditions();
+    }
 }
 
 

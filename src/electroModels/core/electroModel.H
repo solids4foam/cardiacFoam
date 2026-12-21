@@ -69,6 +69,9 @@ private:
   //- Performance timings for the advance step
   electrophysicsAdvanceTimings advanceTimings_;
 
+  //- The system has advanced at least once in this run
+  bool evolved_;
+
   // Private Member Functions
 
   //- Make the pimple control
@@ -114,7 +117,8 @@ public:
 
   // Selectors
 
-  //- Select constructed from mesh
+  //- Select constructed from mesh. With deferPrePacing, a coupled model
+  //  pre-paces and binds the cell reaction; otherwise the model runs alone.
   static autoPtr<electroModel> New(Time &runTime,
                                    const word &region = "region0",
                                    bool deferPrePacing = false);
@@ -165,6 +169,22 @@ public:
             tension, options, stretch, ta, tensionLoaded
         );
     }
+
+  //- The myocardium cells advance only bound to an active tension model
+  bool needsActiveTension() const
+  {
+      return
+          domainSystem_.hasMyocardium()
+       && domainSystem_.myocardium().needsActiveTension();
+  }
+
+  //- The myocardium is solved by the first advance
+  bool solvedOnce() const
+  {
+      return
+          domainSystem_.hasMyocardium()
+       && domainSystem_.myocardium().solvedOnce();
+  }
 
   //- Return optional coupling signal provider (e.g. ionic model)
   virtual const ElectromechanicalSignalProvider *provider() const

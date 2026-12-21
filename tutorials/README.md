@@ -204,6 +204,7 @@ differs from its siblings only in the dictionaries of its models.
 | Case | Purpose | Build mode | Regression |
 | --- | --- | --- | --- |
 | [`electromechanicsProtocols/springSupportedSlab`](electromechanicsProtocols/springSupportedSlab/README.md) | Show spring (Robin) supports: slab shortening from isometric to free as the end-spring stiffness drops | full only | `full` (expected skip in lightweight mode) |
+| [`electromechanicsProtocols/eikonalIonicSlab`](electromechanicsProtocols/eikonalIonicSlab/README.md) | Drive ionic cells and active tension from an eikonal activation (`myocardiumModel eikonalIonic`), with two cell types in two `ionicModels` blocks | full only | `full` (expected skip in lightweight mode) |
 | [`manufacturedSolutions/electromechanics/totalLagrangianEM`](manufacturedSolutions/electromechanics/totalLagrangianEM/README.md) | Verify coupled monodomain and nonlinear solid mechanics | full only | `regression` (expected skip in lightweight mode) |
 | [`idealizedHeart/electroMechHeart/monodomain`](idealizedHeart/electroMechHeart/monodomain/README.md) | Couple whole-ventricle electrophysiology to the solid on the same anatomy, with `Cai` from each cell's ionic model | full only | `full` (expected skip in lightweight mode) |
 | [`idealizedHeart/electroMechHeart/eikonal`](idealizedHeart/electroMechHeart/eikonal/README.md) | The same with an eikonal tissue and `Cai` from single-cell templates | full only | `none` (the coupling: `electroMechHeart/monodomain`) |
@@ -318,6 +319,7 @@ Every skip prints its reason. Any other exit 77 of a regression script fails
 the run.
 
 Today the solids4foam cases are `electromechanicsProtocols/springSupportedSlab`,
+`electromechanicsProtocols/eikonalIonicSlab`,
 `manufacturedSolutions/electromechanics/totalLagrangianEM`,
 `idealizedHeart/electroMechHeart/*`, `idealizedHeart/idealizedTorso/leadField` and the two
 `manufacturedSolutions/leadFieldECG` cases, whose conductor solve goes through

@@ -126,13 +126,15 @@ arrays in place, `batchSize` cells at a time in batches aligned to the
 population. `state(i)` returns that shared work vector; copy it before
 the next read or advance.
 
-## Local pulses
+## Activation pulses
 
-A caller that splits the interval at stimulus edges sets
-`cellOdeInputs::stimulated` and leaves `useProtocol` off. The ionic
-component then evaluates its own single-pulse protocol at
-`stimulusIO::localPulseTime`, inside the pulse when stimulated and after
-it otherwise.
+A caller that excites cells at their activation time (the ionic cells of
+`myocardiumModel eikonalIonic`) leaves `useProtocol` and
+`prescribedVoltage` off. It splits each cell's interval where the cell's
+pulse starts and ends, and sets `cellOdeInputs::stimulated` for each part.
+The ionic component then evaluates its own protocol at
+`ionicModel::trialTime`: inside the first pulse when stimulated and after it
+otherwise.
 
 ## Verification
 

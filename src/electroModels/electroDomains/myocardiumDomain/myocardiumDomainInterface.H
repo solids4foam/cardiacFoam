@@ -59,17 +59,31 @@ public:
     )
     {
         FatalIOErrorInFunction(options)
-            << "This domain cannot assemble an electro reaction. "
-            << "For eikonal activation select templates or localCells."
+            << "This domain cannot assemble a cell reaction."
             << exit(FatalIOError);
+    }
+
+    //- Its cells advance only bound to an active tension model
+    //  (bindCellReaction)
+    virtual bool needsActiveTension() const
+    {
+        return false;
+    }
+
+    //- Solved by the first advance; later advances change none of the
+    //  domain's fields
+    virtual bool solvedOnce() const
+    {
+        return false;
     }
 
     using electroDomainInterface::advance;
 
     //- The domain of myocardiumModel model: eikonalMyocardiumDomain, or a
-    //  myocardiumDomain with the kernel <model>Solver; cellModelPtr is
-    //  required unless eikonal
-    //  and externalPhiE means the bath solves phiE (torsoCoupling bath)
+    //  myocardiumDomain with the kernel <model>Solver, or
+    //  eikonalIonicMyocardiumDomain; cellModelPtr is required unless
+    //  eikonal, and externalPhiE means the bath solves phiE (torsoCoupling
+    //  bath)
     static autoPtr<myocardiumDomainInterface> New
     (
         const fvMesh& mesh,

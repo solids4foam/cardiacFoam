@@ -174,7 +174,19 @@ electrophysiology system.
 
 - `bindCellReaction(tension, options, stretch, Ta)` mounts the shared
   reaction on the myocardium: from then on its reaction step advances the
-  ionic and the tension model together.
+  ionic and the tension model together. `eikonalIonicMyocardiumDomain`
+  mounts its cells excited at the activation time.
+- `solvedOnce()`: the eikonal myocardium solves its activation in its first
+  advance. `evolve()` of a system with such a myocardium returns at once
+  after the first, and an electromechanical model does not take its time
+  step. `eikonalIonic` is not solved once: its activation is, but its
+  cells advance at every step.
+- `needsActiveTension()`: the myocardium cells advance only bound to a
+  tension model (`eikonalIonic`). `New` refuses such a myocardium in a run
+  without a coupled model, and electromechanics refuses it unless the
+  signal is `electro`.
+- `prePace` finds the pre-pacing on the myocardium mesh; it seeds the
+  myocardium `Vm` only where the domain has one.
 
 ---
 
@@ -197,9 +209,14 @@ Mounts the selected models as one `cellOdeSystem` per point.
 
 The reaction of a domain's cells: the ionic model and, once bound, an
 active tension model in the same cell system. The myocardium domain, the
-single-cell solver and the isometric cell of tissue pre-pacing each hold
-one.
+eikonal-ionic domain, the single-cell solver and the isometric cell of
+tissue pre-pacing each hold one.
 
+- Constructed from the ionic model alone, its points read a voltage.
+  Constructed with an activation-time field, every point integrates its
+  own voltage and is excited at its activation time by the first pulse of
+  its population's `singleCellStimulus`
+  (`ionicModel::activationPulseDuration`); a negative time never excites.
 - `readRestartState(mesh)` reads the ionic restart state.
 - `bind(tension, dict, stretch, Ta, tensionLoaded)` mounts one system per
   population of the ionic model; a composite contributes one per member
@@ -212,6 +229,14 @@ one.
   the stretch and the stretch rate, advances the pair over the step, then
   evaluates the accepted state for `Iion` and the unscaled tension, and
   lets the tension model store the accepted stretch.
+- `advance(start, dt)` is the same step for points excited at their
+  activation time: instead of the voltage, each point's input is its
+  stimulus window. A point whose pulse starts or ends inside the step is
+  advanced alone over the parts between those instants, `stimulated` on
+  inside the pulse, while the others advance together. It publishes the
+  unscaled tension and no current.
+- `refreshIonicOutputs(t)` recomputes the ionic model's output variables
+  from the accepted states, for export.
 
 ---
 

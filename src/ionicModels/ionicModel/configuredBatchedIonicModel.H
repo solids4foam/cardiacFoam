@@ -440,6 +440,10 @@ public:
     {
         return familyInfo().calciumStateI;
     }
+    scalar protocolTimeUnit() const override
+    {
+        return familyInfo().timeDivisor;
+    }
     const cellOdeModel* cellOde() const override { return &reaction_; }
     void prepareReaction(label i, scalar volts, cellOdeInputs& input) override
     {

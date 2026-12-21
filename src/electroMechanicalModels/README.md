@@ -29,8 +29,7 @@ reads `Vm` or `Cai`:
 
 | `activeTensionSignal` | `Vm` and `Cai` come from | Ionic ODE in the tissue | Feedback to calcium |
 |---|---|---|---|
-| `electro` (default) | the ionic model of monodomain or bidomain, in the same cell system as the tension model | yes | with `troponinFeedback yes;` |
-| `localCells` | one ionic cell per mesh cell, started by the eikonal activation, in the same cell system | yes | with `troponinFeedback yes;` |
+| `electro` (default) | the ionic model of monodomain, bidomain or `eikonalIonic`, in the same cell system as the tension model | yes | with `troponinFeedback yes;` |
 | `templates` | a trace computed once per region, read at `t - activationTime` | no | no |
 
 `templates` is the cheap path. At set-up one single cell per
@@ -54,7 +53,7 @@ electroMechanicalModel  sequentialElectroMechanical;
 
 electroRegion        electro;
 solidRegion          solid;
-activeTensionSignal  templates;   // electro (default) | localCells | templates
+activeTensionSignal  templates;   // electro (default) | templates
 activeTensionTemplates
 {
     ionicModelConfig { ionicModel TNNP; tissue epicardialCells; ODESolver { solver RKF45; } singleCellStimulus { ... } }
@@ -93,8 +92,8 @@ cytosolic calcium can also drive `LandNiederer` or `LandNiedererTWorld`.
 Choose two scalar models or two batched models. The log identifies the
 mounted models. The assembled batched reaction runs on the CPU.
 A physical pair that cannot assemble fails during setup, including when
-feedback is off. Template-driven tension, local eikonal cells and
-manufactured verification remain explicit alternatives.
+feedback is off. Template-driven tension and manufactured verification
+remain explicit alternatives.
 
 With `ionicModels`, each member advances with the tension states belonging
 to its own cells. All members must support the selected drive, feedback and
@@ -114,12 +113,14 @@ uses its backward difference and updates stretch history after acceptance.
 `LandNiedererTWorld` limits the stretch rate to ±20 per second. The coupling then applies `TaScale`
 once. The solid solve remains sequential.
 
-For a fresh monodomain or bidomain run, `prePacingProperties` on the
-electrical region selects which tissues to pace. Each enabled region
+For a fresh monodomain, bidomain or `eikonalIonic` run,
+`prePacingProperties` on the electrical region selects which tissues to
+pace. Each enabled region
 paces one ionic cell with its tension model at unit stretch. Supported
 pairs use the same assembled reaction and feedback setting as the slab.
 The convergence test includes both state vectors. The final beat supplies
-the tissue voltage, ionic states and tension states together. Unpaced
+the ionic states and tension states together, and the tissue voltage
+where the myocardium has a `Vm` field. Unpaced
 cells retain their configured initial states. A restart restores saved
 states and skips pre-pacing. An assembled reaction rejects a checkpoint
 that contains only one of the two model states.
@@ -136,27 +137,26 @@ The absolute allowance uses the native units of each state. Both entries
 can be set per region in `prePacingProperties`. They govern beat convergence
 independently of the integration error tolerances.
 
-## Local cells driven by eikonal activation
+## Ionic cells of an eikonal heart
 
-In `constant/electroMechanicalProperties`, select the signal path and coupling options.
-
-```foam
-activeTensionSignal localCells;
-localCells
-{
-    batchSize 1;
-}
-```
-
-`troponinFeedback yes;` goes in `constant/activeTensionProperties`, as for
-every other signal path.
-
-In `constant/electro/ionicProperties`, configure the local ionic model and pulse.
+`myocardiumModel eikonal` solves activation times only.
+`myocardiumModel eikonalIonic` solves the same activation and also owns one
+ionic cell per myocardium cell, read from `constant/electro/ionicProperties`
+exactly as for monodomain: one `ionicModel` or several `ionicModels` blocks, each with
+its `ionicHeterogeneity`. With `activeTensionSignal electro;` these cells
+and the tension model advance as one cell system, as in the monodomain
+reaction, except that no tissue equation supplies the voltage: each cell
+integrates its own voltage, and the eikonal supplies only when it is
+excited.
 
 ```foam
-ionicModel TWorld;
-tissue endocardialCells;
-sex neutral;
+// constant/electro/myocardiumProperties
+myocardiumModel  eikonalIonic;
+...             // the entries of myocardiumModel eikonal
+
+// constant/electro/ionicProperties
+ionicModel  TWorld;
+tissue      endocardialCells;
 singleCellStimulus
 {
     stim_start 0; stim_duration 1; stim_amplitude 60;
@@ -165,63 +165,25 @@ singleCellStimulus
 ODESolver { solver RKF45; absTol 1e-8; relTol 1e-6; }
 ```
 
-In `constant/activeTensionProperties`, configure the tension model.
+An ionic model fires the first pulse of its `singleCellStimulus` (amplitude
+and duration) at its cell's activation time; the start time,
+the period and the other pulses are not used, and a model without such a
+pulse stops at set-up. A step in which a cell's pulse starts or ends is
+split at those instants for that cell alone. A cell with a negative
+activation time is never excited. Every cell is integrated from t = 0 at
+every step, so the stretch reaches it before its activation.
 
-```foam
-activeTensionModel LandNiedererTWorld;
-ODESolver { solver RKF45; absTol 1e-8; relTol 1e-6; }
-```
+The activation is solved once, in the first step, and the controlDict
+`deltaT` drives the run. A restart reads the written `activationTime`.
+The ionic and tension states restart from their usual files (`<Model>State`
+and the tension model's own); pre-pacing works as for monodomain and seeds
+the states only, since the eikonal heart has no `Vm` field. The cells' output
+variables (`outputVariables { export (...); }` in `ionicProperties`) are
+written with the other electro fields. The adaptive step of each cell is not
+stored, so a restarted run matches a continuous one within the integration
+tolerance.
 
-[The local population](sequentialElectroMechanical/localCellPopulation.C)
-uses one homogeneous parameter set and a single pulse per
-activated point. Negative activation times leave a point unstimulated.
-The assembler advances the ionic and tension states together at every
-stage, using stretch from the previous converged solid step and its
-backward difference capped at ±20 per second. It publishes `localCai`
-in mM and passes tension in kPa through the existing `TaScale` conversion.
-
-The T-World block keeps 87 ionic states. With feedback enabled, the six
-external Land states supply the troponin binding rate in the native low-affinity
-buffer term. With feedback disabled, an additional native occupancy at
-unit stretch supplies that rate. Set the Land initial states explicitly
-when comparing matched beats.
-
-For CPU batches select `TWorldcompactBatched` and
-`LandNiedererTWorldBatched` and set `batchSize` (for example 8). Adaptive solves
-advance each point independently. Fixed steps operate on contiguous
-ranges of model-owned state arrays. Stimulus edges split only the
-affected point. The local path excludes pre-pacing,
-verification models and CUDA. The ordinary `electro` and `templates` paths
-remain available.
-
-### Local cell integration
-
-The eikonal driver mounts both models. With `troponinFeedback no;` (the
-default), Land receives calcium at every trial stage. With
-`troponinFeedback yes;`, Land also supplies the troponin binding rate at that
-same stage. Each block uses its own tolerances with one shared adaptive
-method and acceptance decision per cell.
-
-For fixed batched updates, set `ODESolver { solver RL1; substeps 4; }`
-in the ionic dictionary and `ODESolver { solver euler; }` in the tension
-dictionary. The two models share the count and any two explicit counts must agree.
-See [integration settings](../cellOdeModels/README.md#shared-stages).
-
-The core assembly also accepts an ionic component alone or a tension
-component with an external signal provider. Land requires calcium and
-Nash–Panfilov requires voltage. Each model declares these inputs.
-
-### Restarting local cells
-
-Set `restart yes;` in the solid model coefficients before starting the
-slab. Use `writePrecision 17;` for double precision ASCII fields. Resume
-with `startFrom latestTime;` and run `cardiacFoam` directly. Keep the
-original `0/solid/f0`, the solid restart fields and `electro/activationTime`.
-
-At each write the electro region also stores a binary `localCellState_v1_*`
-field. Each mesh cell contributes its accepted ionic and contraction states
-in assembly order followed by the last stretch used by Land. Model names
-and the feedback setting identify the file. Changing the batch width is supported.
-Keep the same mesh ordering, decomposition, model parameters and pacing
-protocol. The file does not record parameter changes or mesh permutations.
-A missing checkpoint at a nonzero start time is an error.
+`eikonalIonic` needs an electromechanics run with `activeTensionSignal
+electro`; any other run with it stops when the case is read.
+The [eikonalIonicSlab](../../tutorials/electromechanicsProtocols/eikonalIonicSlab/README.md)
+tutorial runs it in the Niederer slab with two cell types.

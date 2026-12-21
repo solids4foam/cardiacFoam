@@ -166,8 +166,12 @@ Foam::electroMechanicalModel::New
 
 void Foam::electroMechanicalModel::setDeltaT(Time& runTime)
 {
-    // The electro model typically requires the smallest time-step
-    electro().setDeltaT(runTime);
+    // The electro model typically requires the smallest time-step. A
+    // myocardium solved once sets none.
+    if (!electro().solvedOnce())
+    {
+        electro().setDeltaT(runTime);
+    }
 }
 
 

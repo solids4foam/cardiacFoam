@@ -1,0 +1,78 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| cardiacFoam: the OpenFOAM heart project                                     |
+| Version:     v0.1                                                           |
+| Web:         https://cardiacFoam.github.io                                  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      controlDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+#include "caseParameters"
+
+application     cardiacFoam;
+
+startFrom       startTime;
+
+startTime       0;
+
+stopAt          endTime;
+
+endTime         $endTime;
+
+deltaT          $deltaT;
+
+writeControl    runTime;
+
+writeInterval   0.01;
+
+purgeWrite      0;
+
+writeFormat     ascii;
+
+writePrecision  6;
+
+writeCompression off;
+
+timeFormat      general;
+
+timePrecision   6;
+
+runTimeModifiable false;
+
+maxCo           0.02;
+
+functions
+{
+    Taprobes
+    {
+        #include "Taprobes"
+    }
+
+    D_xMin
+    {
+        type            surfaceFieldValue;
+        libs            (fieldFunctionObjects);
+        region          solid;
+        regionType      patch;
+        name            xMin;
+        operation       areaAverage;
+        fields          (D);
+        writeFields     false;
+        writeControl    timeStep;
+        writeInterval   10;
+    }
+
+    D_xMax
+    {
+        $D_xMin;
+        name            xMax;
+    }
+}
+
+// ************************************************************************* //
