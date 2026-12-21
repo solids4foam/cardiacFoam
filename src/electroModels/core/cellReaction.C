@@ -20,21 +20,25 @@ License
 
 #include "cellReaction.H"
 #include "cellModelAssembly.H"
-#include "ionicModel.H"
 #include "activeTensionModel.H"
 
 namespace Foam
 {
 
-cellReaction::cellReaction(ionicModel& ionic, const scalarField& activation)
+cellReaction::cellReaction
+(
+    ionicPopulations& populations, const scalarField& activation
+)
 :
-    ionic_(ionic),
-    activation_(&activation)
+    populations_(populations),
+    ionic_(populations.model()),
+    activation_(&activation),
+    pulses_(populations.size())
 {
-    ionic_.visitPopulations([&](ionicModel& member, const labelList*)
+    forAll(pulses_, k)
     {
-        pulses_.append(member.activationPulseDuration());
-    });
+        pulses_[k] = populations_[k].model.activationPulseDuration();
+    }
 }
 
 bool cellReaction::readRestartState(const fvMesh& mesh)
@@ -58,11 +62,13 @@ void cellReaction::bind
       | couplingSignalBit(CouplingSignal::STRETCH_RATE);
     const couplingSignalSet exchanges = tension.selectedExchanges();
 
-    ionic_.visitPopulations([&](ionicModel& member, const labelList* points)
+    for (label k=0; k<populations_.size(); ++k)
     {
+        ionicModel& member = populations_[k].model;
+        const labelList* points = populations_[k].points;
         // Validate every member even when its region is empty on this rank.
         blocks_.append(new block(member, points));
-        if (activation_) blocks_.last().pulse = pulses_[blocks_.size()-1];
+        if (activation_) blocks_.last().pulse = pulses_[k];
         auto& cells = blocks_.last().cells;
         cells = cellModelAssembly::mount
         (
@@ -70,11 +76,11 @@ void cellReaction::bind
             dict, stretchSignals, exchanges
         );
         // The first adaptive step of every cell is the model's own.
-        for (label k=0; k<cells->size(); ++k)
+        for (label i=0; i<cells->size(); ++i)
         {
-            cells->step(k, member.step()[k]);
+            cells->step(i, member.step()[i]);
         }
-    });
+    }
     Info<< "Shared cellular reaction: " << ionic_.type() << " + " << tension.type()
         << ", troponin feedback " << Switch(exchanges != 0) << nl;
 

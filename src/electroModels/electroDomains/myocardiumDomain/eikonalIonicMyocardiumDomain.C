@@ -31,15 +31,16 @@ eikonalIonicMyocardiumDomain::eikonalIonicMyocardiumDomain
     const fvMesh& supportMesh,
     const dictionary& myocardiumDict,
     const dictionary& conductionSystem,
-    autoPtr<ionicModel>&& ionic
+    autoPtr<ionicPopulations>&& populations
 )
 :
     eikonalMyocardiumDomain(supportMesh, myocardiumDict, conductionSystem),
-    ionicModelPtr_(std::move(ionic)),
-    reaction_(ionicModelPtr_(), activationTime().primitiveField()),
+    populationsPtr_(std::move(populations)),
+    reaction_(populationsPtr_(), activationTime().primitiveField()),
     outFields_()
 {
-    const wordList exportedNames = ionicModelPtr_->exportedFieldNames();
+    const wordList exportedNames =
+        populationsPtr_->model().exportedFieldNames();
     outFields_.setSize(exportedNames.size());
     forAll(exportedNames, i)
     {
@@ -101,7 +102,7 @@ bool eikonalIonicMyocardiumDomain::readRestartState()
 
 void eikonalIonicMyocardiumDomain::writeRestartState() const
 {
-    ionicModelPtr_->writeRestartState(baseMesh());
+    populationsPtr_->model().writeRestartState(baseMesh());
 }
 
 
@@ -110,7 +111,7 @@ void eikonalIonicMyocardiumDomain::exportStates()
     if (!outFields_.empty())
     {
         reaction_.refreshIonicOutputs(time().value());
-        ionicModelPtr_->exportStates(outFields_);
+        populationsPtr_->model().exportStates(outFields_);
     }
 }
 

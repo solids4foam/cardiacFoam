@@ -18,7 +18,6 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "electroModel.H"
-#include "myocardiumPrePacing.H"
 #include "addToRunTimeSelectionTable.H"
 #include "dimVoltage.H"
 #include "electrophysicsSystemBuilder.H"
@@ -155,16 +154,9 @@ Foam::autoPtr<Foam::electroModel> Foam::electroModel::New
 
 void Foam::electroModel::prePace(activeTensionModel* tension, const dictionary& options)
 {
-    if (!domainSystem_.hasMyocardium()) return;
-    const fvMesh& mesh =
-        static_cast<const electroStateProvider&>
-        (
-            domainSystem_.myocardium()
-        ).mesh();
-    const word& name = myocardiumPrePacing::typeName;
-    if (mesh.foundObject<myocardiumPrePacing>(name))
+    if (domainSystem_.hasMyocardium())
     {
-        mesh.lookupObjectRef<myocardiumPrePacing>(name).pace(tension, options);
+        domainSystem_.myocardium().prePace(tension, options);
     }
 }
 

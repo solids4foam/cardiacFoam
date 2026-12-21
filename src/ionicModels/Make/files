@@ -5,6 +5,7 @@ ionicModel/ionicSelector.C
 ionicModel/ionicHeterogeneity.C
 ionicModel/ionicHeterogeneityOrchestrator.C
 ionicModel/compositeIonicModel.C
+ionicPopulations/ionicPopulations.C
 ionicTemplates/ionicTemplates.C
 ionicTemplates/templateSignalProvider.C
 

@@ -18,16 +18,8 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "myocardiumPrePacing.H"
-#include "cellReaction.H"
+#include "prePaceToConvergence.H"
 #include "activeTensionModel.H"
-#include "ionicHeterogeneity.H"
-
-// * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
-
-namespace Foam
-{
-    defineTypeNameAndDebug(myocardiumPrePacing, 0);
-}
 
 namespace
 {
@@ -53,66 +45,29 @@ Foam::myocardiumPrePacing::myocardiumPrePacing
 (
     const fvMesh& mesh,
     const scalar dt,
-    ionicModel& tissue,
-    const List<scalarField>& heterogeneityFieldValues,
+    const ionicPopulations& populations,
     volScalarField* VmPtr
 )
 :
-    regIOobject
-    (
-        IOobject
-        (
-            typeName,
-            mesh.time().constant(),
-            mesh,
-            IOobject::NO_READ,
-            IOobject::NO_WRITE
-        )
-    ),
     mesh_(mesh),
     VmPtr_(VmPtr),
     dt_(dt),
-    populations_(),
+    populations_(populations.size()),
     nUnits_(0)
 {
-    tissue.visitPopulations
-    (
-        [this](ionicModel& model, const labelList* points)
-        {
-            populations_.append(new population(model, points));
-        }
-    );
-
-    if (heterogeneityFieldValues.size() != populations_.size())
-    {
-        FatalErrorInFunction
-            << "prePacing needs the ionicHeterogeneity field values of all "
-            << populations_.size() << " ionic populations, got "
-            << heterogeneityFieldValues.size() << "."
-            << exit(FatalError);
-    }
-
     forAll(populations_, popI)
     {
-        setRegions(populations_[popI], heterogeneityFieldValues[popI]);
+        populations_.set(popI, new population(populations[popI]));
+        setRegions(populations_[popI]);
     }
 }
 
 
 // * * * * * * * * * * * * Private Member Functions  * * * * * * * * * * * * //
 
-void Foam::myocardiumPrePacing::setRegions
-(
-    population& pop,
-    const scalarField& fieldValues
-)
+void Foam::myocardiumPrePacing::setRegions(population& pop)
 {
-    const dictionary& cellModel = pop.model.dict();
-    const label nCells = pop.points ? pop.points->size() : mesh_.nCells();
-
-    pop.regions.setSize(1);
-    pop.regions[0].name = cellModel.lookupOrDefault<word>("tissue", "myocyte");
-    pop.cellRegion.setSize(nCells, 0);
+    const dictionary& cellModel = pop.cells.model.dict();
     pop.hasHeterogeneity = cellModel.found("ionicHeterogeneity");
 
     if (pop.hasHeterogeneity)
@@ -124,106 +79,14 @@ void Foam::myocardiumPrePacing::setRegions
             heterogeneityDict.lookupOrDefault<word>("mode", word::null)
         );
 
-        if (fieldValues.size() != nCells)
-        {
-            FatalErrorInFunction
-                << "prePacing needs the ionicHeterogeneity field value of "
-                << "all " << nCells << " cells of ionic model '"
-                << pop.model.type() << "'."
-                << exit(FatalError);
-        }
-
         pop.pureHeterogeneityDict = heterogeneityDict;
 
-        if (mode == "cellZoneRegions")
+        if (mode == "namedRegions")
         {
-            const List<ionicHeterogeneity::NamedCellZoneRegion> regions =
-                ionicHeterogeneity::parseNamedCellZoneRegions
-                (
-                    heterogeneityDict.subDict("regions")
-                );
-
-            pop.regions.setSize(regions.size());
-            forAll(regions, regionI)
-            {
-                pop.regions[regionI].name = regions[regionI].name;
-                pop.regions[regionI].fieldValue = regionI;
-            }
-
-            forAll(pop.cellRegion, cellI)
-            {
-                pop.cellRegion[cellI] = label(round(fieldValues[cellI]));
-            }
-        }
-        else if (mode == "namedRegions")
-        {
-            const List<ionicHeterogeneity::NamedFieldRegion> regions =
-                ionicHeterogeneity::parseNamedFieldRegions
-                (
-                    heterogeneityDict.subDict("regions")
-                );
-
-            wordList regionNames(regions.size());
-            pop.regions.setSize(regions.size());
-            forAll(regions, regionI)
-            {
-                regionNames[regionI] = regions[regionI].name;
-                pop.regions[regionI].name = regions[regionI].name;
-                pop.regions[regionI].fieldValue =
-                    0.5*(regions[regionI].rangeMin + regions[regionI].rangeMax);
-            }
-
-            const word transitionMode
-            (
-                heterogeneityDict.lookupOrDefault<word>
-                (
-                    "transitionMode", "hard"
-                )
-            );
-            const scalar transitionWidth =
-                heterogeneityDict.lookupOrDefault<scalar>
-                (
-                    "transitionWidth", 0.0
-                );
-            const word smoothing
-            (
-                heterogeneityDict.lookupOrDefault<word>
-                (
-                    "smoothing", "smoothstep"
-                )
-            );
-
-            forAll(pop.cellRegion, cellI)
-            {
-                const scalar t =
-                    min(max(fieldValues[cellI], scalar(0.0)), scalar(1.0));
-                const List<ionicHeterogeneity::NamedRegionWeight> weights =
-                    ionicHeterogeneity::namedRegionWeightsAt
-                    (
-                        t, regions, transitionWidth, smoothing, transitionMode
-                    );
-
-                label dominant = 0;
-                forAll(weights, wI)
-                {
-                    if (weights[wI].weight > weights[dominant].weight)
-                    {
-                        dominant = wI;
-                    }
-                }
-
-                pop.cellRegion[cellI] =
-                    regionNames.find(weights[dominant].name);
-                if (weights.size() > 1)
-                {
-                    ++pop.nBlendedCells;
-                }
-            }
-
             // The single cell sits mid-range with no transition blend.
             pop.pureHeterogeneityDict.set("transitionMode", word("hard"));
         }
-        else
+        else if (mode != "cellZoneRegions")
         {
             FatalErrorInFunction
                 << "constant/prePacingProperties enables prePacing, but "
@@ -240,10 +103,12 @@ void Foam::myocardiumPrePacing::setRegions
         }
     }
 
+    pop.regions.setSize(pop.cells.regions.size());
     forAll(pop.regions, regionI)
     {
         tissueRegion& region = pop.regions[regionI];
-        region.config = prePacingIO::configFor(mesh_, region.name);
+        region.config =
+            prePacingIO::configFor(mesh_, pop.cells.regions[regionI].name);
         region.unit = nUnits_++;
     }
 }
@@ -259,18 +124,20 @@ Foam::scalar Foam::myocardiumPrePacing::singleCellDt
 }
 
 
-Foam::autoPtr<Foam::ionicModel> Foam::myocardiumPrePacing::newSingleCell
+Foam::autoPtr<Foam::ionicPopulations>
+Foam::myocardiumPrePacing::newSingleCell
 (
     const population& pop,
-    const tissueRegion& region
+    const label regionI
 ) const
 {
+    const tissueRegion& region = pop.regions[regionI];
     const prePacingIO::PrePacingConfig& cfg = region.config;
 
     // Pacing protocol: prePacingProperties' singleCellStimulus, else the
     // ionic dictionary's own; nstim1 is forced to maxBeats so every beat is
     // paced (its default is a single pulse).
-    dictionary modelDict(pop.model.dict());
+    dictionary modelDict(pop.cells.model.dict());
     if (cfg.hasSingleCellStimulus)
     {
         modelDict.set("singleCellStimulus", cfg.singleCellStimulus);
@@ -286,7 +153,7 @@ Foam::autoPtr<Foam::ionicModel> Foam::myocardiumPrePacing::newSingleCell
     {
         FatalErrorInFunction
             << "constant/prePacingProperties enables prePacing for region '"
-            << region.name << "', but no pacing protocol is defined: add a "
+            << pop.cells.regions[regionI].name << "', but no pacing protocol is defined: add a "
             << "'singleCellStimulus' sub-dictionary (stim_start, "
             << "stim_period_S1, stim_duration, stim_amplitude; ms) to "
             << "constant/prePacingProperties. For a self-beating model left "
@@ -304,43 +171,46 @@ Foam::autoPtr<Foam::ionicModel> Foam::myocardiumPrePacing::newSingleCell
         modelDict.set("ODESolver", cfg.odeSolver);
     }
 
-    autoPtr<ionicModel> modelPtr =
-        ionicModel::New(modelDict, 1, singleCellDt(region), true);
+    autoPtr<ionicPopulations> cellPtr
+    (
+        new ionicPopulations(modelDict, 1, singleCellDt(region), true)
+    );
+    ionicModel& model = cellPtr->model();
 
     if (pop.hasHeterogeneity)
     {
-        modelPtr->configureIonicHeterogeneity
+        model.configureIonicHeterogeneity
         (
-            scalarField(1, region.fieldValue),
+            scalarField(1, pop.cells.regions[regionI].fieldValue),
             pop.pureHeterogeneityDict
         );
     }
 
-    const PtrList<scalarField>* statesPtr = modelPtr->ioStatesPtr();
+    const PtrList<scalarField>* statesPtr = model.ioStatesPtr();
 
     if (!statesPtr || statesPtr->size() != 1)
     {
         FatalErrorInFunction
-            << "Ionic model '" << modelPtr->type() << "' does not expose a "
+            << "Ionic model '" << model.type() << "' does not expose a "
             << "single-cell state vector; prePacing cannot use it. Remove "
             << "constant/prePacingProperties."
             << exit(FatalError);
     }
 
-    return modelPtr;
+    return cellPtr;
 }
 
 
 void Foam::myocardiumPrePacing::seedIonic(const population& pop) const
 {
-    ionicModel& tissueModel = pop.model;
+    ionicModel& tissueModel = pop.cells.model;
     const PtrList<scalarField>* statesPtr = tissueModel.ioStatesPtr();
 
-    if (!statesPtr || statesPtr->size() != pop.cellRegion.size())
+    if (!statesPtr || statesPtr->size() != pop.cells.regionOfPoint.size())
     {
         FatalErrorInFunction
             << "Ionic model '" << tissueModel.type() << "' does not expose "
-            << "states for all " << pop.cellRegion.size() << " of its "
+            << "states for all " << pop.cells.regionOfPoint.size() << " of its "
             << "cells; prePacing cannot seed it. Remove "
             << "constant/prePacingProperties."
             << exit(FatalError);
@@ -356,13 +226,14 @@ void Foam::myocardiumPrePacing::seedIonic(const population& pop) const
             continue;
         }
 
-        const autoPtr<ionicModel> cellPtr = newSingleCell(pop, region);
+        const autoPtr<ionicPopulations> cellPtr = newSingleCell(pop, regionI);
+        const ionicModel& cell = cellPtr->model();
         const label nStates = tissueModel.ioNumStates();
         const char* const* tissueNames = tissueModel.ioStateNames();
-        const char* const* cellNames = cellPtr->ioStateNames();
+        const char* const* cellNames = cell.ioStateNames();
 
         bool sameLayout =
-            nStates == cellPtr->ioNumStates()
+            nStates == cell.ioNumStates()
          && region.ionicState.size() == nStates
          && tissueNames && cellNames;
 
@@ -374,7 +245,7 @@ void Foam::myocardiumPrePacing::seedIonic(const population& pop) const
         if (!sameLayout)
         {
             FatalErrorInFunction
-                << "prePacing single-cell model '" << cellPtr->type()
+                << "prePacing single-cell model '" << cell.type()
                 << "' does not share the state layout of the tissue model '"
                 << tissueModel.type() << "'; its states cannot seed the "
                 << "tissue. Use a singleCellIonicModel with identical states "
@@ -400,15 +271,15 @@ void Foam::myocardiumPrePacing::seedIonic(const population& pop) const
     labelList regionCellCount(pop.regions.size(), 0);
     List<scalarField> states(*statesPtr);
 
-    forAll(pop.cellRegion, cellI)
+    forAll(pop.cells.regionOfPoint, cellI)
     {
-        const label regionI = pop.cellRegion[cellI];
+        const label regionI = pop.cells.regionOfPoint[cellI];
         if (pop.regions[regionI].paced)
         {
             states[cellI] = pop.regions[regionI].ionicState;
             if (VmPtr_)
             {
-                VmPtr_->primitiveFieldRef()[pop.point(cellI)] =
+                VmPtr_->primitiveFieldRef()[pop.cells.point(cellI)] =
                     seedVmMv[regionI]*1e-3;
             }
             ++regionCellCount[regionI];
@@ -423,9 +294,9 @@ void Foam::myocardiumPrePacing::seedIonic(const population& pop) const
             << exit(FatalError);
     }
 
-    if (pop.nBlendedCells)
+    if (pop.cells.nBlended)
     {
-        Info<< "prePacing: " << pop.nBlendedCells << " cells in blend "
+        Info<< "prePacing: " << pop.cells.nBlended << " cells in blend "
             << "transitions start from their dominant region's state."
             << endl;
     }
@@ -434,7 +305,8 @@ void Foam::myocardiumPrePacing::seedIonic(const population& pop) const
     {
         if (pop.regions[regionI].paced)
         {
-            Info<< "prePacing: seeded region '" << pop.regions[regionI].name
+            Info<< "prePacing: seeded region '"
+                << pop.cells.regions[regionI].name
                 << "' (" << regionCellCount[regionI] << " cells) from a "
                 << "converged single-cell " << tissueModel.type()
                 << " state, Vm = " << seedVmMv[regionI] << " mV." << endl;
@@ -451,45 +323,6 @@ void Foam::myocardiumPrePacing::pace
     const dictionary& options
 )
 {
-    class isometricCell : public prePacingCoupling
-    {
-        autoPtr<activeTensionModel> tension_;
-        const scalarField lambda_;
-        scalarField ta_;
-        cellReaction reaction_;
-
-    public:
-        isometricCell
-        (
-            ionicModel& ionic, const dictionary& properties, const dictionary& settings
-        )
-        :
-            tension_(activeTensionModel::New(properties, 1)),
-            lambda_(1, 1.0),
-            ta_(1, 0.0),
-            reaction_(ionic)
-        {
-            tension_->setElectromechanicalSignalProvider(ionic);
-            tension_->validateProvider();
-            if (!tension_->states() || tension_->states()->size() != 1)
-            {
-                FatalErrorInFunction << "Missing tension states for pre-pacing"
-                    << exit(FatalError);
-            }
-            reaction_.bind(tension_(), settings, lambda_, ta_, false);
-        }
-
-        void advance(scalar t, scalar dt, scalarField& Vm, scalarField& Im) override
-        {
-            reaction_.advance(t, dt, Vm, Im);
-        }
-
-        scalarField state() const override
-        {
-            return (*tension_->states())[0];
-        }
-    };
-
     List<scalarField> ionicStates(nUnits_);
     List<scalarField> tensionStates(nUnits_);
     labelList beats(nUnits_, 0);
@@ -505,7 +338,7 @@ void Foam::myocardiumPrePacing::pace
 
             if (!cfg.enabled)
             {
-                Info<< "prePacing: region '" << region.name
+                Info<< "prePacing: region '" << pop.cells.regions[regionI].name
                     << "' disabled in constant/prePacingProperties; left at "
                     << "its initial state." << endl;
                 continue;
@@ -518,32 +351,52 @@ void Foam::myocardiumPrePacing::pace
                 continue;
             }
 
-            autoPtr<ionicModel> cellPtr = newSingleCell(pop, region);
+            autoPtr<ionicPopulations> cellPtr = newSingleCell(pop, regionI);
+            const ionicModel& cell = cellPtr->model();
+            cellReaction reaction(cellPtr());
 
-            autoPtr<isometricCell> coupled;
+            // An isometric cell: unit stretch, tension computed in place
+            autoPtr<activeTensionModel> cellTension;
+            const scalarField lambda(1, 1.0);
+            scalarField ta(1, 0.0);
             if (tension)
             {
-                coupled.reset
+                cellTension = activeTensionModel::New(tension->dict(), 1);
+                cellTension->setElectromechanicalSignalProvider(cell);
+                cellTension->validateProvider();
+                if
                 (
-                    new isometricCell(cellPtr(), tension->dict(), options)
-                );
+                    !cellTension->states()
+                 || cellTension->states()->size() != 1
+                )
+                {
+                    FatalErrorInFunction
+                        << "Missing tension states for pre-pacing"
+                        << exit(FatalError);
+                }
+                reaction.bind(cellTension(), options, lambda, ta, false);
             }
 
             beats[region.unit] =
-                cellPtr->prePaceToConvergence
+                prePaceToConvergence
                 (
+                    cell,
+                    reaction,
+                    cellTension.get(),
                     singleCellDt(region),
-                    cfg.relativeTolerance(coupled.valid()),
+                    cfg.relativeTolerance(cellTension.valid()),
                     cfg.absoluteTolerance,
                     cfg.minBeats,
                     cfg.maxBeats,
-                    cfg.beatComparisonInterval,
-                    coupled.get()
+                    cfg.beatComparisonInterval
                 );
 
-            if (coupled) tensionStates[region.unit] = coupled->state();
+            if (cellTension)
+            {
+                tensionStates[region.unit] = (*cellTension->states())[0];
+            }
 
-            ionicStates[region.unit] = (*cellPtr->ioStatesPtr())[0];
+            ionicStates[region.unit] = (*cell.ioStatesPtr())[0];
         }
     }
 
@@ -571,10 +424,14 @@ void Foam::myocardiumPrePacing::pace
         forAll(populations_, popI)
         {
             const population& pop = populations_[popI];
-            forAll(pop.cellRegion, i)
+            forAll(pop.cells.regionOfPoint, i)
             {
-                const tissueRegion& region = pop.regions[pop.cellRegion[i]];
-                if (region.paced) states[pop.point(i)] = tensionStates[region.unit];
+                const tissueRegion& region =
+                    pop.regions[pop.cells.regionOfPoint[i]];
+                if (region.paced)
+                {
+                    states[pop.cells.point(i)] = tensionStates[region.unit];
+                }
             }
         }
         if (!tension->setStates(states))
@@ -586,11 +443,13 @@ void Foam::myocardiumPrePacing::pace
 
     forAll(populations_, popI)
     {
-        for (const tissueRegion& region : populations_[popI].regions)
+        const population& pop = populations_[popI];
+        forAll(pop.regions, regionI)
         {
+            const tissueRegion& region = pop.regions[regionI];
             if (region.paced)
             {
-                Info<< "prePacing: region '" << region.name
+                Info<< "prePacing: region '" << pop.cells.regions[regionI].name
                     << "' converged after " << beats[region.unit] << " beats";
                 if (Pstream::parRun())
                 {

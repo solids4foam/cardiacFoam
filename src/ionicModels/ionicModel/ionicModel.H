@@ -53,22 +53,6 @@ Authors
 namespace Foam
 {
 
-//- A system advanced in lockstep with a pre-paced single ionic cell and
-//  included in its convergence check.
-class prePacingCoupling
-{
-public:
-
-    virtual ~prePacingCoupling() = default;
-
-    //- Advance both models once over [t, t + dt] in seconds.
-    virtual void advance(scalar t, scalar dt, scalarField& Vm, scalarField& Im) = 0;
-
-    //- Current state vector
-    virtual scalarField state() const = 0;
-};
-
-
 /*---------------------------------------------------------------------------*\
                          Class ionicModel Declaration
 \*---------------------------------------------------------------------------*/
@@ -539,28 +523,6 @@ public:
         virtual scalarField constantsForTissue(const label tissueFlag) const;
 
         virtual scalarField initialStatesForTissue(const label tissueFlag) const;
-
-        //- Pace this ionic model (nIntegrationPoints == 1,
-        //  solveVmWithinODESolver == true) until its full state vector
-        //  reaches a periodic limit cycle. Every state change must be
-        //  within the absolute plus relative tolerance
-        //  for two consecutive beats. Beats are compared every
-        //  stimulusProtocol().stimPeriodS1, or every beatComparisonInterval
-        //  when stimPeriodS1 <= SMALL (unpaced, self-beating models).
-        //  Fatals if convergence is not reached within maxBeats.
-        //  Units: dt in s; stimPeriodS1 and beatComparisonInterval in ms.
-        //  A coupling, when given, advances both models together and
-        //  its state must converge too. Returns the number of beats.
-        label prePaceToConvergence
-        (
-            const scalar dt,
-            const scalar tolerance,
-            const scalar absoluteTolerance,
-            const label minBeats,
-            const label maxBeats,
-            const scalar beatComparisonInterval,
-            prePacingCoupling* coupling = nullptr
-        );
 
         //- Number of ODE's to solve
         virtual label nEqns() const override = 0;
