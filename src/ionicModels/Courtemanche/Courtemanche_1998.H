@@ -631,7 +631,7 @@ CourtemanchecomputeVariables(double VOI, double* CONSTANTS, double* RATES, doubl
 
     AV_ina_m_alpha = (::fabs(-.1*(STATES[membrane_V] + 47.13)) < 1.0e-4)
                 ? 3.2*Foam::xOverExpm1(-.1*(STATES[membrane_V] + 47.13))
-                : (((STATES[membrane_V] == -47.13) ? 3.2 : 0.32 * (STATES[membrane_V] + 47.13) / (1.0 - exp(-0.1 * (STATES[membrane_V] + 47.13)))));
+                : ((0.32 * (STATES[membrane_V] + 47.13) / (1.0 - exp(-0.1 * (STATES[membrane_V] + 47.13)))));
     AV_ina_m_beta = 0.08 * exp(-STATES[membrane_V] / 11.0);
     ALGEBRAIC[AV_ina_m_inf] = AV_ina_m_alpha / (AV_ina_m_alpha + AV_ina_m_beta);
     ALGEBRAIC[AV_ina_m_tau] = 1.0 / (AV_ina_m_alpha + AV_ina_m_beta);
