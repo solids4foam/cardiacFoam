@@ -59,13 +59,28 @@ public:
 
 }
 
+static cellComponentIntegrator component
+(
+    cellOdeMethods::method scheme, label offset, label size,
+    scalar absTol, scalar relTol
+)
+{
+    cellComponentIntegrator c;
+    c.scheme = scheme;
+    c.offset = offset;
+    c.size = size;
+    c.absTol = absTol;
+    c.relTol = relTol;
+    return c;
+}
+
 cellIntegrationPlan cellIntegrationPlan::single
 (
     cellOdeMethods::method scheme, label size, label substeps
 )
 {
     cellIntegrationPlan plan;
-    plan.components.push_back({{}, scheme, 0, size, SMALL, 1e-4});
+    plan.components.push_back(component(scheme, 0, size, SMALL, 1e-4));
     plan.substeps = substeps;
     return plan;
 }
@@ -80,11 +95,12 @@ const dictionary& cellIntegrationPlan::configure(const std::vector<block>& block
         const label n = blocks[i].size;
         components.push_back
         (
-            {
-                {}, blocks[i].scheme, offset, n,
+            component
+            (
+                blocks[i].scheme, offset, n,
                 ode.lookupOrDefault<scalar>("absTol", SMALL),
                 ode.lookupOrDefault<scalar>("relTol", 1e-4)
-            }
+            )
         );
         offset += n;
         if (i == 0)
