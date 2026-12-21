@@ -252,15 +252,10 @@ void LandNiedererTWorld::solveAtPoint
     scalar& Ta
 )
 {
-    scalar lambda_rate = 0.0;
-
-    if (currentDt_ > SMALL)
-    {
-        lambda_rate = limitStretchRate
-        (
-            (lambda - prevLambda_[i]) / currentDt_, maxLambdaRate_
-        );
-    }
+    const scalar lambda_rate = limitStretchRate
+    (
+        (lambda - prevLambda_[i]) / currentDt_, maxLambdaRate_
+    );
 
     prevLambda_[i] = lambda;
 

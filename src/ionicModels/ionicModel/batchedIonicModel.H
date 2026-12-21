@@ -125,8 +125,7 @@ protected:
                     vmToState(Vm[cellI] + VmRateSI(cellI)*deltaT);
 
                 vmStateStart_[cellI] = vmStart;
-                vmStateRate_[cellI] =
-                    (mag(dtModel) > VSMALL) ? (vmEnd - vmStart)/dtModel : 0.0;
+                vmStateRate_[cellI] = (vmEnd - vmStart)/dtModel;
             }
         }
 

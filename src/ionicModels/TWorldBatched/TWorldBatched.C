@@ -158,7 +158,7 @@ void Foam::TWorldBatched::batchRates(const cellBatch& batch) const
                  || !resolveSupportRushLarsenEntry
                     (
                         TWorldGateOfState(j), constants(batch.first+k).cdata(),
-                        supportValues, VSMALL, gate.steady, gate.tau
+                        supportValues, gate.steady, gate.tau
                     )
                 )
                     gate = {};
@@ -180,7 +180,7 @@ void Foam::TWorldCell::gateCoefficients
         const auto& entry = TWorldGateOfState(i);
         projectScalarRushLarsenEntryToSupport(entry, constants, algebraic, support);
         if (!resolveSupportRushLarsenEntry
-            (entry, constants, support, VSMALL, gates[i].steady, gates[i].tau))
+            (entry, constants, support, gates[i].steady, gates[i].tau))
         {
             gates[i].tau = 0;
         }
