@@ -19,7 +19,10 @@ state:
 The regions exchange calcium through `Jgap = (cai − cai2)/tau_gap`, with
 `tau_gap = 3` ms. Each region buffers calcium on calmodulin and troponin
 (`trpnmax = 0.07` mM, `kmtrpn = 0.0005` mM) in rapid equilibrium (`Bcai`,
-`Bcai2`). The two-step calcium transient of pig myocytes comes from the two
+`Bcai2`). With `troponinFeedback yes` and a Land tension model,
+troponin leaves both rapid buffers and binds at the rate Land returns; the
+bound calcium (`trpnmax` times that rate) is taken from `cai` and `cai2` in
+proportion to `cai_k/cai_avg`. Land reads `cai`. The two-step calcium transient of pig myocytes comes from the two
 releases.
 
 ## Differences from the published model

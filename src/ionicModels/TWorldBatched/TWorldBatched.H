@@ -31,7 +31,6 @@ SourceFiles
 #ifndef TWorldBatched_H
 #define TWorldBatched_H
 
-#include "TWorldCell.H"
 #include "configuredBatchedIonicModel.H"
 #include "TWorld_2025Batch.H"
 #include "StimulusProtocolPOD.H"
@@ -49,12 +48,8 @@ namespace Foam
 
 class TWorldBatched final
 :
-    public TWorldCell,
     public configuredBatchedIonicModel
 {
-    scalarField& ionicConstants(label i) const override { return constants(i); }
-    const StimulusProtocol& cellPulse() const override { return stimulusProtocol(); }
-
     template<class Model, class FieldBuffer>
     friend class BatchedKernelModelPolicy;
 
@@ -100,54 +95,17 @@ protected:
         scalarUList& supportValues
     ) const override final;
 
-    //- With troponin feedback the binding rate is the tension model's
-    virtual void evaluateHotPathStateWithSignals
+    virtual void evaluateHotPathWithSignals
     (
         const label cellI,
         const scalar modelTime,
         const scalarUList& stateValues,
         scalarUList& rateValues,
         scalarUList& supportValues,
-        const cellSignals& lane,
-        const unsigned exchanges
+        const scalar* signals
     ) const override final;
 
 public:
-    //- Evaluated with the update: the block provides state signals only
-    void batchRates(const cellBatch&) const override;
-    void advanceBatch(const cellBatch&, scalar, cellOdeMethods::method) const override;
-    bool supports(cellOdeMethods::method, unsigned) const override;
-    void publishBatch(const cellBatch&) const override;
-    bool supportsDevice(cellOdeMethods::method m, unsigned exchanges) const override
-    {
-        return supportsReactionDevice(m, exchanges);
-    }
-    void publishDevice(const cellDeviceBatch& batch) const override
-    {
-        reactionPublishDevice(batch);
-    }
-    void advanceDevice
-    (
-        const cellDeviceBatch& batch, scalar, cellOdeMethods::method
-    ) const override
-    {
-        reactionAdvanceDevice(batch);
-    }
-    void prepareReaction(label, scalar, cellOdeInputs&) override;
-    cellStateView cellStorage(unsigned exchanges) override
-    {
-        cellStateView view;
-        view.width = NUM_STATES;
-        view.points = nCells();
-        view.stateStride = view.points;
-        view.changed = [this]() { markIODirty(); };
-        view.states = statesSoAData();
-        view.rates = ratesSoAData();
-        view.active.setSize(cellSize(exchanges));
-        forAll(view.active, j) view.active[j] = j;
-        return view;
-    }
-    const cellOdeModel* cellOde() const override { return this; }
 
     OverrideTypeName("TWorldcompactBatched");
 

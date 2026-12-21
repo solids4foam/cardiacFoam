@@ -97,6 +97,16 @@ protected:
         scalarUList& supportValues
     ) const override final;
 
+    virtual void evaluateHotPathWithSignals
+    (
+        const label cellI,
+        const scalar modelTime,
+        const scalarUList& stateValues,
+        scalarUList& rateValues,
+        scalarUList& supportValues,
+        const scalar* signals
+    ) const override final;
+
 public:
 
     OverrideTypeName("GaurcompactBatched");

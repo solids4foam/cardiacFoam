@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "TWorldBatched.H"
+#include "TWorld.H"
 #include "TWorldStateTables.H"
 #include "TWorld_2025Batch.H"
 #include "TWorld_2025.H"
@@ -70,36 +71,6 @@ namespace Foam
         }();
         return info;
     }
-}
-
-
-void Foam::TWorldBatched::publishBatch(const cellBatch& batch) const
-{
-    reactionVoltage(batch);
-    for (label k=0; k<batch.count; ++k)
-    {
-        batch.signals[k][CouplingSignal::CAI] = state(batch.point(k), cai);
-        batch.signals[k][CouplingSignal::VM] = state(batch.point(k), v);
-    }
-}
-
-void Foam::TWorldBatched::batchRates(const cellBatch&) const
-{}
-
-void Foam::TWorldBatched::advanceBatch
-(
-    const cellBatch& batch, scalar, cellOdeMethods::method
-) const
-{
-    reactionAdvance(batch);
-}
-
-bool Foam::TWorldBatched::supports
-(
-    cellOdeMethods::method m, unsigned exchanges
-) const
-{
-    return m != cellOdeMethods::rushLarsen2 || !requiredSignals(exchanges);
 }
 
 
@@ -187,7 +158,7 @@ Foam::scalarField Foam::TWorldBatched::initialStatesForTissue
     const label tissueFlag
 ) const
 {
-    return tissueStates(tissueFlag, sex(), dict());
+    return TWorld::tissueStates(tissueFlag, sex(), dict());
 }
 
 
@@ -253,26 +224,24 @@ void Foam::TWorldBatched::evaluateHotPathState
 }
 
 
-void Foam::TWorldBatched::evaluateHotPathStateWithSignals
+void Foam::TWorldBatched::evaluateHotPathWithSignals
 (
     const label cellI,
     const scalar modelTime,
     const scalarUList& stateValues,
     scalarUList& rateValues,
     scalarUList& supportValues,
-    const cellSignals& lane,
-    const unsigned exchanges
+    const scalar* signals
 ) const
 {
-    const scalar* bindingRate =
-        requiredSignals(exchanges)
-      ? &lane.value[int(CouplingSignal::TROPONIN_BINDING_RATE)]
-      : nullptr;
     evaluateHotPathKernel
     (
-        [bindingRate](auto&&... a)
+        [signals](auto&&... a)
         {
-            TWorldComputeVariablesBatch(a..., bindingRate);
+            TWorldComputeVariablesBatch
+            (
+                a..., &signals[int(CouplingSignal::TROPONIN_BINDING_RATE)]
+            );
         },
         cellI, modelTime, stateValues, rateValues, supportValues
     );
@@ -292,11 +261,5 @@ void Foam::TWorldBatched::derivatives
 
 
 // ************************************************************************* //
-
-void Foam::TWorldBatched::prepareReaction(label, scalar, cellOdeInputs& input)
-{
-    input.prescribedVoltage = !solveVmWithinODESolver();
-    input.useProtocol = !input.prescribedVoltage;
-}
 
 

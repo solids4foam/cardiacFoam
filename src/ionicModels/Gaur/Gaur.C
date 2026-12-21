@@ -46,17 +46,22 @@ namespace Foam
 {
     const ionicModelFamilyInfo& GaurFamilyInfo()
     {
-        static const ionicModelFamilyInfo info
+        static const ionicModelFamilyInfo info = []()
         {
-            NUM_CONSTANTS,
-            NUM_STATES,
-            NUM_ALGEBRAIC,
-            GaurCONSTANTS_NAMES,
-            GaurSTATES_NAMES,
-            GaurALGEBRAIC_NAMES,
-            cell_v,
-            cai
-        };
+            ionicModelFamilyInfo i
+            {
+                NUM_CONSTANTS,
+                NUM_STATES,
+                NUM_ALGEBRAIC,
+                GaurCONSTANTS_NAMES,
+                GaurSTATES_NAMES,
+                GaurALGEBRAIC_NAMES,
+                cell_v,
+                cai
+            };
+            i.takesSignals = couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE);
+            return i;
+        }();
         return info;
     }
 }
@@ -184,7 +189,10 @@ const Foam::ionicModelFamilyInfo& Foam::Gaur::familyInfo() const
     return GaurFamilyInfo();
 }
 
-Foam::scalar Foam::Gaur::finishPoint(label i, scalar tEnd)
+Foam::scalar Foam::Gaur::finishPoint
+(
+    label i, scalar tEnd, const scalar* signals
+)
 {
     scalarField& STATESI = STATES_[i];
     scalarField& ALGEBRAICI = ALGEBRAIC_[i];
@@ -198,7 +206,8 @@ Foam::scalar Foam::Gaur::finishPoint(label i, scalar tEnd)
         STATESI.data(),
         ALGEBRAICI.data(),
         solveVmWithinODESolver(),
-        stimulusProtocol()
+        stimulusProtocol(),
+        signals ? &signals[int(CouplingSignal::TROPONIN_BINDING_RATE)] : nullptr
     );
     return ALGEBRAICI[Iion_cm];
 }
@@ -241,7 +250,8 @@ void Foam::Gaur::evaluateIonicCurrent
 
 void Foam::Gaur::nativeRates
 (
-    label i, scalar t, const scalar* y, scalar* dydt
+    label i, scalar t, const scalar* y, scalar* dydt,
+    const scalar* signals
 ) const
 {
     scalarField ALGEBRAIC_TMP(NUM_ALGEBRAIC, 0.0);
@@ -254,7 +264,8 @@ void Foam::Gaur::nativeRates
         const_cast<scalar*>(y),
         ALGEBRAIC_TMP.data(),
         solveVmWithinODESolver(),
-        stimulusProtocol()
+        stimulusProtocol(),
+        signals ? &signals[int(CouplingSignal::TROPONIN_BINDING_RATE)] : nullptr
     );
 
     if (!solveVmWithinODESolver())

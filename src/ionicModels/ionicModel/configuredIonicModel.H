@@ -53,9 +53,12 @@ class configuredIonicModel
     friend class ionicReactionBlock<configuredIonicModel>;
     ionicReactionBlock<configuredIonicModel> reaction_{*this};
 
-    void trialRates(label i, scalar t, const scalar* y, scalar* r) const
+    void trialRates
+    (
+        label i, scalar t, const scalar* y, scalar* r, const scalar* signals
+    ) const
     {
-        nativeRates(i, t, y, r);
+        nativeRates(i, t, y, r, signals);
     }
     scalar& nativeState(label i, label j) { return STATES_[i][j]; }
 
@@ -63,8 +66,19 @@ protected:
     mutable PtrList<scalarField> STATES_;
 
     virtual const ionicModelFamilyInfo& familyInfo() const = 0;
-    virtual void nativeRates(label, scalar, const scalar*, scalar*) const = 0;
-    virtual scalar finishPoint(label, scalar) = 0;
+
+    //- Rates of point i at native time t. signals holds the values of the
+    //  cell system's signals (indexed by CouplingSignal) when the case
+    //  selects one of the family's takesSignals, else it is null.
+    virtual void nativeRates
+    (
+        label i, scalar t, const scalar* y, scalar* rates,
+        const scalar* signals
+    ) const = 0;
+
+    //- Algebraics and rates of point i at the end of an interval; returns
+    //  the ionic current. signals as for nativeRates.
+    virtual scalar finishPoint(label i, scalar tEnd, const scalar* signals) = 0;
 
 private:
     label activeIntegrationPoint_ = 0;
@@ -97,9 +111,15 @@ public:
         view.rows = &STATES_;
         return view;
     }
-    scalar reactionCurrent(label i, scalar t, const cellSignals&, unsigned) override
+    scalar reactionCurrent
+    (
+        label i, scalar t, const cellSignals& stage, unsigned exchanges
+    ) override
     {
-        return finishPoint(i, t/familyInfo().timeDivisor);
+        return finishPoint
+        (
+            i, t/familyInfo().timeDivisor, reaction_.signals(stage, exchanges)
+        );
     }
 
 

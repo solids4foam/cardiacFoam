@@ -170,7 +170,10 @@ const Foam::ionicModelFamilyInfo& Foam::PerisYague::familyInfo() const
     return PerisYagueFamilyInfo();
 }
 
-Foam::scalar Foam::PerisYague::finishPoint(label i, scalar tEnd)
+Foam::scalar Foam::PerisYague::finishPoint
+(
+    label i, scalar tEnd, const scalar*
+)
 {
     scalarField& STATESI = STATES_[i];
     scalarField& ALGEBRAICI = ALGEBRAIC_[i];
@@ -228,7 +231,8 @@ void Foam::PerisYague::evaluateIonicCurrent
 
 void Foam::PerisYague::nativeRates
 (
-    label i, scalar t, const scalar* y, scalar* dydt
+    label i, scalar t, const scalar* y, scalar* dydt,
+    const scalar*
 ) const
 {
     scalarField ALGEBRAIC_TMP(NUM_ALGEBRAIC, 0.0);

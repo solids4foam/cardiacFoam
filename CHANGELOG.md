@@ -12,6 +12,14 @@ breaks existing cases with **Breaking**.
 
 ### Added
 
+- Troponin feedback for `TNNP` and `Gaur`, scalar and batched, and from
+  `LandNiederer` and `LandNiedererBatched`: with `troponinFeedback yes` the
+  tension model's troponin binding rate replaces the ionic model's own
+  troponin binding. An ionic model lists the signals its equations read;
+  the cell system passes them to it (T-World uses the same connection).
+  Feedback stays on the host. TNNP's troponin share is the new constant
+  `Tn_c_max` (0.07 mM); Gaur takes the bound calcium from both regions in
+  proportion to their calcium.
 - Coupled cell integration (`cellOdeModels`): an ionic and an active-tension
   model advance as one system per cell, in the same stages, in the
   myocardium reaction step (monodomain, bidomain), the single-cell solver

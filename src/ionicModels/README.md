@@ -217,19 +217,28 @@ src/ionicModels/
 retains its native equations, constants and state layout. The adapter
 converts trial times and rates between the native clock and milliseconds,
 publishes voltage in mV and exposes cytosolic calcium in mM when present.
-The PDE still supplies prescribed voltage in volts. T-World specializes
-the block for its active state subset and optional binding feedback.
+The PDE still supplies prescribed voltage in volts.
 
 Each model names its calcium state in its family information, next to
 the voltage state (`Ca_i`, `Cai`, `cai` or `calcium_Cai`, depending on the
 model). A model that names none provides no `Cai`.
 
 A model takes a signal from another model only where its own equations
-have the switch for it. `TWorld` has one for the troponin binding rate
-of a tension model: with `troponinFeedback` on, that rate replaces the
-model's own troponin binding in the calcium balance. For any other ionic
-model `troponinFeedback` stops at set-up, because no model consumes the
-rate.
+read it: its family information lists those signals (`takesSignals`), and
+its equations receive the values of the cell system's signals. `TWorld`,
+`TNNP` and `Gaur` read the troponin binding rate of a tension model
+(`LandNiederer`, `LandNiedererTWorld`): with `troponinFeedback` on, that
+rate replaces the model's own troponin binding in the calcium balance.
+
+- `TWorld`: the rate replaces the binding rate of its troponin state.
+- `TNNP`: the troponin share `Tn_c_max` (0.07 mM, not in the publication)
+  leaves the rapid buffer `Buf_c` and binds at the received rate.
+- `Gaur`: troponin leaves the rapid buffers of both calcium regions; the
+  calcium bound at the received rate is taken from `cai` and `cai2` in
+  proportion to `cai_k/cai_avg`. Gaur publishes `cai` as `Cai`.
+
+For any other ionic model `troponinFeedback` stops at set-up, because no
+model consumes the rate.
 
 For example, pair `TNNP` with `LandNiederer` for calcium drive or with
 `NashPanfilov` for voltage drive. The CPU batch equivalents use
