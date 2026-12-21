@@ -806,11 +806,6 @@ protected:
             return nCells_;
         }
 
-        cellOdeMethods::method cellMethod() const override
-        {
-            return method_;
-        }
-
         inline label nSubsteps() const
         {
             return substeps_;
@@ -1788,6 +1783,7 @@ protected:
 
 public:
     bool isBatched() const override { return true; }
+    cellOdeMethods::method cellMethod() const override { return method_; }
 
         virtual bool supportsRestartState() const override
         {

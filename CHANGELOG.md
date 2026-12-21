@@ -146,8 +146,9 @@ breaks existing cases with **Breaking**.
   `substeps`), `batchedUseCUDA` (use `batchedBackend`), flat `solver`,
   `absTol`, `relTol`, `maxSteps`, `substeps`, and adaptive controls with a
   fixed method no longer stop the run. An ionic and a tension model
-  integrated together stop only when both set the same control to
-  different values.
+  integrated together share one solve: with adaptive solvers a control that
+  both set must have the same value, and with fixed methods the tension
+  model may repeat the ionic model's `substeps` only with the same value.
 - **Breaking:** `eikonalToionicWave -activeTension` is a switch: `Ta` comes
   from the `activeTensionModel` of `constant/activeTensionProperties`, with
   its constants and its own `ODESolver`, in place of a model named on the

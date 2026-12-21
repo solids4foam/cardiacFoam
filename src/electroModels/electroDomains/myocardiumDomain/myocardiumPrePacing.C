@@ -198,7 +198,7 @@ Foam::myocardiumPrePacing::newSingleCell
     {
         modelDict.set("ionicModel", cfg.singleCellIonicModel);
     }
-    if (!cfg.odeSolver.empty())
+    if (cfg.hasODESolver)
     {
         modelDict.set("ODESolver", cfg.odeSolver);
     }

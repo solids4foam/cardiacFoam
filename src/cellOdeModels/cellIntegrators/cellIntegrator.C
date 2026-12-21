@@ -93,7 +93,6 @@ const dictionary& cellIntegrationPlan::configure(const std::vector<block>& block
             if (!adaptive()) substeps = ode.lookupOrDefault<label>("substeps", 1);
             continue;
         }
-        // One solve: a control that two models set must agree.
         if (adaptive())
         {
             for (const entry& e : ode)

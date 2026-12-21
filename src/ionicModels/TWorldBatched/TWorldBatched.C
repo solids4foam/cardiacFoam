@@ -295,7 +295,6 @@ void Foam::TWorldBatched::derivatives
 
 void Foam::TWorldBatched::prepareReaction(label, scalar, cellOdeInputs& input)
 {
-    // The voltage is set by beginReaction
     input.prescribedVoltage = !solveVmWithinODESolver();
     input.useProtocol = !input.prescribedVoltage;
 }

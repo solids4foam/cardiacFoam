@@ -774,7 +774,6 @@ int main(int argc, char *argv[])
                 IOobject::MUST_READ, IOobject::NO_WRITE, false
             )
         );
-        // The templates are a few cells: they stay on the host
         dictionary tension(properties);
         tension.set("batchedBackend", word("host"));
         Info<< nl << "Active tension: "

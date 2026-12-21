@@ -76,6 +76,7 @@ struct PrePacingConfig
     //  integrator and the case deltaT
     word singleCellIonicModel;
     dictionary odeSolver;
+    bool hasODESolver = false;
     scalar deltaT = 0;     // s
 };
 
@@ -114,6 +115,7 @@ inline void readEntries(const dictionary& dict, PrePacingConfig& cfg)
     if (dict.found("ODESolver"))
     {
         cfg.odeSolver = dict.subDict("ODESolver");
+        cfg.hasODESolver = true;
     }
     cfg.deltaT = dict.lookupOrDefault<scalar>("deltaT", cfg.deltaT);
 }

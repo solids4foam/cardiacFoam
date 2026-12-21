@@ -61,7 +61,8 @@ slice of the state.
 
 **Fixed.** `euler`, `RL1` and `RL2`. Each model advances its own block
 with its own rule (`cellOdeModel::advanceBatch`, explicit Euler by
-default) and declares the methods it integrates (`supports`). A batched
+default). A model whose substep would read a signal of another model
+refuses that method in the system (`supports`). A batched
 ionic model uses the update of its own step: Rush-Larsen gates, the
 exponential update of its fast states and coupled pairs, and `RL2`, which
 evaluates the model at the midpoint and so needs no signal of another
@@ -108,13 +109,12 @@ models, `euler` the explicit fixed one of the batched models.
 ## Shared stages
 
 When an ionic and a tension model are integrated together, both are
-scalar (adaptive) or both batched (fixed). One solve cannot take two
-values of a control, so the run stops when both set the same control to
-different values.
+scalar (adaptive) or both batched (fixed).
 
 - Adaptive components share one solve. Tolerances stay per component.
   The other controls of all components (the solver, `maxSteps`, ...) apply
-  to the whole solve.
+  to the whole solve; one solve cannot take two values of a control, so a
+  control that both set must have the same value.
 - Fixed components choose their methods independently. The substep
   count is the first component's (the ionic model's; 1 when omitted), the
   count it takes alone; another component may repeat it only with the

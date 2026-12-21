@@ -315,6 +315,9 @@ mixedScalarBatchedTension              singleCell singleCellTWorldActiveTension 
 # models an OpenFOAM ODE solver
 batchedTensionAdaptiveSolver           singleCell singleCellTWorldActiveTension fail:RKF45~is~not~in~enumeration  ionicProperties:ionicModel=TWorldcompactBatched  ionicProperties:ODESolver={~solver~RL1;~}  ionicProperties:batchedBackend=host  activeTensionProperties:activeTensionModel=LandNiedererTWorldBatched  activeTensionProperties:ODESolver={~solver~RKF45;~}
 scalarIonicFixedMethod                 singleCell singleCellTWorldActiveTension fail:Unknown~ODESolver~type~euler  electroProperties:activeTension=no  ionicProperties:ODESolver={~solver~euler;~}
+# RL2 evaluates T-World at the midpoint, where the troponin rate of the
+# tension model is not available
+tWorldRL2TroponinFeedback              singleCell singleCellTWorldActiveTension fail:cannot~be~integrated~with~RL2  ionicProperties:ionicModel=TWorldcompactBatched  ionicProperties:tissue=endocardialCells  ionicProperties:ODESolver={~solver~RL2;~}  ionicProperties:batchedBackend=host  activeTensionProperties:activeTensionModel=LandNiedererTWorldBatched  activeTensionProperties:ODESolver={~solver~euler;~}  activeTensionProperties:batchedBackend=host  activeTensionProperties:troponinFeedback=yes
 # ionicModels: an ionic key beside the blocks; two
 # blocks claiming the same cells; cells in no block; an unknown cellZone; a
 # block with neither cellZone nor field; a range with min > max; no blocks;
