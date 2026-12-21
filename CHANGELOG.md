@@ -215,8 +215,8 @@ breaks existing cases with **Breaking**.
   that only they feed (`AV_Ta`, `AV_XU`, `AV_gamma_rate`, `AV_gamma_rate_w`,
   `AV_xb_*`). An ionic model alone makes no tension: it comes from the
   tension model (`LandNiedererTWorld`). T-World keeps its troponin
-  occupancy; it now has 50 states, and restart files or pre-pacing seeds
-  written with 55 do not load. Its other states are unchanged, bit for bit
+  occupancy; it now has 88 states, and restart files or pre-pacing seeds
+  written with 93 do not load. Its other states are unchanged, bit for bit
   with fixed steps; an adaptive solver no longer includes the removed
   states in its error control (unchanged in a single-cell `RKF45` run).
 - **Breaking:** key-level checks of the electro dictionaries in C++. A
