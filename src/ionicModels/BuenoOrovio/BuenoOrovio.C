@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "BuenoOrovio.H"
+#include "ionicConstantOverrides.H"
 #include "BuenoOrovio_2008.H"
 #include "HashTable.H"
 #include "addToRunTimeSelectionTable.H"
@@ -64,7 +65,7 @@ Foam::scalarField constantsForTissue
         dict
     );
 
-    Foam::ionicModelIO::applyConstantOverrides
+    Foam::ionicConstantOverrides::apply
     (
         constants,
         BuenoOrovioCONSTANTS_NAMES,

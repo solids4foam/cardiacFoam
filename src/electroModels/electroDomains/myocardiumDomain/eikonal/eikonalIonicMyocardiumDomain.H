@@ -34,6 +34,7 @@ SourceFiles
 #include "eikonalMyocardiumDomain.H"
 #include "cellReaction.H"
 #include "ionicPopulations.H"
+#include "myocardiumPrePacing.H"
 
 namespace Foam
 {
@@ -46,22 +47,26 @@ class eikonalIonicMyocardiumDomain
     cellReaction reaction_;
     PtrList<volScalarField> outFields_;
 
-public:
+    //- Single-cell pre-pacing; null unless constant/prePacingProperties
+    //  enables it for a fresh start
+    autoPtr<myocardiumPrePacing> prePacingPtr_;
 
-    //- The myocardiumModel that selects this domain
-    static const word modelName;
+public:
 
     using eikonalMyocardiumDomain::advance;
 
     //- Construct from myocardiumProperties and conductionSystemProperties,
-    //  and ionic populations that integrate their own voltage, with one
-    //  point per myocardium cell
+    //  with ionic populations of the cell model that integrate their own
+    //  voltage, one point per myocardium cell
     eikonalIonicMyocardiumDomain
     (
         const fvMesh& supportMesh,
+        const word& model,
         const dictionary& myocardiumDict,
+        const dictionary* cellModelPtr,
         const dictionary& conductionSystem,
-        autoPtr<ionicPopulations>&& populations
+        const scalar initialDeltaT,
+        const bool externalPhiE
     );
 
     virtual ~eikonalIonicMyocardiumDomain() = default;
@@ -105,6 +110,15 @@ public:
     {
         (void)runTime;
         return false;
+    }
+
+    virtual void prePace
+    (
+        activeTensionModel* tension,
+        const dictionary& options
+    ) override
+    {
+        if (prePacingPtr_) prePacingPtr_->pace(tension, options);
     }
 
     virtual bool readRestartState() override;

@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "Gaur.H"
+#include "ionicConstantOverrides.H"
 #include "Gaur_2021.H"
 #include "HashTable.H"
 #include "addToRunTimeSelectionTable.H"
@@ -144,7 +145,7 @@ Foam::scalarField Foam::Gaur::constantsForTissue
         constants.data(), rates.data(), states.data(), tissueFlag, dict()
     );
 
-    ionicModelIO::applyConstantOverrides
+    ionicConstantOverrides::apply
     (
         constants, GaurCONSTANTS_NAMES, NUM_CONSTANTS, dict(), type(),
         tissueFlag

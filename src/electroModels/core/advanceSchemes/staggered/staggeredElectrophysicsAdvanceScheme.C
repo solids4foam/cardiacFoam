@@ -76,7 +76,8 @@ bool staggeredElectrophysicsAdvanceScheme::advance
 
     if (system.hasPotentialDomain())
     {
-        if (!myocardium.supportsSplitReactionDiffusion())
+        reactionDiffusionDomain* steps = myocardium.reactionDiffusion();
+        if (!steps)
         {
             FatalErrorInFunction
                 << "Unified phiE requires a split reaction/diffusion "
@@ -103,27 +104,27 @@ bool staggeredElectrophysicsAdvanceScheme::advance
             }
         }
 
-        myocardium.solveReactionStep(t0, dt);
+        steps->solveReactionStep(t0, dt);
         system.preparePotentialDomain(t0, dt);
 
         if (bathPredictorCorrector_)
         {
-            myocardium.solveDiffusionStepOnce(t0, dt, pimplePtr);
+            steps->solveDiffusionStepOnce(t0, dt, pimplePtr);
 
             while (pimplePtr->loop())
             {
                 system.advancePotentialDomain(t0, dt);
-                myocardium.solveDiffusionStepOnce(t0, dt, pimplePtr);
+                steps->solveDiffusionStepOnce(t0, dt, pimplePtr);
             }
         }
         else
         {
             // Update phiE, then solve Vm with the updated phiE held fixed.
             system.advancePotentialDomain(t0, dt);
-            myocardium.solveDiffusionStep(t0, dt, pimplePtr);
+            steps->solveDiffusionStep(t0, dt, pimplePtr);
         }
 
-        myocardium.finalizeDiffusionStep(t0, dt);
+        steps->finalizeDiffusionStep(t0, dt);
     }
     else
     {

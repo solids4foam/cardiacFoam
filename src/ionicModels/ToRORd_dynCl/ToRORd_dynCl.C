@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "ToRORd_dynCl.H"
+#include "ionicConstantOverrides.H"
 #include "ToRORd_dynCl_2020.H"
 #include "HashTable.H"
 #include "addToRunTimeSelectionTable.H"
@@ -171,7 +172,7 @@ Foam::scalarField Foam::ToRORd_dynCl::constantsForTissue
         constants.data(), rates.data(), states.data(), tissueFlag, dict()
     );
 
-    ionicModelIO::applyConstantOverrides
+    ionicConstantOverrides::apply
     (
         constants,
         ToRORd_dynClCONSTANTS_NAMES,

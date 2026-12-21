@@ -20,7 +20,6 @@ License
 #include "ionicPopulations.H"
 #include "compositeIonicModel.H"
 #include "ionicHeterogeneity.H"
-#include "fvMeshSubset.H"
 #include "volFields.H"
 
 namespace Foam
@@ -29,42 +28,23 @@ namespace Foam
 namespace
 {
 
-//- Values of a full-mesh field on the myocardium cells
+//- Values of a full-mesh field on the myocardium cells, or all values
+//  without cells
 template<class Type>
 Field<Type> toMyocardium
 (
-    const fvMesh& mesh,
-    const dictionary& cellModel,
-    const Field<Type>& fullValues
+    const Field<Type>& fullValues,
+    const labelUList* cells
 )
 {
-    if (!cellModel.found("cellZone"))
-    {
-        return fullValues;
-    }
-
-    const word cellZoneName(cellModel.lookup("cellZone"));
-    const label zoneId = mesh.cellZones().findZoneID(cellZoneName);
-
-    if (zoneId < 0)
-    {
-        FatalErrorInFunction
-            << "Cannot find myocardium cellZone '" << cellZoneName
-            << "' on mesh '" << mesh.name() << "'."
-            << exit(FatalError);
-    }
-
-    fvMeshSubset subset(mesh);
-    subset.setCellSubset(mesh.cellZones()[zoneId]);
-
-    return Field<Type>(fullValues, subset.cellMap());
+    return cells ? Field<Type>(fullValues, *cells) : fullValues;
 }
 
 
 scalarField readTransmuralDistance
 (
     const fvMesh& mesh,
-    const dictionary& cellModel,
+    const labelUList* cells,
     const dictionary& heterogeneityDict
 )
 {
@@ -118,14 +98,14 @@ scalarField readTransmuralDistance
         fullValues = transmuralField.primitiveField();
     }
 
-    return toMyocardium(mesh, cellModel, fullValues);
+    return toMyocardium(fullValues, cells);
 }
 
 
 scalarField readNamedScalarField
 (
     const fvMesh& mesh,
-    const dictionary& cellModel,
+    const labelUList* cells,
     const word& fieldName
 )
 {
@@ -144,7 +124,7 @@ scalarField readNamedScalarField
         mesh
     );
 
-    return toMyocardium(mesh, cellModel, namedField.primitiveField());
+    return toMyocardium(namedField.primitiveField(), cells);
 }
 
 
@@ -159,7 +139,7 @@ scalarField pointValues(const scalarField& values, const labelList* points)
 labelList readBlockOfCell
 (
     const fvMesh& mesh,
-    const dictionary& cellModel,
+    const labelUList* cells,
     const dictionary& blocksDict,
     const wordList& blockNames
 )
@@ -168,12 +148,11 @@ labelList readBlockOfCell
     (
         toMyocardium
         (
-            mesh,
-            cellModel,
             labelField
             (
                 compositeIonicModel::cellBlocks(mesh, blocksDict, blockNames)
-            )
+            ),
+            cells
         )
     );
 
@@ -300,7 +279,7 @@ void ionicPopulations::regionTissues
 void ionicPopulations::configure
 (
     const fvMesh& mesh,
-    const dictionary& cellModel,
+    const labelUList* cells,
     const dictionary& modelDict,
     population& pop,
     const label nPoints
@@ -330,7 +309,7 @@ void ionicPopulations::configure
         (
             pointValues
             (
-                readTransmuralDistance(mesh, cellModel, heterogeneityDict),
+                readTransmuralDistance(mesh, cells, heterogeneityDict),
                 pop.points
             )
         );
@@ -355,7 +334,7 @@ void ionicPopulations::configure
             (
                 pointValues
                 (
-                    readNamedScalarField(mesh, cellModel, fieldName),
+                    readNamedScalarField(mesh, cells, fieldName),
                     pop.points
                 ),
                 axisDict
@@ -388,7 +367,7 @@ ionicPopulations::ionicPopulations
 (
     const fvMesh& mesh,
     const dictionary& cellModel,
-    const label nCells,
+    const labelUList* cells,
     const scalar initialDeltaT,
     const Switch solveVmWithinODESolver
 )
@@ -396,6 +375,8 @@ ionicPopulations::ionicPopulations
     model_(),
     populations_()
 {
+    const label nCells = cells ? cells->size() : mesh.nCells();
+
     if (!cellModel.found("ionicModels"))
     {
         model_ =
@@ -405,7 +386,7 @@ ionicPopulations::ionicPopulations
             );
         populations_.setSize(1);
         populations_.set(0, new population(model_(), nullptr));
-        configure(mesh, cellModel, cellModel, populations_[0], nCells);
+        configure(mesh, cells, cellModel, populations_[0], nCells);
         return;
     }
 
@@ -432,7 +413,7 @@ ionicPopulations::ionicPopulations
 
     const labelList blockOfCell
     (
-        readBlockOfCell(mesh, cellModel, blocksDict, blockNames)
+        readBlockOfCell(mesh, cells, blocksDict, blockNames)
     );
 
     if (blockOfCell.size() != nCells)
@@ -483,7 +464,7 @@ ionicPopulations::ionicPopulations
         );
         configure
         (
-            mesh, cellModel, memberDicts[k], populations_[k],
+            mesh, cells, memberDicts[k], populations_[k],
             compositePtr->points(k).size()
         );
     }

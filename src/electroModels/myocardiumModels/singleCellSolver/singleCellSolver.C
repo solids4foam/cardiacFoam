@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "singleCellSolver.H"
+#include "ionicConstantOverrides.H"
 #include "addToRunTimeSelectionTable.H"
 #include "dimVoltage.H"
 #include "stimulusIO.H"
@@ -131,7 +132,7 @@ singleCellSolver::singleCellSolver
     mkDir(outputDir);
 
     const word outputSuffix =
-        ionicModelIO::constantOverrideOutputSuffix(dictionaries().ionic());
+        ionicConstantOverrides::outputSuffix(dictionaries().ionic());
 
     word outputName =
         populations_.model().type()
@@ -165,56 +166,24 @@ singleCellSolver::singleCellSolver
         Info<< "Exporting fields: " << exportNames << nl;
     }
 
-    outFields_.setSize(exportNames.size());
-    forAll(exportNames, i)
-    {
-        outFields_.set
-        (
-            i,
-            new volScalarField
-            (
-                IOobject
-                (
-                    ionicModelIO::exportFieldName(exportNames[i]),
-                    runTime.timeName(),
-                    mesh(),
-                    IOobject::NO_READ,
-                    IOobject::AUTO_WRITE
-                ),
-                mesh(),
-                dimless,
-                "zeroGradient"
-            )
-        );
-
-        if (outFields_[i].name() != exportNames[i])
-        {
-            Info<< "Export " << exportNames[i] << " written as "
-                << outFields_[i].name() << nl;
-        }
-    }
+    ionicModelIO::allocateExportFields
+    (
+        populations_.model().exportedFieldNames(),
+        mesh(),
+        IOobject::AUTO_WRITE,
+        outFields_
+    );
 
     if (verificationModelPtr_)
     {
-        electroVerificationModel::allocateFields
+        verificationModelPtr_->allocateProcessFields
         (
+            populations_.model(),
+            Vm_,
             preProcessFieldNames_,
-            mesh(),
-            "preProcess_",
-            preProcessFields_
-        );
-
-        electroVerificationModel::allocateFields
-        (
+            preProcessFields_,
             postProcessFieldNames_,
-            mesh(),
-            "postProcess_",
             postProcessFields_
-        );
-
-        verificationModelPtr_->preProcess
-        (
-            populations_.model(), Vm_, preProcessFields_
         );
     }
     populations_.model().writeHeader(output);

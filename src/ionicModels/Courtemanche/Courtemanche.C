@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "Courtemanche.H"
+#include "ionicConstantOverrides.H"
 #include "Courtemanche_1998.H"
 #include "HashTable.H"
 #include "addToRunTimeSelectionTable.H"
@@ -136,7 +137,7 @@ Foam::scalarField Foam::Courtemanche::constantsForTissue
         constants.data(), rates.data(), states.data(), tissueFlag, dict()
     );
 
-    ionicModelIO::applyConstantOverrides
+    ionicConstantOverrides::apply
     (
         constants, CourtemancheCONSTANTS_NAMES, NUM_CONSTANTS, dict(), type(),
         tissueFlag

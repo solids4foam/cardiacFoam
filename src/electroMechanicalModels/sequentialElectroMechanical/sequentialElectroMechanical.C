@@ -19,10 +19,9 @@ License
 
 #include "sequentialElectroMechanical.H"
 #include "addToRunTimeSelectionTable.H"
-#include "fvcGrad.H"
+#include "conformingRegions.H"
+#include "fibreStretch.H"
 #include "dictionaryKeyCheck.H"
-#include "primitiveMeshTools.H"
-#include "pointIOField.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -39,146 +38,6 @@ addToRunTimeSelectionTable
 (
     electroMechanicalModel, sequentialElectroMechanical, dictionary
 );
-
-
-// * * * * * * * * * * * * * * * Local Functions * * * * * * * * * * * * * * //
-
-namespace
-{
-
-//- Cell centres and thicknesses (volume over largest face area) of the
-//  undeformed mesh. A solid model that moves its mesh writes the deformed
-//  points to the time directories, so on a restart the points are read from
-//  the instance of the faces, which the motion does not change.
-void referenceCellGeometry
-(
-    const fvMesh& mesh,
-    vectorField& centres,
-    scalarField& thickness
-)
-{
-    pointField points(mesh.points());
-
-    if (mesh.pointsInstance() != mesh.facesInstance())
-    {
-        points = pointIOField
-        (
-            IOobject
-            (
-                "points",
-                mesh.facesInstance(),
-                polyMesh::meshSubDir,
-                mesh,
-                IOobject::MUST_READ,
-                IOobject::NO_WRITE,
-                false
-            )
-        );
-    }
-
-    vectorField faceCentres(mesh.nFaces());
-    vectorField faceAreas(mesh.nFaces());
-    primitiveMeshTools::makeFaceCentresAndAreas
-    (
-        mesh, points, faceCentres, faceAreas
-    );
-
-    centres.setSize(mesh.nCells());
-    thickness.setSize(mesh.nCells());
-    primitiveMeshTools::makeCellCentresAndVols
-    (
-        mesh, faceCentres, faceAreas, centres, thickness
-    );
-
-    const cellList& cells = mesh.cells();
-    forAll(cells, cellI)
-    {
-        scalar maxArea = VSMALL;
-        for (const label faceI : cells[cellI])
-        {
-            maxArea = max(maxArea, mag(faceAreas[faceI]));
-        }
-        thickness[cellI] = mag(thickness[cellI])/maxArea;
-    }
-}
-
-
-//- Stop unless cell i of the electro mesh is cell i of the solid mesh, on
-//  every processor. The coupling passes the active tension and the fibre
-//  stretch between the regions by cell index.
-void checkConformingMeshes(const fvMesh& electroMesh, const fvMesh& solidMesh)
-{
-    if
-    (
-        returnReduce
-        (
-            electroMesh.nCells() != solidMesh.nCells(),
-            orOp<bool>()
-        )
-    )
-    {
-        FatalErrorInFunction
-            << "sequentialElectroMechanical requires conforming meshes "
-            << "(same cell count). Solid has "
-            << returnReduce(solidMesh.nCells(), sumOp<label>())
-            << " cells, electro has "
-            << returnReduce(electroMesh.nCells(), sumOp<label>())
-            << " cells"
-            << (
-                   Pstream::parRun()
-                 ? "; in parallel the counts must match on every processor."
-                 : "."
-               )
-            << abort(FatalError);
-    }
-
-    vectorField electroCentres;
-    vectorField solidCentres;
-    scalarField electroThickness;
-    scalarField solidThickness;
-    referenceCellGeometry(electroMesh, electroCentres, electroThickness);
-    referenceCellGeometry(solidMesh, solidCentres, solidThickness);
-
-    // Allow for points written with different precisions: the centres of two
-    // neighbouring cells are further apart than this
-    const scalar tolerance = 0.1;
-
-    label nMismatched = 0;
-    scalar maxDistance = 0;
-    forAll(electroCentres, cellI)
-    {
-        const scalar distance =
-            mag(electroCentres[cellI] - solidCentres[cellI]);
-        if
-        (
-            distance
-          > tolerance*min(electroThickness[cellI], solidThickness[cellI])
-        )
-        {
-            ++nMismatched;
-            maxDistance = max(maxDistance, distance);
-        }
-    }
-    reduce(nMismatched, sumOp<label>());
-    reduce(maxDistance, maxOp<scalar>());
-
-    if (nMismatched)
-    {
-        FatalErrorInFunction
-            << "sequentialElectroMechanical requires the same mesh, with the "
-            << "same cell order, in both regions: it passes the active "
-            << "tension and the fibre stretch by cell index. The cell centres "
-            << "of regions " << electroMesh.name() << " and "
-            << solidMesh.name() << " differ in " << nMismatched << " of "
-            << returnReduce(electroMesh.nCells(), sumOp<label>())
-            << " cells, by up to " << maxDistance << " m." << nl
-            << "Copy one mesh to both regions, renumber it before copying, "
-            << "and decompose both regions in the same way."
-            << abort(FatalError);
-    }
-}
-
-} // End anonymous namespace
 
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
@@ -261,7 +120,7 @@ sequentialElectroMechanical::sequentialElectroMechanical
 
     activeTensionModel_->validateProvider();
 
-    checkConformingMeshes(electro().mesh(), solid().mesh());
+    conformingRegions::check(electro().mesh(), solid().mesh());
 
     if (!solid().mesh().foundObject<volVectorField>("f0"))
     {
@@ -336,7 +195,7 @@ sequentialElectroMechanical::sequentialElectroMechanical
     {
         verificationModelPtr_->initialize
         (
-            const_cast<volScalarField&>(electro().Vm()),
+            electro().VmRef(),
             solid().D()
         );
     }
@@ -385,16 +244,7 @@ void sequentialElectroMechanical::updateLambda()
     const volVectorField& D  = solidMesh.lookupObject<volVectorField>("D");
     const volVectorField& f0 = solidMesh.lookupObject<volVectorField>("f0");
 
-    // Deformation gradient F = I + grad(D)^T (total Lagrangian convention,
-    // matching solids4foam mechanicalLaw). The fibre stretch follows from
-    // lambda^2 = f0 & C & f0 = (F & f0) & (F & f0), i.e. lambda = mag(F & f0).
-    const volTensorField gradD(fvc::grad(D));
-
-    forAll(lambdaField_, cellI)
-    {
-        const tensor F(I + gradD[cellI].T());
-        lambdaField_[cellI] = mag(F & f0[cellI]);
-    }
+    fibreStretch(D, f0, lambdaField_);
 }
 
 
@@ -406,7 +256,7 @@ bool sequentialElectroMechanical::evolve()
     {
         verificationModelPtr_->preSolve
         (
-            const_cast<volScalarField&>(electro().Vm()),
+            electro().VmRef(),
             solid().D()
         );
     }

@@ -255,7 +255,7 @@ Concrete reaction-diffusion implementations of `myocardiumSolver`.
 | `monodomainSolver` | `monodomainSolver` (`myocardiumModel monodomain`) | `∂Vm/∂t − ∇·(σᵢ∇Vm) = Iion` | Standard single-domain FVM |
 | `bidomainSolver` | `bidomainSolver` (`myocardiumModel bidomain`) | Coupled `Vm` and `phiE` | Owns and solves its `phiE` without a bath; with a bath it owns none and reads the heart `phiE` that the bath domain owns and writes |
 
-`singleCellSolver` is registered in the parent `electroModel` table as `singleCell` and bypasses the myocardium-domain factory. The factory, `myocardiumDomainInterface::New`, builds `eikonalMyocardiumDomain` for `myocardiumModel eikonal` and otherwise a reaction-diffusion `myocardiumDomain` whose kernel is `<myocardiumModel>Solver`.
+`singleCellSolver` is registered in the parent `electroModel` table as `singleCell` and bypasses the myocardium-domain factory. The factory, `myocardiumDomainInterface::New`, selects the domain from its run-time table by `myocardiumModel`: `eikonalMyocardiumDomain` (`eikonal`), `eikonalIonicMyocardiumDomain` (`eikonalIonic`), or a reaction-diffusion `myocardiumDomain` (`monodomain`, `bidomain`) whose kernel is `<myocardiumModel>Solver`. `myocardiumDomain` also implements `reactionDiffusionDomain`, the split reaction and diffusion steps a bath needs.
 
 **Monodomain PDE:**
 
@@ -452,8 +452,9 @@ purkinjeNetwork
 
 electroDomainInterface
     ├── myocardiumDomainInterface + electroStateProvider + tissueCouplingEndpoint
-    │     ├── myocardiumDomain (+ electroVolumeFieldDomain)
+    │     ├── myocardiumDomain (+ reactionDiffusionDomain, electroVolumeFieldDomain)
     │     └── eikonalMyocardiumDomain
+    │           └── eikonalIonicMyocardiumDomain
     ├── ecgDomain + electroStateProvider
     ├── electroStateDomain + electroStateProvider
     │     └── extracellularPotentialDomain

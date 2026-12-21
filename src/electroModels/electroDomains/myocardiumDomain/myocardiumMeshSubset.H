@@ -55,6 +55,13 @@ autoPtr<fvMeshSubset> createMyocardiumMeshSubset
     const dictionary& myocardiumDict
 );
 
+//- The sub-mesh of subsetPtr, or supportMesh without one
+const fvMesh& resolveMyocardiumMesh
+(
+    const fvMesh& supportMesh,
+    const autoPtr<fvMeshSubset>& subsetPtr
+);
+
 } // End namespace Foam
 
 #endif

@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "Fabbri.H"
+#include "ionicConstantOverrides.H"
 #include "Fabbri_2017.H"
 #include "HashTable.H"
 #include "addToRunTimeSelectionTable.H"
@@ -137,7 +138,7 @@ Foam::scalarField Foam::Fabbri::constantsForTissue
         constants.data(), rates.data(), states.data(), tissueFlag, dict()
     );
 
-    ionicModelIO::applyConstantOverrides
+    ionicConstantOverrides::apply
     (
         constants, FabbriCONSTANTS_NAMES, NUM_CONSTANTS, dict(), type(),
         tissueFlag

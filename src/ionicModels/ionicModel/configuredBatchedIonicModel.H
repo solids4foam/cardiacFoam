@@ -33,6 +33,7 @@ Author
 #include "batchedIonicModel.H"
 #include "ionicModelFamilyInfo.H"
 #include "ionicReactionBlock.H"
+#include "ionicConstantOverrides.H"
 #include "ionicHeterogeneityOrchestrator.H"
 #include "error.H"
 #ifdef HAS_CUDA
@@ -291,7 +292,7 @@ protected:
 
         initConsts(constants.data(), rates.data(), states.data(), tissueFlag);
 
-        ionicModelIO::applyConstantOverrides
+        ionicConstantOverrides::apply
         (
             constants,
             metadata_.constantNames,

@@ -127,6 +127,20 @@ autoPtr<fvMeshSubset> createMyocardiumMeshSubset
 }
 
 
+const fvMesh& resolveMyocardiumMesh
+(
+    const fvMesh& supportMesh,
+    const autoPtr<fvMeshSubset>& subsetPtr
+)
+{
+    return
+    (
+        subsetPtr.valid() && subsetPtr->hasSubMesh()
+      ? subsetPtr->subMesh()
+      : supportMesh
+    );
+}
+
 } // End namespace Foam
 
 // ************************************************************************* //

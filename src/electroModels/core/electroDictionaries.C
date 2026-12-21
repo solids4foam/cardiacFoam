@@ -20,6 +20,7 @@ License
 #include "electroDictionaries.H"
 #include "Switch.H"
 #include "dictionaryKeyCheck.H"
+#include "myocardiumDomainInterface.H"
 
 // * * * * * * * * * * * * * * Static Data Members  * * * * * * * * * * * * * //
 
@@ -168,7 +169,8 @@ Foam::electroDictionaries::electroDictionaries
             myocardiumPtr_(),
             "myocardiumModel",
             myocardiumModel_,
-            wordList({"monodomain", "bidomain", "eikonal", "eikonalIonic"})
+            myocardiumDomainInterface::dictionaryConstructorTablePtr_
+                ->sortedToc()
         );
     }
     else

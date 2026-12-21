@@ -1,3 +1,4 @@
+ionicModel/ionicConstantOverrides.C
 ionicModel/ionicModel.C
 ionicModel/configuredIonicModel.C
 ionicModel/configuredBatchedIonicModel.C

@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "TNNP.H"
+#include "ionicConstantOverrides.H"
 #include "TNNP_2004.H"
 #include "HashTable.H"
 #include "addToRunTimeSelectionTable.H"
@@ -216,7 +217,7 @@ Foam::scalarField Foam::TNNP::constantsForTissue
         constants.data(), rates.data(), states.data(), tissueFlag, dict()
     );
 
-    ionicModelIO::applyConstantOverrides
+    ionicConstantOverrides::apply
     (
         constants,
         TNNP_CONSTANTS_NAMES,

@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "AlievPanfilov.H"
+#include "ionicConstantOverrides.H"
 #include "AlievPanfilov_1996.H"
 #include "HashTable.H"
 #include "addToRunTimeSelectionTable.H"
@@ -140,7 +141,7 @@ Foam::scalarField Foam::AlievPanfilov::constantsForTissue
         constants.data(), rates.data(), states.data(), tissueFlag, dict()
     );
 
-    ionicModelIO::applyConstantOverrides
+    ionicConstantOverrides::apply
     (
         constants, AlievPanfilovCONSTANTS_NAMES, NUM_CONSTANTS, dict(), type(),
         tissueFlag

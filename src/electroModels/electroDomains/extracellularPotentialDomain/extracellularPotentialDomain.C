@@ -56,6 +56,25 @@ label resolveNonOrthogonalCorrectors(const fvMesh& baseMesh)
 }
 
 
+reactionDiffusionDomain& requireReactionDiffusion
+(
+    myocardiumDomainInterface& heartDomain
+)
+{
+    reactionDiffusionDomain* steps = heartDomain.reactionDiffusion();
+
+    if (!steps)
+    {
+        FatalErrorInFunction
+            << "The selected myocardium domain cannot bind an external phiE "
+            << "field. Unified phiE requires a bidomain myocardium domain."
+            << exit(FatalError);
+    }
+
+    return *steps;
+}
+
+
 const volScalarField& requireHeartVm
 (
     const myocardiumDomainInterface& heartDomain
@@ -87,6 +106,7 @@ extracellularPotentialDomain::extracellularPotentialDomain
 :
     baseMesh_(baseMesh),
     heartDomain_(heartDomain),
+    heartSteps_(requireReactionDiffusion(heartDomain)),
     heartVm_(requireHeartVm(heartDomain)),
     conductorPtr_(),
     heartPhiEPtr_(),
@@ -316,8 +336,8 @@ extracellularPotentialDomain::extracellularPotentialDomain
 
     // The myocardium reads the heart phiE; a verification model writes the
     // manufactured initial global phiE, which the heart phiE then follows
-    heartDomain_.bindExternalPhiE(heartPhiEPtr_());
-    heartDomain_.bindVerificationPhiE
+    heartSteps_.bindExternalPhiE(heartPhiEPtr_());
+    heartSteps_.bindVerificationPhiE
     (
         phiEPtr_(), conductorPtr_->heartCellToBaseCell()
     );
@@ -357,7 +377,7 @@ void extracellularPotentialDomain::scatterHeartVm()
 
 const electroVerificationModel* extracellularPotentialDomain::verifier() const
 {
-    return heartDomain_.verificationModel();
+    return heartSteps_.verificationModel();
 }
 
 

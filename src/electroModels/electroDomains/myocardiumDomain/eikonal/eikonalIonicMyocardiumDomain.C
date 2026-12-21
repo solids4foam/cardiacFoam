@@ -19,49 +19,67 @@ License
 
 #include "eikonalIonicMyocardiumDomain.H"
 #include "ionicModelIO.H"
+#include "addToRunTimeSelectionTable.H"
 
 namespace Foam
 {
 
-const word eikonalIonicMyocardiumDomain::modelName("eikonalIonic");
+addNamedToRunTimeSelectionTable
+(
+    myocardiumDomainInterface,
+    eikonalIonicMyocardiumDomain,
+    dictionary,
+    eikonalIonic
+);
 
 
 eikonalIonicMyocardiumDomain::eikonalIonicMyocardiumDomain
 (
     const fvMesh& supportMesh,
+    const word& model,
     const dictionary& myocardiumDict,
+    const dictionary* cellModelPtr,
     const dictionary& conductionSystem,
-    autoPtr<ionicPopulations>&& populations
+    const scalar initialDeltaT,
+    const bool externalPhiE
 )
 :
-    eikonalMyocardiumDomain(supportMesh, myocardiumDict, conductionSystem),
-    populationsPtr_(std::move(populations)),
-    reaction_(populationsPtr_(), activationTime().primitiveField()),
-    outFields_()
-{
-    const wordList exportedNames =
-        populationsPtr_->model().exportedFieldNames();
-    outFields_.setSize(exportedNames.size());
-    forAll(exportedNames, i)
-    {
-        outFields_.set
+    eikonalMyocardiumDomain
+    (
+        supportMesh, model, myocardiumDict, cellModelPtr, conductionSystem,
+        initialDeltaT, externalPhiE
+    ),
+    populationsPtr_
+    (
+        new ionicPopulations
         (
-            i,
-            new volScalarField
+            supportMesh,
+            *cellModelPtr,
+            subsetCellMapPtr(),
+            initialDeltaT,
+            true
+        )
+    ),
+    reaction_(populationsPtr_(), activationTime().primitiveField()),
+    outFields_(),
+    prePacingPtr_()
+{
+    ionicModelIO::allocateExportFields
+    (
+        populationsPtr_->model().exportedFieldNames(),
+        mesh(),
+        IOobject::NO_WRITE,
+        outFields_
+    );
+
+    // Restored cells never enter the single-cell pacing loop.
+    if (!readRestartState())
+    {
+        prePacingPtr_ =
+            myocardiumPrePacing::New
             (
-                IOobject
-                (
-                    ionicModelIO::exportFieldName(exportedNames[i]),
-                    mesh().time().timeName(),
-                    mesh(),
-                    IOobject::NO_READ,
-                    IOobject::NO_WRITE
-                ),
-                mesh(),
-                dimless,
-                "zeroGradient"
-            )
-        );
+                supportMesh, mesh(), initialDeltaT, populationsPtr_(), nullptr
+            );
     }
 }
 

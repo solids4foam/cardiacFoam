@@ -29,6 +29,8 @@ Author
 #define eikonalMyocardiumDomain_H
 
 #include "myocardiumDomainInterface.H"
+#include "eikonalEquation.H"
+#include "eikonalSeeds.H"
 #include "dimVoltage.H"
 #include "fvMeshSubset.H"
 #include "fvc.H"
@@ -47,35 +49,31 @@ class eikonalMyocardiumDomain
     const fvMesh& supportMesh_;
     volScalarField activationTime_;
     volScalarField sourceField_;
-    volVectorField gradActivationTime_;
-    labelList stimulusCellIDs_;
     const dictionary& myocardiumDict_;
     const dimensionedScalar chi_;
     const dimensionedScalar Cm_;
     volTensorField conductivity_;
     const volTensorField M_;
-    volVectorField w_;
-    volScalarField G_;
     const dimensionedScalar c0_;
-    volVectorField a_;
-    volVectorField u_;
-    surfaceScalarField phiU_;
-    volScalarField divPhiU_;
     const Switch eikonalAdvectionDiffusionApproach_;
     const Switch conormalStabilisation_; // Conormal magnitude as the implicit diffusion coefficient
     const Switch useGraphPrePopulation_; // Initial guess by graph relaxation from the constrained cells
     const Switch sealedHeartBoundary_;
+    eikonalEquation equation_;
+    eikonalSeeds seeds_;
     autoPtr<eikonalVerificationModel> verificationModelPtr_;
     //- The activation is solved, or was read with a restored state
     bool solved_;
 
     tmp<volTensorField> initialiseConductivity() const;
 
-    void preInitialiseFromSeeds
-    (
-        const labelList& constrainedCells,
-        const scalarField& constrainedValues
-    );
+    //- One Picard solve of the equation with u lagged; with release,
+    //  first arrival from the second sweep on
+    void picard(const volScalarField& S, const bool release, label& sweep);
+
+    //- Picard sweeps, then a Newton solve (PETSc SNES) of the same
+    //  equation with every seed held
+    void newton(const volScalarField& S);
 
     eikonalMyocardiumDomain(const eikonalMyocardiumDomain&) = delete;
     void operator=(const eikonalMyocardiumDomain&) = delete;
@@ -93,17 +91,18 @@ protected:
 
 public:
 
-    //- The myocardiumModel that selects this domain
-    static const word modelName;
-
     using myocardiumDomainInterface::advance;
 
     //- Construct from myocardiumProperties and conductionSystemProperties
     eikonalMyocardiumDomain
     (
         const fvMesh& supportMesh,
+        const word& model,
         const dictionary& myocardiumDict,
-        const dictionary& conductionSystem
+        const dictionary* cellModelPtr,
+        const dictionary& conductionSystem,
+        const scalar initialDeltaT,
+        const bool externalPhiE
     );
 
     virtual ~eikonalMyocardiumDomain();
@@ -155,6 +154,8 @@ public:
 
     //- Fatal: the eikonal myocardium has no membrane potential
     virtual const volScalarField& Vm() const override;
+
+    virtual volScalarField& VmRef() override;
 
     virtual const volScalarField& activationTime() const override
     {
@@ -237,6 +238,51 @@ public:
     virtual bool solvedOnce() const override
     {
         return true;
+    }
+
+    virtual void bindCellReaction
+    (
+        activeTensionModel&,
+        const dictionary& options,
+        const scalarField&,
+        scalarField&,
+        bool
+    ) override
+    {
+        FatalIOErrorInFunction(options)
+            << "This domain cannot assemble a cell reaction."
+            << exit(FatalIOError);
+    }
+
+    virtual bool needsActiveTension() const override
+    {
+        return false;
+    }
+
+    virtual void prePace(activeTensionModel*, const dictionary&) override
+    {}
+
+    virtual reactionDiffusionDomain* reactionDiffusion() override
+    {
+        return nullptr;
+    }
+
+    virtual bool readRestartState() override
+    {
+        return false;
+    }
+
+    virtual void writeRestartState() const override
+    {}
+
+    virtual bool hasExtracellularPotential() const override
+    {
+        return false;
+    }
+
+    virtual const ElectromechanicalSignalProvider* provider() const override
+    {
+        return nullptr;
     }
 };
 

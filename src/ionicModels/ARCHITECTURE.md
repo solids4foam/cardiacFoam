@@ -89,6 +89,7 @@ addToRunTimeSelectionTable(ionicModel, MyModel, dictionary);
 - `ionicHeterogeneity` — region-parsing and weight-math utilities (no model dependencies)
 - `ionicHeterogeneityOrchestrator` — free-function orchestration layer for heterogeneity dispatch
 - `compositeIonicModel` — one member ionic model per `ionicModels` block, each on its own integration points
+- `ionicConstantOverrides` — the scale and set operations of an `ionicConstantOverrides` block on the model constants, global, per tissue or per region
 - `configuredIonicModel` — shared scalar integration, accepted states and heterogeneity support
 - `batchedIonicCore` — compact SoA storage helpers for batched execution
 - `batchedIonicModel` — reusable batched execution base

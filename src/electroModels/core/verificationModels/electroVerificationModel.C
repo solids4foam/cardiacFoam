@@ -110,6 +110,22 @@ void electroVerificationModel::allocateFields
     }
 }
 
+
+void electroVerificationModel::allocateProcessFields
+(
+    ionicModel& model,
+    volScalarField& Vm,
+    const wordList& preNames,
+    PtrList<volScalarField>& preFields,
+    const wordList& postNames,
+    PtrList<volScalarField>& postFields
+)
+{
+    allocateFields(preNames, Vm.mesh(), "preProcess_", preFields);
+    allocateFields(postNames, Vm.mesh(), "postProcess_", postFields);
+    preProcess(model, Vm, preFields);
+}
+
 } // End namespace Foam
 
 // ************************************************************************* //

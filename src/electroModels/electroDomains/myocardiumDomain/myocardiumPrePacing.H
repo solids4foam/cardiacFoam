@@ -147,6 +147,20 @@ public:
         );
 
 
+    // Selectors
+
+        //- The pre-pacing of populations on myocardiumMesh when
+        //  constant/prePacingProperties of mesh enables it, else null
+        static autoPtr<myocardiumPrePacing> New
+        (
+            const fvMesh& mesh,
+            const fvMesh& myocardiumMesh,
+            const scalar dt,
+            const ionicPopulations& populations,
+            volScalarField* VmPtr
+        );
+
+
     // Member Functions
 
         void pace(activeTensionModel* tension, const dictionary& options);
