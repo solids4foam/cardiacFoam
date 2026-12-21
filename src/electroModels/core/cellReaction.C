@@ -47,6 +47,19 @@ bool cellReaction::readRestartState(const fvMesh& mesh)
     return ionicLoaded_;
 }
 
+void cellReaction::report() const
+{
+    label onDevice = 0;
+    for (const auto& b : blocks_) onDevice += b.cells->onDevice();
+    const label total = returnReduce(blocks_.size(), sumOp<label>());
+    reduce(onDevice, sumOp<label>());
+    Info<< "Shared cellular reaction: " << ionic_.type() << " + "
+        << tension_->type() << ", troponin feedback "
+        << Switch(tension_->selectedExchanges() != 0) << ", on the "
+        << (onDevice == total ? "device" : onDevice ? "device and host" : "host")
+        << nl;
+}
+
 void cellReaction::bind
 (
     activeTensionModel& tension, const dictionary& dict,
@@ -88,15 +101,6 @@ void cellReaction::bind
     {
         if (b.cells->onDevice() && !tension.onDevice()) mount(b);
     }
-    label onDevice = 0;
-    for (const auto& b : blocks_) onDevice += b.cells->onDevice();
-    const label total = returnReduce(blocks_.size(), sumOp<label>());
-    reduce(onDevice, sumOp<label>());
-    Info<< "Shared cellular reaction: " << ionic_.type() << " + " << tension.type()
-        << ", troponin feedback " << Switch(exchanges != 0) << ", on the "
-        << (onDevice == total ? "device" : onDevice ? "device and host" : "host")
-        << nl;
-
     if (ionicLoaded_ != tensionLoaded)
     {
         FatalErrorInFunction

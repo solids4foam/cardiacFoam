@@ -612,6 +612,7 @@ void myocardiumDomain::bindCellReaction
 )
 {
     reaction_.bind(tension, options, stretch, ta, tensionLoaded);
+    reaction_.report();
 }
 
 tmp<volScalarField> myocardiumDomain::ionicCurrentForImplicitDiffusion() const
