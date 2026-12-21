@@ -50,6 +50,8 @@ class cellPopulation
     autoPtr<cellPointEquations> equations_;
     autoPtr<cellDeviceMemory> device_;
     std::vector<const int*> deviceMaps_;
+    //- The cells are stimulated in their pulse windows (on the device)
+    bool pulses_ = false;
 
     void pointRates
     (

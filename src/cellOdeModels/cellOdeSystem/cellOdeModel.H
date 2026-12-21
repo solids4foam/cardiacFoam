@@ -139,6 +139,11 @@ struct cellDeviceBatch
     unsigned exchanges = 0;
     //- Evaluation of the accepted state at the end of the interval
     bool observe = false;
+    //- Pulse windows (ms) of the cells excited at a given time
+    //  (cellOdeInputs::stimulusOn, stimulusOff), or nullptr when every cell
+    //  follows its model's protocol or a prescribed voltage
+    const double* stimulusOn = nullptr;
+    const double* stimulusOff = nullptr;
     double* row(const CouplingSignal s) const { return signals + int(s)*count; }
 };
 

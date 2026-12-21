@@ -471,9 +471,9 @@ protected:
                     << "batchedBackend cuda is not available for " << type()
                     << " in this cell system, which runs on the host: a"
                     << " member is on the host or cannot integrate on the"
-                    << " device (an adaptive solver, troponin feedback, or a"
-                    << " cell that integrates its own voltage). Use"
-                    << " batchedBackend auto or host." << exit(FatalIOError);
+                    << " device (an adaptive solver or troponin feedback)."
+                    << " Use batchedBackend auto or host."
+                    << exit(FatalIOError);
             }
             synchronizeCudaStatesAndSupport();
             useDevice_ = false;

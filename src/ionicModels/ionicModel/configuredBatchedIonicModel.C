@@ -443,10 +443,20 @@ void configuredBatchedIonicModel::reactionPublishDevice
 ) const
 {
     if (!deviceActive_) return;
-    const deviceInterval& s = interval_;
+    deviceInterval& s = interval_;
     if (!batch.observe)
     {
         deviceVoltage(s.tStart + scalar(batch.substep)*s.dtSubstep);
+    }
+    s.args.pulse = batchedPulseWindows();
+    if (batch.stimulusOn)
+    {
+        const StimulusProtocol& protocol = stimulusProtocol();
+        s.args.pulse.on = batch.stimulusOn;
+        s.args.pulse.off = batch.stimulusOff;
+        s.args.pulse.timeScaleFactor = timeScaleFactor();
+        s.args.pulse.inside = stimulusIO::localPulseTime(protocol, true);
+        s.args.pulse.after = stimulusIO::localPulseTime(protocol, false);
     }
     const ionicModelFamilyInfo& u = familyInfo();
     launchBatchedPublishKernel
@@ -530,7 +540,6 @@ bool configuredBatchedIonicModel::supportsReactionDevice
 {
     return onDevice() && metadata_.deviceLauncher
         && m != cellOdeMethods::adaptive
-        && !solveVmWithinODESolver()
         && !cellOde()->requiredSignals(exchanges);
 }
 

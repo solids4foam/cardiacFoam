@@ -62,6 +62,10 @@ cellDeviceMemory::cellDeviceMemory
         cudaMemset(signals_, 0, sizeof(double)*count_*nCouplingSignals),
         "signal rows"
     );
+    cellDeviceCheck
+    (
+        cudaMalloc(&pulses_, sizeof(double)*2*count_), "pulse windows"
+    );
     for (size_t b=0; b<maps.size(); ++b)
     {
         if (!maps[b]) continue;
@@ -83,6 +87,7 @@ cellDeviceMemory::cellDeviceMemory
 cellDeviceMemory::~cellDeviceMemory()
 {
     cudaFree(signals_);
+    cudaFree(pulses_);
     for (int* m : maps_) cudaFree(m);
 }
 
@@ -114,6 +119,27 @@ void cellDeviceMemory::download(CouplingSignal s, UList<scalar>& row) const
     );
 }
 
+void cellDeviceMemory::uploadPulses
+(
+    const UList<scalar>& on, const UList<scalar>& off
+) const
+{
+    if (!count_) return;
+    const UList<scalar>* rows[2] = {&on, &off};
+    for (int r=0; r<2; ++r)
+    {
+        cellDeviceCheck
+        (
+            cudaMemcpy
+            (
+                pulses_ + r*count_, rows[r]->cdata(), sizeof(double)*count_,
+                cudaMemcpyHostToDevice
+            ),
+            "pulse upload"
+        );
+    }
+}
+
 #else
 
 bool cellDeviceMemory::available()
@@ -131,6 +157,9 @@ void cellDeviceMemory::upload(CouplingSignal, const UList<scalar>&) const
 {}
 
 void cellDeviceMemory::download(CouplingSignal, UList<scalar>&) const
+{}
+
+void cellDeviceMemory::uploadPulses(const UList<scalar>&, const UList<scalar>&) const
 {}
 
 #endif

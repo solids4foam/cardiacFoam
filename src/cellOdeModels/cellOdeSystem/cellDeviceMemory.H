@@ -30,12 +30,13 @@ namespace Foam
 {
 
 // Device arrays that the models of a population share: one signal row per
-// coupling signal and a device copy of each block's point map. Built with
-// CUDA only; the layout does not depend on the build.
+// coupling signal, the cells' pulse windows and a device copy of each block's
+// point map. Built with CUDA only; the layout does not depend on the build.
 class cellDeviceMemory
 {
     label count_ = 0;
     double* signals_ = nullptr;
+    double* pulses_ = nullptr;
     std::vector<int*> maps_;
 
 public:
@@ -54,6 +55,10 @@ public:
     void upload(CouplingSignal s, const UList<scalar>& row) const;
     //- Copy the row of signal s to count host values
     void download(CouplingSignal s, UList<scalar>& row) const;
+    //- Pulse windows (ms): count starts, then count ends
+    const double* stimulusOn() const { return pulses_; }
+    const double* stimulusOff() const { return pulses_ + count_; }
+    void uploadPulses(const UList<scalar>& on, const UList<scalar>& off) const;
 };
 
 }
