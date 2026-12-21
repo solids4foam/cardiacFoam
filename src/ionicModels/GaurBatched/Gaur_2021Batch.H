@@ -301,7 +301,7 @@ CARDIAC_HOST_DEVICE inline void GaurComputeVariablesBatch
 
         const double aml = ::fabs(-.1*(s_cell_v + 47.13)) < 1.0e-4
             ? 3.2*Foam::xOverExpm1(-.1*(s_cell_v + 47.13))
-            : (0.32 * ((s_cell_v == -47.13) ? 10.0 : -(s_cell_v + 47.13) / (std::exp(-0.1 * (s_cell_v + 47.13)) - 1.0)));
+            : (0.32 * (-(s_cell_v + 47.13) / (std::exp(-0.1 * (s_cell_v + 47.13)) - 1.0)));
         const double bml = 0.08 * std::exp(-s_cell_v / 11.0);
         const double hl_inf = reuseVoltageGateSupport
             ? SUPPORT_SoA[GAUR_BATCH_SUPPORT_gInf_hl*N + cellI]
