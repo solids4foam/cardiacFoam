@@ -177,7 +177,7 @@ The models keep a clamp or guard only where a run can reach it. Those that remai
 | Where | What | Why it stays |
 | --- | --- | --- |
 | `BuenoOrovio` | `wInfty` uses `max(u, 0)` | reached whenever `u < 0`: a hyperpolarising stimulus, a shock or a diffusion undershoot, where `wInfty` would exceed 1 |
-| Courtemanche, Gaur, Grandi, PerisYague, Stewart, TNNP, Trovato | `fabs(x) < 1e-4` at the removable 0/0 points of rate and GHK expressions, evaluated with `xOverExpm1` and `ghkDrivingForce` | `Vm` passes through these bands during the upstroke; they give the exact limit where the formula gives 0/0 |
+| Courtemanche, Gaur, Grandi, PerisYague, Stewart, TNNP, ToRORd_dynCl, Trovato, TWorld | `fabs(x) < 1e-4` at the removable 0/0 points of rate and GHK expressions, evaluated with `xOverExpm1` and `ghkDrivingForce` | `Vm` passes through these bands during the upstroke; they give the exact limit where the formula gives 0/0 |
 | `ToRORd_dynCl`, `TWorld` | `tau_rel >= 0.001` | published (O'Hara-Rudy) |
 | `TWorld` | the embedded Land limits on `Ca_TRPN`, `lambda`, `Lfac`, `ca50` | published |
 | Rush-Larsen updates (`ionicModel/rushLarsenUpdate.H`) | the series of `exponentialStep` when the self-derivative is near 0 | exact limit, reached by states whose rate does not depend on themselves |
