@@ -316,13 +316,13 @@ CARDIAC_HOST_DEVICE inline void GaurComputeVariablesBatch
 
         const double PhiCaK = ::fabs(1.0*vfrt) < 1.0e-4
             ? Foam::ghkDrivingForce(vfrt, s_cell_v*c_F*c_F/(c_R*c_T), 1.0, c_F, 0.75*s_kss, 0.75*c_ko)
-                : c_F * (0.75 * s_kss * std::exp(vfrt) - 0.75 * c_ko) * ((s_cell_v == 0.0) ? 1.0 : vfrt / (std::exp(vfrt) - 1.0));
+                : c_F * (0.75 * s_kss * std::exp(vfrt) - 0.75 * c_ko) * (vfrt / (std::exp(vfrt) - 1.0));
         const double PhiCaL = ::fabs(2.0*vfrt) < 1.0e-4
             ? Foam::ghkDrivingForce(vfrt, s_cell_v*c_F*c_F/(c_R*c_T), 2.0, c_F, s_cass, 0.341*c_cao)
-                : 2.0 * c_F * (s_cass * std::exp(2.0 * (s_cell_v * c_F / (c_R * c_T))) - 0.341 * c_cao) * ((s_cell_v == 0.0) ? 1.0 : 2.0 * vfrt / (std::exp(2.0 * vfrt) - 1.0));
+                : 2.0 * c_F * (s_cass * std::exp(2.0 * (s_cell_v * c_F / (c_R * c_T))) - 0.341 * c_cao) * (2.0 * vfrt / (std::exp(2.0 * vfrt) - 1.0));
         const double PhiCaNa = ::fabs(1.0*vfrt) < 1.0e-4
             ? Foam::ghkDrivingForce(vfrt, s_cell_v*c_F*c_F/(c_R*c_T), 1.0, c_F, 0.75*s_nass, 0.75*c_nao)
-                : c_F * (0.75 * s_nass * std::exp(vfrt) - 0.75 * c_nao) * ((s_cell_v == 0.0) ? 1.0 : vfrt / (std::exp(vfrt) - 1.0));
+                : c_F * (0.75 * s_nass * std::exp(vfrt) - 0.75 * c_nao) * (vfrt / (std::exp(vfrt) - 1.0));
         const double f_act = s_ICaL_ff * s_ICaL_fs;
         const double tau_d = reuseVoltageGateSupport
             ? SUPPORT_SoA[GAUR_BATCH_SUPPORT_tau_d*N + cellI]
@@ -475,10 +475,10 @@ CARDIAC_HOST_DEVICE inline void GaurComputeVariablesBatch
 
         const double INab_val = ::fabs(1.0*vfrt) < 1.0e-4
             ? c_PNab*Foam::ghkDrivingForce(vfrt, s_cell_v*c_F*c_F/(c_R*c_T), 1.0, c_F, s_nai, c_nao)
-                : c_PNab * c_F * (s_nai * std::exp(vfrt) - c_nao) * ((s_cell_v == 0.0) ? 1.0 : vfrt / (std::exp(vfrt) - 1.0));
+                : c_PNab * c_F * (s_nai * std::exp(vfrt) - c_nao) * (vfrt / (std::exp(vfrt) - 1.0));
         const double ICab_val = ::fabs(2.0*vfrt) < 1.0e-4
             ? c_PCab*Foam::ghkDrivingForce(vfrt, s_cell_v*c_F*c_F/(c_R*c_T), 2.0, c_F, s_cai, 0.341*c_cao)
-                : c_PCab * 2.0 * c_F * (s_cai * std::exp(2.0 * vfrt) - 0.341 * c_cao) * ((s_cell_v == 0.0) ? 1.0 : 2.0 * vfrt / (std::exp(2.0 * vfrt) - 1.0));
+                : c_PCab * 2.0 * c_F * (s_cai * std::exp(2.0 * vfrt) - 0.341 * c_cao) * (2.0 * vfrt / (std::exp(2.0 * vfrt) - 1.0));
         const double IpCa_val = c_GpCa * s_cai / (0.0005 + s_cai);
 
         const double Jleak = 0.005 * s_cansr / 15.0;
