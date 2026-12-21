@@ -536,24 +536,24 @@ CARDIAC_HOST_DEVICE inline void GaurComputeVariablesBatch
         RATES_SoA[cansr_BASE + cellI] = diff_cansr;
         RATES_SoA[cajsr_BASE + cellI] = diff_cajsr;
         RATES_SoA[cacsr_BASE + cellI] = diff_cacsr;
-        RATES_SoA[I_Na_m_BASE + cellI] = tau_m > 0.0 ? (m_inf - s_I_Na_m)/tau_m : 0.0;
-        RATES_SoA[I_Na_h_BASE + cellI] = tau_h > 0.0 ? (h_inf - s_I_Na_h)/tau_h : 0.0;
-        RATES_SoA[I_Na_j_BASE + cellI] = tau_j > 0.0 ? (j_inf - s_I_Na_j)/tau_j : 0.0;
-        RATES_SoA[INaL_ml_BASE + cellI] = tau_ml > 0.0 ? (ml_inf - s_INaL_ml)/tau_ml : 0.0;
+        RATES_SoA[I_Na_m_BASE + cellI] = (m_inf - s_I_Na_m)/tau_m;
+        RATES_SoA[I_Na_h_BASE + cellI] = (h_inf - s_I_Na_h)/tau_h;
+        RATES_SoA[I_Na_j_BASE + cellI] = (j_inf - s_I_Na_j)/tau_j;
+        RATES_SoA[INaL_ml_BASE + cellI] = (ml_inf - s_INaL_ml)/tau_ml;
         RATES_SoA[INaL_hl_BASE + cellI] = (hl_inf - s_INaL_hl)/c_tau_hl;
-        RATES_SoA[ICaL_d_BASE + cellI] = tau_d > 0.0 ? (d_inf - s_ICaL_d)/tau_d : 0.0;
-        RATES_SoA[ICaL_fca_BASE + cellI] = tau_fca > 0.0 ? (fca_inf - s_ICaL_fca)/tau_fca : 0.0;
-        RATES_SoA[IKr_xr_BASE + cellI] = tau_xr > 0.0 ? (xr_inf - s_IKr_xr)/tau_xr : 0.0;
-        RATES_SoA[IKs_xs1_BASE + cellI] = tau_xs1 > 0.0 ? (xs1_inf - s_IKs_xs1)/tau_xs1 : 0.0;
-        RATES_SoA[IKs_xs2_BASE + cellI] = tau_xs2 > 0.0 ? (xs2_inf - s_IKs_xs2)/tau_xs2 : 0.0;
+        RATES_SoA[ICaL_d_BASE + cellI] = (d_inf - s_ICaL_d)/tau_d;
+        RATES_SoA[ICaL_fca_BASE + cellI] = (fca_inf - s_ICaL_fca)/tau_fca;
+        RATES_SoA[IKr_xr_BASE + cellI] = (xr_inf - s_IKr_xr)/tau_xr;
+        RATES_SoA[IKs_xs1_BASE + cellI] = (xs1_inf - s_IKs_xs1)/tau_xs1;
+        RATES_SoA[IKs_xs2_BASE + cellI] = (xs2_inf - s_IKs_xs2)/tau_xs2;
         RATES_SoA[ITo_aa_BASE + cellI] = alpha_aa * (1.0 - s_ITo_aa) - beta_aa * s_ITo_aa;
         RATES_SoA[CICR_Jrel2_BASE + cellI] = diff_Jrel2;
         RATES_SoA[CICR_Jrel1_BASE + cellI] = diff_Jrel1;
         RATES_SoA[CaMK_CaMKt_BASE + cellI] = diff_CaMKt;
         RATES_SoA[CICR_tjsrol_BASE + cellI] = diff_tjsrol;
         RATES_SoA[CICR_A_BASE + cellI] = diff_A;
-        RATES_SoA[ICaL_fs_BASE + cellI] = tau_fs > 0.0 ? (fs_inf - s_ICaL_fs)/tau_fs : 0.0;
-        RATES_SoA[ICaL_ff_BASE + cellI] = tau_ff > 0.0 ? (ff_inf - s_ICaL_ff)/tau_ff : 0.0;
+        RATES_SoA[ICaL_fs_BASE + cellI] = (fs_inf - s_ICaL_fs)/tau_fs;
+        RATES_SoA[ICaL_ff_BASE + cellI] = (ff_inf - s_ICaL_ff)/tau_ff;
 
         if (SUPPORT_SoA != nullptr)
         {
