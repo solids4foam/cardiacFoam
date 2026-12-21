@@ -62,10 +62,9 @@ breaks existing cases with **Breaking**.
   and 3.2% at 0.1 ms; `RL1` within 0.8% at 10 µs and 4.5% at 50 µs.
 - Newton solver for the advection-diffusion eikonal: `eikonalNonlinearSolver
   newton` in `myocardiumProperties` solves the same discrete equation by PETSc
-  SNES (Jacobian-free Newton-Krylov, or a coloured finite-difference Jacobian
-  in serial) in place of the relaxed outer iteration. It needs cardiacFoam
-  built with PETSc. The `sphericalShell` eikonal tutorial selects it with
-  `-nonlinearSolver newton` (#118).
+  SNES (Jacobian-free Newton-Krylov) in place of the relaxed outer
+  iteration. It needs cardiacFoam built with PETSc. The `sphericalShell`
+  eikonal tutorial selects it with `-nonlinearSolver newton` (#118).
 - `eikonalToionicWave` writes the `Vm` and `Cai` wave of a steady eikonal
   run, and with `-activeTension` the isometric `Ta`, as OpenFOAM time
   directories in `<case>/wave`, from `activationTime` and the

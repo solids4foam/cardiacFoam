@@ -29,17 +29,8 @@ Description
         formResidual: R(x) = (A(x) x - b(x))/V        ('fvMatrix & psi')
         formJacobian: P(x) = A(x)/V, the assembled (Picard) matrix.
 
-    eikonalNewtonJacobian (myocardiumProperties):
-        mf       (default) Jacobian-free Newton-Krylov: the Jacobian is applied
-                 matrix-free (-snes_mf_operator) by differencing R, and P is
-                 only the preconditioner
-        fdcolor  (serial only; mf in parallel) the Jacobian is assembled by
-                 coloured finite differences of R on the pattern of the
-                 cell-point-cell stencils of each cell and of its face
-                 neighbours. Exact for gradient schemes whose
-                 stencil is within cell-point-cell (Gauss, least squares,
-                 sealedWallLeastSquares); fewer Krylov iterations, more
-                 residual evaluations
+    The Jacobian is applied matrix-free (-snes_mf_operator) by differencing R
+    (Jacobian-free Newton-Krylov), and P is only the preconditioner.
 
     PETSc options: defaults set in solve() (newtonls with backtracking,
     GMRES(200), hypre BoomerAMG, |R|_2 below 1e-11 sqrt(nCells) or a relative
@@ -61,8 +52,6 @@ SourceFiles
 #include "globalIndex.H"
 #include "processorFvPatch.H"
 #include "OSspecific.H"
-#include "CPCCellToCellStencil.H"
-#include "HashSet.H"
 #include "clockTime.H"
 #include <vector>
 
@@ -81,13 +70,9 @@ private:
     assembleFunction assemble_;
     const fvMesh& mesh_;
     globalIndex gi_;
-    labelList start_;
     // Global ids of the neighbour cells across each processor patch
     PtrList<labelList> nbrGid_;
     label nResidual_ = 0;
-
-    //- Jacobian: mf (matrix-free, Picard matrix as preconditioner) | fdcolor
-    word jacobianType_;
 
     static void check(const PetscErrorCode ierr, const char* what);
 
@@ -100,8 +85,7 @@ public:
     eikonalSnes
     (
         volScalarField& psi,
-        const assembleFunction& assemble,
-        const dictionary& dict
+        const assembleFunction& assemble
     );
 
     //- R(x) = (A(x) x - b(x))/V, held rows included
@@ -109,12 +93,6 @@ public:
 
     //- Assembled matrix A(x)/V into P
     PetscErrorCode jacobian(Vec x, Mat P);
-
-    //- Global ids (this numbering) of the cells the residual of each local
-    //  cell depends on: the CPC stencils of the cell and of its local face
-    //  neighbours (velocity and reconstruction use CPC least-squares
-    //  gradients). Remote face neighbours contribute their own id only.
-    List<labelHashSet> jacobianPattern() const;
 
     //- |R(x)|_2
     scalar residualNorm(Vec x, Vec r);
