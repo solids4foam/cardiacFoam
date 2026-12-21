@@ -81,11 +81,6 @@ protected:
         return algebraicValues[Iion_cm];
     }
 
-    virtual scalarField initialStatesForTissue(const label) const override final
-    {
-        return scalarField();
-    }
-
     virtual void evaluateState
     (
         const scalar modelTime,
