@@ -150,7 +150,7 @@ protected:
 
         return resolveSupportRushLarsenEntry
         (
-            gateOfState_[stateI], CONSTANTS_, supportValues, VSMALL,
+            gateOfState_[stateI], CONSTANTS_, supportValues,
             steadyState, tau
         );
     }

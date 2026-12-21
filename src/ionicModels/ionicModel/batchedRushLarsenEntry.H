@@ -140,14 +140,13 @@ inline constexpr batchedRushLarsenEntry rlScalarLitTauAlgInfAndSupport
     return e;
 }
 
-//- Read tau and steady state of a dispatch entry; tau below minTau becomes 0
+//- Read tau and steady state of a dispatch entry
 template<class Constants, class SupportValues, class Scalar>
 inline bool resolveSupportRushLarsenEntry
 (
     const batchedRushLarsenEntry& entry,
     const Constants&,
     const SupportValues& supportValues,
-    const Scalar minTau,
     Scalar& steadyState,
     Scalar& tau
 )
@@ -162,8 +161,6 @@ inline bool resolveSupportRushLarsenEntry
         case RLSupportSource::none:
             return false;
     }
-
-    if (tau >= Scalar(0) && tau < minTau) tau = Scalar(0);
 
     switch (entry.supportGInfSource)
     {

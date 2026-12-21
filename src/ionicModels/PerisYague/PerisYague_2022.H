@@ -319,7 +319,7 @@ PerisYaguecomputeVariables(double VOI, double* CONSTANTS, double* RATES, double*
 
     double am = (::fabs(-.1*(V + 47.13)) < 1.0e-4)
                 ? 3.2*Foam::xOverExpm1(-.1*(V + 47.13))
-                : ((fabs(V + 47.13) < 1e-6) ? 3.2 : 0.32 * (V + 47.13) / (1.0 - exp(-0.1 * (V + 47.13))));
+                : (0.32 * (V + 47.13) / (1.0 - exp(-0.1 * (V + 47.13))));
     double bm = 0.08 * exp(-V / 11.0);
     ALGEBRAIC[AV_ina_m_inf] = divOnePlusExp(1.0, -(V + 43.0) / 7.7); // S24
     ALGEBRAIC[AV_ina_m_tau] = 1.7 / (am + bm);
@@ -381,7 +381,7 @@ PerisYaguecomputeVariables(double VOI, double* CONSTANTS, double* RATES, double*
     ALGEBRAIC[AV_ical_d_inf] = divOnePlusExp(1.0, -(V + 5.0) / 8.0);
     ALGEBRAIC[AV_ical_d_tau] = (::fabs((V + 5.0)/6.24) < 1.0e-4)
                 ? 1.0/(.035*6.24*(Foam::xOverExpm1(-(V + 5.0)/6.24) + Foam::xOverExpm1((V + 5.0)/6.24)))
-                : ((fabs(V + 5.0) < 1e-6) ? 1.0 : (1.0 - exp(-(V + 5.0) / 6.24)) / (0.035 * (V + 5.0) * (1.0 + exp(-(V + 5.0) / 6.24))));
+                : ((1.0 - exp(-(V + 5.0) / 6.24)) / (0.035 * (V + 5.0) * (1.0 + exp(-(V + 5.0) / 6.24))));
     RATES[ical_d] = (ALGEBRAIC[AV_ical_d_inf] - STATES[ical_d]) / ALGEBRAIC[AV_ical_d_tau];
 
     ALGEBRAIC[AV_ical_f_inf] = divOnePlusExp(1.0, (V + 28.0) / 6.9);
@@ -421,7 +421,7 @@ PerisYaguecomputeVariables(double VOI, double* CONSTANTS, double* RATES, double*
     ALGEBRAIC[AV_ryr_w_inf] = divOnePlusExp(1.0, (V - 70.0) / 8.0);
     ALGEBRAIC[AV_ryr_w_tau] = (::fabs((V - 7.9)/5.0) < 1.0e-4)
                 ? 6.0/(5.0*(Foam::xOverExpm1(-(V - 7.9)/5.0) + .3*Foam::xOverExpm1((V - 7.9)/5.0)))
-                : (6.0 * (fabs(V - 7.9) < 1e-6 ? 2.0 / 13.0 : (1.0 - exp(-(V - 7.9) / 5.0)) / ((1.0 + 0.3 * exp(-(V - 7.9) / 5.0)) * (V - 7.9))));
+                : (6.0 * ((1.0 - exp(-(V - 7.9) / 5.0)) / ((1.0 + 0.3 * exp(-(V - 7.9) / 5.0)) * (V - 7.9))));
     RATES[ryr_w] = (ALGEBRAIC[AV_ryr_w_inf] - STATES[ryr_w]) / ALGEBRAIC[AV_ryr_w_tau];
 
     double u_inf = divOnePlusExp(1.0, -(Fn - CONSTANTS[AC_c1]) / CONSTANTS[AC_c2]);
