@@ -203,12 +203,10 @@ void LandNiederer::solveAtPoint
             << " uM at integration point " << i << '.' << exit(FatalError);
     }
 
-    scalar lambdaRate = 0.0;
-    if (currentDt_ > SMALL)
-    {
-        lambdaRate = (lambda - prevLambda_[i])/currentDt_;
-        lambdaRate = limitStretchRate(lambdaRate, maxLambdaRate_);
-    }
+    const scalar lambdaRate = limitStretchRate
+    (
+        (lambda - prevLambda_[i])/currentDt_, maxLambdaRate_
+    );
     prevLambda_[i] = lambda;
 
     currentDriveSignal_ = driveVal;

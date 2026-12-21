@@ -200,9 +200,7 @@ CARDIAC_HOST_DEVICE inline void PerisYagueComputeVariablesBatch
 
         const double am = (::fabs(-.1*(V + 47.13)) < 1.0e-4)
                 ? 3.2*Foam::xOverExpm1(-.1*(V + 47.13))
-                : ((std::fabs(V + 47.13) < 1e-6)
-                          ? 3.2
-                          : 0.32 * (V + 47.13) / (1.0 - std::exp(-0.1 * (V + 47.13))));
+                : (0.32 * (V + 47.13) / (1.0 - std::exp(-0.1 * (V + 47.13))));
         const double bm = 0.08 * std::exp(-V / 11.0);
         const double m_inf = reuseVoltageGateSupport
             ? SUPPORT_SoA[PERISYAGUE_BATCH_SUPPORT_gInf_m*N + cellI]
@@ -306,9 +304,7 @@ CARDIAC_HOST_DEVICE inline void PerisYagueComputeVariablesBatch
             :
                 (::fabs((V + 5.0)/6.24) < 1.0e-4)
                 ? 1.0/(.035*6.24*(Foam::xOverExpm1(-(V + 5.0)/6.24) + Foam::xOverExpm1((V + 5.0)/6.24)))
-                : ((std::fabs(V_plus_5) < 1e-6)
-                             ? 1.0
-                             : (1.0 - std::exp(-V_plus_5 / 6.24))
+                : ((1.0 - std::exp(-V_plus_5 / 6.24))
                                / (0.035 * V_plus_5 * (1.0 + std::exp(-V_plus_5 / 6.24))));
 
         const double f_inf = reuseVoltageGateSupport
@@ -371,9 +367,7 @@ CARDIAC_HOST_DEVICE inline void PerisYagueComputeVariablesBatch
                 (::fabs((V - 7.9)/5.0) < 1.0e-4)
                 ? 6.0/(5.0*(Foam::xOverExpm1(-(V - 7.9)/5.0) + .3*Foam::xOverExpm1((V - 7.9)/5.0)))
                 : (6.0
-                             * ((std::fabs(V_minus_7_9) < 1e-6)
-                                ? 2.0 / 13.0
-                                : (1.0 - std::exp(-V_minus_7_9 / 5.0))
+                             * ((1.0 - std::exp(-V_minus_7_9 / 5.0))
                                   / ((1.0 + 0.3 * std::exp(-V_minus_7_9 / 5.0)) * V_minus_7_9)));
 
         const double u_inf_ryr = divOnePlusExp(1.0, -(Fn - c_c1) / c_c2);

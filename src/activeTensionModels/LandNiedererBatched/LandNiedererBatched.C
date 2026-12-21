@@ -131,9 +131,10 @@ void LandNiedererBatched::calculateTension
 {
     for (label cellI = 0; cellI < nCells_; ++cellI)
     {
-        lambdaRate_[cellI] =
-            dt > SMALL ? (lambda[cellI] - prevLambda_[cellI])/dt : 0.0;
-        lambdaRate_[cellI] = limitStretchRate(lambdaRate_[cellI], maxLambdaRate_);
+        lambdaRate_[cellI] = limitStretchRate
+        (
+            (lambda[cellI] - prevLambda_[cellI])/dt, maxLambdaRate_
+        );
         prevLambda_[cellI] = lambda[cellI];
     }
 
