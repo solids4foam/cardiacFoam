@@ -36,7 +36,7 @@ Description
     solve and are not touched.
 
     The time step is compared with each template's sample step and upstroke
-    time, and the size of the series is printed before anything is written.
+    time.
 
 Usage
     eikonalToionicWave -dt <s> [options]
