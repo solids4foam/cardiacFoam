@@ -464,6 +464,7 @@ void configuredBatchedIonicModel::reactionPublishDevice
         cuda_.d_states, static_cast<int>(s.N),
         static_cast<int>(u.voltageStateI), u.spanMv, u.offsetMv,
         static_cast<int>(u.calciumStateI),
+        static_cast<int>(calcium2StateIndex()), calcium1Fraction(),
         batch.row(CouplingSignal::VM), batch.row(CouplingSignal::CAI)
     );
 }

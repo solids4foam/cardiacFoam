@@ -2067,7 +2067,11 @@ public:
 
                 if (caiIdx >= 0 && caiIdx < ioNumStates())
                 {
-                    return state(i, caiIdx);
+                    const label c2 = calcium2StateIndex();
+                    return cytosolicCalcium
+                    (
+                        state(i, caiIdx), c2 < 0 ? 0 : state(i, c2)
+                    );
                 }
             }
 

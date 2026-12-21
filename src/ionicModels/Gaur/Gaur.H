@@ -77,6 +77,16 @@ class Gaur
         //- No copy assignment
         void operator=(const Gaur&) = delete;
 
+public:
+
+        //- The two cytosolic calcium regions, mixed by volume for the
+        //  published calcium
+        label calcium2StateIndex() const override { return cai2; }
+        scalar calcium1Fraction() const override
+        {
+            return CONSTANTS_[AC_vmyo1frac];
+        }
+
 protected:
 
         virtual const PtrList<scalarField>* ioAlgebraicPtr() const override

@@ -49,7 +49,10 @@ private:
     {
         const auto& u = model_.familyInfo();
         stage[CouplingSignal::VM] = read(u.voltageStateI)*u.spanMv - u.offsetMv;
-        if (calcium() >= 0) stage[CouplingSignal::CAI] = read(calcium());
+        if (calcium() < 0) return;
+        const label c2 = model_.calcium2StateIndex();
+        stage[CouplingSignal::CAI] =
+            model_.cytosolicCalcium(read(calcium()), c2 < 0 ? 0 : read(c2));
     }
 
 public:

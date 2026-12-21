@@ -109,6 +109,11 @@ breaks existing cases with **Breaking**.
 
 ### Changed
 
+- **Breaking** `Gaur` and `GaurBatched` publish as `Cai` the volume average
+  of their two calcium regions (`cai_avg`, 0.4·`cai` + 0.6·`cai2`) instead
+  of the t-tubular `cai`, on the host and on the device: a tension model
+  binds the calcium of the whole cell. Every Gaur case with a tension model
+  changes.
 - **Breaking:** the activation time of the monodomain and bidomain is the
   time `Vm` crosses `activationThreshold`, now -40 mV (-0.04 V) by default
   instead of 0 mV, so activation times are earlier. The Niederer et al.

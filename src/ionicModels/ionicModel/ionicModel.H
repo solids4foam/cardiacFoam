@@ -184,6 +184,19 @@ class ionicModel
         //  or -1 for a model without calcium
         virtual label calciumStateIndex() const { return -1; }
 
+        //- Second cytosolic calcium state of a model with two calcium
+        //  regions, or -1. The calcium the model publishes is then the
+        //  volume mix f*calcium + (1 - f)*calcium2, f = calcium1Fraction().
+        virtual label calcium2StateIndex() const { return -1; }
+        virtual scalar calcium1Fraction() const { return 1; }
+
+        //- Published cytosolic calcium from the calcium state values
+        scalar cytosolicCalcium(const scalar cai, const scalar cai2) const
+        {
+            const scalar f = calcium1Fraction();
+            return calcium2StateIndex() < 0 ? cai : f*cai + (1 - f)*cai2;
+        }
+
         //- Milliseconds per unit of the model's own time, in which its
         //  stimulus protocol is given
         virtual scalar protocolTimeUnit() const { return 1; }

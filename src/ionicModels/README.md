@@ -221,7 +221,10 @@ The PDE still supplies prescribed voltage in volts.
 
 Each model names its calcium state in its family information, next to
 the voltage state (`Ca_i`, `Cai`, `cai` or `calcium_Cai`, depending on the
-model). A model that names none provides no `Cai`.
+model). A model that names none provides no `Cai`. A model with two
+cytosolic calcium regions names the second (`calcium2StateIndex`) and the
+volume fraction of the first; it publishes their volume mix. `Gaur` is the
+only one: it publishes `cai_avg`.
 
 A model takes a signal from another model only where its own equations
 read it: its family information lists those signals (`takesSignals`), and
@@ -235,7 +238,7 @@ rate replaces the model's own troponin binding in the calcium balance.
   leaves the rapid buffer `Buf_c` and binds at the received rate.
 - `Gaur`: troponin leaves the rapid buffers of both calcium regions; the
   calcium bound at the received rate is taken from `cai` and `cai2` in
-  proportion to `cai_k/cai_avg`. Gaur publishes `cai` as `Cai`.
+  proportion to `cai_k/cai_avg`.
 
 For any other ionic model `troponinFeedback` stops at set-up, because no
 model consumes the rate.
