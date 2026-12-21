@@ -301,7 +301,7 @@ CARDIAC_HOST_DEVICE inline void GaurComputeVariablesBatch
 
         const double aml = ::fabs(-.1*(s_cell_v + 47.13)) < 1.0e-4
             ? 3.2*Foam::xOverExpm1(-.1*(s_cell_v + 47.13))
-            : (0.32 * ((s_cell_v == -47.13) ? 10.0 : -(s_cell_v + 47.13) / (std::exp(-0.1 * (s_cell_v + 47.13)) - 1.0)));
+            : (0.32 * (-(s_cell_v + 47.13) / (std::exp(-0.1 * (s_cell_v + 47.13)) - 1.0)));
         const double bml = 0.08 * std::exp(-s_cell_v / 11.0);
         const double hl_inf = reuseVoltageGateSupport
             ? SUPPORT_SoA[GAUR_BATCH_SUPPORT_gInf_hl*N + cellI]
@@ -316,13 +316,13 @@ CARDIAC_HOST_DEVICE inline void GaurComputeVariablesBatch
 
         const double PhiCaK = ::fabs(1.0*vfrt) < 1.0e-4
             ? Foam::ghkDrivingForce(vfrt, s_cell_v*c_F*c_F/(c_R*c_T), 1.0, c_F, 0.75*s_kss, 0.75*c_ko)
-                : c_F * (0.75 * s_kss * std::exp(vfrt) - 0.75 * c_ko) * ((s_cell_v == 0.0) ? 1.0 : vfrt / (std::exp(vfrt) - 1.0));
+                : c_F * (0.75 * s_kss * std::exp(vfrt) - 0.75 * c_ko) * (vfrt / (std::exp(vfrt) - 1.0));
         const double PhiCaL = ::fabs(2.0*vfrt) < 1.0e-4
             ? Foam::ghkDrivingForce(vfrt, s_cell_v*c_F*c_F/(c_R*c_T), 2.0, c_F, s_cass, 0.341*c_cao)
-                : 2.0 * c_F * (s_cass * std::exp(2.0 * (s_cell_v * c_F / (c_R * c_T))) - 0.341 * c_cao) * ((s_cell_v == 0.0) ? 1.0 : 2.0 * vfrt / (std::exp(2.0 * vfrt) - 1.0));
+                : 2.0 * c_F * (s_cass * std::exp(2.0 * (s_cell_v * c_F / (c_R * c_T))) - 0.341 * c_cao) * (2.0 * vfrt / (std::exp(2.0 * vfrt) - 1.0));
         const double PhiCaNa = ::fabs(1.0*vfrt) < 1.0e-4
             ? Foam::ghkDrivingForce(vfrt, s_cell_v*c_F*c_F/(c_R*c_T), 1.0, c_F, 0.75*s_nass, 0.75*c_nao)
-                : c_F * (0.75 * s_nass * std::exp(vfrt) - 0.75 * c_nao) * ((s_cell_v == 0.0) ? 1.0 : vfrt / (std::exp(vfrt) - 1.0));
+                : c_F * (0.75 * s_nass * std::exp(vfrt) - 0.75 * c_nao) * (vfrt / (std::exp(vfrt) - 1.0));
         const double f_act = s_ICaL_ff * s_ICaL_fs;
         const double tau_d = reuseVoltageGateSupport
             ? SUPPORT_SoA[GAUR_BATCH_SUPPORT_tau_d*N + cellI]
@@ -475,10 +475,10 @@ CARDIAC_HOST_DEVICE inline void GaurComputeVariablesBatch
 
         const double INab_val = ::fabs(1.0*vfrt) < 1.0e-4
             ? c_PNab*Foam::ghkDrivingForce(vfrt, s_cell_v*c_F*c_F/(c_R*c_T), 1.0, c_F, s_nai, c_nao)
-                : c_PNab * c_F * (s_nai * std::exp(vfrt) - c_nao) * ((s_cell_v == 0.0) ? 1.0 : vfrt / (std::exp(vfrt) - 1.0));
+                : c_PNab * c_F * (s_nai * std::exp(vfrt) - c_nao) * (vfrt / (std::exp(vfrt) - 1.0));
         const double ICab_val = ::fabs(2.0*vfrt) < 1.0e-4
             ? c_PCab*Foam::ghkDrivingForce(vfrt, s_cell_v*c_F*c_F/(c_R*c_T), 2.0, c_F, s_cai, 0.341*c_cao)
-                : c_PCab * 2.0 * c_F * (s_cai * std::exp(2.0 * vfrt) - 0.341 * c_cao) * ((s_cell_v == 0.0) ? 1.0 : 2.0 * vfrt / (std::exp(2.0 * vfrt) - 1.0));
+                : c_PCab * 2.0 * c_F * (s_cai * std::exp(2.0 * vfrt) - 0.341 * c_cao) * (2.0 * vfrt / (std::exp(2.0 * vfrt) - 1.0));
         const double IpCa_val = c_GpCa * s_cai / (0.0005 + s_cai);
 
         const double Jleak = 0.005 * s_cansr / 15.0;
@@ -536,24 +536,24 @@ CARDIAC_HOST_DEVICE inline void GaurComputeVariablesBatch
         RATES_SoA[cansr_BASE + cellI] = diff_cansr;
         RATES_SoA[cajsr_BASE + cellI] = diff_cajsr;
         RATES_SoA[cacsr_BASE + cellI] = diff_cacsr;
-        RATES_SoA[I_Na_m_BASE + cellI] = tau_m > 0.0 ? (m_inf - s_I_Na_m)/tau_m : 0.0;
-        RATES_SoA[I_Na_h_BASE + cellI] = tau_h > 0.0 ? (h_inf - s_I_Na_h)/tau_h : 0.0;
-        RATES_SoA[I_Na_j_BASE + cellI] = tau_j > 0.0 ? (j_inf - s_I_Na_j)/tau_j : 0.0;
-        RATES_SoA[INaL_ml_BASE + cellI] = tau_ml > 0.0 ? (ml_inf - s_INaL_ml)/tau_ml : 0.0;
+        RATES_SoA[I_Na_m_BASE + cellI] = (m_inf - s_I_Na_m)/tau_m;
+        RATES_SoA[I_Na_h_BASE + cellI] = (h_inf - s_I_Na_h)/tau_h;
+        RATES_SoA[I_Na_j_BASE + cellI] = (j_inf - s_I_Na_j)/tau_j;
+        RATES_SoA[INaL_ml_BASE + cellI] = (ml_inf - s_INaL_ml)/tau_ml;
         RATES_SoA[INaL_hl_BASE + cellI] = (hl_inf - s_INaL_hl)/c_tau_hl;
-        RATES_SoA[ICaL_d_BASE + cellI] = tau_d > 0.0 ? (d_inf - s_ICaL_d)/tau_d : 0.0;
-        RATES_SoA[ICaL_fca_BASE + cellI] = tau_fca > 0.0 ? (fca_inf - s_ICaL_fca)/tau_fca : 0.0;
-        RATES_SoA[IKr_xr_BASE + cellI] = tau_xr > 0.0 ? (xr_inf - s_IKr_xr)/tau_xr : 0.0;
-        RATES_SoA[IKs_xs1_BASE + cellI] = tau_xs1 > 0.0 ? (xs1_inf - s_IKs_xs1)/tau_xs1 : 0.0;
-        RATES_SoA[IKs_xs2_BASE + cellI] = tau_xs2 > 0.0 ? (xs2_inf - s_IKs_xs2)/tau_xs2 : 0.0;
+        RATES_SoA[ICaL_d_BASE + cellI] = (d_inf - s_ICaL_d)/tau_d;
+        RATES_SoA[ICaL_fca_BASE + cellI] = (fca_inf - s_ICaL_fca)/tau_fca;
+        RATES_SoA[IKr_xr_BASE + cellI] = (xr_inf - s_IKr_xr)/tau_xr;
+        RATES_SoA[IKs_xs1_BASE + cellI] = (xs1_inf - s_IKs_xs1)/tau_xs1;
+        RATES_SoA[IKs_xs2_BASE + cellI] = (xs2_inf - s_IKs_xs2)/tau_xs2;
         RATES_SoA[ITo_aa_BASE + cellI] = alpha_aa * (1.0 - s_ITo_aa) - beta_aa * s_ITo_aa;
         RATES_SoA[CICR_Jrel2_BASE + cellI] = diff_Jrel2;
         RATES_SoA[CICR_Jrel1_BASE + cellI] = diff_Jrel1;
         RATES_SoA[CaMK_CaMKt_BASE + cellI] = diff_CaMKt;
         RATES_SoA[CICR_tjsrol_BASE + cellI] = diff_tjsrol;
         RATES_SoA[CICR_A_BASE + cellI] = diff_A;
-        RATES_SoA[ICaL_fs_BASE + cellI] = tau_fs > 0.0 ? (fs_inf - s_ICaL_fs)/tau_fs : 0.0;
-        RATES_SoA[ICaL_ff_BASE + cellI] = tau_ff > 0.0 ? (ff_inf - s_ICaL_ff)/tau_ff : 0.0;
+        RATES_SoA[ICaL_fs_BASE + cellI] = (fs_inf - s_ICaL_fs)/tau_fs;
+        RATES_SoA[ICaL_ff_BASE + cellI] = (ff_inf - s_ICaL_ff)/tau_ff;
 
         if (SUPPORT_SoA != nullptr)
         {
