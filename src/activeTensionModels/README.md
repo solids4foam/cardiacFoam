@@ -46,6 +46,17 @@ time; the one-time allocation/initial-state upload is excluded from the H2D
 subtotal but remains in total time. It is for characterization, not a normal
 production setting.
 
+## Clamps and guards
+
+The tension models keep a clamp only where a run can reach it. Those that remain:
+
+| Where | What | Why it stays |
+| --- | --- | --- |
+| `NashPanfilov` | `u = (Vm - Vr)/(Vp - Vr)` clamped to [0, 1] | reached every beat: the resting `Vm` of TNNP, ToRORd and Grandi is below `Vr = -80 mV` (negative tension without the clamp) and the upstroke overshoots `Vp = +20 mV` |
+| `LandNiederer`, `LandNiedererTWorld` (scalar and batched) | `TRPN` (`Ca_TRPN`) floored at 1e-15 (1e-12) before `TRPN^(-nperm/2)` | reached at the start: `TRPN` starts at 0, where the power is undefined; the published `min(100, ...)` then gives the same factor |
+| the same four models | stretch rate limited to `+-maxLambdaRate` (`activeTensionModel/landStretchRate.H`) | the mechanics predictor can produce unphysical stretch rates that destabilise the coupled solve |
+| `LandNiederer` | `XS`, `XW`, `TRPN >= 0`, `lambda <= 1.2`, `Lfac >= 0`, `dl <= 0.2` | published (Land 2017) |
+
 ## Folders
 
 ```text
