@@ -80,7 +80,6 @@ Author
 #include "activeTensionModel.H"
 #include "electromechanicalSignalProvider.H"
 
-#include <sys/statvfs.h>
 #include <limits>
 #include <cmath>
 
@@ -189,18 +188,6 @@ void makeWaveCase
     }
 
     OFstream marker(waveDir/(output.name() + ".foam"));
-}
-
-
-//- Free space, in bytes, of the file system holding path
-scalar freeBytes(const fileName& path)
-{
-    struct statvfs fs;
-    if (statvfs(path.c_str(), &fs) != 0)
-    {
-        return GREAT;
-    }
-    return scalar(fs.f_bavail)*scalar(fs.f_frsize);
 }
 
 
@@ -729,24 +716,6 @@ int main(int argc, char *argv[])
             FatalErrorInFunction
                 << "Ta needs -activeTension <model>." << exit(FatalError);
         }
-    }
-
-    // Values, and at least one 4 kB file-system block per file
-    const scalar bytesPerValue = binary ? 8.0 : 12.0;
-    const scalar nFiles = scalar(nSteps)*scalar(fieldNames.size());
-    const scalar estimate =
-        nFiles*(scalar(mesh.nCells())*bytesPerValue + 4096);
-    const scalar available = freeBytes(runTime.path());
-
-    Info<< nl << "Estimated size " << estimate/1e9 << " GB, "
-        << available/1e9 << " GB free" << endl;
-
-    if (estimate > 0.9*available)
-    {
-        FatalErrorInFunction
-            << "The output needs about " << estimate/1e9 << " GB and "
-            << available/1e9 << " GB are free. Raise -dt or narrow -tStart "
-            << "and -tEnd." << exit(FatalError);
     }
 
     {
