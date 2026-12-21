@@ -302,9 +302,10 @@ vectorised and GPU execution:
 - `<Model>ComputeVariablesBatch` — the single `CARDIAC_HOST_DEVICE inline`
   function in `<Model>Batch.H` that processes a range `[beginCell, endCell)`.
 - `<Model>StateTables.H` — the compile-time gate table (state, `tau` and
-  steady-state support slots via `rlScalarAlgAndSupport`), fast-state and
-  coupled-pair tables of the model. The host update reads them, and the
-  device Rush-Larsen step is generated from them at compile time.
+  steady-state support slots), fast-state and coupled-pair tables of the
+  model. The host and the device Rush-Larsen steps read the support slots
+  that `<Model>ComputeVariablesBatch` writes; the host calls that kernel as a
+  batch of one (`evaluateHotPathKernel`).
 - `<Model>BatchedInfo()` — the `ionicModelFamilyInfo` description of the
   batched model: support size, `Iion` slot and scale, the state tables,
   `initConsts` and the device variants. `configuredBatchedIonicModel` builds
