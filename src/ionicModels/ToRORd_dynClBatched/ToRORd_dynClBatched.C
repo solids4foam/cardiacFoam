@@ -27,7 +27,6 @@ namespace Foam
 }
 #include "addToRunTimeSelectionTable.H"
 #include "ionicModelIO.H"
-#include "stimulusIO.H"
 #include "Pstream.H"
 
 
@@ -216,22 +215,10 @@ void Foam::ToRORd_dynClBatched::evaluateHotPathState
     scalarUList& supportValues
 ) const
 {
-    scalarField& cellConstants = constants(cellI);
-    const StimulusProtocolPOD stimulus =
-        stimulusIO::toPOD(stimulusProtocol());
-
-    ToRORd_dynClComputeVariablesBatch
+    evaluateHotPathKernel
     (
-        modelTime,
-        cellConstants.data(),
-        1,
-        0,
-        1,
-        const_cast<scalarUList&>(stateValues).data(),
-        rateValues.data(),
-        supportValues.data(),
-        solveVmWithinODESolver(),
-        stimulus
+        [](auto&&... a) { ToRORd_dynClComputeVariablesBatch(a...); },
+        cellI, modelTime, stateValues, rateValues, supportValues
     );
 }
 

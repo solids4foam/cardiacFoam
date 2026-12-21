@@ -30,7 +30,6 @@ namespace Foam
 
 #include "addToRunTimeSelectionTable.H"
 #include "Pstream.H"
-#include "stimulusIO.H"
 
 #ifdef HAS_CUDA
 namespace Foam
@@ -165,18 +164,10 @@ void Foam::GrandiBatched::evaluateHotPathState
     scalarUList& supportValues
 ) const
 {
-    GrandiComputeVariablesBatch
+    evaluateHotPathKernel
     (
-        modelTime,
-        constants(cellI).data(),
-        1,
-        0,
-        1,
-        const_cast<scalarUList&>(stateValues).data(),
-        rateValues.data(),
-        supportValues.data(),
-        solveVmWithinODESolver(),
-        stimulusIO::toPOD(stimulusProtocol())
+        [](auto&&... a) { GrandiComputeVariablesBatch(a...); },
+        cellI, modelTime, stateValues, rateValues, supportValues
     );
 }
 

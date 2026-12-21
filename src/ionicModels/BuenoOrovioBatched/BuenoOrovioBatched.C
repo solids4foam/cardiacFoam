@@ -30,7 +30,6 @@ namespace Foam
 
 #include "addToRunTimeSelectionTable.H"
 #include "ionicModelIO.H"
-#include "stimulusIO.H"
 #include "Pstream.H"
 
 #ifdef HAS_CUDA
@@ -117,7 +116,6 @@ void Foam::BuenoOrovioBatched::solveOnHost
     scalarField& Im
 )
 {
-    stimulusPOD_ = stimulusIO::toPOD(stimulusProtocol());
     solveODEImpl(*this, stepStartTime, deltaT, Vm, Im);
 }
 
@@ -183,19 +181,10 @@ void Foam::BuenoOrovioBatched::evaluateHotPathState
     scalarUList& supportValues
 ) const
 {
-    scalarField& cellConstants = constants(cellI);
-    BuenoOrovioComputeVariablesBatch
+    evaluateHotPathKernel
     (
-        modelTime,
-        cellConstants.data(),
-        1,
-        0,
-        1,
-        const_cast<scalarUList&>(stateValues).data(),
-        rateValues.data(),
-        supportValues.data(),
-        solveVmWithinODESolver(),
-        stimulusPOD_
+        [](auto&&... a) { BuenoOrovioComputeVariablesBatch(a...); },
+        cellI, modelTime, stateValues, rateValues, supportValues
     );
 }
 

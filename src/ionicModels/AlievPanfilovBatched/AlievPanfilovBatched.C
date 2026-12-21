@@ -29,7 +29,6 @@ namespace Foam
 
 #include "addToRunTimeSelectionTable.H"
 #include "Pstream.H"
-#include "stimulusIO.H"
 
 #ifdef HAS_CUDA
 namespace Foam
@@ -166,18 +165,10 @@ void Foam::AlievPanfilovBatched::evaluateHotPathState
     scalarUList& supportValues
 ) const
 {
-    AlievPanfilovComputeVariablesBatch
+    evaluateHotPathKernel
     (
-        modelTime,
-        constants(cellI).data(),
-        1,
-        0,
-        1,
-        const_cast<scalarUList&>(stateValues).data(),
-        rateValues.data(),
-        supportValues.data(),
-        solveVmWithinODESolver(),
-        stimulusIO::toPOD(stimulusProtocol())
+        [](auto&&... a) { AlievPanfilovComputeVariablesBatch(a...); },
+        cellI, modelTime, stateValues, rateValues, supportValues
     );
 }
 

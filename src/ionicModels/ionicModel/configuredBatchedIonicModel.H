@@ -71,7 +71,9 @@ protected:
     List<batchedRushLarsenEntry> gateOfState_;
     labelList selfDerivativeSlot_;
 
-    //- Stimulus protocol of the current step, for the batch kernels
+    //- Stimulus protocol of the current step, for the device kernels. The
+    //  host hot path does not read it: evaluateHotPathKernel builds it per
+    //  call, because a rates evaluation can precede the step setup.
     mutable StimulusProtocolPOD stimulusPOD_;
 
 #ifdef HAS_CUDA
@@ -491,6 +493,36 @@ public:
     }
 
 protected:
+
+    //- Evaluate the rates and support slots of one cell with the Batch
+    //  kernel of the model, as a batch of one. kernel forwards its arguments
+    //  to <Model>ComputeVariablesBatch, which fixes the model; it is the call
+    //  the device makes, so host and device evaluate the same expressions.
+    template<class Kernel>
+    void evaluateHotPathKernel
+    (
+        const Kernel& kernel,
+        const label cellI,
+        const scalar modelTime,
+        const scalarUList& stateValues,
+        scalarUList& rateValues,
+        scalarUList& supportValues
+    ) const
+    {
+        kernel
+        (
+            modelTime,
+            constants(cellI).data(),
+            1,
+            0,
+            1,
+            stateValues.cdata(),
+            rateValues.data(),
+            supportValues.data(),
+            solveVmWithinODESolver(),
+            stimulusIO::toPOD(stimulusProtocol())
+        );
+    }
 
     virtual ionicModelIO::VmTransform ioVmTransform() const override
     {

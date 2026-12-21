@@ -28,7 +28,6 @@ namespace Foam
 }
 #include "addToRunTimeSelectionTable.H"
 #include "ionicModelIO.H"
-#include "stimulusIO.H"
 #include "Pstream.H"
 
 #ifdef HAS_CUDA
@@ -177,18 +176,10 @@ void Foam::TNNPBatched::evaluateHotPathState
     scalarUList& supportValues
 ) const
 {
-    TNNPComputeVariablesBatch
+    evaluateHotPathKernel
     (
-        modelTime,
-        constants(cellI).data(),
-        1,
-        0,
-        1,
-        const_cast<scalarUList&>(stateValues).data(),
-        rateValues.data(),
-        supportValues.data(),
-        solveVmWithinODESolver(),
-        stimulusIO::toPOD(stimulusProtocol())
+        [](auto&&... a) { TNNPComputeVariablesBatch(a...); },
+        cellI, modelTime, stateValues, rateValues, supportValues
     );
 }
 
