@@ -11,11 +11,11 @@ includes the other.
 | Class | What it is |
 |---|---|
 | [`cellOdeModel`](cellOdeSystem/cellOdeModel.H) | The interface a model implements to take part in a local system: state width, signals and rates. A model overrides `batchRates` and `publishBatch` only with a native kernel; the defaults call `cellRates` and `publishCell` one cell at a time. |
-| [`cellComponent`](cellOdeSystem/cellComponent.H) | What a model family exposes to be mounted: its `cellOdeModel`, its state storage, its `ODESolver` dictionary and whether it is batched. `ionicModel` and `activeTensionModel` both implement it. |
+| [`cellComponent`](cellOdeSystem/cellComponent.H) | What a model family exposes to be mounted: its `cellOdeModel`, its state storage, its `ODESolver` dictionary, the method it selected there and whether it is batched. `ionicModel` and `activeTensionModel` both implement it. |
 | [`cellOdeSystem`](cellOdeSystem/cellOdeSystem.H) | The equations of one cell assembled from one or more components, evaluated in dependency order. |
 | [`cellPopulation`](cellOdeSystem/cellPopulation.H) | The cells of one system over a population: advances any range, adaptively one cell at a time or in fixed steps over batches, and observes and restores single cells. |
-| [`cellIntegrator`](cellIntegrators/cellIntegrator.H) | The integration methods: OpenFOAM's adaptive solvers, explicit `euler` and `RL1`. `cellPointEquations` binds one point of a `cellPointRates` to an adaptive solver. |
-| [`cellIntegrationPlan`](cellIntegrators/cellIntegrator.H) | The method, tolerances and substeps of each component, read from the models' `ODESolver` blocks. |
+| [`cellIntegrator`](cellIntegrators/cellIntegrator.H) | The integration methods: OpenFOAM's adaptive solvers, explicit `euler`, `RL1` and `RL2`. `cellPointEquations` binds one point of a `cellPointRates` to an adaptive solver. |
+| [`cellIntegrationPlan`](cellIntegrators/cellIntegrator.H) | The method, tolerances and substeps of each component: the method each model selected, and the controls of the models' `ODESolver` blocks that their shared solve takes. |
 
 ## Components
 
@@ -66,13 +66,17 @@ ionic model uses the update of its own step: Rush-Larsen gates, the
 exponential update of its fast states and coupled pairs, and `RL2`, which
 evaluates the model at the midpoint and so needs no signal of another
 model. Every rate of a substep is evaluated before any state is updated.
-Fixed methods need a batched model.
 
 ## Model settings
 
 Each model owns one `ODESolver` block in its own dictionary
 (`ionicProperties`, `activeTensionProperties`, or an embedded ionic
-configuration). Integration entries outside that block are rejected.
+configuration), and each model family selects its method there: the
+scalar models an OpenFOAM ODE solver, the batched ionic models `euler`,
+`RL1` or `RL2`, the batched tension models `euler`. Another name stops
+the run at the model's own selection, which lists its methods. As
+elsewhere in OpenFOAM, a key the selected method does not read is
+ignored.
 
 ```foam
 ODESolver
@@ -88,7 +92,7 @@ ODESolver
 ODESolver { solver RL1; substeps 4; }
 ```
 
-A batched ionic model integrated on its own (no tension model in the same
+A batched model integrated on its own (no tension model in the same
 cell system) uses its own kernels for the fixed methods, on the host or on
 a CUDA device (`batchedBackend`). A shared system runs on the device when
 every member keeps its states there (`batchedBackend auto` or `cuda` on a
@@ -96,19 +100,21 @@ CUDA build with a device) and integrates its block there with its method;
 otherwise it runs on the host, and an explicit `cuda` stops the run. See
 [Device](#device).
 
-`substeps` belongs to the fixed methods and `absTol`, `relTol` and
-`maxSteps` to the adaptive ones. Names are case sensitive: OpenFOAM's
-`Euler` is an adaptive implicit method, `euler` the explicit fixed one.
+`substeps` (default 1, at least 1) belongs to the fixed methods and
+`absTol`, `relTol` and `maxSteps` to the adaptive ones. Names are case
+sensitive: OpenFOAM's `Euler` is an adaptive implicit method of the scalar
+models, `euler` the explicit fixed one of the batched models.
 
 ## Shared stages
 
-When an ionic and a tension model are integrated together, both must
-use adaptive methods or both fixed ones.
+When an ionic and a tension model are integrated together, both are
+scalar (adaptive) or both batched (fixed). One solve cannot take two
+values of a control, so the run stops when both set the same control to
+different values.
 
-- Adaptive components must name the same solver. Tolerances stay per
-  component. All other controls are taken from the first component (the
-  ionic model); another component may repeat a control only with the same
-  value. A `maxSteps` given by any component applies to the whole solve.
+- Adaptive components share one solve. Tolerances stay per component.
+  The other controls of all components (the solver, `maxSteps`, ...) apply
+  to the whole solve.
 - Fixed components choose their methods independently. The substep
   count is the first component's (the ionic model's; 1 when omitted), the
   count it takes alone; another component may repeat it only with the
@@ -151,7 +157,7 @@ device: the population uploads them each step (`uploadPulses`) and the batch
 carries them (`stimulusOn`, `stimulusOff`), so that a model evaluates each
 cell at its own trial time, as on the host.
 
-Not on the device yet: troponin feedback and adaptive solvers.
+Not on the device yet: troponin feedback.
 
 ## Activation pulses
 

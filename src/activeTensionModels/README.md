@@ -14,7 +14,7 @@ Cell-level models of the mechanical response: the same kind of model as the ioni
 In an assembled reaction, tension reads trial voltage or calcium at each
 stage. For prescribed signals, the model reads its drive through
 `ElectromechanicalSignalProvider` in [couplingModels](../couplingModels/README.md).
-Standalone CPU batches support fixed `euler` substeps and per-point adaptive integration. See [model settings](../cellOdeModels/README.md#model-settings).
+Batched tension models integrate with fixed `euler` substeps; the scalar ones with an OpenFOAM ODE solver. See [model settings](../cellOdeModels/README.md#model-settings).
 The tension model owns the native clock, rate evaluations and tension output.
 
 ## Initial states in tissue

@@ -28,10 +28,10 @@ License
 namespace Foam
 {
 
-// Full-state adapter for configured families. Trial time is in ms and
-// signals use mV and mM, independently of native state normalization.
+// Signals of the full state of a configured family, in mV and mM,
+// independently of native state normalization.
 template<class Model>
-class ionicReactionBlock : public cellOdeModel
+class ionicSignalBlock : public cellOdeModel
 {
 protected:
 
@@ -53,7 +53,7 @@ private:
     }
 
 public:
-    explicit ionicReactionBlock(Model& model) : model_(model) {}
+    explicit ionicSignalBlock(Model& model) : model_(model) {}
 
     label cellSize(unsigned) const override { return model_.familyInfo().nStates; }
     // A model takes a signal of another model only where its own
@@ -87,6 +87,19 @@ public:
         input.prescribedVoltage = !model_.solveVmWithinODESolver();
         input.useProtocol = !input.prescribedVoltage;
     }
+
+};
+
+// Full-state adapter for the scalar configured families: the rates of one
+// cell at a trial time in ms, integrated by the system's solver.
+template<class Model>
+class ionicReactionBlock final : public ionicSignalBlock<Model>
+{
+    using ionicSignalBlock<Model>::model_;
+
+public:
+    using ionicSignalBlock<Model>::ionicSignalBlock;
+    using ionicSignalBlock<Model>::flags;
 
     void prepare(label i, scalar volts, cellOdeInputs& input) const
     {
@@ -125,20 +138,26 @@ public:
 // A batched model integrates its block on fixed steps itself, with the
 // update and time arithmetic of its own step (batchedIonicModel).
 template<class Model>
-class batchedIonicReactionBlock final : public ionicReactionBlock<Model>
+class batchedIonicReactionBlock final : public ionicSignalBlock<Model>
 {
-    using ionicReactionBlock<Model>::model_;
+    using ionicSignalBlock<Model>::model_;
 
 public:
-    using ionicReactionBlock<Model>::ionicReactionBlock;
+    using ionicSignalBlock<Model>::ionicSignalBlock;
 
     void publishBatch(const cellBatch& batch) const override
     {
         model_.reactionVoltage(batch);
-        ionicReactionBlock<Model>::publishBatch(batch);
+        ionicSignalBlock<Model>::publishBatch(batch);
     }
     //- Evaluated with the update: the block provides state signals only
     void batchRates(const cellBatch&) const override
+    {}
+    void cellRates
+    (
+        label, scalar, const scalar*, scalar*, const cellOdeInputs&,
+        cellSignals&, unsigned
+    ) const override
     {}
     void advanceBatch
     (
@@ -161,12 +180,6 @@ public:
     ) const override
     {
         model_.reactionAdvanceDevice(batch);
-    }
-    //- RL2 evaluates the model at the midpoint, where the signals of the
-    //  other models are not available
-    bool supports(cellOdeMethods::method m, unsigned exchanges) const override
-    {
-        return m != cellOdeMethods::rushLarsen2 || !this->requiredSignals(exchanges);
     }
 };
 

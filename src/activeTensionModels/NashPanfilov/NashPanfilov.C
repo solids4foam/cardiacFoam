@@ -174,10 +174,7 @@ void Foam::NashPanfilov::solveAtPoint
 
     if (!odeSolver_)
     {
-        odeSolver_ = cellIntegrator::New
-        (
-            *this, cellIntegrationPlan::adaptiveSettings(dict_)
-        );
+        odeSolver_ = cellIntegrator::New(*this, dict_.subDict("ODESolver"));
     }
     odeSolver_->solve(tStart, tEnd, STATESI, step);
 

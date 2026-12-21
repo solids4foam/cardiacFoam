@@ -123,17 +123,19 @@ A standalone scalar model advances its own state rows with its own
 `ODESystem` and `odeSolver()`. A prescribed voltage
 ramp enters the voltage rate as
 `VmRateSI * vmInputScale()/timeScale()`, in native voltage per native
-time. Batched models advance with the fixed `euler` or `RL1` plan
-of their `ODESolver` block, or adaptively one cell at a time.
+time. Batched models advance with the fixed `euler`, `RL1` or `RL2`
+method of their `ODESolver` block.
 Manufactured models and device kernels keep their own execution.
 
 ## Cell ODE capability
 
 `cellOde()` returns the model's [cellOdeModel](../cellOdeModels/README.md),
 used when the core integrates the ionic model together with a tension
-model. `ionicReactionBlock` provides it for every configured scalar and
-batched model: the full native state, voltage as a state signal and
-calcium when the model has a cytosolic calcium state. T-World provides its
+model. `ionicSignalBlock` publishes the full native state of every
+configured model: voltage as a state signal and calcium when the model
+has a cytosolic calcium state. `ionicReactionBlock` adds the rates of a
+scalar model; `batchedIonicReactionBlock` lets a batched model advance its
+own block. T-World provides its
 own block. It has no cross-bridge states and no tension of its own (a
 tension model provides them); its troponin occupancy is its own state,
 left out with troponin feedback, when `LandNiedererTWorld` returns the
@@ -142,8 +144,8 @@ binding rate.
 The core calls further hooks:
 
 - `prepareReaction(i, volts, input)` selects how the cell takes its
-  voltage and stimulus, and sets the voltage state from the PDE for an
-  adaptive model.
+  voltage and stimulus, and sets the voltage state from the PDE for a
+  scalar model.
 - `beginReaction(start, dt, Vm)` starts the interval of all the model's
   points. A batched model on fixed steps sets it up as its own step does:
   the voltage through `vmToState`, the SBDF2 extrapolant, the method.
@@ -153,7 +155,7 @@ The core calls further hooks:
   the interval, synchronises its outputs and returns the ionic current;
   `endReactions(current)` does so for every point of a system on the
   device;
-  `finishReaction()` closes the interval of all the points. An adaptive
+  `finishReaction()` closes the interval of all the points. A scalar
   model evaluates through `reactionCurrent(i, t, stage, links)`.
 
 A batched model on fixed steps integrates its own block in the shared
@@ -215,11 +217,10 @@ models use `tissue`; manufactured models use `dimension`.
 
 ## ODE solver integration
 
-The ionic dictionary supplies an `ODESolver` block. The shared
-[integration plan](../cellOdeModels/README.md#model-settings) validates
-it for standalone and coupled models. Scalar models need an adaptive
-solver; batched models accept the fixed `euler`, `RL1` and `RL2` methods
-as well.
+The ionic dictionary supplies an `ODESolver` block, and the model family
+selects its method there ([model settings](../cellOdeModels/README.md#model-settings)):
+scalar models an OpenFOAM ODE solver, batched models `euler`, `RL1` or
+`RL2`.
 
 ## Stimulus handling
 

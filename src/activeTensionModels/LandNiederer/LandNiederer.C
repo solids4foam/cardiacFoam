@@ -101,9 +101,7 @@ LandNiederer::LandNiederer
         RATES_.set(integrationPtI, new scalarField(NUM_STATES, 0.0));
     }
 
-    const dictionary& solverDict =
-        cellIntegrationPlan::adaptiveSettings(dict_);
-    odeSolver_ = cellIntegrator::New(*this, solverDict);
+    odeSolver_ = cellIntegrator::New(*this, dict_.subDict("ODESolver"));
 }
 
 

@@ -33,7 +33,7 @@ Description
         singleCellStimulus      { stim_start ...; stim_period_S1 ...; ... }
         beatComparisonInterval  800;    // ms, only without a stimulus
         singleCellIonicModel    TNNPcompactBatched;  // single cell only
-        ODESolver { solver RL1; }
+        ODESolver { solver RL1; }   // a method of that model's family
         deltaT                  5e-5;   // s, single cell only
         regions { endocardialCells { maxBeats 5000; } }
 \*---------------------------------------------------------------------------*/
@@ -111,13 +111,9 @@ inline void readEntries(const dictionary& dict, PrePacingConfig& cfg)
         (
             "singleCellIonicModel", cfg.singleCellIonicModel
         );
-    if (dict.found("batchedIntegrator") || dict.found("batchedSubsteps"))
-        FatalIOErrorInFunction(dict)
-            << "Use ODESolver for pacing overrides" << exit(FatalIOError);
     if (dict.found("ODESolver"))
     {
         cfg.odeSolver = dict.subDict("ODESolver");
-        cfg.odeSolver.get<word>("solver");
     }
     cfg.deltaT = dict.lookupOrDefault<scalar>("deltaT", cfg.deltaT);
 }

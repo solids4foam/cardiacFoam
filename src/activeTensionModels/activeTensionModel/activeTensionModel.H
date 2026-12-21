@@ -204,6 +204,11 @@ public:
             NotImplemented;
         }
         const dictionary& cellSettings() const override { return dict_; }
+        //- An OpenFOAM ODE solver; the batched models select their own
+        cellOdeMethods::method cellMethod() const override
+        {
+            return cellOdeMethods::adaptive;
+        }
         word cellName() const override { return type(); }
 
 

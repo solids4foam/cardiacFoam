@@ -25,8 +25,7 @@ breaks existing cases with **Breaking**.
   single-cell solver. The cell system keeps its stages; each
   model runs its own kernels and keeps its states on the device, and the
   ionic model reaches the states it reaches alone on the device. Troponin
-  feedback and adaptive solvers stay on the host; `batchedBackend cuda` stops
-  there.
+  feedback stays on the host; `batchedBackend cuda` stops there.
 - `myocardiumModel eikonalIonic`: the eikonal myocardium with one ionic
   cell per cell, from `ionicProperties` as for monodomain (`ionicModels`
   blocks, `ionicHeterogeneity`, pre-pacing, restart). In electromechanics
@@ -134,10 +133,25 @@ breaks existing cases with **Breaking**.
   `ODESolver` block: an OpenFOAM adaptive solver with `absTol`, `relTol`,
   `maxSteps`, or for batched models `euler`, `RL1` or `RL2` with
   `substeps`. `RL1` is the first-order Rush–Larsen update that was
-  `batchedIntegrator rushLarsen`; `RL2` is the second-order one.
-  `batchedIntegrator`, `batchedSubsteps` and flat `solver`, `absTol`,
-  `relTol`, `maxSteps`, `substeps` entries stop the run; pre-pacing
+  `batchedIntegrator rushLarsen`; `RL2` is the second-order one. Pre-pacing
   overrides take an `ODESolver` block too (#134).
+- **Breaking:** each model family selects its own method in `ODESolver`:
+  the scalar models an OpenFOAM ODE solver, the batched ionic models
+  `euler`, `RL1` or `RL2`, the batched active-tension models `euler`, each
+  with `substeps` (default 1). The batched models no longer integrate with
+  an adaptive solver: a batched model, or an `ionicModels` block of batched
+  models, that keeps `RKF45` stops at its own selection. As elsewhere in
+  OpenFOAM, a key that the selected method does not read is ignored:
+  `batchedIntegrator`, `batchedSubsteps` (the run takes 1 substep; use
+  `substeps`), `batchedUseCUDA` (use `batchedBackend`), flat `solver`,
+  `absTol`, `relTol`, `maxSteps`, `substeps`, and adaptive controls with a
+  fixed method no longer stop the run. An ionic and a tension model
+  integrated together stop only when both set the same control to
+  different values.
+- **Breaking:** `eikonalToionicWave -activeTension` is a switch: `Ta` comes
+  from the `activeTensionModel` of `constant/activeTensionProperties`, with
+  its constants and its own `ODESolver`, in place of a model named on the
+  command line and integrated with `RKF45`.
 - **Breaking:** electro-driven active tension integrates with the ionic
   model, so both must be scalar or both batched and support the coupled
   cell; another pairing stops at setup (#134).

@@ -51,6 +51,9 @@ public:
     //- Dictionary that holds the model's ODESolver block
     virtual const dictionary& cellSettings() const = 0;
 
+    //- The method the model selected for its cells from its ODESolver
+    virtual cellOdeMethods::method cellMethod() const = 0;
+
     //- Model name for messages
     virtual word cellName() const = 0;
 };

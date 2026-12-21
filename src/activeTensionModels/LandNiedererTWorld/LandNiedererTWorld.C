@@ -176,10 +176,7 @@ cellIntegrator& LandNiedererTWorld::standaloneSolver()
 {
     if (!odeSolver_)
     {
-        odeSolver_ = cellIntegrator::New
-        (
-            *this, cellIntegrationPlan::adaptiveSettings(dict_)
-        );
+        odeSolver_ = cellIntegrator::New(*this, dict_.subDict("ODESolver"));
     }
     return odeSolver_();
 }

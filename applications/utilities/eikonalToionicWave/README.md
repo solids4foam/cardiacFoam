@@ -14,7 +14,7 @@ eikonalToionicWave -case <caseDir> -dt 1e-3
 eikonalToionicWave -case <caseDir> -dt 1e-3 -ionicModel ventricles -tStart 0.1 -tEnd 0.3
 
 # Also the active tension, from the Land model driven by the templates' Cai
-eikonalToionicWave -case <caseDir> -dt 5e-3 -activeTension LandNiedererTWorld
+eikonalToionicWave -case <caseDir> -dt 5e-3 -activeTension
 ```
 
 Run it in a case that has a converged `activationTime`, by default in its latest time directory.
@@ -33,9 +33,9 @@ Existing time directories in the output folder stop the run unless `-overwrite` 
 
 ## Active tension
 
-`-activeTension <model>` adds `Ta`, the active tension in Pa. The model is any `activeTensionModel` of `src/activeTensionModels`, for example `LandNiedererTWorld`. It runs once per template, isometric (stretch 1), driven by the template's `Cai` (or `Vm` for a model that reads it), from the template's resting state. `Ta` of a cell is that table at `t - τ`, weighted like `Vm` and `Cai`.
+`-activeTension` adds `Ta`, the active tension in Pa. The model is the case's: `activeTensionModel` of `constant/activeTensionProperties`, with its constants and its own `ODESolver`. It runs on the host, once per template, isometric (stretch 1), driven by the template's `Cai` (or `Vm` for a model that reads it), from the template's resting state. `Ta` of a cell is that table at `t - τ`, weighted like `Vm` and `Cai`.
 
-This is the tension that the eikonal electromechanics (`activeTensionSignal templates` in the electromechanical properties) gives a cell before the solid stretches it. The model has no stretch feedback here: in a run with the solid, the fibre stretch and its rate change `Ta`. The model's output in kPa is multiplied by `-TaScale` (default 1e3, the electromechanics default). The model keeps its default constants and runs RKF45 with `absTol 1e-8` and `relTol 1e-6`; `-TaDt` is the largest step of the integration. Every region uses the same model, so the atria take it with their own `Cai`.
+This is the tension that the eikonal electromechanics (`activeTensionSignal templates` in the electromechanical properties) gives a cell before the solid stretches it. The model has no stretch feedback here: in a run with the solid, the fibre stretch and its rate change `Ta`. The model's output in kPa is multiplied by `-TaScale` (default 1e3, the electromechanics default). The model runs alone, so `troponinFeedback` is not used; `-TaDt` is the largest step of the integration. Every region uses the same model, so the atria take it with their own `Cai`.
 
 The utility prints, per template, the peak `Ta` and its time after the upstroke.
 
@@ -54,7 +54,7 @@ The utility compares `-dt` with each template: its sample step, and the time its
 | `-ecgDomain <name>` | first with `personalizedTemplates` | ECG domain whose templates are used |
 | `-ionicModel <name>` | all blocks | One block of the templates' `ionicModels` |
 | `-fields '(Vm Cai)'` | `(Vm Cai)`, with `-activeTension` `(Vm Cai Ta)` | Fields to write, from `Vm`, `Cai` and `Ta` |
-| `-activeTension <model>` | off | Also write `Ta` from this `activeTensionModel` |
+| `-activeTension` | off | Also write `Ta` from the `activeTensionModel` of `constant/activeTensionProperties` |
 | `-TaScale <factor>` | `1e3` | Model units (kPa) to Pa |
 | `-TaDt <s>` | `1e-5` | Largest step of the active tension model |
 | `-output <dir>` | `wave` | Output case, relative to the case |

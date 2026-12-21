@@ -49,9 +49,11 @@ struct cellIntegrationPlan
     //- Shared ODESolver controls of a multi-model plan
     dictionary shared;
 
-    // Model dictionaries have exactly one numerical configuration.
-    static const dictionary& settings(const dictionary& model);
-    static const dictionary& adaptiveSettings(const dictionary& model);
+    //- The plan of one model alone: one block of size states
+    static cellIntegrationPlan single
+    (
+        cellOdeMethods::method scheme, label size, label substeps
+    );
     bool adaptive() const
     {
         return components.front().scheme == cellComponentIntegrator::adaptive;
@@ -72,17 +74,19 @@ struct cellIntegrationPlan
         return dt;
     }
 
-    // One block per model of a cell system: the model's dictionary, its
-    // number of states and whether it has a Rush-Larsen update (RL1, RL2).
+    // One block per model of a cell system: the model's ODESolver
+    // dictionary, its number of states and the method the model selected.
     struct block
     {
-        const dictionary& model;
+        const dictionary& ode;
         label size;
-        bool rushLarsen;
+        cellOdeMethods::method scheme;
     };
 
-    // Returns the controller settings owned by the selected models.
-    const dictionary& configure(const std::vector<block>& blocks, bool batched);
+    // The controller of a cell system shared by its models: the union of
+    // their ODESolver entries; the tolerances stay per block. A fixed-step
+    // system advances the first model's substeps (1 when omitted).
+    const dictionary& configure(const std::vector<block>& blocks);
 };
 
 // One instance per independently advanced system. The caller owns the
