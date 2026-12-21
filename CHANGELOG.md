@@ -109,6 +109,10 @@ breaks existing cases with **Breaking**.
 
 ### Changed
 
+- Documentation: the ARCHITECTURE.md files describe only the architecture
+  (components, interfaces, data flow, library dependencies), checked
+  against the code; keys, equations and usage moved to the module READMEs.
+  Interface comments are one or two lines, with the detail in the READMEs.
 - **Breaking** `Gaur` and `GaurBatched` publish as `Cai` the volume average
   of their two calcium regions (`cai_avg`, 0.4·`cai` + 0.6·`cai2`) instead
   of the t-tubular `cai`, on the host and on the device: a tension model

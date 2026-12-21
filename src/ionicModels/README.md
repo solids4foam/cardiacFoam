@@ -121,6 +121,24 @@ heterogeneity (`namedRegions` or `cellZoneRegions`, with per-region
 A region may only name a cell type the model has: a `myocyte` model accepts
 `myocyte` regions with overrides, and stops for any other baseline.
 
+`mode` is required whenever `ionicHeterogeneity` configures region-based
+heterogeneity; there is no default. `namedRegions` are field-value regions
+with optional blending (endo/M/epi transmural bands are three regions tiling
+`[0,1]`); `cellZoneRegions` assign cells by cell zone with hard boundaries.
+`gradientAxes` are optional named exponential-scaling axes (for example
+`apicobasal`), each composing multiplicatively on top of the transmural blend.
+To give a `myocyte`-only model endo/M/epi-like behaviour in a region, declare
+the region with `baseline myocyte` and layer an `ionicConstantOverrides.<name>`
+block on top for the constants that differ.
+
+Default tissue names are `epicardialCells`, `mCells`, `endocardialCells` and
+`myocyte`; the manufactured models take a `dimension` of `1D`, `2D` or `3D`
+instead of a tissue.
+
+`outputVariables { export (...); debug (...); }` in `ionicProperties` selects
+the variables exported to `volScalarField`s and those kept for debug output,
+from the state, algebraic, rate and constant names the model reports.
+
 A batched model uses the per-cell constants in its host evaluation, its
 Rush–Larsen support and its CUDA kernels; without heterogeneity it keeps the
 single set of constants. All twelve wrappers share the batched base's backend

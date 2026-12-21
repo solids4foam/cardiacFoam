@@ -1,18 +1,25 @@
 # verificationModels
 
-`src/verificationModels` holds six verifier families, each a concrete
-implementation of an abstract, runtime-selected base class, plus the
+`src/verificationModels` holds the concrete verifiers of six abstract,
+runtime-selected base classes (seven source folders), plus the
 manufactured/reference helpers they use.
+
+## Library dependencies
+
+Links `electroModels`, `numericsModels`, `genericWriter`, `ionicModels` and
+the OpenFOAM `finiteVolume`, `meshTools`, `surfMesh` and `ODE` libraries. It
+includes the headers of `couplingModels` and `cellOdeModels`. It is built
+after `electroModels`.
 
 ## Directory layout
 
 ```text
 src/verificationModels/
-├── monodomainVerification/   # Monodomain manufactured/reference verifiers
+├── monodomainVerification/   # Monodomain and graph verifiers
 ├── bidomainVerification/     # Bidomain manufactured/reference verifiers
 ├── bathBidomainVerification/ # Bath-bidomain manufactured/reference verifiers
 ├── eikonalVerification/      # Eikonal manufactured/reference verifiers
-├── ecgVerification/          # ECG verifier family (concrete verifiers and their shared lead-field base)
+├── ecgVerification/          # ECG verifiers and their shared lead-field base
 ├── electromechanicsVerification/ # Electromechanics verifiers
 ├── coupledVerification/      # Coupled domain verifiers
 ├── Make/
@@ -28,8 +35,8 @@ input. Five of the six live in `electroModels/core/verificationModels/`; only
 
 | Abstract base | Defined in | Concrete verifiers |
 |---|---|---|
-| `electroVerificationModel` | `electroModels/core/verificationModels/` | `manufacturedFDAMonodomainVerifier`, `manufacturedAnisotropicMonodomainVerifier`, `manufacturedFDABidomainVerifier`, `manufacturedFDABathBidomainVerifier` |
-| `eikonalVerificationModel` | `electroModels/core/verificationModels/` | `manufacturedEikonalVerifier` |
+| `electroVerificationModel` | `electroModels/core/verificationModels/` | `manufacturedFDAMonodomainVerifier`, `manufacturedAnisotropicMonodomainVerifier`, `manufacturedFDABidomainVerifier`, `manufacturedFDABathBidomainVerifier`, `manufacturedShellMonodomainVerifier`, `manufacturedShellBidomainVerifier`, `manufacturedShellBathBidomainVerifier` |
+| `eikonalVerificationModel` | `electroModels/core/verificationModels/` | `manufacturedEikonalVerifier`, `manufacturedShellEikonalVerifier`, `manufacturedRadialEikonalVerifier` |
 | `ecgVerificationModel` | `electroModels/core/verificationModels/` | `manufacturedPseudoECGVerifier`, `manufacturedEikonalECGVerifier`, `manufacturedLeadFieldECGVerifier` and `manufacturedShellLeadFieldECGVerifier` (both on the shared channels of `leadFieldECGVerifierBase`) |
 | `couplingVerificationModel` | `electroModels/core/verificationModels/` | `coupled1D3DMonodomainVerifier` |
 | `graphVerificationModel` | `electroModels/core/verificationModels/` | `manufacturedGraphVerifier` |
@@ -48,30 +55,17 @@ unidirectional coupled workflows. `electromechanicalVerificationModel` adds
 ## Manufactured/reference helpers
 
 Shared analytical helpers — exact/reference fields and formulas used by the
-concrete verifiers — sit beside each family's verifiers:
+concrete verifiers — sit beside each family's verifiers: each family folder
+holds a `manufactured*Reference.H` for its verifiers. The helpers that follow
+no such pattern are `verificationUtils.H` (shared by all families),
+`ecgVerification/ecgErrorStatistics.H`,
+`ecgVerification/leadFieldECGVerifierBase` and
+`coupledVerification/pvjContinuumReference`.
 
-- `monodomainVerification/manufacturedFDAReference.H`
-- `monodomainVerification/manufacturedAnisotropicMonodomainReference.H`
-- `bidomainVerification/manufacturedFDABidomainReference.H`
-- `bathBidomainVerification/manufacturedFDABathBidomainReference.H`
-- `eikonalVerification/manufacturedEikonalReference.H`
-- `electromechanicsVerification/manufacturedElectromechanicsReference.H`
+The ionic wrapper of a manufactured model (for example
+`monodomainFDAManufactured` in `src/ionicModels`) and the verifier that checks
+it (`manufacturedFDAMonodomainVerifier`) are separate classes in separate
+libraries.
 
-## Notes on naming
-
-The folder/runtime ionic-model name for a manufactured model
-(`monodomainFDAManufactured`, etc., in `src/ionicModels`) and the
-verification-model name for its verifier
-(`manufacturedFDAMonodomainVerifier`, etc., here) are different layers —
-don't conflate them.
-
-## What this layer validates
-
-Monodomain, bidomain, eikonal, and coupled electromechanics spatial
-workflows; ECG post-processing (pseudo-ECG and eikonal-ECG); coupled 1D/3D
-workflows; and 1D graph (conduction-system) solver workflows — through
-manufactured/reference formulas, error reporting, and runtime-selected
-verifier objects integrated into the main electro stack.
-
-This folder does not own the myocardium or ECG solvers. It provides the
+This library does not own the myocardium or ECG solvers. It provides the
 verification-side models called from those workflows.
