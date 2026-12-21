@@ -509,7 +509,7 @@ void batchedActiveTensionModel::evaluateReaction
 void batchedActiveTensionModel::reactionBlock::cellRates
 (
     label i, scalar t, const scalar* y, scalar* rates, const cellOdeInputs& input,
-    cellSignals& stage, unsigned, cellGate*
+    cellSignals& stage, unsigned
 ) const
 {
     const scalarUList values(const_cast<scalar*>(y), model_.nStates_);

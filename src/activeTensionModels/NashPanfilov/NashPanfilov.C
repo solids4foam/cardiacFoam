@@ -224,7 +224,7 @@ void Foam::NashPanfilov::derivatives
 void Foam::NashPanfilov::cellRates
 (
     label, scalar t, const scalar* y, scalar* rates, const cellOdeInputs&,
-    cellSignals& stage, unsigned, cellGate*
+    cellSignals& stage, unsigned
 ) const
 {
     scalar algebraic[NUM_ALGEBRAIC] = {};

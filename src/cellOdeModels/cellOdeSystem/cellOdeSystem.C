@@ -117,13 +117,20 @@ void cellOdeSystem::evaluateBatch(cellBatch batch) const
         batch.view = &b.view;
         b.model->publishBatch(batch);
     }
-    auto* gates = batch.gates;
     for (const auto& b : order_)
     {
-        if (gates) batch.gates = gates+b.offset*batch.count;
         batch.view = &b.view;
         b.model->batchRates(batch);
     }
+}
+
+void cellOdeSystem::advanceBatch
+(
+    size_t b, cellBatch batch, scalar h, cellOdeMethods::method m
+) const
+{
+    batch.view = &blocks_[b].view;
+    blocks_[b].model->advanceBatch(batch, h, m);
 }
 
 cellSignals cellOdeSystem::evaluate
@@ -142,7 +149,7 @@ cellSignals cellOdeSystem::evaluate
         b.model->cellRates
         (
             b.point(point), t, y.cdata()+b.offset, rates.data()+b.offset,
-            input, stage, exchanges_, nullptr
+            input, stage, exchanges_
         );
     }
     return stage;

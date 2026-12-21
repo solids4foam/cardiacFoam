@@ -39,6 +39,18 @@ Author
 namespace Foam
 {
 
+struct cellSignals;
+
+//- Slot of the calling thread in a per-thread scratch list
+inline label batchedCellLoopThread()
+{
+#ifdef _OPENMP
+    return omp_get_thread_num();
+#else
+    return 0;
+#endif
+}
+
 struct BatchedKernelConfig
 {
     scalar dtSubstep;
@@ -179,20 +191,37 @@ public:
          && std::isfinite(selfDerivative);
     }
 
+    //- Vm state of cellI at modelTime on the linear extrapolant
+    template<class KernelConfig>
+    static scalar extrapolatedVm
+    (
+        const label cellI,
+        const scalar modelTime,
+        const KernelConfig& kernel
+    )
+    {
+        return
+            kernel.vmStateStart[cellI]
+          + kernel.vmStateRate[cellI]*(modelTime - kernel.tStartModel);
+    }
+
+    //- Hot-path evaluation of a gathered cell; lane holds the signals of
+    //  the other models of a shared cell system, null alone
     template<class CellScratch, class KernelConfig>
     void evaluateScratchAtTime
     (
         const label cellI,
         const scalar modelTime,
         CellScratch& scratch,
-        const KernelConfig& kernel
+        const KernelConfig& kernel,
+        const cellSignals* lane = nullptr,
+        const unsigned exchanges = 0
     ) const
     {
         if (!kernel.solveVm && kernel.vmStateRate)
         {
             scratch.stateValues[kernel.vmStateI] =
-                kernel.vmStateStart[cellI]
-              + kernel.vmStateRate[cellI]*(modelTime - kernel.tStartModel);
+                extrapolatedVm(cellI, modelTime, kernel);
         }
 
         model_.evaluateHotPathStateForCell
@@ -201,13 +230,74 @@ public:
             modelTime,
             scratch.stateValues,
             scratch.rateValues,
-            scratch.supportValues
+            scratch.supportValues,
+            lane,
+            exchanges
         );
 
         if (!kernel.solveVm)
         {
             scratch.rateValues[kernel.vmStateI] = 0.0;
         }
+    }
+
+    //- One substep of a gathered cell from modelTime, with the kernel's
+    //  method; trial maps a model time to the time the model evaluates
+    template<class CellScratch, class KernelConfig, class Trial>
+    void advanceSubstep
+    (
+        const label cellI,
+        const scalar modelTime,
+        CellScratch& scratch,
+        const KernelConfig& kernel,
+        const Trial& trial,
+        const cellSignals* lane = nullptr,
+        const unsigned exchanges = 0
+    ) const
+    {
+        const scalar h = kernel.dtSubstep;
+        scratch.resetPrimary();
+        evaluateScratchAtTime
+        (
+            cellI, trial(modelTime), scratch, kernel, lane, exchanges
+        );
+        if (kernel.useExplicitEuler)
+        {
+            applyExplicitEulerStep(scratch, kernel);
+        }
+        else if (kernel.useRushLarsen2)
+        {
+            advanceToPredictor(cellI, scratch, kernel, 0.5*h);
+            scratch.resetPrimary();
+            evaluateScratchAtTime
+            (
+                cellI, trial(modelTime + 0.5*h), scratch, kernel, lane, exchanges
+            );
+            advanceFromMidpoint(cellI, scratch, kernel, h);
+        }
+        else
+        {
+            advanceToPredictor(cellI, scratch, kernel, h);
+        }
+    }
+
+    //- Evaluation of a gathered cell at the end of its interval: outputs
+    //  synchronised, ionic current returned
+    template<class CellScratch, class KernelConfig>
+    scalar endStep
+    (
+        const label cellI,
+        const scalar modelTime,
+        CellScratch& scratch,
+        const KernelConfig& kernel,
+        const cellSignals* lane = nullptr,
+        const unsigned exchanges = 0
+    ) const
+    {
+        scratch.resetPrimary();
+        evaluateScratchAtTime(cellI, modelTime, scratch, kernel, lane, exchanges);
+        syncEvaluatedOutputs(cellI, scratch, kernel);
+        return ionicCurrentFromScratch(cellI, scratch, kernel);
     }
 
     template<class CellScratch, class KernelConfig>
@@ -481,15 +571,6 @@ class BatchedKernelExecutor
     const bool parallelCellLoops_;
     PtrList<CellScratch>& threadScratch_;
 
-    static label cellLoopThreadIndex()
-    {
-#ifdef _OPENMP
-        return omp_get_thread_num();
-#else
-        return 0;
-#endif
-    }
-
 public:
 
     BatchedKernelExecutor
@@ -565,55 +646,23 @@ public:
 #endif
         for (label cellI = 0; cellI < model_.nCells(); ++cellI)
         {
-            CellScratch& scratch = threadScratch_[cellLoopThreadIndex()];
+            CellScratch& scratch = threadScratch_[batchedCellLoopThread()];
             model_.gatherCellState(cellI, scratch.stateValues);
 
             for (label substepI = 0; substepI < nSubsteps; ++substepI)
             {
-                const scalar substepTime =
-                    tStart + scalar(substepI)*kernel_.dtSubstep;
-
-                scratch.resetPrimary();
-                policy_.evaluateScratchAtTime(cellI, substepTime, scratch, kernel_);
+                policy_.advanceSubstep
+                (
+                    cellI,
+                    tStart + scalar(substepI)*kernel_.dtSubstep,
+                    scratch,
+                    kernel_,
+                    [](const scalar t) { return t; }
+                );
                 stepField_[cellI] = kernel_.dtSubstep;
-
-                if (kernel_.useExplicitEuler)
-                {
-                    policy_.applyExplicitEulerStep(scratch, kernel_);
-                }
-                else if (kernel_.useRushLarsen2)
-                {
-                    policy_.advanceToPredictor
-                    (
-                        cellI, scratch, kernel_, 0.5*kernel_.dtSubstep
-                    );
-                    scratch.resetPrimary();
-                    policy_.evaluateScratchAtTime
-                    (
-                        cellI,
-                        substepTime + 0.5*kernel_.dtSubstep,
-                        scratch,
-                        kernel_
-                    );
-                    policy_.advanceFromMidpoint
-                    (
-                        cellI, scratch, kernel_, kernel_.dtSubstep
-                    );
-                }
-                else
-                {
-                    policy_.advanceToPredictor
-                    (
-                        cellI, scratch, kernel_, kernel_.dtSubstep
-                    );
-                }
             }
 
-            scratch.resetPrimary();
-            policy_.evaluateScratchAtTime(cellI, tEnd, scratch, kernel_);
-
-            policy_.syncEvaluatedOutputs(cellI, scratch, kernel_);
-            Im[cellI] = policy_.ionicCurrentFromScratch(cellI, scratch, kernel_);
+            Im[cellI] = policy_.endStep(cellI, tEnd, scratch, kernel_);
 
             model_.scatterCellState(cellI, scratch.stateValues);
         }

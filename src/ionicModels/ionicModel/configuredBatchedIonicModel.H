@@ -48,13 +48,14 @@ class configuredBatchedIonicModel
     public batchedIonicModel
 {
     friend class ionicReactionBlock<configuredBatchedIonicModel>;
-    ionicReactionBlock<configuredBatchedIonicModel> reaction_{*this};
+    friend class batchedIonicReactionBlock<configuredBatchedIonicModel>;
+    batchedIonicReactionBlock<configuredBatchedIonicModel> reaction_{*this};
 
     mutable scalarField trialSupport_;
     scalarField reactionStates_, reactionRates_, reactionAlgebraics_;
 
     const ionicModelFamilyInfo& familyInfo() const { return metadata_; }
-    void trialRates(label, scalar, const scalar*, scalar*, cellGate*) const;
+    void trialRates(label, scalar, const scalar*, scalar*) const;
     scalar& nativeState(label i, label j) { return state(i, j); }
 
     template<class Model, class FieldBuffer>
@@ -426,9 +427,11 @@ public:
         return familyInfo().timeDivisor;
     }
     const cellOdeModel* cellOde() const override { return &reaction_; }
+    //- On fixed steps the voltage is set by beginReaction
     void prepareReaction(label i, scalar volts, cellOdeInputs& input) override
     {
-        reaction_.prepare(i, volts, input);
+        if (adaptiveReaction()) reaction_.prepare(i, volts, input);
+        else reaction_.flags(input);
     }
     cellStateView cellStorage(unsigned) override
     {

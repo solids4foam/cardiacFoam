@@ -107,6 +107,11 @@ protected:
         mutable scalarField vmStateStart_;
         mutable scalarField vmStateRate_;
 
+        //- Mounted fixed-step interval, in model time units
+        SolveKernelConfig reactionKernel_;
+        scalar reactionStart_ = 0;
+        scalar reactionStep_ = 0;
+
         //- Build the Vm extrapolant for the step in model state/time units
         void buildVmExtrapolant
         (
@@ -1197,15 +1202,55 @@ protected:
             );
         }
 
+        //- Hot-path evaluation with the signals of the other models of a
+        //  shared cell system. A model whose equations read none of them
+        //  keeps this default.
+        virtual void evaluateHotPathStateWithSignals
+        (
+            const label cellI,
+            const scalar modelTime,
+            const scalarUList& stateValues,
+            scalarUList& rateValues,
+            scalarUList& supportValues,
+            const cellSignals&,
+            const unsigned
+        ) const
+        {
+            evaluateHotPathState
+            (
+                cellI,
+                modelTime,
+                stateValues,
+                rateValues,
+                supportValues
+            );
+        }
+
         void evaluateHotPathStateForCell
         (
             const label cellI,
             const scalar modelTime,
             const scalarUList& stateValues,
             scalarUList& rateValues,
-            scalarUList& supportValues
+            scalarUList& supportValues,
+            const cellSignals* lane = nullptr,
+            const unsigned exchanges = 0
         ) const
         {
+            if (lane)
+            {
+                evaluateHotPathStateWithSignals
+                (
+                    cellI,
+                    modelTime,
+                    stateValues,
+                    rateValues,
+                    supportValues,
+                    *lane,
+                    exchanges
+                );
+                return;
+            }
             evaluateHotPathState
             (
                 cellI,
@@ -1555,6 +1600,166 @@ protected:
             markIODirty();
             setIOEvaluationModelTime(to);
         }
+
+        bool adaptiveReaction() const
+        {
+            return nativePlan_.adaptive();
+        }
+
+        //- Model time at the start of substep k of the mounted interval
+        scalar reactionTime(const label k) const
+        {
+            return reactionStart_ + scalar(k)*reactionKernel_.dtSubstep;
+        }
+
+public:
+
+        // Mounted fixed-step interval: the cells take the steps of
+        // solveODEImpl, with its time arithmetic, Vm extrapolant, per-cell
+        // substep and end evaluation (BatchedKernelModelPolicy).
+
+        void beginReaction
+        (
+            scalar start, scalar dt, const scalarField* Vm
+        ) override
+        {
+            if (adaptiveReaction())
+            {
+                ionicModel::beginReaction(start, dt, Vm);
+                return;
+            }
+            reactionStart_ = start*timeScaleFactor();
+            reactionStep_ = dt*timeScaleFactor();
+            SolveKernelConfig& kernel = reactionKernel_;
+            kernel = SolveKernelConfig();
+            kernel.dtSubstep = reactionStep_/scalar(nativePlan_.substeps);
+            kernel.vmStateI = voltageStateIndex();
+            kernel.solveVm = solveVmWithinODESolver();
+            kernel.useExplicitEuler = integratorName_ == "euler";
+            kernel.useRushLarsen2 = integratorName_ == "RL2";
+            kernel.useRushLarsen =
+                integratorName_ == "RL1" || kernel.useRushLarsen2;
+            const bool parallelCellLoops = useParallelCellLoops();
+            if (Vm && !kernel.solveVm)
+            {
+                BatchedKernelExecutor<batchedIonicModel, SolveKernelConfig, CellScratch>
+                    executor
+                    (
+                        *this, step(), kernel, parallelCellLoops, solveScratch_
+                    );
+                executor.syncVmInputs(*Vm);
+                if (hasVmRate())
+                {
+                    buildVmExtrapolant(dt, reactionStep_, *Vm);
+                    kernel.vmStateStart = vmStateStart_.cdata();
+                    kernel.vmStateRate = vmStateRate_.cdata();
+                    kernel.tStartModel = reactionStart_;
+                }
+            }
+            prepareSolveScratch
+            (
+                parallelCellLoops ? maxCellLoopThreads() : 1,
+                activeHotPathSupportSize(kernel.useExplicitEuler),
+                !kernel.useExplicitEuler
+            );
+            markIODirty();
+            setIOEvaluationModelTime(reactionStart_);
+        }
+
+        //- Vm of the lanes at their substep, before the states are published
+        void reactionVoltage(const cellBatch& batch) const
+        {
+            const SolveKernelConfig& kernel = reactionKernel_;
+            if (kernel.solveVm || !kernel.vmStateRate) return;
+            const scalar t = reactionTime(batch.substep);
+            for (label k=0; k<batch.count; ++k)
+            {
+                const label cellI = batch.point(k);
+                state(cellI, kernel.vmStateI) =
+                    BatchedKernelModelPolicy<batchedIonicModel, SolveFieldBuffer>
+                    ::extrapolatedVm(cellI, t, kernel);
+            }
+        }
+
+        //- One substep of the lanes, with the signals the other models
+        //  published for it
+        void reactionAdvance(const cellBatch& batch) const
+        {
+            const BatchedKernelModelPolicy<batchedIonicModel, SolveFieldBuffer>
+                policy(*this);
+            const SolveKernelConfig& kernel = reactionKernel_;
+            const scalar t = reactionTime(batch.substep);
+            CellScratch& scratch = solveScratch_[batchedCellLoopThread()];
+            for (label k=0; k<batch.count; ++k)
+            {
+                const label cellI = batch.point(k);
+                const cellOdeInputs& input = batch.inputs[k];
+                gatherCellState(cellI, scratch.stateValues);
+                policy.advanceSubstep
+                (
+                    cellI,
+                    t,
+                    scratch,
+                    kernel,
+                    [&](const scalar time)
+                    {
+                        return trialTime
+                        (
+                            stimulusProtocol(), input, time,
+                            1000*time/timeScaleFactor()
+                        );
+                    },
+                    &batch.signals[k],
+                    batch.exchanges
+                );
+                scatterCellState(cellI, scratch.stateValues);
+                recordStep(cellI, kernel.dtSubstep);
+            }
+        }
+
+        scalar endReaction
+        (
+            label i,
+            const cellOdeInputs& input,
+            const cellSignals& stage,
+            unsigned exchanges
+        ) override
+        {
+            if (adaptiveReaction())
+            {
+                return ionicModel::endReaction(i, input, stage, exchanges);
+            }
+            const BatchedKernelModelPolicy<batchedIonicModel, SolveFieldBuffer>
+                policy(*this);
+            const scalar tEnd = reactionStart_ + reactionStep_;
+            CellScratch& scratch = solveScratch_[batchedCellLoopThread()];
+            gatherCellState(i, scratch.stateValues);
+            const scalar current = policy.endStep
+            (
+                i,
+                trialTime
+                (
+                    stimulusProtocol(), input, tEnd,
+                    1000*tEnd/timeScaleFactor()
+                ),
+                scratch,
+                reactionKernel_,
+                &stage,
+                exchanges
+            );
+            scatterCellState(i, scratch.stateValues);
+            return current;
+        }
+
+        void finishReaction() override
+        {
+            if (adaptiveReaction()) return;
+            markIODirty();
+            setIOEvaluationModelTime(reactionStart_ + reactionStep_);
+            hostStatesModified();
+        }
+
+protected:
 
         //- Host step of the model: solveODEImpl(*this, ...) in the final
         //  class, so that the model's overrides are called without dispatch

@@ -59,14 +59,14 @@ and current never come from a rejected trial.
 keeps the step estimate of every cell from one interval to the next; every component keeps its own `absTol` and `relTol` for its
 slice of the state.
 
-**Fixed.** `euler` advances every state explicitly. `RL1` uses the
-exponential update for states with a finite gate time constant above
-`VSMALL` and a finite steady state, and explicit Euler for all others.
-`RL2`, the second-order scheme, is available for a batched ionic
-model integrated on its own (see
-[ionicModels](../ionicModels/README.md)); a shared system stops on it.
-Every rate and gate coefficient of a stage is evaluated before any state
-is updated. Fixed methods need a batched model.
+**Fixed.** `euler`, `RL1` and `RL2`. Each model advances its own block
+with its own rule (`cellOdeModel::advanceBatch`, explicit Euler by
+default) and declares the methods it integrates (`supports`). A batched
+ionic model uses the update of its own step: Rush-Larsen gates, the
+exponential update of its fast states and coupled pairs, and `RL2`, which
+evaluates the model at the midpoint and so needs no signal of another
+model. Every rate of a substep is evaluated before any state is updated.
+Fixed methods need a batched model.
 
 ## Model settings
 
@@ -90,9 +90,8 @@ ODESolver { solver RL1; substeps 4; }
 
 A batched ionic model integrated on its own (no tension model in the same
 cell system) uses its own kernels for the fixed methods, on the host or on
-a CUDA device (`batchedBackend`), with an exponential update of its fast
-non-gate states. A shared system runs on the host and does not yet have
-that update or `RL2`.
+a CUDA device (`batchedBackend`). A shared system runs on the host, with
+the same update of the ionic model.
 
 `substeps` belongs to the fixed methods and `absTol`, `relTol` and
 `maxSteps` to the adaptive ones. Names are case sensitive: OpenFOAM's
@@ -107,9 +106,11 @@ use adaptive methods or both fixed ones.
   component. All other controls are taken from the first component (the
   ionic model); another component may repeat a control only with the same
   value. A `maxSteps` given by any component applies to the whole solve.
-- Fixed components may choose `euler` and `RL1` independently. A
-  `substeps` given by any component applies to both; two different
-  counts are rejected.
+- Fixed components choose their methods independently. The substep
+  count is the first component's (the ionic model's; 1 when omitted), the
+  count it takes alone; another component may repeat it only with the
+  same value. Each batch carries its substep, so that a model computes
+  its own substep times.
 
 ## State ownership
 
@@ -130,11 +131,12 @@ the next read or advance.
 
 A caller that excites cells at their activation time (the ionic cells of
 `myocardiumModel eikonalIonic`) leaves `useProtocol` and
-`prescribedVoltage` off. It splits each cell's interval where the cell's
-pulse starts and ends, and sets `cellOdeInputs::stimulated` for each part.
-The ionic component then evaluates its own protocol at
-`ionicModel::trialTime`: inside the first pulse when stimulated and after it
-otherwise.
+`prescribedVoltage` off and sets each cell's pulse window
+(`cellOdeInputs::stimulusOn`, `stimulusOff`, in ms). All cells advance
+together over the step; the ionic component evaluates its own protocol at
+`ionicModel::trialTime`: inside the first pulse when the trial time is in
+the window and after it otherwise. A fixed method sees the window at its
+trial times, so that the pulse is resolved to the substep.
 
 ## Verification
 

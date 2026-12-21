@@ -63,8 +63,6 @@ class TWorldBatched final
 
 protected:
 
-    mutable scalarField bindingRates_;
-
     virtual scalar ionicCurrentFromEvaluation
     (
         const scalarUList& algebraicValues
@@ -102,8 +100,23 @@ protected:
         scalarUList& supportValues
     ) const override final;
 
+    //- With troponin feedback the binding rate is the tension model's
+    virtual void evaluateHotPathStateWithSignals
+    (
+        const label cellI,
+        const scalar modelTime,
+        const scalarUList& stateValues,
+        scalarUList& rateValues,
+        scalarUList& supportValues,
+        const cellSignals& lane,
+        const unsigned exchanges
+    ) const override final;
+
 public:
+    //- Evaluated with the update: the block provides state signals only
     void batchRates(const cellBatch&) const override;
+    void advanceBatch(const cellBatch&, scalar, cellOdeMethods::method) const override;
+    bool supports(cellOdeMethods::method, unsigned) const override;
     void publishBatch(const cellBatch&) const override;
     void prepareReaction(label, scalar, cellOdeInputs&) override;
     scalar reactionCurrent(label, scalar, const cellSignals&, unsigned) override;

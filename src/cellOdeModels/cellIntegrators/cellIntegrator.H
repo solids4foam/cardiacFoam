@@ -28,23 +28,18 @@ namespace Foam
 {
 
 // One numerical method per block. Adaptive methods share a tableau and
-// acceptance decision. Fixed methods consume the same trial derivatives.
-struct cellComponentIntegrator
+// acceptance decision. Fixed methods consume the same trial derivatives;
+// each model advances its own block (cellOdeModel::advanceBatch).
+struct cellComponentIntegrator : cellOdeMethods
 {
-    // euler, RL1 (rushLarsen) and RL2 (rushLarsen2) in ODESolver. RL2 is
-    // integrated by the batched ionic kernels only
-    enum method { adaptive, euler, rushLarsen, rushLarsen2 };
     method scheme;
     label offset;
     label size;
     scalar absTol;
     scalar relTol;
 
-    void advanceBatch(scalar, const cellStateView&, const cellBatch&) const;
-    void advance
-    (
-        scalar dt, scalarField& y, const scalarField& rates, const List<cellGate>& gates
-    ) const;
+    //- Explicit Euler step of the block of one point
+    void advance(scalar dt, scalarField& y, const scalarField& rates) const;
 };
 
 struct cellIntegrationPlan
@@ -70,7 +65,7 @@ struct cellIntegrationPlan
     {
         for (label k=0; k<substeps; ++k)
         {
-            evaluate(from+k*dt);
+            evaluate(k, from+k*dt);
             for (size_t b=0; b<components.size(); ++b)
                 update(b, components[b], dt);
         }
@@ -78,12 +73,12 @@ struct cellIntegrationPlan
     }
 
     // One block per model of a cell system: the model's dictionary, its
-    // number of states and whether it supplies gate coefficients.
+    // number of states and whether it has a Rush-Larsen update (RL1, RL2).
     struct block
     {
         const dictionary& model;
         label size;
-        bool gates;
+        bool rushLarsen;
     };
 
     // Returns the controller settings owned by the selected models.

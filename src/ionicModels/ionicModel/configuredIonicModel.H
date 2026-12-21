@@ -52,7 +52,7 @@ class configuredIonicModel
     friend class ionicReactionBlock<configuredIonicModel>;
     ionicReactionBlock<configuredIonicModel> reaction_{*this};
 
-    void trialRates(label i, scalar t, const scalar* y, scalar* r, cellGate*) const
+    void trialRates(label i, scalar t, const scalar* y, scalar* r) const
     {
         nativeRates(i, t, y, r);
     }

@@ -64,15 +64,6 @@ class ToRORd_dynClBatched final
 
 protected:
 
-    scalar reactionCurrent
-    (
-        label i, scalar t, const cellSignals& stage, unsigned exchanges
-    ) override
-    {
-        normalizeDynClIKr(statesSoAData()+i, nCells());
-        return configuredBatchedIonicModel::reactionCurrent(i, t, stage, exchanges);
-    }
-
     virtual scalar ionicCurrentFromEvaluation
     (
         const scalarUList& algebraicValues

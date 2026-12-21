@@ -146,6 +146,36 @@ class ionicModel
             NotImplemented;
             return 0;
         }
+        //- Start of a mounted interval of dt (s) from start, after the
+        //  prepareReaction of every point: Vm (V) of every point, null when
+        //  the model integrates its voltage
+        virtual void beginReaction(scalar start, scalar dt, const scalarField*)
+        {
+            reactionEnd_ = 1000*(start+dt);
+        }
+        //- Evaluation of point i at the end of the interval, with its
+        //  inputs and the signals of the mounted system there: outputs
+        //  synchronised, current returned
+        virtual scalar endReaction
+        (
+            label i,
+            const cellOdeInputs&,
+            const cellSignals& stage,
+            unsigned exchanges
+        )
+        {
+            return reactionCurrent(i, reactionEnd_, stage, exchanges);
+        }
+        //- End of the interval of every point, after endReaction
+        virtual void finishReaction() {}
+
+    private:
+
+        //- End of the mounted interval, in ms
+        scalar reactionEnd_ = 0;
+
+    public:
+
         //- State of intracellular calcium (mM) as the model declares it,
         //  or -1 for a model without calcium
         virtual label calciumStateIndex() const { return -1; }
@@ -159,21 +189,26 @@ class ionicModel
         //  without one.
         virtual scalar activationPulseDuration() const;
 
-        //- Model time at which a mounted reaction evaluates the protocol
-        //  for a trial at model time t: t itself under the native protocol
-        //  or a prescribed voltage, otherwise a time inside the first pulse
-        //  when stimulated and after it when not
+        //- Native trial time at t (native units), tMs the same time in ms:
+        //  t itself for the model's own pulse train or a prescribed
+        //  voltage, otherwise a time inside the first pulse when tMs is in
+        //  the cell's pulse window and after it when not
         static scalar trialTime
         (
             const StimulusProtocol& protocol,
             const cellOdeInputs& input,
-            const scalar t
+            const scalar t,
+            const scalar tMs
         )
         {
             return
                 (input.useProtocol || input.prescribedVoltage)
               ? t
-              : stimulusIO::localPulseTime(protocol, input.stimulated);
+              : stimulusIO::localPulseTime
+                (
+                    protocol,
+                    input.stimulusOn <= tMs && tMs < input.stimulusOff
+                );
         }
 
         const dictionary& cellSettings() const override { return dict_; }
@@ -399,6 +434,12 @@ public:
         scalarList& step()
         {
             return step_;
+        }
+
+        //- Record the step a fixed-step update took at point i
+        void recordStep(const label i, const scalar h) const
+        {
+            step_[i] = h;
         }
 
         //- Advance one standalone population in SI time, consuming one Vm ramp.

@@ -25,6 +25,23 @@ differ  monodomainShock                      monodomainShockElectroporation     
 # Troponin feedback must change the calcium of the coupled single cell
 differ  singleCellTWorldActiveTension        singleCellTroponinFeedback                       postProcessing/TWorld_endocardialCells_S1_1000.txt
 
+# A batched model alone and mounted with a tension model without feedback
+same  singleCellAloneAlievPanfilov        singleCellMountedAlievPanfilov      postProcessing/AlievPanfilovcompactBatched_myocyte_S1_1000.txt
+same  singleCellAloneBuenoOrovio          singleCellMountedBuenoOrovio        postProcessing/BuenoOroviocompactBatched_endocardialCells_S1_1000.txt
+same  singleCellAloneCourtemanche         singleCellMountedCourtemanche       postProcessing/CourtemanchecompactBatched_myocyte_S1_1000.txt
+same  singleCellAloneFabbri               singleCellMountedFabbri             postProcessing/FabbricompactBatched_myocyte_S1_1000.txt
+same  singleCellAloneGaur                 singleCellMountedGaur               postProcessing/GaurcompactBatched_myocyte_S1_1000.txt
+same  singleCellAloneGrandi               singleCellMountedGrandi             postProcessing/GrandicompactBatched_myocyte_S1_1000.txt
+same  singleCellAlonePerisYague           singleCellMountedPerisYague         postProcessing/PerisYaguecompactBatched_myocyte_S1_1000.txt
+same  singleCellAloneStewart              singleCellMountedStewart            postProcessing/StewartcompactBatched_myocyte_S1_1000.txt
+same  singleCellAloneTNNP                 singleCellMountedTNNP               postProcessing/TNNPcompactBatched_endocardialCells_S1_1000.txt
+same  singleCellAloneToRORd_dynCl         singleCellMountedToRORd_dynCl       postProcessing/ToRORd_dynClcompactBatched_endocardialCells_S1_1000.txt
+same  singleCellAloneTrovato              singleCellMountedTrovato            postProcessing/TrovatocompactBatched_myocyte_S1_1000.txt
+same  singleCellAloneTWorld               singleCellMountedTWorld             postProcessing/TWorldcompactBatched_endocardialCells_S1_1000.txt
+same  singleCellAloneTWorldRL2            singleCellMountedTWorldRL2          postProcessing/TWorldcompactBatched_endocardialCells_S1_1000.txt
+same  singleCellAloneGrandiRL2            singleCellMountedGrandiRL2          postProcessing/GrandicompactBatched_myocyte_S1_1000.txt
+same  singleCellAloneTNNPeuler            singleCellMountedTNNPeuler          postProcessing/TNNPcompactBatched_endocardialCells_S1_1000.txt
+
 # A zero-conductance edge must block the eikonal network
 differ  eikonalPurkinje                      eikonalPurkinjeCutBranch                         1/activationTime.purkinjeNetwork
 differ  eikonalECG                           eikonalECGRegionStates                           postProcessing/eikonalECG.dat

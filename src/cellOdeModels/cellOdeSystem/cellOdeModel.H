@@ -55,18 +55,21 @@ inline std::string couplingSignalNames(const couplingSignalSet set)
     return names;
 }
 
-// Optional gate coefficients for a single fixed-step trial.
-struct cellGate
+// Numerical method of a block: an adaptive ODESolver, or the fixed-step
+// euler, RL1 (rushLarsen) and RL2 (rushLarsen2) of ODESolver
+struct cellOdeMethods
 {
-    scalar steady = 0;
-    scalar tau = 0;
+    enum method { adaptive, euler, rushLarsen, rushLarsen2 };
 };
 
 // Inputs of one cell, constant over a smooth integration interval. The
 // caller prescribes the signals that no component provides.
 struct cellOdeInputs
 {
-    bool stimulated = false;
+    //- Pulse window (ms) of a cell excited at a given time: stimulated at
+    //  the trial times t with on <= t < off
+    scalar stimulusOn = GREAT;
+    scalar stimulusOff = GREAT;
     bool useProtocol = false;  // evaluate the native pulse train at trial time
     bool prescribedVoltage = false;
     scalar voltageRate = 0;    // mV/ms
@@ -112,11 +115,12 @@ struct cellBatch
     label first, count;
     const cellOdeInputs* inputs;
     cellSignals* signals;
-    cellGate* gates;   // state-major, local to the range
     unsigned exchanges;
     scalar time;
     // Storage of the evaluated model, set by the system for each model
     const cellStateView* view = nullptr;
+    // Fixed-step plans: substep of the interval
+    label substep = 0;
     label point(label lane) const { return view->point(first+lane); }
 };
 
@@ -131,11 +135,23 @@ public:
     //- Publish the state signals of a range. The default gathers each
     //  lane from the storage view and calls publishCell.
     virtual void publishBatch(const cellBatch&) const;
-    //- Rates and gates of a range, written to the storage view. The
-    //  default gathers each lane and calls cellRates; a model overrides it
-    //  only with a native kernel.
+    //- Rates of a range at batch.time, written to the storage view, and
+    //  the rate signals. The default gathers each lane and calls cellRates.
+    //  A model with state signals only may evaluate in advanceBatch.
     virtual void batchRates(const cellBatch&) const;
-    virtual bool hasGates() const { return false; }
+    //- Advance the states of a range over h (ms) from the substep start,
+    //  with the signals of the substep. Each model owns its update rule;
+    //  the default is explicit Euler with the rates of batchRates.
+    virtual void advanceBatch
+    (
+        const cellBatch&, scalar h, cellOdeMethods::method
+    ) const;
+    //- Whether the model integrates its block with method m in a system
+    //  with these exchanges. The default: adaptive and euler.
+    virtual bool supports(cellOdeMethods::method m, unsigned exchanges) const
+    {
+        return m == cellOdeMethods::adaptive || m == cellOdeMethods::euler;
+    }
     //- Signals read from the state, known before any rate
     virtual couplingSignalSet stateSignals() const { return 0; }
     //- Signals computed with the rates
@@ -148,7 +164,7 @@ public:
     virtual void cellRates
     (
         label point, scalar t, const scalar* y, scalar* rates,
-        const cellOdeInputs&, cellSignals&, unsigned exchanges, cellGate* gates
+        const cellOdeInputs&, cellSignals&, unsigned exchanges
     ) const = 0;
 };
 

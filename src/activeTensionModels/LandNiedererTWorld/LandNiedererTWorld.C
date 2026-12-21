@@ -301,7 +301,7 @@ void LandNiedererTWorld::solveAtPoint
 void Foam::LandNiedererTWorld::cellRates
 (
     label, scalar t, const scalar* y, scalar* rates,
-    const cellOdeInputs& input, cellSignals& stage, unsigned, cellGate*
+    const cellOdeInputs& input, cellSignals& stage, unsigned
 ) const
 {
     scalar a[NUM_ALGEBRAIC] = {};

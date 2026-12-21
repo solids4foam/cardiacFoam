@@ -368,7 +368,7 @@ void Foam::TWorldCell::publishCell(const scalar* y, cellSignals& stage) const
 void Foam::TWorldCell::cellRates
 (
     label point, scalar t, const scalar* y, scalar* rates,
-    const cellOdeInputs& input, cellSignals& stage, unsigned exchanges, cellGate* gates
+    const cellOdeInputs& input, cellSignals& stage, unsigned exchanges
 ) const
 {
     scalar a[NUM_ALGEBRAIC];
@@ -376,17 +376,12 @@ void Foam::TWorldCell::cellRates
     const scalar native = feedback ? 0 : y[contraction_TmBlocked];
     TWorldcomputeVariables
     (
-        ionicModel::trialTime(cellPulse(), input, t),
+        ionicModel::trialTime(cellPulse(), input, t, t),
         ionicConstants(point).data(), rates,
         const_cast<scalar*>(y), a, !input.prescribedVoltage, cellPulse(),
         &native, feedback ? &stage.value[int(CouplingSignal::TROPONIN_BINDING_RATE)] : nullptr
     );
     if (input.prescribedVoltage) rates[v] = input.voltageRate;
-    if (gates)
-    {
-        gateCoefficients(cellSize(exchanges), ionicConstants(point).data(), a, gates);
-        if (input.prescribedVoltage) gates[v] = {};
-    }
     if (!feedback) rates[contraction_TmBlocked] = a[AV_d_contraction_Ca_TRPN];
 }
 

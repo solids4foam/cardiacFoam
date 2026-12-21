@@ -93,6 +93,24 @@ breaks existing cases with **Breaking**.
 
 ### Changed
 
+- **Breaking:** a batched ionic model mounted with an active-tension model
+  (electromechanics, single cell, `eikonalIonic`) is integrated exactly as
+  on its own: its own update (Rush–Larsen gates, fast states and coupled
+  pairs, `RL2`), time arithmetic, SBDF2 voltage and end current. Without
+  troponin feedback its states are those of the ionic model alone, bit for
+  bit; before they differed by 1e-12 to 1e-3 relative, and T-World and
+  Grandi failed at `RL1` with one 10 µs substep. Results of mounted
+  fixed-step cases change.
+- `solver RL2` for a batched ionic model mounted with a tension model,
+  except with troponin feedback.
+- **Breaking:** the substeps of a shared fixed-step cell system are the
+  ionic model's (1 when omitted); an active-tension `substeps` that differs
+  is refused.
+- `myocardiumModel eikonalIonic`: a cell's step is no longer split where its
+  pulse starts and ends; the pulse is evaluated at the trial times, so that
+  a fixed method resolves it to the substep. `Ta` of `eikonalIonicSlab`
+  changes by less than 1 Pa (adaptive) and 3 Pa (batched `RL1`, 10
+  substeps).
 - **Breaking:** every model reads its integration settings from one
   `ODESolver` block: an OpenFOAM adaptive solver with `absTol`, `relTol`,
   `maxSteps`, or for batched models `euler`, `RL1` or `RL2` with
@@ -145,6 +163,8 @@ breaks existing cases with **Breaking**.
 
 ### Fixed
 
+- `ToRORd_dynClBatched` mounted with a tension model no longer normalises
+  its IKr Markov states, which it does not do on its own.
 - `AlievPanfilov` (scalar): a prescribed SBDF2 voltage ramp now moves
   `Vm` by the full rate times the step; it was 12.9 times too small (#134).
 - Batched `AlievPanfilov`, `Courtemanche`, `Fabbri`, `Gaur`, `Grandi`,

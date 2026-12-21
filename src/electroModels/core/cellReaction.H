@@ -45,6 +45,8 @@ class cellReaction
         autoPtr<cellPopulation> cells;
         //- Pulse fired at the activation time, in ms
         scalar pulse = 0;
+        //- Voltage (V) and its rate (V/s) of the member's points
+        scalarField voltage, voltageRate;
 
         block(ionicModel& model, const labelList* map)
         :
@@ -114,10 +116,6 @@ public:
     // Advance the bound points excited at their activation time once, and
     // publish the tension from the accepted state.
     void advance(scalar start, scalar dt);
-
-    // Recompute the ionic model's outputs of the bound points from their
-    // accepted state at time t (s).
-    void refreshIonicOutputs(scalar t);
 };
 
 }
