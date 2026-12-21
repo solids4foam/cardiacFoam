@@ -137,20 +137,6 @@ bool Foam::ionicModel::utilitiesMode() const
         && readBool(dict_.lookup("utilities"));
 }
 
-Foam::label
-Foam::ionicModel::sampleIntegrationPoint(const label nPoints) const
-{
-    if (nPoints <= 0)
-    {
-        return 0;
-    }
-
-    const label requested =
-        dict_.lookupOrDefault<label>("initSampleCell", 0);
-
-    return max(label(0), min(requested, nPoints - 1));
-}
-
 void Foam::ionicModel::advanceReaction
 (
     scalar start, scalar dt, const scalarField& Vm, scalarField& Im

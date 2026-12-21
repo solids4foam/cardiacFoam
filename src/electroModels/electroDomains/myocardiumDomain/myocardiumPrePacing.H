@@ -109,9 +109,6 @@ class myocardiumPrePacing
         //- Pacing settings of the main tissues of a population
         void setRegions(population& pop);
 
-        //- Single-cell time step of a main tissue [s]
-        scalar singleCellDt(const tissueRegion& region) const;
-
         //- Processor that paces a main tissue
         static label owner(const tissueRegion& region)
         {

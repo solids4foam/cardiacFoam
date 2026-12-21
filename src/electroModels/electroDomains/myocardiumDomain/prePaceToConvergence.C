@@ -31,8 +31,7 @@ Foam::label Foam::prePaceToConvergence
     const scalar tolerance,
     const scalar absoluteTolerance,
     const label minBeats,
-    const label maxBeats,
-    const scalar beatComparisonInterval
+    const label maxBeats
 )
 {
     const PtrList<scalarField>* statesPtr = cell.ioStatesPtr();
@@ -48,13 +47,7 @@ Foam::label Foam::prePaceToConvergence
             << exit(FatalError);
     }
 
-    // stimPeriodS1 and beatComparisonInterval are ms; t and dt are s.
-    const scalar checkpoint =
-        (
-            (cell.stimulusProtocol().stimPeriodS1 > SMALL)
-          ? cell.stimulusProtocol().stimPeriodS1
-          : beatComparisonInterval
-        )*1e-3;
+    const scalar checkpoint = cell.stimulusProtocol().stimPeriodS1*1e-3;
 
     if
     (

@@ -39,7 +39,6 @@ void configuredIonicModel::solveODE
     const scalar from = u.modelTime(start);
     const scalar to = u.modelTime(start+dt);
     const scalar interval = u.modelTime(dt);
-    const label sample = sampleIntegrationPoint(STATES_.size());
     forAll(STATES_, i)
     {
         activeIntegrationPoint_ = i;
@@ -52,7 +51,7 @@ void configuredIonicModel::solveODE
         h = min(h, interval);
         odeSolver().solve(from, to, STATES_[i], h);
         Im[i] = finishPoint(i, to);
-        if (i == sample) debugPrintFields(i, from, to, h);
+        if (i == 0) debugPrintFields(i, from, to, h);
     }
 }
 

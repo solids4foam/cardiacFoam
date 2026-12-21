@@ -1057,7 +1057,6 @@ public:
             return wordList();
         }
         bool utilitiesMode() const;
-        label sampleIntegrationPoint(const label nPoints) const;
 
 
     };
