@@ -45,9 +45,8 @@ extern const char* bidomainFDAManufacturedCONSTANTS_NAMES[BIDOMAIN_NUM_CONSTANTS
 namespace Foam
 {
 
-//- FDA bidomain benchmark constants derived from the solver coefficients:
-//  chi and cm, k = Gi/(Gi + Ge) and beta = -sum_d (Gi Ge/(Gi + Ge))_dd (d pi)^2
-//  over the active dimensions d = 1..dimension
+//- FDA bidomain benchmark constants: chi, cm, k = Gi/(Gi + Ge) and beta over
+//  the active dimensions
 struct bidomainFDAConstants
 {
     scalar chi;

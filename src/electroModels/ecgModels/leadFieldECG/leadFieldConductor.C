@@ -128,9 +128,7 @@ bool compare(const dictionary& built, const dictionary& current, Ostream& os)
 }
 
 
-// The fvSchemes entries that can resolve a scheme of phiE: default,
-// patterns and keys containing phiE, of the laplacian, snGrad, gradient and
-// interpolation schemes. Keys are written as words.
+// The fvSchemes entries that can resolve a scheme of phiE, as words
 dictionary phiESchemes(const fvMesh& mesh)
 {
     dictionary schemes;
@@ -393,7 +391,6 @@ void leadFieldConductor::build
     setHeartConductivities(dictionaries.myocardium(), ecgDomainName, heart);
     locateElectrodes(ecgDict);
 
-    // The conductor's base-mesh fields stay out of the base-mesh registry
     const bool registerFields = false;
 
     conductorPtr_.reset
@@ -431,7 +428,6 @@ void leadFieldConductor::setHeartConductivities
 
     if (bidomain_ && heart)
     {
-        // The conductivities of the running bidomain myocardium
         GiPtr_ = heart->intracellularConductivityPtr();
         GePtr_ = heart->extracellularConductivityPtr();
 
@@ -449,7 +445,6 @@ void leadFieldConductor::setHeartConductivities
         return;
     }
 
-    // With conductivitySource field Gi and Ge are fields, not entries
     if
     (
         !bidomain_
@@ -486,7 +481,6 @@ void leadFieldConductor::setHeartConductivities
         ).ptr()
     );
 
-    // The heart mesh may hold the myocardium's fields of these names
     ownGiPtr_->checkOut();
     ownGePtr_->checkOut();
     GiPtr_ = ownGiPtr_.get();
@@ -562,7 +556,6 @@ void leadFieldConductor::locateElectrodes(const dictionary& ecgDict)
 
 dictionary leadFieldConductor::signature() const
 {
-    // Entries keep every digit, so that sums compare at a relative 1e-10
     const unsigned precision = IOstream::defaultPrecision
     (
         std::numeric_limits<scalar>::max_digits10
@@ -589,8 +582,6 @@ dictionary leadFieldConductor::signature() const
     const passiveConductor& conductor = conductorPtr_();
     const passiveConductor::torsoSettings& torso = conductor.torso();
 
-    // The myocardium zone, then the torso zones; the torso zones exist
-    // (checked by passiveConductor), the myocardium zone may not
     wordList zoneNames(1, myocardiumZone_);
     zoneNames.append(torso.cellZones);
 
@@ -608,9 +599,6 @@ dictionary leadFieldConductor::signature() const
     sig.add("sumGi", gSum(GiPtr_->primitiveField()));
     sig.add("sumGe", gSum(GePtr_->primitiveField()));
 
-    // The torso cells are the cells outside the heart (every cell is in the
-    // myocardium or a torso zone, checked by passiveConductor), where
-    // sigmaTotal is the torso conductivity times the identity
     boolList inHeart(baseMesh_.nCells(), false);
     for (const label cellI : conductor.heartCellToBaseCell())
     {
@@ -694,7 +682,6 @@ dictionary leadFieldConductor::signature() const
     }
     sig.add("groundPatches", ground);
 
-    // Constant in time with lead fields (passiveConductor)
     const scalarList currentValues
     (
         torso.surfaceCurrentValues(baseMesh_.time().value())
@@ -710,7 +697,6 @@ dictionary leadFieldConductor::signature() const
     }
     sig.add("surfaceCurrentPatches", currents);
 
-    // The reference of a pinned conductor; ground patches fix the constant
     if (torso.pinsReference())
     {
         sig.add("phiERefPoint", torso.phiERefPoint);
@@ -868,7 +854,6 @@ tmp<volScalarField> leadFieldConductor::leadFieldPotential() const
 {
     const passiveConductor& conductor = conductorPtr_();
 
-    // z is in 1/(conductivity length): A z = e in units of the source
     return newPotential
     (
         baseMesh_,
@@ -909,8 +894,6 @@ tmp<scalarField> leadFieldConductor::constantSource() const
         tEqn.ref(), conductor.torso().phiEReferenceValue
     );
 
-    // The source the linear solver sees: the matrix source plus the
-    // non-coupled boundary coefficients
     tmp<scalarField> tb(new scalarField(tEqn().source()));
     forAll(phiE.boundaryField(), patchI)
     {

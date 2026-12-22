@@ -75,7 +75,8 @@ CARDIAC_HOST_DEVICE inline void TNNPComputeVariablesBatch
     double*       __restrict__ RATES_SoA,
     double*       __restrict__ SUPPORT_SoA,
     const bool solveVmWithinODESolver,
-    const StimulusProtocolPOD& stimulus
+    const StimulusProtocolPOD& stimulus,
+    const double* bindingRates = nullptr
 )
 {
     const double c_R              = CONSTANTS[R];
@@ -116,6 +117,7 @@ CARDIAC_HOST_DEVICE inline void TNNPComputeVariablesBatch
     const double c_Vmax_up        = CONSTANTS[Vmax_up];
     const double c_Buf_c          = CONSTANTS[Buf_c];
     const double c_K_buf_c        = CONSTANTS[K_buf_c];
+    const double c_Tn_c_max       = CONSTANTS[Tn_c_max];
     const double c_Buf_sr         = CONSTANTS[Buf_sr];
     const double c_K_buf_sr       = CONSTANTS[K_buf_sr];
     const double c_V_sr           = CONSTANTS[V_sr];
@@ -373,7 +375,7 @@ CARDIAC_HOST_DEVICE inline void TNNPComputeVariablesBatch
              + a_i_leak) - a_i_up + a_i_rel;
 
         const double a_f_JCa_i_free = 1.00000
-            / (1.00000 + (c_Buf_c * c_K_buf_c)
+            / (1.00000 + ((bindingRates ? c_Buf_c - c_Tn_c_max : c_Buf_c) * c_K_buf_c)
                / std::pow(s_Ca_i + c_K_buf_c, 2.00000));
 
         const double a_ddt_Ca_sr_total = (c_V_c / c_V_sr)
@@ -406,7 +408,10 @@ CARDIAC_HOST_DEVICE inline void TNNPComputeVariablesBatch
                                            - 2.00000 * a_i_NaK) * c_Cm)
                                        / (c_V_c * c_F);
 
-        RATES_SoA[Ca_i_BASE   + cellI] = a_ddt_Ca_i_total * a_f_JCa_i_free;
+        RATES_SoA[Ca_i_BASE   + cellI] = bindingRates
+            ? (a_ddt_Ca_i_total - c_Tn_c_max * bindingRates[cellI - beginCell])
+              * a_f_JCa_i_free
+            : a_ddt_Ca_i_total * a_f_JCa_i_free;
         RATES_SoA[Ca_SR_BASE  + cellI] = a_ddt_Ca_sr_total * a_f_JCa_sr_free;
 
         RATES_SoA[V_BASE + cellI] = 0.0;

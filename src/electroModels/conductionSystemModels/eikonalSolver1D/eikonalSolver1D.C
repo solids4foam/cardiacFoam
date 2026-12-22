@@ -78,20 +78,9 @@ void eikonalSolver1D::advance
     scalar dt
 )
 {
-    // Dijkstra wavefront propagation on the conduction graph.
-    //
-    // Activation time at node j: Tact[j] = Tact[i] + L_ij / c_ij, with
-    // c_ij = c0 sqrt(g_ij/gRef) for edge conductance g_ij, as in
-    // restitutionEikonalSolver1D. A zero-conductance edge blocks conduction.
-    // With useEdgeConductance false, c_ij = c0 on every edge.
-    //
-    // O((N+E) log N) via a min-heap, versus O(N*E) for Bellman-Ford.
-    // Correct for any connected graph with non-negative edge weights.
-
     const conductionGraph& G = domain.graph();
     scalarField& Tact = domain.activationTime();
 
-    // Seed the root at the earliest rootStimulus start time; a single-pass solve activates each node once.
     {
         const scalarList& rootStartTimes = domain.rootStartTimes();
 
@@ -122,7 +111,6 @@ void eikonalSolver1D::advance
         }
     }
 
-    // Merge tissue observations as earliest arrivals, before the no-activation guard.
     {
         const labelList& terminalNodes = domain.terminalNodes();
         const scalarField& observed = domain.terminalActivationObservations();
@@ -154,12 +142,9 @@ void eikonalSolver1D::advance
 
     const scalar c0 = purkinjeCV_.value();
 
-    // Min-heap: (Tact_value, nodeID).
-    // std::greater gives smallest Tact at the top.
     using Entry = std::pair<scalar, label>;
     std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> pq;
 
-    // Seed with every pre-activated node.
     forAll(Tact, nodeI)
     {
         if (Tact[nodeI] >= 0)
@@ -174,7 +159,6 @@ void eikonalSolver1D::advance
         label  i      = pq.top().second;
         pq.pop();
 
-        // Stale entry: a shorter path to i was already processed.
         if (t_curr > Tact[i]) continue;
 
         for (label k = G.adjOffsets[i]; k < G.adjOffsets[i + 1]; ++k)

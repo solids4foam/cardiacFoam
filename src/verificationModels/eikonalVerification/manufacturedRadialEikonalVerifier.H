@@ -19,20 +19,7 @@ Class
     manufacturedRadialEikonalVerifier
 
 Description
-    Eikonal verifier with an exact solution and no manufactured source: a held
-    ball of radius R inside a sealed sphere of radius Ro = L + R, with a constant
-    conductivity sigma Q diag(a^2) Q^T that stretches both into ellipsoids (Q is
-    a rotation by angle about (1, 1, 1)). The first-arrival release stays on for
-    the deposited junction seeds, so the case exercises the production path.
-
-    Entries of the verificationModel dictionary: wallThickness (L), ballRatio
-    (R/L), terminalTime, sigma, axes and angle. A conduction network whose
-    coupling is an eikonalPvjCoupler seeds the ball at terminalTime with its
-    seedProfile (flat, front or curvedFront), and needs a pvjRadius equal to
-    R, no pvjDelay and axes (1 1 1). Without a coupler the verifier holds the ellipsoid with its
-    own seedProfile: flat (at terminalTime) or exact (at the exact field,
-    stopping at half its radius where the field is singular towards the
-    centre).
+    Eikonal verifier with an exact solution and no manufactured source.
 
 Author
     Simao Nieto de Castro, UCD.
@@ -77,10 +64,7 @@ class manufacturedRadialEikonalVerifier
     //- The coordinate in which the solution is radial
     vector stretched(const point& x) const;
 
-    //- The exact activation time for a stretched radius ratio s >= a/2 (s >= a
-    //  for curvedFront, whose ball contains the ratio 2/Pe): flat and exact hold
-    //  the ball surface at the terminal time, front at the terminal time plus
-    //  R/V, and curvedFront follows the solution from the ratio 2/Pe
+    //- Exact activation time for a stretched radius ratio s >= a/2
     scalar exactTime(const scalar s) const;
 
     //- The exact radial slope w at s >= a

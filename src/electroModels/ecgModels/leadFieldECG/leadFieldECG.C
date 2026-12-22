@@ -60,7 +60,6 @@ void leadFieldECG::load
     const wordList& names = lfc.electrodeNames();
     const fvMesh& mesh = provider.baseMesh();
 
-    // Files in constant/[region/] of this (processor) case
     const auto io = [&mesh](const word& name)
     {
         return IOobject
@@ -75,8 +74,6 @@ void leadFieldECG::load
     {
         files.append("leadField_" + name);
     }
-    // The lead fields are volScalarFields, looked up in this processor's
-    // constant; the signature and the build record are global dictionaries
     const auto hasFile = [&io](const word& file)
     {
         return
@@ -129,7 +126,6 @@ void leadFieldECG::load
     {
         const volScalarField z(io("leadField_" + names[e]), mesh);
 
-        // The values must belong to the cells they were built on
         const dictionary& record = electrodeRecords.subDict(names[e]);
         OStringStream fingerprintDiffs;
         fingerprintDiffs.precision(std::numeric_limits<scalar>::digits10);
@@ -195,7 +191,6 @@ void leadFieldECG::evaluate
         bHeart[c] = tb()[heartToBase[c]];
     }
 
-    // The wall layer shared with the torso cells (transferWallLayer)
     scalarField bWallTorso(wallTorsoCells_.size());
     forAll(wallTorsoCells_, c)
     {

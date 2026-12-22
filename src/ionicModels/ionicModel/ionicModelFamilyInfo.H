@@ -46,8 +46,7 @@ namespace batchedDeviceVariant
     //- fusedEuler when the dictionary sets batchedEulerFusion
     constexpr unsigned fusedEulerOnRequest = 2u;
     //- Rush-Larsen rates and update in one kernel when the dictionary sets
-    //  batchedRushLarsenFusion; the Euler and RL endpoints use the current
-    //  kernel
+    //  batchedRushLarsenFusion
     constexpr unsigned fusedRushLarsenOnRequest = 4u;
     //- Substeps after the first reuse the voltage-only gate support when
     //  the voltage is fixed over the step
@@ -100,6 +99,10 @@ struct ionicModelFamilyInfo
     batchedDeviceLauncher deviceLauncher = nullptr;
     unsigned deviceVariants = 0;
 
+    //- Signals of other models (couplingSignalBit) the model's equations
+    //  read when the case selects them
+    unsigned takesSignals = 0;
+
     //- Gate, fast-state and coupled-pair tables of the model, from its
     //  compile-time state tables
     template<class Tables>
@@ -118,7 +121,7 @@ struct ionicModelFamilyInfo
         return deviceVariants & variant;
     }
 
-    // Preserve the arithmetic order of each backend at the PDE boundary.
+    //- Native time units per second
     scalar timeScale() const { return 1000/timeDivisor; }
     scalar modelTime(scalar seconds) const { return seconds*1000/timeDivisor; }
     scalar vmInputScale() const { return 1000/spanMv; }

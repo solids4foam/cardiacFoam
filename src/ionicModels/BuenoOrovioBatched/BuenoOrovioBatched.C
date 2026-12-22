@@ -119,6 +119,24 @@ void Foam::BuenoOrovioBatched::solveOnHost
     solveODEImpl(*this, stepStartTime, deltaT, Vm, Im);
 }
 
+
+void Foam::BuenoOrovioBatched::reactionAdvance(const cellBatch& batch) const
+{
+    reactionAdvanceImpl(*this, batch);
+}
+
+
+Foam::scalar Foam::BuenoOrovioBatched::endReaction
+(
+    label i,
+    const cellOdeInputs& input,
+    const cellSignals& stage,
+    unsigned exchanges
+)
+{
+    return endReactionImpl(*this, i, input, stage, exchanges);
+}
+
 Foam::List<Foam::word> Foam::BuenoOrovioBatched::supportedTissueTypes() const
 {
     return {"endocardialCells", "mCells", "epicardialCells"};

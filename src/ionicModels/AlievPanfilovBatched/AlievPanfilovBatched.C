@@ -185,6 +185,24 @@ void Foam::AlievPanfilovBatched::solveOnHost
 }
 
 
+void Foam::AlievPanfilovBatched::reactionAdvance(const cellBatch& batch) const
+{
+    reactionAdvanceImpl(*this, batch);
+}
+
+
+Foam::scalar Foam::AlievPanfilovBatched::endReaction
+(
+    label i,
+    const cellOdeInputs& input,
+    const cellSignals& stage,
+    unsigned exchanges
+)
+{
+    return endReactionImpl(*this, i, input, stage, exchanges);
+}
+
+
 void Foam::AlievPanfilovBatched::derivatives
 (
     const scalar t,

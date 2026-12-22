@@ -19,15 +19,8 @@ Function
     facePeclet
 
 Description
-    Face Peclet number of an advection-diffusion operator with face
-    advective flux phi and tensor face diffusivity Gf:
-        Pe = |phi|/(gamma |Sf| nonOrthDeltaCoeffs),  gamma = n & Gf & n
-    the ratio of the advective to the stock implicit diffusive face coefficient
-    n & Gf & n; conormal stabilisation raises the implicit coefficient above it.
-    Above 2 a centred or higher-order convection scheme is no longer bounded
-    by the diffusion, and the solution is under-resolved on that face.
-    reportFacePeclet logs its maximum, mean and the share of internal faces
-    above 2.
+    Face Peclet number of an advection-diffusion operator with a tensor face
+    diffusivity.
 
 SourceFiles
     facePeclet.C

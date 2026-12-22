@@ -147,8 +147,6 @@ bidomainSolver::bidomainSolver
     phiEReferencePtr_(readPhiEReference(myocardiumDict, externalPhiE)),
     verifierPtr_(nullptr)
 {
-    // With a bath the bath domain owns, solves and writes the heart phiE,
-    // and binds it here (bindExternalPhiE)
     if (!externalPhiE)
     {
         ownPhiEPtr_.reset
@@ -282,8 +280,6 @@ void bidomainSolver::solveDiffusionExplicit
 
     solvePhiEImplicitOnce(domain);
 
-    // The junction coefficient is cell-local, so the matrix stays diagonal
-    // and the explicit solve keeps its cost.
     solve
     (
         domain.chi()*domain.Cm()*fvm::ddt(domain.VmRef())
@@ -306,10 +302,6 @@ void bidomainSolver::solveDiffusionImplicit
 {
     (void)dt;
 
-    // Heart-only bidomain: phiE and Vm are re-solved together on every outer
-    // PIMPLE corrector (myocardiumSolver::solveDiffusionImplicit). The bath
-    // bidomain runs its outer PIMPLE passes in
-    // staggeredElectrophysicsAdvanceScheme through solveDiffusionStepOnce.
     solvePhiEImplicitOnce(domain);
     solveVmImplicitOnce(domain);
     phiI_ = domain.Vm() + phiE();
@@ -323,8 +315,6 @@ void bidomainSolver::solvePhiEImplicitOnce
 {
     if (!ownPhiEPtr_)
     {
-        // The bath domain solves the global phiE and updates the bound
-        // heart phiE; the Vm equation reads it as it is
         (void)phiE();
         return;
     }
@@ -354,8 +344,6 @@ void bidomainSolver::solvePhiEImplicitOnce
       + conormalStabilisation(tGf(), phiE)
      == rhs
     );
-    // Pure Neumann (no patch fixes the value): report the discrete
-    // imbalance the reference cell absorbs, then pin that cell
     if (phiE.needReference())
     {
         reportCompatibilityImbalance(phiEqn);

@@ -19,14 +19,7 @@ Class
     Foam::sealedWallLeastSquaresVectors
 
 Description
-    Least-squares vectors of the wall cells of one field, cached on the mesh
-    under the field's name.
-
-    A wall cell has a face on a sealed or value patch. Its stencil is
-    OpenFOAM's point-neighbour stencil (centredCPCCellToCellStencilObject):
-    every cell sharing a vertex with it and every non-coupled boundary face
-    sharing a vertex with it. Faces of sealed patches are dropped; every
-    other entry is a row with weight 1/|d|^2, as in pointCellsLeastSquares.
+    Least-squares vectors of the wall cells of one field, cached on the mesh.
 
 SourceFiles
     sealedWallLeastSquaresVectors.C

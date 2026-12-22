@@ -19,43 +19,7 @@ Class
     manufacturedShellBathBidomainVerifier
 
 Description
-    Manufactured bath bidomain verifier on the bath shell: the heart shell
-    r1 < |x| < r2 (cellZone myocardium) coupled every step (torsoCoupling
-    bath) to the bath ball bloodPool and the outer bath r2 < |x| < r3
-    (cellZones bloodPool and bath). The intracellular space is sealed on both
-    spheres and the extracellular current is continuous through Ge on the
-    heart side; Gi and Ge are full, unequal and rotating through the wall,
-    the bath conductivity varies in each bath zone. The outer sphere is
-    insulated or grounded at c0. Fields from
-    manufacturedShellBathBidomainReference.H
-    (bath_shell_bidomain_mms.py).
-
-    Keys of verificationModel:
-        N               24;          // cells per unit length, for the file name
-        outerClosure    insulated;   // insulated or grounded
-        parameterSet    default;     // default, or alternate (common mode on)
-        electrodePositions           // required; surface* are the body surface
-        {
-            surface1    (1.2228 0.8015 -0.1527);
-            pool        (0.1131 -0.0733 0.2117);
-        }
-
-    The Vm equation takes the applied current beta Vm - div(Gi grad phiI) and
-    the phiE equation the manufactured source of each zone at the cell
-    centres; with the outer sphere insulated their volume-weighted mean over
-    heart and bath is removed, so the pure-Neumann system is compatible on
-    the mesh, and phiE is compared after removing the volume mean of its
-    error. With the outer sphere grounded the source is used as it is and
-    phiE is compared as it is. At each electrode the solved phiE of the cell
-    that holds it is compared with the exact phiE at the cell centre (rows
-    phiE*_electrode_<name>, and phiE*_bodySurface over the surface*
-    electrodes); the exact value at the point is written beside it.
-
-    The verifier needs sealedHeartBoundary true, the 3D
-    monodomainFDAManufactured ionic model, the conductivities written by
-    setManufacturedFields, and the outer patch insulated (no fixedValue
-    patch of phiE) or grounded at c0 (every non-coupled patch of phiE
-    fixedValue c0).
+    Manufactured bath bidomain verifier on the spherical bath shell.
 
 Author
     Simao Nieto de Castro, UCD.
@@ -121,8 +85,8 @@ private:
 
     void validateConfiguration(const ionicModel& model) const;
 
-    //- Mesh points in the radial range of their zone, non-coupled boundary
-    //  faces on r3, and the phiE patches against the outer closure
+    //- Check mesh points and boundary faces against the sphere radii, and the
+    //  phiE patches against the outer closure
     void validateGeometry(const fvMesh& baseMesh) const;
 
     //- Gi and Ge on the heart mesh and sigma_b on the bath cells must be the

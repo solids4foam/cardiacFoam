@@ -16,16 +16,8 @@ License
     along with cardiacFoam.  If not, see <http://www.gnu.org/licenses/>.
 
 Description
-    One thread per cell: gather the states and algebraics of the cell from the
-    state-major device buffers, evaluate the model's rates, scatter the rates
-    and algebraics back. A model supplies a functor
-
-        __device__ void operator()
-        (
-            int cellI, double* states, double* rates, double* algebraics
-        ) const
-
-    that calls its scalar rates function.
+    Device kernels that evaluate the rates of the batched active tension models,
+    one thread per cell.
 \*---------------------------------------------------------------------------*/
 
 #ifndef batchedActiveTensionKernel_cuh
@@ -94,6 +86,68 @@ void launchGatherRatesScatter
     gatherRatesScatterKernel<nStates, nAlgebraics, Rates>
         <<<(nCells + blockSize - 1)/blockSize, blockSize>>>
         (nCells, deviceStates, deviceRates, deviceAlgebraics, evaluate);
+    CARDIAC_ACTIVE_TENSION_CUDA_CHECK(cudaGetLastError());
+}
+
+//- Rates of the lanes of a mounted block; Rates is the model's device functor
+//  (see activeTensionModels/README.md)
+template<int nStates, int nAlgebraics, class Rates>
+__global__ void mountedTensionRatesKernel
+(
+    const mountedTensionArgs a,
+    const Rates evaluate
+)
+{
+    const int lane = blockIdx.x*blockDim.x + threadIdx.x;
+    if (lane >= a.lanes) return;
+    const int cellI = a.map ? a.map[lane] : lane;
+
+    double localStates[nStates];
+    double localRates[nStates];
+    double localAlgebraics[nAlgebraics];
+    for (int i = 0; i < nStates; ++i)
+    {
+        localStates[i] = a.states[i*a.nCells + cellI];
+        localRates[i] = 0;
+    }
+    for (int i = 0; i < nAlgebraics; ++i)
+    {
+        localAlgebraics[i] = 0;
+    }
+
+    const double Ta = evaluate
+    (
+        a.t, localStates, localRates, localAlgebraics,
+        a.cai[lane], a.vm[lane], a.stretch[lane], a.stretchRate[lane]
+    );
+
+    for (int i = 0; i < nStates; ++i)
+    {
+        localRates[i] *= a.scale;
+        a.rates[i*a.nCells + cellI] = localRates[i];
+    }
+    if (a.writeAlgebraics)
+    {
+        for (int i = 0; i < nAlgebraics; ++i)
+        {
+            a.algebraics[i*a.nCells + cellI] = localAlgebraics[i];
+        }
+    }
+    a.activeTension[lane] = Ta;
+    if (Rates::troponinState >= 0)
+    {
+        a.troponinRate[lane] = localRates[Rates::troponinState];
+    }
+}
+
+
+template<int nStates, int nAlgebraics, class Rates>
+void launchMountedTensionRates(const mountedTensionArgs& a, const Rates& evaluate)
+{
+    if (a.lanes == 0) return;
+    constexpr int blockSize = 256;
+    mountedTensionRatesKernel<nStates, nAlgebraics, Rates>
+        <<<(a.lanes + blockSize - 1)/blockSize, blockSize>>>(a, evaluate);
     CARDIAC_ACTIVE_TENSION_CUDA_CHECK(cudaGetLastError());
 }
 

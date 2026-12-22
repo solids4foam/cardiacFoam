@@ -92,6 +92,16 @@ protected:
         scalarUList& supportValues
     ) const override final;
 
+    virtual void evaluateHotPathWithSignals
+    (
+        const label cellI,
+        const scalar modelTime,
+        const scalarUList& stateValues,
+        scalarUList& rateValues,
+        scalarUList& supportValues,
+        const scalar* signals
+    ) const override final;
+
 public:
 
     OverrideTypeName("TNNPcompactBatched");
@@ -118,6 +128,16 @@ public:
         const scalar deltaT,
         const scalarField& Vm,
         scalarField& Im
+    ) override;
+
+    virtual void reactionAdvance(const cellBatch&) const override;
+
+    virtual scalar endReaction
+    (
+        label i,
+        const cellOdeInputs& input,
+        const cellSignals& stage,
+        unsigned exchanges
     ) override;
 
     virtual void derivatives

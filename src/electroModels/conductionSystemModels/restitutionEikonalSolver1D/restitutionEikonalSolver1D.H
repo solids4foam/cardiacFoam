@@ -20,17 +20,7 @@ Class
 
 Description
     Restitution-aware eikonal activation-time solver for the 1D conduction
-    graph. State is tracked via lastActTime per node; all regimes are expressed
-    as beat-to-beat intervals (beatInterval = te - lastActTime):
-      beatInterval < minBeatInterval   — refractory / relative refractory (block)
-      beatInterval >= minBeatInterval  — excitable, activated by incoming wave
-      beatInterval >= escapeInterval   — spontaneous firing (funny current)
-    minBeatInterval = apdNominal + minimumDI90. CV is looked up from the
-    receiving node's DI = beatInterval - apdNominal. Reports breakdown indicators. Multi-beat
-    history is not tracked separately: activationTime (owned by
-    conductionSystemDomain) is a single evolving field overwritten at each
-    activation, and the write-time series across output directories is the
-    re-activation history (same convention as the voltage solvers).
+    graph.
 
 Author
     Simao Nieto de Castro. All rights reserved.

@@ -19,28 +19,8 @@ Function
     Foam::correctBoundaryGradient
 
 Description
-    Wall values of a cell gradient, as gaussGrad::correctBoundaryConditions
-    sets them: the tangential part from the patch values of the gradient, the
-    normal part from the patch normal gradient of the field.
-
-    On a nonOrthogonalFixedValue patch, the normal gradient carries the
-    correction k.grad(q)_P. The patch takes grad(q)_P from the registry, which
-    while a gradient scheme computes a new gradient still holds the previous
-    one, so the wall values would lag one evaluation behind. Here the
-    correction uses the new gradient itself, whatever the patch's gradName.
-    When the scheme computes that gradient from the field alone, as
-    sealedWallLeastSquares does, the wall values are a function of the field
-    alone too, which a Newton solve of a residual that contains them needs.
-    correctedGauss starts by default from the stored gradient, so its result
-    stays a function of the previous one; with start gauss it is a function
-    of the field, equal to the converged corrected gradient only when nCorr
-    is large enough.
-
-    With nonOrthogonalOnly, only the nonOrthogonalFixedValue patches are
-    set, for a gradient whose other wall values are already set.
-
-    The template calls gaussGrad::correctBoundaryConditions, for fields other
-    than scalar ones, where no nonOrthogonalFixedValue patch exists.
+    Wall values of a cell gradient, with the correction of a
+    nonOrthogonalFixedValue wall taken from the new gradient.
 
 SourceFiles
     correctBoundaryGradient.C

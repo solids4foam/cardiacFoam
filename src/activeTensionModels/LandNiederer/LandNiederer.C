@@ -101,9 +101,7 @@ LandNiederer::LandNiederer
         RATES_.set(integrationPtI, new scalarField(NUM_STATES, 0.0));
     }
 
-    const dictionary& solverDict =
-        cellIntegrationPlan::adaptiveSettings(dict_);
-    odeSolver_ = cellIntegrator::New(*this, solverDict);
+    odeSolver_ = cellIntegrator::New(*this, dict_.subDict("ODESolver"));
 }
 
 
@@ -119,7 +117,7 @@ activeTensionModel::Requirements LandNiederer::requirements() const
 void LandNiederer::cellRates
 (
     label, scalar t, const scalar* y, scalar* rates, const cellOdeInputs& input,
-    cellSignals& stage, unsigned, cellGate*
+    cellSignals& stage, unsigned
 ) const
 {
     scalar a[NUM_ALGEBRAIC] = {};
@@ -129,6 +127,7 @@ void LandNiederer::cellRates
         stage[CouplingSignal::STRETCH], limitedStretchRate(stage, maxLambdaRate_)
     );
     stage[CouplingSignal::ACTIVE_TENSION] = a[AV_Ta];
+    publishTroponinRate(rates, stage);
 }
 
 void LandNiederer::acceptReaction
@@ -235,7 +234,6 @@ void LandNiederer::solveAtPoint
         algebraic.data()
     );
 
-    // Expose active tension only.
     Ta = algebraic[AV_Ta];
 }
 

@@ -62,7 +62,7 @@ class LandNiederer
     PtrList<scalarField> RATES_;
 
     mutable scalarField CONSTANTS_;
-    //- Fibre stretch-rate cap [1/s], as in LandNiedererTWorld
+    //- Fibre stretch-rate cap [1/s]
     scalar maxLambdaRate_;
 
     mutable scalar currentLambda_;
@@ -153,6 +153,7 @@ public:
         view.points = STATES_.size();
         return view;
     }
+    label troponinStateIndex() const override { return TRPN; }
     label cellSize(unsigned) const override { return NUM_STATES; }
     couplingSignalSet requiredSignals(unsigned) const override
     {
@@ -167,7 +168,7 @@ public:
     void cellRates
     (
         label, scalar, const scalar*, scalar*, const cellOdeInputs&,
-        cellSignals&, unsigned, cellGate*
+        cellSignals&, unsigned
     ) const override;
     void acceptReaction
     (

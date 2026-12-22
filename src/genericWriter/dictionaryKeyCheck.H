@@ -19,9 +19,7 @@ Namespace
     Foam::dictionaryKeyCheck
 
 Description
-    Rejects word values that no reader accepts, so a misspelt selector value
-    stops the run. The error names the entry, the closest valid value and
-    every valid value.
+    Stop on a word value that no reader accepts, naming the closest valid value.
 
 SourceFiles
     dictionaryKeyCheck.C

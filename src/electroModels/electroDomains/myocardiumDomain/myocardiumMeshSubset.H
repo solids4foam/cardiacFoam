@@ -37,10 +37,8 @@ Author
 namespace Foam
 {
 
-//- Support-mesh patch that receives the faces a myocardium cellZone exposes.
-//  myocardiumProperties' exposedFacesPatch names it; otherwise the first patch
-//  that is neither empty nor coupled. OpenFOAM's own default for exposed
-//  faces is an empty patch, which gradients and Laplacian corrections skip.
+//- Support-mesh patch that receives the exposed faces: exposedFacesPatch, else
+//  the first patch that is neither empty nor coupled
 label myocardiumExposedFacesPatch
 (
     const fvMesh& supportMesh,

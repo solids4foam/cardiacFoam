@@ -123,11 +123,11 @@ public:
     OverrideTypeName("genericModel");
 
 
-    //override the only available tissue in this model
+    //- Tissue types of the model
     virtual List<word> supportedTissueTypes() const override;
     virtual List<word> supportedDimensions() const override
     {
-        return {}; //No dimensions flag
+        return {};
     }
 
 

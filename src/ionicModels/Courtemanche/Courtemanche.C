@@ -72,7 +72,6 @@ Foam::Courtemanche::Courtemanche
     ALGEBRAIC_(num),
     RATES_(num)
 {
-    // First, set tissue using base logic and overrides
     ionicModel::setTissueFromDict();
     forAll(STATES_, i)
     {
@@ -173,7 +172,10 @@ const Foam::ionicModelFamilyInfo& Foam::Courtemanche::familyInfo() const
     return CourtemancheFamilyInfo();
 }
 
-Foam::scalar Foam::Courtemanche::finishPoint(label i, scalar tEnd)
+Foam::scalar Foam::Courtemanche::finishPoint
+(
+    label i, scalar tEnd, const scalar*
+)
 {
     scalarField& STATESI = STATES_[i];
     scalarField& ALGEBRAICI = ALGEBRAIC_[i];
@@ -232,7 +234,8 @@ void Foam::Courtemanche::evaluateIonicCurrent
 
 void Foam::Courtemanche::nativeRates
 (
-    label i, scalar t, const scalar* y, scalar* dydt
+    label i, scalar t, const scalar* y, scalar* dydt,
+    const scalar*
 ) const
 {
     scalarField ALGEBRAIC_TMP(NUM_ALGEBRAIC, 0.0);
@@ -311,7 +314,7 @@ void Foam::Courtemanche::sweepCurrent
 
         ::CourtemanchecomputeVariables
         (
-            0.0,                       // VOI
+            0.0,
             CONSTANTS_.data(),
             RATESI.data(),
             STATESI.data(),

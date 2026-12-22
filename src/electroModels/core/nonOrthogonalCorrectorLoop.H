@@ -19,11 +19,8 @@ InNamespace
     Foam
 
 Description
-    Shared non-orthogonal corrector loop for the anisotropic conductivity-
-    tensor Laplacian solvers. Encodes the single rule "N correctors => N+1
-    assemble-and-solve passes", so the deferred non-orthogonal (corrected
-    snGrad) contribution is refreshed each pass. One vocabulary for the
-    monodomain, bidomain, and bath extracellular-phiE solves.
+    Non-orthogonal corrector loop of the diffusion and phiE solves: N correctors
+    give N+1 assemble-and-solve passes.
 
 Author
     Simao Nieto de Castro. All rights reserved.
@@ -38,9 +35,8 @@ Author
 namespace Foam
 {
 
-//- Control-driven form: re-assemble and solve while the solutionControl's
-//  non-orthogonal corrector is active. Preserves OpenFOAM's own
-//  finalNonOrthogonalIter() state. Use where a live pimpleControl exists.
+//- Assemble and solve while the solutionControl's non-orthogonal corrector
+//  is active
 template<class AssembleAndSolve>
 inline void correctNonOrthogonalLoop
 (

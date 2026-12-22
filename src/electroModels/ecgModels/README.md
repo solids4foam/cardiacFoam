@@ -10,6 +10,22 @@ The ECG models, used by `ecgDomain`. They read the electrical state after each s
 
 `pseudoECG` and `eikonalECG` share `infiniteMediumLeadField`, the lead field of an infinite homogeneous medium; they need no torso mesh.
 
+`pseudoECG` requires `sigmaExtracellular`; `torsoECG` requires the top-level
+`torso` block. An `ecgDomain` reads the electrode positions of its own
+`ecgProperties` entry, else the `electrodePositions` shared by all ECG domains;
+the lead-field build reads them the same way.
+
+The infinite-medium lead field gives the unipolar potential at electrode `e`:
+
+```text
+phi_e = 1/(4 pi sigma_e) sum_cells (grad Vm & z_e)
+z_e   = (G & r) V/|r|^3,   r = x - x_e
+```
+
+with `G` the domain conductivity and `x`, `V` the cell centre and volume. A cell
+centre within `VSMALL` of an electrode contributes nothing. A `torsoECG`
+electrode outside the mesh is fatal.
+
 ## Folders
 
 ```text

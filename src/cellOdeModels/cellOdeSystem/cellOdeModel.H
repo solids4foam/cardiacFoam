@@ -55,18 +55,21 @@ inline std::string couplingSignalNames(const couplingSignalSet set)
     return names;
 }
 
-// Optional gate coefficients for a single fixed-step trial.
-struct cellGate
+// Numerical method of a block: an adaptive ODESolver, or the fixed-step
+// euler, RL1 (rushLarsen) and RL2 (rushLarsen2) of ODESolver
+struct cellOdeMethods
 {
-    scalar steady = 0;
-    scalar tau = 0;
+    enum method { adaptive, euler, rushLarsen, rushLarsen2 };
 };
 
 // Inputs of one cell, constant over a smooth integration interval. The
 // caller prescribes the signals that no component provides.
 struct cellOdeInputs
 {
-    bool stimulated = false;
+    //- Pulse window (ms) of a cell excited at a given time: stimulated at
+    //  the trial times t with on <= t < off
+    scalar stimulusOn = GREAT;
+    scalar stimulusOff = GREAT;
     bool useProtocol = false;  // evaluate the native pulse train at trial time
     bool prescribedVoltage = false;
     scalar voltageRate = 0;    // mV/ms
@@ -112,12 +115,32 @@ struct cellBatch
     label first, count;
     const cellOdeInputs* inputs;
     cellSignals* signals;
-    cellGate* gates;   // state-major, local to the range
     unsigned exchanges;
     scalar time;
     // Storage of the evaluated model, set by the system for each model
     const cellStateView* view = nullptr;
+    // Fixed-step plans: substep of the interval
+    label substep = 0;
     label point(label lane) const { return view->point(first+lane); }
+};
+
+// Lanes of a population advanced on the device, one thread per lane; signals
+// holds one row of count values per coupling signal
+struct cellDeviceBatch
+{
+    label count = 0;
+    double* signals = nullptr;
+    const int* pointMap = nullptr;
+    scalar time = 0;
+    label substep = 0;
+    unsigned exchanges = 0;
+    //- Evaluation of the accepted state at the end of the interval
+    bool observe = false;
+    //- Pulse windows (ms) by lane; nullptr when the cells follow the
+    //  model's protocol or a prescribed voltage
+    const double* stimulusOn = nullptr;
+    const double* stimulusOff = nullptr;
+    double* row(const CouplingSignal s) const { return signals + int(s)*count; }
 };
 
 // Components expose state signals before any rates are evaluated.
@@ -131,11 +154,34 @@ public:
     //- Publish the state signals of a range. The default gathers each
     //  lane from the storage view and calls publishCell.
     virtual void publishBatch(const cellBatch&) const;
-    //- Rates and gates of a range, written to the storage view. The
-    //  default gathers each lane and calls cellRates; a model overrides it
-    //  only with a native kernel.
+    //- Rates of a range at batch.time, written to the storage view and the
+    //  rate signals; the default calls cellRates per lane
     virtual void batchRates(const cellBatch&) const;
-    virtual bool hasGates() const { return false; }
+    //- Advance the states of a range over h (ms) with the signals of the
+    //  substep; the default is explicit Euler with the rates of batchRates
+    virtual void advanceBatch
+    (
+        const cellBatch&, scalar h, cellOdeMethods::method
+    ) const;
+    //- Whether the model integrates its block with method m in a system
+    //  with these exchanges. The default: the method the model selected.
+    virtual bool supports(cellOdeMethods::method, unsigned) const
+    {
+        return true;
+    }
+    //- Whether the model integrates its block with method m from its own
+    //  device storage; the device stages below run only for such a model
+    virtual bool supportsDevice(cellOdeMethods::method, unsigned) const
+    {
+        return false;
+    }
+    virtual void publishDevice(const cellDeviceBatch&) const {}
+    virtual void ratesDevice(const cellDeviceBatch&) const {}
+    virtual void advanceDevice
+    (
+        const cellDeviceBatch&, scalar h, cellOdeMethods::method
+    ) const {}
+
     //- Signals read from the state, known before any rate
     virtual couplingSignalSet stateSignals() const { return 0; }
     //- Signals computed with the rates
@@ -148,7 +194,7 @@ public:
     virtual void cellRates
     (
         label point, scalar t, const scalar* y, scalar* rates,
-        const cellOdeInputs&, cellSignals&, unsigned exchanges, cellGate* gates
+        const cellOdeInputs&, cellSignals&, unsigned exchanges
     ) const = 0;
 };
 

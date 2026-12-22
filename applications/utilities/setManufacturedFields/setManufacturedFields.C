@@ -19,10 +19,7 @@ Application
     setManufacturedFields
 
 Description
-    Write the fields a manufactured solution prescribes (conductivities and
-    the cell decomposition) for the verification model selected in
-    constant/myocardiumProperties, or, when the myocardium has none, the one
-    of the only entry of constant/ecgProperties with a verification model.
+    Write the fields that a manufactured-solution verification model prescribes.
     Serial only.
 \*---------------------------------------------------------------------------*/
 
@@ -76,7 +73,6 @@ int main(int argc, char *argv[])
 
     const word modelType(electroVerificationModel::selectedType(coeffs));
 
-    // The ECG domains with a verification model
     wordList verifiedEcgDomains;
     if (const dictionary* ecgPtr = dictionaries.ecgPtr())
     {
@@ -103,8 +99,6 @@ int main(int argc, char *argv[])
      && !verifiedEcgDomains.empty()
     )
     {
-        // The myocardium has no manufactured solution: the ECG domain's
-        // verification model writes the fields
         if (verifiedEcgDomains.size() > 1)
         {
             FatalIOErrorInFunction(dictionaries.ecg())
@@ -117,7 +111,6 @@ int main(int argc, char *argv[])
         const meshStateProvider provider(mesh);
         const word& domainName = verifiedEcgDomains.first();
 
-        // The fields do not depend on the electrodes
         ecgVerificationModel::New
         (
             provider,
@@ -129,7 +122,6 @@ int main(int argc, char *argv[])
     }
     else if (eikonalVerificationModel::dictionaryConstructorTable(modelType))
     {
-        // The verifier reads the conductivity only once the solver uses it
         const volTensorField conductivity
         (
             IOobject
@@ -165,7 +157,6 @@ int main(int argc, char *argv[])
     }
     else
     {
-        // From the cell model when there is one, as the solver builds it
         autoPtr<electroVerificationModel> verifier
         (
             electroVerificationModel::New

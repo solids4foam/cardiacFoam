@@ -133,7 +133,6 @@ LandNiedererTWorld::LandNiedererTWorld
     currentLambda_(1.0),
     currentLambdaRate_(0.0)
 {
-    // Initialise shared constants and prototype state values
     scalarField protoStates(NUM_STATES, 0.0);
     scalarField protoRates(NUM_STATES, 0.0);
 
@@ -161,7 +160,6 @@ LandNiedererTWorld::LandNiedererTWorld
         protoStates.data()
     );
 
-    // Allocate and initialise per-integration-point storage
     forAll(STATES_, i)
     {
         STATES_.set(i, new scalarField(protoStates));
@@ -176,10 +174,7 @@ cellIntegrator& LandNiedererTWorld::standaloneSolver()
 {
     if (!odeSolver_)
     {
-        odeSolver_ = cellIntegrator::New
-        (
-            *this, cellIntegrationPlan::adaptiveSettings(dict_)
-        );
+        odeSolver_ = cellIntegrator::New(*this, dict_.subDict("ODESolver"));
     }
     return odeSolver_();
 }
@@ -210,21 +205,18 @@ void LandNiedererTWorld::derivatives
     scalarField& dydt
 ) const
 {
-    // Temporary algebraic storage for this sub-step
     scalarField ALGEBRAIC_TMP(NUM_ALGEBRAIC, 0.0);
 
-    // Inject drive signal and stretch into temporary algebraics
-    ALGEBRAIC_TMP[AV_Cai]         = currentDriveSignal_;  // [Ca2+]_i, mM
+    ALGEBRAIC_TMP[AV_Cai]         = currentDriveSignal_;
     ALGEBRAIC_TMP[AV_lambda]      = currentLambda_;
-    ALGEBRAIC_TMP[AV_lambda_rate] = currentLambdaRate_ * 1e-3; // convert s^-1 to ms^-1
+    ALGEBRAIC_TMP[AV_lambda_rate] = currentLambdaRate_ * 1e-3;
 
-    // Compute algebraics and rates (writes into dydt via RATES argument)
     LandNiedererTWorld2025computeVariables
     (
         0.0,
         CONSTANTS_.data(),
         dydt.data(),
-        const_cast<double*>(y.cdata()),  // y is read-only within computeVariables
+        const_cast<double*>(y.cdata()),
         ALGEBRAIC_TMP.data()
     );
 }
@@ -259,18 +251,17 @@ void LandNiedererTWorld::solveAtPoint
 
     prevLambda_[i] = lambda;
 
-    currentDriveSignal_ = driveVal;   // [Ca2+]_i in mM
+    currentDriveSignal_ = driveVal;
     currentLambda_      = lambda;
     currentLambdaRate_  = lambda_rate;
 
     scalarField& ALGEBRAIC_i = ALGEBRAIC_[i];
     ALGEBRAIC_i[AV_Cai]         = driveVal;
     ALGEBRAIC_i[AV_lambda]      = lambda;
-    ALGEBRAIC_i[AV_lambda_rate] = lambda_rate * 1e-3; // s^-1 to ms^-1
+    ALGEBRAIC_i[AV_lambda_rate] = lambda_rate * 1e-3;
 
     scalarField& STATES_i = STATES_[i];
 
-    // The contraction subsystem is formulated in ms
     const scalar tStart = scaledTime(currentT_);
     const scalar tEnd   = scaledTime(currentT_ + currentDt_);
     scalar step         = scaledTime(currentDt_);
@@ -296,7 +287,7 @@ void LandNiedererTWorld::solveAtPoint
 void Foam::LandNiedererTWorld::cellRates
 (
     label, scalar t, const scalar* y, scalar* rates,
-    const cellOdeInputs& input, cellSignals& stage, unsigned, cellGate*
+    const cellOdeInputs& input, cellSignals& stage, unsigned
 ) const
 {
     scalar a[NUM_ALGEBRAIC] = {};

@@ -19,11 +19,7 @@ Class
     manufacturedShellMonodomainVerifier
 
 Description
-    Manufactured monodomain verifier on the spherical shell r1 < |x| < r2,
-    sealed on both spheres: V = sqrt(1 + t) F with n.G grad(F) = 0 on each
-    sphere, G full and rotating through the wall (written cell-wise as
-    0/Conductivity by setManufacturedFields), and the FDA ionic closure.
-    Fields from manufacturedShellMonodomainReference.H.
+    Manufactured monodomain verifier on the sealed spherical shell.
 
 Author
     Simao Nieto de Castro, UCD.

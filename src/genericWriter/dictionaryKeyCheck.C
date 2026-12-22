@@ -75,7 +75,6 @@ Foam::word Foam::dictionaryKeyCheck::closestMatch
     const wordList& candidates
 )
 {
-    // A likely misspelling: a few edits, at most a third of the name
     const std::size_t maxDistance =
         std::max<std::size_t>(1, std::min<std::size_t>(3, name.size()/3));
 
@@ -93,7 +92,6 @@ Foam::word Foam::dictionaryKeyCheck::closestMatch
         }
     }
 
-    // Otherwise a shortened name, e.g. Icoupling for IcouplingSource
     if (best.empty() && name.size() >= 3)
     {
         for (const word& candidate : candidates)

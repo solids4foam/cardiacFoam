@@ -19,15 +19,7 @@ Class
     torsoECG
 
 Description
-    ECG of the electrodes in the torso, the region outside the heart
-    (constant/torsoProperties), by the torsoCoupling of electroProperties:
-    - bath: the phiE of the bath domain, solved with the heart, in the
-      electrode cells;
-    - leadField: the lead fields of buildLeadFields contracted with the
-      heart source of the myocardium's Vm (leadFieldECG).
-
-    Every electrode lies in the mesh: an electrode outside it is fatal
-    (ecgElectrodeCells).
+    ECG at electrodes in the torso, from the bath phiE or from lead fields.
 
 Author
     Simao Nieto de Castro. All rights reserved.

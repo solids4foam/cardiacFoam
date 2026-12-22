@@ -119,8 +119,6 @@ passiveConductor::torsoSettings passiveConductor::torsoSettings::read
     }
     else
     {
-        // Ground patches fix the constant: no cell is pinned and the
-        // reference is not read
         s.phiERefPoint = Zero;
         s.phiEReferenceValue = 0;
     }
@@ -158,8 +156,6 @@ passiveConductor::torsoSettings passiveConductor::torsoSettings::read
         }
     }
 
-    // The current density of each patch as a function of time: a plain
-    // number is a constant
     s.surfaceCurrents.setSize(s.surfaceCurrentPatches.size());
     forAll(s.surfaceCurrentPatches, patchI)
     {
@@ -325,9 +321,6 @@ passiveConductor::passiveConductor
     layerCoeffStart_(),
     layerCoeff_()
 {
-    // Lead fields are built once and hold the surface currents only in the
-    // constant term of each channel; the heart of a leadField coupling does
-    // not see them. A current that varies in time has no representation.
     if
     (
         coupling_ == torsoCoupling::type::leadField
@@ -412,7 +405,6 @@ passiveConductor::passiveConductor
 
     buildHeartScatterMap(heartCellMap, heartFaceMap);
 
-    // The torso conductivity field at its latest instance
     const volScalarField torsoConductivity
     (
         IOobject
@@ -662,10 +654,8 @@ tensor torsoFaceConductivity
 }
 
 
-// Face conductivity between the cells a and b of a face with unit normal n
-// and weight weightA of a: from their total and intracellular
-// conductivities and whether each is a heart cell. A heart cell enters
-// with Ge, or with Gi + Ge on a heart-torso face when totalWallConductivity.
+// Conductivity of the face between cells a and b (unit normal n, weight
+// weightA of a); a heart cell enters with Ge, or Gi + Ge if totalWallConductivity
 tensor faceValue
 (
     const tensor& sigmaA,
@@ -737,7 +727,6 @@ tmp<surfaceTensorField> passiveConductor::faceConductivity
 
     surfaceTensorField& Sef = tSef.ref();
 
-    // Myocardium membership from the heart cell map, with coupled neighbours
     volScalarField heartFlag
     (
         IOobject
@@ -836,8 +825,6 @@ tmp<surfaceTensorField> passiveConductor::faceConductivity
         }
         else
         {
-            // Physical boundaries use the cell-internal extracellular value;
-            // the heart block carries Gi there.
             Sef.boundaryFieldRef()[patchI] =
                 sigma.boundaryField()[patchI].patchInternalField()
               - sigmaIglobal.boundaryField()[patchI].patchInternalField();
@@ -853,7 +840,6 @@ tmp<volVectorField> passiveConductor::jumpAwareGradient
     const volScalarField& psi
 ) const
 {
-    // Heart-side wall conductivity for the two-sided flux continuity
     const volTensorField sigmaWall
     (
         totalWallConductivity_
@@ -899,8 +885,6 @@ tmp<fvScalarMatrix> passiveConductor::conormalOperator
         tEqn.ref() -= *source;
     }
 
-    // Non-orthogonal correction of fvm::laplacian rebuilt from the
-    // jump-aware gradient
     const surfaceScalarField nonOrthGradCorr
     (
         gammaNN*baseMesh_.magSf()
@@ -1122,8 +1106,6 @@ void passiveConductor::applyReference
     const scalar value
 ) const
 {
-    // The cell is -1 when ground patches fix the constant: a pin would then
-    // over-determine the problem
     if (referenceCell_ >= 0)
     {
         eqn.setReference(referenceCell_, value, true);
@@ -1152,10 +1134,7 @@ bool faceStencilGradient(const fvMesh& mesh, const word& name)
 }
 
 
-// Mark the cells of mesh whose gradient name reads beyond the face
-// neighbours: none for a face-stencil scheme, the cells with a face on a
-// sealed or value patch for sealedWallLeastSquares (whose other cells take
-// the face-neighbour least squares), every cell otherwise
+// Mark the cells of mesh whose gradient name reads beyond the face neighbours
 void markPointStencilCells
 (
     const fvMesh& mesh,
@@ -1204,8 +1183,6 @@ List<probedOperator::hop> passiveConductor::explicitStencil() const
         }
     }
 
-    // Divergence and face interpolation, jump-aware gradient passes, and
-    // the gradient stencil
     List<probedOperator::hop> hops(1, probedOperator::hop::face);
     for (label passI = 0; passI < nInterfaceGradientCorrectors_; ++passI)
     {
@@ -1354,9 +1331,7 @@ scalar torsoShare
 namespace
 {
 
-// Least-squares quadratic of Vm about a heart wall cell: the stencil
-// entries of its value and gradient rows, the scale 1/(L|d|) of each value
-// row, the length L and the pseudo-inverse of the row matrix
+// Least-squares quadratic of Vm about a heart wall cell
 struct wallFit
 {
     scalar L;
@@ -1367,9 +1342,7 @@ struct wallFit
 };
 
 
-// fld in the flat (compact) addressing of map: internal values, boundary
-// values, then the remote values the stencil reads; as the first step of
-// extendedCellToFaceStencil::collectData
+// fld in the compact addressing of map: internal, boundary, then remote values
 template<class Type>
 List<Type> flatStencilField
 (
@@ -1416,9 +1389,6 @@ void passiveConductor::buildWallTransfer(const fvMesh& heartMesh) const
 
     const vectorField& heartC = heartMesh.C().primitiveField();
 
-    // Whether a stencil entry is a cell (not a boundary face), and whether
-    // it is a cell without non-coupled boundary faces, whose gradient is
-    // not one-sided
     const extendedCentredCellToCellStencil& stencil =
         centredCPCCellToCellStencilObject::New(heartMesh);
     volScalarField isCell
@@ -1455,7 +1425,6 @@ void passiveConductor::buildWallTransfer(const fvMesh& heartMesh) const
     stencil.collectData(isCell, stencilIsCell);
     stencil.collectData(isInterior, stencilIsInterior);
 
-    // The heart wall cells: heart cells of the heart-torso faces
     const tmp<volScalarField> tHeart
     (
         heartIndicator(baseMesh_, heartCellToBaseCell_)
@@ -1498,7 +1467,6 @@ void passiveConductor::buildWallTransfer(const fvMesh& heartMesh) const
         }
     }
 
-    // Quadratic in every geometric direction: a and the symmetric H
     const label nD = heartMesh.nGeometricD();
     const label nUnknowns = nD + nD*(nD + 1)/2;
 
@@ -1525,8 +1493,6 @@ void passiveConductor::buildWallTransfer(const fvMesh& heartMesh) const
             }
         }
 
-        // Value rows (V_k - V_c)/(L|d|) = (a.d + d.H.d/2)/|d| and gradient
-        // rows grad V_k = a + H d, with d scaled by L and H by L
         DynamicList<FixedList<scalar, 9>> rows(4*pts.size());
         DynamicList<label> valueEntries(pts.size());
         DynamicList<scalar> valueScale(pts.size());
@@ -1601,7 +1567,6 @@ void passiveConductor::buildWallTransfer(const fvMesh& heartMesh) const
         fit.gradientEntries.transfer(gradientEntries);
     }
 
-    // Row addressing of the wall cells, in flat stencil indices
     const labelListList& compact = stencil.stencil();
     wallCell_.setSize(nFits);
     wallValueStart_.setSize(nFits + 1);
@@ -1644,10 +1609,6 @@ void passiveConductor::buildWallTransfer(const fvMesh& heartMesh) const
           + fit.valueEntries.size() + 3*fit.gradientEntries.size();
     }
 
-    // The layer of a face, w q|S| with q|S| = S.Gi.grad(Vm)(x) and
-    // grad(Vm)(x) = J(e) u, u = pinv r, e = (x - x_c)/L, is linear in the
-    // rows r of its wall cell: layer = (pinv^T J(e)^T a).r with
-    // a = w Gi^T S. The value-row scales go into the coefficients.
     const volTensorField& sigma = sigmaTotalPtr_();
     const surfaceVectorField& Sf = baseMesh_.Sf();
     const surfaceVectorField& Cf = baseMesh_.Cf();
@@ -1679,8 +1640,6 @@ void passiveConductor::buildWallTransfer(const fvMesh& heartMesh) const
         );
         const vector e((x - heartC[hHeart])/fit.L);
 
-        // b = J(e)^T a: grad(Vm)(x) = J(e) u for the quadratic coefficients
-        // u = (a, H_xx, H_xy, H_xz, H_yy, H_yz, H_zz)
         FixedList<scalar, 9> b;
         b[0] = a.x();
         b[1] = a.y();
@@ -1723,8 +1682,6 @@ void passiveConductor::buildWallTransfer(const fvMesh& heartMesh) const
         const label h = ownHeart ? own[faceI] : nei[faceI];
         const label t = ownHeart ? nei[faceI] : own[faceI];
 
-        // The weight is the owner's, so the owner's distance share is
-        // 1 - weight
         internalWall.append
         (
             addLayer
@@ -1741,8 +1698,6 @@ void passiveConductor::buildWallTransfer(const fvMesh& heartMesh) const
         internalTorso.append(t);
     }
 
-    // Coupled faces: the heart side evaluates the layer, the torso side
-    // receives it
     DynamicList<label> coupledHeart, coupledSlot, coupledWall;
     DynamicList<label> receiveCell, receiveSlot;
     forAll(baseMesh_.boundary(), patchI)
@@ -1829,14 +1784,12 @@ void passiveConductor::transferWallLayer
         wallTransferBuilt_ = true;
     }
 
-    // Vm and grad(Vm) over the stencil, in flat addressing
     const extendedCentredCellToCellStencil& stencil =
         centredCPCCellToCellStencilObject::New(heartMesh);
     const volVectorField gradVm(fvc::grad(Vm, "grad(Vm)"));
     const List<scalar> flatV(flatStencilField(stencil.map(), Vm));
     const List<vector> flatGrad(flatStencilField(stencil.map(), gradVm));
 
-    // The rows of each wall cell: Vm_k - Vm_c, then grad(Vm)_k
     scalarList rows(wallRowStart_.last());
     forAll(wallCell_, w)
     {
@@ -1860,7 +1813,6 @@ void passiveConductor::transferWallLayer
         }
     }
 
-    // The layer of face f from the rows of its wall cell w
     const auto layer = [&](const label f, const label w) -> scalar
     {
         const label c0 = layerCoeffStart_[f];
@@ -1884,8 +1836,6 @@ void passiveConductor::transferWallLayer
         rhs[internalLayerTorso_[i]] += transfer/V[internalLayerTorso_[i]];
     }
 
-    // Coupled faces: the heart side evaluates the layer, the torso side
-    // receives it
     scalarField boundaryLayer(baseMesh_.nBoundaryFaces(), Zero);
     const label nInternal = internalLayerHeart_.size();
     forAll(coupledLayerHeart_, i)

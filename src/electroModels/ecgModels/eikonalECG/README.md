@@ -67,6 +67,10 @@ With region weights `w_k` (from `ionicHeterogeneity`), the reconstructed voltage
 
 The compiled templates are selected by region name (`endocardialCells`, `mCells`, `epicardialCells`), so a subset such as endocardial and epicardial only is valid; other names need `personalizedTemplates`. `grad(w_k)` is computed once with zero-gradient walls. With `transitionMode hard`, it is concentrated on the region boundaries. With one template, or uniform weights, the second part is zero.
 
+The gradient comes from the chain rule on the gradient of `tau`. Differentiating
+the sampled `U(t - tau)` with a mesh stencil loses an order of accuracy.
+Templates are in mV, fields in V.
+
 `checkGradVm true;` (default `false`) also evaluates the ECG from `fvc::grad` of the reconstructed `Vm`. It writes `postProcessing/eikonalECG_checkGradVm.dat` and prints the largest difference from the main ECG. The two agree as the mesh resolves the template upstroke and the weight transitions; the check is a diagnostic, not a reference.
 
 A worked set-up is in [tutorials/manufacturedSolutions/eikonal/cube](../../../../tutorials/manufacturedSolutions/eikonal/cube/README.md).

@@ -35,11 +35,7 @@ namespace Foam
 {
     defineTypeNameAndDebug(sealedWallLeastSquaresVectors, 0);
 
-    // Eigenvalues of a symmetric tensor in ascending order by cyclic Jacobi
-    // rotations (Golub and Van Loan, Matrix Computations, 4th ed., Alg. 8.5.2
-    // and 8.5.3), repeated until every off-diagonal entry is zero. A rotation
-    // changes the two diagonal entries by -+t a_pq; an entry whose rotation
-    // would leave both unchanged in floating point is set to zero instead.
+    //- Eigenvalues of a symmetric tensor, ascending, by cyclic Jacobi rotations
     static vector symmEigenValues(const symmTensor& T)
     {
         scalar a[3][3] =
@@ -126,7 +122,6 @@ void Foam::sealedWallLeastSquaresVectors::calcVectors()
     const extendedCentredCellToCellStencil& stencil =
         centredCPCCellToCellStencilObject::New(mesh);
 
-    // Sealed-face flag carried through the stencil to every entry
     volScalarField sealedFlag
     (
         IOobject
@@ -235,12 +230,10 @@ void Foam::sealedWallLeastSquaresVectors::calcVectors()
         }
     }
 
-    // Unit weight in the empty directions of a 1-D or 2-D mesh
     const symmTensor dd0(sqr((Vector<label>::one - mesh.geometricD())/2));
 
     vectors_.setSize(wallCells_.size());
 
-    // Numerically rank deficient: lambda_min <= 3 eps lambda_max
     const scalar rankTol = 3*std::numeric_limits<scalar>::epsilon();
 
     scalar minRatio = 1;

@@ -47,15 +47,11 @@ class configuredBatchedIonicModel
 :
     public batchedIonicModel
 {
-    friend class ionicReactionBlock<configuredBatchedIonicModel>;
-    ionicReactionBlock<configuredBatchedIonicModel> reaction_{*this};
-
-    mutable scalarField trialSupport_;
-    scalarField reactionStates_, reactionRates_, reactionAlgebraics_;
+    friend class ionicSignalBlock<configuredBatchedIonicModel>;
+    friend class batchedIonicReactionBlock<configuredBatchedIonicModel>;
+    batchedIonicReactionBlock<configuredBatchedIonicModel> reaction_{*this};
 
     const ionicModelFamilyInfo& familyInfo() const { return metadata_; }
-    void trialRates(label, scalar, const scalar*, scalar*, cellGate*) const;
-    scalar& nativeState(label i, label j) { return state(i, j); }
 
     template<class Model, class FieldBuffer>
     friend class BatchedKernelModelPolicy;
@@ -72,9 +68,7 @@ protected:
     List<batchedRushLarsenEntry> gateOfState_;
     labelList selfDerivativeSlot_;
 
-    //- Stimulus protocol of the current step, for the device kernels. The
-    //  host hot path does not read it: evaluateHotPathKernel builds it per
-    //  call, because a rates evaluation can precede the step setup.
+    //- Stimulus protocol of the current step, for the device kernels
     mutable StimulusProtocolPOD stimulusPOD_;
 
 #ifdef HAS_CUDA
@@ -87,6 +81,38 @@ protected:
     bool deviceFusedRushLarsen_ = false;
     //- Profiling scopes around the phases of a device step
     bool profileCudaPhases_ = false;
+
+    //- Interval of a device step, alone or mounted
+    struct deviceInterval
+    {
+        label N = 0;
+        label nSub = 1;
+        label vmStateI = 0;
+        scalar tStart = 0;
+        scalar dtModel = 0;
+        scalar dtSubstep = 0;
+        bool solveVm = false;
+        bool useVmExtrapolant = false;
+        bool reuseVoltageSupport = false;
+        bool euler = false;
+        batchedDeviceArgs args;
+        batchedDeviceKernel ratesKernel = batchedDeviceKernel::rates;
+    };
+    mutable deviceInterval interval_;
+    //- A mounted interval with points on this rank is open
+    bool deviceActive_ = false;
+
+    //- Set up the interval on the device: false without points
+    bool beginDeviceInterval
+    (
+        scalar stepStartTime, scalar deltaT, const scalarField* Vm
+    );
+    //- Voltage of the points at model time t, from the extrapolant
+    void deviceVoltage(scalar t) const;
+    //- Update of substep sub, the voltage of its start already applied
+    void deviceSubstep(label sub) const;
+    //- Current at the end of the interval
+    void endDeviceInterval(scalarField& Im) const;
 #endif
 
     configuredBatchedIonicModel
@@ -384,9 +410,7 @@ protected:
     }
 
 #ifdef HAS_CUDA
-    // Tissue, sex and gradient parameters are fixed during a run. Only an
-    // explicit configuration call rebuilds this table; ordinary solves do no
-    // per-cell comparisons or packing. The CUDA owner tracks residency.
+    //- Upload the per-cell constants to the device; false without heterogeneity
     bool uploadHeterogeneousConstants(batchedIonicCoreCUDA& device) const
     {
         if (!hasHeterogeneousConstants()) return false;
@@ -426,13 +450,23 @@ public:
         return familyInfo().timeDivisor;
     }
     const cellOdeModel* cellOde() const override { return &reaction_; }
-    void prepareReaction(label i, scalar volts, cellOdeInputs& input) override
+    //- The voltage is set by beginReaction
+    void prepareReaction(label, scalar, cellOdeInputs& input) override
     {
-        reaction_.prepare(i, volts, input);
+        reaction_.flags(input);
     }
+    bool onDevice() const override;
+    using batchedIonicModel::useHost;
+    void beginReaction(scalar start, scalar dt, const scalarField* Vm) override;
+    void endReactions(scalarField& current) override;
+    void finishReaction() override;
+    //- Device stages of the mounted block (voltage, signals, update of a
+    //  substep) over all points of the model, lane = point
+    bool supportsReactionDevice(cellOdeMethods::method, unsigned exchanges) const;
+    void reactionPublishDevice(const cellDeviceBatch&) const;
+    void reactionAdvanceDevice(const cellDeviceBatch&) const;
     cellStateView cellStorage(unsigned) override
     {
-        releaseDeviceForSharedCellSystem();
         cellStateView view;
         view.width = familyInfo().nStates;
         view.points = nCells();
@@ -442,7 +476,6 @@ public:
         view.changed = [this]() { markIODirty(); };
         return view;
     }
-    scalar reactionCurrent(label, scalar, const cellSignals&, unsigned) override;
 
 
     virtual void configureIonicHeterogeneity
@@ -474,8 +507,6 @@ public:
                     state(cellI, stateI) = st[stateI];
                 }
             }
-            // The region mapper inspected the old IO rows before assigning
-            // native states. Rebuild them before VmFromState or output.
             hostStatesModified();
             clearTransientIOData();
             markIODirty();
@@ -499,10 +530,53 @@ public:
 
 protected:
 
-    //- Evaluate the rates and support slots of one cell with the Batch
-    //  kernel of the model, as a batch of one. kernel forwards its arguments
-    //  to <Model>ComputeVariablesBatch, which fixes the model; it is the call
-    //  the device makes, so host and device evaluate the same expressions.
+    //- Hot path with the cell system's signals (indexed by CouplingSignal);
+    //  a takesSignals model overrides it to pass them to its kernel
+    virtual void evaluateHotPathWithSignals
+    (
+        const label cellI,
+        const scalar modelTime,
+        const scalarUList& stateValues,
+        scalarUList& rateValues,
+        scalarUList& supportValues,
+        const scalar* signals
+    ) const
+    {
+        evaluateHotPathState
+        (
+            cellI, modelTime, stateValues, rateValues, supportValues
+        );
+    }
+
+    void evaluateHotPathStateWithSignals
+    (
+        const label cellI,
+        const scalar modelTime,
+        const scalarUList& stateValues,
+        scalarUList& rateValues,
+        scalarUList& supportValues,
+        const cellSignals& lane,
+        const unsigned exchanges
+    ) const override
+    {
+        const scalar* signals = reaction_.signals(lane, exchanges);
+        if (signals)
+        {
+            evaluateHotPathWithSignals
+            (
+                cellI, modelTime, stateValues, rateValues, supportValues,
+                signals
+            );
+            return;
+        }
+        evaluateHotPathState
+        (
+            cellI, modelTime, stateValues, rateValues, supportValues
+        );
+    }
+
+    //- Rates and support slots of one cell from the model's Batch kernel
+    //  (<Model>ComputeVariablesBatch), the same call the device makes
     template<class Kernel>
     void evaluateHotPathKernel
     (

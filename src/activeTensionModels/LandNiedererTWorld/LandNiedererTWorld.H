@@ -19,29 +19,8 @@ Class
     Foam::LandNiedererTWorld
 
 Description
-    OpenFOAM wrapper for TWorld's six-state Land-style contraction subsystem
-    implemented as a standalone activeTensionModel.
-
-    The model is driven by [Ca2+]_i (in mM) from an upstream ionicModel
-    through the ElectromechanicalSignalProvider (CouplingSignal::CAI).
-    Sarcomere stretch lambda is received via the solveAtPoint interface and
-    used to compute the Frank-Starling length-dependence factor (Lfac) and
-    the length-sensitive Ca50 dynamically at each timestep.
-
-    Six ODE state variables are maintained per integration point:
-      Ca_TRPN   -- normalised Ca-troponin occupancy
-      TmBlocked -- tropomyosin-blocked regulatory unit fraction
-      XW        -- weak-binding crossbridge fraction
-      XS        -- strong-binding crossbridge fraction
-      ZETAS     -- velocity distortion, strong crossbridges
-      ZETAW     -- velocity distortion, weak crossbridges
-
-    Active tension (Ta, kPa) is an algebraic output computed from the
-    crossbridge state at each step.
-
-    Equations are extracted from the TWorld 2025 ionic model contraction
-    subsystem. This is not the original seven-state Land et al. (2017)
-    intact-human model; use LandNiederer for that model.
+    Six-state Land-style contraction subsystem of T-World as an active tension
+    model driven by [Ca2+]_i and fibre stretch.
 
 Author
     Simao Nieto de Castro, UCD.
@@ -183,15 +162,8 @@ protected:
             return 1000.0;
         }
 
-        //- No driveSignalScaleFactor() override on purpose: unlike
-        //  LandNiederer, this model's kernel takes Ca_i in mM and converts to
-        //  uM itself (LandNiedererTWorld_2025.H, "cai_uM"). Adding a scale
-        //  here would double-convert.
-
-        //- Advance ODE and compute active tension for integration point i.
-        //  driveVal : [Ca2+]_i in mM
-        //  lambda   : sarcomere stretch ratio
-        //  Ta       : output active tension [kPa]
+        //- Advance the ODE of point i over one step and write Ta [kPa]; driveVal
+        //  is [Ca2+]_i in mM, lambda the sarcomere stretch ratio
         virtual void solveAtPoint
         (
             label i,
@@ -231,7 +203,7 @@ public:
     void cellRates
     (
         label, scalar, const scalar*, scalar*, const cellOdeInputs&,
-        cellSignals&, unsigned, cellGate*
+        cellSignals&, unsigned
     ) const override;
 
     OverrideTypeName("LandNiedererTWorld");

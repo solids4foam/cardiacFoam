@@ -66,7 +66,6 @@ Foam::bidomainFDAConstants Foam::bidomainFDABenchmarkConstants
     const tensor GiT(Gi & tensor(I));
     const tensor GeT(Ge & tensor(I));
 
-    // The separable manufactured fields admit no mixed conductivity between active directions
     for (label i = 0; i < dimension; ++i)
     {
         for (label j = 0; j < dimension; ++j)
@@ -89,7 +88,6 @@ Foam::bidomainFDAConstants Foam::bidomainFDABenchmarkConstants
         }
     }
 
-    // phiE = -k Vm + s(t) needs k (Gi + Ge) = Gi in every active direction, to input rounding
     const scalar k = GiT.xx()/(GiT.xx() + GeT.xx());
     for (label d = 0; d < dimension; ++d)
     {
@@ -104,7 +102,6 @@ Foam::bidomainFDAConstants Foam::bidomainFDABenchmarkConstants
         }
     }
 
-    // div(Gm grad Vm) = -sum_d Gm_dd (d pi)^2 Vm for Vm ~ cos(pi x) cos(2 pi y) cos(3 pi z)
     scalar beta = 0;
     for (label d = 0; d < dimension; ++d)
     {
@@ -112,7 +109,6 @@ Foam::bidomainFDAConstants Foam::bidomainFDABenchmarkConstants
         beta -= Gm*sqr((d + 1)*constant::mathematical::pi);
     }
 
-    // The solver checks the units of chi and cm
     return bidomainFDAConstants
     {
         dimensionedScalar("chi", coeffs).value(),
@@ -139,7 +135,6 @@ Foam::bidomainFDAManufactured::bidomainFDAManufactured
 {
     setTissue(ionicSelector::selectDimension(dict, supportedDimensions()));
 
-    // A utility lists the model without the bidomain coefficients
     const bidomainFDAConstants benchmark
     (
         utilitiesMode()

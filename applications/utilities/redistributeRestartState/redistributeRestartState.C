@@ -27,28 +27,8 @@ Application
     redistributeRestartState
 
 Description
-    Moves the restart state files (<model>State) that cardiacFoam's ionic and
-    active-tension models write across the processor boundary, which
-    decomposePar and reconstructPar leave alone.
-
-    By default it reconstructs: for every selected time, the files found in
-    processor0/<time>/<region>/ are gathered with each processor's
-    cellProcAddressing into <time>/<region>/<model>State of the undecomposed
-    case. With -decompose it scatters the undecomposed files into the
-    processor directories instead.
-
-    A state file holds one row per cell, in ascending cell order. When the
-    myocardium is solved on a cellZone (cellZone in myocardiumProperties,
-    read through electroDictionaries), its states hold one row per cell of
-    the zone, in ascending cell order, as fvMeshSubset numbers the cells of
-    the myocardium mesh. A file is moved by the layout whose row counts it
-    matches on every processor (reconstruction) or in the undecomposed case
-    (-decompose); a file that matches neither is skipped with a warning, and
-    one that matches two different layouts is a fatal error. The state of an
-    ionicModels block, <Model>State.<block>, holds one row per cell of the
-    block, and ionicModelCells.<block> beside it the cell of each row; both
-    are moved together. With a myocardium cellZone, block states are not
-    supported yet and are skipped with a warning.
+    Gather the <model>State restart files of the processor directories into the
+    undecomposed case, or scatter them with -decompose.
 
 Usage
     redistributeRestartState [-decompose] [-region <name>] [time options]
@@ -94,11 +74,8 @@ wordList stateFiles(const fileName& dir)
 }
 
 
-//- The cellZone the myocardium is solved on: null when the myocardium is
-//  the whole mesh, and for a region without electro dictionaries (the solid
-//  of an electromechanics case) or without a myocardium (singleCell). The
-//  dictionaries are read by electroDictionaries, the one reader of their
-//  layout.
+//- The cellZone the myocardium is solved on; null for the whole mesh or a
+//  region without electro dictionaries
 word myocardiumZone
 (
     const Time& runTime,
@@ -178,9 +155,7 @@ rowLayout meshLayout
 }
 
 
-//- One row per cell of a cellZone of the undecomposed mesh. On a processor
-//  the rows are its cells of the zone, in ascending order, the cells of the
-//  myocardium mesh that fvMeshSubset builds there.
+//- One row per cell of a cellZone, in ascending cell order
 rowLayout zoneLayout
 (
     const Time& runTime,
@@ -254,10 +229,8 @@ bool matchesProcessors(const rowLayout& layout, const labelList& procRows)
 }
 
 
-//- The layout of a state file with these row counts: the undecomposed count
-//  for -decompose, one count per processor for reconstruction. Null when
-//  none matches; fatal when the mesh and a different zone layout both match.
-//  A zone that is the whole mesh is the mesh layout.
+//- The layout matching these row counts, or null; fatal when two
+//  different layouts match
 const rowLayout* layoutOf
 (
     const fileName& statePath,
@@ -549,7 +522,6 @@ label gatherBlock
         return 0;
     }
 
-    // Rows in ascending cell order, as the undecomposed block reads them
     const labelList order(sortedOrder(globalCells));
     labelList cells(order.size());
     scalarField data(order.size()*stride);
@@ -716,7 +688,6 @@ int main(int argc, char *argv[])
     }
     Info<< "Processors: " << nProcs << nl << endl;
 
-    // Processor databases and cell addressing
     PtrList<Time> procTimes(nProcs);
     List<labelList> addressing(nProcs);
     label nGlobalCells = 0;
@@ -779,8 +750,6 @@ int main(int argc, char *argv[])
 
     label nFiles = 0;
 
-    // The rows of a state file: the cells of the mesh, or with a myocardium
-    // cellZone the cells of the zone
     const rowLayout cellRows(meshLayout(addressing, nGlobalCells));
     const word zoneName(myocardiumZone(runTime, regionName, regionDir));
     autoPtr<rowLayout> zoneRowsPtr;
@@ -904,7 +873,6 @@ int main(int argc, char *argv[])
 
             for (const word& name : stateFiles(proc0Dir))
             {
-                // The row count of every processor's file chooses the layout
                 labelList procRows(nProcs);
                 forAll(procRows, proci)
                 {

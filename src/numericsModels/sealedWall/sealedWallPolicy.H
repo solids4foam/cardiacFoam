@@ -19,18 +19,7 @@ Namespace
     Foam::sealedWallPolicy
 
 Description
-    Which boundary patches of a potential are sealed walls, and the per-patch
-    wall-gradient states the field's owner publishes for the
-    sealedWallLeastSquares gradient scheme.
-
-    The states live on the field's mesh as the labelIOList
-    wallGradientPatches_<field>, one entry per boundary patch:
-    - stock:  the patch takes no part in the wall-cell treatment;
-    - sealed: no current crosses the patch; its face values carry no data;
-    - value:  the patch value is a boundary datum of the potential.
-
-    The gradient scheme finds the states from its gradient name:
-    grad(<field>) and grad(<field>.component(N)) both give <field>.
+    Sealed-wall patches of a potential and their per-patch wall-gradient states.
 
     The owner may also publish the unit conormals sigma n/|sigma n| of the
     sealed patches, as the volVectorField wallConormals_<field>; the hybrid
@@ -64,8 +53,7 @@ enum patchState : label
 //- True for a non-coupled patch on which the potential is sealed
 bool isSealed(const fvPatchScalarField& psiP);
 
-//- States of psi: sealed walls sealed, non-coupled fixed-value patches value,
-//- every other patch stock; every patch stock when seal is false
+//- States of psi: sealed, value or stock per patch; all stock if seal is false
 labelList wallStates(const volScalarField& psi, const bool seal);
 
 //- True if any state is sealed or value

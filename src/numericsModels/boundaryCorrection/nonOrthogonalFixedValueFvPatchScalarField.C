@@ -126,8 +126,6 @@ Foam::nonOrthogonalFixedValueFvPatchScalarField::correction
     const vectorField& ownerGrad
 ) const
 {
-    // Tangential part of C_f - C_P: the owner centre moved to the foot of
-    // the face normal through the face centre
     const vectorField n(patch().nf());
     const vectorField k((I - sqr(n)) & (patch().Cf() - patch().Cn()));
 

@@ -31,8 +31,7 @@ Foam::label Foam::prePaceToConvergence
     const scalar tolerance,
     const scalar absoluteTolerance,
     const label minBeats,
-    const label maxBeats,
-    const scalar beatComparisonInterval
+    const label maxBeats
 )
 {
     const PtrList<scalarField>* statesPtr = cell.ioStatesPtr();
@@ -48,13 +47,7 @@ Foam::label Foam::prePaceToConvergence
             << exit(FatalError);
     }
 
-    // stimPeriodS1 and beatComparisonInterval are ms; t and dt are s.
-    const scalar checkpoint =
-        (
-            (cell.stimulusProtocol().stimPeriodS1 > SMALL)
-          ? cell.stimulusProtocol().stimPeriodS1
-          : beatComparisonInterval
-        )*1e-3;
+    const scalar checkpoint = cell.stimulusProtocol().stimPeriodS1*1e-3;
 
     if
     (
@@ -74,10 +67,8 @@ Foam::label Foam::prePaceToConvergence
     scalarField dummyVm(1, 0.0);
     scalarField dummyIm(1, 0.0);
 
-    // Ionic state followed by the tension state
     auto fullState = [&]() -> scalarField
     {
-        // Re-read: batched models hand out a copy synced on access.
         const scalarField& ionicState = (*cell.ioStatesPtr())[0];
         if (!tension)
         {
@@ -96,7 +87,6 @@ Foam::label Foam::prePaceToConvergence
         reaction.advance(t0, h, dummyVm, dummyIm);
     };
 
-    // Every processor may pace its own single cell in parallel.
     OSstream& os =
         Pstream::parRun()
       ? static_cast<OSstream&>(Pout)
@@ -108,7 +98,6 @@ Foam::label Foam::prePaceToConvergence
 
     for (label beat = 0; beat < maxBeats; ++beat)
     {
-        // Absolute checkpoint times keep every comparison at the same phase.
         const scalar beatStart = t;
         const scalar beatEnd = scalar(beat + 1)*checkpoint;
         const label nFullSteps =
@@ -143,7 +132,6 @@ Foam::label Foam::prePaceToConvergence
 
             const scalar scale = absoluteTolerance + tolerance*max(mag(a), mag(b));
             const scalar change = mag(b - a);
-            // With a zero absolute tolerance, two exact zeros still agree.
             if (change > 0)
             {
                 const scalar error = scale > 0 ? change/scale : GREAT;

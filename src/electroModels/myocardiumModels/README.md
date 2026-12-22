@@ -10,6 +10,24 @@ The solvers for the heart tissue, plus the single-cell solver.
 
 The eikonal tissue model (`myocardiumModel eikonal`) has no solver here: `eikonalMyocardiumDomain`, in [electroDomains](../electroDomains/README.md), solves it itself.
 
+## Equations
+
+Monodomain:
+
+```text
+Cm * ∂Vm/∂t + Iion = ∇·(σ∇Vm)/χ + Istim
+```
+
+Bidomain:
+
+```text
+Cm * ∂Vm/∂t + Iion = ∇·(σᵢ∇(Vm + φₑ))/χ + Istim
+∇·(σᵢ∇Vm) + ∇·((σᵢ+σₑ)∇φₑ) = 0          (elliptic equation for φₑ)
+```
+
+With a bath (`torsoCoupling bath`) the `bidomainSolver` owns no `phiE`: it
+reads the heart `phiE` that `extracellularPotentialDomain` owns and writes.
+
 ## Folders
 
 ```text

@@ -19,31 +19,8 @@ Class
     Foam::probedOperator
 
 Description
-    A linear cell-to-cell operator C, given as a function x -> C x on the
-    cells of a mesh, stored as a sparse matrix by graph-coloured probing.
-
-    The sparsity pattern is a composition of cell-to-cell hops, outermost
-    first:
-    - face:  the cell and its face neighbours, across internal faces and
-             every coupled patch;
-    - point: the cell and the cells that share a point with it; with a
-             point-row set, only for the cells in the set, the face row
-             for every other cell (a gradient whose point stencil is
-             confined to some cells, e.g. the wall cells of
-             sealedWallLeastSquares).
-    Columns that share no row get the same colour (distance-2 colouring of
-    the pattern), and C x_c with x_c the indicator of colour c gives every
-    entry of that colour. An operator whose stencil exceeds the pattern, or
-    that is not linear, is not reproduced: apply() then differs from the
-    operator, which the caller checks on a test field (applyAbs() gives the
-    scale of the difference).
-
-    Rows are stored on their owning processor with global column ids. The
-    pattern and the colouring are built on the master, in global cell order,
-    so the master holds nCells times the row length labels.
-
-    apply() and applyTranspose() exchange off-processor column values and
-    contributions with the processors that own them.
+    A linear cell-to-cell operator stored as a sparse matrix by graph-coloured
+    probing.
 
 SourceFiles
     probedOperator.C
@@ -81,30 +58,29 @@ private:
 
     label nColours_;
 
-    // Row i: global column ids and values
+    //- Row i: global column ids and values
     labelListList columns_;
     List<scalarList> values_;
 
-    // Off-processor columns: compact slot of each entry (-1 for a local
-    // column), and per processor the slots it owns and the local cells it
-    // requests from this processor
+    //- Off-processor columns: compact slot of each entry (-1 for a local column),
+    //  and per processor its slots and the local cells it requests
     labelListList slots_;
     labelListList recvSlots_;
     labelListList sendCells_;
     label nRemote_;
 
-    // Cell graphs in global ids, rows in local cell order
+    //- Cell graphs in global ids, rows in local cell order
     labelListList faceGraph() const;
     labelListList pointGraph() const;
 
-    // Pattern rows of the global cells, on the master
+    //- Pattern rows of the global cells, on the master
     static labelListList composePattern
     (
         const List<labelListList>& graphs,
         const label nCells
     );
 
-    // Greedy distance-2 colouring of the pattern columns, global order
+    //- Greedy distance-2 colouring of the pattern columns, global order
     static labelList colourColumns
     (
         const labelListList& pattern,
@@ -114,7 +90,7 @@ private:
 
     void buildExchange();
 
-    // Values of x at the off-processor columns, by compact slot
+    //- Values of x at the off-processor columns, by compact slot
     scalarField remoteValues(const scalarField& x) const;
 
 

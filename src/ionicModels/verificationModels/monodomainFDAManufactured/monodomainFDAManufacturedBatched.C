@@ -94,7 +94,6 @@ namespace
             algebraicNames,
             V,
             -1,
-            // time in s, voltage in V
             1000, 1000, 0,
             nullptr
         };
@@ -357,6 +356,24 @@ void Foam::monodomainFDAManufacturedBatched::solveOnHost
 )
 {
     solveODEImpl(*this, stepStartTime, deltaT, Vm, Im);
+}
+
+
+void Foam::monodomainFDAManufacturedBatched::reactionAdvance(const cellBatch& batch) const
+{
+    reactionAdvanceImpl(*this, batch);
+}
+
+
+Foam::scalar Foam::monodomainFDAManufacturedBatched::endReaction
+(
+    label i,
+    const cellOdeInputs& input,
+    const cellSignals& stage,
+    unsigned exchanges
+)
+{
+    return endReactionImpl(*this, i, input, stage, exchanges);
 }
 
 

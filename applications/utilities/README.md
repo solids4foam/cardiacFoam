@@ -19,9 +19,6 @@ flowchart TB
         SI["setIonicRestartState<br/><i>seed per-region ionic states</i>"]
         RR["redistributeRestartState<br/><i>gather or scatter restart states</i>"]
     end
-    subgraph MECH["Mechanics only: f0"]
-        SF["setFibreField<br/><i>computes rule-based fibres f0</i>"]
-    end
     subgraph FLD["Fields"]
         TC["setTorsoOrganConductivityField<br/><i>torso and bath cases</i>"]
         SD["setFieldDimensions<br/><i>fix dimensions after an import</i>"]
@@ -35,11 +32,9 @@ flowchart TB
     end
     MESH ~~~ CELL
     FLD ~~~ PURK
-    MECH ~~~ POST
     classDef default fill:none,stroke:#8b949e,stroke-width:1px
     style MESH fill:none,stroke:#8b949e
     style FLD fill:none,stroke:#8b949e
-    style MECH fill:none,stroke:#8b949e
     style CELL fill:none,stroke:#8b949e
     style PURK fill:none,stroke:#8b949e
     style POST fill:none,stroke:#8b949e
@@ -52,7 +47,6 @@ flowchart TB
 | bring in an unstructured VTK mesh | `newVtkUnstructuredToFoam` | [README](newVtkUnstructuredToFoam/README.md) |
 | bring in a 1D Purkinje or line graph | `1DgraphToFoam` | [README](1DgraphToFoam/README.md) |
 | check whether my mesh is in metres, and rescale it | `checkMeshGeometry` | [README](checkMeshGeometry/README.md) |
-| generate rule-based fibres (mechanics only) | `setFibreField` | [README](setFibreField/README.md) |
 | assign conductivity per torso organ | `setTorsoOrganConductivityField` | [README](setTorsoOrganConductivityField/README.md) |
 | fix the dimensions recorded in a field file | `setFieldDimensions` | [README](setFieldDimensions/README.md) |
 | see which variables a cell model exposes | `listCellModelsVariables` | [README](listCellModelsVariables/README.md) |

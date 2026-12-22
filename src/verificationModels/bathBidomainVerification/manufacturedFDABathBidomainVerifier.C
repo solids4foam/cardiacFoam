@@ -77,8 +77,7 @@ Foam::scalar Foam::manufacturedFDABathBidomainVerifier::volumeMean
 }
 
 
-// Return the verificationModel sub-dictionary, which holds all
-// bath-bidomain verifier parameters (k, alpha, fdaBathVariant, enabled).
+//- The verificationModel sub-dictionary with the bath-bidomain parameters
 const dictionary&
 manufacturedFDABathBidomainVerifier::verificationDict() const
 {
@@ -101,11 +100,8 @@ manufacturedFDABathBidomainVerifier::manufacturedFDABathBidomainVerifier
 {
     const dictionary& cfg = verificationDict();
 
-    // k and alpha belong to the nested verificationModel dictionary.
     k_ = cfg.get<scalar>("k");
     alpha_ = cfg.get<scalar>("alpha");
-    // The FDA bidomain-with-bath boundary variant being verified, and with
-    // it the error metric
     variant_ = bathVariantNames.get("fdaBathVariant", cfg);
 }
 
@@ -335,12 +331,6 @@ void manufacturedFDABathBidomainVerifier::postProcess
     scalarField phiEExact;
     computeManufacturedFDABathPhiE(phiEExact, phiEX, t, k_, alpha_, se);
 
-    // With an electrode pair every boundary condition on phiE is a flux, so
-    // the exact solution carries an arbitrary C(t) and the computed field is
-    // pinned by an unrelated reference cell. Comparing them directly would
-    // measure that gauge difference rather than the discretisation error, so
-    // both fields are shifted to zero volume-weighted mean first. The ground
-    // variant has a Dirichlet patch fixing the constant and is compared as is.
     scalarField phiEComputed(phiEValues);
     if (variant_ == bathVariant::electrodePair)
     {
@@ -360,8 +350,6 @@ void manufacturedFDABathBidomainVerifier::postProcess
             phiIValues[i] = VmValues[i] + phiEValues[i];
         }
 
-        // phiI = Vm + phiE inherits phiE's arbitrary constant, so it needs
-        // the same gauge removal as phiE in the electrodePair variant.
         if (variant_ == bathVariant::electrodePair)
         {
             phiIValues -= volumeMean(mesh, phiIValues);
@@ -412,7 +400,6 @@ void manufacturedFDABathBidomainVerifier::postProcess
     const auto u2Norms = computeNorms(mesh, u2Values, u2Exact);
     const auto u3Norms = computeNorms(mesh, u3Values, u3Exact);
 
-    // Bulk, boundary-adjacent and interface-band parts of the field errors and of their cell gradients
     const auto VmAt = [&](const point& c)
     {
         return manufacturedFDABathVmAt(c, t, alpha_, se);

@@ -46,17 +46,22 @@ namespace Foam
 {
     const ionicModelFamilyInfo& GaurFamilyInfo()
     {
-        static const ionicModelFamilyInfo info
+        static const ionicModelFamilyInfo info = []()
         {
-            NUM_CONSTANTS,
-            NUM_STATES,
-            NUM_ALGEBRAIC,
-            GaurCONSTANTS_NAMES,
-            GaurSTATES_NAMES,
-            GaurALGEBRAIC_NAMES,
-            cell_v,
-            cai
-        };
+            ionicModelFamilyInfo i
+            {
+                NUM_CONSTANTS,
+                NUM_STATES,
+                NUM_ALGEBRAIC,
+                GaurCONSTANTS_NAMES,
+                GaurSTATES_NAMES,
+                GaurALGEBRAIC_NAMES,
+                cell_v,
+                cai
+            };
+            i.takesSignals = couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE);
+            return i;
+        }();
         return info;
     }
 }
@@ -75,7 +80,6 @@ Foam::Gaur::Gaur
     RATES_(num)
 {
 
-    // First, set tissue using base logic and overrides
     ionicModel::setTissueFromDict();
     forAll(STATES_, i)
     {
@@ -135,11 +139,6 @@ Foam::scalarField Foam::Gaur::constantsForTissue
     scalarField rates(NUM_STATES, 0.0);
     scalarField states(NUM_STATES, 0.0);
 
-    // Note: unlike ToRORd_dynCl, Gaur's CellML core (GaurinitConsts) does
-    // not branch on tissueFlag at all -- it always returns the same bulk
-    // porcine-fitted baseline. All endo/M/epi (or any namedRegions) tissue
-    // differentiation for Gaur comes entirely from ionicConstantOverrides,
-    // applied below.
     GaurinitConsts
     (
         constants.data(), rates.data(), states.data(), tissueFlag, dict()
@@ -164,9 +163,6 @@ Foam::scalarField Foam::Gaur::initialStatesForTissue
     scalarField rates(NUM_STATES, 0.0);
     scalarField states(NUM_STATES, 0.0);
 
-    // See the note in constantsForTissue() above: tissueFlag is unused by
-    // GaurinitConsts, so these initial states are identical regardless of
-    // tissueFlag.
     GaurinitConsts
     (
         constants.data(), rates.data(), states.data(), tissueFlag, dict()
@@ -184,7 +180,10 @@ const Foam::ionicModelFamilyInfo& Foam::Gaur::familyInfo() const
     return GaurFamilyInfo();
 }
 
-Foam::scalar Foam::Gaur::finishPoint(label i, scalar tEnd)
+Foam::scalar Foam::Gaur::finishPoint
+(
+    label i, scalar tEnd, const scalar* signals
+)
 {
     scalarField& STATESI = STATES_[i];
     scalarField& ALGEBRAICI = ALGEBRAIC_[i];
@@ -198,7 +197,8 @@ Foam::scalar Foam::Gaur::finishPoint(label i, scalar tEnd)
         STATESI.data(),
         ALGEBRAICI.data(),
         solveVmWithinODESolver(),
-        stimulusProtocol()
+        stimulusProtocol(),
+        signals ? &signals[int(CouplingSignal::TROPONIN_BINDING_RATE)] : nullptr
     );
     return ALGEBRAICI[Iion_cm];
 }
@@ -241,7 +241,8 @@ void Foam::Gaur::evaluateIonicCurrent
 
 void Foam::Gaur::nativeRates
 (
-    label i, scalar t, const scalar* y, scalar* dydt
+    label i, scalar t, const scalar* y, scalar* dydt,
+    const scalar* signals
 ) const
 {
     scalarField ALGEBRAIC_TMP(NUM_ALGEBRAIC, 0.0);
@@ -254,7 +255,8 @@ void Foam::Gaur::nativeRates
         const_cast<scalar*>(y),
         ALGEBRAIC_TMP.data(),
         solveVmWithinODESolver(),
-        stimulusProtocol()
+        stimulusProtocol(),
+        signals ? &signals[int(CouplingSignal::TROPONIN_BINDING_RATE)] : nullptr
     );
 
     if (!solveVmWithinODESolver())
@@ -319,7 +321,7 @@ void Foam::Gaur::sweepCurrent
 
         ::GaurcomputeVariables
         (
-            0.0,                       // VOI
+            0.0,
             CONSTANTS_.data(),
             RATESI.data(),
             STATESI.data(),

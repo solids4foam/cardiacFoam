@@ -19,9 +19,8 @@ Class
     Foam::batchedActiveTensionCore
 
 Description
-    Compact storage core for batched GPU-oriented active tension models. It owns
-    the SoA state/rate/algebraic buffers and the cell gather/scatter helpers
-    used by the host-side execution wrapper.
+    State-major state, rate and algebraic storage of the batched active tension
+    models.
 
 Author
     Simao Nieto de Castro, UCD.

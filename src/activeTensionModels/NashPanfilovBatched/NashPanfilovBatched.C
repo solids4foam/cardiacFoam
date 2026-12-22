@@ -25,6 +25,7 @@ License
 #ifdef HAS_CUDA
 namespace Foam
 {
+void launchNashPanfilovMountedRates(const mountedTensionArgs&);
 void launchNashPanfilovBatchKernel
 (
     const double* driveSignals,
@@ -79,20 +80,8 @@ Foam::NashPanfilovBatched::NashPanfilovBatched
     batchedActiveTensionModel(dict, num, NUM_STATES, NUM_ALGEBRAIC),
     CONSTANTS_(NUM_CONSTANTS, 0.0)
 {
-    const word requestedSignal = dict_.lookupOrDefault<word>("couplingSignal", "Vm");
-
-    if (!(requestedSignal == "Vm" || requestedSignal == "vm"))
-    {
-        FatalErrorInFunction
-            << "Unknown NashPanfilovBatched 'couplingSignal' value: "
-            << requestedSignal << nl
-            << "Valid option is: Vm."
-            << abort(FatalError);
-    }
-
     Info<< nl << "Initialize NashPanfilovBatched constants:" << nl;
 
-    // Default Initialization
     CONSTANTS_[AC_Vp] = 20.0;
     CONSTANTS_[AC_Vr] = -80.0;
     CONSTANTS_[AC_Vth] = -70.0;
@@ -154,7 +143,6 @@ void Foam::NashPanfilovBatched::prepareCUDAInputs
     const scalarField& lambda
 ) const
 {
-    // NashPanfilov receives Vm through its dedicated device drive buffer.
     (void)driveSignals;
     (void)lambda;
 }
@@ -177,6 +165,12 @@ void Foam::NashPanfilovBatched::launchCUDAKernel() const
         cuda_.d_rates,
         cuda_.d_algebraics
     );
+}
+
+
+void Foam::NashPanfilovBatched::launchMountedRates(mountedTensionArgs args) const
+{
+    launchNashPanfilovMountedRates(args);
 }
 
 

@@ -52,8 +52,11 @@ class Gaur
     public configuredIonicModel
 {
     const ionicModelFamilyInfo& familyInfo() const override;
-    void nativeRates(label, scalar, const scalar*, scalar*) const override;
-    scalar finishPoint(label, scalar) override;
+    void nativeRates
+    (
+        label, scalar, const scalar*, scalar*, const scalar*
+    ) const override;
+    scalar finishPoint(label, scalar, const scalar*) override;
 
     // Private Data
 
@@ -73,6 +76,16 @@ class Gaur
 
         //- No copy assignment
         void operator=(const Gaur&) = delete;
+
+public:
+
+        //- The two cytosolic calcium regions, mixed by volume for the
+        //  published calcium
+        label calcium2StateIndex() const override { return cai2; }
+        scalar calcium1Fraction() const override
+        {
+            return CONSTANTS_[AC_vmyo1frac];
+        }
 
 protected:
 
@@ -141,7 +154,7 @@ protected:
 
         virtual List<word> supportedDimensions() const override
         {
-            return {}; //No dimensions flag
+            return {};
         }
 
         // Constructors

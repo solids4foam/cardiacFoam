@@ -19,16 +19,7 @@ Function
     reportCompatibilityImbalance
 
 Description
-    Discrete imbalance of a pure-Neumann potential equation: the sum of its
-    source and of its non-coupled boundary coefficients, which must vanish
-    for the singular system to have a solution. The equation is not changed.
-
-    The continuum problem is compatible. For a conservative operator with
-    insulated walls the imbalance is round-off; a non-zero value comes from
-    a non-conservative source, a wall that is not insulated, or unbalanced
-    surface currents. The reference cell of the solve absorbs it, so it is
-    reported, relative to the sum of the magnitudes of the same terms, every
-    time the equation is assembled.
+    Discrete imbalance of a pure-Neumann potential equation.
 
 SourceFiles
     compatibilityImbalance.C

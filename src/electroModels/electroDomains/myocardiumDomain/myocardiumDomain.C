@@ -269,7 +269,7 @@ myocardiumDomain::myocardiumDomain
     ),
     activationThreshold_
     (
-        myocardiumDict_.lookupOrDefault<scalar>("activationThreshold", 0.0)
+        myocardiumDict_.lookupOrDefault<scalar>("activationThreshold", -0.04)
     ),
     setDeltaT_(true),
     electroporationPtr_
@@ -335,8 +335,6 @@ myocardiumDomain::myocardiumDomain
             << exit(FatalError);
     }
 
-    // sbdf2 extrapolates Iion into the implicit diffusion solve; the
-    // explicit update reads the integrated Iion and would stay first order
     if (usesSbdf2Scheme() && useExplicitAlgorithm_)
     {
         FatalErrorInFunction
@@ -354,7 +352,6 @@ myocardiumDomain::myocardiumDomain
             << "same first-order start-up as a run from t = 0." << endl;
     }
 
-    // Without a Vm file each cell starts from its ionic model's initial state
     if
     (
         !verificationModelPtr_
@@ -379,8 +376,6 @@ myocardiumDomain::myocardiumDomain
 
     if (diffusionSolverPtr_->hasExtracellularPotential())
     {
-        // The solver's own phiE; with a bath the bath grants its global
-        // phiE when it binds (bindExternalPhiE)
         if (volScalarField* phiEPtr = diffusionSolverPtr_->ownedPhiEPtr())
         {
             bindBidomainField(*phiEPtr);
@@ -391,7 +386,6 @@ myocardiumDomain::myocardiumDomain
 
     initialiseProcessing();
 
-    // Restored tissue never enters the single-cell pacing loop.
     if (!readRestartState())
     {
         prePacingPtr_ =
@@ -536,18 +530,8 @@ void myocardiumDomain::initialiseProcessing()
 }
 
 
-void myocardiumDomain::advance(scalar t0, scalar dt)
-{
-    advance(t0, dt, nullptr);
-}
-
-
 void myocardiumDomain::prepareTimeStep(scalar t0, scalar dt)
 {
-    // Reset the source field and apply the 3D external box stimulus.
-    // Called by the advance scheme BEFORE any domain coupling deposits
-    // current into sourceField_.  Keeping this here ensures that coupling
-    // current added by preparePrimaryCoupling survives into the FVM solve.
     updateExternalStimulusCurrent(sourceField_, externalStimulus_, t0);
 
     IionOldOld_ = IionOld_;
@@ -612,6 +596,7 @@ void myocardiumDomain::bindCellReaction
 )
 {
     reaction_.bind(tension, options, stretch, ta, tensionLoaded);
+    reaction_.report();
 }
 
 tmp<volScalarField> myocardiumDomain::ionicCurrentForImplicitDiffusion() const
@@ -654,8 +639,6 @@ void myocardiumDomain::advance
 
 void myocardiumDomain::solveReactionStep(scalar t0, scalar dt)
 {
-    // The constructor admits sbdf2 only with an ionic model that takes the
-    // Vm rate
     if (usesSbdf2VmRate())
     {
         ionicModel_.setVmRate(VmRate_);
@@ -738,7 +721,6 @@ void myocardiumDomain::solveDiffusionStepOnce
 
 void myocardiumDomain::finalizeDiffusionStep(scalar t0, scalar dt)
 {
-    // Move Iion onto its own time level now that Vm(t) is known
     if (usesSbdf2Scheme())
     {
         refreshIonicCurrent(t0 + dt);
@@ -805,9 +787,6 @@ scalar myocardiumDomain::suggestExplicitDeltaT(scalar maxCo) const
 
     const surfaceScalarField& deltaCoeffs = mesh().deltaCoeffs();
 
-    // dx^2/D over the internal faces and the coupled boundary faces, so that a
-    // decomposed mesh gives the limit of the undecomposed one: the faces on a
-    // processor boundary are internal faces of the whole mesh
     scalar minRatio = GREAT;
     forAll(Df, facei)
     {
@@ -905,7 +884,6 @@ bool myocardiumDomain::readRestartState()
 
 bool myocardiumDomain::hasStartTimeVm() const
 {
-    // A sub-mesh myocardium reads its fields from the support mesh
     const fvMesh& fileMesh =
     (
         meshSubsetPtr_.valid() && meshSubsetPtr_->hasSubMesh()
@@ -927,7 +905,6 @@ bool myocardiumDomain::hasStartTimeVm() const
 
 void myocardiumDomain::setVmFromRestartState()
 {
-    // A Vm file at the start time holds the more recent potential
     if (hasStartTimeVm())
     {
         return;

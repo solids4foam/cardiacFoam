@@ -1,5 +1,7 @@
 EXE_INC = \
     -I$(LIB_SRC)/ODE/lnInclude \
-    -I../couplingModels/lnInclude
+    -I../couplingModels/lnInclude \
+    $(if $(CARDIAC_ENABLE_CUDA),-DHAS_CUDA -I$(CUDA_HOME)/include)
 
-LIB_LIBS = -lODE
+LIB_LIBS = -lODE \
+    $(if $(CARDIAC_ENABLE_CUDA),-L$(CUDA_HOME)/lib64 -lcudart)

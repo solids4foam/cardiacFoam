@@ -107,7 +107,6 @@ Foam::autoPtr<Foam::electroModel> Foam::electroModel::New
     bool deferPrePacing
 )
 {
-    // Pre-read the electroModel of electroProperties alone
     const word modelType
     (
         electroDictionaries::readElectroModel(runTime, region)

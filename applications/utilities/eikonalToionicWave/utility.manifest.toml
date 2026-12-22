@@ -12,7 +12,8 @@ along each cell's template. Output goes to <case>/wave, a case of its own
 whose mesh is a link to the case's mesh and which opens in ParaView as
 wave/wave.foam; the solver's time directories are not touched.
 -ionicModel restricts the output to one block of the templates' ionicModels.
--activeTension <model> also writes Ta (Pa): that activeTensionModel run once per
+-activeTension also writes Ta (Pa): the activeTensionModel of
+constant/activeTensionProperties, with its own ODESolver, run once per
 template, isometric, driven by the template's Cai, and shifted by each cell's
 activation time like Vm and Cai. The time step is compared with each
 template's sample step and upstroke time.
@@ -25,4 +26,4 @@ outputs = [
   "wave/wave.foam",
 ]
 
-example = "eikonalToionicWave -case <caseDir> -dt 5e-3 -activeTension LandNiedererTWorld"
+example = "eikonalToionicWave -case <caseDir> -dt 5e-3 -activeTension"

@@ -56,8 +56,23 @@ void launchBatchedEulerStepKernel(const batchedDeviceArgs& args);
 //- Im = IionScale*support[IionSlot]
 void launchBatchedScaleIonKernel(const batchedDeviceArgs& args);
 
-// Apply the tissue solver's linearly extrapolated voltage to the voltage
-// slice of a device-resident SoA state array before evaluating ionic rates.
+//- Voltage (mV) and calcium of every cell into the signal rows vm and cai;
+//  calcium is the volume mix of cai and cai2 when cai2StateI >= 0
+void launchBatchedPublishKernel
+(
+    const double* d_states,
+    int nCells,
+    int vmStateI,
+    double span,
+    double offset,
+    int caiStateI,
+    int cai2StateI,
+    double cai1Fraction,
+    double* d_vm,
+    double* d_cai
+);
+
+//- Write the extrapolated Vm into the voltage row of the device states
 void launchBatchedVmExtrapolantKernel
 (
     double* d_states,
@@ -69,12 +84,8 @@ void launchBatchedVmExtrapolantKernel
     double modelStartTime
 );
 
-// Second-order Rush-Larsen: the fast non-gate states take their rate at the
-// start state from the midpoint linearisation,
-// rate += selfDerivative*(yStart - yMidpoint).
-// states/slots: state index and support slot of the self-derivative.
-// Coupled states add the cross terms,
-// rate[coupledState] += support[coupledSlot]*(yStart - yMidpoint)[coupledOther].
+//- Fast states of an RL2 full step: rate += selfDerivative*(yStart - yMid),
+//  plus the cross terms of coupled states
 constexpr int maxBatchedFastStates = 16;
 constexpr int maxBatchedCoupledTerms = 8;
 
@@ -112,8 +123,7 @@ void launchBatchedMidpointRateCorrectionKernel
 
 class batchedIonicCoreCUDA
 {
-    // Exact host snapshot: constants can change in place, so pointer identity
-    // is insufficient to decide whether the device copy is current.
+    //- Host copy of the uploaded constants, compared by value
     std::vector<double> uploadedConstants_;
     std::size_t nConstants_ = 0;
     std::size_t nCells_ = 0;
@@ -129,7 +139,7 @@ public:
     double* d_Im        = nullptr;
     double* d_vmStateStart = nullptr;
     double* d_vmStateRate = nullptr;
-    // Start state of an RL2 substep; allocated on first use
+    //- Start state of an RL2 substep; allocated on first use
     double* d_statesStart = nullptr;
     std::size_t statesBytes = 0;
 
@@ -142,8 +152,7 @@ public:
     batchedIonicCoreCUDA(const batchedIonicCoreCUDA&) = delete;
     batchedIonicCoreCUDA& operator=(const batchedIonicCoreCUDA&) = delete;
 
-    // The host now owns a replacement state. A pending device readback must
-    // never overwrite it, and the next device advance must upload every row.
+    //- Mark the host states as replaced: the next device advance uploads them
     void markHostStatesModified()
     {
         hostDirty = true;
@@ -222,9 +231,7 @@ public:
                 << "Cell-constant upload does not match CUDA storage"
                 << exit(FatalError);
         }
-        // Raw uploads invalidate the revision supplied by a cached caller.
         cellConstantsRevisionValid_ = false;
-        // Homogeneous models never use this potentially large table.
         if (!d_cellConstants)
         {
             CARDIAC_CUDA_CHECK(cudaMalloc
@@ -239,8 +246,7 @@ public:
         ));
     }
 
-    // The owner must increment revision whenever the exact table contents
-    // change. Allocation and raw uploads invalidate this resident revision.
+    //- Upload per-cell constants unless the resident copy has this revision
     bool uploadCellConstants
     (
         const double* h_cellConstants,

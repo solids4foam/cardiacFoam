@@ -28,10 +28,7 @@ namespace Foam
 namespace
 {
 
-// The explicit part is linear and the probing exact, so the linearity,
-// reproduction and transpose defects are round-off of the assembly and of
-// the probed sums; a scheme that is not linear or whose stencil exceeds the
-// probing pattern gives defects far above round-off
+// Tolerances of the linearity, reproduction and transpose checks
 const scalar linearityTolerance = 1e-11;
 const scalar reproductionTolerance = 1e-11;
 const scalar transposeTolerance = 1e-12;
@@ -144,13 +141,6 @@ tmp<scalarField> leadFieldAdjoint::centreField(const label seed) const
     const vector origin(gMin(C));
     const scalar h = cbrt(gMin(mesh.V().field()));
 
-    // r = fract(43758.5453 sin(x.a + 1.618 seed)) - 1/2, x the cell centre
-    // in units of h from the global origin: a value in [-1/2, 1/2) without
-    // a pattern from cell to cell, the same for a cell in serial and in
-    // parallel. a and 43758.5453 are arbitrary incommensurate hash
-    // constants (those of the common sin-hash one-liner, a third component
-    // added for 3D); 1.618 shifts the phase so that each seed gives
-    // another field
     const vector a(12.9898, 78.233, 37.719);
 
     tmp<scalarField> tr(new scalarField(C.size()));
@@ -255,8 +245,6 @@ tmp<scalarField> leadFieldAdjoint::matrixProduct
     const bool abs
 )
 {
-    // The diagonal the linear solver sees: with every patch's internal
-    // coefficients, coupled ones included
     lduMatrix A(M);
     scalarField& diag = A.diag();
     forAll(M.internalCoeffs(), patchI)
@@ -269,7 +257,6 @@ tmp<scalarField> leadFieldAdjoint::matrixProduct
         }
     }
 
-    // Amul subtracts the interface coefficient times the neighbour value
     FieldField<Field, scalar> interfaceCoeffs(M.boundaryCoeffs());
     if (abs)
     {

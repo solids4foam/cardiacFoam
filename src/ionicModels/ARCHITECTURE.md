@@ -6,54 +6,27 @@ selected from the `ionicModel` entry of the dictionary the caller passes:
 `ionicProperties` for the myocardium, the `ionic` sub-dictionary of a
 `conductionSystemProperties` entry for a conduction network.
 
-The compiled model set, from `src/ionicModels/Make/files`:
+`Make/files` compiles one folder per model: a scalar `<Model>`, a batched
+(SoA) `<Model>Batched`, and the manufactured-solution wrappers under
+`verificationModels/`. The model list is in [README.md](README.md).
 
-Scalar models: `AlievPanfilov`, `BuenoOrovio`, `Courtemanche`, `Fabbri`,
-`Gaur`, `Grandi`, `PerisYague`, `Stewart`, `TNNP`, `ToRORd_dynCl`,
-`Trovato`, `TWorld`.
+## Library dependencies
 
-Batched (SoA) models: `AlievPanfilovBatched`, `BuenoOrovioBatched`,
-`CourtemancheBatched`, `FabbriBatched`, `GaurBatched`, `GrandiBatched`,
-`PerisYagueBatched`, `StewartBatched`, `TNNPBatched`, `ToRORd_dynClBatched`,
-`TrovatoBatched`, `TWorldBatched`.
-
-Verification models: `monodomainFDAManufactured`, `bidomainFDAManufactured`,
-`bathBidomainFDAManufactured`.
+Links `cellOdeModels`, `genericWriter` and the OpenFOAM `finiteVolume`,
+`meshTools` and `ODE` libraries. It includes the headers of `couplingModels`
+(`ElectromechanicalSignalProvider`) and, when CUDA is enabled, links the CUDA
+runtime.
 
 ## Directory layout
 
 ```text
 src/ionicModels/
-├── ionicModel/                    # Base class, factory, selectors, batched/GPU support headers
-├── ionicPopulations/              # The ionic populations of a domain, built from ionicProperties
-├── ionicTemplates/                # Per-region Vm and Cai single-cell templates, templateSignalProvider
-├── verificationModels/
-│   ├── monodomainFDAManufactured/     # Manufactured monodomain ionic wrapper
-│   ├── bidomainFDAManufactured/       # Manufactured bidomain ionic wrapper
-│   └── bathBidomainFDAManufactured/   # Manufactured bath-bidomain ionic wrapper
-├── AlievPanfilov/
-├── AlievPanfilovBatched/
-├── BuenoOrovio/
-├── BuenoOrovioBatched/
-├── Courtemanche/
-├── CourtemancheBatched/
-├── Fabbri/
-├── FabbriBatched/
-├── Gaur/
-├── GaurBatched/
-├── Grandi/
-├── GrandiBatched/
-├── PerisYague/
-├── PerisYagueBatched/
-├── Stewart/
-├── StewartBatched/
-├── TNNP/
-├── TNNPBatched/
-├── ToRORd_dynCl/
-├── ToRORd_dynClBatched/
-├── Trovato/
-├── TrovatoBatched/
-├── TWorld/
+├── ionicModel/            # Base classes, factory, selectors, batched/GPU headers
+├── ionicPopulations/      # The ionic populations of a domain, built from ionicProperties
+├── ionicTemplates/        # Per-region Vm and Cai single-cell templates, templateSignalProvider
+├── verificationModels/    # Manufactured ionic wrappers (monodomain, bidomain, bath bidomain)
+├── <Model>/               # One scalar model
+├── <Model>Batched/        # Its batched (SoA) counterpart
 ├── Make/
 └── lnInclude/
 ```
@@ -91,13 +64,21 @@ addToRunTimeSelectionTable(ionicModel, MyModel, dictionary);
 - `compositeIonicModel` — one member ionic model per `ionicModels` block, each on its own integration points
 - `ionicConstantOverrides` — the scale and set operations of an `ionicConstantOverrides` block on the model constants, global, per tissue or per region
 - `configuredIonicModel` — shared scalar integration, accepted states and heterogeneity support
-- `batchedIonicCore` — compact SoA storage helpers for batched execution
+- `batchedIonicCore`, `batchedIonicKernels`, `batchedDeviceKernel`,
+  `batchedRushLarsenEntry`, `batchedIonicCoreCUDA` — SoA storage, host and
+  device kernel entry points of batched execution
 - `batchedIonicModel` — reusable batched execution base
 - `configuredBatchedIonicModel` — heterogeneity support layer for batched models (provides `HETEROGENEOUS_CONSTANTS_` and forwarding overrides) and the shared model construction: a model supplies `initConsts`, the base builds its constants, initial states and per-tissue constants
 - `batchedKernelExecution` — batched execution helpers
+- `rushLarsenUpdate`, `ionicNumerics`, `safeSigmoid` — shared update and
+  numerical helpers of the model equations
 
-These headers are the shared infrastructure behind all 12 `<Model>Batched`
-classes and every scalar model in `Make/files`.
+`ionicTemplates/` builds the per-region `Vm` and `Cai` single-cell templates;
+`templateSignalProvider` serves them as an `ElectromechanicalSignalProvider`
+(used by `eikonalECG`).
+
+These headers are the shared infrastructure behind every `<Model>Batched`
+class and every scalar model.
 
 ## Effective derived-class contract
 
@@ -120,38 +101,71 @@ the base provides `solveODE` and `derivatives`. Implement these hooks in each mo
 - `nEqns() const` specifies the full standalone state width.
 
 A standalone scalar model advances its own state rows with its own
-`ODESystem` and `odeSolver()`. A prescribed voltage
-ramp enters the voltage rate as
-`VmRateSI * vmInputScale()/timeScale()`, in native voltage per native
-time. Batched models advance with the fixed `euler` or `RL1` plan
-of their `ODESolver` block, or adaptively one cell at a time.
+`ODESystem` and `odeSolver()`. A prescribed voltage ramp enters the voltage
+rate as `VmRateSI * vmInputScale()/timeScale()`, in native voltage per native
+time. Batched models advance with the fixed `euler`, `RL1` or `RL2`
+method of their `ODESolver` block.
 Manufactured models and device kernels keep their own execution.
 
 ## Cell ODE capability
 
 `cellOde()` returns the model's [cellOdeModel](../cellOdeModels/README.md),
 used when the core integrates the ionic model together with a tension
-model. `ionicReactionBlock` provides it for every configured scalar and
-batched model: the full native state, voltage as a state signal and
-calcium when the model has a cytosolic calcium state. T-World provides its
-own block without the contraction states; its troponin occupancy comes
-from its own extra slot, or from `LandNiedererTWorld` with troponin
-feedback.
+model. `ionicSignalBlock` publishes the full native state of every
+configured model: voltage as a state signal and calcium when the model
+has a cytosolic calcium state. `ionicReactionBlock` adds the rates of a
+scalar model; `batchedIonicReactionBlock` lets a batched model advance its
+own block. A model reads another model's signal only through its family's
+`takesSignals`: its block requires them, and its rates receive the values
+of the cell system's signals (`nativeRates`, `finishPoint`, and the batched
+`evaluateHotPathWithSignals`).
 
-The core calls three further hooks:
+The core calls further hooks:
 
-- `prepareReaction(i, volts, input)` sets the voltage state from the PDE
-  when the domain holds the voltage, and selects the model's stimulus
-  protocol when the model integrates its own voltage.
+- `prepareReaction(i, volts, input)` selects how the cell takes its
+  voltage and stimulus, and sets the voltage state from the PDE for a
+  scalar model.
+- `beginReaction(start, dt, Vm)` starts the interval of all the model's
+  points. A batched model on fixed steps sets it up as its own step does:
+  the voltage through `vmToState`, the SBDF2 extrapolant, the method.
 - `cellStorage(links)` lends the model's state storage as a
   `cellStateView`.
-- `reactionCurrent(i, t, stage, links)` evaluates the accepted state and
-  returns the ionic current.
+- `endReaction(i, input, stage, links)` evaluates point i at the end of
+  the interval, synchronises its outputs and returns the ionic current;
+  `endReactions(current)` does so for every point of a system on the
+  device;
+  `finishReaction()` closes the interval of all the points. A scalar
+  model evaluates through `reactionCurrent(i, t, stage, links)`.
+
+A batched model on fixed steps integrates its own block in the shared
+system (`batchedIonicReactionBlock`): each substep evaluates its cells with
+the hot path of its own step and updates them with its own rule (gates,
+fast states, coupled pairs, RL2), with the same time arithmetic, voltage
+and end evaluation: the per-cell substep and end of
+`BatchedKernelModelPolicy` serve both. A model whose equations read a
+signal of another model overrides `evaluateHotPathStateWithSignals`.
+As with `solveOnHost`, each final class implements
+`reactionAdvance` and `endReaction` with `reactionAdvanceImpl(*this, ...)`
+and `endReactionImpl(*this, ...)`, so that the substep calls the model's
+hot path without dispatch, as its own step does. The block publishes the
+voltage and calcium of a cell from those two states only.
+
+On the device a mounted batched model runs the kernels of its own device
+step: `solveOnDevice` is `beginDeviceInterval`, then per substep
+`deviceVoltage` (the extrapolated voltage) and `deviceSubstep` (its fused,
+Rush-Larsen or RL2 kernels), then `endDeviceInterval` (the current). In a
+system on the device, `beginReaction` opens the same interval, the block's
+`publishDevice` applies the substep voltage and writes VM (mV) and CAI to
+the system's signal rows, `advanceDevice` runs `deviceSubstep`, and
+`endReactions` closes the interval and returns the current of every point.
+A model is
+on the device when `batchedBackend` selects it; `useHost()` brings its states
+to the host when the system runs there.
 
 A model integrating a slice of a coupled cell reports voltage in mV and
 calcium in mM, and returns rates per ms.
 
-Common optional overrides used in the current tree:
+Optional overrides:
 
 - `supportedTissueTypes()`
 - `supportedDimensions()`
@@ -163,41 +177,31 @@ Common optional overrides used in the current tree:
 
 **Heterogeneity support:** scalar models gain it by inheriting from
 `configuredIonicModel` rather than overriding `configureIonicHeterogeneity(...)`
-directly. Exception: `ToRORd_dynCl` overrides this method to apply per-cell
-initial-state blending via its own `HETEROGENEOUS_INITIAL_STATES_` member.
-Batched models inherit from `configuredBatchedIonicModel` and return all three
-anatomical tissue types from `supportedTissueTypes()`.
+directly. `ToRORd_dynCl` overrides it to apply per-cell initial-state
+blending through its own `HETEROGENEOUS_INITIAL_STATES_` member; `TWorld`
+overrides it to forward to `ionicHeterogeneityOrchestrator`.
+Batched models inherit from `configuredBatchedIonicModel`; each returns its
+own tissue types from `supportedTissueTypes()`.
 
 ## Tissue and dimension selection
 
-Selection is centralised in `ionicSelector`:
-
-- `selectTissue(...)` reads `tissue`
-- `selectDimension(...)` reads `dimension`
-
-Default tissue names: `epicardialCells`, `mCells`, `endocardialCells`,
-`myocyte`. Default geometric dimensions: `1D`, `2D`, `3D`. Physiological
-models use `tissue`; manufactured models use `dimension`.
+Selection is centralised in `ionicSelector`: `selectTissue(...)` reads
+`tissue` (physiological models) and `selectDimension(...)` reads `dimension`
+(manufactured models).
 
 ## ODE solver integration
 
-The ionic dictionary supplies an `ODESolver` block. The shared
-[integration plan](../cellOdeModels/README.md#model-settings) validates
-it for standalone and coupled models. Scalar models need an adaptive
-solver; batched models accept the fixed `euler` and `RL1` methods
-as well.
+The ionic dictionary supplies an `ODESolver` block, and the model family
+selects its method there ([model settings](../cellOdeModels/README.md#model-settings)):
+scalar models an OpenFOAM ODE solver, batched models `euler`, `RL1` or
+`RL2`.
 
 ## Stimulus handling
 
 The base class stores a `StimulusProtocol` loaded via
-`stimulusIO::loadStimulusProtocol(dict)`. Standard ionic models typically use
-`singleCellStimulus`-style inputs. A caller that marks a cell as
-stimulated over an interval evaluates the protocol at `trialTime`, which
-places the trial inside or after the first pulse; `activationPulseDuration`
-gives that pulse's duration in ms for a cell excited at its activation time,
-and stops when the protocol has no such pulse. Manufactured models provide
-their own
-analytical behaviour and generally skip this path. Stimulus setup lives at the
+`stimulusIO::loadStimulusProtocol(dict)`. `activationPulseDuration()` returns the duration of the first protocol pulse
+for a cell excited at its activation time. Manufactured models provide their
+own analytical behaviour and skip this path. Stimulus setup lives at the
 ionic-model layer, separate from the PDE-level external-stimulus blocks used
 by spatial solvers.
 
@@ -208,14 +212,6 @@ provides metadata and storage hooks: state names, algebraic names, constant
 names, and state/algebraic/rate storage pointers. This metadata drives
 single-cell trace output, export of selected variables to `volScalarField`s,
 debug output filtering, and coupling-signal discovery.
-
-```text
-outputVariables
-{
-    export (...);
-    debug  (...);
-}
-```
 
 ## Coupling signals
 
@@ -228,29 +224,13 @@ implementation.
 ## Tissue heterogeneity
 
 Ionic models can optionally support spatial heterogeneity of cellular
-phenotypes through the `ionicHeterogeneity` dictionary block, letting endo/M/
-epi (or other) tissue types coexist on one mesh via smooth or sharp
-transitions, or named mesh regions.
-
-- `namedRegions`: field-value-based regions with optional blending; endo/M/epi
-  transmural bands are expressed as three regions tiling `[0,1]`.
-- `cellZoneRegions`: hard-boundary mesh cell-zone assignment.
-- `mode` is required whenever `ionicHeterogeneity` configures region-based
-  heterogeneity; there is no default.
-- `gradientAxes`: optional named exponential-scaling overlay axes (e.g.
-  `apicobasal`), each composing multiplicatively on top of the transmural
-  blend.
-
-See `ionicHeterogeneity.H` and `ionicHeterogeneityOrchestrator.H` for the
-implementation. In both scalar and batched/GPU form, only `BuenoOrovio`,
-`TNNP`, `ToRORd_dynCl` and `TWorld` (and their `Batched` counterparts)
-natively define three distinct tissue-type presets (`endocardialCells`,
-`mCells`, `epicardialCells`), each with its own built-in constant set. The
-other eight models are natively single-type — `supportedTissueTypes()`
-reports `myocyte` only — but a region can still be given endo/M/epi-like
-behaviour by hand: declare it with `baseline myocyte` and layer an
-`ionicConstantOverrides.<name>` block on top to override the constants that
-differ for that region.
+phenotypes, letting endo/M/epi (or other) tissue types coexist on one mesh.
+`ionicHeterogeneity` parses the regions and computes their weights;
+`ionicHeterogeneityOrchestrator` dispatches the result to the model through
+`configureIonicHeterogeneity`. Per-region constants come from
+`ionicConstantOverrides`. Each model reports its tissue types through
+`supportedTissueTypes()`; the dictionary keys are in the
+[README](README.md#cell-types).
 
 ## Composite ionic model
 
@@ -298,22 +278,14 @@ the single-cell solver and each pre-paced single cell are built through it.
 
 ## Manufactured ionic models
 
-Three manufactured ionic-model wrappers — `monodomainFDAManufactured`,
-`bidomainFDAManufactured`, `bathBidomainFDAManufactured` — differ from the
-physiological models in two ways: they select by `dimension` instead of
-tissue type, and they expose verification metadata through
-`verificationFamily()` and `geometricDimension()`. They are used with the
-verification infrastructure in `src/verificationModels`, not as standalone
-physiological cell models.
-
-## Notes on naming
-
-Two naming conventions matter here, and should not be conflated:
-
-- folder / runtime ionic-model name: `monodomainFDAManufactured`,
-  `bidomainFDAManufactured`, `bathBidomainFDAManufactured`
-- verification-model name: `manufacturedFDAMonodomainVerifier`,
-  `manufacturedFDABidomainVerifier`, `manufacturedFDABathBidomainVerifier`
+The wrappers in `verificationModels/` differ from the physiological models in
+two ways: they select by `dimension` instead of tissue type, and they expose
+verification metadata through `verificationFamily()` and
+`geometricDimension()`. `monodomainFDAManufactured` also has a batched form.
+Each is used by the verifier of the same family in `src/verificationModels`
+(`monodomainFDAManufactured` by `manufacturedFDAMonodomainVerifier`, and
+likewise for the bidomain and bath-bidomain wrappers), not as a standalone
+cell model.
 
 ## Batched (SoA) support layer
 

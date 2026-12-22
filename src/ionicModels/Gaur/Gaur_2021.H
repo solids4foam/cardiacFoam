@@ -650,7 +650,17 @@ STATES[cell_v] = -87.3;
 
 
 inline void
-GaurcomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STATES, double* ALGEBRAIC, bool solveVmWithinODESolver, const Foam::StimulusProtocol& stimulus)
+GaurcomputeVariables
+(
+    double VOI,
+    double* CONSTANTS,
+    double* RATES,
+    double* STATES,
+    double* ALGEBRAIC,
+    bool solveVmWithinODESolver,
+    const Foam::StimulusProtocol& stimulus,
+    const double* troponinBindingRate
+)
 {
 /* diffusion */
     ALGEBRAIC[AV_Jdiff] = (STATES[cass] - STATES[cai]) / 0.2;
@@ -889,8 +899,21 @@ GaurcomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STATE
 
     /* ionic_concentrations */
     ALGEBRAIC[AV_Bcacsr] = 1.0 / (1.0 + CONSTANTS[AC_csqnmax] * CONSTANTS[AC_kmcsqn] / ((CONSTANTS[AC_kmcsqn] + STATES[cacsr]) * (CONSTANTS[AC_kmcsqn] + STATES[cacsr])));
-    ALGEBRAIC[AV_Bcai] = 1.0 / (1.0 + CONSTANTS[AC_cmdnmax] * CONSTANTS[AC_kmcmdn] / ((CONSTANTS[AC_kmcmdn] + STATES[cai]) * (CONSTANTS[AC_kmcmdn] + STATES[cai])) + CONSTANTS[AC_trpnmax] * CONSTANTS[AC_kmtrpn] / ((CONSTANTS[AC_kmtrpn] + STATES[cai]) * (CONSTANTS[AC_kmtrpn] + STATES[cai])));
-    ALGEBRAIC[AV_Bcai2] = 1.0 / (1.0 + CONSTANTS[AC_cmdnmax] * CONSTANTS[AC_kmcmdn] / ((CONSTANTS[AC_kmcmdn] + STATES[cai2]) * (CONSTANTS[AC_kmcmdn] + STATES[cai2])) + CONSTANTS[AC_trpnmax] * CONSTANTS[AC_kmtrpn] / ((CONSTANTS[AC_kmtrpn] + STATES[cai2]) * (CONSTANTS[AC_kmtrpn] + STATES[cai2])));
+    const double trpnRapid =
+        troponinBindingRate ? 0.0 : CONSTANTS[AC_trpnmax];
+    double trpnFlux1 = 0.0;
+    double trpnFlux2 = 0.0;
+    if (troponinBindingRate)
+    {
+        const double caiAvg =
+            CONSTANTS[AC_vmyo1frac] * STATES[cai]
+          + (1.0 - CONSTANTS[AC_vmyo1frac]) * STATES[cai2];
+        const double flux = CONSTANTS[AC_trpnmax] * (*troponinBindingRate);
+        trpnFlux1 = caiAvg > 0.0 ? flux * STATES[cai] / caiAvg : flux;
+        trpnFlux2 = caiAvg > 0.0 ? flux * STATES[cai2] / caiAvg : flux;
+    }
+    ALGEBRAIC[AV_Bcai] = 1.0 / (1.0 + CONSTANTS[AC_cmdnmax] * CONSTANTS[AC_kmcmdn] / ((CONSTANTS[AC_kmcmdn] + STATES[cai]) * (CONSTANTS[AC_kmcmdn] + STATES[cai])) + trpnRapid * CONSTANTS[AC_kmtrpn] / ((CONSTANTS[AC_kmtrpn] + STATES[cai]) * (CONSTANTS[AC_kmtrpn] + STATES[cai])));
+    ALGEBRAIC[AV_Bcai2] = 1.0 / (1.0 + CONSTANTS[AC_cmdnmax] * CONSTANTS[AC_kmcmdn] / ((CONSTANTS[AC_kmcmdn] + STATES[cai2]) * (CONSTANTS[AC_kmcmdn] + STATES[cai2])) + trpnRapid * CONSTANTS[AC_kmtrpn] / ((CONSTANTS[AC_kmtrpn] + STATES[cai2]) * (CONSTANTS[AC_kmtrpn] + STATES[cai2])));
     ALGEBRAIC[AV_Bcajsr] = 1.0 / (1.0 + CONSTANTS[AC_csqnmax] * CONSTANTS[AC_kmcsqn] / ((CONSTANTS[AC_kmcsqn] + STATES[cajsr]) * (CONSTANTS[AC_kmcsqn] + STATES[cajsr])));
     ALGEBRAIC[AV_Bcass] = 1.0 / (1.0 + CONSTANTS[AC_BSRmax] * CONSTANTS[AC_KmBSR] / ((CONSTANTS[AC_KmBSR] + STATES[cass]) * (CONSTANTS[AC_KmBSR] + STATES[cass])) + CONSTANTS[AC_BSLmax] * CONSTANTS[AC_KmBSL] / ((CONSTANTS[AC_KmBSL] + STATES[cass]) * (CONSTANTS[AC_KmBSL] + STATES[cass])));
     ALGEBRAIC[AV_cai_avg] = CONSTANTS[AC_vmyo1frac] * STATES[cai] + (1.0 - CONSTANTS[AC_vmyo1frac]) * STATES[cai2];
@@ -905,11 +928,11 @@ GaurcomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STATE
     RATES[nai] = ALGEBRAIC[AV_diff_nai];
     RATES[nass] = ALGEBRAIC[AV_diff_nass];
     ALGEBRAIC[AV_diff_cacsr] = ALGEBRAIC[AV_Bcacsr] * (ALGEBRAIC[AV_Jtr2] - STATES[CICR_Jrel2]);
-    ALGEBRAIC[AV_diff_cai] = ALGEBRAIC[AV_Bcai] * (-(ALGEBRAIC[AV_IpCa_IpCa] + ALGEBRAIC[AV_ICab_ICab] - 2.0 * ALGEBRAIC[AV_INaCa_i_INaCa_i]) * CONSTANTS[AC_Acap] / (2.0 * 2.0 * CONSTANTS[AC_F] * CONSTANTS[AC_vmyo1]) - ALGEBRAIC[AV_Jup] * CONSTANTS[AC_vnsr1] / CONSTANTS[AC_vmyo1] + ALGEBRAIC[AV_Jdiff] * CONSTANTS[AC_vss] / CONSTANTS[AC_vmyo1] - ALGEBRAIC[AV_Jgap]);
+    ALGEBRAIC[AV_diff_cai] = ALGEBRAIC[AV_Bcai] * (-(ALGEBRAIC[AV_IpCa_IpCa] + ALGEBRAIC[AV_ICab_ICab] - 2.0 * ALGEBRAIC[AV_INaCa_i_INaCa_i]) * CONSTANTS[AC_Acap] / (2.0 * 2.0 * CONSTANTS[AC_F] * CONSTANTS[AC_vmyo1]) - ALGEBRAIC[AV_Jup] * CONSTANTS[AC_vnsr1] / CONSTANTS[AC_vmyo1] + ALGEBRAIC[AV_Jdiff] * CONSTANTS[AC_vss] / CONSTANTS[AC_vmyo1] - ALGEBRAIC[AV_Jgap] - trpnFlux1);
     // The gap flux leaves cai per volume vmyo1 and enters cai2 per volume
     // vmyo2, so cytosolic calcium is conserved. The published CellML scales
     // it by vmyo2/vmyo1.
-    ALGEBRAIC[AV_diff_cai2] = ALGEBRAIC[AV_Bcai2] * (STATES[CICR_Jrel2] * (CONSTANTS[AC_vcsr] / CONSTANTS[AC_vmyo2]) + ALGEBRAIC[AV_Jgap] * CONSTANTS[AC_vmyo1] / CONSTANTS[AC_vmyo2] - ALGEBRAIC[AV_Jup2] * CONSTANTS[AC_vnsr2] / CONSTANTS[AC_vmyo2]);
+    ALGEBRAIC[AV_diff_cai2] = ALGEBRAIC[AV_Bcai2] * (STATES[CICR_Jrel2] * (CONSTANTS[AC_vcsr] / CONSTANTS[AC_vmyo2]) + ALGEBRAIC[AV_Jgap] * CONSTANTS[AC_vmyo1] / CONSTANTS[AC_vmyo2] - ALGEBRAIC[AV_Jup2] * CONSTANTS[AC_vnsr2] / CONSTANTS[AC_vmyo2] - trpnFlux2);
     ALGEBRAIC[AV_diff_cajsr] = ALGEBRAIC[AV_Bcajsr] * (ALGEBRAIC[AV_Jtr] - ALGEBRAIC[AV_Jrel]);
     ALGEBRAIC[AV_diff_cass] = ALGEBRAIC[AV_Bcass] * (-(ALGEBRAIC[AV_ICaL_ICaL] - 2.0 * ALGEBRAIC[AV_INaCa_ss_INaCa_ss]) * CONSTANTS[AC_Acap] / (2.0 * 2.0 * CONSTANTS[AC_F] * CONSTANTS[AC_vss]) + ALGEBRAIC[AV_Jrel] * CONSTANTS[AC_vjsr] / CONSTANTS[AC_vss] - ALGEBRAIC[AV_Jdiff]);
     RATES[cacsr] = ALGEBRAIC[AV_diff_cacsr];
