@@ -35,7 +35,7 @@ cells start from the model defaults with any `initialStates` overrides.
 keeps the host-batched path, `cuda` stops when no device is available.
 `substeps` in the model's `ODESolver` block controls explicit-Euler substeps
 in model time. A batched tension model integrated together with an ionic
-model runs on the device with it, with `euler` and troponin feedback off
+model runs on the device with it, with `euler`
 (see [`cellOdeModels`](../cellOdeModels/README.md#device)); otherwise on the
 host, where `auto` selects the host and `cuda` stops.
 `maxLambdaRate` bounds the fibre stretch rate supplied to the Land models

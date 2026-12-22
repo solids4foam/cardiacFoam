@@ -213,5 +213,111 @@ const Foam::labelList& Foam::sealedWallPolicy::states
     return *ptr;
 }
 
+Foam::word Foam::sealedWallPolicy::conormalsName(const word& key)
+{
+    return "wallConormals_" + key;
+}
+
+
+namespace Foam
+{
+namespace sealedWallPolicy
+{
+    template<class TensorType>
+    static void publishConormalsImpl
+    (
+        const volScalarField& psi,
+        const GeometricField<TensorType, fvPatchField, volMesh>& sigma
+    )
+    {
+        const fvMesh& mesh = psi.mesh();
+        if (&sigma.mesh() != &mesh)
+        {
+            FatalErrorInFunction
+                << "Conductivity " << sigma.name() << " is not on the mesh "
+                << mesh.name() << " of " << psi.name() << exit(FatalError);
+        }
+
+        const word name(conormalsName(psi.name()));
+        volVectorField* ptr = mesh.getObjectPtr<volVectorField>(name);
+        if (!ptr)
+        {
+            ptr = new volVectorField
+            (
+                IOobject
+                (
+                    name,
+                    mesh.time().timeName(),
+                    mesh,
+                    IOobject::NO_READ,
+                    IOobject::NO_WRITE,
+                    IOobject::REGISTER
+                ),
+                mesh,
+                dimensionedVector(dimless, Zero),
+                fvPatchFieldBase::calculatedType()
+            );
+            regIOobject::store(ptr);
+        }
+
+        volVectorField::Boundary& bf = ptr->boundaryFieldRef();
+        forAll(bf, patchi)
+        {
+            bf[patchi] = Zero;
+            if (!isSealed(psi.boundaryField()[patchi]))
+            {
+                continue;
+            }
+            const vectorField nf(mesh.boundary()[patchi].nf());
+            const Field<TensorType>& sigmaP = sigma.boundaryField()[patchi];
+            forAll(nf, facei)
+            {
+                const vector m(sigmaP[facei] & nf[facei]);
+                const scalar magM = mag(m);
+                if (magM <= VSMALL)
+                {
+                    FatalErrorInFunction
+                        << "Conductivity " << sigma.name() << " gives no"
+                        << " flux normal to face " << facei << " of the"
+                        << " sealed patch " << mesh.boundary()[patchi].name()
+                        << " of " << psi.name() << exit(FatalError);
+                }
+                bf[patchi][facei] = m/magM;
+            }
+        }
+    }
+}
+}
+
+
+void Foam::sealedWallPolicy::publishConormals
+(
+    const volScalarField& psi,
+    const volTensorField& sigma
+)
+{
+    publishConormalsImpl(psi, sigma);
+}
+
+
+void Foam::sealedWallPolicy::publishConormals
+(
+    const volScalarField& psi,
+    const volSymmTensorField& sigma
+)
+{
+    publishConormalsImpl(psi, sigma);
+}
+
+
+const Foam::volVectorField* Foam::sealedWallPolicy::conormals
+(
+    const fvMesh& mesh,
+    const word& key
+)
+{
+    return mesh.findObject<volVectorField>(conormalsName(key));
+}
+
 
 // ************************************************************************* //

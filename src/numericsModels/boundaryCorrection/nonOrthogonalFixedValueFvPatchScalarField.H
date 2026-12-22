@@ -55,7 +55,11 @@ class nonOrthogonalFixedValueFvPatchScalarField
 
     // Private Member Functions
 
-        //- Explicit correction k.grad(q)_P on each face
+        //- Explicit correction k.grad(q)_P on each face, from the owner
+        //  cell gradients ownerGrad
+        tmp<scalarField> correction(const vectorField& ownerGrad) const;
+
+        //- Explicit correction with the registered cell gradient
         tmp<scalarField> correction() const;
 
 
@@ -130,6 +134,10 @@ public:
 
         //- Face normal gradient with the non-orthogonal correction
         virtual tmp<scalarField> snGrad() const;
+
+        //- Face normal gradient with the correction from the given owner
+        //  cell gradients, e.g. those a gradient scheme has just computed
+        tmp<scalarField> snGradFromGradient(const vectorField& ownerGrad) const;
 
         //- Boundary coefficients of the face normal gradient
         virtual tmp<scalarField> gradientBoundaryCoeffs() const;
