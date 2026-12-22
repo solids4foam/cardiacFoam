@@ -122,6 +122,24 @@ void Foam::TNNPBatched::solveOnHost
 }
 
 
+void Foam::TNNPBatched::reactionAdvance(const cellBatch& batch) const
+{
+    reactionAdvanceImpl(*this, batch);
+}
+
+
+Foam::scalar Foam::TNNPBatched::endReaction
+(
+    label i,
+    const cellOdeInputs& input,
+    const cellSignals& stage,
+    unsigned exchanges
+)
+{
+    return endReactionImpl(*this, i, input, stage, exchanges);
+}
+
+
 void Foam::TNNPBatched::evaluateState
 (
     const scalar modelTime,

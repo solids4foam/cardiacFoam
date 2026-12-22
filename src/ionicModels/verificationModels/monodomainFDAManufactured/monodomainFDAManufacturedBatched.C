@@ -360,6 +360,24 @@ void Foam::monodomainFDAManufacturedBatched::solveOnHost
 }
 
 
+void Foam::monodomainFDAManufacturedBatched::reactionAdvance(const cellBatch& batch) const
+{
+    reactionAdvanceImpl(*this, batch);
+}
+
+
+Foam::scalar Foam::monodomainFDAManufacturedBatched::endReaction
+(
+    label i,
+    const cellOdeInputs& input,
+    const cellSignals& stage,
+    unsigned exchanges
+)
+{
+    return endReactionImpl(*this, i, input, stage, exchanges);
+}
+
+
 #ifdef HAS_CUDA
 void Foam::monodomainFDAManufacturedBatched::solveOnDevice
 (

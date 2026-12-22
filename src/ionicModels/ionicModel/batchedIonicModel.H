@@ -1681,11 +1681,27 @@ public:
         }
 
         //- One substep of the lanes, with the signals the other models
-        //  published for it
-        void reactionAdvance(const cellBatch& batch) const
+        //  published for it: reactionAdvanceImpl(*this, batch) in the final
+        //  class, so that the model's overrides are called without dispatch
+        virtual void reactionAdvance(const cellBatch& batch) const = 0;
+
+        //- End of the interval of cell i: endReactionImpl(*this, ...) in the
+        //  final class
+        scalar endReaction
+        (
+            label i,
+            const cellOdeInputs& input,
+            const cellSignals& stage,
+            unsigned exchanges
+        ) override = 0;
+
+protected:
+
+        template<class Model>
+        void reactionAdvanceImpl(const Model& model, const cellBatch& batch) const
         {
-            const BatchedKernelModelPolicy<batchedIonicModel, SolveFieldBuffer>
-                policy(*this);
+            const BatchedKernelModelPolicy<Model, SolveFieldBuffer>
+                policy(model);
             const SolveKernelConfig& kernel = reactionKernel_;
             const scalar t = reactionTime(batch.substep);
             CellScratch& scratch = solveScratch_[batchedCellLoopThread()];
@@ -1716,20 +1732,22 @@ public:
             }
         }
 
-        scalar endReaction
+        template<class Model>
+        scalar endReactionImpl
         (
+            const Model& model,
             label i,
             const cellOdeInputs& input,
             const cellSignals& stage,
             unsigned exchanges
-        ) override
+        )
         {
             if (adaptiveReaction())
             {
                 return ionicModel::endReaction(i, input, stage, exchanges);
             }
-            const BatchedKernelModelPolicy<batchedIonicModel, SolveFieldBuffer>
-                policy(*this);
+            const BatchedKernelModelPolicy<Model, SolveFieldBuffer>
+                policy(model);
             const scalar tEnd = reactionStart_ + reactionStep_;
             CellScratch& scratch = solveScratch_[batchedCellLoopThread()];
             gatherCellState(i, scratch.stateValues);
@@ -1749,6 +1767,8 @@ public:
             scatterCellState(i, scratch.stateValues);
             return current;
         }
+
+public:
 
         void finishReaction() override
         {

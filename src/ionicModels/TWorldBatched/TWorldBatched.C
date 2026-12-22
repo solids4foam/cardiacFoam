@@ -153,6 +153,24 @@ void Foam::TWorldBatched::solveOnHost
 }
 
 
+void Foam::TWorldBatched::reactionAdvance(const cellBatch& batch) const
+{
+    reactionAdvanceImpl(*this, batch);
+}
+
+
+Foam::scalar Foam::TWorldBatched::endReaction
+(
+    label i,
+    const cellOdeInputs& input,
+    const cellSignals& stage,
+    unsigned exchanges
+)
+{
+    return endReactionImpl(*this, i, input, stage, exchanges);
+}
+
+
 Foam::List<Foam::word> Foam::TWorldBatched::supportedTissueTypes() const
 {
     return {"epicardialCells", "mCells", "endocardialCells"};

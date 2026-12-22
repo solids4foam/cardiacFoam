@@ -184,6 +184,24 @@ void Foam::GrandiBatched::solveOnHost
 }
 
 
+void Foam::GrandiBatched::reactionAdvance(const cellBatch& batch) const
+{
+    reactionAdvanceImpl(*this, batch);
+}
+
+
+Foam::scalar Foam::GrandiBatched::endReaction
+(
+    label i,
+    const cellOdeInputs& input,
+    const cellSignals& stage,
+    unsigned exchanges
+)
+{
+    return endReactionImpl(*this, i, input, stage, exchanges);
+}
+
+
 void Foam::GrandiBatched::derivatives
 (
     const scalar t,
