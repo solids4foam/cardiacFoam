@@ -12,6 +12,9 @@ breaks existing cases with **Breaking**.
 
 ### Added
 
+- Troponin feedback on the device: a mounted ionic and tension cell system
+  with `troponinFeedback yes` runs on the GPU (TNNP, Gaur, T-World), the ionic
+  kernels reading the binding-rate row of the tension model.
 - `sealedWallLeastSquares hybrid [maxCondition]`: tet cells, and cells whose
   face-neighbour fit has a condition number above `maxCondition` (default
   100), use the point-neighbour fit, with the sealed condition `m.g = 0`
