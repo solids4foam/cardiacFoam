@@ -43,6 +43,12 @@ class sealedWallLeastSquaresGrad
 :
     public fv::gradScheme<scalar>
 {
+    // Private Data
+
+        //- Hybrid: condition limit of the face-neighbour fit; zero: off
+        scalar maxCondition_;
+
+
 public:
 
     //- Runtime type information
@@ -52,10 +58,7 @@ public:
     // Constructors
 
         //- Construct from mesh and Istream
-        sealedWallLeastSquaresGrad(const fvMesh& mesh, Istream&)
-        :
-            gradScheme<scalar>(mesh)
-        {}
+        sealedWallLeastSquaresGrad(const fvMesh& mesh, Istream& is);
 
 
     // Member Functions

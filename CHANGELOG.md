@@ -15,6 +15,14 @@ breaks existing cases with **Breaking**.
 - Troponin feedback on the device: a mounted ionic and tension cell system
   with `troponinFeedback yes` runs on the GPU (TNNP, Gaur, T-World), the ionic
   kernels reading the binding-rate row of the tension model.
+- `sealedWallLeastSquares hybrid [maxCondition]`: tet cells, and cells whose
+  face-neighbour fit has a condition number above `maxCondition` (default
+  100), use the point-neighbour fit, with the sealed condition `m.g = 0`
+  (`m` the unit conormal `M n/|M n|`) of each sealed wall face as a row of
+  the fit. On the eikonal spherical shell it removes the Newton stalls on
+  tets and lowers the error; on meshes without tets the result is unchanged.
+  Owners of a field publish the conormals with
+  `sealedWallPolicy::publishConormals`; the eikonal myocardium does (#126).
 - Troponin feedback for `TNNP` and `Gaur`, scalar and batched, and from
   `LandNiederer` and `LandNiedererBatched`: with `troponinFeedback yes` the
   tension model's troponin binding rate replaces the ionic model's own
@@ -112,6 +120,14 @@ breaks existing cases with **Breaking**.
 
 ### Changed
 
+- The eikonal tutorials `sphericalShell`, `coupled1D3DSphere`, the Niederer
+  benchmark, `electroHeart/eikonal` and `electroMechHeart/eikonal` use
+  `sealedWallLeastSquares hybrid` for `grad(activationTime)`. Results on hex meshes are unchanged; on tets they
+  change: the `coupled1D3DSphere` references are regenerated (its errors are
+  larger at these coarse meshes), and so is the `electroHeart/eikonal`
+  reference (its ECG probes move by up to 24% on the tet heart). `-wallGradient
+  sealedFaceFit` (`sphericalShell`) and `-gradient sealedFaceFit`
+  (`coupled1D3DSphere`) keep the previous scheme (#126).
 - `ionicProperties` is read when a myocardium domain first asks for its cell
   model, not by model name: `eikonal` never reads it (#160). Each myocardium
   domain is constructed from `electroDictionaries`, and its optional members
@@ -227,6 +243,15 @@ breaks existing cases with **Breaking**.
 
 ### Fixed
 
+- The eikonal Newton solver (`eikonalNonlinearSolver newton`) converges with
+  `nonOrthogonalFixedValue` walls on non-orthogonal meshes and the
+  `sealedWallLeastSquares` gradient. The wall values of the gradient took the
+  wall correction from the previous gradient, so the residual depended on the
+  previous evaluation and Newton failed in its first step. `correctedGauss`
+  gets the same fix, but it starts from the previous gradient by default, so
+  Newton still fails with it; with `start gauss` it needs enough corrections
+  to converge the gradient in each evaluation. The outer iteration converges
+  to the same result as before (#126).
 - `purkinjeRestitution2D/retrograde`: the full-tier reference takes the
   second-beat activation times the code gives (15 µs later).
 - `ToRORd_dynClBatched` mounted with a tension model no longer normalises

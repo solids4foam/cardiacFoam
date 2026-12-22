@@ -178,6 +178,11 @@ eikonalMyocardiumDomain::eikonalMyocardiumDomain
     solved_(false)
 {
     sealedWallPolicy::publish(activationTime_, sealedHeartBoundary_);
+    if (sealedHeartBoundary_)
+    {
+        // The sealed walls are conormal: n.M grad(activationTime) = 0
+        sealedWallPolicy::publishConormals(activationTime_, M_);
+    }
 
     verificationModelPtr_ =
         eikonalVerificationModel::New
