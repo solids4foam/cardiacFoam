@@ -91,7 +91,8 @@ Foam::electroMechanicalModel::electroMechanicalModel
         )
     ),
     electro_(),
-    solid_()
+    solid_(),
+    mapping_()
 {
     const word electroRegion
     (
@@ -108,6 +109,8 @@ Foam::electroMechanicalModel::electroMechanicalModel
 
     electro_ = electroModel::New(runTime, electroRegion, true);
     solid_ = solidModel::New(runTime, solidRegion);
+    mapping_ =
+        electroSolidMapping::New(*this, electro_->mesh(), solid_->mesh());
 }
 
 

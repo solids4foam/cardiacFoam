@@ -15,6 +15,18 @@ breaks existing cases with **Breaking**.
 - Troponin feedback on the device: a mounted ionic and tension cell system
   with `troponinFeedback yes` runs on the GPU (TNNP, Gaur, T-World), the ionic
   kernels reading the binding-rate row of the tension model.
+- `sealedWallLeastSquares hybrid [maxCondition]`: tet cells, and cells whose
+  face-neighbour fit has a condition number above `maxCondition` (default
+  100), use the point-neighbour fit, with the sealed condition `m.g = 0`
+  (`m` the unit conormal `M n/|M n|`) of each sealed wall face as a row of
+  the fit. On the eikonal spherical shell it removes the Newton stalls on
+  tets and lowers the error; on meshes without tets the result is unchanged.
+  Owners of a field publish the conormals with
+  `sealedWallPolicy::publishConormals`; the eikonal myocardium does (#126).
+- `electroSolidMapping` in `electroMechanicalProperties` selects how the active
+  tension and the fibre stretch pass between the electro and solid meshes. The
+  default and so far only type, `directMap`, passes them by cell index, as
+  before; existing cases need no change (#97).
 - Troponin feedback for `TNNP` and `Gaur`, scalar and batched, and from
   `LandNiederer` and `LandNiedererBatched`: with `troponinFeedback yes` the
   tension model's troponin binding rate replaces the ionic model's own
@@ -81,10 +93,9 @@ breaks existing cases with **Breaking**.
   and 3.2% at 0.1 ms; `RL1` within 0.8% at 10 µs and 4.5% at 50 µs.
 - Newton solver for the advection-diffusion eikonal: `eikonalNonlinearSolver
   newton` in `myocardiumProperties` solves the same discrete equation by PETSc
-  SNES (Jacobian-free Newton-Krylov, or a coloured finite-difference Jacobian
-  in serial) in place of the relaxed outer iteration. It needs cardiacFoam
-  built with PETSc. The `sphericalShell` eikonal tutorial selects it with
-  `-nonlinearSolver newton` (#118).
+  SNES (Jacobian-free Newton-Krylov) in place of the relaxed outer
+  iteration. It needs cardiacFoam built with PETSc. The `sphericalShell`
+  eikonal tutorial selects it with `-nonlinearSolver newton` (#118).
 - `eikonalToionicWave` writes the `Vm` and `Cai` wave of a steady eikonal
   run, and with `-activeTension` the isometric `Ta`, as OpenFOAM time
   directories in `<case>/wave`, from `activationTime` and the
@@ -112,6 +123,14 @@ breaks existing cases with **Breaking**.
 
 ### Changed
 
+- The eikonal tutorials `sphericalShell`, `coupled1D3DSphere`, the Niederer
+  benchmark, `electroHeart/eikonal` and `electroMechHeart/eikonal` use
+  `sealedWallLeastSquares hybrid` for `grad(activationTime)`. Results on hex meshes are unchanged; on tets they
+  change: the `coupled1D3DSphere` references are regenerated (its errors are
+  larger at these coarse meshes), and so is the `electroHeart/eikonal`
+  reference (its ECG probes move by up to 24% on the tet heart). `-wallGradient
+  sealedFaceFit` (`sphericalShell`) and `-gradient sealedFaceFit`
+  (`coupled1D3DSphere`) keep the previous scheme (#126).
 - `ionicProperties` is read when a myocardium domain first asks for its cell
   model, not by model name: `eikonal` never reads it (#160). Each myocardium
   domain is constructed from `electroDictionaries`, and its optional members
@@ -227,6 +246,15 @@ breaks existing cases with **Breaking**.
 
 ### Fixed
 
+- The eikonal Newton solver (`eikonalNonlinearSolver newton`) converges with
+  `nonOrthogonalFixedValue` walls on non-orthogonal meshes and the
+  `sealedWallLeastSquares` gradient. The wall values of the gradient took the
+  wall correction from the previous gradient, so the residual depended on the
+  previous evaluation and Newton failed in its first step. `correctedGauss`
+  gets the same fix, but it starts from the previous gradient by default, so
+  Newton still fails with it; with `start gauss` it needs enough corrections
+  to converge the gradient in each evaluation. The outer iteration converges
+  to the same result as before (#126).
 - `springSupportedSlab`: the stiffness sweep `sweep_springStiffness.json` names
   its case folder and the file of each swept entry, and
   `postprocess_springStiffness.py` also finds finished cases nested below the

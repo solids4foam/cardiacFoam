@@ -235,9 +235,8 @@ Outer iterations to the `1e-8` tolerance:
 
 ### Newton solver
 
-These [Newton solver](../../../README.md#newton-solver) runs used a
-relative tolerance of `1e-12`. The absolute tolerance rounded to zero in
-the version used for this study.
+These [Newton solver](../../../README.md#newton-solver) runs stopped on
+the relative tolerance `1e-12`; the absolute tolerance was `0`.
 
 For `c0 = 3`, eigenvalues `0.17 0.019 0.01` and fibre angles `-60 120`,
 Newton converged in 11 to 14 iterations at every level from `N = 48` to
