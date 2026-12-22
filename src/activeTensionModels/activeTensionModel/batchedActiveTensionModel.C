@@ -19,8 +19,8 @@ Class
     Foam::batchedActiveTensionModel
 
 Description
-    Reusable base for GPU-friendly active tension models that execute as batched,
-    explicit cell updates while preserving the existing activeTensionModel API.
+    Base of the active tension models that advance their cells in batches with
+    explicit Euler.
 
 Author
     Simao Nieto de Castro, UCD.
@@ -99,7 +99,6 @@ batchedActiveTensionModel::batchedActiveTensionModel
 
     core_.setAlgebraicsStorageEnabled(persistAlgebraics_);
 
-    // Same keyword and rules as the batched ionic models
     const word backend = dict.lookupOrDefault<word>("batchedBackend", "auto");
     if (backend != "auto" && backend != "host" && backend != "cuda")
     {
@@ -118,8 +117,6 @@ batchedActiveTensionModel::batchedActiveTensionModel
 #endif
 
 #ifdef HAS_CUDA
-    // CUDA evaluation needs an algebraic mirror even when callers elect not
-    // to expose/store algebraics through the restart/output API.
     if (!persistAlgebraics_)
     {
         core_.setAlgebraicsStorageEnabled(true);
@@ -237,9 +234,6 @@ bool batchedActiveTensionModel::solveOnCUDA
         );
     }
 
-    // Preserve the host executor's post-step convention: output rates and
-    // algebraics are evaluated at the advanced state, not at the last Euler
-    // right-hand-side state.
     launchCUDAKernel();
     accumulateElapsed(cudaProfileKernelSeconds_);
     if (cudaProfile_)
@@ -392,7 +386,6 @@ void batchedActiveTensionModel::syncStatesFromIO() const
     }
     ioSynchronized_ = false;
 #ifdef HAS_CUDA
-    // A restart/pre-pacing/state injection changed the host source of truth.
     cuda_.stateResident = false;
     cudaHostStateStale_ = false;
 #endif
@@ -654,17 +647,11 @@ void batchedActiveTensionModel::calculateTension
     currentT_  = t;
     currentDt_ = dt;
 
-    // First time synchronisation from original non-batched IO if needed
-    // Assuming initial states were set into core_ or we sync from ioStates_
-    // For safety, we trust core_ is the source of truth if we use batched.
-
     if (driveSignals_.size() != nCells_)
     {
         driveSignals_.setSize(nCells_);
     }
 
-    // Gather per-cell drive signals safely before parallel/GPU dispatch
-    // This avoids calling virtual functions inside OpenMP/CUDA kernels
     for (label cellI = 0; cellI < nCells_; ++cellI)
     {
         driveSignals_[cellI] = coupledDriveSignal(cellI);
@@ -678,12 +665,10 @@ void batchedActiveTensionModel::calculateTension
     }
 #endif
 
-    // Prepare threads and scratch
     const bool parallel = useParallelCellLoops();
     const label nThreads = parallel ? maxCellLoopThreads() : 1;
     prepareSolveScratch(nThreads);
 
-    // Execute the batched dispatch
     BatchedTensionBackend backend(*this);
     BatchedTensionExecutor<BatchedTensionBackend, CellScratch> executor
     (

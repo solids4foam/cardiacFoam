@@ -115,10 +115,8 @@ void validateTemplate(const DynamicTemplate& tpl, const word& anchor)
 }
 
 
-//- tPoints/anchorNames for mode namedRegions: one anchor per region, at
-//  the midpoint of that region's "pure" sub-range (the part of its range
-//  not eaten into by a blend zone with the previous region). Region 0 has
-//  no left neighbour, so its pure range is its full range.
+//- One anchor per namedRegions region: the middle of the part of its range
+//  outside the blend zone
 void namedRegionAnchors
 (
     const dictionary& heterogeneityDict,
@@ -188,12 +186,7 @@ void namedRegionAnchors
     }
 }
 
-//- tPoints/anchorNames for mode cellZoneRegions: one anchor per region, no
-//  blending (this mode has no transitionWidth/smoothing/transitionMode at
-//  all in the monodomain path). Anchor i is given the synthetic coordinate
-//  scalar(i); ionicHeterogeneityOrchestrator::configureCellZoneRegionHeterogeneity
-//  resolves a cell's region via round(regionIndices[cellI]) used as a
-//  direct 0-based array index, so scalar(i) correctly selects regions[i].
+//- One anchor per cellZoneRegions region, at coordinate scalar(i), its index
 void cellZoneRegionAnchors
 (
     const dictionary& heterogeneityDict,
@@ -405,7 +398,6 @@ List<DynamicTemplate> generatePersonalizedTemplates
         t += dt;
     }
 
-    // Land exactly on tCapture, or the waveform shifts by up to one step.
     const scalar remainder = tCapture - t;
     if (remainder > SMALL)
     {
@@ -425,7 +417,6 @@ List<DynamicTemplate> generatePersonalizedTemplates
         result[p].valuesMv.setSize(nSamples);
         result[p].valuesCai.setSize(hasCai ? nSamples : 0);
         result[p].times[0] = 0.0;
-        // mV, not V -- unit conversion is the caller's job.
         result[p].valuesMv[0] = model.signal(p, CouplingSignal::VM);
         if (hasCai)
         {
@@ -449,7 +440,6 @@ List<DynamicTemplate> generatePersonalizedTemplates
         }
     }
 
-    // Time origin at the steepest upstroke
     for (label p = 0; p < nPoints; ++p)
     {
         const scalarField& v = result[p].valuesMv;
@@ -581,7 +571,6 @@ List<DynamicTemplate> generate
     const word& uniformName
 )
 {
-    // Region states in the setIonicRestartStateDict format
     autoPtr<dictionary> regionStatesPtr;
     if (templatesDict.found("regionStates"))
     {
@@ -709,8 +698,6 @@ List<scalarField> regionWeights
 
     if (!tPtr)
     {
-        // Transmural-distance fields are static anatomical inputs stored in
-        // the latest time directory that contains the field.
         const word fieldInstance =
             mesh.time().findInstance(mesh.dbDir(), fieldName);
 
@@ -741,7 +728,6 @@ List<scalarField> regionWeights
         weights[i].setSize(mesh.nCells(), 0.0);
     }
 
-    // Small, fixed-size lookup built once, not per-cell.
     List<word> regionNames(nRegions);
     forAll(regions, i)
     {

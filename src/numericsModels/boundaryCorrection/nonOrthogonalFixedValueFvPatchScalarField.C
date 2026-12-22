@@ -113,12 +113,23 @@ Foam::nonOrthogonalFixedValueFvPatchScalarField::correction() const
         return tmp<scalarField>::New(size(), Zero);
     }
 
-    // Tangential part of C_f - C_P: the owner centre moved to the foot of
-    // the face normal through the face centre
+    return correction
+    (
+        vectorField(gradPtr->primitiveField(), patch().faceCells())
+    );
+}
+
+
+Foam::tmp<Foam::scalarField>
+Foam::nonOrthogonalFixedValueFvPatchScalarField::correction
+(
+    const vectorField& ownerGrad
+) const
+{
     const vectorField n(patch().nf());
     const vectorField k((I - sqr(n)) & (patch().Cf() - patch().Cn()));
 
-    return k & vectorField(gradPtr->primitiveField(), patch().faceCells());
+    return k & ownerGrad;
 }
 
 
@@ -130,6 +141,18 @@ Foam::nonOrthogonalFixedValueFvPatchScalarField::snGrad() const
     return
         patch().deltaCoeffs()
        *(*this - (patchInternalField() + correction()));
+}
+
+
+Foam::tmp<Foam::scalarField>
+Foam::nonOrthogonalFixedValueFvPatchScalarField::snGradFromGradient
+(
+    const vectorField& ownerGrad
+) const
+{
+    return
+        patch().deltaCoeffs()
+       *(*this - (patchInternalField() + correction(ownerGrad)));
 }
 
 

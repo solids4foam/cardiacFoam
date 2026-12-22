@@ -73,7 +73,6 @@ Foam::Fabbri::Fabbri
     RATES_(num)
 {
 
-    // First, set tissue using base logic and overrides
     ionicModel::setTissueFromDict();
     forAll(STATES_, i)
     {
@@ -316,7 +315,7 @@ void Foam::Fabbri::sweepCurrent
 
         ::FabbricomputeVariables
         (
-            0.0,                       // VOI
+            0.0,
             CONSTANTS_.data(),
             RATESI.data(),
             STATESI.data(),

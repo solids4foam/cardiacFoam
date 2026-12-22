@@ -1,5 +1,7 @@
 electroMechanicalModel/electroMechanicalModel.C
-sequentialElectroMechanical/conformingRegions.C
+electroSolidMapping/electroSolidMapping.C
+electroSolidMapping/directMapElectroSolidMapping/directMapElectroSolidMapping.C
+electroSolidMapping/directMapElectroSolidMapping/conformingRegions.C
 sequentialElectroMechanical/fibreStretch.C
 sequentialElectroMechanical/sequentialElectroMechanical.C
 

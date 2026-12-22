@@ -49,9 +49,8 @@ public:
 
     virtual const volScalarField& Iion() const = 0;
 
-    //- The ionic current of the implicit diffusion solve: Iion, or its
-    //  extrapolation when the time coupling scheme asks for one (sbdf2).
-    //  The domain owns the time coupling; kernels do not see its history.
+    //- Ionic current of the implicit diffusion solve: Iion, or its
+    //  extrapolation under sbdf2
     virtual tmp<volScalarField> ionicCurrentForImplicitDiffusion() const = 0;
 
     virtual volScalarField& sourceField() = 0;

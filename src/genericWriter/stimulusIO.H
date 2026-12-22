@@ -82,9 +82,8 @@ class stimulusIO
 {
 public:
 
-    // Load single-cell S1/S2 protocol from "singleCellStimulus"
-    // sub-dictionary. If the sub-dictionary is absent, default to a
-    // no-stimulus protocol (all zeros).
+    // Load the S1/S2 protocol of "singleCellStimulus"; all zeros (no
+    // stimulus) without it
     static StimulusProtocol loadStimulusProtocol
     (
         const dictionary& dict
@@ -124,17 +123,15 @@ public:
     // Return true when any S1/S2 pacing branch can generate a non-zero pulse.
     static bool hasActiveStimulus(const StimulusProtocol& stim);
 
-    // Read the stimulus boxes of dict: the lists stimulusLocationMinList
-    // and stimulusLocationMaxList when present, otherwise the single box
-    // stimulusLocationMin/stimulusLocationMax.
+    // Read the stimulus boxes of dict: the location min/max lists, or else
+    // the single min/max box
     static void readStimulusBoxes
     (
         const dictionary& dict,
         List<boundBox>& boxes
     );
 
-    // Parse external spatial stimulus entries from "externalStimulus".
-    // If the sub-dictionary is absent, returns an empty protocol.
+    // Parse "externalStimulus"; empty protocol without it
     static ExternalStimulusProtocol loadExternalStimulusProtocol
     (
         const dictionary& dict

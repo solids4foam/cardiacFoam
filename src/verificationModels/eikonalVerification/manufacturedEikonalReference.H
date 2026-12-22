@@ -19,14 +19,7 @@ Class
     manufacturedEikonalReference
 
 Description
-    Fixed manufactured references for eikonal activation and eikonal ECG.
-
-    The formulas between "// BEGIN GENERATED <name>" and
-    "// END GENERATED <name>" are written from the sympy definitions in
-    the cardiac-mms repository (https://github.com/svcHeidi/cardiac-mms):
-    cartesian_eikonal_mms.py (k, tau, grad tau, K_M, source) and
-    eikonal_ecg_mms.py (eikonal-ECG kernel).  Regenerate them with --write
-    and compare with --check; the rest of the file is hand-written.
+    Manufactured references for eikonal activation and eikonal ECG.
 
 Author
     Simao Nieto de Castro, UCD.

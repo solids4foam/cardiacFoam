@@ -34,9 +34,8 @@ Author
 namespace Foam
 {
 
-//- Gate of a batched model: Rush-Larsen update of state from the steady
-//  state and time constant in its support slots. The entry also says
-//  where the scalar evaluation (algebraics or constants) keeps them.
+//- Rush-Larsen gate: the state, and where its steady state and time constant
+//  are kept
 struct ionicGate
 {
     int state;
@@ -86,10 +85,8 @@ enum class batchedDeviceKernel : int
 };
 
 
-//- Whether a Rush-Larsen step advances stateI by Euler: it is neither a
-//  gate, a fast state nor a member of a coupled pair of the state tables
-//  Tables (static members nStates, gates, nGates, fastStates, nFastStates,
-//  coupledPairs, nCoupledPairs)
+//- Whether a Rush-Larsen step advances stateI of the state tables by Euler:
+//  not a gate, fast state or coupled-pair member
 template<class Tables, int stateI>
 struct batchedEulerState
 {
@@ -153,6 +150,9 @@ struct batchedDeviceArgs
     double IionScale;
     StimulusProtocolPOD stimulus;
     batchedPulseWindows pulse;
+    //- Signal rows (row s at s*signalStride) the model reads, or nullptr
+    const double* signals;
+    int signalStride;
 };
 
 

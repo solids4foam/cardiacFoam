@@ -178,24 +178,10 @@ Foam::electroDictionaries::electroDictionaries
         activeTension = root_.get<Switch>("activeTension");
     }
 
-    ionicPtr_ = read(ionicFile, integratesCellModel());
     conductionSystemPtr_ = read(conductionSystemFile, conductionSystem);
     torsoPtr_ = read(torsoFile, torsoCoupling_ != torsoCoupling::type::none);
     ecgPtr_ = read(ecgFile, ecg);
     activeTensionPtr_ = read(activeTensionFile, activeTension, false);
-
-    if (ionicPtr_)
-    {
-        // An entry of both files keeps its ionicProperties value
-        cellModelPtr_.reset(new dictionary(ionicPtr_()));
-
-        const dictionary& owner = tissue() ? myocardiumPtr_() : root_;
-
-        for (const entry& e : owner)
-        {
-            cellModelPtr_->add(e);
-        }
-    }
 }
 
 
@@ -233,12 +219,6 @@ bool Foam::electroDictionaries::tissue() const
 }
 
 
-bool Foam::electroDictionaries::integratesCellModel() const
-{
-    return myocardiumModel_ != "eikonal";
-}
-
-
 const Foam::dictionary& Foam::electroDictionaries::myocardium() const
 {
     return required(myocardiumPtr_, myocardiumFile);
@@ -247,7 +227,12 @@ const Foam::dictionary& Foam::electroDictionaries::myocardium() const
 
 const Foam::dictionary& Foam::electroDictionaries::ionic() const
 {
-    return required(ionicPtr_, ionicFile);
+    if (!ionicPtr_)
+    {
+        ionicPtr_ = read(ionicFile, true);
+    }
+
+    return ionicPtr_();
 }
 
 
@@ -299,7 +284,17 @@ const Foam::dictionary& Foam::electroDictionaries::heterogeneity() const
 
 const Foam::dictionary& Foam::electroDictionaries::cellModel() const
 {
-    (void)ionic();
+    if (!cellModelPtr_)
+    {
+        cellModelPtr_.reset(new dictionary(ionic()));
+
+        const dictionary& owner = tissue() ? myocardiumPtr_() : root_;
+
+        for (const entry& e : owner)
+        {
+            cellModelPtr_->add(e);
+        }
+    }
 
     return cellModelPtr_();
 }

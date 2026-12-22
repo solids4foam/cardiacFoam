@@ -102,7 +102,7 @@ label ionicSelector::selectSex(const dictionary& dict,
 {
     if (!dict.found("sex"))
     {
-        return 0;   // neutral by default
+        return 0;
     }
 
     word s;
@@ -125,7 +125,7 @@ label ionicSelector::sexFlag(const word& s)
 {
     return (s == "male")   ? 1
          : (s == "female") ? 2
-                           : 0;   // "neutral" or unrecognised → 0
+                           : 0;
 }
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //

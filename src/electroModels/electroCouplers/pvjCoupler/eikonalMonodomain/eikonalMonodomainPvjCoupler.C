@@ -115,7 +115,6 @@ eikonalMonodomainPvjCoupler::eikonalMonodomainPvjCoupler
         return;
     }
 
-    // Resting potential: the first tissue cell's state, on ranks holding cells
     scalarField tissueVm(tissueStates->size());
     tissueModel->VmFromState(tissueVm);
     const bool hasCells = !tissueVm.empty();
@@ -169,11 +168,8 @@ void eikonalMonodomainPvjCoupler::preparePrimaryCoupling(scalar t0, scalar dt)
 
     networkTerminalDomain_.terminalActivationTime(terminalActivationBuffer_);
 
-    // Anterograde coupling using voltage template
     const label nTerminalNodes = networkTerminalDomain_.terminalNodes().size();
 
-    // Template shifted to the tissue resting potential, so a quiescent node
-    // drives no junction current and leaves the junction tissue at rest.
     scalarField terminalVoltage
     (
         nTerminalNodes,
@@ -185,7 +181,6 @@ void eikonalMonodomainPvjCoupler::preparePrimaryCoupling(scalar t0, scalar dt)
     {
         const scalar tact = terminalActivationBuffer_[i] + pvjDelay_;
 
-        // If activated, compute the template voltage
         if (currentTime >= tact)
         {
             const scalar localTime = currentTime - tact;
@@ -209,8 +204,6 @@ void eikonalMonodomainPvjCoupler::preparePrimaryCoupling(scalar t0, scalar dt)
         terminalCurrentBuffer_[i] = (terminalVoltage[i] - tissueVoltage[i]) / R_pvj_[i];
     }
 
-    // The template voltage is prescribed, so the implicit form is the same
-    // cell-local diagonal term reactionDiffusionPvjCoupler uses.
     if (implicitCoupling_)
     {
         mapper_.depositImplicitCoupling

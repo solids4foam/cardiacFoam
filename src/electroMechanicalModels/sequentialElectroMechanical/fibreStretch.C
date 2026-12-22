@@ -27,9 +27,6 @@ void Foam::fibreStretch
     scalarField& lambda
 )
 {
-    // Deformation gradient F = I + grad(D)^T (total Lagrangian convention,
-    // matching solids4foam mechanicalLaw). The fibre stretch follows from
-    // lambda^2 = f0 & C & f0 = (F & f0) & (F & f0), i.e. lambda = mag(F & f0).
     const volTensorField gradD(fvc::grad(D));
 
     forAll(lambda, cellI)

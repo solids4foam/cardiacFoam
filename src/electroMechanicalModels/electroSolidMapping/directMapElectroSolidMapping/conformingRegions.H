@@ -19,10 +19,8 @@ Namespace
     Foam::conformingRegions
 
 Description
-    The check that two regions hold the same mesh with the same cell order,
-    on every processor, as a coupling that passes fields by cell index needs.
-    Cell centres of the undeformed meshes are compared within a tenth of the
-    cell thickness.
+    Check that two regions hold the same mesh with the same cell order, on every
+    processor.
 
 SourceFiles
     conformingRegions.C

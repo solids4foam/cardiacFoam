@@ -102,20 +102,7 @@ Foam::NashPanfilov::NashPanfilov
     RATES_(num),
     CONSTANTS_(NUM_CONSTANTS, 0.0)
 {
-    const word requestedSignal =
-        dict_.lookupOrDefault<word>("couplingSignal", "Vm");
-
-    if (!(requestedSignal == "Vm" || requestedSignal == "vm"))
-    {
-        FatalErrorInFunction
-            << "Unknown NashPanfilov 'couplingSignal' value: "
-            << requestedSignal << nl
-            << "Valid option is: Vm."
-            << abort(FatalError);
-    }
-
     Info<< nl << "Initialize NashPanfilov constants:" << nl;
-    Info<< "NashPanfilov couplingSignal: Vm" << nl;
 
     scalarField protoStates(NUM_STATES, 0.0);
     scalarField protoRates(NUM_STATES, 0.0);
@@ -166,8 +153,6 @@ void Foam::NashPanfilov::solveAtPoint
 
     ALGEBRAICI[::AV_u] = NashPanfilovNormalisedVm(driveVal, CONSTANTS_.data());
 
-    // Nash-Panfilov ODE was derived in the same normalized time used by
-    // Aliev-Panfilov (t* = t_ms / 12.9), so convert OpenFOAM seconds first.
     const scalar tStart = scaledTime(currentT_);
     const scalar tEnd   = scaledTime(currentT_ + currentDt_);
     scalar step         = scaledTime(currentDt_);

@@ -19,15 +19,7 @@ Class
     manufacturedFDABathBidomainReference
 
 Description
-    Manufactured FDA bath bidomain reference solution: a heart slab
-    0 <= x <= 1 between bath slabs, grounded on x = -1, with the current
-    alpha into x = 2.
-
-    The formulas between "// BEGIN GENERATED <name>" and
-    "// END GENERATED <name>" are written from the sympy definitions in
-    fda_bath_bidomain_mms.py of the cardiac-mms repository
-    (https://github.com/svcHeidi/cardiac-mms).  Regenerate them with --write and
-    compare with --check; the rest of the file is hand-written.
+    Manufactured FDA bath bidomain reference solution.
 
 Author
     Simao Nieto de Castro. All rights reserved.

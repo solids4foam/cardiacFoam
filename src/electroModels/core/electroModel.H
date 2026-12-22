@@ -241,12 +241,8 @@ public:
   //- Write fields: runTime.write(), then writeElectroOutput()
   virtual void writeFields(const Time &runTime);
 
-  //- Write the electro output beyond runTime.write(): the myocardium fields
-  //  (including those not registered for automatic writing, e.g. the
-  //  verification fields, and the fields mapped back from a cellZone
-  //  sub-mesh), the potential domain and the restart state. A coupled model
-  //  whose partner already calls runTime.write() calls this instead of
-  //  writeFields, to avoid a second runTime.write().
+  //- Write the electro output beyond runTime.write(), for a coupled model
+  //  whose partner calls runTime.write()
   virtual void writeElectroOutput();
 
   virtual void writeRestartState() const

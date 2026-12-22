@@ -19,15 +19,7 @@ Class
     Foam::ecgErrorStatistics
 
 Description
-    Per-electrode error statistics of a manufactured ECG verifier: the error
-    of the numeric trace against a quadrature reference, against each coarser
-    quadrature check, and the distance between each check and the reference.
-    Each is accumulated as L1 sum, L2 sum of squares and L-infinity over the
-    samples, and written as the per-electrode table of the summary file.
-
-    Used by manufacturedPseudoECGVerifier and manufacturedEikonalECGVerifier.
-    The lists are sized for the number of checks and electrodes the verifier
-    reports, and add() must be given that number of checks.
+    Per-electrode error statistics of a manufactured ECG verifier.
 
 Author
     Simao Nieto de Castro. All rights reserved.
@@ -96,8 +88,8 @@ public:
             return sampleCount_;
         }
 
-        //- Size the lists for nChecks checks and nElectrodes electrodes. New
-        //  entries are zero; accumulated entries are kept.
+        //- Size the lists for nChecks checks and nElectrodes electrodes,
+        //  keeping accumulated entries
         void resize(const label nChecks, const label nElectrodes)
         {
             referenceErrorL1Sum_.setSize(nElectrodes, scalar(0));
@@ -121,9 +113,7 @@ public:
             }
         }
 
-        //- Add one sample: the numeric values, the value of each check and the
-        //  reference value, per electrode. nChecks is the number of checks the
-        //  lists were sized for.
+        //- Add one sample: numeric, check and reference values per electrode
         void add
         (
             const label nChecks,
@@ -191,8 +181,7 @@ public:
             os << "qReference " << referenceQuadratureOrder << "\n";
         }
 
-        //- The per-electrode table of the summary file: the column header and
-        //  one row per electrode, the statistics normalised by the samples
+        //- The per-electrode table of the summary file
         void writeTable
         (
             Ostream& os,
@@ -239,9 +228,7 @@ public:
             }
         }
 
-        //- Column names of the time-series file: per electrode the numeric
-        //  value, the value of each check and of the reference, their errors
-        //  against the reference, and each check's distance to the reference
+        //- Column names of the time-series file
         static wordList seriesColumns
         (
             const wordList& electrodeNames,

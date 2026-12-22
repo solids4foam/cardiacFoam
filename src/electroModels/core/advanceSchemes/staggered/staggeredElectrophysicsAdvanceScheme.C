@@ -25,10 +25,8 @@ License
 namespace Foam
 {
 
-// Terminology used by the orchestration layer:
-//   primary domain        = myocardium
-//   conduction domains    = pre-myocardium graph / Purkinje domains
-//   ECG domains           = post-myocardium ECG domains
+// Primary domain = myocardium; conduction domains advance before it, ECG
+// domains after it
 
 defineTypeNameAndDebug(staggeredElectrophysicsAdvanceScheme, 0);
 addToRunTimeSelectionTable
@@ -119,7 +117,6 @@ bool staggeredElectrophysicsAdvanceScheme::advance
         }
         else
         {
-            // Update phiE, then solve Vm with the updated phiE held fixed.
             system.advancePotentialDomain(t0, dt);
             steps->solveDiffusionStep(t0, dt, pimplePtr);
         }

@@ -58,8 +58,6 @@ eikonalPvjCoupler::eikonalPvjCoupler
     seedProfile_(seedProfile(dict)),
     seedOffsetsSet_(false)
 {
-    // The coupler only seeds activation times; a reaction-diffusion
-    // myocardium writes its own and is not driven by them
     if
     (
         !primaryDomain_.activationMetricPtr()
@@ -103,7 +101,6 @@ void eikonalPvjCoupler::preparePrimaryCoupling(scalar t0, scalar dt)
 
     networkTerminalDomain_.terminalActivationTime(terminalActivationBuffer_);
 
-    // Junction delay
     for (scalar& t : terminalActivationBuffer_)
     {
         if (t >= 0)

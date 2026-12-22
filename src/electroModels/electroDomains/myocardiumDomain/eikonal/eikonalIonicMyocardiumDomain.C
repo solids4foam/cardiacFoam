@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "eikonalIonicMyocardiumDomain.H"
+#include "electroDictionaries.H"
 #include "ionicModelIO.H"
 #include "addToRunTimeSelectionTable.H"
 
@@ -36,27 +37,18 @@ addNamedToRunTimeSelectionTable
 eikonalIonicMyocardiumDomain::eikonalIonicMyocardiumDomain
 (
     const fvMesh& supportMesh,
-    const word& model,
-    const dictionary& myocardiumDict,
-    const dictionary* cellModelPtr,
-    const dictionary& conductionSystem,
-    const scalar initialDeltaT,
-    const bool externalPhiE
+    const electroDictionaries& dicts
 )
 :
-    eikonalMyocardiumDomain
-    (
-        supportMesh, model, myocardiumDict, cellModelPtr, conductionSystem,
-        initialDeltaT, externalPhiE
-    ),
+    eikonalMyocardiumDomain(supportMesh, dicts),
     populationsPtr_
     (
         new ionicPopulations
         (
             supportMesh,
-            *cellModelPtr,
+            dicts.cellModel(),
             subsetCellMapPtr(),
-            initialDeltaT,
+            supportMesh.time().deltaTValue(),
             true
         )
     ),
@@ -72,13 +64,16 @@ eikonalIonicMyocardiumDomain::eikonalIonicMyocardiumDomain
         outFields_
     );
 
-    // Restored cells never enter the single-cell pacing loop.
     if (!readRestartState())
     {
         prePacingPtr_ =
             myocardiumPrePacing::New
             (
-                supportMesh, mesh(), initialDeltaT, populationsPtr_(), nullptr
+                supportMesh,
+                mesh(),
+                supportMesh.time().deltaTValue(),
+                populationsPtr_(),
+                nullptr
             );
     }
 }
@@ -109,7 +104,6 @@ void eikonalIonicMyocardiumDomain::advance
 
 bool eikonalIonicMyocardiumDomain::readRestartState()
 {
-    // The activation was written with the cell states
     const bool loaded = reaction_.readRestartState(baseMesh());
     if (loaded)
     {

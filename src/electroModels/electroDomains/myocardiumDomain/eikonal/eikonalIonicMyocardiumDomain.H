@@ -19,10 +19,8 @@ Class
     eikonalIonicMyocardiumDomain
 
 Description
-    Eikonal myocardium whose cells each integrate an ionic model, with its
-    own voltage, excited at the cell's activation time. The activation is
-    solved once; the cells advance at every step in one system with the
-    bound active tension model (bindCellReaction).
+    Eikonal myocardium whose cells each integrate an ionic model, excited at
+    the cell's activation time.
 
 SourceFiles
     eikonalIonicMyocardiumDomain.C
@@ -55,18 +53,12 @@ public:
 
     using eikonalMyocardiumDomain::advance;
 
-    //- Construct from myocardiumProperties and conductionSystemProperties,
-    //  with ionic populations of the cell model that integrate their own
-    //  voltage, one point per myocardium cell
+    //- Construct from myocardiumProperties and conductionSystemProperties, with
+    //  one ionic point per myocardium cell integrating its own voltage
     eikonalIonicMyocardiumDomain
     (
         const fvMesh& supportMesh,
-        const word& model,
-        const dictionary& myocardiumDict,
-        const dictionary* cellModelPtr,
-        const dictionary& conductionSystem,
-        const scalar initialDeltaT,
-        const bool externalPhiE
+        const electroDictionaries& dicts
     );
 
     virtual ~eikonalIonicMyocardiumDomain() = default;

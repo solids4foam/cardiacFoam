@@ -150,7 +150,6 @@ public:
             backend_.scatterCellState(cellI, scratch.stateValues);
             backend_.syncEvaluatedOutputs(cellI, scratch);
 
-            // Extract the active tension and output it
             Ta[cellI] = backend_.activeTensionFromScratch(cellI, scratch);
         }
     }

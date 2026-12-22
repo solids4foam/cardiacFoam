@@ -162,7 +162,6 @@ void manufacturedShellBidomainVerifier::validateConfiguration
             << "." << exit(FatalError);
     }
 
-    // Mesh points lie in the closed shell, so the walls are the two spheres
     const scalar tol = 1e-8;
     label nOutside = 0;
     for (const point& pt : mesh.points())
@@ -336,7 +335,6 @@ void manufacturedShellBidomainVerifier::addManufacturedPdeSource
     scalarField& source = sourceField.primitiveFieldRef();
     const scalar S = Foam::sqrt(1 + evaluationTime);
 
-    // The FDA ionic model contributes -Cm dV/dt + beta V/chi, so the source is beta V - div(Gi grad phiI)
     forAll(C, cellI)
     {
         source[cellI] +=
@@ -373,11 +371,6 @@ void manufacturedShellBidomainVerifier::addManufacturedPhiESource
             );
     }
 
-    // The continuum source integrates to zero over the sealed shell; its
-    // cell-centre samples do not, by a quadrature error of second order.
-    // Removing their volume-weighted mean makes the manufactured problem
-    // compatible on the mesh, so the pure-Neumann phiE system is solvable
-    // and its reference cell absorbs nothing.
     source -= gSum(source*V)/gSum(V);
 
     rhs.primitiveFieldRef() += source;
@@ -495,7 +488,6 @@ void manufacturedShellBidomainVerifier::postProcess
         gradPhiEExact[cellI] = S*shellBidomainMMS::gradFe(C[cellI], p_);
     }
 
-    // phiE is fixed up to a constant: the exact field is shifted by the volume mean of the error
     const scalarField& phiEValues = phiEPtr_->primitiveField();
     const scalar phiEGaugeOffset =
         computeVolumeMeanError(mesh, phiEValues, phiEExact);

@@ -19,14 +19,7 @@ Class
     Foam::sealedWallLeastSquaresVectors
 
 Description
-    Least-squares vectors of the wall cells of one field, cached on the mesh
-    under the field's name.
-
-    A wall cell has a face on a sealed or value patch. Its stencil is
-    OpenFOAM's point-neighbour stencil (centredCPCCellToCellStencilObject):
-    every cell sharing a vertex with it and every non-coupled boundary face
-    sharing a vertex with it. Faces of sealed patches are dropped; every
-    other entry is a row with weight 1/|d|^2, as in pointCellsLeastSquares.
+    Least-squares vectors of the wall cells of one field, cached on the mesh.
 
 SourceFiles
     sealedWallLeastSquaresVectors.C
@@ -63,7 +56,14 @@ class sealedWallLeastSquaresVectors
         //- Per-patch states the vectors are built from
         const labelList states_;
 
-        //- Wall cells
+        //- Hybrid: face-neighbour fit condition number above which a cell
+        //- is switched (tet cells are always switched); zero: no hybrid
+        const scalar maxCondition_;
+
+        //- Hybrid: field key of the published wall conormals
+        const word conormalsKey_;
+
+        //- Cells with their own vectors: wall cells, and switched cells
         labelList wallCells_;
 
         //- Least-squares vectors of each wall cell, one per stencil entry
@@ -84,12 +84,15 @@ public:
 
     // Constructors
 
-        //- Construct with registration name, mesh and per-patch states
+        //- Construct with registration name, mesh and per-patch states,
+        //- and for the hybrid the condition limit and the conormals key
         sealedWallLeastSquaresVectors
         (
             const word& name,
             const fvMesh& mesh,
-            const labelUList& states
+            const labelUList& states,
+            const scalar maxCondition = 0,
+            const word& conormalsKey = word::null
         );
 
 
@@ -105,7 +108,7 @@ public:
             return states_;
         }
 
-        //- Wall cells
+        //- Cells with their own vectors: wall cells, and switched cells
         const labelList& wallCells() const
         {
             return wallCells_;

@@ -76,7 +76,6 @@ Foam::ToRORd_dynCl::ToRORd_dynCl
     RATES_(num)
 {
 
-    // First, set tissue using base logic and overrides
     ionicModel::setTissueFromDict();
     forAll(STATES_, i)
     {
@@ -356,7 +355,7 @@ void Foam::ToRORd_dynCl::sweepCurrent
 
         ::ToRORd_dynClcomputeVariables
         (
-            0.0,                       // VOI
+            0.0,
             CONSTANTS_.data(),
             RATESI.data(),
             STATESI.data(),

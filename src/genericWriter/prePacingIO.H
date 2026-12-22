@@ -19,15 +19,7 @@ Class
     prePacingIO
 
 Description
-    Reader of the opt-in constant/prePacingProperties; absence of the file
-    disables pre-pacing everywhere.
-
-        tolerance               1e-3;    // default with tension, 1e-4 ionic only
-        absoluteTolerance       1e-10;
-        minBeats                10;
-        maxBeats                3000;
-        singleCellStimulus      { stim_start ...; stim_period_S1 ...; ... }
-        regions { endocardialCells { maxBeats 5000; } }
+    Reader of constant/prePacingProperties; without the file, pre-pacing is off.
 \*---------------------------------------------------------------------------*/
 
 #ifndef prePacingIO_H

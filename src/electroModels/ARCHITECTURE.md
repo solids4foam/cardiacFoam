@@ -110,7 +110,11 @@ Domains own specific meshes and fields, communicating via
 ### `myocardiumDomain/`
 
 Primary 3D cardiac region. Selects concrete solvers via
-`myocardiumDomainInterface`.
+`myocardiumDomainInterface`. Each domain is constructed from the mesh and
+`electroDictionaries`, and reads the dictionaries it needs. Only what every domain does is pure virtual; the optional members
+(`bindCellReaction`, `needsActiveTension`, `prePace`, the restart state,
+`hasExtracellularPotential`, `provider`) have a default in the interface: no
+action, false or null, and a fatal error for `bindCellReaction`.
 
 **`myocardiumDomain`**
 

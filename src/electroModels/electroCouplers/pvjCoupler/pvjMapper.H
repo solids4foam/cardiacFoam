@@ -19,16 +19,8 @@ Class
     pvjMapper
 
 Description
-    Mapper for PVJ coupling. Each terminal exchanges with the myocardium
-    cells whose centre lies within radius R of it, weighted by a radial
-    kernel w(r) and normalised by the discrete sum of w|K| over those cells:
-
-        uniform   w = 1
-        linear    w = 1 - r/R
-        gaussian  w = exp(-4.5 r^2/R^2), truncated at R
-        cosine    w = (1 + cos(pi r/R))/2
-
-    The cosine kernel is the only one whose value and slope vanish at R.
+    Maps each PVJ terminal to the myocardium cells within its radius, with a
+    normalised radial kernel.
 
 Author
     Simao Nieto de Castro. All rights reserved.
@@ -116,11 +108,8 @@ public:
         volScalarField& implicitSourceCoeff
     ) const;
 
-    //- Seed time of each support cell relative to its terminal, from the metric
-    //  distance rho = sqrt(d & inv(M) & d) to the terminal: rho/c0, or with
-    //  curvedFront the source-free radial solution in an unbounded medium,
-    //  rho/c0 + 2 log(rho)/c0^2 - 2/(c0^3 rho), measured from rho = 2/c0 and
-    //  zero inside it.
+    //- Seed time of each support cell relative to its terminal: rho/c0, or with
+    //  curvedFront the source-free radial solution (rho: metric distance)
     void setSeedOffsets
     (
         const volTensorField& M,

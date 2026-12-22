@@ -44,7 +44,6 @@ namespace
         {
             const char c = toLowerAscii(*p);
 
-            // CellML/codegen conventions vary between separators/casing.
             if (c == '_' || c == '-' || c == ' ')
             {
                 continue;
@@ -53,7 +52,6 @@ namespace
             out.push_back(c);
         }
 
-        // AV_<name> and <name> should resolve to the same algebraic symbol.
         if (out.size() > 2 && out[0] == 'a' && out[1] == 'v')
         {
             return out.substr(2);
@@ -143,7 +141,6 @@ label ionicVariableCompatibility::findVmStateIndex
         }
     }
 
-    // Fallback for models that expose only a single-symbol voltage state.
     if (canonicalName(stateNames[0]) == "v")
     {
         return 0;
@@ -206,7 +203,6 @@ bool ionicVariableCompatibility::resolveVariable
         return true;
     }
 
-    // Match STATE variable
     for (label s = 0; s < nStates; ++s)
     {
         if (name == stateNames[s] || sameCanonicalName(name, stateNames[s]))
@@ -216,7 +212,6 @@ bool ionicVariableCompatibility::resolveVariable
         }
     }
 
-    // Match ALGEBRAIC variable
     for (label a = 0; a < nAlg; ++a)
     {
         if (name == algNames[a] || sameCanonicalName(name, algNames[a]))
@@ -226,7 +221,6 @@ bool ionicVariableCompatibility::resolveVariable
         }
     }
 
-    // Match RATE variable using RATES_<stateName>
     {
         word rateStateName;
         if (isRateNameRelaxed(name, rateStateName))

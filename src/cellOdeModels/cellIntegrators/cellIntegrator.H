@@ -58,9 +58,8 @@ struct cellIntegrationPlan
         return components.front().scheme == cellComponentIntegrator::adaptive;
     }
 
-    // Finish every component evaluation before any state is advanced.
-    // Native kernels already have a step in model time units. Keep it
-    // directly to avoid subtracting two rounded absolute times.
+    // Advance the substeps: every component is evaluated before any state
+    // is updated
     template<class Evaluate, class Update>
     scalar advanceSubsteps(scalar from, scalar dt, Evaluate evaluate, Update update) const
     {

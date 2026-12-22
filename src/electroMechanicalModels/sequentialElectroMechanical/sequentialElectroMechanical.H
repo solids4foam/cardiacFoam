@@ -19,9 +19,8 @@ Class
     sequentialElectroMechanical
 
 Description
-    Sequential (weak) electro-mechanical coupling, where no outer correctors
-    are performed each time-step. The electro model is solved first, then the
-    solid model.
+    Sequential (weak) electro-mechanical coupling: the electro model, then the
+    solid model, without outer correctors.
 
 Author
     Philip Cardiff, UCD. All rights reserved.
@@ -57,19 +56,16 @@ class sequentialElectroMechanical
 {
     // Private data
 
-        //- Active tension field registered on the solid mesh.
-        //  Populated each time step by activeTensionModel::calculateTension()
-        //  and picked up by electroMechanicalLaw via objectRegistry lookup.
+        //- Active tension [Pa] on the solid mesh, read by electroMechanicalLaw
         volScalarField Ta_;
 
-        //- Scaling factor applied to activeTensionModel output before writing
-        //  into Ta_.  Active tension models return kPa; Ta_ is in Pa.
-        //  Default: 1e3 (kPa -> Pa).  Set to 1.0 for dimensionless models.
+        //- Factor from the model's output to Ta_ [Pa]; default 1e3 (from kPa)
         scalar TaScale_;
 
-        //- Per-cell fibre stretch passed to calculateTension().
-        //  lambda = sqrt(f0.C.f0) computed from the solid deformation
-        //  gradient by updateLambda(); 1.0 in the undeformed reference state.
+        //- Active tension of the electro cells, in the model's units
+        scalarField electroTa_;
+
+        //- Fibre stretch of the electro cells; 1 in the undeformed state
         scalarField lambdaField_;
         bool sharedReaction_ = false;
 
@@ -85,10 +81,11 @@ class sequentialElectroMechanical
 
     // Private Member Functions
 
-        //- Update lambdaField_ (fibre stretch) from the solid deformation.
-        //  lambda = sqrt(f0 & C & f0) = mag(F & f0), with F = I + grad(D)^T.
-        //  Uses the displacement from the previous converged step (explicit
-        //  coupling), consistent with the sequential scheme.
+        //- Map electroTa_ to the solid and scale it into Ta_
+        void updateTa();
+
+        //- Update lambdaField_: mag(F & f0) on the solid mesh, from the
+        //  displacement of the previous converged step, mapped to the electro mesh
         void updateLambda();
 
         //- Disallow default bitwise copy construct

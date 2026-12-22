@@ -127,7 +127,6 @@ public:
         bVec_(nullptr),
         setUp_(false)
     {
-        // C's columns and the helper's rows must number cells alike
         if (C_.globalCells().offsets() != globalCells().offsets())
         {
             FatalErrorInFunction
@@ -151,9 +150,6 @@ public:
         const label start = globalCells().localStart();
         const label end = start + n;
 
-        // Rows of C hold the cell and its face neighbours, so they bound
-        // M's pattern: M + C is preallocated exactly (the transpose is taken
-        // after assembly)
         List<PetscInt> dNnz(n, 1), oNnz(n, 0);
         const labelListList& columns = C_.columns();
         forAll(columns, cellI)
@@ -194,8 +190,6 @@ public:
 
     label formJacobian(Mat jac, const Vec) override
     {
-        // M + C row by row in its preallocated pattern; for the transpose,
-        // M + C^T by an in-place transpose (M is symmetric)
         AssertPETSc(MatZeroEntries(jac));
         AssertPETSc(InsertFvMatrixIntoPETScMatrix(M_, jac, 0, 0, 1));
 
@@ -277,7 +271,6 @@ public:
             untrappedFloatingPoint guard;
             if (!setUp_)
             {
-                // Forms A, sets up the KSP and the preconditioner
                 foamPetscSnesHelper::solve(false);
                 AssertPETSc(VecDuplicate(xv, &bVec_));
                 setUp_ = true;

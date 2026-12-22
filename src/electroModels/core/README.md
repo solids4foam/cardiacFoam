@@ -28,14 +28,28 @@ The brain of the electrophysiology: it builds the system of domains a case needs
   |---|---|---|
   | `electroProperties` | `electroModel electrophysiology \| singleCell`; for `electrophysiology` `torsoCoupling none \| bath \| leadField`, `conductionSystem`, `ecg`; for `singleCell` `activeTension`, the pacing protocol `singleCellStimulus { }`, `writeAfterTime` and `writeFrequency` | always |
   | `myocardiumProperties` | `myocardiumModel monodomain \| bidomain \| eikonal` and the keys of that model (conductivity, `chi`, `cm`, cell zone, wall, algorithm, stimulus, eikonal keys and the eikonal `ionicHeterogeneity`, verifier, advance scheme) | `electroModel electrophysiology` |
-  | `ionicProperties` | the myocardium's cell model: one `ionicModel`, or an `ionicModels { }` block | `electroModel singleCell`; `myocardiumModel monodomain` and `bidomain` |
+  | `ionicProperties` | the myocardium's cell model: one `ionicModel`, or an `ionicModels { }` block | when a domain asks for its cell model: `electroModel singleCell`; `myocardiumModel monodomain`, `bidomain` and `eikonalIonic` |
   | `conductionSystemProperties` | one entry per conduction network, with its cell model in `ionic { }` and its coupling to the myocardium in `coupling { }` | `conductionSystem yes` |
   | `torsoProperties` | the torso conductor | `torsoCoupling bath` or `leadField` |
   | `ecgProperties` | one entry per ECG domain, and the shared `electrodePositions` | `ecg yes` |
   | `activeTensionProperties` | the single-cell active-tension model, in the case's `constant/` | `electroModel singleCell` with `activeTension yes` |
 
-  A declared file that does not exist stops the run with OpenFOAM's "cannot find file" error. A file whose switch is off, or that the selected model has no use for (`ionicProperties` beside `myocardiumModel eikonal`), is not read and is ignored when present. Domains and models are handed these dictionaries and open no file. At the end of a tissue run each file read is written as `<file>.withDefaultValues`.
+  A declared file that does not exist stops the run with OpenFOAM's "cannot find file" error. A file whose switch is off, or that the selected model has no use for (`ionicProperties` beside `myocardiumModel eikonal`), is not read and is ignored when present. Each myocardium domain is constructed from `electroDictionaries` and takes the dictionaries it needs; `ionicProperties` is read on the first request (`cellModel()`), so `eikonal` never reads it. Models open no file. At the end of a tissue run each file read is written as `<file>.withDefaultValues`.
 - Reading entries: models read their entries with plain `get<T>` and run-time selection. A missing required entry stops the run with OpenFOAM's `Entry '<key>' not found` message, and an unknown keyword is ignored. An unknown selector value (`electroModel`, `myocardiumModel`, `ionicModel`, the coupler `type`, `ecgSolver`, `solutionAlgorithm`, `pvjKernel`) stops the run and names the valid ones; `dictionaryKeyCheck` ([genericWriter](../../genericWriter)) adds the closest valid value to the message of the enumerated ones.
+
+- `mount` takes the signals the caller prescribes at every step and the
+  optional exchanges between the models; a provider supplies any signal still
+  missing. In `cellReaction`, a point with a negative activation time is never
+  excited.
+- `writeElectroOutput` writes what `runTime.write()` does not: unregistered
+  myocardium fields, fields mapped back from a `cellZone` sub-mesh, the
+  potential domain and the restart state.
+- An entry present in both `ionicProperties` and `myocardiumProperties` takes
+  the `ionicProperties` value.
+- A verifier sub-dictionary that is absent, empty or `none` means no
+  verification.
+- `OverrideTypeName` is `TypeName` with `override` on `type()`; derived classes
+  use it to avoid `-Winconsistent-missing-override`.
 
 ## Configuration rules
 

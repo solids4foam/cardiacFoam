@@ -115,6 +115,13 @@ close:1e-8:1e-10  electroMechanicalBatchedHost  electroMechanicalBatchedCuda  0.
 close:1e-8:1e-10  electroMechanicalBatchedHost  electroMechanicalBatchedCuda  0.001/electro/BuenoOroviocompactBatchedState
 close:1e-8:1e-10  electroMechanicalBatchedHost  electroMechanicalBatchedCuda  0.001/solid/NashPanfilovBatchedState
 close:1e-8:1e-10  electroMechanicalEikonalIonicBatchedHost  electroMechanicalEikonalIonicBatchedCuda  0.005/electro/activationTime
+# Troponin feedback on the device as on the host
+close:1e-8:1e-10  electroMechanicalBatchedHostFeedback  electroMechanicalBatchedCudaFeedback  0.001/electro/Vm
+close:1e-8:1e-10  electroMechanicalBatchedHostFeedback  electroMechanicalBatchedCudaFeedback  0.001/electro/TWorldcompactBatchedState
+close:1e-8:1e-10  electroMechanicalBatchedHostFeedback  electroMechanicalBatchedCudaFeedback  0.001/solid/LandNiedererTWorldBatchedState
+close:1e-8:1e-10  singleCellTroponinFeedbackBatched  singleCellTroponinFeedbackBatchedCuda  postProcessing/TWorldcompactBatched_endocardialCells_S1_1000.txt
+close:1e-8:1e-10  singleCellTNNPLandBatchedFeedback  singleCellTNNPLandBatchedFeedbackCuda  postProcessing/TNNPcompactBatched_endocardialCells_S1_1000.txt
+close:1e-8:1e-10  singleCellGaurLandBatchedFeedback  singleCellGaurLandBatchedFeedbackCuda  postProcessing/GaurcompactBatched_myocyte_S1_1000.txt
 close:1e-8:1e-10  electroMechanicalEikonalIonicBatchedHost  electroMechanicalEikonalIonicBatchedCuda  0.005/electro/TNNPcompactBatchedState
 close:1e-8:1e-10  electroMechanicalEikonalIonicBatchedHost  electroMechanicalEikonalIonicBatchedCuda  0.005/solid/LandNiedererTWorldBatchedState
 

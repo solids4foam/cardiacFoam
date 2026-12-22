@@ -512,7 +512,6 @@ void Foam::ionicHeterogeneityOrchestrator::configureCellZoneRegionHeterogeneity
     const auto regions = ionicHeterogeneity::parseNamedCellZoneRegions(regionsDict);
     const label nRegions = regions.size();
 
-    // Setup arrays of constant and initial state fields per region
     PtrList<scalarField> regionConstants(nRegions);
     PtrList<scalarField> regionInitialStates;
     if (heterogeneousInitialStates)

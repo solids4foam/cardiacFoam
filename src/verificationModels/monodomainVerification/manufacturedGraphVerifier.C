@@ -117,7 +117,6 @@ void manufacturedGraphVerifier::preProcess
     const label dimension = model->geometricDimension();
     const scalar t = runTime.value();
 
-    // The manufactured graph field is a function of x - xOrigin
     scalarField X(nodeLocations.component(vector::X) - xOrigin_);
     scalarField Y(nodeLocations.component(vector::Y));
     scalarField Z(nodeLocations.component(vector::Z));
@@ -210,7 +209,6 @@ void manufacturedGraphVerifier::postProcess
     const scalar t = runTime.value();
     const label dimension = model->geometricDimension();
 
-    // The manufactured graph field is a function of x - xOrigin
     scalarField X(nodeLocations.component(vector::X) - xOrigin_);
     scalarField Y(nodeLocations.component(vector::Y));
     scalarField Z(nodeLocations.component(vector::Z));

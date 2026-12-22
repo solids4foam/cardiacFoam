@@ -45,6 +45,7 @@ class dictionary;
 class ionicModel;
 class activeTensionModel;
 class reactionDiffusionDomain;
+class electroDictionaries;
 
 class myocardiumDomainInterface
 :
@@ -57,10 +58,7 @@ public:
     //- Runtime type information
     TypeName("myocardiumDomainInterface");
 
-    //- Domains by myocardiumModel. cellModelPtr is the cell model
-    //  (ionicProperties with the entries of myocardiumProperties), null
-    //  for eikonal; externalPhiE means the bath solves phiE (torsoCoupling
-    //  bath)
+    //- Domain by myocardiumModel; each domain reads the dictionaries it needs
     declareRunTimeSelectionTable
     (
         autoPtr,
@@ -68,34 +66,22 @@ public:
         dictionary,
         (
             const fvMesh& mesh,
-            const word& model,
-            const dictionary& myocardium,
-            const dictionary* cellModelPtr,
-            const dictionary& conductionSystem,
-            const scalar initialDeltaT,
-            const bool externalPhiE
+            const electroDictionaries& dicts
         ),
-        (
-            mesh, model, myocardium, cellModelPtr, conductionSystem,
-            initialDeltaT, externalPhiE
-        )
+        (mesh, dicts)
     );
 
-    //- The domain of myocardiumModel model
+    //- The domain of the myocardiumModel of dicts
     static autoPtr<myocardiumDomainInterface> New
     (
         const fvMesh& mesh,
-        const word& model,
-        const dictionary& myocardium,
-        const dictionary* cellModelPtr,
-        const dictionary& conductionSystem,
-        const scalar initialDeltaT,
-        const bool externalPhiE
+        const electroDictionaries& dicts
     );
 
     virtual ~myocardiumDomainInterface() = default;
 
-    //- Bind the cells to an active tension model in one cell system
+    //- Bind the cells to an active tension model in one cell system; fatal
+    //  for a domain without cells
     virtual void bindCellReaction
     (
         activeTensionModel& tension,
@@ -103,11 +89,14 @@ public:
         const scalarField& stretch,
         scalarField& ta,
         bool tensionLoaded
-    ) = 0;
+    );
 
     //- Its cells advance only bound to an active tension model
     //  (bindCellReaction)
-    virtual bool needsActiveTension() const = 0;
+    virtual bool needsActiveTension() const
+    {
+        return false;
+    }
 
     //- Solved by the first advance; later advances change none of the
     //  domain's fields
@@ -118,7 +107,8 @@ public:
     (
         activeTensionModel* tension,
         const dictionary& options
-    ) = 0;
+    )
+    {}
 
     //- The split reaction and diffusion steps, or nullptr when the domain
     //  does not split its step
@@ -128,15 +118,26 @@ public:
 
     //- Read the tissue's ionic restart state; false when there is none or
     //  the tissue has no ionic model
-    virtual bool readRestartState() = 0;
+    virtual bool readRestartState()
+    {
+        return false;
+    }
 
     //- Write the tissue's ionic restart state (none without an ionic model)
-    virtual void writeRestartState() const = 0;
+    virtual void writeRestartState() const
+    {}
 
     //- Does the tissue model solve an extracellular potential (bidomain)?
-    virtual bool hasExtracellularPotential() const = 0;
+    virtual bool hasExtracellularPotential() const
+    {
+        return false;
+    }
 
-    virtual const ElectromechanicalSignalProvider* provider() const = 0;
+    //- The signals for electromechanics, or nullptr
+    virtual const ElectromechanicalSignalProvider* provider() const
+    {
+        return nullptr;
+    }
 
     virtual const volScalarField& activationTime() const = 0;
 
@@ -149,6 +150,12 @@ public:
         scalar dt,
         pimpleControl* pimplePtr
     ) = 0;
+
+    //- One step without a PIMPLE control
+    void advance(scalar t0, scalar dt) final
+    {
+        advance(t0, dt, nullptr);
+    }
 
     virtual scalar suggestExplicitDeltaT(scalar maxCo) const = 0;
 

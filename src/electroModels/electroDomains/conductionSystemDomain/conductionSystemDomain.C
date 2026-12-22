@@ -232,8 +232,6 @@ void conductionSystemDomain::initialiseState(const scalar initialDeltaT)
             )
         );
 
-        // The network's nodes are not mesh cells: its ionic state is one
-        // file in the case root, of which this processor holds its block
         restartStateIO::Block block;
         block.global = true;
         block.start = localStartNode_;
@@ -243,7 +241,6 @@ void conductionSystemDomain::initialiseState(const scalar initialDeltaT)
         populationsPtr_->model().readRestartState(supportMesh_);
     }
 
-    // Node Vm from the ionic model's initial state or the network solver
     scalarField initialVm(graph_.nNodes, Zero);
 
     if (populationsPtr_.valid())
@@ -309,7 +306,6 @@ void conductionSystemDomain::initialiseOutputControls()
 {
     const dictionary& ovDict = coeffsDict_.subOrEmptyDict("outputVariables");
 
-    // An activation-only network has no Vm to export by default
     wordList userExport = ovDict.getOrDefault<wordList>
     (
         "export",
@@ -649,7 +645,6 @@ void conductionSystemDomain::advance(scalar t0, scalar dt)
 {
     solverPtr_->advance(*this, t0, dt);
 
-    // Consumed by the solver above; cleared for the next coupling phase.
     terminalActivationObservations_ = -1.0;
 }
 
@@ -809,7 +804,6 @@ scalarField conductionSystemDomain::terminalVolumes() const
 {
     const scalar area = constant::mathematical::pi*sqr(purkinjeFibreRadius());
 
-    // The control length of monodomain1DSolver: half of each incident edge.
     scalarField controlLength(graph_.nNodes, Zero);
     forAll(graph_.edgeNodeA, edgeI)
     {

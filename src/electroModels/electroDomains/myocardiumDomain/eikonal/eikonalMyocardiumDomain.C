@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "eikonalMyocardiumDomain.H"
+#include "electroDictionaries.H"
 #include "mappedCellFieldIO.H"
 #include "addToRunTimeSelectionTable.H"
 #include "error.H"
@@ -36,14 +37,7 @@ namespace Foam
 namespace
 {
 
-// activationTime's boundary conditions come from 0/activationTime like any
-// other field's.
-//
-// Manufactured-solution runs need Dirichlet boundaries -- applyConstraints
-// writes the exact solution onto each patch face, and a zeroGradient patch
-// would extrapolate those values away from the interior on the next
-// evaluate(), silently invalidating the verification while still reporting
-// error norms. checkVerificationBoundaryTypes below enforces that.
+// activationTime takes its boundary conditions from 0/activationTime
 void checkVerificationBoundaryTypes
 (
     const volScalarField& activationTime,
@@ -117,15 +111,10 @@ addNamedToRunTimeSelectionTable
 eikonalMyocardiumDomain::eikonalMyocardiumDomain
 (
     const fvMesh& supportMesh,
-    const word&,
-    const dictionary& myocardiumDict,
-    const dictionary*,
-    const dictionary& conductionSystem,
-    const scalar,
-    const bool
+    const electroDictionaries& dicts
 )
 :
-    meshSubsetPtr_(createMyocardiumMeshSubset(supportMesh, myocardiumDict)),
+    meshSubsetPtr_(createMyocardiumMeshSubset(supportMesh, dicts.myocardium())),
     supportMesh_(supportMesh),
     activationTime_
     (
@@ -153,27 +142,27 @@ eikonalMyocardiumDomain::eikonalMyocardiumDomain
         dimensionedScalar("zero", dimCurrent/dimVolume, 0.0),
         "zeroGradient"
     ),
-    myocardiumDict_(myocardiumDict),
-    chi_("chi", dimArea/dimVolume, myocardiumDict),
-    Cm_("cm", dimCurrent*dimTime/(dimVoltage*dimArea), myocardiumDict),
+    myocardiumDict_(dicts.myocardium()),
+    chi_("chi", dimArea/dimVolume, myocardiumDict_),
+    Cm_("cm", dimCurrent*dimTime/(dimVoltage*dimArea), myocardiumDict_),
     conductivity_(initialiseConductivity()),
     M_("M", conductivity_/(chi_*Cm_)),
-    c0_("c0", myocardiumDict),
+    c0_("c0", myocardiumDict_),
     eikonalAdvectionDiffusionApproach_
     (
-        myocardiumDict.lookup("eikonalAdvectionDiffusionApproach")
+        myocardiumDict_.lookup("eikonalAdvectionDiffusionApproach")
     ),
     conormalStabilisation_
     (
-        myocardiumDict.lookupOrDefault<Switch>("eikonalConormalStabilisation", false)
+        myocardiumDict_.lookupOrDefault<Switch>("eikonalConormalStabilisation", false)
     ),
     useGraphPrePopulation_
     (
-        myocardiumDict.lookupOrDefault<Switch>("useGraphPrePopulation", true)
+        myocardiumDict_.lookupOrDefault<Switch>("useGraphPrePopulation", true)
     ),
     sealedHeartBoundary_
     (
-        myocardiumDict.get<Switch>("sealedHeartBoundary")
+        myocardiumDict_.get<Switch>("sealedHeartBoundary")
     ),
     equation_
     (
@@ -184,17 +173,24 @@ eikonalMyocardiumDomain::eikonalMyocardiumDomain
         conormalStabilisation_,
         sealedHeartBoundary_
     ),
-    seeds_(activationTime_, myocardiumDict),
+    seeds_(activationTime_, myocardiumDict_),
     verificationModelPtr_(),
     solved_(false)
 {
     sealedWallPolicy::publish(activationTime_, sealedHeartBoundary_);
+    if (sealedHeartBoundary_)
+    {
+        // The sealed walls are conormal: n.M grad(activationTime) = 0
+        sealedWallPolicy::publishConormals(activationTime_, M_);
+    }
 
     verificationModelPtr_ =
         eikonalVerificationModel::New
         (
             myocardiumDict_,
-            conductionSystem,
+            dicts.conductionSystemPtr()
+          ? *dicts.conductionSystemPtr()
+          : dictionary::null,
             mesh(),
             conductivity_,
             chi_,
@@ -205,7 +201,7 @@ eikonalMyocardiumDomain::eikonalMyocardiumDomain
 
     if (conormalStabilisation_ && !eikonalAdvectionDiffusionApproach_)
     {
-        FatalIOErrorInFunction(myocardiumDict)
+        FatalIOErrorInFunction(myocardiumDict_)
             << "eikonalConormalStabilisation needs "
             << "eikonalAdvectionDiffusionApproach true."
             << exit(FatalIOError);
@@ -221,16 +217,6 @@ eikonalMyocardiumDomain::eikonalMyocardiumDomain
 eikonalMyocardiumDomain::~eikonalMyocardiumDomain() = default;
 
 
-void eikonalMyocardiumDomain::advance
-(
-    scalar t0,
-    scalar dt
-)
-{
-    advance(t0, dt, nullptr);
-}
-
-
 void eikonalMyocardiumDomain::picard
 (
     const volScalarField& S,
@@ -241,7 +227,6 @@ void eikonalMyocardiumDomain::picard
     tmp<fvScalarMatrix> tEqn = equation_.assemble(S);
     fvScalarMatrix& eqn = tEqn.ref();
 
-    // The first solve has every seed held: it replaces the prepopulated field
     if (release && sweep > 0)
     {
         seeds_.release(eqn);
@@ -283,8 +268,7 @@ void eikonalMyocardiumDomain::newton(const volScalarField& S)
             tmp<fvScalarMatrix> tEqn = equation_.assemble(S);
             seeds_.hold(tEqn.ref());
             return tEqn;
-        },
-        myocardiumDict_
+        }
     );
 
     snes.solve();
@@ -351,9 +335,6 @@ void eikonalMyocardiumDomain::advance
     }
     const volScalarField& Smms = tSmms();
 
-    // Nonlinear solver: picard (default; PIMPLE outer iterations with u
-    // lagged) or newton (PETSc SNES on the residual of the same discrete
-    // equation, after eikonalNewtonPicardIterations Picard sweeps, default 1)
     const word nonlinearSolver
     (
         myocardiumDict_.lookupOrDefault<word>("eikonalNonlinearSolver", "picard")
@@ -362,7 +343,6 @@ void eikonalMyocardiumDomain::advance
         !(verificationModelPtr_.valid() && verificationModelPtr_->enabled())
      || verificationModelPtr_->releasesSeeds();
 
-    // Newton keeps the same constraints even during its Picard sweeps.
     const bool releaseSeeds = nonlinearSolver == "picard" && firstArrivalSeeds;
 
     if
@@ -378,7 +358,6 @@ void eikonalMyocardiumDomain::advance
             << "needs PIMPLE nOuterCorrectors of at least 2." << endl;
     }
 
-    // Constant during the step: M and the sealed patches do not change
     equation_.beginStep();
 
     if (nonlinearSolver == "newton")

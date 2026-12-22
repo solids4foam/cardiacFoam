@@ -20,8 +20,7 @@ License
 #include "configuredBatchedIonicModel.H"
 #include "stimulusIO.H"
 #include <memory>
-// Direct isolated wmake builds identify OpenCFD releases by OPENFOAM=YYMM
-// even when the top-level build has not supplied OPENFOAM_COM.
+// OPENFOAM=YYMM identifies an OpenCFD release in a direct wmake build
 #if defined(OPENFOAM_COM) || (defined(OPENFOAM) && OPENFOAM >= 1706)
 #define CARDIAC_CUDA_PHASE_PROFILING
 #include "profilingTrigger.H"
@@ -32,8 +31,7 @@ namespace Foam
 
 namespace
 {
-    // These are host elapsed scopes, not CUDA kernel duration measurements.
-    // Blocking copies include outstanding device work and MPI/MPS contention.
+    //- Host elapsed-time profiling scope of a CUDA step phase
     class cudaPhase
     {
 #ifdef CARDIAC_CUDA_PHASE_PROFILING
@@ -97,8 +95,6 @@ void configuredBatchedIonicModel::describeStateUpdates()
             << exit(FatalError);
     }
 
-    // RL2: the fast states and both members of each pair take their rate at
-    // the start state from the midpoint; the pairs add their cross terms
     BatchedFastStateMap& m = deviceMidpointStates_;
     m.n = 0;
     for (label i = 0; i < d.nFastStates; ++i)
@@ -470,7 +466,12 @@ void configuredBatchedIonicModel::reactionAdvanceDevice
     const cellDeviceBatch& batch
 ) const
 {
-    if (deviceActive_) deviceSubstep(batch.substep);
+    if (!deviceActive_) return;
+    batchedDeviceArgs& args = interval_.args;
+    args.signals =
+        cellOde()->requiredSignals(batch.exchanges) ? batch.signals : nullptr;
+    args.signalStride = static_cast<int>(batch.count);
+    deviceSubstep(batch.substep);
 }
 
 
@@ -534,7 +535,7 @@ bool configuredBatchedIonicModel::supportsReactionDevice
     cellOdeMethods::method, unsigned exchanges
 ) const
 {
-    return metadata_.deviceLauncher && !cellOde()->requiredSignals(exchanges);
+    return metadata_.deviceLauncher != nullptr;
 }
 
 

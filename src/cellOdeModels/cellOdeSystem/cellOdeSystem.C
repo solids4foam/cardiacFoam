@@ -96,7 +96,6 @@ cellOdeSystem::cellOdeSystem
         pending.erase(iter);
     }
 
-    // Observations re-evaluate the rate providers and their dependencies.
     couplingSignalSet wanted = provided;
     for (auto it=order_.rbegin(); it!=order_.rend(); ++it)
     {

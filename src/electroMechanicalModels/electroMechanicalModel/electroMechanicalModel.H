@@ -19,15 +19,8 @@ Class
     electroMechanicalModel
 
 Description
-    Virtual base class for electro-mechanical coupling.
-
-    Follows the fluidSolidInterface pattern from solids4foam: owns an
-    electroModel and a solidModel in separate regions, and delegates to
-    derived classes for the coupling scheme.
-
-    constant/electroMechanicalProperties selects the model and holds its
-    coupling flat: electroRegion, solidRegion and the keys the model reads.
-    constant/activeTensionProperties holds the active-tension model.
+    Base class of the electro-mechanical coupling: owns an electroModel and a
+    solidModel in separate regions, and the electroSolidMapping between them.
 
 Author
     Philip Cardiff, UCD. All rights reserved.
@@ -46,6 +39,7 @@ SourceFiles
 #include "runTimeSelectionTables.H"
 #include "electroModel.H"
 #include "solidModel.H"
+#include "electroSolidMapping.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -71,6 +65,9 @@ class electroMechanicalModel
 
         //- Solid solver
         autoPtr<solidModel> solid_;
+
+        //- Mapping of cell values between the electro and solid meshes
+        autoPtr<electroSolidMapping> mapping_;
 
 
     // Private Member Functions
@@ -184,6 +181,12 @@ public:
             solidModel& solid()
             {
                 return solid_();
+            }
+
+            //- Return the mapping between the electro and solid meshes
+            const electroSolidMapping& mapping() const
+            {
+                return mapping_();
             }
 
         // Edit

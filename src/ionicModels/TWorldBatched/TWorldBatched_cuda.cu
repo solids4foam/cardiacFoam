@@ -5,8 +5,9 @@ License
 
 #include "TWorldStateTables.H"
 #include "batchedIonicKernels.H"
+#include "couplingSignal.H"
 
-// Build-time tuning for controlled one-GPU MPI benchmarks.
+// CUDA block size of the TWorld kernels, set at build time
 #ifndef CARDIAC_TWORLD_CUDA_BLOCK_SIZE
 #define CARDIAC_TWORLD_CUDA_BLOCK_SIZE 256
 #endif
@@ -43,13 +44,19 @@ namespace
             double* rates,
             double* support,
             const bool solveVm,
-            const StimulusProtocolPOD& stimulus
+            const StimulusProtocolPOD& stimulus,
+            const double* signals,
+            const int signalStride
         )
         {
             TWorldComputeVariablesBatch<gateSupport, reuse>
             (
                 t, constants, N, cellI, cellI + 1,
-                states, rates, support, solveVm, stimulus
+                states, rates, support, solveVm, stimulus,
+                signals
+              ? signals
+              + int(CouplingSignal::TROPONIN_BINDING_RATE)*signalStride + cellI
+              : nullptr
             );
         }
     };

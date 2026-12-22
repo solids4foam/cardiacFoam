@@ -19,41 +19,7 @@ Class
     leadFieldECGVerifierBase
 
 Description
-    The channels and error norms shared by the lead-field ECG verifiers
-    (manufacturedLeadFieldECGVerifier: slab and layered;
-    manufacturedShellLeadFieldECGVerifier: the spherical shell). At each
-    sample and electrode it compares:
-    - leadField: the lead-field channel of the torsoECG domain with
-      torsoCoupling leadField (z_e^T b(Vm_h) + c_e);
-    - direct: a direct forward solve A phi = b of the same conductor on
-      Vm_h, with the same boundary values and reference, with the assembled
-      matrix through PETSc (conductorLinearSolve, fvSolution entry
-      leadFieldDirect), sampled in the electrode cell; b is the residual of
-      the system assembled at phi = 0 (heart source, surface currents, ground
-      values, pin) and the true residual of the system assembled at the
-      result is fatal above the residualTolerance of leadFieldDirect;
-    - exactPoint, exactCentroid: the exact potential of the reference at the
-      electrode and at its cell centroid, for the exact Vm;
-    - leadFieldStatic, directStatic: the lead field and the direct solve
-      applied to the exact Vm at the heart cell centres;
-    - phiStatic: the error of the directStatic potential field against the
-      exact potential at the cell centres, over the whole mesh, the heart,
-      the torso, the interface band (verificationUtils::interfaceBandCells)
-      and the surface (verificationUtils::boundaryAdjacentCells): mean |e|
-      and volume-weighted RMS over the volume of the region (not of the
-      mesh, as verificationUtils::computeMaskedNorms) and maximum, the
-      largest over the samples; the cell of the largest error is logged.
-
-    With a pinned reference the exact potential is shifted to equal the
-    reference value at the centroid of the pinned cell.
-
-    Writes postProcessing/manufacturedLeadFieldECG_<domain>.dat (samples)
-    and manufacturedLeadFieldECGSummary_<domain>.dat (rows name L1 L2 Linf
-    over samples, per electrode and as the per-sample maximum over the
-    electrodes).
-
-    The direct solve uses the fvSolution entry leadFieldDirect (solver
-    petsc, residualTolerance, options), set up once for the run.
+    The channels and error norms shared by the lead-field ECG verifiers.
 
 SourceFiles
     leadFieldECGVerifierBase.C
@@ -94,9 +60,7 @@ class leadFieldECGVerifierBase
         }
     };
 
-    //- The lead fields of the ECG domain's torsoECG solver (the instance
-    //  that produces the verified output), evaluated on any Vm; null until
-    //  the first sample
+    //- Lead fields of the torsoECG solver; null until the first sample
     const leadFieldECG* leadFieldPtr_;
 
     labelList electrodeCells_;
@@ -110,9 +74,8 @@ class leadFieldECGVerifierBase
     autoPtr<volScalarField> directStaticPhi_;
     autoPtr<volScalarField> heartPhi_;
 
-    //- The direct solve: the explicit part C, the unknown and heart
-    //  companion of its implicit matrix M (with the pin), and the solver of
-    //  M + C; the true-residual tolerance of leadFieldDirect
+    //- Direct solve: explicit part C, unknown and implicit matrix M, solver
+    //  of M + C and its true-residual tolerance
     autoPtr<leadFieldAdjoint> adjointPtr_;
     autoPtr<volScalarField> solvePhi_;
     autoPtr<volScalarField> solveHeartPhi_;
@@ -125,14 +88,12 @@ class leadFieldECGVerifierBase
     label sampleCount_;
     scalar exactScale_;
 
-    //- Per quantity: the norms per electrode and of the per-sample maximum
-    //  over the electrodes
+    //- Per quantity: norms per electrode and of the per-sample maximum
     List<List<errorNorms>> electrodeNorms_;
     List<errorNorms> maxNorms_;
     errorNorms relativeGapNorms_;
 
-    //- phiStatic: per region (all, heart, torso, interfaceBand, surface), the
-    //  largest mean |e|, RMS and maximum over the samples
+    //- phiStatic regions: all, heart, torso, interfaceBand, surface
     static const wordList fieldRegionNames_;
     List<FixedList<scalar, 3>> fieldErrors_;
 
@@ -181,8 +142,7 @@ protected:
         return *leadFieldPtr_;
     }
 
-    //- Base-mesh cells of the heart, of the interface band and of the
-    //  surface
+    //- Base-mesh cells of the heart, the interface band and the surface
     boolList heartCells_;
     boolList interfaceBand_;
     boolList surfaceCells_;
@@ -193,15 +153,14 @@ protected:
         //- Name of the reference in the summary and the log
         virtual word referenceName() const = 0;
 
-        //- Check the conductor against the reference and set its
-        //  parameters (heartCells_ is set)
+        //- Check the conductor against the reference and set its parameters
         virtual void initialiseReference(const leadFieldConductor& lfc) = 0;
 
         //- Exact heart Vm at p and time t
         virtual scalar exactVm(const point& p, const scalar t) const = 0;
 
-        //- Exact potential at p and time t, not gauged; zone is the cell
-        //  zone of cellZone(), or -1 for the zone containing p
+        //- Exact potential at p and time t, not gauged; zone from cellZone(),
+        //  or -1 for the zone containing p
         virtual scalar referencePhi
         (
             const point& p,
@@ -215,9 +174,7 @@ protected:
             return -1;
         }
 
-        //- Extra source of both static channels at t, or null: its
-        //  lead-field term is added to leadFieldStatic, the direct solve
-        //  adds it to b
+        //- Extra source of both static channels at t, or null
         virtual tmp<volScalarField> staticSource
         (
             const volScalarField&,
@@ -232,8 +189,7 @@ protected:
         virtual void reportParameters(Ostream&) const
         {}
 
-        //- Reference parameters in the summary header, one "# key value"
-        //  line each
+        //- Reference parameters in the summary header
         virtual void writeParameters(Ostream&) const
         {}
 

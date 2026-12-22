@@ -43,10 +43,8 @@ class eikonalMonodomainPvjCoupler
     scalarField R_pvj_;
     bool implicitCoupling_;
 
-    //- Tissue resting potential minus the template resting potential [V],
-    //  one value. Computed from the tissue state at a cold start and kept
-    //  with the restart files, since the tissue is no longer at rest when
-    //  a run restarts.
+    //- Tissue resting potential minus the template resting potential [V], kept
+    //  with the restart files
     scalarGlobalIOField vmTemplateOffset_;
 
 public:

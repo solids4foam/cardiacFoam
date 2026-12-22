@@ -54,14 +54,11 @@ Foam::electrophysiologyModel::electrophysiologyModel
 :
     electroModel(modelType, runTime, region)
 {
-    // Assemble myocardiumDomain (FVM kernel + ionic model + optional
-    // verification) or eikonalMyocardiumDomain, by myocardiumModel
     electrophysicsSystemBuilder::configureMyocardiumDomain
     (
         domainSystem_,
         mesh(),
-        dictionaries(),
-        runTime.deltaTValue()
+        dictionaries()
     );
 
     electrophysicsSystemBuilder::configureAdvanceScheme

@@ -6,7 +6,7 @@ The electromechanics part of the core: it couples the electrophysiology to a sol
 
 - `sequentialElectroMechanical`: each timestep it advances the electrophysiology, computes the active tension `Ta` with the chosen active-tension model, and advances the solid, in one pass with no outer correctors. `electroMechanicalModel` is its base class; it follows solids4foam's `fluidSolidInterface` pattern, which is also the intended route to fluid–structure interaction.
 
-Input is two dictionaries in the case's `constant/`: `electroMechanicalProperties` selects the model with `electroMechanicalModel` and holds the coupling directly after it (`electroRegion`, `solidRegion`, `TaScale`, `activeTensionSignal`, `activeTensionTemplates`, `verificationModel`), and `activeTensionProperties` holds the active-tension model (`activeTensionModel`, its `constants`, `initialStates`, ODE settings and outputs). The electrophysiology reads its own dictionaries from `constant/<electroRegion>/`, starting with `electroProperties`.
+Input is two dictionaries in the case's `constant/`: `electroMechanicalProperties` selects the model with `electroMechanicalModel` and holds the coupling directly after it (`electroRegion`, `solidRegion`, `electroSolidMapping`, `TaScale`, `activeTensionSignal`, `activeTensionTemplates`, `verificationModel`), and `activeTensionProperties` holds the active-tension model (`activeTensionModel`, its `constants`, `initialStates`, ODE settings and outputs). The electrophysiology reads its own dictionaries from `constant/<electroRegion>/`, starting with `electroProperties`.
 
 ```cpp
 // constant/activeTensionProperties
@@ -53,6 +53,7 @@ electroMechanicalModel  sequentialElectroMechanical;
 
 electroRegion        electro;
 solidRegion          solid;
+electroSolidMapping  directMap;   // default
 activeTensionSignal  templates;   // electro (default) | templates
 activeTensionTemplates
 {
@@ -63,17 +64,30 @@ activeTensionTemplates
 }
 ```
 
-The two regions must have the same mesh with the same cell order, because `Ta` and the fibre stretch are passed by cell index. The run stops at start-up if the cell centres differ. Copy one mesh to both regions, renumber it before copying (`renumberMesh` on one region alone changes its cell order), and decompose both regions in the same way.
+## Passing values between the meshes
 
-The solid needs the fibre field `f0`, e.g. from [setFibreField](../../applications/utilities/setFibreField/README.md). It is read from the start time of the run or, if it is not there, from `0`.
+`electroSolidMapping` selects how `Ta` goes to the solid mesh and the fibre stretch comes back. The class follows solids4foam's `interfaceToInterfaceMapping`.
+
+| `electroSolidMapping` | Meshes |
+|---|---|
+| `directMap` (default) | one mesh, copied to both regions; values are passed by cell index |
+
+With `directMap` the two regions must have the same mesh with the same cell order. The run stops at start-up if the cell centres differ. Copy one mesh to both regions, renumber it before copying (`renumberMesh` on one region alone changes its cell order), and decompose both regions in the same way. The check compares the cell centres of the undeformed meshes within a tenth of the cell thickness; a solid that moves its mesh writes deformed points, so on a restart the points are read from the instance of the faces, and points written with different precisions pass.
+
+## Fibre field and restart
+
+The solid needs the fibre field `f0`, e.g. from fiberFOAM. It is read from the start time of the run or, if it is not there, from `0`.
 
 To be able to restart a run, set `restart yes;` in the solid model's `<solidModel>Coeffs` in `constant/solid/solidProperties` from the first run on, so that solids4foam writes the fields it restarts from. Then set `startFrom latestTime;` in `system/controlDict` and run again.
+
+At write times the solid writes the registered fields of both regions, and the electro model then writes the rest of its output.
 
 ## Folders
 
 ```text
 src/electroMechanicalModels/
 ├── electroMechanicalModel/       # base class
+├── electroSolidMapping/          # passes values between the electro and solid meshes
 └── sequentialElectroMechanical/  # the sequential, weakly coupled scheme
 ```
 

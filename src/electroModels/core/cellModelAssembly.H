@@ -39,12 +39,8 @@ struct mountedModel
     const labelList* points;
 };
 
-// Mount the members in one system per point, in the order given. Each
-// model must have storage for the population. The caller names the
-// signals it prescribes in the inputs at every step and the optional
-// exchanges between the models that are switched on; a provider supplies
-// any signal still missing. The models, their backing arrays and the
-// provider must outlive the population.
+// Mount the members in one system per point, in the order given; the models,
+// their backing arrays and the provider must outlive the population
 autoPtr<cellPopulation> mount
 (
     const std::vector<mountedModel>& members, label count, const dictionary& dict,

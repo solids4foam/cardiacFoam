@@ -80,7 +80,6 @@ Foam::Gaur::Gaur
     RATES_(num)
 {
 
-    // First, set tissue using base logic and overrides
     ionicModel::setTissueFromDict();
     forAll(STATES_, i)
     {
@@ -140,11 +139,6 @@ Foam::scalarField Foam::Gaur::constantsForTissue
     scalarField rates(NUM_STATES, 0.0);
     scalarField states(NUM_STATES, 0.0);
 
-    // Note: unlike ToRORd_dynCl, Gaur's CellML core (GaurinitConsts) does
-    // not branch on tissueFlag at all -- it always returns the same bulk
-    // porcine-fitted baseline. All endo/M/epi (or any namedRegions) tissue
-    // differentiation for Gaur comes entirely from ionicConstantOverrides,
-    // applied below.
     GaurinitConsts
     (
         constants.data(), rates.data(), states.data(), tissueFlag, dict()
@@ -169,9 +163,6 @@ Foam::scalarField Foam::Gaur::initialStatesForTissue
     scalarField rates(NUM_STATES, 0.0);
     scalarField states(NUM_STATES, 0.0);
 
-    // See the note in constantsForTissue() above: tissueFlag is unused by
-    // GaurinitConsts, so these initial states are identical regardless of
-    // tissueFlag.
     GaurinitConsts
     (
         constants.data(), rates.data(), states.data(), tissueFlag, dict()
@@ -330,7 +321,7 @@ void Foam::Gaur::sweepCurrent
 
         ::GaurcomputeVariables
         (
-            0.0,                       // VOI
+            0.0,
             CONSTANTS_.data(),
             RATESI.data(),
             STATESI.data(),

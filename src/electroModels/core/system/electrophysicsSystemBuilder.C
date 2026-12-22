@@ -38,29 +38,16 @@ void configureMyocardiumDomain
 (
     electrophysicsSystem&       system,
     const fvMesh&               mesh,
-    const electroDictionaries&  dictionaries,
-    scalar                      initialDeltaT
+    const electroDictionaries&  dictionaries
 )
 {
     const torsoCoupling::type coupling = dictionaries.torsoCoupling();
-    const dictionary* conductionSystemPtr = dictionaries.conductionSystemPtr();
 
     system.setMyocardium
     (
-        myocardiumDomainInterface::New
-        (
-            mesh,
-            dictionaries.myocardiumModel(),
-            dictionaries.myocardium(),
-            dictionaries.ionicPtr() ? &dictionaries.cellModel() : nullptr,
-            conductionSystemPtr ? *conductionSystemPtr : dictionary::null,
-            initialDeltaT,
-            coupling == torsoCoupling::type::bath
-        ).ptr()
+        myocardiumDomainInterface::New(mesh, dictionaries).ptr()
     );
 
-    // The heart phiE of a bidomain at the heart-torso wall:
-    // bathHeartPhiETrace is required with a torso and rejected without one
     if (system.myocardium().hasExtracellularPotential())
     {
         (void)heartPhiETrace::read(dictionaries.myocardium(), coupling);
@@ -170,8 +157,6 @@ void configureConductionDomains
             << exit(FatalIOError);
     }
 
-    // One network: its root stimulus is the start of activation, and its
-    // outputs (purkinjeNetwork.dat, ...) have fixed names
     if (networkNames.size() > 1)
     {
         FatalIOErrorInFunction(networks)
@@ -186,7 +171,6 @@ void configureConductionDomains
         const word& networkName = networkNames[i];
         const dictionary& networkDict = *networkDicts[i];
 
-        // The domain of conductionSystemDomain, solved by conductionSystemSolver
         autoPtr<conductionSystemDomain> networkPtr
         (
             conductionSystemDomain::New
@@ -201,8 +185,6 @@ void configureConductionDomains
         conductionSystemDomain& network = networkPtr.ref();
         system.appendConductionDomain(networkPtr.ptr());
 
-        // A network that no coupling links to the myocardium would be
-        // advanced without ever activating it
         const dictionary* couplingPtr = networkDict.findDict("coupling");
 
         if (!couplingPtr)
@@ -214,7 +196,6 @@ void configureConductionDomains
                 << exit(FatalIOError);
         }
 
-        // The coupler of its electroDomainCoupler
         system.appendConductionCoupling
         (
             electroDomainCoupler::New
@@ -266,8 +247,6 @@ void configureECGDomains
 
     HashTable<ecgDomain*> ecgDomainsByName(ecgDomainNames.size());
 
-    // Each ecgSolver is selected by at most one domain: its output file
-    // (pseudoECG.dat, torsoECG.dat, eikonalECG.dat) is named after the solver
     HashTable<word> ecgDomainBySolverType(ecgDomainNames.size());
 
     forAll(ecgDomainNames, i)
@@ -275,7 +254,6 @@ void configureECGDomains
         const word& domainName = ecgDomainNames[i];
         const dictionary& domainDict = *ecgDomainDicts[i];
 
-        // The solver says what it reads and which myocardium it needs
         autoPtr<ecgSolver> solverPtr(ecgSolver::New(domainDict, dictionaries));
         const word ecgSolverType(solverPtr->type());
 

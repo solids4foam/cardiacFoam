@@ -26,9 +26,8 @@ License
 namespace Foam
 {
 
-// What a model family exposes so that its cells can be mounted with those
-// of other families in one system per cell. The assembly sees a model only
-// through this interface.
+// The interface through which a model family's cells are mounted, with those
+// of other families, in one system per cell
 class cellComponent
 {
 public:

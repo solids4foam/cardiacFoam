@@ -114,8 +114,6 @@ namespace
                     static_cast<std::size_t>(fastStates.slot[i])*nCells + cellI
                 ];
 
-            // Without a finite self-derivative the state takes an Euler
-            // step with the midpoint rate, as on the host
             if (::isfinite(selfDerivative))
             {
                 rates[idx] +=
@@ -123,7 +121,6 @@ namespace
             }
         }
 
-        // Cross terms of the states that are advanced together
         for (int i = 0; i < fastStates.nCoupled; ++i)
         {
             const std::size_t idx =

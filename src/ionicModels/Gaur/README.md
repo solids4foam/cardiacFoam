@@ -6,6 +6,12 @@ converted from the published CellML. `Gaur` is the scalar model and
 `GaurBatched` (`GaurcompactBatched`) the batched one; both use the same
 equations, and the CUDA path uses the batched kernel.
 
+## Tissue types
+
+The CellML equations (`GaurinitConsts`) give one porcine baseline for any
+`tissue`. Differences between endocardial, mid-myocardial, epicardial or
+named regions come only from `ionicConstantOverrides`.
+
 ## Two cytosolic calcium regions
 
 The model splits the cytosol into two regions, each with its own calcium

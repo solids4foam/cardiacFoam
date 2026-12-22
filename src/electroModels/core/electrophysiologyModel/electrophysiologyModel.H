@@ -19,27 +19,8 @@ Class
     Foam::electrophysiologyModel
 
 Description
-    Concrete electroModel for myocardium-centred electrophysiology runs.
-
-    This class bridges the electroModel selection machinery with the domain
-    system builder.  It is registered in the electroModel run-time selection
-    table as \e "electrophysiology", keeping the base electroModel fully
-    agnostic to domain-level concerns.
-
-    Responsibilities:
-      - delegate spatial assembly to electrophysicsSystemBuilder: the
-        myocardium domain, advance scheme, bath potential domain,
-        conduction domains and ECG domains
-      - forward the restart state and setDeltaT() to the myocardium domain
-
-    The reaction-diffusion myocardium domain owns the ionic model and the
-    optional verification model, and reads/writes the ionic restart state;
-    this class owns none of them. The eikonal domain has no ionic model.
-
-    The concrete myocardium domain is selected by the myocardiumModel of
-    myocardiumProperties. Reaction-diffusion runs (monodomain, bidomain)
-    construct myocardiumDomain, while activation-time runs (eikonal)
-    construct eikonalMyocardiumDomain.
+    The "electrophysiology" electroModel: a myocardium-centred system of domains
+    built by electrophysicsSystemBuilder.
 
 Author
     Simao Nieto de Castro, UCD.

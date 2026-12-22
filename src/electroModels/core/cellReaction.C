@@ -69,7 +69,6 @@ void cellReaction::bind
     if (!blocks_.empty() || ionic_.step().size() != tension.nIntegrationPoints())
         FatalIOErrorInFunction(dict) << "Invalid reaction population" << exit(FatalIOError);
 
-    // Stretch and its rate come from the domain at every step.
     const couplingSignalSet stretchSignals =
         couplingSignalBit(CouplingSignal::STRETCH)
       | couplingSignalBit(CouplingSignal::STRETCH_RATE);
@@ -82,7 +81,6 @@ void cellReaction::bind
             {{&b.member, nullptr}, {&tension, b.points}},
             b.member.step().size(), dict, stretchSignals, exchanges
         );
-        // The first adaptive step of every cell is the model's own.
         for (label i=0; i<b.cells->size(); ++i)
         {
             b.cells->step(i, b.member.step()[i]);
@@ -165,7 +163,6 @@ void cellReaction::advanceBound
             if (voltage)
             {
                 member.prepareReaction(local, (*voltage)[i], input);
-                // Voltage ramps are in domain order (V/s equals mV/ms).
                 if (input.prescribedVoltage)
                     input.voltageRate = ionic_.VmRateSI(i);
             }

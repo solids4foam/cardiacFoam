@@ -19,21 +19,8 @@ Application
     wallGradientProbe
 
 Description
-    Cell gradient of a prescribed field on a sealed-wall mesh through the
-    sealedWallLeastSquares scheme, without a solve.
-
-    The field is affine or the monodomain shell manufactured solution F.
-    Sealed patches carry the adjacent cell value (the zero-gradient trace),
-    every other non-coupled patch the exact value. Prints:
-    - stockDiff: |sealedWallLeastSquares - leastSquares| with every patch
-      stock (zero: the scheme is leastSquares there);
-    - nameDiff: |grad(psi) - grad(psi.component(0))| on a field of another
-      name (zero: both gradient names find the states of psi);
-    - wall and interior RMS and maximum errors, relative to max |grad|.
-
-    The case's gradSchemes select sealedWallLeastSquares for
-    grad(psi), grad(psi.component(0)) and grad(stock), leastSquares for
-    grad(reference).
+    Gradient errors of the sealedWallLeastSquares scheme for a prescribed field
+    on a sealed-wall mesh.
 
 Author
     Simao Nieto de Castro, UCD.

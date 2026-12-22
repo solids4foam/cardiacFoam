@@ -28,9 +28,7 @@ namespace
 {
 
 //- Cell centres and thicknesses (volume over largest face area) of the
-//  undeformed mesh. A solid model that moves its mesh writes the deformed
-//  points to the time directories, so on a restart the points are read from
-//  the instance of the faces, which the motion does not change.
+//  undeformed mesh
 void referenceCellGeometry
 (
     const fvMesh& mesh,
@@ -99,7 +97,7 @@ void conformingRegions::check(const fvMesh& electroMesh, const fvMesh& solidMesh
     )
     {
         FatalErrorInFunction
-            << "sequentialElectroMechanical requires conforming meshes "
+            << "electroSolidMapping directMap requires conforming meshes "
             << "(same cell count). Solid has "
             << returnReduce(solidMesh.nCells(), sumOp<label>())
             << " cells, electro has "
@@ -120,8 +118,6 @@ void conformingRegions::check(const fvMesh& electroMesh, const fvMesh& solidMesh
     referenceCellGeometry(electroMesh, electroCentres, electroThickness);
     referenceCellGeometry(solidMesh, solidCentres, solidThickness);
 
-    // Allow for points written with different precisions: the centres of two
-    // neighbouring cells are further apart than this
     const scalar tolerance = 0.1;
 
     label nMismatched = 0;
@@ -146,8 +142,8 @@ void conformingRegions::check(const fvMesh& electroMesh, const fvMesh& solidMesh
     if (nMismatched)
     {
         FatalErrorInFunction
-            << "sequentialElectroMechanical requires the same mesh, with the "
-            << "same cell order, in both regions: it passes the active "
+            << "electroSolidMapping directMap requires the same mesh, with "
+            << "the same cell order, in both regions: it passes the active "
             << "tension and the fibre stretch by cell index. The cell centres "
             << "of regions " << electroMesh.name() << " and "
             << solidMesh.name() << " differ in " << nMismatched << " of "

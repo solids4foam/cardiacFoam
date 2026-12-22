@@ -40,8 +40,9 @@ stops at `nOuterCorrectors` fails. Each compares 5 L2 rows of
 `grad_bulk`), 15 rows in all, with `regression/coupled1D3DSphere.reference`
 (`front`), `coupled1D3DSphere.flat.reference` and
 `coupled1D3DSphere.curvedFront.reference`. The expected values come from gmsh
-4.15.2 at mesh seed 1, and the tolerances cover the spread over mesh seeds 1
-to 4, so they are wider than a frozen-value check. `-seedProfile exact` and
+4.15.2 at mesh seed 1 with the default gradient, and each tolerance is the
+larger of 10% of the value and twice the spread over mesh seeds 1 to 4, so
+they are wider than a frozen-value check. `-seedProfile exact` and
 `-axes` are not run. The marker `regression/needs-tools` (gmsh) applies:
 without gmsh the script exits 77, an expected skip. With `--check-only` it
 compares only the seed profile of the existing run.
@@ -49,6 +50,25 @@ compares only the seed profile of the existing run.
 ```bash
 ./regression/regressionTest.sh
 ```
+
+## Gradient
+
+The default `sealedWallLeastSquares hybrid` fits every tet cell with its
+point neighbours, which keeps the outer iteration and the Newton solver
+robust on tets (see
+[sphericalShell](../sphericalShell/README.md#gradient-on-tets)). Here `M` is
+isotropic, so the zero-gradient wall values are already consistent with the
+sealed condition, and the wall rows of `hybrid` add nothing; what remains is
+the wider stencil in the interior, which on this curved front costs accuracy
+at these resolutions. L2 of `eps` (`-seedProfile front`, seed 1):
+
+| N | 10 | 20 | 40 |
+|---|---|---|---|
+| `-gradient sealedFaceFit` | 0.0050 | 0.0016 | 0.00066 |
+| `-gradient sealed` (`hybrid`) | 0.0099 | 0.0032 | 0.0011 |
+
+The ratio falls from 2 to 1.6 by `N = 40`. `-gradient sealedFaceFit` keeps
+the face-neighbour fit for comparison.
 
 ## Problem
 
@@ -96,7 +116,7 @@ other values are written to `local/` and included by the dictionaries;
 | `-seedProfile` | seed time of the ball cells. Through one terminal of the graph and `eikonalPvjCoupler`: `front` (`Tk + rho/c0`, default), `flat` (all at `Tk`) or `curvedFront` (the exact unbounded solution from `rho = 2/c0`), with `rho` the metric distance to the terminal. `exact`: no graph, the verifier holds the ball at the exact field, which isolates the operators from the ball |
 | `-convection` | `linearUpwind` or `upwind` |
 | `-axes "ax ay az"` | speed ratios along the principal axes, turned about (1, 1, 1): the domain and the ball become ellipsoids, which the coupler cannot seed: the verifier holds the ball with `-seedProfile flat` (the default here) or `exact`, with no graph |
-| `-gradient` | `grad(activationTime)`: `sealed`, `stock`, `gaussLinear` or `pointCells` |
+| `-gradient` | `grad(activationTime)`: `sealed` (`sealedWallLeastSquares hybrid`, default), `sealedFaceFit` (`sealedWallLeastSquares`), `stock`, `gaussLinear` or `pointCells`; see [Gradient](#gradient) |
 | `-upstream` | gradient of the upstream face value: `stockLimited`, `sealed`, `stock` or `pointCellsLimited` |
 | `-conormalStabilisation` | conormal magnitude as the implicit diffusion coefficient |
 | `-relaxation x\|none` | equation relaxation of `activationTime` |

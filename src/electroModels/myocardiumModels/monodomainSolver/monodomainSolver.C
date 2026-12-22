@@ -109,8 +109,6 @@ void monodomainSolver::solveDiffusionExplicit
         )
     );
 
-    // The junction coefficient is cell-local, so the matrix stays diagonal
-    // and the explicit solve keeps its cost.
     solve
     (
         domain.chi()*domain.Cm()*fvm::ddt(domain.VmRef())

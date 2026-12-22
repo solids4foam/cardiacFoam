@@ -76,15 +76,6 @@ LandNiedererBatched::LandNiedererBatched
     lambdaRate_(num, 0.0),
     maxLambdaRate_(readMaxLambdaRate(dict, "LandNiedererBatched"))
 {
-    const word requestedSignal = dict_.lookupOrDefault<word>("couplingSignal", "Cai");
-    if (!(requestedSignal == "Cai" || requestedSignal == "cai"))
-    {
-        FatalErrorInFunction
-            << "Unknown LandNiedererBatched 'couplingSignal' value: "
-            << requestedSignal << nl << "Valid option is: Cai."
-            << exit(FatalError);
-    }
-
     scalarField protoStates(NUM_STATES, 0.0);
     scalarField protoRates(NUM_STATES, 0.0);
     LandNiederer2017initConsts
@@ -201,7 +192,6 @@ void LandNiedererBatched::prepareCUDAInputs
     {
         algebraic(cellI, AV_Cai) = driveSignals[cellI];
         algebraic(cellI, AV_lambda) = lambda[cellI];
-        // Keep persistent CUDA inputs in model units for every RHS evaluation.
         algebraic(cellI, AV_lambda_rate) = lambdaRate_[cellI] * 1.0e-3;
     }
 }

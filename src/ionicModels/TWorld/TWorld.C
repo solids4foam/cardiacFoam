@@ -80,7 +80,6 @@ Foam::TWorld::TWorld
     RATES_(num)
 {
 
-    // First, set tissue using base logic and model overrides
     ionicModel::setTissueFromDict();
     ionicModel::setSexFromDict();
     forAll(STATES_, i)
@@ -341,7 +340,7 @@ void Foam::TWorld::sweepCurrent
 
         ::TWorldcomputeVariables
         (
-            0.0,                       // VOI
+            0.0,
             CONSTANTS_.data(),
             RATESI.data(),
             STATESI.data(),
