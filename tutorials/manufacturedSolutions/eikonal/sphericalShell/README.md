@@ -86,9 +86,14 @@ critical points of `psi` on the walls.
 - conductivity: `conductivitySource field`; `0/Conductivity` written by
   `setManufacturedFields`
 - walls: `sealedHeartBoundary true`
-- gradient: `sealedWallLeastSquares` for `grad(activationTime)` and
+- gradient: `sealedWallLeastSquares hybrid` for `grad(activationTime)` and
   `grad(activationTime.component(0))` (`system/fvSchemes`): wall cells take no
-  value from the sealed walls; `leastSquares` elsewhere
+  value from the sealed walls; `leastSquares` elsewhere. On tets (and in any
+  poorly conditioned cell) the fit uses point neighbours instead, with the
+  sealed condition n·M∇ψ = 0 of each wall face as a row of the fit. On the hex
+  mesh no cell is switched, so `hybrid` changes nothing there. On tets it is
+  more robust and more accurate: see
+  [Gradient on tets](#gradient-on-tets)
 - stimulus box: none. With the verifier active `applyConstraints` rewrites
   the activation time of every cell before the constraints are collected, so
   the manufactured field supplies the seeds
@@ -139,7 +144,7 @@ with `run ./Allclean first` if a mesh log exists, and, for `-mesh tet`, when
 | `-mesh hex\|tet` | cubed sphere or gmsh tetrahedra | hex |
 | `-N n` | hex: a multiple of 4, radial cells per unit length; tet: element size `1/n` | 12 |
 | `-seed n` | gmsh random seed (`-mesh tet`) | 1 |
-| `-wallGradient sealed\|stock` | `sealedWallLeastSquares` or the stock `leastSquares` for `grad(activationTime)` | sealed |
+| `-wallGradient sealed\|sealedFaceFit\|stock` | `sealedWallLeastSquares hybrid`, `sealedWallLeastSquares` without `hybrid`, or the stock `leastSquares` for `grad(activationTime)` | sealed |
 | `-formulation explicit\|advectionDiffusion` | `eikonalAdvectionDiffusionApproach` false or true | advectionDiffusion |
 | `-iterations n` | at most `n` outer iterations | 8000, stopped by the residual control |
 | `-exactStart` | start the iteration from the exact field outside the pinned cells (`initialiseExact`); with `-iterations 1` the field after one linearised solve from the exact one | off |
@@ -295,14 +300,9 @@ with every coefficient, flux and explicit correction rebuilt from the current
 `psi`, is driven to zero; relaxation does not enter it. The converged solution is
 the same as for the outer iteration with the same held seeds.
 
-- `eikonalNewtonJacobian mf` (default): Jacobian-free Newton-Krylov. The
-  Jacobian is applied by differencing the residual; the assembled outer
-  iteration matrix is only the preconditioner.
-- `eikonalNewtonJacobian fdcolor` (serial only; parallel runs fall back to
-  `mf`): the Jacobian is assembled by coloured finite differences on the cell-point-cell stencils of each cell and its face
-  neighbours. It is exact for the gradient schemes with stencils inside that
-  pattern (Gauss, least squares, `sealedWallLeastSquares`), and takes fewer
-  Krylov iterations and more residual evaluations than `mf`.
+- The solve is Jacobian-free Newton-Krylov: the Jacobian is applied by
+  differencing the residual; the assembled outer iteration matrix is only
+  the preconditioner.
 - PETSc defaults: line-searched Newton, GMRES(200) with hypre BoomerAMG
   (ILU or block Jacobi without hypre), stopped when `|R|_2` falls below
   `1e-11 sqrt(nCells)` or by a factor `1e-12`. Options in
@@ -315,6 +315,37 @@ iterations ...`; a negative reason is a failed solve and is also reported as
 a warning. The [hex study](setup/studies/hexConvergence/README.md#newton-solver)
 and [tet study](setup/studies/tetConvergence/README.md#newton-solver) compare
 convergence with the outer iteration.
+
+## Gradient on tets
+
+The exact solution satisfies only the conormal condition n·M∇ψ = 0 on the
+sealed walls; its normal derivative is not zero (on average about 0.4 |∇ψ|).
+So the zero-gradient wall values are wrong by O(h), and a fit that uses them
+(the stock `leastSquares` or `pointCellsLeastSquares`) has an O(1) gradient
+error in the wall cells and gives a first-order solution.
+`sealedWallLeastSquares` leaves those values out.
+
+A tet has only four face neighbours. With them the outer iteration can stall
+in a few cells (with the Newton solver of the advection-diffusion form, on 3
+of 24 meshes from N10 to N160). The point-neighbour fit is more robust (cf.
+Syrakos et al., Int. J. Numer. Meth. Fluids 83, 2017), but without the wall
+values it loses order on tets. `hybrid` keeps the wall information as the
+sealed condition itself, one row m·g = 0 of the fit per sealed face with
+m = M n/|M n|.
+
+L2 error of the activation time on tets (seed 2, `-convection LUST`, the
+Newton solver; eigenvalues `(0.17 0.019 0.01)`, fibre angles `(-60 120)`):
+
+| N | 20 | 28 | 40 | 56 | 80 | 160 |
+|---|---|---|---|---|---|---|
+| `sealedFaceFit` | 0.191 | 0.112 | 0.0618 | 0.0380 | 0.0212 | 0.00335 (stalls) |
+| `sealed` (`hybrid`) | 0.160 | 0.0759 | 0.0337 | 0.0206 | 0.00877 | 0.00106 |
+
+With `hybrid` the solve converged on every tet mesh tested (seeds 1 to 3,
+N10 to N80, and seeds 2 and 3 at N160), and the error is 1.4 to 3.2 times
+lower from N28 (7 to 17% higher at N10). The fitted order from N40 to N160 is
+about 2.5. On the hex mesh no cell is switched (the largest face-neighbour
+condition number is about 2.4) and the results are unchanged.
 
 ## Studies
 

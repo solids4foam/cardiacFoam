@@ -6,11 +6,12 @@ The discretisation pieces the tissue solvers share: how a sealed heart wall and 
 
 | File | What it does |
 |---|---|
-| `sealedWall/sealedWallPolicy` | which patches of a potential are sealed, and the per-patch wall-gradient states (stock, sealed, value) a field's owner publishes |
+| `sealedWall/sealedWallPolicy` | which patches of a potential are sealed, the per-patch wall-gradient states (stock, sealed, value) a field's owner publishes, and the sealed-wall conormals it may publish for `hybrid` |
 | `sealedWall/insulatedFaceConductivity` | face conductivity with zero values on sealed walls, so no current crosses them |
-| `sealedWall/sealedWallLeastSquaresGrad` | gradient scheme `sealedWallLeastSquares`: least squares on the point-neighbour stencil without sealed-face values in wall cells, `leastSquares` elsewhere |
+| `sealedWall/sealedWallLeastSquaresGrad` | gradient scheme `sealedWallLeastSquares`: least squares on the point-neighbour stencil without sealed-face values in wall cells, `leastSquares` elsewhere; with `hybrid`, tet and poorly conditioned cells also use the point-neighbour stencil, with the sealed condition `m.g = 0` as a fit row for each sealed face |
 | `sealedWall/sealedWallLeastSquaresVectors` | the wall-cell least-squares vectors of one field, cached on its mesh |
 | `boundaryCorrection/nonOrthogonalFixedValueFvPatchScalarField` | boundary condition `nonOrthogonalFixedValue`: a fixed value whose face normal gradient carries the boundary non-orthogonal correction, the cell value moved to the foot of the face normal with the registered cell gradient `grad(<field>)`; pair it with a wall-cell gradient that takes the wall values at the face centres, such as `sealedWallLeastSquares` or `correctedGauss` |
+| `boundaryCorrection/correctBoundaryGradient` | wall values of a cell gradient, as Gauss gradients set them, with the correction of a `nonOrthogonalFixedValue` wall taken from the new gradient rather than the registered one, so that they do not lag one evaluation behind; used by `sealedWallLeastSquares` and `correctedGauss` |
 | `gradient/correctedGaussGrad` | gradient scheme `correctedGauss`: Gauss with skewness-corrected face values (Syrakos et al. 2017), normalised by the tensor sum over faces of the area vector times the centre offset, with wall values at the face centres; by default it starts from the stored gradient, so one correction per outer iteration converges with the outer iteration to a gradient exact for linear fields |
 | `interface/extracellularFaceConductivity.H` | face conductivity across the heart-bath interface: linear, harmonic, distance-weighted harmonic and conormal harmonic (header-only) |
 | `interface/exposedPhiETrace` | value of the extracellular potential on a heart-bath face from two-sided flux continuity, and its use as the heart's boundary trace |
@@ -39,6 +40,10 @@ The states live on the field's mesh as the labelIOList
 The gradient scheme finds the states from its gradient name:
 `grad(<field>)` and `grad(<field>.component(N))` both give `<field>`.
 
+The owner may also publish the unit conormals `sigma n/|sigma n|` of the
+sealed patches, as the volVectorField `wallConormals_<field>`; the `hybrid`
+option of `sealedWallLeastSquares` imposes the sealed condition with them.
+
 ### `sealedWallLeastSquares`
 
 Least-squares gradient of a potential with sealed walls.
@@ -52,11 +57,24 @@ The per-patch states come from the field's owner through
 sealedWallPolicy; the field is the one named in the gradient name. With
 no sealed or value patch the result is leastSquares.
 
+The `hybrid` option is for tet and mixed meshes. A tet cell has only four
+face neighbours, and on tets the face-neighbour fit can leave a Newton solve
+unconverged in a few cells (cf. Syrakos et al., Int. J. Numer. Meth. Fluids
+83, 2017). With `hybrid`, every tet cell, and every cell whose face-neighbour
+fit has a condition number above `maxCondition` (default 100), uses the
+point-neighbour fit. In such a cell each sealed face in the stencil adds the
+sealed condition itself as a row of the fit, `m.g = 0` with `m` the unit
+conormal the field's owner publishes; dropping those faces without the row
+costs order of accuracy on tets. Other cells are as without `hybrid`, so on a
+mesh with no tet or poorly conditioned cell the result is the same.
+
 Usage in gradSchemes:
 
 ```text
 grad(Vm)                sealedWallLeastSquares;
 grad(Vm.component(0))   sealedWallLeastSquares;
+grad(activationTime)    sealedWallLeastSquares hybrid;
+grad(activationTime)    sealedWallLeastSquares hybrid 50;   // maxCondition
 ```
 
 ### Wall-cell vectors (`sealedWallLeastSquaresVectors`)
@@ -97,7 +115,9 @@ with grad(q)_P the cell gradient registered on the mesh under gradName
 (default `grad(<field>)`), lagged to its last evaluation. The implicit
 coefficient is that of fixedValue; the correction is explicit. Until the
 gradient is registered (in the first evaluation of the gradient itself)
-the correction is zero.
+the correction is zero. A gradient scheme that sets the wall values of the
+gradient from snGrad should use `correctBoundaryGradient`;
+`sealedWallLeastSquares` and `correctedGauss` do.
 
 The correction is only as good as the wall-cell gradient: with
 leastSquares, which pairs the face-centre value with the normal vector
@@ -115,6 +135,22 @@ wall
     gradName    grad(activationTime);  // optional
 }
 ```
+
+### Wall values of a gradient (`correctBoundaryGradient`)
+
+Sets the wall values as `gaussGrad::correctBoundaryConditions` does: the
+tangential part from the patch values of the gradient, the normal part from
+the patch normal gradient of the field. On a `nonOrthogonalFixedValue` patch
+the correction `k.grad(q)_P` uses the gradient just computed, whatever the
+patch's `gradName`; the registered one lags one evaluation behind.
+
+When the scheme computes that gradient from the field alone, as
+`sealedWallLeastSquares` does, the wall values are a function of the field
+alone too, which a Newton solve of a residual that contains them needs.
+`correctedGauss` starts by default from the stored gradient, so its result
+stays a function of the previous one; with `start gauss` it is a function of
+the field, equal to the converged corrected gradient only when `nCorr` is
+large enough.
 
 ### `correctedGauss`
 
