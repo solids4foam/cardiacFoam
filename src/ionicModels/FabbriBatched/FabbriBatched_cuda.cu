@@ -31,7 +31,9 @@ namespace
             double* rates,
             double* support,
             const bool solveVm,
-            const StimulusProtocolPOD& stimulus
+            const StimulusProtocolPOD& stimulus,
+            const double*,
+            const int
         )
         {
             FabbriComputeVariablesBatch<reuse>

@@ -163,7 +163,10 @@ device: the population uploads them each step (`uploadPulses`) and the batch
 carries them (`stimulusOn`, `stimulusOff`), so that a model evaluates each
 cell at its own trial time, as on the host.
 
-Not on the device yet: troponin feedback.
+With troponin feedback the ionic kernels read the binding-rate row that the
+tension model writes in the same evaluation, as the host passes its signal
+list (`batchedDeviceArgs::signals`). RL2 with feedback is refused on both
+backends.
 
 ## Activation pulses
 

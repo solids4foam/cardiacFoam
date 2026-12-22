@@ -42,13 +42,12 @@ class electroVerificationModel;
 namespace electrophysicsSystemBuilder
 {
 
-//- The myocardium of myocardiumProperties and, unless eikonal, ionicProperties
+//- The myocardium domain of myocardiumModel
 void configureMyocardiumDomain
 (
     electrophysicsSystem&       system,
     const fvMesh&               mesh,
-    const electroDictionaries&  dictionaries,
-    scalar                      initialDeltaT
+    const electroDictionaries&  dictionaries
 );
 
 //- The advance scheme of myocardiumProperties

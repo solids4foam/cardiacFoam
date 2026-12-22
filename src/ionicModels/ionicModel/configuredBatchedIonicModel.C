@@ -466,7 +466,12 @@ void configuredBatchedIonicModel::reactionAdvanceDevice
     const cellDeviceBatch& batch
 ) const
 {
-    if (deviceActive_) deviceSubstep(batch.substep);
+    if (!deviceActive_) return;
+    batchedDeviceArgs& args = interval_.args;
+    args.signals =
+        cellOde()->requiredSignals(batch.exchanges) ? batch.signals : nullptr;
+    args.signalStride = static_cast<int>(batch.count);
+    deviceSubstep(batch.substep);
 }
 
 
@@ -530,7 +535,7 @@ bool configuredBatchedIonicModel::supportsReactionDevice
     cellOdeMethods::method, unsigned exchanges
 ) const
 {
-    return metadata_.deviceLauncher && !cellOde()->requiredSignals(exchanges);
+    return metadata_.deviceLauncher != nullptr;
 }
 
 

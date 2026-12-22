@@ -27,17 +27,14 @@ namespace Foam
 eikonalSnes::eikonalSnes
 (
     volScalarField& psi,
-    const assembleFunction& assemble,
-    const dictionary& dict
+    const assembleFunction& assemble
 )
 :
     psi_(psi),
     assemble_(assemble),
     mesh_(psi.mesh()),
-    gi_(psi.mesh().nCells()),
-    jacobianType_(dict.lookupOrDefault<word>("eikonalNewtonJacobian", "mf"))
+    gi_(psi.mesh().nCells())
 {
-    Info<< "eikonalSnes: Jacobian " << jacobianType_ << endl;
     makeNbrGid();
 }
 
@@ -174,48 +171,6 @@ PetscErrorCode eikonalSnes::jacobian(Vec x, Mat P)
 }
 
 
-List<labelHashSet> eikonalSnes::jacobianPattern() const
-{
-    const CPCCellToCellStencil cpc(mesh_);
-    const globalIndex& gn = cpc.globalNumbering();
-    auto toMine = [&](const label g) -> label
-    {
-        const label proc = gn.whichProcID(g);
-        const label l = gn.toLocal(proc, g);
-        return l < gi_.localSize(proc) ? gi_.localStart(proc) + l : -1;
-    };
-    const label n = mesh_.nCells();
-    List<labelHashSet> pat(n);
-    auto addStencil = [&](labelHashSet& s, const label c)
-    {
-        for (const label g : cpc[c])
-        {
-            const label m = toMine(g);
-            if (m >= 0) s.insert(m);
-        }
-    };
-    const label off = gi_.localStart(Pstream::myProcNo());
-    for (label c = 0; c < n; ++c)
-    {
-        pat[c].insert(off + c);
-        addStencil(pat[c], c);
-    }
-    forAll(mesh_.owner(), f)
-    {
-        const label o = mesh_.owner()[f], m = mesh_.neighbour()[f];
-        addStencil(pat[o], m);
-        addStencil(pat[m], o);
-    }
-    forAll(mesh_.boundary(), pi)
-    {
-        if (!nbrGid_.set(pi)) continue;
-        const labelUList& fc = mesh_.boundary()[pi].faceCells();
-        forAll(fc, j) pat[fc[j]].insert(nbrGid_[pi][j]);
-    }
-    return pat;
-}
-
-
 scalar eikonalSnes::residualNorm(Vec x, Vec r)
 {
     residual(x, r);
@@ -233,24 +188,11 @@ int eikonalSnes::solve()
     {
         check(PetscInitializeNoArguments(), "PetscInitialize");
     }
-    if (jacobianType_ != "mf" && jacobianType_ != "fdcolor")
-    {
-        FatalErrorInFunction << "eikonalNewtonJacobian " << jacobianType_
-            << " is not mf or fdcolor" << exit(FatalError);
-    }
-    if (jacobianType_ == "fdcolor" && Pstream::parRun())
-    {
-        WarningInFunction
-            << "eikonalNewtonJacobian fdcolor is serial only; using mf"
-            << endl;
-        jacobianType_ = "mf";
-    }
-    const bool mf = (jacobianType_ == "mf");
 
     PetscOptions options;
     check(PetscOptionsCreate(&options), "PetscOptionsCreate");
     check(PetscOptionsPush(options), "PetscOptionsPush");
-    if (mf) PetscOptionsSetValue(nullptr, "-snes_mf_operator", nullptr);
+    PetscOptionsSetValue(nullptr, "-snes_mf_operator", nullptr);
     PetscOptionsSetValue(nullptr, "-snes_type", "newtonls");
     PetscOptionsSetValue(nullptr, "-snes_linesearch_type", "bt");
     PetscOptionsSetValue(nullptr, "-snes_monitor", nullptr);
@@ -292,7 +234,6 @@ int eikonalSnes::solve()
     clockTime timer;
     const label n = mesh_.nCells();
     const label N = gi_.totalSize();
-    const label off = gi_.localStart(Pstream::myProcNo());
 
     Vec x, r;
     VecCreateMPI(PETSC_COMM_WORLD, n, N, &x);
@@ -305,8 +246,6 @@ int eikonalSnes::solve()
     }
 
     Mat P;
-    MatFDColoring fdc = nullptr;
-    if (mf)
     {
         labelList dnz(n, 1), onz(n, 0);
         forAll(mesh_.owner(), f)
@@ -323,65 +262,6 @@ int eikonalSnes::solve()
         MatCreateAIJ(PETSC_COMM_WORLD, n, n, N, N, 0, d.data(), 0, o.data(), &P);
         MatSetOption(P, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE);
     }
-    else
-    {
-        const List<labelHashSet> pat(jacobianPattern());
-        std::vector<PetscInt> d(n, 0), o(n, 0);
-        label nnz = 0;
-        forAll(pat, c)
-        {
-            for (const label g : pat[c])
-            {
-                (g >= off && g < off + n) ? ++d[c] : ++o[c];
-            }
-            nnz += pat[c].size();
-        }
-        MatCreateAIJ(PETSC_COMM_WORLD, n, n, N, N, 0, d.data(), 0, o.data(), &P);
-        forAll(pat, c)
-        {
-            const labelList cols(pat[c].sortedToc());
-            std::vector<PetscInt> cc(cols.begin(), cols.end());
-            std::vector<PetscScalar> z(cc.size(), 0.0);
-            const PetscInt row = off + c;
-            MatSetValues(P, 1, &row, PetscInt(cc.size()), cc.data(), z.data(), INSERT_VALUES);
-        }
-        MatAssemblyBegin(P, MAT_FINAL_ASSEMBLY);
-        MatAssemblyEnd(P, MAT_FINAL_ASSEMBLY);
-
-        MatColoring mc;
-        ISColoring isc;
-        MatColoringCreate(P, &mc);
-        MatColoringSetType(mc, MATCOLORINGSL);
-        MatColoringSetFromOptions(mc);
-        MatColoringApply(mc, &isc);
-        MatColoringDestroy(&mc);
-        PetscInt nColors = 0;
-        ISColoringGetIS(isc, PETSC_USE_POINTER, &nColors, nullptr);
-        ISColoringRestoreIS(isc, PETSC_USE_POINTER, nullptr);
-        MatFDColoringCreate(P, isc, &fdc);
-        MatFDColoringSetFunction
-        (
-            fdc,
-#if PETSC_VERSION_LT(3, 24, 0)
-            reinterpret_cast<PetscErrorCode (*)(void)>
-#else
-            reinterpret_cast<MatFDColoringFn*>
-#endif
-            (
-                +[](SNES, Vec xv, Vec fv, void* ctx) -> PetscErrorCode
-                {
-                    return static_cast<eikonalSnes*>(ctx)->residual(xv, fv);
-                }
-            ),
-            this
-        );
-        MatFDColoringSetFromOptions(fdc);
-        MatFDColoringSetUp(P, isc, fdc);
-        ISColoringDestroy(&isc);
-        Info<< "eikonalSnes: coloured FD Jacobian, "
-            << returnReduce(nnz, sumOp<label>()) << " nonzeros, "
-            << nColors << " colours" << endl;
-    }
 
     SNES snes;
     SNESCreate(PETSC_COMM_WORLD, &snes);
@@ -394,29 +274,22 @@ int eikonalSnes::solve()
         },
         this
     );
-    if (mf)
-    {
-        SNESSetJacobian
-        (
-            snes, P, P,
-            [](SNES, Vec xv, Mat J, Mat Pm, void* ctx) -> PetscErrorCode
+    SNESSetJacobian
+    (
+        snes, P, P,
+        [](SNES, Vec xv, Mat J, Mat Pm, void* ctx) -> PetscErrorCode
+        {
+            const PetscErrorCode ierr =
+                static_cast<eikonalSnes*>(ctx)->jacobian(xv, Pm);
+            if (J != Pm)
             {
-                const PetscErrorCode ierr =
-                    static_cast<eikonalSnes*>(ctx)->jacobian(xv, Pm);
-                if (J != Pm)
-                {
-                    MatAssemblyBegin(J, MAT_FINAL_ASSEMBLY);
-                    MatAssemblyEnd(J, MAT_FINAL_ASSEMBLY);
-                }
-                return ierr;
-            },
-            this
-        );
-    }
-    else
-    {
-        SNESSetJacobian(snes, P, P, SNESComputeJacobianDefaultColor, fdc);
-    }
+                MatAssemblyBegin(J, MAT_FINAL_ASSEMBLY);
+                MatAssemblyEnd(J, MAT_FINAL_ASSEMBLY);
+            }
+            return ierr;
+        },
+        this
+    );
     check
     (
         SNESSetTolerances
@@ -451,7 +324,6 @@ int eikonalSnes::solve()
     assemble_();
 
     SNESDestroy(&snes);
-    if (fdc) MatFDColoringDestroy(&fdc);
     MatDestroy(&P);
     VecDestroy(&x);
     VecDestroy(&r);

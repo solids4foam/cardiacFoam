@@ -68,7 +68,8 @@ class electroDictionaries
         torsoCoupling::type torsoCoupling_;
 
         autoPtr<IOdictionary> myocardiumPtr_;
-        autoPtr<IOdictionary> ionicPtr_;
+        //- ionicProperties, read when a domain first asks for it
+        mutable autoPtr<IOdictionary> ionicPtr_;
         autoPtr<IOdictionary> conductionSystemPtr_;
         autoPtr<IOdictionary> torsoPtr_;
         autoPtr<IOdictionary> ecgPtr_;
@@ -76,7 +77,7 @@ class electroDictionaries
 
         //- ionicProperties with the entries of myocardiumProperties, or of
         //  electroProperties for singleCell
-        autoPtr<dictionary> cellModelPtr_;
+        mutable autoPtr<dictionary> cellModelPtr_;
 
 
     // Private Member Functions
@@ -164,9 +165,6 @@ public:
         //- True for electroModel electrophysiology
         bool tissue() const;
 
-        //- True unless myocardiumModel is eikonal
-        bool integratesCellModel() const;
-
         //- none for singleCell
         torsoCoupling::type torsoCoupling() const
         {
@@ -182,13 +180,13 @@ public:
         //- myocardiumProperties; fatal for singleCell
         const dictionary& myocardium() const;
 
-        //- ionicProperties, or nullptr for myocardiumModel eikonal
+        //- ionicProperties once read by ionic() or cellModel(), or nullptr
         const dictionary* ionicPtr() const
         {
             return ionicPtr_.get();
         }
 
-        //- ionicProperties; fatal for myocardiumModel eikonal
+        //- ionicProperties, read on the first call
         const dictionary& ionic() const;
 
         //- conductionSystemProperties, or nullptr with conductionSystem no
@@ -222,15 +220,15 @@ public:
             return activeTensionPtr_.get();
         }
 
-        //- The ionicHeterogeneity that weights templates (ionicProperties, or
-        //  myocardiumProperties for eikonal), or nullptr
+        //- The ionicHeterogeneity that weights templates (ionicProperties once
+        //  read, otherwise myocardiumProperties), or nullptr
         const dictionary* heterogeneityDict() const;
 
         //- The ionicHeterogeneity that weights templates, required
         const dictionary& heterogeneity() const;
 
         //- Cell model dictionary of the myocardium: ionicProperties merged with
-        //  myocardiumProperties or electroProperties; fatal for eikonal
+        //  myocardiumProperties or electroProperties
         const dictionary& cellModel() const;
 
         //- Write each file read as <file>.withDefaultValues

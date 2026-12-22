@@ -150,6 +150,9 @@ struct batchedDeviceArgs
     double IionScale;
     StimulusProtocolPOD stimulus;
     batchedPulseWindows pulse;
+    //- Signal rows (row s at s*signalStride) the model reads, or nullptr
+    const double* signals;
+    int signalStride;
 };
 
 

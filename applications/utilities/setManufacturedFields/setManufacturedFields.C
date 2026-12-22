@@ -159,10 +159,7 @@ int main(int argc, char *argv[])
     {
         autoPtr<electroVerificationModel> verifier
         (
-            electroVerificationModel::New
-            (
-                dictionaries.ionicPtr() ? dictionaries.cellModel() : coeffs
-            )
+            electroVerificationModel::New(coeffs)
         );
 
         if (!verifier)
