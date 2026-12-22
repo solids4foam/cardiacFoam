@@ -224,6 +224,11 @@ breaks existing cases with **Breaking**.
 
 ### Fixed
 
+- `TNNP` and `TNNPcompactBatched`: the `s` gate of the transient outward
+  current follows ten Tusscher et al. (2004) in endocardial and M cells. The
+  endocardial steady state is `1/(1 + exp((V + 28)/5))`, and M cells use the
+  epicardial gate. The lowest voltage of the early notch rises by about
+  0.5 mV in endocardial cells and 2 mV in M cells (single cell, 1 Hz).
 - `purkinjeRestitution2D/retrograde`: the full-tier reference takes the
   second-beat activation times the code gives (15 µs later).
 - `ToRORd_dynClBatched` mounted with a tension model no longer normalises
