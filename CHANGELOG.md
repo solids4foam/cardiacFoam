@@ -12,6 +12,9 @@ breaks existing cases with **Breaking**.
 
 ### Added
 
+- Troponin feedback on the device: a mounted ionic and tension cell system
+  with `troponinFeedback yes` runs on the GPU (TNNP, Gaur, T-World), the ionic
+  kernels reading the binding-rate row of the tension model.
 - Troponin feedback for `TNNP` and `Gaur`, scalar and batched, and from
   `LandNiederer` and `LandNiedererBatched`: with `troponinFeedback yes` the
   tension model's troponin binding rate replaces the ionic model's own

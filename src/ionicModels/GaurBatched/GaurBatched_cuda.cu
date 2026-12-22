@@ -5,6 +5,7 @@ License
 
 #include "GaurStateTables.H"
 #include "batchedIonicKernels.H"
+#include "couplingSignal.H"
 
 namespace Foam
 {
@@ -31,13 +32,19 @@ namespace
             double* rates,
             double* support,
             const bool solveVm,
-            const StimulusProtocolPOD& stimulus
+            const StimulusProtocolPOD& stimulus,
+            const double* signals,
+            const int signalStride
         )
         {
             GaurComputeVariablesBatch<reuse>
             (
                 t, constants, N, cellI, cellI + 1,
-                states, rates, support, solveVm, stimulus
+                states, rates, support, solveVm, stimulus,
+                signals
+              ? signals
+              + int(CouplingSignal::TROPONIN_BINDING_RATE)*signalStride + cellI
+              : nullptr
             );
         }
     };
