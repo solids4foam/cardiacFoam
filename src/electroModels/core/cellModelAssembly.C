@@ -57,7 +57,10 @@ autoPtr<cellPopulation> mount
         (
             {
                 m.model->cellSettings(), components.back()->cellSize(exchanges),
-                components.back()->hasGates()
+                components.back()->supports
+                (
+                    cellComponentIntegrator::rushLarsen, exchanges
+                )
             }
         );
         names += (names.empty() ? "" : " + ") + m.model->cellName();
@@ -122,11 +125,13 @@ autoPtr<cellPopulation> mount
     const auto& solver = plan.configure(blocks, batched);
     for (size_t i=0; i<members.size(); ++i)
     {
-        if (plan.components[i].scheme == cellComponentIntegrator::rushLarsen2)
-            FatalIOErrorInFunction(cellIntegrationPlan::settings(blocks[i].model))
-                << "RL2 is available only for a batched ionic model"
-                << " integrated on its own; use RL1 in a shared"
-                << " cell system" << exit(FatalIOError);
+        const dictionary& ode = cellIntegrationPlan::settings(blocks[i].model);
+        if (!components[i]->supports(plan.components[i].scheme, layout.exchanges))
+            FatalIOErrorInFunction(ode)
+                << members[i].model->cellName() << " cannot be integrated with "
+                << ode.get<word>("solver") << " in the cell system of " << names
+                << ": it reads a signal of another model inside the substep"
+                << exit(FatalIOError);
     }
 
     for (const mountedModel& m : members)

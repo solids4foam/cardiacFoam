@@ -33,16 +33,10 @@ class TWorldCell : public cellOdeModel
     virtual scalarField& ionicConstants(label) const = 0;
     virtual const StimulusProtocol& cellPulse() const = 0;
 
-    static void gateCoefficients
-    (
-        label size, const scalar* constants, const scalar* algebraic, cellGate* gates
-    );
-
 protected:
     static scalarField tissueStates(label tissue, label sex, const dictionary& dict);
 
 public:
-    bool hasGates() const override { return true; }
     label cellSize(unsigned exchanges) const override;
     unsigned stateSignals() const override
     {
@@ -56,7 +50,7 @@ public:
     void cellRates
     (
         label, scalar, const scalar*, scalar*,
-        const cellOdeInputs&, cellSignals&, unsigned, cellGate*
+        const cellOdeInputs&, cellSignals&, unsigned
     ) const override;
 };
 

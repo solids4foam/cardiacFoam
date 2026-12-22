@@ -45,7 +45,6 @@ class cellPopulation
     mutable scalarField state_;
     scalarField scratch_;
     List<cellSignals> signals_;
-    List<cellGate> gates_;
     autoPtr<cellPointEquations> equations_;
 
     void pointRates

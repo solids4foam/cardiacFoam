@@ -160,68 +160,46 @@ void cellReaction::advanceBound
                 (stretch[i]-tension.previousStretch(i))/(1000*dt);
         }
 
-        // Advance uninterrupted points together; split a point only where
-        // its own pulse starts or ends inside the interval.
-        label begin = 0;
+        // The member's own interval, as the composite model hands it over
+        if (voltage)
+        {
+            b.voltage.setSize(cells.size());
+            forAll(b.voltage, local) b.voltage[local] = (*voltage)[b.point(local)];
+            if (ionic_.hasVmRate())
+            {
+                b.voltageRate.setSize(cells.size());
+                forAll(b.voltageRate, local)
+                    b.voltageRate[local] = ionic_.VmRateSI(b.point(local));
+                member.setVmRate(b.voltageRate);
+            }
+        }
+        member.beginReaction(start, dt, voltage ? &b.voltage : nullptr);
+
+        // A point excited at its activation time is stimulated at the trial
+        // times inside its pulse window.
         for (label local=0; activation_ && local<cells.size(); ++local)
         {
             auto& input = cells.inputs(local);
             const scalar at = (*activation_)[b.point(local)];
-            const scalar on = at < 0 ? GREAT : 1000*at;
-            const scalar off = on + b.pulse;
-            input.stimulated = from >= on && from < off;
-            if (!((on > from && on < to) || (off > from && off < to)))
-            {
-                continue;
-            }
-            if (begin < local) cells.advance(begin, local-begin, from, to);
-            begin = local+1;
-            scalar edgeFrom = from;
-            for (const scalar edge : {on, off, to})
-            {
-                const scalar edgeTo = min(edge, to);
-                if (edgeTo <= edgeFrom) continue;
-                input.stimulated = edgeFrom >= on && edgeFrom < off;
-                if (edgeTo > edgeFrom+SMALL)
-                {
-                    cells.advance(local, 1, edgeFrom, edgeTo);
-                }
-                edgeFrom = edgeTo;
-            }
+            input.stimulusOn = at < 0 ? GREAT : 1000*at;
+            input.stimulusOff = input.stimulusOn + b.pulse;
         }
-        if (begin < cells.size())
-        {
-            cells.advance(begin, cells.size()-begin, from, to);
-        }
+        cells.advance(0, cells.size(), from, to);
 
         for (label local=0; local<cells.size(); ++local)
         {
             const label i = b.point(local);
             const auto stage = cells.observe(local, to);
-            if (current)
-            {
-                (*current)[i] =
-                    member.reactionCurrent(local, to, stage, cells.exchanges());
-            }
+            const scalar Iion = member.endReaction
+            (
+                local, cells.inputs(local), stage, cells.exchanges()
+            );
+            if (current) (*current)[i] = Iion;
             tension.acceptReaction(i, to, cells.inputs(local), stage);
             ta[i] = stage[CouplingSignal::ACTIVE_TENSION];
         }
-    }
-}
-
-void cellReaction::refreshIonicOutputs(scalar t)
-{
-    const scalar time = 1000*t;
-    for (auto& b : blocks_)
-    {
-        auto& cells = *b.cells;
-        for (label local=0; local<cells.size(); ++local)
-        {
-            (void)b.member.reactionCurrent
-            (
-                local, time, cells.observe(local, time), cells.exchanges()
-            );
-        }
+        member.finishReaction();
+        member.clearVmRate();
     }
 }
 

@@ -119,7 +119,7 @@ activeTensionModel::Requirements LandNiederer::requirements() const
 void LandNiederer::cellRates
 (
     label, scalar t, const scalar* y, scalar* rates, const cellOdeInputs& input,
-    cellSignals& stage, unsigned, cellGate*
+    cellSignals& stage, unsigned
 ) const
 {
     scalar a[NUM_ALGEBRAIC] = {};

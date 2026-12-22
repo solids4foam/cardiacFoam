@@ -128,7 +128,6 @@ void eikonalIonicMyocardiumDomain::exportStates()
 {
     if (!outFields_.empty())
     {
-        reaction_.refreshIonicOutputs(time().value());
         populationsPtr_->model().exportStates(outFields_);
     }
 }

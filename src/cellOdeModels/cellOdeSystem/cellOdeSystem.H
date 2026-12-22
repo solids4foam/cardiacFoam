@@ -63,6 +63,11 @@ public:
 
     label size() const { return width_; }
     void evaluateBatch(cellBatch batch) const;
+    //- Advance block b of a range over h with its model's own update
+    void advanceBatch
+    (
+        size_t b, cellBatch batch, scalar h, cellOdeMethods::method m
+    ) const;
 
     cellSignals evaluate
     (

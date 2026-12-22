@@ -122,7 +122,7 @@ const dictionary& cellIntegrationPlan::adaptiveSettings(const dictionary& model)
 
 static cellComponentIntegrator component
 (
-    const dictionary& ode, label offset, label size, bool gates
+    const dictionary& ode, label offset, label size, bool rushLarsen
 )
 {
     const auto method = scheme(ode);
@@ -130,15 +130,18 @@ static cellComponentIntegrator component
     (
         (method == cellComponentIntegrator::rushLarsen
       || method == cellComponentIntegrator::rushLarsen2)
-     && !gates
+     && !rushLarsen
     )
         FatalIOErrorInFunction(ode)
-            << "RL1 and RL2 require gate coefficients" << exit(FatalIOError);
-    return
-    {
-        method, offset, size, ode.lookupOrDefault<scalar>("absTol", SMALL),
-        ode.lookupOrDefault<scalar>("relTol", 1e-4)
-    };
+            << "RL1 and RL2 require a model with a Rush-Larsen update"
+            << exit(FatalIOError);
+    cellComponentIntegrator c;
+    c.scheme = method;
+    c.offset = offset;
+    c.size = size;
+    c.absTol = ode.lookupOrDefault<scalar>("absTol", SMALL);
+    c.relTol = ode.lookupOrDefault<scalar>("relTol", 1e-4);
+    return c;
 }
 
 const dictionary& cellIntegrationPlan::configure
@@ -153,7 +156,7 @@ const dictionary& cellIntegrationPlan::configure
         const auto& ode =
             batched ? settings(blocks[i].model) : adaptiveSettings(blocks[i].model);
         const label n = blocks[i].size;
-        components.push_back(component(ode, offset, n, blocks[i].gates));
+        components.push_back(component(ode, offset, n, blocks[i].rushLarsen));
         offset += n;
         if (i == 0) controller = ode;
         if (adaptive() != (scheme(ode) == cellComponentIntegrator::adaptive))
@@ -179,7 +182,10 @@ const dictionary& cellIntegrationPlan::configure
         if (ode.found(key))
         {
             const label value = ode.get<label>(key);
-            if (controller.found(key) && controller.get<label>(key) != value)
+            const bool matches = adaptive()
+              ? !controller.found(key) || controller.get<label>(key) == value
+              : controller.getOrDefault<label>(key, 1) == value;
+            if (!matches)
                 FatalIOErrorInFunction(ode)
                     << "Shared stages require matching " << key << exit(FatalIOError);
             controller.set(key, value);
@@ -189,45 +195,14 @@ const dictionary& cellIntegrationPlan::configure
     return controller;
 }
 
-static inline void advanceState
-(
-    scalar& y, scalar rate, scalar dt, const cellGate* gate
-)
-{
-    if
-    (
-        gate && gate->tau > VSMALL
-     && std::isfinite(gate->tau) && std::isfinite(gate->steady)
-    )
-        y = gate->steady + (y-gate->steady)*std::exp(-dt/gate->tau);
-    else y += dt*rate;
-}
-
-void cellComponentIntegrator::advanceBatch
-(
-    scalar dt, const cellStateView& view, const cellBatch& batch
-) const
-{
-    for (label j=0; j<size; ++j)
-    {
-        for (label k=0; k<batch.count; ++k)
-        {
-            const label i = batch.first+k;
-            const auto* gate = scheme == rushLarsen
-                ? batch.gates+(offset+j)*batch.count+k : nullptr;
-            advanceState(view.value(i, j), view.rate(i, j), dt, gate);
-        }
-    }
-}
-
 void cellComponentIntegrator::advance
 (
-    scalar dt, scalarField& y, const scalarField& rates, const List<cellGate>& gates
+    scalar dt, scalarField& y, const scalarField& rates
 ) const
 {
     for (label i=offset; i<offset+size; ++i)
     {
-        advanceState(y[i], rates[i], dt, scheme == rushLarsen ? &gates[i] : nullptr);
+        y[i] += dt*rates[i];
     }
 }
 

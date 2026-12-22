@@ -157,7 +157,7 @@ public:
     void cellRates
     (
         label, scalar, const scalar*, scalar*, const cellOdeInputs&,
-        cellSignals&, unsigned, cellGate*
+        cellSignals&, unsigned
     ) const override;
 
     NashPanfilov(const dictionary& dict, const label num);

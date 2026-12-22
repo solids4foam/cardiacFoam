@@ -231,7 +231,7 @@ public:
     void cellRates
     (
         label, scalar, const scalar*, scalar*, const cellOdeInputs&,
-        cellSignals&, unsigned, cellGate*
+        cellSignals&, unsigned
     ) const override;
 
     OverrideTypeName("LandNiedererTWorld");

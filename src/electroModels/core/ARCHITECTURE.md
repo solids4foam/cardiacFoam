@@ -227,18 +227,16 @@ tissue pre-pacing hold one.
   two model states.
 - `advance(start, dt, Vm, Iion)` takes domain time in seconds and voltage
   in volts. Without a tension model it advances the ionic model alone.
-  Otherwise, per cell it sets the prescribed voltage and its SBDF2 rate,
-  the stretch and the stretch rate, advances the pair over the step, then
-  evaluates the accepted state for `Iion` and the unscaled tension, and
+  Otherwise, per cell it sets the stretch and the stretch rate; it hands
+  each ionic population its voltage and SBDF2 rate (`beginReaction`),
+  advances the pair over the step, then takes `Iion` from the ionic model
+  (`endReaction`) and the unscaled tension from the accepted state, and
   lets the tension model store the accepted stretch.
 - `advance(start, dt)` is the same step for points excited at their
   activation time: instead of the voltage, each point's input is its
-  stimulus window. A point whose pulse starts or ends inside the step is
-  advanced alone over the parts between those instants, `stimulated` on
-  inside the pulse, while the others advance together. It publishes the
-  unscaled tension and no current.
-- `refreshIonicOutputs(t)` recomputes the ionic model's output variables
-  from the accepted states, for export.
+  pulse window, evaluated at every trial time; all points advance
+  together. It publishes the unscaled tension and no current; the ionic
+  outputs are those of the end of the step, as with a voltage.
 
 ---
 

@@ -71,7 +71,7 @@ class batchedActiveTensionModel
         void cellRates
         (
             label, scalar, const scalar*, scalar*, const cellOdeInputs&,
-            cellSignals&, unsigned, cellGate*
+            cellSignals&, unsigned
         ) const override;
     };
     reactionBlock reaction_{*this};

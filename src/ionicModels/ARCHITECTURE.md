@@ -138,15 +138,29 @@ own block without the contraction states; its troponin occupancy comes
 from its own extra slot, or from `LandNiedererTWorld` with troponin
 feedback.
 
-The core calls three further hooks:
+The core calls further hooks:
 
-- `prepareReaction(i, volts, input)` sets the voltage state from the PDE
-  when the domain holds the voltage, and selects the model's stimulus
-  protocol when the model integrates its own voltage.
+- `prepareReaction(i, volts, input)` selects how the cell takes its
+  voltage and stimulus, and sets the voltage state from the PDE for an
+  adaptive model.
+- `beginReaction(start, dt, Vm)` starts the interval of all the model's
+  points. A batched model on fixed steps sets it up as its own step does:
+  the voltage through `vmToState`, the SBDF2 extrapolant, the method.
 - `cellStorage(links)` lends the model's state storage as a
   `cellStateView`.
-- `reactionCurrent(i, t, stage, links)` evaluates the accepted state and
-  returns the ionic current.
+- `endReaction(i, input, stage, links)` evaluates point i at the end of
+  the interval, synchronises its outputs and returns the ionic current;
+  `finishReaction()` closes the interval of all the points. An adaptive
+  model evaluates through `reactionCurrent(i, t, stage, links)`.
+
+A batched model on fixed steps integrates its own block in the shared
+system (`batchedIonicReactionBlock`): each substep evaluates its cells with
+the hot path of its own step and updates them with its own rule (gates,
+fast states, coupled pairs, RL2), with the same time arithmetic, voltage
+and end evaluation: the per-cell substep and end of
+`BatchedKernelModelPolicy` serve both. A model whose equations read a
+signal of another model overrides `evaluateHotPathStateWithSignals`. Mounted with a tension model without feedback, its
+states are those it reaches alone.
 
 A model integrating a slice of a coupled cell reports voltage in mV and
 calcium in mM, and returns rates per ms.
@@ -184,16 +198,17 @@ models use `tissue`; manufactured models use `dimension`.
 The ionic dictionary supplies an `ODESolver` block. The shared
 [integration plan](../cellOdeModels/README.md#model-settings) validates
 it for standalone and coupled models. Scalar models need an adaptive
-solver; batched models accept the fixed `euler` and `RL1` methods
+solver; batched models accept the fixed `euler`, `RL1` and `RL2` methods
 as well.
 
 ## Stimulus handling
 
 The base class stores a `StimulusProtocol` loaded via
 `stimulusIO::loadStimulusProtocol(dict)`. Standard ionic models typically use
-`singleCellStimulus`-style inputs. A caller that marks a cell as
-stimulated over an interval evaluates the protocol at `trialTime`, which
-places the trial inside or after the first pulse; `activationPulseDuration`
+`singleCellStimulus`-style inputs. A caller that gives a cell a
+pulse window evaluates the protocol at `trialTime`, which places a trial
+inside the first pulse when the trial time is in the window and after it
+otherwise; `activationPulseDuration`
 gives that pulse's duration in ms for a cell excited at its activation time,
 and stops when the protocol has no such pulse. Manufactured models provide
 their own

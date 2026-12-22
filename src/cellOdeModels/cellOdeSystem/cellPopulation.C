@@ -77,9 +77,6 @@ cellPopulation::cellPopulation
     if (fixed_)
     {
         signals_.setSize(layout.batch);
-        for (const auto& block : plan.components)
-            if (block.scheme == cellComponentIntegrator::rushLarsen)
-                gates_.setSize(layout.batch*nEqns());
         return;
     }
     equations_.reset(new cellPointEquations(*this, nEqns(), solver, plan));
@@ -140,19 +137,20 @@ void cellPopulation::advanceBatch(label first, label count, scalar from, scalar 
     cellBatch batch
     {
         first, count, inputs_.cdata()+first, signals_.data(),
-        gates_.empty() ? nullptr : gates_.data(), layout_.exchanges, from
+        layout_.exchanges, from
     };
     plan_.advanceSubsteps
     (
         from, (to-from)/plan_.substeps,
-        [&](scalar t)
+        [&](label k, scalar t)
         {
+            batch.substep = k;
             batch.time = t;
             system_.evaluateBatch(batch);
         },
         [&](size_t b, const cellComponentIntegrator& block, scalar dt)
         {
-            block.advanceBatch(dt, layout_.storage[b], batch);
+            system_.advanceBatch(b, batch, dt, block.scheme);
         }
     );
     for (const auto& v : layout_.storage)

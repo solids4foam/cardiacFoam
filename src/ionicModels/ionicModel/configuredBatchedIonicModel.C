@@ -385,28 +385,16 @@ void configuredBatchedIonicModel::solveOnDevice
 
 void configuredBatchedIonicModel::trialRates
 (
-    label i, scalar t, const scalar* y, scalar* rates, cellGate* gates
+    label i, scalar t, const scalar* y, scalar* rates
 ) const
 {
     const scalarUList stateValues(const_cast<scalar*>(y), metadata_.nStates);
     scalarUList rateValues(rates, metadata_.nStates);
     rateValues = 0.0;
     scalarField& support = trialSupport_;
-    support.setSize(max(activeHotPathSupportSize(!gates), label(1)));
+    support.setSize(max(activeHotPathSupportSize(true), label(1)));
     support = Zero;
     evaluateHotPathStateForCell(i, t, stateValues, rateValues, support);
-    if (gates)
-    {
-        forAll(stateValues, j)
-        {
-            auto& g = gates[j];
-            if (!rushLarsenParametersFromHotPathSupportForCell
-                (i, j, stateValues, rateValues, support, g.steady, g.tau))
-            {
-                g = {};
-            }
-        }
-    }
 }
 
 scalar configuredBatchedIonicModel::reactionCurrent

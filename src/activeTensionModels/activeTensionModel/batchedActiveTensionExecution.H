@@ -103,7 +103,6 @@ public:
         const cellIntegrationPlan& plan
     ) const
     {
-        const List<cellGate> noGates;
         const label nSubsteps = plan.substeps;
         const scalar timeScale = backend_.timeScaleFactor();
         const scalar tModel = t*timeScale;
@@ -123,7 +122,7 @@ public:
             plan.advanceSubsteps
             (
                 tModel, dtSubstep,
-                [&](scalar time)
+                [&](label, scalar time)
                 {
                     scratch.resetPrimary();
                     backend_.evaluateScratchAtTime
@@ -133,7 +132,7 @@ public:
                 },
                 [&](size_t, const cellComponentIntegrator& block, scalar h)
                 {
-                    block.advance(h, scratch.stateValues, scratch.rateValues, noGates);
+                    block.advance(h, scratch.stateValues, scratch.rateValues);
                 }
             );
 

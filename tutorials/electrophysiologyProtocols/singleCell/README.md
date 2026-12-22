@@ -115,8 +115,10 @@ with `LandNiedererTWorldBatched`. The two models advance together on the
 CPU. Set `troponinFeedback yes;` in `constant/activeTensionProperties` to feed
 Land binding back to T-World. By default Land receives trial calcium
 and T-World uses its own isometric occupancy. Read mechanical state and
-tension from the tension model. The inactive native contraction slots
-in the ionic allocation stay at their initial or restarted values.
+tension from the tension model. The native contraction states of
+T-World do not drive any output: the batched model advances them as it
+does alone, the scalar model keeps them at their initial or restarted
+values.
 
 Adaptive components share a solver method and can use different
 tolerances. Batched fixed steps require a common substep count.
