@@ -322,8 +322,6 @@ public:
 
     virtual void prepareTimeStep(scalar t0, scalar dt) override;
 
-    virtual void advance(scalar t0, scalar dt) override;
-
     virtual void advance
     (
         scalar t0,

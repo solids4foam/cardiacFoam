@@ -81,6 +81,10 @@ The `fdaBathVariant` key selects the boundary variant and the error metric:
 pair the exact phiE is defined up to an arbitrary C(t), so phiE and phiI are
 compared after shifting both fields to zero volume-weighted mean. The keys k
 and alpha are read from the `verificationModel` dictionary.
+It pairs with the ionic model `bathBidomainFDAManufactured`, selected by
+name (there is no `bath` switch). Its state `u3 = -alpha*x/se` carries the
+extracellular surface current along the bath boundary: `preProcess` sets the
+initial `u1`, `u2` and `u3`, and the model keeps the rate of `u3` at zero.
 
 ### `manufacturedShellBathBidomainVerifier`
 

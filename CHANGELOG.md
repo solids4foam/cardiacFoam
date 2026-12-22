@@ -267,6 +267,9 @@ breaks existing cases with **Breaking**.
 
 ### Removed
 
+- **Breaking** `couplingSignal` in `activeTensionProperties`: each tension
+  model reads its own signal (`Vm` for NashPanfilov, `Cai` for the Land
+  models); the key, whose only valid value was that signal, is not read.
 - **Breaking:** the single-cell overrides of `prePacingProperties`
   (`singleCellIonicModel`, `ODESolver`, `deltaT`) and
   `beatComparisonInterval`. The single cell of each region is the region's

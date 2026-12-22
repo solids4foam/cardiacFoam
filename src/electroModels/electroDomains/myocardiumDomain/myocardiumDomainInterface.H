@@ -148,6 +148,12 @@ public:
         pimpleControl* pimplePtr
     ) = 0;
 
+    //- One step without a PIMPLE control
+    void advance(scalar t0, scalar dt) final
+    {
+        advance(t0, dt, nullptr);
+    }
+
     virtual scalar suggestExplicitDeltaT(scalar maxCo) const = 0;
 
     virtual bool shouldPostProcess() const = 0;

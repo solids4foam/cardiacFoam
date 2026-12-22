@@ -102,20 +102,7 @@ Foam::NashPanfilov::NashPanfilov
     RATES_(num),
     CONSTANTS_(NUM_CONSTANTS, 0.0)
 {
-    const word requestedSignal =
-        dict_.lookupOrDefault<word>("couplingSignal", "Vm");
-
-    if (!(requestedSignal == "Vm" || requestedSignal == "vm"))
-    {
-        FatalErrorInFunction
-            << "Unknown NashPanfilov 'couplingSignal' value: "
-            << requestedSignal << nl
-            << "Valid option is: Vm."
-            << abort(FatalError);
-    }
-
     Info<< nl << "Initialize NashPanfilov constants:" << nl;
-    Info<< "NashPanfilov couplingSignal: Vm" << nl;
 
     scalarField protoStates(NUM_STATES, 0.0);
     scalarField protoRates(NUM_STATES, 0.0);

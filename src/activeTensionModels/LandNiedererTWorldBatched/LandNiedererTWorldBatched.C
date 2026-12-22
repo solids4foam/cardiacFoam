@@ -81,17 +81,6 @@ Foam::LandNiedererTWorldBatched::LandNiedererTWorldBatched
     lambdaRate_(num, 0.0),
     maxLambdaRate_(readMaxLambdaRate(dict, "LandNiedererTWorldBatched"))
 {
-    const word requestedSignal = dict_.lookupOrDefault<word>("couplingSignal", "Cai");
-
-    if (!(requestedSignal == "Cai" || requestedSignal == "cai"))
-    {
-        FatalErrorInFunction
-            << "Unknown LandNiedererTWorldBatched 'couplingSignal' value: "
-            << requestedSignal << nl
-            << "Valid option is: Cai."
-            << abort(FatalError);
-    }
-
     Info<< nl << "Initialize LandNiedererTWorldBatched constants:" << nl;
 
     scalarField protoStates(NUM_STATES, 0.0);

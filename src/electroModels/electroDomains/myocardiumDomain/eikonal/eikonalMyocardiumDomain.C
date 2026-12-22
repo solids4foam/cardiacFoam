@@ -214,16 +214,6 @@ eikonalMyocardiumDomain::eikonalMyocardiumDomain
 eikonalMyocardiumDomain::~eikonalMyocardiumDomain() = default;
 
 
-void eikonalMyocardiumDomain::advance
-(
-    scalar t0,
-    scalar dt
-)
-{
-    advance(t0, dt, nullptr);
-}
-
-
 void eikonalMyocardiumDomain::picard
 (
     const volScalarField& S,

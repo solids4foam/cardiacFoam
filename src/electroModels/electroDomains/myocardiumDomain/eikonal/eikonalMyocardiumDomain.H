@@ -213,8 +213,6 @@ public:
         return &c0_;
     }
 
-    virtual void advance(scalar t0, scalar dt) override;
-
     virtual void advance
     (
         scalar t0,

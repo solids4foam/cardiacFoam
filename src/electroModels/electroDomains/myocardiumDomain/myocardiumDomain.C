@@ -530,12 +530,6 @@ void myocardiumDomain::initialiseProcessing()
 }
 
 
-void myocardiumDomain::advance(scalar t0, scalar dt)
-{
-    advance(t0, dt, nullptr);
-}
-
-
 void myocardiumDomain::prepareTimeStep(scalar t0, scalar dt)
 {
     updateExternalStimulusCurrent(sourceField_, externalStimulus_, t0);
