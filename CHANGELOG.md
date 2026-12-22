@@ -109,6 +109,9 @@ breaks existing cases with **Breaking**.
 
 ### Changed
 
+- `electroModel` uses the `dynamicFvMesh` of its region if one is already
+  registered, as solids4foam's `solidModel` does, instead of always reading a
+  second mesh.
 - Documentation: the ARCHITECTURE.md files describe only the architecture
   (components, interfaces, data flow, library dependencies), checked
   against the code; keys, equations and usage moved to the module READMEs.
