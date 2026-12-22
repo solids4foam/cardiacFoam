@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "myocardiumDomain.H"
+#include "electroDictionaries.H"
 #include "mappedCellFieldIO.H"
 #include "fvc.H"
 #include "nonOrthogonalCorrectorLoop.H"
@@ -75,27 +76,22 @@ addNamedToRunTimeSelectionTable
 myocardiumDomain::myocardiumDomain
 (
     const fvMesh& supportMesh,
-    const word& model,
-    const dictionary& myocardiumDict,
-    const dictionary* cellModelPtr,
-    const dictionary&,
-    const scalar initialDeltaT,
-    const bool externalPhiE
+    const electroDictionaries& dicts
 )
 :
-    meshSubsetPtr_(createMyocardiumMeshSubset(supportMesh, myocardiumDict)),
+    meshSubsetPtr_(createMyocardiumMeshSubset(supportMesh, dicts.myocardium())),
     populationsPtr_
     (
         new ionicPopulations
         (
             supportMesh,
-            *cellModelPtr,
+            dicts.cellModel(),
             meshSubsetPtr_.valid() ? &meshSubsetPtr_->cellMap() : nullptr,
-            initialDeltaT,
+            supportMesh.time().deltaTValue(),
             false
         )
     ),
-    verificationModelPtr_(newVerifier(*cellModelPtr)),
+    verificationModelPtr_(newVerifier(dicts.cellModel())),
     supportMesh_(supportMesh),
     myocardiumMesh_(resolveMyocardiumMesh(supportMesh_, meshSubsetPtr_)),
     diffusionSolverPtr_
@@ -105,9 +101,9 @@ myocardiumDomain::myocardiumDomain
             myocardiumMesh_,
             supportMesh_,
             meshSubsetPtr_.get(),
-            model + "Solver",
-            myocardiumDict,
-            externalPhiE
+            dicts.myocardiumModel() + "Solver",
+            dicts.myocardium(),
+            dicts.torsoCoupling() == torsoCoupling::type::bath
         )
     ),
     Vm_
@@ -246,7 +242,7 @@ myocardiumDomain::myocardiumDomain
     postProcessFields_(),
     ionicModel_(populationsPtr_->model()),
     reaction_(populationsPtr_()),
-    myocardiumDict_(myocardiumDict),
+    myocardiumDict_(dicts.myocardium()),
     chi_("chi", dimArea/dimVolume, myocardiumDict_),
     Cm_("cm", dimCurrent*dimTime/(dimVoltage*dimArea), myocardiumDict_),
     externalStimulus_(stimulusIO::loadExternalStimulusProtocol
@@ -391,7 +387,7 @@ myocardiumDomain::myocardiumDomain
         prePacingPtr_ =
             myocardiumPrePacing::New
             (
-                supportMesh_, myocardiumMesh_, initialDeltaT,
+                supportMesh_, myocardiumMesh_, supportMesh_.time().deltaTValue(),
                 populationsPtr_(), &Vm_
             );
     }
