@@ -20,6 +20,7 @@ method          simple;
 simpleCoeffs
 {
     n   (6 1 1);
+    #includeIfPresent "<case>/local/solidDecomposition"
     delta 0.001;
 }
 
