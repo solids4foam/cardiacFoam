@@ -20,8 +20,6 @@ Class
 
 Description
     Manufactured monodomain verifier for the 1D graph.
-    Calculates L1, L2, and Linf errors against exact analytical
-    solutions across the 1D graph nodes.
 
 Author
     Simao Nieto de Castro. All rights reserved.
@@ -40,7 +38,7 @@ class manufacturedGraphVerifier : public graphVerificationModel
 {
     mutable bool errorsReported_;
 
-    //- Origin of the manufactured field along x (V = sqrt(1+t) cos(pi (x - xOrigin)))
+    //- Origin of the manufactured field along x
     scalar xOrigin_;
 
 public:

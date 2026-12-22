@@ -105,8 +105,6 @@ leadFieldECGVerifierBase::requirements() const
 
 void leadFieldECGVerifierBase::initialise()
 {
-    // The ECG solver has sampled once before the first record, so its lead
-    // fields are loaded
     const torsoECG* torsoSolverPtr = dynamic_cast<const torsoECG*>(&solver());
     leadFieldPtr_ = torsoSolverPtr ? torsoSolverPtr->leadField() : nullptr;
     if (!leadFieldPtr_ || !leadFieldPtr_->loaded())
@@ -122,7 +120,6 @@ void leadFieldECGVerifierBase::initialise()
     const leadFieldConductor& lfc = leadFieldPtr_->conductor();
     const fvMesh& baseMesh = stateProvider_.baseMesh();
 
-    // Region masks of the phiStatic rows and of the reference checks
     heartCells_ = boolList(baseMesh.nCells(), false);
     for (const label cellI : lfc.conductor().heartCellToBaseCell())
     {
@@ -134,7 +131,6 @@ void leadFieldECGVerifierBase::initialise()
 
     initialiseReference(lfc);
 
-    // Electrode cells, their centroids and the centroid of the pinned cell
     electrodeCells_ = lfc.electrodeCells();
     electrodeCentroids_.setSize(electrodeCells_.size(), point::zero);
     forAll(electrodeCells_, e)
@@ -161,9 +157,6 @@ void leadFieldECGVerifierBase::initialise()
     directStaticPhi_.reset(lfc.forwardPotential().ptr());
     heartPhi_.reset(lfc.heartPotential().ptr());
 
-    // The direct solve, set up once: C probed, M assembled on the forward
-    // unknown at zero with the pin (its implicit part does not depend on the
-    // values), the PETSc solver of M + C
     {
         const passiveConductor& conductor = lfc.conductor();
         directResidualTolerance_ =
@@ -235,8 +228,6 @@ scalar leadFieldECGVerifierBase::exactPhi
     const scalar phi = referencePhi(p, t, zone);
     const scalar gauge = referencePhi(referenceCentroid_, t, -1);
 
-    // A pinned conductor fixes the constant at the pinned cell; with ground
-    // patches the reference is absolute
     return
         torso.pinsReference()
       ? phi - gauge + torso.phiEReferenceValue
@@ -261,8 +252,6 @@ void leadFieldECGVerifierBase::solveDirect
     }
     volScalarField& heartPhi = heartPhi_.ref();
 
-    // b: the residual of the system assembled at phi = 0 (heart source,
-    // surface currents, ground values, pin)
     phi.primitiveFieldRef() = 0;
     phi.correctBoundaryConditions();
     conductor.fillHeart(phi, heartPhi);
@@ -279,7 +268,6 @@ void leadFieldECGVerifierBase::solveDirect
     phi.primitiveFieldRef() = x;
     phi.correctBoundaryConditions();
 
-    // True residual of the system assembled at the result
     conductor.fillHeart(phi, heartPhi);
     {
         tmp<fvScalarMatrix> tEqn(conductor.assemble(phi, heartPhi, &tb()));
@@ -320,7 +308,6 @@ void leadFieldECGVerifierBase::recordFieldError(const scalar t)
     const vectorField& C = baseMesh.C().primitiveField();
     const scalarField& V = baseMesh.V().field();
 
-    // Per region: sum |e| V, sum e^2 V, sum V, max |e|
     List<FixedList<scalar, 4>> sums(fieldRegionNames_.size(), Zero);
     scalar maxE = -1;
     point maxAt = point::zero;
@@ -387,11 +374,9 @@ void leadFieldECGVerifierBase::record
     const scalar t = mesh_.time().value();
     const label nElectrodes = electrodeNames_.size();
 
-    // Direct forward on Vm_h
     scalarField direct;
     solveDirect(Vm, directPhi_.ref(), direct);
 
-    // Lead field and direct forward on the exact Vm at the cell centres
     volScalarField VmExact
     (
         IOobject
@@ -431,7 +416,6 @@ void leadFieldECGVerifierBase::record
         exactCentroid[e] = exactPhi(electrodeCentroids_[e], t);
     }
 
-    // Errors per quantity, in quantityNames_ order
     List<scalarField> errors(quantityNames_.size());
     errors[0] = scalarField(numericValues) - direct;
     errors[1] = leadFieldStatic - directStatic;
@@ -488,7 +472,6 @@ void leadFieldECGVerifierBase::writeSummary()
     }
     summaryWritten_ = true;
 
-    // Reduced on every rank before the master writes
     const label nCells =
         verificationUtils::globalManufacturedCellCount
         (

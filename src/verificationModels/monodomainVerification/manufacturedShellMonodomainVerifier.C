@@ -133,7 +133,6 @@ void manufacturedShellMonodomainVerifier::validateConfiguration
 {
     requireIonicFamily(typeName, model, "monodomainFDAManufactured", 3);
 
-    // Mesh points lie in the closed shell, so the walls are the two spheres
     const scalar tol = 1e-8;
     label nOutside = 0;
     for (const point& pt : mesh.points())
@@ -266,7 +265,6 @@ void manufacturedShellMonodomainVerifier::addManufacturedPdeSource
     scalarField& source = sourceField.primitiveFieldRef();
     const scalar S = Foam::sqrt(1 + evaluationTime);
 
-    // The FDA ionic model contributes -Cm dV/dt + beta V/chi, so the source is beta V - div(G grad V)
     forAll(C, cellI)
     {
         source[cellI] +=

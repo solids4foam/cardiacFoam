@@ -18,7 +18,6 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "cellIntegrator.H"
-#include <cmath>
 
 namespace Foam
 {
@@ -60,174 +59,90 @@ public:
 
 }
 
-static cellComponentIntegrator::method scheme(const dictionary& ode)
-{
-    const word name = ode.get<word>("solver");
-    if (name == "euler") return cellComponentIntegrator::euler;
-    if (name == "RL1") return cellComponentIntegrator::rushLarsen;
-    if (name == "RL2") return cellComponentIntegrator::rushLarsen2;
-    if (!ODESolver::dictionaryConstructorTablePtr_->found(name))
-        FatalIOErrorInFunction(ode)
-            << "Unknown solver " << name << ". Use euler, RL1 or RL2 (fixed"
-            << " step, batched models) or an OpenFOAM ODE solver: "
-            << ODESolver::dictionaryConstructorTablePtr_->sortedToc()
-            << exit(FatalIOError);
-    return cellComponentIntegrator::adaptive;
-}
-
-const dictionary& cellIntegrationPlan::settings(const dictionary& model)
-{
-    for (const word& key : {"solver", "absTol", "relTol", "maxSteps", "substeps",
-                            "batchedIntegrator", "batchedSubsteps"})
-    {
-        if (model.found(key))
-            FatalIOErrorInFunction(model)
-                << "Unexpected top-level " << key
-                << ". Configure integration inside ODESolver." << exit(FatalIOError);
-    }
-    const auto& ode = model.subDict("ODESolver");
-    if (ode.found("batchedIntegrator") || ode.found("batchedSubsteps"))
-        FatalIOErrorInFunction(ode) << "Use solver and substeps" << exit(FatalIOError);
-    if (scheme(ode) != cellComponentIntegrator::adaptive)
-    {
-        if (ode.found("absTol") || ode.found("relTol") || ode.found("maxSteps"))
-            FatalIOErrorInFunction(ode)
-                << "Fixed steps cannot use adaptive controls" << exit(FatalIOError);
-        if (ode.lookupOrDefault<label>("substeps", 1) < 1)
-            FatalIOErrorInFunction(ode) << "substeps must be positive" << exit(FatalIOError);
-    }
-    else
-    {
-        if (ode.found("substeps"))
-            FatalIOErrorInFunction(ode)
-                << "substeps requires euler, RL1 or RL2" << exit(FatalIOError);
-        if (ode.lookupOrDefault<label>("maxSteps", 1) < 1)
-            FatalIOErrorInFunction(ode) << "maxSteps must be positive" << exit(FatalIOError);
-        const scalar a = ode.lookupOrDefault<scalar>("absTol", SMALL);
-        const scalar r = ode.lookupOrDefault<scalar>("relTol", 1e-4);
-        if (!std::isfinite(a) || !std::isfinite(r) || a < 0 || r < 0 || !(a || r))
-            FatalIOErrorInFunction(ode) << "Invalid ODE tolerances" << exit(FatalIOError);
-    }
-    return ode;
-}
-
-const dictionary& cellIntegrationPlan::adaptiveSettings(const dictionary& model)
-{
-    const auto& ode = settings(model);
-    if (scheme(ode) != cellComponentIntegrator::adaptive)
-        FatalIOErrorInFunction(ode)
-            << "Fixed-step methods require a batched model" << exit(FatalIOError);
-    return ode;
-}
-
 static cellComponentIntegrator component
 (
-    const dictionary& ode, label offset, label size, bool gates
+    cellOdeMethods::method scheme, label offset, label size,
+    scalar absTol, scalar relTol
 )
 {
-    const auto method = scheme(ode);
-    if
-    (
-        (method == cellComponentIntegrator::rushLarsen
-      || method == cellComponentIntegrator::rushLarsen2)
-     && !gates
-    )
-        FatalIOErrorInFunction(ode)
-            << "RL1 and RL2 require gate coefficients" << exit(FatalIOError);
-    return
-    {
-        method, offset, size, ode.lookupOrDefault<scalar>("absTol", SMALL),
-        ode.lookupOrDefault<scalar>("relTol", 1e-4)
-    };
+    cellComponentIntegrator c;
+    c.scheme = scheme;
+    c.offset = offset;
+    c.size = size;
+    c.absTol = absTol;
+    c.relTol = relTol;
+    return c;
 }
 
-const dictionary& cellIntegrationPlan::configure
+cellIntegrationPlan cellIntegrationPlan::single
 (
-    const std::vector<block>& blocks, bool batched
+    cellOdeMethods::method scheme, label size, label substeps
 )
+{
+    cellIntegrationPlan plan;
+    plan.components.push_back(component(scheme, 0, size, SMALL, 1e-4));
+    plan.substeps = substeps;
+    return plan;
+}
+
+const dictionary& cellIntegrationPlan::configure(const std::vector<block>& blocks)
 {
     dictionary& controller = shared;
     label offset = 0;
     for (size_t i=0; i<blocks.size(); ++i)
     {
-        const auto& ode =
-            batched ? settings(blocks[i].model) : adaptiveSettings(blocks[i].model);
+        const dictionary& ode = blocks[i].ode;
         const label n = blocks[i].size;
-        components.push_back(component(ode, offset, n, blocks[i].gates));
+        components.push_back
+        (
+            component
+            (
+                blocks[i].scheme, offset, n,
+                ode.lookupOrDefault<scalar>("absTol", SMALL),
+                ode.lookupOrDefault<scalar>("relTol", 1e-4)
+            )
+        );
         offset += n;
-        if (i == 0) controller = ode;
-        if (adaptive() != (scheme(ode) == cellComponentIntegrator::adaptive))
-            FatalIOErrorInFunction(ode)
-                << "Cannot mix fixed and adaptive stages" << exit(FatalIOError);
-        if (adaptive() && ode.get<word>("solver") != controller.get<word>("solver"))
-            FatalIOErrorInFunction(ode)
-                << "Shared adaptive stages require matching ODE methods" << exit(FatalIOError);
-
-        // Methods and tolerances are per block; every other control is shared.
-        const word key = adaptive() ? "maxSteps" : "substeps";
-        for (const entry& e : ode)
+        if (i == 0)
         {
-            const word& name = e.keyword();
-            if (name == "solver" || name == "absTol" || name == "relTol" || name == key)
-                continue;
-            const entry* match = controller.findEntry(name, keyType::LITERAL);
-            if (!match || !(*match == e))
-                FatalIOErrorInFunction(ode)
-                    << "Shared stages require the same " << name
-                    << " in every model" << exit(FatalIOError);
+            controller = ode;
+            if (!adaptive()) substeps = ode.lookupOrDefault<label>("substeps", 1);
+            continue;
         }
-        if (ode.found(key))
+        if (adaptive())
         {
-            const label value = ode.get<label>(key);
-            if (controller.found(key) && controller.get<label>(key) != value)
-                FatalIOErrorInFunction(ode)
-                    << "Shared stages require matching " << key << exit(FatalIOError);
-            controller.set(key, value);
-            if (!adaptive()) substeps = value;
+            for (const entry& e : ode)
+            {
+                const word& name = e.keyword();
+                if (name == "absTol" || name == "relTol") continue;
+                const entry* match = controller.findEntry(name, keyType::LITERAL);
+                if (!match) controller.add(e);
+                else if (!(*match == e))
+                    FatalIOErrorInFunction(ode)
+                        << "Shared stages require matching " << name
+                        << exit(FatalIOError);
+            }
+        }
+        else if
+        (
+            ode.found("substeps") && ode.get<label>("substeps") != substeps
+        )
+        {
+            FatalIOErrorInFunction(ode)
+                << "Shared stages require matching substeps" << exit(FatalIOError);
         }
     }
     return controller;
 }
 
-static inline void advanceState
-(
-    scalar& y, scalar rate, scalar dt, const cellGate* gate
-)
-{
-    if
-    (
-        gate && gate->tau > VSMALL
-     && std::isfinite(gate->tau) && std::isfinite(gate->steady)
-    )
-        y = gate->steady + (y-gate->steady)*std::exp(-dt/gate->tau);
-    else y += dt*rate;
-}
-
-void cellComponentIntegrator::advanceBatch
-(
-    scalar dt, const cellStateView& view, const cellBatch& batch
-) const
-{
-    for (label j=0; j<size; ++j)
-    {
-        for (label k=0; k<batch.count; ++k)
-        {
-            const label i = batch.first+k;
-            const auto* gate = scheme == rushLarsen
-                ? batch.gates+(offset+j)*batch.count+k : nullptr;
-            advanceState(view.value(i, j), view.rate(i, j), dt, gate);
-        }
-    }
-}
-
 void cellComponentIntegrator::advance
 (
-    scalar dt, scalarField& y, const scalarField& rates, const List<cellGate>& gates
+    scalar dt, scalarField& y, const scalarField& rates
 ) const
 {
     for (label i=offset; i<offset+size; ++i)
     {
-        advanceState(y[i], rates[i], dt, scheme == rushLarsen ? &gates[i] : nullptr);
+        y[i] += dt*rates[i];
     }
 }
 

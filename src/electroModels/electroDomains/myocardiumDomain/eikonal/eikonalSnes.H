@@ -19,31 +19,7 @@ Class
     Foam::eikonalSnes
 
 Description
-    Newton solve (PETSc SNES) of the steady eikonal advection-diffusion
-    equation, after the formResidual / formJacobian design of the solids4foam
-    foamPetscSnesHelper.
-
-    The caller supplies one function that assembles the discrete equation at
-    the current field (every coefficient, flux and explicit correction rebuilt
-    from it, held cells already set). Then
-        formResidual: R(x) = (A(x) x - b(x))/V        ('fvMatrix & psi')
-        formJacobian: P(x) = A(x)/V, the assembled (Picard) matrix.
-
-    eikonalNewtonJacobian (myocardiumProperties):
-        mf       (default) Jacobian-free Newton-Krylov: the Jacobian is applied
-                 matrix-free (-snes_mf_operator) by differencing R, and P is
-                 only the preconditioner
-        fdcolor  (serial only; mf in parallel) the Jacobian is assembled by
-                 coloured finite differences of R on the pattern of the
-                 cell-point-cell stencils of each cell and of its face
-                 neighbours. Exact for gradient schemes whose
-                 stencil is within cell-point-cell (Gauss, least squares,
-                 sealedWallLeastSquares); fewer Krylov iterations, more
-                 residual evaluations
-
-    PETSc options: defaults set in solve() (newtonls with backtracking,
-    GMRES(200), hypre BoomerAMG, |R|_2 below 1e-11 sqrt(nCells) or a relative
-    reduction of 1e-12), then <case>/system/petscOptions.eikonal if present.
+    Newton solve (PETSc SNES) of the steady eikonal advection-diffusion equation.
 
 SourceFiles
     eikonalSnes.C (compiled with USE_PETSC)
@@ -110,10 +86,7 @@ public:
     //- Assembled matrix A(x)/V into P
     PetscErrorCode jacobian(Vec x, Mat P);
 
-    //- Global ids (this numbering) of the cells the residual of each local
-    //  cell depends on: the CPC stencils of the cell and of its local face
-    //  neighbours (velocity and reconstruction use CPC least-squares
-    //  gradients). Remote face neighbours contribute their own id only.
+    //- Global ids of the cells the residual of each local cell depends on
     List<labelHashSet> jacobianPattern() const;
 
     //- |R(x)|_2

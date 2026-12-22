@@ -270,8 +270,7 @@ void computeExactTerminalCurrent
 }
 
 
-//- Network volume pi*rho^2*L/2 summed per node from the graph inputs, not
-//  from the network under test, so a wrong volume there fails the MMS
+//- Network volume pi*rho^2*L/2 summed per node from the graph inputs
 scalarField graphNodeVolumes(const conductionSystemDomain& graphDomain)
 {
     const scalar radius(graphDomain.purkinjeFibreRadius());
@@ -393,7 +392,6 @@ coupled1D3DMonodomainVerifier::supportGeometry
     s.wallRadius = 0;
     s.kind = pvjContinuumReference::supportKind::interior;
 
-    // Walls closer than this to the terminal count as the terminal's wall
     const scalar tol = 1e-9*max(R, scalar(1));
 
     if (tissueField_ == "shell")
@@ -427,7 +425,6 @@ coupled1D3DMonodomainVerifier::supportGeometry
         return s;
     }
 
-    // Box: the mesh bounding box
     const boundBox bb(mesh.points(), true);
     label nOn = 0;
     for (direction d = 0; d < vector::nComponents; ++d)
@@ -504,7 +501,6 @@ void coupled1D3DMonodomainVerifier::initialiseContinuum
         Wc_[i] = ref.supportIntegral(s);
         Fc_[i] = ref.supportIntegral(s, F)/Wc_[i];
 
-        // Cell integrals of w F only for the local (implicit) operator
         ref.cellIntegrals
         (
             mesh,
@@ -637,7 +633,6 @@ void coupled1D3DMonodomainVerifier::writeMapDiagnostics
             const labelList& hCells = mapper.terminalCellSets()[i];
             const scalarList& hWeights = mapper.terminalCellWeights()[i];
 
-            // Source per unit current: discrete w/Wh, continuum cell average
             forAll(hCells, cI)
             {
                 dS[hCells[cI]] += hWeights[cI]/Wh;
@@ -748,7 +743,6 @@ void coupled1D3DMonodomainVerifier::updateContinuumSource
             return;
         }
 
-        // Network state before its advance, for the charge balance
         graphVmOld_ = graphDomain->membranePotential();
 
         exactSecondaryAppliedCurrent_.setSize
@@ -796,7 +790,6 @@ void coupled1D3DMonodomainVerifier::updateContinuumSource
         return;
     }
 
-    // Cell average of the continuum junction source at evaluationTime
     const scalarField& V = mesh.V();
     const scalar timeFactor = Foam::sqrt(1.0 + evaluationTime);
 
@@ -811,7 +804,6 @@ void coupled1D3DMonodomainVerifier::updateContinuumSource
 
         if (implicitCoupling)
         {
-            // Local continuum operator: w (V1 - V3(x))/(R W)
             const scalar V1 = timeFactor*graphF(terminalLocations[i]);
             forAll(cells, cI)
             {
@@ -822,7 +814,6 @@ void coupled1D3DMonodomainVerifier::updateContinuumSource
         }
         else
         {
-            // Gathered continuum operator: I w/W
             forAll(cells, cI)
             {
                 exactPrimarySource_[cells[cI]] +=
@@ -838,7 +829,6 @@ void coupled1D3DMonodomainVerifier::updateContinuumSource
         volumeDomain.Cm().value()
     );
 
-    // The coupler deposits next; recordPrimaryDeposit takes the difference
     sourceBeforeDeposit_ = primaryDomain.sourceField().primitiveField();
 }
 
@@ -868,7 +858,6 @@ void coupled1D3DMonodomainVerifier::recordPrimaryDeposit
     const vectorField& C = mesh.C().primitiveField();
     const scalarField& S = primaryDomain.sourceField().primitiveField();
 
-    // Charge entering the tissue: the deposited source, per support
     scalarField tissueCurrent(terminalLocations.size(), 0.0);
     forAll(S, cellI)
     {
@@ -896,9 +885,6 @@ void coupled1D3DMonodomainVerifier::recordPrimaryDeposit
     );
     const scalar tissueCharge = dt*sum(tissueCurrent);
 
-    // Charge leaving the graph, from its own budget over the step:
-    // chi Cm A sum l (V' - V) = -dt chi Cm A sum l Iion + dt A sum l Iapp
-    //                           - (junction charge)
     scalar graphCharge = 0;
     if (conductionSystemDomain* graphDomain = conductionDomainPtr(secondaryDomain))
     {
@@ -930,8 +916,6 @@ void coupled1D3DMonodomainVerifier::recordPrimaryDeposit
     const scalarField Ic =
         continuumCurrent(terminalLocations, R_pvj, t0 + dt);
 
-    // Relative to the charge crossing all junctions, not their net: the
-    // terminals of a symmetric graph carry opposite currents
     const scalar imbalance =
         (graphCharge - tissueCharge)
        /max(dt*sum(mag(tissueCurrent)), VSMALL);
@@ -979,7 +963,6 @@ void coupled1D3DMonodomainVerifier::postProcessContinuum
     const vectorField& C = mesh.C().primitiveField();
     const scalarField& Vm = primaryDomain.Vm().primitiveField();
 
-    // Final-time tissue error at the cell centres
     scalarField err(Vm.size());
     forAll(err, cellI)
     {
@@ -996,7 +979,6 @@ void coupled1D3DMonodomainVerifier::postProcessContinuum
     reduce(volAll, sumOp<scalar>());
     const scalar L2all = Foam::sqrt(sumAll/max(volAll, VSMALL));
 
-    // Far field: cells at least farFieldDistance from every terminal
     const scalar farDistance =
         dict().lookupOrDefault<scalar>("farFieldDistance", 0.25);
     scalar sumFar = 0, volFar = 0, maxFar = 0;
@@ -1022,7 +1004,6 @@ void coupled1D3DMonodomainVerifier::postProcessContinuum
     reduce(nFar, sumOp<label>());
     const scalar L2far = Foam::sqrt(sumFar/max(volFar, VSMALL));
 
-    // The junction's own view of both sides
     const pvjMapper mapper(mesh, terminalLocations, R_, kernel_);
     scalarField tissueGathered;
     mapper.gatherVm3DPvjs(primaryDomain.Vm(), tissueGathered);
@@ -1136,7 +1117,6 @@ void coupled1D3DMonodomainVerifier::updateManufacturedSource
 {
     if (continuum())
     {
-        // Both sides at the new time level t0 + dt
         updateContinuumSource
         (
             primaryDomain,
@@ -1197,8 +1177,6 @@ void coupled1D3DMonodomainVerifier::updateManufacturedSource
                 exactCurrent
             );
 
-            // The node volume pi*rho^2*L from the inputs, not from the
-            // network under test, so a wrong volume there fails the MMS.
             const scalar radius(graphDomain->purkinjeFibreRadius());
             const scalarField& edgeLengths = graphDomain->edgeLengths();
             scalarField nodeVolume(exactSecondaryAppliedCurrent_.size(), 0.0);
@@ -1357,8 +1335,6 @@ void coupled1D3DMonodomainVerifier::postProcess
 
     diagnosticsWritten_ = true;
 
-    // Support-local errors against the exact fields, and the map against
-    // the continuum one, under either reference
     postProcessContinuum(primaryDomain, secondaryDomain);
 
     if (continuum())

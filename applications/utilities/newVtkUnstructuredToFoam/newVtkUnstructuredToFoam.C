@@ -22,21 +22,14 @@ Group
     grpMeshConversionUtilities
 
 Description
-    Convert legacy VTK file (ascii) containing an unstructured grid
-    to an OpenFOAM mesh without boundary information.
-
-    newVtkUnstructuredToFoam is the same as vtkUnstructuredToFoam but has been
-    updated to also read tensor fields - Philip Cardiff.
+    Convert a legacy ascii VTK unstructured grid to an OpenFOAM mesh and fields,
+    including tensor fields.
 
 Usage
-    \b vtkUnstructuredToFoam \<XXX.vtk\>
+    newVtkUnstructuredToFoam <XXX.vtk>
 
 Note
-    The .vtk format does not contain any boundary information.
-    It is purely a description of the internal mesh. This also limits the
-    usefulness of reconstructing the volFields.
-
-    Not extensively tested.
+    The VTK file holds no boundary information.
 \*---------------------------------------------------------------------------*/
 
 #include "argList.H"
@@ -62,11 +55,6 @@ void constructVolFields(fvMesh& mesh, const vtkUnstructuredReader& reader)
     {
         Info<< "Constructing volField " << field.name() << endl;
 
-        // field is
-        //  - cell data followed by
-        //  - boundary face data
-
-
         auto tfld = GeometricField<Type, fvPatchField, volMesh>::New
         (
             field.name(),
@@ -77,11 +65,9 @@ void constructVolFields(fvMesh& mesh, const vtkUnstructuredReader& reader)
         fld.instance() = mesh.time().timeName();
         fld.writeOpt() = IOobject::AUTO_WRITE;
 
-        // Fill cell values
         fld.internalFieldRef().field() =
             UIndirectList<Type>(field, reader.cellMap());
 
-        // Fill boundary values
         const auto& map = reader.faceMap();
         if (map.size())
         {
@@ -138,7 +124,6 @@ int main(int argc, char *argv[])
         wordList()
     );
 
-    // More precision (for points data)
     IOstream::defaultPrecision(10);
 
     Info<< "Writing mesh ..." << endl;
@@ -148,7 +133,6 @@ int main(int argc, char *argv[])
 
 
     {
-        // Re-read mesh as fvMesh so we can have fields
         Info<< "Re-reading mesh ..." << endl;
         #include "createMesh.H"
 
@@ -158,7 +142,6 @@ int main(int argc, char *argv[])
         constructVolFields<symmTensor>(mesh, reader);
         constructVolFields<tensor>(mesh, reader);
 
-        // No need to write the mesh, only fields
         mesh.thisDb().write();
     }
 

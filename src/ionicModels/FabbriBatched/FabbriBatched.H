@@ -125,6 +125,16 @@ public:
         scalarField& Im
     ) override;
 
+    virtual void reactionAdvance(const cellBatch&) const override;
+
+    virtual scalar endReaction
+    (
+        label i,
+        const cellOdeInputs& input,
+        const cellSignals& stage,
+        unsigned exchanges
+    ) override;
+
     virtual void derivatives
     (
         const scalar t,

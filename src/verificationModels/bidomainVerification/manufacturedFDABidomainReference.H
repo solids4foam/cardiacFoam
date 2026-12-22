@@ -19,16 +19,7 @@ Class
     manufacturedFDABidomainReference
 
 Description
-    Manufactured FDA bidomain reference solution: phi_e = -k V_m + c and
-    phi_i = V_m + phi_e on the FDA monodomain field V_m = sqrt(1 + t) F_d
-    (monodomainVerification/manufacturedFDAReference.H), with
-    c = phi_e,ref + k V_m(x_ref, t).
-
-    The formulas between "// BEGIN GENERATED <name>" and
-    "// END GENERATED <name>" are written from the sympy definitions in
-    fda_bidomain_mms.py of the cardiac-mms repository
-    (https://github.com/svcHeidi/cardiac-mms).  Regenerate them with --write and
-    compare with --check; the rest of the file is hand-written.
+    Manufactured FDA bidomain reference solution.
 
 Author
     Simao Nieto de Castro. All rights reserved.

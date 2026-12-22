@@ -21,11 +21,6 @@ Function
 Description
     Cell of each electrode of a torso ECG, owned by exactly one processor.
 
-    The cell is the containing cell from findCell. An electrode outside the
-    mesh is fatal and named. A point found by more than one processor (on a
-    processor boundary) takes the containing cell whose centre is nearest;
-    ties go to the lowest processor.
-
 SourceFiles
     ecgElectrodeCells.C
 

@@ -48,9 +48,8 @@ private:
     //  a bath (torsoCoupling bath), whose domain owns the heart phiE
     autoPtr<volScalarField> ownPhiEPtr_;
 
-    //- The heart phiE the Vm equation reads: the owned one, or the bath's
-    //  heart phiE once bound by bindExternalPhiE. This solver never writes
-    //  a bound phiE.
+    //- The heart phiE the Vm equation reads: the owned one, or the bath's once
+    //  bound (never written when bound)
     const volScalarField* phiEPtr_;
 
     volScalarField phiI_;

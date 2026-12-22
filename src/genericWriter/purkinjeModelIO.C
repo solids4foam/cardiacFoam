@@ -126,7 +126,6 @@ autoPtr<OFstream> purkinjeModelIO::openTimeSeries
     DynamicList<std::string> keptRows;
     if (startTime > 0 && isFile(outDir/filename))
     {
-        // Rows are written with 8 significant digits.
         const scalar lastKept = startTime*(1 + 1e-6);
 
         std::ifstream is((outDir/filename).c_str());
@@ -346,7 +345,6 @@ void purkinjeModelIO::writeVTK
 
     mkDir(outDir);
 
-    // Format filename with zero-padded timeStep index for correct ParaView sorting
     char buf[32];
     snprintf(buf, sizeof(buf), "purkinjeNetwork_%06d.vtk", int(timeStep));
     const fileName vtkPath(outDir / buf);
@@ -358,13 +356,11 @@ void purkinjeModelIO::writeVTK
     const label nNodes = nodeLocations.size();
     const label nEdges = edgeNodeA.size();
 
-    // ---- VTK legacy ASCII header ----
     os  << "# vtk DataFile Version 2.0\n"
         << "Purkinje network t=" << timeName << "\n"
         << "ASCII\n"
         << "DATASET POLYDATA\n";
 
-    // ---- Node positions ----
     os  << "POINTS " << nNodes << " float\n";
     forAll(nodeLocations, i)
     {
@@ -372,19 +368,16 @@ void purkinjeModelIO::writeVTK
         os  << p.x() << " " << p.y() << " " << p.z() << "\n";
     }
 
-    // ---- Edges as VTK line cells ("2 nodeA nodeB" per line) ----
     os  << "\nLINES " << nEdges << " " << 3*nEdges << "\n";
     forAll(edgeNodeA, eI)
     {
         os  << "2 " << edgeNodeA[eI] << " " << edgeNodeB[eI] << "\n";
     }
 
-    // ---- Point data fields ----
     os  << "\nPOINT_DATA " << nNodes << "\n";
 
     if (includeVmIion)
     {
-        // Vm natively in Volts
         os  << "SCALARS Vm_V float 1\n"
             << "LOOKUP_TABLE default\n";
         forAll(Vm1D, i)
@@ -392,7 +385,6 @@ void purkinjeModelIO::writeVTK
             os  << Vm1D[i] << "\n";
         }
 
-        // Ionic current
         os  << "SCALARS Iion float 1\n"
             << "LOOKUP_TABLE default\n";
         forAll(Iion1D, i)
@@ -401,9 +393,6 @@ void purkinjeModelIO::writeVTK
         }
     }
 
-    // Volumetric coupling source — non-zero only at PVJ nodes. Eikonal
-    // couplers work on arrival time, not a volumetric source, so this is
-    // meaningless (permanently zero) when there is no ionic model.
     if (includeVmIion && pvjNodes.size() && terminalSource.size() == pvjNodes.size())
     {
         scalarField pvjField(nNodes, 0.0);
@@ -420,7 +409,6 @@ void purkinjeModelIO::writeVTK
         }
     }
 
-    // ---- Dynamic Ionic Fields ----
     forAll(ionicFields, fI)
     {
         os  << "SCALARS " << ionicFieldNames[fI] << " float 1\n"

@@ -20,33 +20,7 @@ Class
 
 Description
     The heart+torso passiveConductor of a torsoECG domain with torsoCoupling
-    leadField, built from the electro dictionaries of the case, with its
-    electrodes and signature.
-
-    - Coupling: torsoCoupling must be leadField.
-    - Heart: the myocardium cellZone sub-mesh (createMyocardiumMeshSubset).
-    - Myocardium: bidomain or monodomain; eikonal is not
-      supported.
-    - Gi, Ge: bidomain: those of the running myocardium, or read from
-      myocardiumProperties when built from the case alone; monodomain
-      reads them from myocardiumProperties, beside conductivity, which must
-      equal Gi (Gi+Ge)^-1 Ge in every cell.
-    - Torso: torsoProperties (passiveConductor::torsoSettings).
-    - Sealing: sealedHeartBoundary of myocardiumProperties, with a heart
-      field Vm
-      that is zeroGradient on every non-coupled patch.
-    - Electrodes: those of the ECG domain (readEcgElectrodes); each lies in
-      a torso cell of the mesh (ecgElectrodeCells); an electrode outside the
-      mesh or in a myocardium cell is fatal.
-    - bidomain: bathHeartPhiETrace must be zeroGradient, the heart
-      phiE companion the conductor assembles.
-
-    Built from the case alone, the heart sub-mesh and the sealing Vm are
-    its own. Built from a running myocardium, they are the myocardium's
-    sub-mesh and Vm.
-
-    The conductor's base-mesh fields and the Gi and Ge it reads are not
-    registered.
+    leadField, with its electrodes and signature.
 
 SourceFiles
     leadFieldConductor.C
@@ -148,9 +122,8 @@ class leadFieldConductor
     // cell.
     void locateElectrodes(const dictionary& ecgDict);
 
-    // Zero potential named phiE on mesh (unregistered) with the patch
-    // types, whose wall-gradient states (seal) are published unless the
-    // forward's potential of the same name on mesh has published them
+    // Zero potential phiE on mesh (unregistered) with the patch types and their
+    // wall-gradient states
     tmp<volScalarField> newPotential
     (
         const fvMesh& mesh,
@@ -162,9 +135,8 @@ class leadFieldConductor
 
 public:
 
-    //- Construct from the base mesh, the electro dictionaries and the name
-    //  of the ECG domain entry in ecgProperties, whose electrodes are read
-    //  (readEcgElectrodes)
+    //- Construct from the base mesh, the electro dictionaries and the name of
+    //  the ECG domain entry in ecgProperties
     leadFieldConductor
     (
         const fvMesh& baseMesh,
@@ -172,10 +144,8 @@ public:
         const word& ecgDomainName
     );
 
-    //- Construct on a running myocardium (its sub-mesh, its Vm, which
-    //  decides sealing, and the Gi and Ge of a bidomain myocardium) from
-    //  the electro dictionaries, the ECG domain entry name and the
-    //  electrodes of the ECG domain
+    //- Construct on a running myocardium from the electro dictionaries, the ECG
+    //  domain entry name and its electrodes
     leadFieldConductor
     (
         const electroStateProvider& heart,
@@ -228,34 +198,20 @@ public:
         return electrodeCells_;
     }
 
-    //- Decomposition-independent signature: the operator (adjoint), global
-    //  cell counts, the global sum of base-mesh cell volumes and of volume
-    //  times cell centre, the global cell count of the myocardium and of
-    //  each torso cellZone, sums of Gi, Ge and the torso conductivity,
-    //  myocardium solver, interface option (and nInterfaceGradientCorrectors
-    //  with conormalHarmonic), seal flag, sealing patch types,
-    //  bidomain heart trace, geometry scheme, the base and heart fvSchemes
-    //  entries that can resolve the schemes of phiE (default, patterns and
-    //  keys containing phiE), electrodes, ground and surface-current
-    //  patches and the reference
+    //- Decomposition-independent signature of the operator, meshes,
+    //  conductivities, schemes, boundary data and electrodes
     dictionary signature() const;
 
-    //- True if built, a signature written by buildLeadFields, equals
-    //  signature(): words and labels exactly, other numbers to a relative
-    //  1e-10 of the largest number of the entry. The differing entries are
-    //  written to os.
+    //- True if built matches signature() (numbers to a relative 1e-10); the
+    //  differing entries are written to os
     bool matches(const dictionary& built, Ostream& os) const;
 
-    //- Fingerprint of a lead field: the global sums of z V f over the
-    //  cells, for f = 1, x, y, z and |x|^2 at the cell centre. It ties the
-    //  values of a lead-field file to the cells they were computed on, which
-    //  the signature's totals do not: a renumbered or redistributed mesh
-    //  keeps the totals but moves the values to other cells.
+    //- Fingerprint of a lead field: global sums of z V f over the cells,
+    //  f = 1, x, y, z and |x|^2 at the cell centre
     static FixedList<scalar, 5> fingerprint(const volScalarField& z);
 
-    //- True if the fingerprint of z equals recorded, each sum to a relative
-    //  1e-10 of the sum of the magnitudes of its terms. Writes both
-    //  fingerprints to os otherwise.
+    //- True if the fingerprint of z equals recorded (relative 1e-10); writes
+    //  both fingerprints to os otherwise
     static bool fingerprintMatches
     (
         const FixedList<scalar, 5>& recorded,
@@ -268,17 +224,15 @@ public:
     tmp<volScalarField> forwardPotential() const;
 
     //- Zero lead-field potential phiE on the base mesh (unregistered):
-    //  fixedValue 0 on ground patches, zeroGradient on the other
-    //  non-coupled patches
+    //  fixedValue 0 on ground patches, zeroGradient elsewhere
     tmp<volScalarField> leadFieldPotential() const;
 
     //- Zero heart companion phiE on the heart mesh (unregistered,
     //  zeroGradient), sealed as the forward's
     tmp<volScalarField> heartPotential() const;
 
-    //- Constant right-hand side of the forward on the base mesh: the
-    //  operator assembled on a zero potential that carries the forward's
-    //  ground values, surface currents and reference value
+    //- Constant right-hand side of the forward operator on the base mesh: ground
+    //  values, surface currents and reference value
     tmp<scalarField> constantSource() const;
 };
 

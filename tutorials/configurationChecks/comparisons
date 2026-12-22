@@ -24,6 +24,29 @@ differ  eikonal                              eikonalSeedBoxList                 
 differ  monodomainShock                      monodomainShockElectroporation                   0.0025/Vm
 # Troponin feedback must change the calcium of the coupled single cell
 differ  singleCellTWorldActiveTension        singleCellTroponinFeedback                       postProcessing/TWorld_endocardialCells_S1_1000.txt
+differ  singleCellTWorldLand                 singleCellTWorldLandFeedback                     postProcessing/TWorld_endocardialCells_S1_1000.txt
+differ  singleCellTNNPLand                   singleCellTNNPLandFeedback                       postProcessing/TNNP_endocardialCells_S1_1000.txt
+differ  singleCellTNNPLandBatched            singleCellTNNPLandBatchedFeedback                postProcessing/TNNPcompactBatched_endocardialCells_S1_1000.txt
+differ  singleCellGaurLand                   singleCellGaurLandFeedback                       postProcessing/Gaur_myocyte_S1_1000.txt
+differ  singleCellGaurLandBatched            singleCellGaurLandBatchedFeedback                postProcessing/GaurcompactBatched_myocyte_S1_1000.txt
+differ  singleCellMountedTWorld              singleCellTroponinFeedbackBatched                postProcessing/TWorldcompactBatched_endocardialCells_S1_1000.txt
+
+# A batched model alone and mounted with a tension model without feedback
+same  singleCellAloneAlievPanfilov        singleCellMountedAlievPanfilov      postProcessing/AlievPanfilovcompactBatched_myocyte_S1_1000.txt
+same  singleCellAloneBuenoOrovio          singleCellMountedBuenoOrovio        postProcessing/BuenoOroviocompactBatched_endocardialCells_S1_1000.txt
+same  singleCellAloneCourtemanche         singleCellMountedCourtemanche       postProcessing/CourtemanchecompactBatched_myocyte_S1_1000.txt
+same  singleCellAloneFabbri               singleCellMountedFabbri             postProcessing/FabbricompactBatched_myocyte_S1_1000.txt
+same  singleCellAloneGaur                 singleCellMountedGaur               postProcessing/GaurcompactBatched_myocyte_S1_1000.txt
+same  singleCellAloneGrandi               singleCellMountedGrandi             postProcessing/GrandicompactBatched_myocyte_S1_1000.txt
+same  singleCellAlonePerisYague           singleCellMountedPerisYague         postProcessing/PerisYaguecompactBatched_myocyte_S1_1000.txt
+same  singleCellAloneStewart              singleCellMountedStewart            postProcessing/StewartcompactBatched_myocyte_S1_1000.txt
+same  singleCellAloneTNNP                 singleCellMountedTNNP               postProcessing/TNNPcompactBatched_endocardialCells_S1_1000.txt
+same  singleCellAloneToRORd_dynCl         singleCellMountedToRORd_dynCl       postProcessing/ToRORd_dynClcompactBatched_endocardialCells_S1_1000.txt
+same  singleCellAloneTrovato              singleCellMountedTrovato            postProcessing/TrovatocompactBatched_myocyte_S1_1000.txt
+same  singleCellAloneTWorld               singleCellMountedTWorld             postProcessing/TWorldcompactBatched_endocardialCells_S1_1000.txt
+same  singleCellAloneTWorldRL2            singleCellMountedTWorldRL2          postProcessing/TWorldcompactBatched_endocardialCells_S1_1000.txt
+same  singleCellAloneGrandiRL2            singleCellMountedGrandiRL2          postProcessing/GrandicompactBatched_myocyte_S1_1000.txt
+same  singleCellAloneTNNPeuler            singleCellMountedTNNPeuler          postProcessing/TNNPcompactBatched_endocardialCells_S1_1000.txt
 
 # A zero-conductance edge must block the eikonal network
 differ  eikonalPurkinje                      eikonalPurkinjeCutBranch                         1/activationTime.purkinjeNetwork
@@ -78,11 +101,19 @@ close:0:1e-3      monodomainIonicModelsHeterogeneity  monodomainIonicModelsHeter
 close:1e-8:1e-10  monodomainIonicModelsHeterogeneityBatchedHost  monodomainIonicModelsHeterogeneityBatchedCuda  0.005/Vm
 close:1e-8:1e-10  monodomainIonicModelsHeterogeneityBatchedRL2Host  monodomainIonicModelsHeterogeneityBatchedRL2Cuda  0.005/Vm
 differ            monodomainIonicModelsHeterogeneityBatchedHost  monodomainIonicModelsHeterogeneityBatchedRL2Host  0.005/Vm
+close:1e-8:1e-10  monodomainTWorldBatchedHost  monodomainTWorldBatchedCuda  0.005/Vm
+close:1e-8:1e-10  monodomainTWorldBatchedRL2Host  monodomainTWorldBatchedRL2Cuda  0.005/Vm
 # A myocyte region map, and electromechanics with batched ionic and tension
 # models
 close:0:1e-3      monodomainStewartRegions  monodomainStewartRegionsBatched  0.005/Vm
 differ            monodomainStewartBatched  monodomainStewartRegionsBatched  0.005/Vm
 close:0:1e-3      electroMechanical  electroMechanicalBatchedHost  0.001/electro/Vm
+close:1e-8:1e-10  electroMechanicalBatchedHost  electroMechanicalBatchedCuda  0.001/electro/Vm
+close:1e-8:1e-10  electroMechanicalBatchedHost  electroMechanicalBatchedCuda  0.001/electro/BuenoOroviocompactBatchedState
+close:1e-8:1e-10  electroMechanicalBatchedHost  electroMechanicalBatchedCuda  0.001/solid/NashPanfilovBatchedState
+close:1e-8:1e-10  electroMechanicalEikonalIonicBatchedHost  electroMechanicalEikonalIonicBatchedCuda  0.005/electro/activationTime
+close:1e-8:1e-10  electroMechanicalEikonalIonicBatchedHost  electroMechanicalEikonalIonicBatchedCuda  0.005/electro/TNNPcompactBatchedState
+close:1e-8:1e-10  electroMechanicalEikonalIonicBatchedHost  electroMechanicalEikonalIonicBatchedCuda  0.005/solid/LandNiedererTWorldBatchedState
 
 # Parallel runs must reproduce the serial ones up to round-off: rtol covers
 # the 8 significant digits written, atol the round-off in values near zero

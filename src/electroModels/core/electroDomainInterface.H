@@ -39,10 +39,7 @@ public:
 
     virtual ~electroDomainInterface() = default;
 
-    //- Time database driving this domain.
-    //  Not every electro domain is naturally an fvMesh-backed region
-    //  (for example, a graph-based Purkinje network), so the base contract
-    //  only requires access to the shared timestep state.
+    //- Time database driving this domain
     virtual const Time& time() const = 0;
 
     //- Optional setup hook before a system-level timestep advance.

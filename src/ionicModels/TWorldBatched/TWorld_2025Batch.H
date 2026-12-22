@@ -301,34 +301,10 @@ CARDIAC_HOST_DEVICE inline void TWorldComputeVariablesBatch
         const double a_Jserca      = a_Jserca_np * (1.0 - a_phosphorylationTotal) + a_Jserca_p * a_phosphorylationTotal;
 
         /* contraction */
-        const double s_contraction_TmBlocked  = S(contraction_TmBlocked);
-        const double s_contraction_XW         = S(contraction_XW);
-        const double s_contraction_XS         = S(contraction_XS);
-        const double a_XU              = 1.0 - s_contraction_TmBlocked - s_contraction_XW - s_contraction_XS;
-        const double s_contraction_ZETAS      = S(contraction_ZETAS);
-        const double a_gamma_rate      = ((s_contraction_ZETAS > 0.0) ? CONSTANTS[AC_contraction_gamma] * s_contraction_ZETAS : ((s_contraction_ZETAS < -1.0) ? CONSTANTS[AC_contraction_gamma] * (-s_contraction_ZETAS - 1.0) : 0.0));
-        const double s_contraction_ZETAW      = S(contraction_ZETAW);
-        const double a_gamma_rate_w    = CONSTANTS[AC_gamma_wu] * ::fabs(s_contraction_ZETAW);
-        const double a_xb_su_gamma     = a_gamma_rate * s_contraction_XS;
-        const double a_xb_uw           = CONSTANTS[AC_k_uw] * a_XU * (1.0 + CONSTANTS[AC_fMyBPC_PKA] / 2.0);
-        const double a_xb_ws           = CONSTANTS[AC_k_ws] * s_contraction_XW;
-        const double a_xb_wu_gamma     = a_gamma_rate_w * s_contraction_XW;
         const double s_contraction_Ca_TRPN    = S(contraction_Ca_TRPN);
         const double a_d_contraction_Ca_TRPN = CONSTANTS[AC_koff] * (::pow(s_cai * 1000.0 / CONSTANTS[AC_ca50], CONSTANTS[AC_TRPN_n]) * (1.0 - s_contraction_Ca_TRPN) - s_contraction_Ca_TRPN);
-        const double a_xb_su           = CONSTANTS[AC_k_su] * s_contraction_XS;
-        const double a_xb_wu           = CONSTANTS[AC_k_wu] * s_contraction_XW;
-        const double r_contraction_TmBlocked = CONSTANTS[AC_ktm_block] * ((100.0 <= ::pow(s_contraction_Ca_TRPN, -CONSTANTS[AC_nperm] / 2.0)) ? 100.0 : ::pow(s_contraction_Ca_TRPN, -CONSTANTS[AC_nperm] / 2.0)) * a_XU - CONSTANTS[AC_ktm_unblock] * ::pow(s_contraction_Ca_TRPN, CONSTANTS[AC_nperm] / 2.0) * s_contraction_TmBlocked;
-        R(contraction_TmBlocked) = r_contraction_TmBlocked;
-        const double r_contraction_ZETAS     = CONSTANTS[AC_A] * CONSTANTS[AC_lambda_rate] - CONSTANTS[AC_cds] * s_contraction_ZETAS;
-        R(contraction_ZETAS) = r_contraction_ZETAS;
-        const double r_contraction_ZETAW     = CONSTANTS[AC_A] * CONSTANTS[AC_lambda_rate] - CONSTANTS[AC_cdw] * s_contraction_ZETAW;
-        R(contraction_ZETAW) = r_contraction_ZETAW;
         const double r_contraction_Ca_TRPN   = a_d_contraction_Ca_TRPN;
         R(contraction_Ca_TRPN) = r_contraction_Ca_TRPN;
-        const double r_contraction_XS        = a_xb_ws - a_xb_su - a_xb_su_gamma;
-        R(contraction_XS) = r_contraction_XS;
-        const double r_contraction_XW        = a_xb_uw - a_xb_wu - a_xb_ws - a_xb_wu_gamma;
-        R(contraction_XW) = r_contraction_XW;
 
         /* reversal potentials */
         const double a_ECaj   = CONSTANTS[AC_R] * CONSTANTS[AC_T] / (CONSTANTS[AC_zca] * CONSTANTS[AC_F]) * ::log(CONSTANTS[AC_cao] / s_caj);

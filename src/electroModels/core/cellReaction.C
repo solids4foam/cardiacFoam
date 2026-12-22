@@ -47,6 +47,19 @@ bool cellReaction::readRestartState(const fvMesh& mesh)
     return ionicLoaded_;
 }
 
+void cellReaction::report() const
+{
+    label onDevice = 0;
+    for (const auto& b : blocks_) onDevice += b.cells->onDevice();
+    const label total = returnReduce(blocks_.size(), sumOp<label>());
+    reduce(onDevice, sumOp<label>());
+    Info<< "Shared cellular reaction: " << ionic_.type() << " + "
+        << tension_->type() << ", troponin feedback "
+        << Switch(tension_->selectedExchanges() != 0) << ", on the "
+        << (onDevice == total ? "device" : onDevice ? "device and host" : "host")
+        << nl;
+}
+
 void cellReaction::bind
 (
     activeTensionModel& tension, const dictionary& dict,
@@ -56,34 +69,33 @@ void cellReaction::bind
     if (!blocks_.empty() || ionic_.step().size() != tension.nIntegrationPoints())
         FatalIOErrorInFunction(dict) << "Invalid reaction population" << exit(FatalIOError);
 
-    // Stretch and its rate come from the domain at every step.
     const couplingSignalSet stretchSignals =
         couplingSignalBit(CouplingSignal::STRETCH)
       | couplingSignalBit(CouplingSignal::STRETCH_RATE);
     const couplingSignalSet exchanges = tension.selectedExchanges();
 
+    const auto mount = [&](block& b)
+    {
+        b.cells = cellModelAssembly::mount
+        (
+            {{&b.member, nullptr}, {&tension, b.points}},
+            b.member.step().size(), dict, stretchSignals, exchanges
+        );
+        for (label i=0; i<b.cells->size(); ++i)
+        {
+            b.cells->step(i, b.member.step()[i]);
+        }
+    };
     for (label k=0; k<populations_.size(); ++k)
     {
-        ionicModel& member = populations_[k].model;
-        const labelList* points = populations_[k].points;
-        // Validate every member even when its region is empty on this rank.
-        blocks_.append(new block(member, points));
+        blocks_.append(new block(populations_[k].model, populations_[k].points));
         if (activation_) blocks_.last().pulse = pulses_[k];
-        auto& cells = blocks_.last().cells;
-        cells = cellModelAssembly::mount
-        (
-            {{&member, nullptr}, {&tension, points}}, member.step().size(),
-            dict, stretchSignals, exchanges
-        );
-        // The first adaptive step of every cell is the model's own.
-        for (label i=0; i<cells->size(); ++i)
-        {
-            cells->step(i, member.step()[i]);
-        }
+        mount(blocks_.last());
     }
-    Info<< "Shared cellular reaction: " << ionic_.type() << " + " << tension.type()
-        << ", troponin feedback " << Switch(exchanges != 0) << nl;
-
+    for (auto& b : blocks_)
+    {
+        if (b.cells->onDevice() && !tension.onDevice()) mount(b);
+    }
     if (ionicLoaded_ != tensionLoaded)
     {
         FatalErrorInFunction
@@ -151,7 +163,6 @@ void cellReaction::advanceBound
             if (voltage)
             {
                 member.prepareReaction(local, (*voltage)[i], input);
-                // Voltage ramps are in domain order (V/s equals mV/ms).
                 if (input.prescribedVoltage)
                     input.voltageRate = ionic_.VmRateSI(i);
             }
@@ -160,68 +171,61 @@ void cellReaction::advanceBound
                 (stretch[i]-tension.previousStretch(i))/(1000*dt);
         }
 
-        // Advance uninterrupted points together; split a point only where
-        // its own pulse starts or ends inside the interval.
-        label begin = 0;
+        if (voltage)
+        {
+            b.voltage.setSize(cells.size());
+            forAll(b.voltage, local) b.voltage[local] = (*voltage)[b.point(local)];
+            if (ionic_.hasVmRate())
+            {
+                b.voltageRate.setSize(cells.size());
+                forAll(b.voltageRate, local)
+                    b.voltageRate[local] = ionic_.VmRateSI(b.point(local));
+                member.setVmRate(b.voltageRate);
+            }
+        }
+        member.beginReaction(start, dt, voltage ? &b.voltage : nullptr);
+
         for (label local=0; activation_ && local<cells.size(); ++local)
         {
             auto& input = cells.inputs(local);
             const scalar at = (*activation_)[b.point(local)];
-            const scalar on = at < 0 ? GREAT : 1000*at;
-            const scalar off = on + b.pulse;
-            input.stimulated = from >= on && from < off;
-            if (!((on > from && on < to) || (off > from && off < to)))
-            {
-                continue;
-            }
-            if (begin < local) cells.advance(begin, local-begin, from, to);
-            begin = local+1;
-            scalar edgeFrom = from;
-            for (const scalar edge : {on, off, to})
-            {
-                const scalar edgeTo = min(edge, to);
-                if (edgeTo <= edgeFrom) continue;
-                input.stimulated = edgeFrom >= on && edgeFrom < off;
-                if (edgeTo > edgeFrom+SMALL)
-                {
-                    cells.advance(local, 1, edgeFrom, edgeTo);
-                }
-                edgeFrom = edgeTo;
-            }
+            input.stimulusOn = at < 0 ? GREAT : 1000*at;
+            input.stimulusOff = input.stimulusOn + b.pulse;
         }
-        if (begin < cells.size())
-        {
-            cells.advance(begin, cells.size()-begin, from, to);
-        }
+        cells.advance(0, cells.size(), from, to);
 
-        for (label local=0; local<cells.size(); ++local)
+        if (cells.onDevice())
         {
-            const label i = b.point(local);
-            const auto stage = cells.observe(local, to);
-            if (current)
+            cells.observeDevice(to);
+            member.endReactions(b.current);
+            b.tension.setSize(cells.size());
+            cells.deviceSignal(CouplingSignal::ACTIVE_TENSION, b.tension);
+            for (label local=0; local<cells.size(); ++local)
             {
-                (*current)[i] =
-                    member.reactionCurrent(local, to, stage, cells.exchanges());
+                const label i = b.point(local);
+                const cellOdeInputs& input = cells.inputs(local);
+                if (current) (*current)[i] = b.current[local];
+                tension.acceptReaction(i, to, input, input.prescribed);
+                ta[i] = b.tension[local];
             }
-            tension.acceptReaction(i, to, cells.inputs(local), stage);
-            ta[i] = stage[CouplingSignal::ACTIVE_TENSION];
         }
-    }
-}
-
-void cellReaction::refreshIonicOutputs(scalar t)
-{
-    const scalar time = 1000*t;
-    for (auto& b : blocks_)
-    {
-        auto& cells = *b.cells;
-        for (label local=0; local<cells.size(); ++local)
+        else
         {
-            (void)b.member.reactionCurrent
-            (
-                local, time, cells.observe(local, time), cells.exchanges()
-            );
+            for (label local=0; local<cells.size(); ++local)
+            {
+                const label i = b.point(local);
+                const auto stage = cells.observe(local, to);
+                const scalar Iion = member.endReaction
+                (
+                    local, cells.inputs(local), stage, cells.exchanges()
+                );
+                if (current) (*current)[i] = Iion;
+                tension.acceptReaction(i, to, cells.inputs(local), stage);
+                ta[i] = stage[CouplingSignal::ACTIVE_TENSION];
+            }
         }
+        member.finishReaction();
+        member.clearVmRate();
     }
 }
 

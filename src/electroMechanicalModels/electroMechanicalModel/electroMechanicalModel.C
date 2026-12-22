@@ -129,8 +129,6 @@ Foam::electroMechanicalModel::New
     const word& region
 )
 {
-    // NB: dictionary must be unregistered to avoid adding to the database
-
     IOdictionary props
     (
         IOobject
@@ -140,7 +138,7 @@ Foam::electroMechanicalModel::New
             runTime,
             IOobject::MUST_READ,
             IOobject::NO_WRITE,
-            false  // Do not register
+            false
         )
     );
 
@@ -169,8 +167,6 @@ Foam::electroMechanicalModel::New
 
 void Foam::electroMechanicalModel::setDeltaT(Time& runTime)
 {
-    // The electro model typically requires the smallest time-step. A
-    // myocardium solved once sets none.
     if (!electro().solvedOnce())
     {
         electro().setDeltaT(runTime);
@@ -180,8 +176,6 @@ void Foam::electroMechanicalModel::setDeltaT(Time& runTime)
 
 void Foam::electroMechanicalModel::writeFields(const Time& runTime)
 {
-    // The solid calls runTime.write(), which writes the registered fields of
-    // both regions; the electro model then writes the rest of its output
     solid().writeFields(runTime);
     electro().writeElectroOutput();
 }

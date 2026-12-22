@@ -16,12 +16,7 @@ License
     along with cardiacFoam.  If not, see <http://www.gnu.org/licenses/>.
 
 Description
-    Exact source-free eikonal solution around a held ball in a sealed sphere,
-    in s = r/L with L = Ro - R, a = R/L, b = a + 1 and Pe = c0 L/sqrt(m):
-    (w' + 2 w/s)/Pe = w - 1, w(b) = 0, where w = V dpsi/dr and V = c0 sqrt(m).
-    The generator radial_eikonal_mms.py of the cardiac-mms repository
-    (https://github.com/svcHeidi/cardiac-mms) derives it and tests these
-    samples.
+    Exact source-free eikonal solution around a held ball in a sealed sphere.
 
 Author
     Simao Nieto de Castro, UCD.
@@ -69,8 +64,7 @@ inline scalar slope(const scalar s, const scalar Pe, const scalar a)
     return (q(s, Pe) - q(b, Pe)*std::exp(-Pe*(b - s)))/(s*s);
 }
 
-//- Integral from s to b of exp(-Pe (b - t))/t^2 dt: Gauss-Legendre on panels
-//  that follow the exponential layer at the wall and the growth of 1/t^2 at small t
+//- Integral from s to b of exp(-Pe (b - t))/t^2 dt, Gauss-Legendre on panels
 inline scalar wallIntegral(const scalar s, const scalar Pe, const scalar a)
 {
     static constexpr int nGauss = 8;
@@ -95,7 +89,6 @@ inline scalar wallIntegral(const scalar s, const scalar Pe, const scalar a)
     scalar sum = 0;
     for (scalar scale = 2/Pe; tauLow < length; scale *= 2)
     {
-        // Each panel is limited by the layer at the wall and by 1/t^2 at the other end
         const scalar step = scale < 0.5*(b - tauLow) ? scale : 0.5*(b - tauLow);
         const scalar tauHigh = tauLow + step < length ? tauLow + step : length;
         for (int i = 0; i < nGauss; ++i)

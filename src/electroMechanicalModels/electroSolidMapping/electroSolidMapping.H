@@ -19,15 +19,8 @@ Class
     Foam::electroSolidMapping
 
 Description
-    Virtual base class for passing cell values between the electro mesh and
-    the solid mesh of an electro-mechanical model: the active tension goes to
-    the solid and the fibre stretch comes back.
-
-    Follows the interfaceToInterfaceMapping pattern from solids4foam: the
-    mapping belongs to the undeformed heart and is built once, at start-up.
-
-    Selected by electroSolidMapping in constant/electroMechanicalProperties;
-    the default is directMap.
+    Base class for passing cell values between the electro and solid meshes,
+    as solids4foam's interfaceToInterfaceMapping does between interfaces.
 
 SourceFiles
     electroSolidMapping.C
@@ -149,9 +142,8 @@ public:
 
 
         // Mapping
-        //
         //  A mapping sets every value of the field it returns: the previous
-        //  values, which can be in other units, must not enter the result
+        //  values can be in other units
 
             //- Map cell values of the electro mesh to the solid mesh
             virtual void electroToSolid

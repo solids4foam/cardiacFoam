@@ -118,7 +118,6 @@ void monodomain1DSolver::advance
     const label localStart = domain.localStartNode();
     const label nLocal = domain.nLocalNodes();
 
-    // ---- Step 1: Reaction Step ----
     scalarField localVm(nLocal);
     for (label i = 0; i < nLocal; ++i)
     {
@@ -127,7 +126,6 @@ void monodomain1DSolver::advance
 
     scalarField localIion(nLocal, 0.0);
 
-    // Integrate ODEs for the full timestep for the local partition
     if (nLocal > 0)
     {
         domain.ionicModelRef().advanceReaction(t0, dt, localVm, localIion);
@@ -140,26 +138,9 @@ void monodomain1DSolver::advance
     }
     reduce(Iion.begin(), Iion.size(), sumOp<scalar>(), UPstream::msgType(), UPstream::worldComm);
 
-    // ---- Step 2: Applied current ----
     appliedCurrentBuffer_.setSize(N);
     domain.assembleAppliedCurrent(t0, appliedCurrentBuffer_);
 
-    // ---- Step 3: Diffusion Step using O(N) Hines Algorithm ----
-    //
-    // Finite-volume cable equation on a graph:
-    //
-    //   dV_i/dt =
-    //       (1/(chi*Cm*controlLength_i))
-    //         * sum_e sigma_e/L_e * (V_j - V_i)
-    //     - Iion_i + Iapp_i/(chi*Cm)
-    //
-    // where controlLength_i is the 1-D control volume measure assembled from
-    // half of each incident edge length. For uniform spacing this reduces to
-    // the usual sigma*(V_{i-1}-2V_i+V_{i+1})/dx^2 term.
-    //
-    // A resistive PVJ at terminal node k adds -g*(V_k - Vt) to Iapp_k, with
-    // g = G/(pi*r^2*controlLength_k) and V_k at the new level, so the charge
-    // the node loses is the junction current the tissue receives.
     const scalar chiCm = domain.chi() * domain.Cm();
 
     if (controlLength_.size() != N)
@@ -170,20 +151,18 @@ void monodomain1DSolver::advance
     const labelList& edgeA = domain.edgeStartNodes();
     const labelList& edgeB = domain.edgeEndNodes();
 
-    // Access the topology we built in conductionGraph
     const labelList& parent = domain.graph().parentList;
     const labelList& reverseOrder = domain.graph().reverseOrder;
     const labelList& forwardOrder = domain.graph().orderList;
 
-    scalarField& diag = diag_;               // Main diagonal
-    scalarField& rhs = rhs_;                 // Right-hand side
-    scalarField& parentCoeff = parentCoeff_; // Matrix row child -> column parent
-    scalarField& childCoeff = childCoeff_;   // Matrix row parent -> column child
+    scalarField& diag = diag_;
+    scalarField& rhs = rhs_;
+    scalarField& parentCoeff = parentCoeff_;
+    scalarField& childCoeff = childCoeff_;
     const scalarField& controlLength = controlLength_;
 
     diag = 1.0;
 
-    // 3a. Assemble finite-volume matrix coefficients
     forAll(edgeA, edgeI)
     {
         label nodeA = edgeA[edgeI];
@@ -200,7 +179,6 @@ void monodomain1DSolver::advance
         diag[nodeA] += coeffA;
         diag[nodeB] += coeffB;
 
-        // The child node stores the off-diagonal parent link
         if (edgeStartIsChild_[edgeI])
         {
             parentCoeff[nodeA] = -coeffA;
@@ -213,9 +191,6 @@ void monodomain1DSolver::advance
         }
     }
 
-    // 3b. Assemble RHS. The ionic model computes Iion during the reaction
-    // sub-step, but Vm is not advanced inside the ODE solver for monodomain
-    // runs, so Iion must still enter the membrane balance here.
     for (label i = 0; i < N; i++)
     {
         rhs[i] =
@@ -237,24 +212,19 @@ void monodomain1DSolver::advance
         }
     }
 
-    // 3c. Forward Sweep (Bottom-up: Leaves to Root)
-    // Iterate through reverseOrder, skipping the last element (which is the root)
     for (label i = 0; i < N - 1; i++)
     {
-        label c = reverseOrder[i]; // Child
-        label p = parent[c];       // Parent
+        label c = reverseOrder[i];
+        label p = parent[c];
 
         scalar factor = childCoeff[c] / diag[c];
         diag[p] -= factor * parentCoeff[c];
         rhs[p]  -= factor * rhs[c];
     }
 
-    // 3d. Backward Sweep (Top-down: Root to Leaves)
-    // Solve the root node first
     label root = forwardOrder[0];
     Vm[root] = rhs[root] / diag[root];
 
-    // Propagate the exact solution down to the leaves
     for (label i = 1; i < N; i++)
     {
         label c = forwardOrder[i];
@@ -263,7 +233,6 @@ void monodomain1DSolver::advance
         Vm[c] = (rhs[c] - parentCoeff[c] * Vm[p]) / diag[c];
     }
 
-    // Record first activation time for each node that crosses the threshold.
     scalarField& actTime = domain.activationTime();
     const scalar tNew = t0 + dt;
     for (label i = 0; i < N; i++)

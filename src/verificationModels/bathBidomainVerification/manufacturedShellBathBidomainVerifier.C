@@ -54,7 +54,7 @@ namespace
 
 const dimensionSet conductivityDim(-1, -3, 3, 0, 0, 2, 0);
 
-// Tolerance of the geometry checks on the radii of the spheres
+//- Tolerance of the geometry checks on the radii of the spheres
 const scalar geometryTol = 1e-8;
 
 scalar sampleValue(const mms::SelfTestSample& s, const mms::Params& p)
@@ -78,7 +78,6 @@ scalar sampleValue(const mms::SelfTestSample& s, const mms::Params& p)
         case 13: return mms::phiESource(pt, s.t, s.zone, p);
         case 14:
         {
-            // the flux rows sample the components of Ge grad(phiE)
             vector e(Zero);
             e[s.component] = 1;
             return mms::interfaceFlux(pt, e, s.t, p);
@@ -91,8 +90,7 @@ scalar sampleValue(const mms::SelfTestSample& s, const mms::Params& p)
 }
 
 
-// Zone of a point by its radius: for the boundary-face values of the exact
-// reconstruction, where no cell zone applies (the formulas extend smoothly)
+//- Zone of a point by its radius
 label radialZone(const point& pt, const mms::Params& p)
 {
     return mms::zoneOf(pt, p);
@@ -210,8 +208,6 @@ void manufacturedShellBathBidomainVerifier::bindBidomainField
     volScalarField& phiE
 )
 {
-    // The heart-only binding: this solution needs the global phiE of
-    // torsoCoupling bath, bound with its heart cell map
     phiEPtr_ = &phiE;
     heartCellMapPtr_ = nullptr;
 }
@@ -292,8 +288,6 @@ const labelList& manufacturedShellBathBidomainVerifier::zones
         }
     }
 
-    // Every cell in a zone, its centre within its own size of the zone's
-    // radial range (polyhedral interfaces cut the spheres)
     const vectorField& C = baseMesh.C().primitiveField();
     const scalarField& V = baseMesh.V().field();
     label unassigned = 0;
@@ -355,7 +349,6 @@ void manufacturedShellBathBidomainVerifier::validateGeometry
 {
     const labelList& zone = zones(baseMesh);
 
-    // Every point of a cell lies in the radial range of the cell's zone
     const pointField& pts = baseMesh.points();
     const cellList& cells = baseMesh.cells();
     const faceList& faces = baseMesh.faces();
@@ -390,7 +383,6 @@ void manufacturedShellBathBidomainVerifier::validateGeometry
             << exit(FatalError);
     }
 
-    // Non-coupled boundary faces: their points on r3
     scalar worstPoint = 0;
     scalar worstCentre = 0;
     for (const polyPatch& pp : baseMesh.boundaryMesh())
@@ -420,7 +412,6 @@ void manufacturedShellBathBidomainVerifier::validateGeometry
     Info<< typeName << ": outer boundary on r3 = " << p_.r3
         << ", largest face-centre distance " << worstCentre << endl;
 
-    // phiE patches against the outer closure
     const volScalarField& phiE = *phiEPtr_;
     forAll(phiE.boundaryField(), patchI)
     {
@@ -481,7 +472,6 @@ void manufacturedShellBathBidomainVerifier::validateConductivity
         }
     }
 
-    // The bath conductivity of the conductor
     const labelList& zone = zones(baseMesh);
     const volTensorField& sigmaTotal =
         baseMesh.lookupObject<volTensorField>("sigmaTotal");
@@ -565,9 +555,6 @@ void manufacturedShellBathBidomainVerifier::preProcess
     validateConfiguration(model);
     initialiseBeta(model);
 
-    // The myocardium calls preProcess with its own phiE first and again once
-    // the bath binds the global phiE with the heart cell map; the bath checks
-    // run on the second call
     const fvMesh& heartMesh = Vm.mesh();
     if (heartCellMapPtr_)
     {
@@ -636,8 +623,6 @@ void manufacturedShellBathBidomainVerifier::addManufacturedPdeSource
     const vectorField& C = sourceField.mesh().C().primitiveField();
     scalarField& source = sourceField.primitiveFieldRef();
 
-    // The FDA ionic model contributes -Cm dV/dt + beta V/chi, so the source
-    // is beta Vm - div(Gi grad phiI)
     forAll(C, cellI)
     {
         source[cellI] +=
@@ -667,11 +652,6 @@ void manufacturedShellBathBidomainVerifier::addManufacturedPhiESource
             mms::phiESource(C[cellI], evaluationTime, zone[cellI], p_);
     }
 
-    // Insulated: the continuum source integrates to zero over heart and bath;
-    // its cell-centre samples do not, by a quadrature error. Removing their
-    // volume-weighted mean makes the pure-Neumann system compatible on the
-    // mesh. Grounded: no compatibility condition applies, and a shift of the
-    // source would change the solution
     if (closure_ == outerClosure::insulated)
     {
         source -= gSum(source*V)/gSum(V);
@@ -713,8 +693,6 @@ void manufacturedShellBathBidomainVerifier::writeManufacturedFields
         }
     };
 
-    // The heart tensors everywhere: a heart cell whose centre lies beyond a
-    // polyhedral interface carries the tensor its sources use
     for (label i = 0; i < 2; ++i)
     {
         volSymmTensorField G
@@ -734,8 +712,6 @@ void manufacturedShellBathBidomainVerifier::writeManufacturedFields
         Info<< typeName << ": wrote " << G.name() << " in 0." << endl;
     }
 
-    // The bath conductivity by cellZone; the heart cells take the outer
-    // bath's formula, which the conductor does not use
     labelList zone(mesh.nCells(), mms::bath);
     const label poolI = mesh.cellZones().findZoneID("bloodPool");
     if (poolI < 0)
@@ -798,7 +774,6 @@ void manufacturedShellBathBidomainVerifier::postProcess
     const vectorField& Ch = heartMesh.C().primitiveField();
     const vectorField& Cb = baseMesh.C().primitiveField();
 
-    // Heart fields
     scalarField VmExact(Ch.size()), u1Exact(Ch.size()), u2Exact(Ch.size());
     scalarField phiIExact(Ch.size());
     vectorField gradVmExact(Ch.size()), gradPhiIExact(Ch.size());
@@ -812,9 +787,6 @@ void manufacturedShellBathBidomainVerifier::postProcess
         gradPhiIExact[cellI] = mms::gradPhiI(Ch[cellI], t, p_);
     }
 
-    // Global phiE: compared as it is when grounded; after removing the
-    // volume mean of its error when insulated (the pinned reference cell
-    // fixes an arbitrary constant)
     const scalarField& phiEValues = phiEPtr_->primitiveField();
     scalarField phiEExact(exactPhiE(baseMesh, t));
     const scalar gaugeOffset =
@@ -835,7 +807,6 @@ void manufacturedShellBathBidomainVerifier::postProcess
         isHeart[cellI] = zone[cellI] == mms::myocardium;
     }
 
-    // phiI = Vm + phiE on the heart cells, with the same gauge
     const scalarField& VmValues = Vm.primitiveField();
     scalarField phiIValues(VmValues.size());
     forAll(phiIValues, i)
@@ -852,7 +823,6 @@ void manufacturedShellBathBidomainVerifier::postProcess
     const auto phiINorms = computeNorms(heartMesh, phiIValues, phiIExact);
     const auto phiENorms = computeNorms(baseMesh, phiEValues, phiEExact);
 
-    // phiE by zone, each normalised by the total volume
     List<Tuple2<word, Tuple2<Tuple2<scalar, scalar>, scalar>>> rows;
     const word zoneNames[3] = {"pool", "heart", "bath"};
     for (label z = 0; z < 3; ++z)
@@ -872,7 +842,6 @@ void manufacturedShellBathBidomainVerifier::postProcess
         );
     }
 
-    // Bulk, boundary and interface-band rows
     const tmp<volVectorField> tgradVm(fvc::grad(Vm));
     const tmp<volVectorField> tgradReconVm
     (
@@ -939,9 +908,6 @@ void manufacturedShellBathBidomainVerifier::postProcess
         )
     );
 
-    // Electrodes: the solved phiE of the cell that holds each point against
-    // the exact phiE at the cell centre and at the point, gathered from the
-    // rank that owns the cell
     const label nE = electrodeNames_.size();
     scalarField eComputed(nE, Zero), eCentroid(nE, Zero), ePoint(nE, Zero);
     labelList eFound(nE, Zero);
@@ -973,9 +939,6 @@ void manufacturedShellBathBidomainVerifier::postProcess
         }
     }
 
-    // The body surface: the electrodes named surface*, as one row (mean,
-    // RMS and largest error against the centroid value), and one row per
-    // electrode
     scalar sAbs = 0, sSq = 0, sMax = 0;
     label nSurface = 0;
     forAll(electrodeNames_, e)

@@ -15,6 +15,13 @@ FoamFile
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
+// Each region of each ionicModels block is pre-paced as one cell: its tissue
+// cell from ionicProperties (model, constants, ODESolver),
+// with the activeTensionModel of activeTensionProperties at unit stretch,
+// at the case time step. Its converged state seeds the cells of the region.
+// Each entry can be set per region: regions { <region> { ... } }; a region
+// left unpaced takes stim_amplitude 0, with stim_period_S1 its cycle length.
+
 // Pace the coupled ionic and tension cell until its beat-end states stop
 // changing; the tissue starts from the diastolic state of the last beat.
 singleCellStimulus

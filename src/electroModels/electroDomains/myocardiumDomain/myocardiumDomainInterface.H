@@ -57,10 +57,8 @@ public:
     //- Runtime type information
     TypeName("myocardiumDomainInterface");
 
-    //- Domains by myocardiumModel. cellModelPtr is the cell model
-    //  (ionicProperties with the entries of myocardiumProperties), null
-    //  for eikonal; externalPhiE means the bath solves phiE (torsoCoupling
-    //  bath)
+    //- Domain by myocardiumModel; cellModelPtr is null for eikonal, and
+    //  externalPhiE means the bath solves phiE
     declareRunTimeSelectionTable
     (
         autoPtr,
@@ -149,6 +147,12 @@ public:
         scalar dt,
         pimpleControl* pimplePtr
     ) = 0;
+
+    //- One step without a PIMPLE control
+    void advance(scalar t0, scalar dt) final
+    {
+        advance(t0, dt, nullptr);
+    }
 
     virtual scalar suggestExplicitDeltaT(scalar maxCo) const = 0;
 

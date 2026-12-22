@@ -184,6 +184,24 @@ void Foam::StewartBatched::solveOnHost
 }
 
 
+void Foam::StewartBatched::reactionAdvance(const cellBatch& batch) const
+{
+    reactionAdvanceImpl(*this, batch);
+}
+
+
+Foam::scalar Foam::StewartBatched::endReaction
+(
+    label i,
+    const cellOdeInputs& input,
+    const cellSignals& stage,
+    unsigned exchanges
+)
+{
+    return endReactionImpl(*this, i, input, stage, exchanges);
+}
+
+
 void Foam::StewartBatched::derivatives
 (
     const scalar t,

@@ -23,3 +23,11 @@ for the full sequence and which tool owns each step.
 - Import supports the documented VTK subset only; unsupported CELL_DATA
   types are skipped.
 - No coordinate scaling: import is at source units.
+- The point ordering of prisms differs between some exporters (for example
+  from CGNS), and the face orientation of triangle strips is not verified.
+
+## Reader
+
+`vtkUnstructuredReader` reads one `POINTS` and one `CELLS` entry. `CELLS` is
+split into cells, faces and lines; `CELL_DATA` and `POINT_DATA` are stored in
+object registries in VTK order (`faceMap()` gives the VTK entry of a face).

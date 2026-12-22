@@ -55,7 +55,6 @@ Author
             << "  " << solverHeader << nl
             << "  " << solverUnderline << nl;
 
-        // 1. Myocardium
         Info<< "  myocardium          : " << myoSolver << nl;
 
         if (const dictionary* blocksPtr = cellModel.findDict("ionicModels"))
@@ -91,7 +90,6 @@ Author
             }
         }
 
-        // 2. Conduction networks
         if (const dictionary* networksPtr = dicts.conductionSystemPtr())
         {
             for (const entry& e : *networksPtr)
@@ -133,7 +131,6 @@ Author
             }
         }
 
-        // 3. Torso
         if (dicts.torsoCoupling() != torsoCoupling::type::none)
         {
             Info<< nl << "  torso               : "
@@ -141,7 +138,6 @@ Author
                 << " coupling" << nl;
         }
 
-        // 4. ECG Domains
         if (const dictionary* ecgPtr = dicts.ecgPtr())
         {
             for (const entry& e : *ecgPtr)

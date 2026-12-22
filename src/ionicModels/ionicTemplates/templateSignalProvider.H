@@ -66,10 +66,8 @@ class templateSignalProvider
 
 public:
 
-    //- Construct from the mesh holding activationTime, a
-    //  personalizedTemplates dictionary and the ionicHeterogeneity
-    //  dictionary whose regions the templates are weighted with, nullptr
-    //  when the templates select their cells with ionicModels blocks
+    //- Construct from the mesh (activationTime), personalizedTemplates and
+    //  ionicHeterogeneity, null with ionicModels blocks
     templateSignalProvider
     (
         const fvMesh& mesh,
@@ -77,10 +75,8 @@ public:
         const dictionary* heterogeneityDictPtr
     );
 
-    //- Construct from templates and their per-cell weights. signal()
-    //  needs the activation time of each cell and the time they are
-    //  evaluated at, both held by reference; without them only the
-    //  explicit-time functions are available
+    //- Construct from templates and per-cell weights; signal() needs
+    //  activationTime and clock, held by reference
     templateSignalProvider
     (
         const List<ionicTemplates::DynamicTemplate>& templates,

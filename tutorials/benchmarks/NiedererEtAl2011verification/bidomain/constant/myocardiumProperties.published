@@ -17,6 +17,8 @@ FoamFile
 // Variant published
 
 myocardiumModel     bidomain;
+// Activation time: Vm crossing 0 mV (V), as in Niederer et al. (2011)
+activationThreshold 0;
 
 sealedHeartBoundary false;
 conductivitySource uniform;

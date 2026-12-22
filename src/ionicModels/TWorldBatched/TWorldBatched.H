@@ -31,7 +31,6 @@ SourceFiles
 #ifndef TWorldBatched_H
 #define TWorldBatched_H
 
-#include "TWorldCell.H"
 #include "configuredBatchedIonicModel.H"
 #include "TWorld_2025Batch.H"
 #include "StimulusProtocolPOD.H"
@@ -49,12 +48,8 @@ namespace Foam
 
 class TWorldBatched final
 :
-    public TWorldCell,
     public configuredBatchedIonicModel
 {
-    scalarField& ionicConstants(label i) const override { return constants(i); }
-    const StimulusProtocol& cellPulse() const override { return stimulusProtocol(); }
-
     template<class Model, class FieldBuffer>
     friend class BatchedKernelModelPolicy;
 
@@ -62,8 +57,6 @@ class TWorldBatched final
     void operator=(const TWorldBatched&) = delete;
 
 protected:
-
-    mutable scalarField bindingRates_;
 
     virtual scalar ionicCurrentFromEvaluation
     (
@@ -102,27 +95,17 @@ protected:
         scalarUList& supportValues
     ) const override final;
 
+    virtual void evaluateHotPathWithSignals
+    (
+        const label cellI,
+        const scalar modelTime,
+        const scalarUList& stateValues,
+        scalarUList& rateValues,
+        scalarUList& supportValues,
+        const scalar* signals
+    ) const override final;
+
 public:
-    void batchRates(const cellBatch&) const override;
-    void publishBatch(const cellBatch&) const override;
-    void prepareReaction(label, scalar, cellOdeInputs&) override;
-    scalar reactionCurrent(label, scalar, const cellSignals&, unsigned) override;
-    cellStateView cellStorage(unsigned exchanges) override
-    {
-        releaseDeviceForSharedCellSystem();
-        cellStateView view;
-        view.width = NUM_STATES;
-        view.points = nCells();
-        view.stateStride = view.points;
-        view.changed = [this]() { markIODirty(); };
-        view.states = statesSoAData();
-        view.rates = ratesSoAData();
-        view.active.setSize(cellSize(exchanges));
-        forAll(view.active, j) view.active[j] = j;
-        if (!requiredSignals(exchanges)) view.active.last() = contraction_Ca_TRPN;
-        return view;
-    }
-    const cellOdeModel* cellOde() const override { return this; }
 
     OverrideTypeName("TWorldcompactBatched");
 
@@ -149,6 +132,16 @@ public:
         const scalar deltaT,
         const scalarField& Vm,
         scalarField& Im
+    ) override;
+
+    virtual void reactionAdvance(const cellBatch&) const override;
+
+    virtual scalar endReaction
+    (
+        label i,
+        const cellOdeInputs& input,
+        const cellSignals& stage,
+        unsigned exchanges
     ) override;
 
     virtual void derivatives

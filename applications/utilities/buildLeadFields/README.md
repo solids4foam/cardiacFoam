@@ -104,7 +104,9 @@ cached `grad(phiE)` or `grad(phiE.component(0))` is fatal.
   `z V f` over the cells for `f = 1, x, y, z, |x|²`. The signature holds
   totals, which a renumbered or redistributed mesh keeps; the fingerprint
   pairs each value with its cell. `torsoECG` checks each lead field's
-  fingerprint at load and logs its iterations and converged reason.
+  fingerprint at load and logs its iterations and converged reason. The
+  record is ASCII whatever the case's `writeFormat`, because a binary list
+  cannot be read back from a dictionary entry.
 
 In parallel (`-parallel`), each processor writes its own
 `processorN/constant/[region/]leadField_<electrode>`. A parallel ECG run

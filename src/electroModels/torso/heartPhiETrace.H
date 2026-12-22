@@ -19,15 +19,8 @@ Namespace
     Foam::heartPhiETrace
 
 Description
-    The heart phiE at the heart-torso wall when there is a torso
-    (bathHeartPhiETrace of myocardiumProperties):
-
-    - zeroGradient: the heart phiE has zeroGradient at that wall.
-    - global: the heart phiE takes the global phiE on the exposed heart
-      faces (exposedPhiETrace); requires sealedHeartBoundary true.
-
-    Read by bidomainSolver (validation), extracellularPotentialDomain (the
-    bath sets the trace) and leadFieldConductor (the lead fields use it).
+    The heart phiE at the heart-torso wall (bathHeartPhiETrace):
+    zeroGradient or global.
 
 SourceFiles
     heartPhiETrace.C
@@ -62,9 +55,8 @@ extern const Enum<type> names;
 //  reader of the key. global requires sealedHeartBoundary true.
 type readWithTorso(const dictionary& myocardium);
 
-//- The trace of a run: readWithTorso unless coupling is none. With
-//  torsoCoupling none the key is rejected and the heart wall is the outer,
-//  zeroGradient boundary.
+//- The trace of a run: readWithTorso unless coupling is none, where the key
+//  is rejected
 type read(const dictionary& myocardium, const torsoCoupling::type coupling);
 
 } // End namespace heartPhiETrace

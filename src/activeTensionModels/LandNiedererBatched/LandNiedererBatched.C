@@ -28,6 +28,7 @@ License
 #ifdef HAS_CUDA
 namespace Foam
 {
+void launchLandNiedererMountedRates(const mountedTensionArgs&);
 void launchLandNiedererBatchedKernel
 (
     const double* constants,
@@ -75,15 +76,6 @@ LandNiedererBatched::LandNiedererBatched
     lambdaRate_(num, 0.0),
     maxLambdaRate_(readMaxLambdaRate(dict, "LandNiedererBatched"))
 {
-    const word requestedSignal = dict_.lookupOrDefault<word>("couplingSignal", "Cai");
-    if (!(requestedSignal == "Cai" || requestedSignal == "cai"))
-    {
-        FatalErrorInFunction
-            << "Unknown LandNiedererBatched 'couplingSignal' value: "
-            << requestedSignal << nl << "Valid option is: Cai."
-            << exit(FatalError);
-    }
-
     scalarField protoStates(NUM_STATES, 0.0);
     scalarField protoRates(NUM_STATES, 0.0);
     LandNiederer2017initConsts
@@ -200,7 +192,6 @@ void LandNiedererBatched::prepareCUDAInputs
     {
         algebraic(cellI, AV_Cai) = driveSignals[cellI];
         algebraic(cellI, AV_lambda) = lambda[cellI];
-        // Keep persistent CUDA inputs in model units for every RHS evaluation.
         algebraic(cellI, AV_lambda_rate) = lambdaRate_[cellI] * 1.0e-3;
     }
 }
@@ -234,6 +225,13 @@ void LandNiedererBatched::launchCUDAKernel() const
         cuda_.d_rates,
         cuda_.d_algebraics
     );
+}
+
+
+void LandNiedererBatched::launchMountedRates(mountedTensionArgs args) const
+{
+    args.stretchRateCap = 1e-3*maxLambdaRate_;
+    launchLandNiedererMountedRates(args);
 }
 
 

@@ -58,7 +58,7 @@ cellOdeSystem::cellOdeSystem
         blocks_.push_back
         (
             {
-                m, width_, m->requiredSignals(layout.exchanges),
+                m, blocks_.size(), width_, m->requiredSignals(layout.exchanges),
                 layout.storage[blocks_.size()]
             }
         );
@@ -96,7 +96,6 @@ cellOdeSystem::cellOdeSystem
         pending.erase(iter);
     }
 
-    // Observations re-evaluate the rate providers and their dependencies.
     couplingSignalSet wanted = provided;
     for (auto it=order_.rbegin(); it!=order_.rend(); ++it)
     {
@@ -117,13 +116,47 @@ void cellOdeSystem::evaluateBatch(cellBatch batch) const
         batch.view = &b.view;
         b.model->publishBatch(batch);
     }
-    auto* gates = batch.gates;
     for (const auto& b : order_)
     {
-        if (gates) batch.gates = gates+b.offset*batch.count;
         batch.view = &b.view;
         b.model->batchRates(batch);
     }
+}
+
+void cellOdeSystem::advanceBatch
+(
+    size_t b, cellBatch batch, scalar h, cellOdeMethods::method m
+) const
+{
+    batch.view = &blocks_[b].view;
+    blocks_[b].model->advanceBatch(batch, h, m);
+}
+
+void cellOdeSystem::evaluateDevice
+(
+    cellDeviceBatch batch, const std::vector<const int*>& maps
+) const
+{
+    for (const auto& b : blocks_)
+    {
+        batch.pointMap = maps[b.index];
+        b.model->publishDevice(batch);
+    }
+    for (const auto& b : (batch.observe ? observations_ : order_))
+    {
+        batch.pointMap = maps[b.index];
+        b.model->ratesDevice(batch);
+    }
+}
+
+void cellOdeSystem::advanceDevice
+(
+    size_t b, cellDeviceBatch batch, const std::vector<const int*>& maps,
+    scalar h, cellOdeMethods::method m
+) const
+{
+    batch.pointMap = maps[b];
+    blocks_[b].model->advanceDevice(batch, h, m);
 }
 
 cellSignals cellOdeSystem::evaluate
@@ -142,7 +175,7 @@ cellSignals cellOdeSystem::evaluate
         b.model->cellRates
         (
             b.point(point), t, y.cdata()+b.offset, rates.data()+b.offset,
-            input, stage, exchanges_, nullptr
+            input, stage, exchanges_
         );
     }
     return stage;

@@ -72,13 +72,15 @@ activeTensionTemplates
 |---|---|
 | `directMap` (default) | one mesh, copied to both regions; values are passed by cell index |
 
-With `directMap` the two regions must have the same mesh with the same cell order. The run stops at start-up if the cell centres differ. Copy one mesh to both regions, renumber it before copying (`renumberMesh` on one region alone changes its cell order), and decompose both regions in the same way.
+With `directMap` the two regions must have the same mesh with the same cell order. The run stops at start-up if the cell centres differ. Copy one mesh to both regions, renumber it before copying (`renumberMesh` on one region alone changes its cell order), and decompose both regions in the same way. The check compares the cell centres of the undeformed meshes within a tenth of the cell thickness; a solid that moves its mesh writes deformed points, so on a restart the points are read from the instance of the faces, and points written with different precisions pass.
 
 ## Fibre field and restart
 
-The solid needs the fibre field `f0`, e.g. from [setFibreField](../../applications/utilities/setFibreField/README.md). It is read from the start time of the run or, if it is not there, from `0`.
+The solid needs the fibre field `f0`, e.g. from fiberFOAM. It is read from the start time of the run or, if it is not there, from `0`.
 
 To be able to restart a run, set `restart yes;` in the solid model's `<solidModel>Coeffs` in `constant/solid/solidProperties` from the first run on, so that solids4foam writes the fields it restarts from. Then set `startFrom latestTime;` in `system/controlDict` and run again.
+
+At write times the solid writes the registered fields of both regions, and the electro model then writes the rest of its output.
 
 ## Folders
 
@@ -114,9 +116,9 @@ restart files. Pre-pacing paces one single cell per member and main
 tissue, and seeds each member's cells and their tension states.
 
 Set `troponinFeedback yes;` in `constant/activeTensionProperties`
-for same-stage binding feedback from `LandNiedererTWorld` to `TWorld`.
-The default is off. TNNP drives tension one way, even with the same
-integration stages.
+for same-stage binding feedback from a Land model (`LandNiederer`,
+`LandNiedererTWorld`) to an ionic model that reads it (`TWorld`, `TNNP`,
+`Gaur`). The default is off.
 An incompatible feedback request fails at setup. `batchSize` sets the
 CPU traversal width. Each model retains its integration settings.
 
@@ -128,7 +130,14 @@ once. The solid solve remains sequential.
 For a fresh monodomain, bidomain or `eikonalIonic` run,
 `prePacingProperties` on the electrical region selects which tissues to
 pace. Each enabled region
-paces one ionic cell with its tension model at unit stretch. Supported
+paces one ionic cell with its tension model at unit stretch. That cell is
+the region's tissue cell: the model, constants and `ODESolver` of its
+`ionicModels` block and of `activeTensionProperties`, at the case time step.
+The single cell runs on the host (`batchedBackend host`): one cell does not
+fill a device. It is paced with the `singleCellStimulus` of
+`prePacingProperties`, else the one in `ionicProperties`. A region left
+unpaced (for example a self-beating node) takes `stim_amplitude 0`, with
+`stim_period_S1` as its cycle length. Supported
 pairs use the same assembled reaction and feedback setting as the slab.
 The convergence test includes both state vectors. The final beat supplies
 the ionic states and tension states together, and the tissue voltage
@@ -147,7 +156,12 @@ Ionic-only pre-pacing retains `tolerance 1e-4`. Both default to
 overrides the default.
 The absolute allowance uses the native units of each state. Both entries
 can be set per region in `prePacingProperties`. They govern beat convergence
-independently of the integration error tolerances.
+independently of the integration error tolerances. Beats are compared every
+`stim_period_S1` of the cell's stimulus; pre-pacing stops with an error
+without convergence within `maxBeats`. Top-level entries of
+`prePacingProperties` apply to every tissue region; `regions.<name>`
+overrides them for one region, where `<name>` is an `ionicHeterogeneity`
+region name, or `tissue` when there is no heterogeneity.
 
 ## Ionic cells of an eikonal heart
 

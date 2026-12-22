@@ -16,9 +16,8 @@ License
     along with cardiacFoam.  If not, see <http://www.gnu.org/licenses/>.
 
 Description
-    Manufactured voltage template U(s), s = t - psi, shared by eikonalECG and
-    manufacturedEikonalECGVerifier: one action-potential-like event (default)
-    or sin(2 pi s), selected by the verificationModel entry "template".
+    Manufactured voltage template U(s), s = t - psi, of eikonalECG and its
+    verifier.
 
 Author
     Simao Nieto de Castro, UCD.
@@ -50,8 +49,6 @@ inline void readManufacturedTemplate
         sine
     };
 
-    // Unlike a plain word comparison, a misspelt value fails and lists the
-    // valid names instead of silently selecting singleEvent.
     static const Enum<templateKind> templateKinds
     ({
         { templateKind::singleEvent, "singleEvent" },

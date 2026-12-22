@@ -57,7 +57,6 @@ FabbriFastStateSelfDerivatives
 
     const double dDiffusion = -1.0/CONSTANTS[AC_tau_dif_Ca];
 
-    // SR uptake
     const double x = (CONSTANTS[AC_K_up] - s_Ca_i)/CONSTANTS[AC_slope_up];
     double dUptake = 0.0;
     if (x < 700.0)

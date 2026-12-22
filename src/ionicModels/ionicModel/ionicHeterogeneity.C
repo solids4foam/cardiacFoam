@@ -401,7 +401,6 @@ Foam::ionicHeterogeneity::namedRegionWeightsAt
     label idx = nRegions - 1;
     for (label i = 0; i < nRegions; ++i)
     {
-        // An exact boundary belongs to the lower field region
         if (t <= regions[i].rangeMax || i == nRegions - 1)
         {
             idx = i;

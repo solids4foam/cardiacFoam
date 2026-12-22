@@ -33,12 +33,8 @@ namespace Foam
 namespace
 {
 
-//- Nodes of the spherical rule of order q on the shell r1 < |x| < r2: q
-//  Gauss-Legendre nodes in r (Jacobian r^2), q in mu = cos(theta) and 2q
-//  trapezoid nodes in phi. At each node the exact psi and, per electrode,
-//  the weight times -(G grad psi).(x - e)/|x - e|^3, so the reference at
-//  time t is the sum over the nodes of kernel*U'(t - psi). The radial nodes
-//  are dealt round the ranks; the caller sums over them.
+//- Nodes of the spherical rule of order q on the shell r1 < |x| < r2,
+//  with exact psi and kernel weight per electrode
 void shellEikonalECGNodes
 (
     const List<vector>& electrodePositions,
@@ -100,7 +96,6 @@ void shellEikonalECGNodes
                     r*mu
                 );
 
-                // grad Vm = -U'(t - psi) grad psi
                 const vector GGradPsi
                 (
                     shellEikonalMMS::sigma(pt, p)
@@ -278,7 +273,6 @@ bool manufacturedEikonalECGVerifier::read(const dictionary& dict)
             << exit(FatalError);
     }
 
-    // Electrodes, orders or the template may have changed
     shellCacheValid_ = false;
 
     k_ = cfg.lookupOrDefault<vector>("k", manufacturedEikonalK(dimension_));
@@ -346,7 +340,6 @@ bool manufacturedEikonalECGVerifier::read(const dictionary& dict)
 
     if (enabled_ && domain_ == "shell")
     {
-        // The conductivity, chi and Cm are checked at the first sample
         checkShellElectrodes();
         (void)requireActivationTime();
     }
@@ -402,7 +395,6 @@ void manufacturedEikonalECGVerifier::checkShellConfiguration() const
 {
     const shellEikonalMMS::Params p(shellEikonalMMS::defaultParams());
 
-    // The header fixes chi and Cm through the stimulus metric
     const scalar chi = requireChi().value();
     const scalar Cm = requireCm().value();
 
@@ -441,7 +433,6 @@ void manufacturedEikonalECGVerifier::rebuildShellCache()
     checkShellElectrodes();
     checkShellConfiguration();
 
-    // psi scales as 1/c0; the header's family is exact for any c0
     shellEikonalMMS::Params p(shellEikonalMMS::defaultParams());
     p.c0 = requireC0().value();
 
@@ -489,7 +480,6 @@ void manufacturedEikonalECGVerifier::shellReferences
     const label nChecks = checkQuadratureOrders_.size();
     const label nElectrodes = electrodePositions_.size();
 
-    // This rank's part of every order, summed over the ranks in one reduce
     List<scalar> sums((nChecks + 1)*nElectrodes, scalar(0));
 
     for (label orderI = 0; orderI <= nChecks; ++orderI)
@@ -585,7 +575,6 @@ void manufacturedEikonalECGVerifier::record
 
     if (domain_ == "shell")
     {
-        // G(x) and psi are fixed: build the nodes once
         if (!shellCacheValid_)
         {
             rebuildShellCache();

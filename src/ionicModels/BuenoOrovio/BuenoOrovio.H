@@ -52,8 +52,11 @@ class BuenoOrovio
     public configuredIonicModel
 {
     const ionicModelFamilyInfo& familyInfo() const override;
-    void nativeRates(label, scalar, const scalar*, scalar*) const override;
-    scalar finishPoint(label, scalar) override;
+    void nativeRates
+    (
+        label, scalar, const scalar*, scalar*, const scalar*
+    ) const override;
+    scalar finishPoint(label, scalar, const scalar*) override;
 
     // Private Data
 
@@ -123,11 +126,11 @@ protected:
         //- Runtime type information
         OverrideTypeName("BuenoOrovio");
 
-        //override the only available tissue in this model
+        //- Tissue types supported by this model
         virtual List<word> supportedTissueTypes() const override;
         virtual List<word> supportedDimensions() const override
         {
-            return {}; //No dimensions flag
+            return {};
         }
 
         // Constructors

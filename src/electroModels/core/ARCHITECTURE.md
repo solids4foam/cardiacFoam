@@ -10,7 +10,8 @@ It does not solve myocardium, Purkinje, or ECG physics directly. It does four th
 
 Internally `core/` is organised into four subdirectories (`system/`,
 `advanceSchemes/`, `electrophysiologyModel/`, `verificationModels/`) plus flat
-pure-abstract interface headers that carry no peer dependencies.
+headers: the interface contracts, the cell-model assembly (`cellModelAssembly`,
+`cellReaction`) and the dictionary reader (`electroDictionaries`).
 `verificationModels/` holds the abstract verifier base classes
 (`electroVerificationModel`, `couplingVerificationModel`, `ecgVerificationModel`,
 `eikonalVerificationModel`, `graphVerificationModel`) that the concrete
@@ -41,6 +42,7 @@ electroDomainInterface
 ├─ myocardiumDomainInterface  (myocardiumDomain/)
 │  ├─ myocardiumDomain
 │  └─ eikonalMyocardiumDomain
+│     └─ eikonalIonicMyocardiumDomain
 ├─ conductionSystemDomain  (conductionSystemDomain/)
 ├─ ecgDomain  (ecgDomain/)
 └─ electroStateDomain
@@ -70,12 +72,12 @@ Specialised contract for 3D FVM-based domains. A 1D graph solver implements
 ```
 
 electroVolumeFieldDomain
-├─ myocardiumSolver (abstract)
-│  ├─ monodomainSolver
-│  └─ bidomainSolver
 └─ myocardiumDomain (concrete)
 
 ```
+
+`myocardiumSolver` kernels (`monodomainSolver`, `bidomainSolver`) have no base
+class; they operate on an `electroVolumeFieldDomain&` passed by the caller.
 
 ---
 
@@ -157,8 +159,7 @@ electrophysiology system.
 - Inherits: `physicsModel`, `electroStateProvider`
 
 - Owns the `electroDictionaries` of its region (`dictionaries()`): the root
-  `electroProperties` and the files it declares, read before the mesh; each file read is written as `<file>.withDefaultValues` at
-  `end()`
+  `electroProperties` and the files it declares, read before the mesh
 
 - Owns the assembled `electrophysicsSystem`
 
@@ -197,8 +198,9 @@ electrophysiology system.
 
 Mounts the selected models as one `cellOdeSystem` per point.
 
-- `mount(models, count, dict, prescribed, exchanges, provider)`
-  takes a list of models, each seen through `cellComponent`. It checks
+- `mount(members, count, dict, prescribed, exchanges, provider)`
+  takes a list of `mountedModel` (a model seen through `cellComponent`, and
+  the points it advances). It checks
   that every model provides `cellOde()`, that all are scalar or all
   batched, that a model, the caller or the provider supplies every
   required signal, and that each selected exchange has a model that
@@ -227,25 +229,26 @@ tissue pre-pacing hold one.
   two model states.
 - `advance(start, dt, Vm, Iion)` takes domain time in seconds and voltage
   in volts. Without a tension model it advances the ionic model alone.
-  Otherwise, per cell it sets the prescribed voltage and its SBDF2 rate,
-  the stretch and the stretch rate, advances the pair over the step, then
-  evaluates the accepted state for `Iion` and the unscaled tension, and
-  lets the tension model store the accepted stretch.
+  Otherwise, per cell it sets the stretch and the stretch rate; it hands
+  each ionic population its voltage and SBDF2 rate (`beginReaction`),
+  advances the pair over the step, then takes `Iion` from the ionic model
+  (`endReaction`) and the unscaled tension from the accepted state, and
+  lets the tension model store the accepted stretch. A population on the
+  device advances all its cells at once; the tension comes from the
+  device observation of the accepted states (`cellPopulation::observeDevice`), the current
+  from `endReactions`, and the tension model keeps its stretch history on
+  the host.
 - `advance(start, dt)` is the same step for points excited at their
   activation time: instead of the voltage, each point's input is its
-  stimulus window. A point whose pulse starts or ends inside the step is
-  advanced alone over the parts between those instants, `stimulated` on
-  inside the pulse, while the others advance together. It publishes the
-  unscaled tension and no current.
-- `refreshIonicOutputs(t)` recomputes the ionic model's output variables
-  from the accepted states, for export.
+  pulse window, evaluated at every trial time; all points advance
+  together. It publishes the unscaled tension and no current; the ionic
+  outputs are those of the end of the step, as with a voltage.
 
 ---
 
 ### `electrophysiologyModel/printElectrophysiologySummary.H`
 
-Startup banner and configuration summary parser.
-Included in the `electrophysiologyModel` constructor to echo the selected solver hierarchy, advance scheme, active ionic models, tissue heterogeneities, and spatial dimensions to the terminal prior to execution.
+Included in the `electrophysiologyModel` constructor; prints the selected configuration.
 
 ---
 
@@ -290,9 +293,10 @@ needs) and hands each domain its own file: the myocardium
 conduction network its entry of `conductionSystemProperties`, each ECG
 domain its entry of `ecgProperties`.
 
-Builder functions, called in this order by the caller (`electrophysiologyModel`'s
-constructor) — the order matters, since later calls depend on state set up by
-earlier ones:
+Builder functions, called in this order by the `electrophysiologyModel`
+constructor (the ECG step through `electroModel::configureECGDomains()`, which
+wraps the builder function) — the order matters, since later calls depend on
+state set up by earlier ones:
 
 | Function | Responsibility |
 |---|---|
@@ -302,71 +306,25 @@ earlier ones:
 | `configureConductionDomains(...)` | Load the Purkinje graph, instantiate its domain, and build its PVJ couplings in the same pass |
 | `configureECGDomains(...)` | Select each domain's `ecgSolver`, which says what it reads (`source()`: myocardium, or the bath's `phiE`) and which myocardium it needs (`checkMyocardium`), then build the `ecgDomain` around it |
 
-No `configure*Couplings(...)` functions exist.
-
-`configureBathPotentialDomain(...)` instantiates an optional standalone
-domain, gated on `torsoCoupling bath` in `electroProperties`, from
-`torsoProperties`; a myocardium without an
-extracellular potential (`hasExtracellularPotential()`, i.e. not
-`bidomainSolver`) is then fatal. It builds no couplings. It requires the myocardium
-domain to already be configured (`system.hasMyocardium()`). It runs before
-`configureECGDomains(...)`: the potential domain it builds is one of the
-state providers `configureECGDomains(...)` routes a `torsoECG` domain to.
+`configureBathPotentialDomain(...)` instantiates the optional standalone
+domain, gated on `torsoCoupling bath`, from `torsoProperties`; a myocardium
+without an extracellular potential (`hasExtracellularPotential()`, i.e. not
+`bidomainSolver`) is then fatal. It requires the myocardium domain to be
+configured (`system.hasMyocardium()`) and runs before
+`configureECGDomains(...)`: the potential domain it builds is one of the state
+providers a `torsoECG` domain is routed to.
 
 Conduction (PVJ) couplings are built inside `configureConductionDomains(...)`
 from the `coupling` sub-dictionary of each network entry of
 `conductionSystemProperties`. The entry's `conductionSystemDomain` selects
 the domain, its `conductionSystemSolver` how the network is solved, and its
 `coupling`'s `type` (an `electroDomainCoupler`) how it meets the heart; none
-of them is tied to `myocardiumModel`. ECG domains take no coupling: an ECG reads the
-myocardium (or bath) state directly, and `torsoCoupling` couples the torso.
+of them is tied to `myocardiumModel`. ECG domains take no coupling: an ECG
+reads the myocardium (or bath) state directly.
 
-Current rules:
-
-- `conductionSystemProperties` is read exactly when `electroProperties` sets
-  `conductionSystem yes`; it holds at least one network
-- At most one conduction network domain: the root stimulus starts a single
-  network, and its outputs (`purkinjeNetwork.dat`, ...) have fixed names
-- One ECG domain per `ecgSolver`, holding all its electrodes; domains with
-  different solvers run together. The output file is named after the solver
-  (`pseudoECG.dat`, `torsoECG.dat`, `eikonalECG.dat`)
-- An ECG domain writes its time series at the output times; with
-  `writeEveryTimeStep yes` it writes a row every time step, for QRS and
-  waveform measurements independent of `writeInterval`
-- Every network entry holds a `coupling` sub-dictionary that links it to the
-  myocardium
-- `torsoProperties` is read exactly when `torsoCoupling` is `bath` or
-  `leadField`; `torsoCoupling bath` builds the bath domain from it,
-  `torsoCoupling leadField` leaves it to the lead fields of `torsoECG`
-- `ecgProperties` is read exactly when `ecg yes`; an ECG domain entry takes
-  no `coupling`
-- A file that is read must exist; a file that is not read is ignored when
-  present
-
----
-
-## Domain assembly
-
-### Bath potential domain (single, optional)
-
-Build the bath domain of `torsoCoupling bath`. Independent of the
-conduction and ECG passes; only depends on the myocardium domain already
-being built. Built before conduction, since a `torsoECG`-class ECG domain
-built afterwards may need it.
-
-### Conduction (single pass)
-
-Build the network entry of `conductionSystemProperties` (only one is
-accepted) and then the coupler of its `coupling` sub-dictionary, which links
-that network to the myocardium.
-
-### ECG (single pass)
-
-Build every entry in `ecgProperties`. Each domain's `ecgSolver` (`pseudoECG`,
-`eikonalECG`, or `torsoECG`) determines which `electroStateProvider` it reads
-from; `torsoECG` requires a torso (`torsoCoupling` not `none`) and reads the bath potential
-domain of the previous step (`torsoCoupling bath`) or the myocardium
-(`torsoCoupling leadField`).
+The builder accepts one conduction network domain and one ECG domain per
+`ecgSolver`; domains with different solvers run together. The files each
+pass reads are in [README.md](README.md).
 
 ---
 
@@ -436,13 +394,12 @@ steps->finalizeDiffusionStep(t0, dt);
 
 This is how the bath/extracellular-potential coupling (unified phiE) is
 implemented: `staggeredElectrophysicsAdvanceScheme` owns a
-`bathPredictorCorrector_` switch (dictionary key
-`bathPredictorCorrector` of `myocardiumProperties`, default `true`, read
-only with `torsoCoupling bath`) that picks between the two sub-variants
-above. The number of phiE/Vm passes is `PIMPLE
-nOuterCorrectors` in `fvSolution`, and `PIMPLE residualControl` stops them
-early; it must name `phiE`, since the Vm residuals live on the heart
-submesh and are not seen by the base-mesh `pimpleControl`.
+`bathPredictorCorrector_` switch that picks between the predictor-corrector
+and the sequential variant above. The number of phiE/Vm passes is the PIMPLE
+outer-corrector count; the scheme requires the `residualControl` to name
+`phiE`, since the Vm residuals live on the heart submesh and are not seen by
+the base-mesh `pimpleControl`. The keys are in
+[electroDomains/README.md](../electroDomains/README.md).
 
 ---
 
@@ -459,11 +416,12 @@ TypeName("myDerivedClass");
 
 // This project:
 OverrideTypeName("myDerivedClass");
-// expands to: virtual const word& type() const override { return typeName; }
+// expands to: ClassName("myDerivedClass");
+//             virtual const word& type() const override { return typeName; }
 
 ```
 
-Used by all polymorphic solver classes in `electroModels`.
+Used by the concrete classes registered in a run-time selection table; the abstract roots use `TypeName`.
 
 ---
 
@@ -478,50 +436,6 @@ extern const dimensionSet dimVoltage;
 // = dimMass * dimArea / (pow3(dimTime) * dimCurrent)
 
 ```
-
----
-
-## Coupling configuration examples
-
-The `coupling` sub-dictionary of a network entry of
-`conductionSystemProperties`.
-
-### Reaction-diffusion PVJ
-
-```cpp
-purkinjeNetwork
-{
-    // ... the network
-    coupling
-    {
-        type                    reactionDiffusionPvjCoupler;
-        couplingMode            unidirectional;
-        pvjCouplingScheme       implicit; // optional: explicit | implicit
-        pvjRadius               6e-4;
-        rPvj                    500.0;
-    }
-}
-
-```
-
-### Eikonal PVJ
-
-```cpp
-purkinjeNetwork
-{
-    // ... the network
-    coupling
-    {
-        type                    eikonalPvjCoupler;
-        couplingMode            unidirectional;
-        pvjRadius               6e-4;
-    }
-}
-
-```
-
-`bidirectional` is implemented for `eikonalPvjCoupler`: it gathers myocardial
-activation times onto the network terminals via `mapper_.gatherActivationTimes`.
 
 ---
 
@@ -572,49 +486,16 @@ New solver-family branching belongs in a domain-layer factory, not in the builde
 
 ```
 
-## File dependency overview
+## Library relations
 
-```
-
-electroModel.H
-  ├─ electromechanicalSignalProvider.H
-  ├─ electroStateProvider.H
-  └─ system/electrophysicsSystem.H
-     ├─ electroDomainInterface.H
-     │  ├─ myocardiumDomain (implements)
-     │  ├─ conductionSystemDomain (implements)
-     │  └─ ecgDomain (implements)
-     ├─ electroStateDomain.H  (electroDomainInterface + electroStateProvider)
-     │  └─ extracellularPotentialDomain (implements; the bath/potential domain)
-     ├─ electroDomainCoupler.H
-     ├─ myocardiumDomainInterface.H
-     └─ advanceSchemes/electrophysicsAdvanceScheme.H
-        └─ advanceSchemes/staggered/staggeredElectrophysicsAdvanceScheme.H
-
-system/electrophysicsSystemBuilder.H
-  ├─ system/electrophysicsSystem.H  (as above)
-  └─ electroStateProvider.H
-
-cellModelAssembly.H
-  └─ cellPopulation.H  (cellOdeModels)
-
-cellReaction.H
-  └─ cellPopulation.H  (cellOdeModels)
-
-overrideTypeName.H  (used by all polymorphic solver classes)
-dimVoltage.H / electroVolumeFieldDomain.H  (used by the myocardium domain
-  layer, e.g. myocardiumDomain.H / myocardiumSolver.H — not included from
-  core's builder or system files directly)
-
-```
-
----
-
-## Key design principles
-
-1. **Domain separation** — each domain implements `electroDomainInterface` and advances independently.
-2. **Dependency inversion** — domains depend on abstract interfaces (`electroStateProvider`, `electroDomainInterface`), not concrete solvers.
-3. **One-way coupling** — post-domains (ECG) read state via `electroStateProvider` pointers; they never call back into the primary domain.
-4. **Runtime selection** — `electrophysicsSystemBuilder` enables dictionary-driven instantiation instead of hard-coded branching.
-5. **Pluggable orchestration** — `electrophysicsAdvanceScheme` subclasses allow swapping weak vs strong coupling without changing any domain code.
-6. **Type safety** — `electroVolumeFieldDomain` enforces that 3D solvers provide volumetric fields; graph solvers cannot accidentally fill a 3D-mesh role.
+- `electroModel.H` uses `electroStateProvider`, `electroDictionaries` and
+  `electrophysicsSystem`, and exposes `ElectromechanicalSignalProvider`
+  (`couplingModels`).
+- `electrophysicsSystem.H` holds the domain interfaces, `electroDomainCoupler`,
+  `myocardiumDomainInterface`, `reactionDiffusionDomain` and the advance
+  scheme.
+- `cellModelAssembly.H` and `cellReaction.H` build on `cellPopulation` and
+  `cellComponent` (`cellOdeModels`); `cellReaction.H` also uses
+  `ionicPopulations` (`ionicModels`).
+- `dimVoltage.H` and `electroVolumeFieldDomain.H` are used by the myocardium
+  domain layer, not by the builder or system files.

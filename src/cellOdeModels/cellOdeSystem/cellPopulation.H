@@ -22,15 +22,14 @@ License
 
 #include "cellOdeSystem.H"
 #include "cellIntegrator.H"
+#include "cellDeviceMemory.H"
+#include "autoPtr.H"
 
 namespace Foam
 {
 
-// The cells of one system over the points of a population, in the storage
-// views of the models. The population keeps the inputs and the next
-// adaptive step of every point. A fixed-step plan advances batches of
-// layout.batch points aligned to the population; an adaptive plan advances
-// one point at a time, with one error norm over all its blocks.
+// The cells of one system over the points of a population, with their
+// inputs and adaptive steps, in the storage views of the models
 class cellPopulation
 :
     private cellPointRates
@@ -45,8 +44,11 @@ class cellPopulation
     mutable scalarField state_;
     scalarField scratch_;
     List<cellSignals> signals_;
-    List<cellGate> gates_;
     autoPtr<cellPointEquations> equations_;
+    autoPtr<cellDeviceMemory> device_;
+    std::vector<const int*> deviceMaps_;
+    //- The cells are stimulated in their pulse windows (on the device)
+    bool pulses_ = false;
 
     void pointRates
     (
@@ -61,6 +63,8 @@ class cellPopulation
     }
     void scatter(label i, const UList<scalar>& y);
     void advanceBatch(label first, label count, scalar from, scalar to);
+    void advanceDevice(scalar from, scalar to);
+    cellDeviceBatch deviceBatch(scalar t) const;
 
 public:
     cellPopulation
@@ -83,6 +87,13 @@ public:
     void advance(label first, label count, scalar from, scalar to);
     //- Signals of the accepted state of a point at time t, in ms
     cellSignals observe(label i, scalar t);
+    //- Whether a fixed-step plan advances all the points on the device;
+    //  advance then takes the whole population
+    bool onDevice() const { return device_.valid(); }
+    //- Rate signals of the accepted states at time t, in ms, on the device
+    void observeDevice(scalar t);
+    //- Device row of signal s, after observeDevice
+    void deviceSignal(CouplingSignal s, UList<scalar>& values) const;
 
     //- Accepted state of a point, valid until the next call
     const scalarField& state(label i) const;

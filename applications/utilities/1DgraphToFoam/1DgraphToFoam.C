@@ -19,10 +19,8 @@ Application
     1DgraphToFoam
 
 Description
-    Convert a legacy ASCII VTK 1D graph stored as UNSTRUCTURED_GRID/POLYDATA
-    lines into a Foam dictionary while preserving point and line metadata.
-    Every VTK line segment becomes one conductionEdges entry; refine1Dgraph
-    sets a maximum edge length on the VTK graph beforehand.
+    Convert a legacy ASCII VTK line graph into a Foam dictionary, keeping point
+    and line data.
 
 Author
     Simao Nieto de Castro. All rights reserved.

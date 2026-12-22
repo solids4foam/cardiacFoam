@@ -19,11 +19,7 @@ Function
     locateReferenceCell
 
 Description
-    The cell holding the reference point of a pure-Neumann potential: the
-    cell of mesh that contains p, on the one processor whose cell contains
-    it (-1 on the others). Fatal unless exactly one processor has such a
-    cell. Used by the heart-only bidomain phiE and by the heart+torso
-    conductor.
+    The cell holding the reference point of a pure-Neumann potential.
 
 SourceFiles
     referenceCell.C

@@ -181,7 +181,6 @@ Foam::dictionary Foam::compositeIonicModel::blockDictionary
     dictionary blockDict(shared);
     blockDict.remove("ionicModels");
     const dictionary& region = blocksDict.subDict(name);
-    // Replace the whole solver to avoid inheriting options for another method.
     if (region.found("ODESolver")) blockDict.remove("ODESolver");
     blockDict.merge(region);
     blockDict.remove("cellZone");

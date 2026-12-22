@@ -27,6 +27,7 @@ License
 #ifdef HAS_CUDA
 namespace Foam
 {
+void launchLandNiedererTWorldMountedRates(const mountedTensionArgs&);
 void launchLandNiedererTWorldBatchKernel
 (
     const double* constants,
@@ -80,17 +81,6 @@ Foam::LandNiedererTWorldBatched::LandNiedererTWorldBatched
     lambdaRate_(num, 0.0),
     maxLambdaRate_(readMaxLambdaRate(dict, "LandNiedererTWorldBatched"))
 {
-    const word requestedSignal = dict_.lookupOrDefault<word>("couplingSignal", "Cai");
-
-    if (!(requestedSignal == "Cai" || requestedSignal == "cai"))
-    {
-        FatalErrorInFunction
-            << "Unknown LandNiedererTWorldBatched 'couplingSignal' value: "
-            << requestedSignal << nl
-            << "Valid option is: Cai."
-            << abort(FatalError);
-    }
-
     Info<< nl << "Initialize LandNiedererTWorldBatched constants:" << nl;
 
     scalarField protoStates(NUM_STATES, 0.0);
@@ -141,12 +131,8 @@ void Foam::LandNiedererTWorldBatched::calculateTension
     scalarField& Ta
 )
 {
-    // Compute lambdaRate Field
     for (label i = 0; i < nCells_; ++i)
     {
-        // The mechanics predictor can transiently produce an unphysical
-        // stretch-rate; without the cap the velocity-distortion states
-        // destabilise the coupled solid solve on the following time step.
         lambdaRate_[i] = limitStretchRate
         (
             (lambda[i] - prevLambda_[i]) / dt, maxLambdaRate_
@@ -154,7 +140,6 @@ void Foam::LandNiedererTWorldBatched::calculateTension
         prevLambda_[i] = lambda[i];
     }
 
-    // Call base class
     batchedActiveTensionModel::calculateTension(t, dt, lambda, Ta);
 }
 
@@ -186,12 +171,10 @@ void Foam::LandNiedererTWorldBatched::evaluateHotPathStateForCell
     scalarUList& algebraicValues
 ) const
 {
-    // Inject inputs
     algebraicValues[AV_Cai] = driveSignal;
     algebraicValues[AV_lambda] = lambda;
-    algebraicValues[AV_lambda_rate] = lambdaRate_[cellI] * 1e-3; // convert s^-1 to ms^-1
+    algebraicValues[AV_lambda_rate] = lambdaRate_[cellI] * 1e-3;
 
-    // Compute variables by casting to pointers
     LandNiedererTWorld2025computeVariables
     (
         0.0,
@@ -247,6 +230,13 @@ void Foam::LandNiedererTWorldBatched::launchCUDAKernel() const
 }
 
 
+void Foam::LandNiedererTWorldBatched::launchMountedRates(mountedTensionArgs args) const
+{
+    args.stretchRateCap = 1e-3*maxLambdaRate_;
+    launchLandNiedererTWorldMountedRates(args);
+}
+
+
 void Foam::LandNiedererTWorldBatched::downloadCUDATension(scalarField& Ta) const
 {
     cuda_.downloadAlgebraicRow(Ta.data(), AV_Ta, nCells_);
@@ -262,6 +252,11 @@ void Foam::LandNiedererTWorldBatched::acceptReaction
 {
     prevLambda_[i] = stage[CouplingSignal::STRETCH];
     lambdaRate_[i] = 1000*limitedStretchRate(stage, maxLambdaRate_);
+    if (onDevice())
+    {
+        batchedActiveTensionModel::acceptReaction(i, t, input, stage);
+        return;
+    }
     scalar y[NUM_STATES], rates[NUM_STATES], a[NUM_ALGEBRAIC] = {};
     for (label j=0; j<NUM_STATES; ++j) y[j] = state(i, j);
     a[AV_Cai] = stage[CouplingSignal::CAI];

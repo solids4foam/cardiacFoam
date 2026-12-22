@@ -47,13 +47,8 @@ class manufacturedFDABathBidomainVerifier
 
 public:
 
-    //- Which of the two FDA bidomain-with-bath boundary variants this case
-    //  runs. The choice drives both the boundary conditions and the error
-    //  metric, which is why it lives here rather than being set by hand in
-    //  0/phiE: with an electrode pair the exact phiE is only defined up to an
-    //  arbitrary C(t), so its error must be taken after a gauge shift, and a
-    //  case configured one way but measured the other would report silently
-    //  wrong norms.
+    //- FDA bidomain-with-bath boundary variant, which sets the boundary
+    //  conditions and the error metric
     enum class bathVariant
     {
         groundElectrode,   //!< Dirichlet phiE = 0 at x = -1, I_E = +alpha at x = 2
@@ -66,8 +61,7 @@ private:
 
     bathVariant variant_;
 
-    //- Mean of a field over the mesh, volume weighted. Used to remove the
-    //  arbitrary constant before comparing phiE in the electrodePair variant.
+    //- Volume-weighted mean of a field over the mesh
     static scalar volumeMean(const fvMesh& m, const scalarField& f);
 
     const dictionary& verificationDict() const;

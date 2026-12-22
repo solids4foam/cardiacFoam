@@ -53,7 +53,6 @@ scalar electroporation::shape(const scalar v) const
         return shapeAtZero_;
     }
 
-    // Numerator and denominator divided by exp(v) for v > 0
     if (v > 0)
     {
         return
@@ -161,7 +160,6 @@ void electroporation::advance(const volScalarField& Vm, const scalar dt)
     scalarField& N = poreDensity_.primitiveFieldRef();
     const scalarField& V = Vm.primitiveField();
 
-    // dN/dt = a - b N over the step, with a and b at Vm(t0)
     forAll(N, celli)
     {
         if (N[celli] < 0)
@@ -169,9 +167,6 @@ void electroporation::advance(const volScalarField& Vm, const scalar dt)
             N[celli] = equilibrium(V[celli]);
         }
 
-        // Beyond |Vm| of about 2 V, exp(q u) would overflow; the density
-        // there is capped at its value for u = uMax_ (current already
-        // dominates Vm by orders of magnitude)
         const scalar u = min(sqr(V[celli]/Vep_), uMax_);
         const scalar a = alpha_*std::exp(u);
         const scalar z = (alpha_/N0_)*std::exp((1.0 - q_)*u)*dt;

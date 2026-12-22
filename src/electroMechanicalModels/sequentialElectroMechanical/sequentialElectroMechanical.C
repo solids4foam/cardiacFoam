@@ -131,9 +131,6 @@ sequentialElectroMechanical::sequentialElectroMechanical
             IOobject::NO_WRITE
         );
 
-        // The fibre field describes the undeformed heart and is not written
-        // with the results, so a restart finds it in 0, where solids4foam's
-        // material laws look for it as well
         if (!f0Header.typeHeaderOk<volVectorField>(true))
         {
             f0Header.instance() = "0";
@@ -192,7 +189,6 @@ sequentialElectroMechanical::sequentialElectroMechanical
         );
     }
 
-    // Manufactured verification supplies its own prescribed tension law.
     if (signal == "electro" && !(verificationModelPtr_ && !activeTensionModel_->cellOde()))
     {
         electro().bindCellReaction
@@ -235,7 +231,7 @@ void sequentialElectroMechanical::updateTa()
 
     mapping().electroToSolid(electroTa_, TaI);
 
-    if (TaScale_ != 1.0)  // skip no-op multiply; 1.0 is exactly representable
+    if (TaScale_ != 1.0)
     {
         TaI *= TaScale_;
     }
@@ -270,7 +266,6 @@ bool sequentialElectroMechanical::evolve()
         );
     }
 
-    // Fibre stretch from the lagged solid deformation
     updateLambda();
     electro().evolve();
 

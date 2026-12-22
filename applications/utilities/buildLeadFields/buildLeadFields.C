@@ -19,48 +19,8 @@ Application
     buildLeadFields
 
 Description
-    Lead fields of a torsoECG domain with torsoCoupling leadField: for each
-    electrode e, the discrete
-    adjoint z = A^-T e of the heart+torso operator A of passiveConductor,
-    with e the unit vector of the electrode cell. Then z^T b equals the
-    electrode value of the converged forward solve A phi = b of the same
-    conductor, on any mesh.
-
-    A = M + C. M is the implicit matrix, assembled once on a zero field with
-    the reference pin; it is symmetric. C is the explicit part (cross-
-    diffusion, non-orthogonal and interface corrections), stored by coloured
-    probing of the same assembly (leadFieldAdjoint). Each lead field solves
-    (M + C^T) z = e with the assembled matrix through PETSc
-    (conductorLinearSolve), with the fvSolution solver entry leadField:
-        leadField
-        {
-            solver              petsc;
-            residualTolerance   1e-10;
-            options { snes_type ksponly; ksp_type gmres; pc_type gamg; ... }
-        }
-    The matrix and its preconditioner are set up once for all electrodes.
-
-    The build checks the linearity of C, the probed C against the assembled
-    one, the transpose, the symmetry of M and, for each lead field, the
-    true residual of A^T z = e and the reference pin against
-    residualTolerance (required); each is fatal above its tolerance and is
-    reported in the log. A PETSc solve that does not converge is fatal.
-
-    The unknown is named phiE on the base and heart meshes, so the forward's
-    fvSchemes entries and wall-gradient states apply. Ground patches are
-    fixedValue 0, other non-coupled patches zeroGradient; without them the
-    reference cell is pinned to 0.
-
-    Every electrode lies in a torso cell; an electrode outside the mesh or
-    in a myocardium cell is fatal (leadFieldConductor).
-
-    Writes constant/[region/]leadField_<electrode>, leadFieldSignature and
-    leadFieldBuildRecord (the leadField solver entry, and per electrode the
-    PETSc iterations, the converged reason and the fingerprint of the lead
-    field).
-    With -parallel each processor writes its own processorN/constant, so a
-    parallel ECG run needs lead fields built on its decomposition (run after
-    decomposePar), or a serial build decomposed with decomposePar -constant.
+    Adjoint lead fields z = A^-T e of the electrodes of a torsoECG domain with
+    torsoCoupling leadField.
 
 Usage
     buildLeadFields [-region <name>] [-ecgDomain <name>]
@@ -148,10 +108,8 @@ int main(int argc, char *argv[])
     #include "createTime.H"
     #include "createNamedMesh.H"
 
-    // Lead fields and signature keep every digit
     IOstream::defaultPrecision(std::numeric_limits<scalar>::max_digits10);
 
-    // The electro dictionaries in constant/[region/] of the undecomposed case
     const electroDictionaries dictionaries(runTime, mesh.name());
     const word ecgDomainName = selectEcgDomain
     (
@@ -164,12 +122,9 @@ int main(int argc, char *argv[])
     const scalar residualTolerance =
         mesh.solverDict("leadField").get<scalar>("residualTolerance");
 
-    // z is in 1/(conductivity length), so that A z = e in units of the
-    // matrix source
     volScalarField z(lfc.leadFieldPotential());
     volScalarField heartZ(lfc.heartPotential());
 
-    // M: the operator on z = 0 (C(0) = 0), with the reference pin
     conductor.fillHeart(z, heartZ);
     tmp<fvScalarMatrix> tM(conductor.assemble(z, heartZ));
     fvScalarMatrix& M = tM.ref();
@@ -195,7 +150,6 @@ int main(int argc, char *argv[])
     scalarField e(mesh.nCells());
     scalarField zI(mesh.nCells());
 
-    // How each lead field was built, and its fingerprint on this mesh
     dictionary electrodeRecords;
 
     forAll(names, electrodeI)
@@ -240,8 +194,6 @@ int main(int argc, char *argv[])
         record.add("leadField", solver.entry());
         record.add("electrodes", electrodeRecords);
 
-        // ASCII whatever the case's writeFormat: a binary FixedList cannot
-        // be read back from a dictionary entry, and the record is for people
         IOdictionary
         (
             fieldIO("leadFieldBuildRecord", runTime.constant(), mesh, false),

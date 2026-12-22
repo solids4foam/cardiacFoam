@@ -47,10 +47,7 @@ class manufacturedEikonalVerifier : public eikonalVerificationModel
     scalar Cm_;
     scalar c0_;
 
-    //- Write the cellwise signed error as a volScalarField alongside the
-    //  aggregate norms. Off by default, so existing cases are unchanged.
-    //  Enables correlating the local error against local mesh quality, which
-    //  `checkMesh -writeAllFields` writes onto the same mesh.
+    //- Write the cellwise signed error field (default off)
     Switch writeErrorField_;
 
     label dimension_;

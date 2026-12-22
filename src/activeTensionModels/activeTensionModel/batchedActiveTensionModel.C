@@ -19,8 +19,8 @@ Class
     Foam::batchedActiveTensionModel
 
 Description
-    Reusable base for GPU-friendly active tension models that execute as batched,
-    explicit cell updates while preserving the existing activeTensionModel API.
+    Base of the active tension models that advance their cells in batches with
+    explicit Euler.
 
 Author
     Simao Nieto de Castro, UCD.
@@ -74,7 +74,15 @@ batchedActiveTensionModel::batchedActiveTensionModel
     cudaProfileTotalSeconds_(0.0)
 #endif
 {
-    nativePlan_.configure({{dict, nStates_, false}}, true);
+    const dictionary& ode = dict.subDict("ODESolver");
+    nativePlan_ = cellIntegrationPlan::single
+    (
+        methods().get("solver", ode), nStates_,
+        ode.getCheckOrDefault<label>
+        (
+            "substeps", 1, [](const label n) { return n >= 1; }
+        )
+    );
     if (parallelMinCells_ < 1) parallelMinCells_ = 1;
 
 #ifndef _OPENMP
@@ -91,20 +99,12 @@ batchedActiveTensionModel::batchedActiveTensionModel
 
     core_.setAlgebraicsStorageEnabled(persistAlgebraics_);
 
-    // Same keyword and rules as the batched ionic models
     const word backend = dict.lookupOrDefault<word>("batchedBackend", "auto");
     if (backend != "auto" && backend != "host" && backend != "cuda")
     {
         FatalIOErrorInFunction(dict)
             << "Unknown batchedBackend '" << backend
             << "'. Valid values are auto, host, cuda."
-            << exit(FatalIOError);
-    }
-    if (dict.found("batchedUseCUDA"))
-    {
-        FatalIOErrorInFunction(dict)
-            << "batchedUseCUDA is replaced by batchedBackend "
-            << "(auto, host or cuda)."
             << exit(FatalIOError);
     }
 #ifndef HAS_CUDA
@@ -116,22 +116,13 @@ batchedActiveTensionModel::batchedActiveTensionModel
     }
 #endif
 
-    if (backend == "cuda" && nativePlan_.adaptive())
-    {
-        FatalIOErrorInFunction(dict)
-            << "batchedBackend cuda requires the fixed-step solver euler"
-            << " in ODESolver" << exit(FatalIOError);
-    }
-
 #ifdef HAS_CUDA
-    // CUDA evaluation needs an algebraic mirror even when callers elect not
-    // to expose/store algebraics through the restart/output API.
     if (!persistAlgebraics_)
     {
         core_.setAlgebraicsStorageEnabled(true);
     }
 
-    if (backend != "host" && !nativePlan_.adaptive())
+    if (backend != "host")
     {
         int nDevices = 0;
         const cudaError_t cudaStatus = cudaGetDeviceCount(&nDevices);
@@ -243,9 +234,6 @@ bool batchedActiveTensionModel::solveOnCUDA
         );
     }
 
-    // Preserve the host executor's post-step convention: output rates and
-    // algebraics are evaluated at the advanced state, not at the last Euler
-    // right-hand-side state.
     launchCUDAKernel();
     accumulateElapsed(cudaProfileKernelSeconds_);
     if (cudaProfile_)
@@ -318,7 +306,7 @@ void batchedActiveTensionModel::prepareSolveScratch(const label nThreads) const
 }
 
 
-void batchedActiveTensionModel::releaseDeviceForSharedCellSystem()
+void batchedActiveTensionModel::useHost()
 {
 #ifdef HAS_CUDA
     if (!cudaEnabled_) return;
@@ -326,8 +314,9 @@ void batchedActiveTensionModel::releaseDeviceForSharedCellSystem()
     {
         FatalIOErrorInFunction(dict_)
             << "batchedBackend cuda is not available for " << type()
-            << " integrated together with an ionic model: that integration"
-            << " runs on the host. Use batchedBackend auto or host."
+            << " in this cell system, which runs on the host: a member is on"
+            << " the host or cannot integrate on the device (troponin"
+            << " feedback). Use batchedBackend auto or host."
             << exit(FatalIOError);
     }
     if (cudaHostStateStale_)
@@ -397,7 +386,6 @@ void batchedActiveTensionModel::syncStatesFromIO() const
     }
     ioSynchronized_ = false;
 #ifdef HAS_CUDA
-    // A restart/pre-pacing/state injection changed the host source of truth.
     cuda_.stateResident = false;
     cudaHostStateStale_ = false;
 #endif
@@ -509,7 +497,7 @@ void batchedActiveTensionModel::evaluateReaction
 void batchedActiveTensionModel::reactionBlock::cellRates
 (
     label i, scalar t, const scalar* y, scalar* rates, const cellOdeInputs& input,
-    cellSignals& stage, unsigned, cellGate*
+    cellSignals& stage, unsigned
 ) const
 {
     const scalarUList values(const_cast<scalar*>(y), model_.nStates_);
@@ -524,24 +512,107 @@ void batchedActiveTensionModel::reactionBlock::cellRates
     model_.publishTroponinRate(rates, stage);
 }
 
-void batchedActiveTensionModel::pointRates
+const Enum<cellOdeMethods::method>& batchedActiveTensionModel::methods()
+{
+    static const Enum<cellOdeMethods::method> names
+    ({
+        {cellOdeMethods::euler, "euler"}
+    });
+    return names;
+}
+
+bool batchedActiveTensionModel::onDevice() const
+{
+#ifdef HAS_CUDA
+    return cudaEnabled_;
+#else
+    return false;
+#endif
+}
+
+#ifdef HAS_CUDA
+void batchedActiveTensionModel::reactionBlock::ratesDevice
 (
-    label i, scalar t, const scalarField& y, scalarField& r
+    const cellDeviceBatch& batch
 ) const
 {
-    r = 0;
-    adaptiveAlgebraics_ = 0;
-    evaluateHotPathStateForCell
+    if (!batch.count) return;
+    const batchedActiveTensionModel& m = model_;
+    const scalarField* constants = m.ioConstantsPtr();
+    m.cuda_.allocate(m.nCells_, m.nStates_, m.nAlgebraics_, constants->size());
+    if (!m.cuda_.constantsUploaded)
+    {
+        m.cuda_.uploadConstants(constants->cdata(), constants->size());
+    }
+    if (!m.cuda_.stateResident)
+    {
+        m.cuda_.uploadStatesAndAlgebraics
+        (
+            m.core_.statesSoAData(), m.core_.algebraicsSoAData(),
+            m.nCells_, m.nStates_, m.nAlgebraics_
+        );
+        m.cuda_.stateResident = true;
+    }
+    const scalar scale = m.timeScaleFactor()/1000;
+    mountedTensionArgs a;
+    a.constants = m.cuda_.d_constants;
+    a.nCells = m.nCells_;
+    a.lanes = batch.count;
+    a.map = batch.pointMap;
+    a.cai = batch.row(CouplingSignal::CAI);
+    a.vm = batch.row(CouplingSignal::VM);
+    a.stretch = batch.row(CouplingSignal::STRETCH);
+    a.stretchRate = batch.row(CouplingSignal::STRETCH_RATE);
+    a.activeTension = batch.row(CouplingSignal::ACTIVE_TENSION);
+    a.troponinRate = batch.row(CouplingSignal::TROPONIN_BINDING_RATE);
+    a.t = batch.time*scale;
+    a.scale = scale;
+    a.driveScale = m.driveSignalScaleFactor();
+    a.states = m.cuda_.d_states;
+    a.rates = m.cuda_.d_rates;
+    a.algebraics = m.cuda_.d_algebraics;
+    a.writeAlgebraics = batch.observe;
+    m.launchMountedRates(a);
+}
+
+void batchedActiveTensionModel::reactionBlock::advanceDevice
+(
+    const cellDeviceBatch& batch, scalar h, cellOdeMethods::method
+) const
+{
+    launchBatchedActiveTensionMappedEulerKernel
     (
-        i, t, driveSignals_[i], adaptiveStretch_, y, r, adaptiveAlgebraics_
+        model_.cuda_.d_states, model_.cuda_.d_rates, model_.nCells_,
+        model_.nStates_, batch.count, batch.pointMap, h
     );
 }
+#else
+void batchedActiveTensionModel::reactionBlock::ratesDevice
+(
+    const cellDeviceBatch&
+) const
+{}
+
+void batchedActiveTensionModel::reactionBlock::advanceDevice
+(
+    const cellDeviceBatch&, scalar, cellOdeMethods::method
+) const
+{}
+#endif
 
 void batchedActiveTensionModel::acceptReaction
 (
     label i, scalar t, const cellOdeInputs& input, const cellSignals& stage
 )
 {
+#ifdef HAS_CUDA
+    if (cudaEnabled_)
+    {
+        cudaHostStateStale_ = true;
+        ioSynchronized_ = false;
+        return;
+    }
+#endif
     CellScratch scratch(nStates_, nAlgebraics_);
     core_.gatherCellState(i, scratch.stateValues);
     evaluateReaction
@@ -576,50 +647,16 @@ void batchedActiveTensionModel::calculateTension
     currentT_  = t;
     currentDt_ = dt;
 
-    // First time synchronisation from original non-batched IO if needed
-    // Assuming initial states were set into core_ or we sync from ioStates_
-    // For safety, we trust core_ is the source of truth if we use batched.
-
     if (driveSignals_.size() != nCells_)
     {
         driveSignals_.setSize(nCells_);
     }
 
-    // Gather per-cell drive signals safely before parallel/GPU dispatch
-    // This avoids calling virtual functions inside OpenMP/CUDA kernels
     for (label cellI = 0; cellI < nCells_; ++cellI)
     {
         driveSignals_[cellI] = coupledDriveSignal(cellI);
     }
 
-    if (nativePlan_.adaptive())
-    {
-        if (!adaptive_)
-        {
-            adaptiveAlgebraics_.setSize(nAlgebraics_);
-            adaptive_.reset(new cellPointEquations
-            (
-                *this, nStates_, dict_.subDict("ODESolver")
-            ));
-        }
-        CellScratch scratch(nStates_, nAlgebraics_);
-        BatchedTensionBackend backend(*this);
-        const scalar from = t*timeScaleFactor(), to = (t+dt)*timeScaleFactor();
-        for (label i=0; i<nCells_; ++i)
-        {
-            adaptiveStretch_ = lambda[i];
-            backend.gatherCellState(i, scratch.stateValues);
-            scalar h = dt*timeScaleFactor();
-            adaptive_->solve(i, from, to, scratch.stateValues, h);
-            scratch.resetPrimary();
-            backend.evaluateScratchAtTime(i, to, driveSignals_[i], lambda[i], scratch);
-            backend.scatterCellState(i, scratch.stateValues);
-            backend.syncEvaluatedOutputs(i, scratch);
-            Ta[i] = backend.activeTensionFromScratch(i, scratch);
-        }
-        ioSynchronized_ = false;
-        return;
-    }
 #ifdef HAS_CUDA
     if (solveOnCUDA(t, dt, lambda, Ta))
     {
@@ -628,12 +665,10 @@ void batchedActiveTensionModel::calculateTension
     }
 #endif
 
-    // Prepare threads and scratch
     const bool parallel = useParallelCellLoops();
     const label nThreads = parallel ? maxCellLoopThreads() : 1;
     prepareSolveScratch(nThreads);
 
-    // Execute the batched dispatch
     BatchedTensionBackend backend(*this);
     BatchedTensionExecutor<BatchedTensionBackend, CellScratch> executor
     (
