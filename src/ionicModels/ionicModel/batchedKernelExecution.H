@@ -319,12 +319,8 @@ public:
         }
     }
 
-    //- Coupled pair pairI of fast states, advanced together over dt from
-    //  (startA, startB); the result goes to result[], where the per-state
-    //  loop already wrote its own values for the two states.
-    //  fromMidpoint (RL2 full step): scratch.stateValues and
-    //  scratch.rateValues hold the midpoint, and the rates at the start
-    //  state come from the linearisation there.
+    //- Advance coupled pair pairI of fast states over dt into result[];
+    //  fromMidpoint: RL2 full step, linearised about the midpoint in scratch
     template<class CellScratch, class KernelConfig, class Buffer>
     void applyCoupledPair
     (
@@ -360,8 +356,6 @@ public:
 
         if (fromMidpoint)
         {
-            // Same order as the device rate correction: the two
-            // self-derivatives, then the two cross terms
             const scalar da = ya - scratch.stateValues[a];
             const scalar db = yb - scratch.stateValues[b];
             if (std::isfinite(jaa)) ra += jaa*da;
@@ -395,12 +389,8 @@ public:
         return true;
     }
 
-    //- One explicit update over dt of every state from the values in start,
-    //  written to result (which may be start itself). The rates, support and
-    //  state in scratch are those of the evaluation the update is taken
-    //  from: the start state, or the midpoint when fromMidpoint (RL2 full
-    //  step), where the rates at the start state come from the
-    //  linearisation about the midpoint.
+    //- Explicit update over dt of every state from start into result (may be
+    //  start); fromMidpoint: RL2 full step with the midpoint in scratch
     template<class CellScratch, class KernelConfig, class Buffer>
     void advanceStates
     (
@@ -413,7 +403,6 @@ public:
         const bool fromMidpoint
     ) const
     {
-        // Start values of the coupled pairs, before the loop overwrites them
         constexpr label maxPairs = 4;
         scalar pairStartA[maxPairs], pairStartB[maxPairs];
         label nPairs = 0;

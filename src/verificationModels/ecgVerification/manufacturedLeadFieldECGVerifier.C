@@ -47,15 +47,13 @@ manufacturedLeadFieldECGVerifier::referenceTypeNames
 namespace
 {
 
-// Layered: tolerance of the face normals and the cell extents (unit box)
+//- Layered: tolerance of the face normals and cell extents (unit box)
 const scalar layeredGeometryTol = 1e-9;
 
-// Layered: relative spread of current times n_x over the surface-current
-// faces and relative net current, both equal by construction up to round-off
+//- Layered: relative tolerance of the surface currents
 const scalar layeredCurrentTol = 1e-12;
 
-// Layered: relative anisotropy of a torso layer conductivity, isotropic by
-// construction up to the round-off of the tensor read from the field
+//- Layered: relative tolerance of torso layer isotropy
 const scalar layeredIsotropyTol = 1e-10;
 
 } // End anonymous namespace
@@ -174,9 +172,7 @@ void manufacturedLeadFieldECGVerifier::initialiseLayered
             << "but has " << torso.groundPatches << "." << exit(FatalError);
     }
 
-    // alpha = I n_x on every surface-current face; no net current
     const wordList& patches = torso.surfaceCurrentPatches;
-    // Constant in time with lead fields (passiveConductor)
     const scalarList currents
     (
         torso.surfaceCurrentValues(baseMesh.time().value())
@@ -241,7 +237,6 @@ void manufacturedLeadFieldECGVerifier::initialiseLayered
         alpha_ = 0.5*(alphaMin + alphaMax);
     }
 
-    // (Gi + Ge)_xx; slabK_ has checked Gi and Ge
     layers_.sigmaHeart =
         verificationUtils::uniformTensor
         (
@@ -249,7 +244,6 @@ void manufacturedLeadFieldECGVerifier::initialiseLayered
             "layered reference"
         ).xx();
 
-    // Each torso cell lies in one layer; one isotropic value per layer
     const passiveConductor& conductor = lfc.conductor();
     const scalar xL = layers_.xLeft;
     const scalar xR = layers_.xRight;

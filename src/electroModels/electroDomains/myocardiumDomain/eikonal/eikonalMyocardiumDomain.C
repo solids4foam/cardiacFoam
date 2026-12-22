@@ -36,14 +36,7 @@ namespace Foam
 namespace
 {
 
-// activationTime's boundary conditions come from 0/activationTime like any
-// other field's.
-//
-// Manufactured-solution runs need Dirichlet boundaries -- applyConstraints
-// writes the exact solution onto each patch face, and a zeroGradient patch
-// would extrapolate those values away from the interior on the next
-// evaluate(), silently invalidating the verification while still reporting
-// error norms. checkVerificationBoundaryTypes below enforces that.
+// activationTime takes its boundary conditions from 0/activationTime
 void checkVerificationBoundaryTypes
 (
     const volScalarField& activationTime,
@@ -241,7 +234,6 @@ void eikonalMyocardiumDomain::picard
     tmp<fvScalarMatrix> tEqn = equation_.assemble(S);
     fvScalarMatrix& eqn = tEqn.ref();
 
-    // The first solve has every seed held: it replaces the prepopulated field
     if (release && sweep > 0)
     {
         seeds_.release(eqn);
@@ -351,9 +343,6 @@ void eikonalMyocardiumDomain::advance
     }
     const volScalarField& Smms = tSmms();
 
-    // Nonlinear solver: picard (default; PIMPLE outer iterations with u
-    // lagged) or newton (PETSc SNES on the residual of the same discrete
-    // equation, after eikonalNewtonPicardIterations Picard sweeps, default 1)
     const word nonlinearSolver
     (
         myocardiumDict_.lookupOrDefault<word>("eikonalNonlinearSolver", "picard")
@@ -362,7 +351,6 @@ void eikonalMyocardiumDomain::advance
         !(verificationModelPtr_.valid() && verificationModelPtr_->enabled())
      || verificationModelPtr_->releasesSeeds();
 
-    // Newton keeps the same constraints even during its Picard sweeps.
     const bool releaseSeeds = nonlinearSolver == "picard" && firstArrivalSeeds;
 
     if
@@ -378,7 +366,6 @@ void eikonalMyocardiumDomain::advance
             << "needs PIMPLE nOuterCorrectors of at least 2." << endl;
     }
 
-    // Constant during the step: M and the sealed patches do not change
     equation_.beginStep();
 
     if (nonlinearSolver == "newton")

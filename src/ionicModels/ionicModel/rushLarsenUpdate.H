@@ -96,12 +96,8 @@ CARDIAC_HOST_DEVICE inline Scalar exponentialStep
 }
 
 
-//- Linearly implicit Euler step of two coupled states a and b,
-//      (I - dt J) dy = dt r,
-//  with r their rates and J the 2x2 Jacobian of the rates with respect to
-//  the two states. The exchange between the two states stays balanced,
-//  which separate exponential updates do not keep. Forward Euler when the
-//  system cannot be solved.
+//- Linearly implicit Euler step (I - dt J) dy = dt r of two coupled states;
+//  forward Euler when the system cannot be solved
 template<class Scalar>
 CARDIAC_HOST_DEVICE inline void coupledPairStep
 (

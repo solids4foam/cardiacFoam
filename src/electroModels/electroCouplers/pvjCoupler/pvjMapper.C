@@ -242,7 +242,6 @@ void pvjMapper::gatherVm3DPvjs
         values[i] = localWeightedSum;
     }
 
-    // One reduction for all terminals.
     reduce
     (
         values.data(),
@@ -381,8 +380,6 @@ void pvjMapper::setSeedOffsets
 
             if (curvedFront)
             {
-                // Measured from the metric radius 2/c0; the log and 1/rho
-                // terms diverge towards the terminal
                 const scalar rhoC = 2/c0;
                 offsets[localI] = 0;
                 if (rho > rhoC)
@@ -490,7 +487,6 @@ void pvjMapper::gatherActivationTimes
         }
     }
 
-    // One reduction each for all terminals.
     reduce
     (
         terminalActivationTime.data(),

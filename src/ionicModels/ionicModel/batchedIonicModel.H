@@ -314,8 +314,7 @@ private:
         }
 
         //- Fill outFields from the selected state and rate columns; false
-        //  when the selection is empty or needs algebraics, in which case
-        //  the generic ionicModel export applies
+        //  for an empty selection or one that needs algebraics
         bool exportSelected
         (
             const wordList& names,
@@ -367,8 +366,7 @@ private:
 
 protected:
 
-        // Common eligibility only; each model must prove its coefficient inputs
-        // are invariant and perform a full first evaluation every outer update.
+        //- Framework conditions for reusing the voltage-only gate support
         bool canReuseVoltageGateSupport(const bool modelAllowsReuse=true) const
         {
             return modelAllowsReuse && !solveVmWithinODESolver()
@@ -376,8 +374,7 @@ protected:
         }
 
 #ifdef HAS_CUDA
-        // One mirror and one backend decision per model instance. All CUDA
-        // wrappers share allocation, residency and host-state invalidation.
+        //- Whether this model instance runs on the CUDA device
         bool useDevice_ = false;
         mutable batchedIonicCoreCUDA cuda_;
 
@@ -414,9 +411,7 @@ protected:
         virtual void hostStatesModified() const {}
 #endif
 
-        // Explicit CUDA requests must never silently become CPU runs. Auto
-        // retains the established behavior; host permits matched comparisons
-        // with the same CUDA-enabled library and runtime model.
+        //- Backend of batchedBackend (auto, host, cuda); cuda needs a device
         bool selectCudaBackend() const
         {
             const word backend =
@@ -818,12 +813,8 @@ protected:
         }
 
 #ifdef HAS_CUDA
-        //- One RL2 substep on the device, from the kernels of RL1.
-        //  On entry d_states holds the start state and d_rates, d_support
-        //  its evaluation at tSub. step(dt) advances d_states in place with
-        //  the current rates and support; evaluateMidpoint(t) evaluates
-        //  d_states at time t. fast: the states whose rate at the start
-        //  state comes from the linearisation about the midpoint.
+        //- One RL2 substep on the device: half step, evaluateMidpoint, full
+        //  step(dt) from the start state with the midpoint rates
         template<class EvaluateMidpoint, class Step>
         void rushLarsen2SubstepOnDevice
         (
@@ -838,11 +829,9 @@ protected:
         {
             const scalar tMid = tSub + 0.5*dtSubstep;
 
-            // Half step to the midpoint
             cuda_.saveStartStates();
             step(0.5*dtSubstep);
 
-            // Rates, gate steady states and time constants at the midpoint
             if (useVmExtrapolant)
             {
                 cuda_.applyVmExtrapolant
@@ -860,7 +849,6 @@ protected:
                 static_cast<std::size_t>(nCells_)
             );
 
-            // Full step from the start state
             cuda_.restoreStartStates();
             step(dtSubstep);
         }
@@ -1333,9 +1321,8 @@ protected:
             return false;
         }
 
-        //- Pair pairI of fast states that are advanced together in RL1 and
-        //  RL2 (coupledPairStep): the two states and the support slots of
-        //  the 2x2 Jacobian of their rates. false when there is no such pair.
+        //- Support slots of the 2x2 Jacobian of the coupled fast states of pair
+        //  pairI; false when there is no such pair
         virtual bool coupledPairSupport
         (
             const label pairI,
@@ -1429,7 +1416,6 @@ protected:
         virtual void prepareSignalAccess() const
         {
 #ifdef HAS_CUDA
-            // States only: the rates stay on the device
             synchronizeCudaStatesAndSupport();
 #else
             prepareIOAccess(wordList(), false);
@@ -1477,9 +1463,8 @@ protected:
             return nAlgebraics_;
         }
 
-        //- Evaluate the ionic current of every cell at its stored state with
-        //  the supplied Vm; storeEvaluation also keeps Vm in the state and
-        //  the rates
+        //- Ionic current of every cell at its state with the supplied Vm;
+        //  storeEvaluation also keeps Vm in the state and the rates
         void evaluateCurrentAtStates
         (
             const scalar modelTime,
@@ -1858,9 +1843,6 @@ public:
             scalarField& Im
         ) override
         {
-            // SBDF2 asks for a current refresh after the tissue Vm solve.
-            // A CUDA solve leaves the authoritative ionic state on device;
-            // derived GPU models synchronize it to the host in this hook.
             prepareIOAccess(wordList(), false);
 
             evaluateCurrentAtStates(t*timeScaleFactor(), Vm, Im, false);

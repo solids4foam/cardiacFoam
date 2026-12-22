@@ -19,44 +19,8 @@ Class
     leadFieldAdjoint
 
 Description
-    The explicit part C of the lead-field conductor's operator A = M + C,
-    stored by coloured probing of passiveConductor::assemble, and the checks
-    that make the adjoint solve A^T z = e exact for the assembled A.
-
-    C x is minus the source of the operator assembled on x (base unknown
-    phiE with the lead-field patch types, heart companion filled from x, no
-    source, no reference). The sparsity pattern is the stencil the conductor
-    publishes (passiveConductor::explicitStencil):
-        face o face^p o S,
-    with S the face stencil when every gradient scheme of
-    passiveConductor::gradientNames() on the base and heart meshes is
-    leastSquares or Gauss linear, the point stencil otherwise, and p the
-    number of jump-aware gradient passes (nInterfaceGradientCorrectors with
-    conormalHarmonic, 0 otherwise). The point stencil is taken only where a
-    gradient reads point neighbours
-    (passiveConductor::explicitStencilPointCells): with
-    sealedWallLeastSquares, the wall cells; every other cell keeps its face
-    row. A point row everywhere would store the zero entries of every other
-    cell (on tetrahedra eight times the entries and ten times the probes).
-
-    Checks, each fatal above its tolerance:
-    - linearity:    C(r1 + 2 r2) = C r1 + 2 C r2 on fields of the cell
-                    centres (1e-11);
-    - reproduction: the stored C equals the assembled C on another field
-                    (1e-11);
-    - transpose:    <z, C psi> = <C^T z, psi> (1e-12);
-    - symmetry:     x^T M y = y^T M x, with the boundary diagonal and the
-                    coupled-interface coefficients of M (1e-12);
-    - residual:     e - M z - C^T z after each lead field (the
-                    residualTolerance of the solver entry);
-    - pin:          z_r d_r = 1 at a pinned reference cell, d_r its diagonal
-                    before the pin (as the residual).
-    The first four are round-off checks of exactly linear operators; the
-    last two measure the convergence of the lead-field solve. The fields of the
-    cell centres are the same in serial and in parallel.
-
-    Gradient caching of the gradientNames() fields is fatal: a cached
-    gradient can belong to another field of the same name.
+    The explicit part C of the lead-field conductor's operator A = M + C, and the
+    checks of the adjoint solve A^T z = e.
 
 SourceFiles
     leadFieldAdjoint.C
@@ -137,10 +101,7 @@ public:
     );
 
     //- b - A psi of the assembled system at its unknown psi, as the linear
-    //  solvers see it: the source, the boundary source of the non-coupled
-    //  patches, and the coupled interfaces in the product.
-    //  (fvMatrix::residual() also adds the coupled neighbour terms to the
-    //  source, which counts processor interfaces twice in parallel.)
+    //  solvers see it
     static tmp<scalarField> systemResidual
     (
         const fvScalarMatrix& eqn,
@@ -154,8 +115,7 @@ public:
         const volScalarField& psi
     ) const;
 
-    //- Fatal unless z solves M z + C^T z = e, and, with a pinned cell
-    //  (refCell >= 0 on its processor, pinned true everywhere), unless
+    //- Fatal unless z solves M z + C^T z = e and, with a pinned cell,
     //  z_r d_r = 1
     void checkSolution
     (

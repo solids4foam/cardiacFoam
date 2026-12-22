@@ -19,51 +19,11 @@ Application
     setFieldDimensions
 
 Description
-    Assign correct SI dimensions to OpenFOAM field files that were produced
-    by newVtkUnstructuredToFoam, which writes every CELL_DATA field as
-    dimensionless [0 0 0 0 0 0 0] because the VTK format carries no unit
-    information.
-
-    The utility patches only the header line that begins with "dimensions"
-    and leaves the rest of the field file (including internalField and
-    boundaryField) entirely unchanged. This makes it safe and fast even on
-    large meshes with millions of cells.
-
-    A built-in catalogue covers the known cardiacFoam fields that need
-    correction after VTK import. Additional fields can be targeted with
-    -field and -dim.
+    Set the SI dimensions of field files, by editing only their "dimensions"
+    line.
 
 Usage
-    setFieldDimensions [OPTIONS]
-
-Options
-    -field <name>
-        Process a single named field. If omitted, all fields in the built-in
-        catalogue that exist in the time directory are processed.
-
-    -dim "[M L T K mol A cd]"
-        Dimension set to apply. Required when -field names a field not in the
-        built-in catalogue. Must be quoted and space-separated, e.g.
-            -dim "[-1 -3 3 0 0 2 0]"
-
-    -time <t>
-        Time directory to process. Defaults to "0".
-
-    -dryRun
-        Print proposed changes without writing any file.
-
-Examples
-    # Fix all known fields in 0/ (typical post-VTK-import step)
-    setFieldDimensions -case ./myCase
-
-    # Fix a specific field
-    setFieldDimensions -field conductivity -case ./myCase
-
-    # Fix a custom field with explicit dimensions
-    setFieldDimensions -field myPressure -dim "[1 -1 -2 0 0 0 0]" -case ./myCase
-
-    # Preview without writing
-    setFieldDimensions -dryRun -case ./myCase
+    setFieldDimensions [-field <name>] [-dim "[..]"] [-time <t>] [-dryRun]
 
 Author
     Simao Nieto de Castro. All rights reserved.
@@ -82,12 +42,7 @@ Author
 
 using namespace Foam;
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Built-in catalogue: field name → correct SI dimensionSet
-// Only fields that need correction after VTK import are listed here.
-// Genuinely dimensionless fields (fiber, sheet, uvc_transmural, tags) are
-// intentionally absent — they are already correct.
-// ─────────────────────────────────────────────────────────────────────────────
+// Catalogue of the SI dimensions of the fields that need them after VTK import
 
 struct FieldDimEntry
 {
@@ -113,10 +68,8 @@ static const FieldDimEntry catalogue[] =
 static const int catalogueSize = sizeof(catalogue) / sizeof(catalogue[0]);
 
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Patch the "dimensions" line in an OpenFOAM field file.
-// Returns true if the file was changed (or would be changed in dry-run).
-// ─────────────────────────────────────────────────────────────────────────────
+// Patch the "dimensions" line of a field file; true if the file changed (or
+// would change in a dry run)
 
 bool patchDimensions
 (
@@ -125,8 +78,6 @@ bool patchDimensions
     bool dryRun
 )
 {
-    // Read entire file into memory — we must not parse the (potentially huge)
-    // internalField token list; we only need to touch one header line.
     std::ifstream in(filePath.c_str(), std::ios::binary);
     if (!in.good())
     {
@@ -142,23 +93,15 @@ bool patchDimensions
     );
     in.close();
 
-    // Find the "dimensions" keyword line (not inside a comment).
-    // We search for "\ndimensions" (or "^dimensions" at file start) followed
-    // by whitespace and the bracket-delimited token.
     const std::string keyword = "dimensions";
     std::size_t pos = std::string::npos;
 
-    // Search from the top — dimensions is always near the file header.
-    // A valid match must be at the start of a line (preceded by \n or at
-    // position 0). Lines like "// dimensions" are skipped automatically
-    // because the "//" means the preceding character is not \n.
     std::size_t search = 0;
     while (search < content.size())
     {
         std::size_t found = content.find(keyword, search);
         if (found == std::string::npos) break;
 
-        // Must be at line start: position 0 or directly after a newline.
         if (found > 0 && content[found - 1] != '\n')
         {
             search = found + 1;
@@ -176,7 +119,6 @@ bool patchDimensions
         return false;
     }
 
-    // Find the end of this logical entry (the semicolon)
     std::size_t semi = content.find(';', pos);
     if (semi == std::string::npos)
     {
@@ -185,18 +127,13 @@ bool patchDimensions
         return false;
     }
 
-    // Build the current dimension string from the file for reporting
     std::string oldEntry = content.substr(pos, semi - pos + 1);
 
-    // Build the replacement line
     OStringStream oss;
     oss << newDims;
     const std::string newEntry =
         "dimensions      " + std::string(oss.str().c_str()) + ";";
 
-    // Check if already correct (avoid unnecessary writes).
-    // oss.str() is the formatted new dimension (e.g. "[ -1 -3  3  0  0  2  0 ]").
-    // If oldEntry already contains that string, the file is already correct.
     if (oldEntry.find(oss.str().c_str()) != std::string::npos)
     {
         Info << "  ok    " << filePath.name()
@@ -204,7 +141,6 @@ bool patchDimensions
         return false;
     }
 
-    // Report
     Info << "  " << (dryRun ? "would fix" : "fixing") << "  "
          << filePath.name() << nl
          << "          old: " << oldEntry << nl
@@ -212,7 +148,6 @@ bool patchDimensions
 
     if (dryRun) return true;
 
-    // Splice the replacement into the content
     const std::string patched =
         content.substr(0, pos)
       + newEntry
@@ -288,10 +223,8 @@ int main(int argc, char* argv[])
 
     if (args.found("field"))
     {
-        // ── Single-field mode ─────────────────────────────────────────────
         const word fieldName = args["field"];
 
-        // Resolve dimensions: user-supplied or catalogue look-up
         dimensionSet newDims(dimless);
         bool found = false;
 
@@ -328,7 +261,6 @@ int main(int argc, char* argv[])
     }
     else
     {
-        // ── Catalogue mode: process all known fields that exist ───────────
         if (args.found("dim"))
         {
             FatalErrorInFunction

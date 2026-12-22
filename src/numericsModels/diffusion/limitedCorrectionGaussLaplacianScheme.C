@@ -121,7 +121,6 @@ Foam::fv::limitedCorrectionGaussLaplacianScheme<GType>::correctionVector
 {
     const fvMesh& mesh = this->mesh();
 
-    // Tensor part: the component of S & gamma in the face plane
     tmp<surfaceVectorField> tc
     (
         new surfaceVectorField
@@ -131,7 +130,6 @@ Foam::fv::limitedCorrectionGaussLaplacianScheme<GType>::correctionVector
         )
     );
 
-    // Non-orthogonal part, as correctedSnGrad: k & grad, k = n - delta/(n & delta)
     if (this->tsnGradScheme_().corrected())
     {
         tc.ref() += SfGammaSn*mesh.nonOrthCorrectionVectors();
@@ -161,7 +159,6 @@ Foam::fv::limitedCorrectionGaussLaplacianScheme<GType>::limitedCorrection
 
     if (limiter_ != limiterType::linear)
     {
-        // Values of the cell-point-cell stencil, boundary faces included
         const extendedCentredCellToCellStencil& stencil =
             centredCPCCellToCellStencilObject::New(mesh);
 
@@ -182,10 +179,6 @@ Foam::fv::limitedCorrectionGaussLaplacianScheme<GType>::limitedCorrection
         }
         stencil.map().distribute(flatVf);
 
-        // Gradient scaled by phi = min(1, r/band), r = distance of psi from
-        // the nearer of the stencil minimum and maximum over the stencil
-        // range: zero at a local extremum, continuous in psi for band > 0;
-        // band = 0 zeroes it at extrema only
         const labelListList& stencilAddr = stencil.stencil();
         forAll(gi, celli)
         {
@@ -359,7 +352,6 @@ Foam::fv::limitedCorrectionGaussLaplacianScheme<GType>::fvmLaplacian
 
     if (mesh.fluxRequired(vf.name()))
     {
-        // Raw pointer before v2412, unique_ptr since: one form for both
         fvm.faceFluxCorrectionPtr() =
             fvScalarMatrix::faceFluxFieldPtrType(tcorr.ptr());
     }

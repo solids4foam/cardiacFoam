@@ -83,10 +83,8 @@ public:
             int nAlg
         );
 
-        //- Open/create a time-series output file and write the column header.
-        //  Creates outDir if it does not exist. A run starting after time 0
-        //  keeps the rows up to startTime that an earlier run wrote under the
-        //  same header, so a restart continues the series.
+        //- Open a time-series file and write its header; a restart keeps the rows
+        //  up to startTime written under the same header
         static autoPtr<OFstream> openTimeSeries
         (
             const fileName& outDir,
@@ -108,11 +106,8 @@ public:
         //  time directory of the undecomposed case, from the master.
         static void writeGlobalField(scalarGlobalIOField& field);
 
-        //- Read a graph field written by writeGlobalField from the field's
-        //  time directory (its instance, the start time for a field
-        //  constructed at start-up) of the undecomposed case: the master
-        //  reads it and every rank receives it. Returns false, leaving the
-        //  field unchanged, when there is no such file.
+        //- Read a field written by writeGlobalField onto every rank; false, with
+        //  the field unchanged, when there is no file
         static bool readGlobalField(scalarGlobalIOField& field);
 
         //- Append one data row: time followed by all values
@@ -123,9 +118,7 @@ public:
             const List<scalar>& values
         );
 
-        //- (Re)write a .vtk.series JSON sidecar so that ParaView (≥5.6)
-        //  displays correct physical time values for legacy VTK files.
-        //  Pass all accumulated (time, filename) pairs each call.
+        //- Write the .vtk.series sidecar from all (time, filename) pairs
         static void writeVTKSeries
         (
             const fileName&   seriesPath,
@@ -133,20 +126,8 @@ public:
             const wordList&   filenames
         );
 
-        //- Write one VTK legacy PolyData file for the Purkinje graph at a
-        //  given simulation time.  Each call produces an independent
-        //  purkinjeNetwork_<timeStepIndex>.vtk file in outDir that ParaView
-        //  automatically groups into a time series using zero-padded indices.
-        //
-        //  nodeLocations : 3-D position of every graph node (size = nNodes).
-        //                  If empty the function is a no-op.
-        //  edgeNodeA/B   : parallel lists giving the two endpoint node indices
-        //                  of every edge (size = nEdges each).
-        //  Vm1D          : membrane potential at every node (BuenoOrovio scale).
-        //  Iion1D        : ionic current at every node.
-        //  pvjNodes      : node indices of the PVJ terminals.
-        //  terminalSource: volumetric source at each PVJ (size = pvjNodes.size()).
-        //  includeVmIion : false for ionic-model-less (eikonal) 1D solvers.
+        //- Write the graph at one time step as a legacy VTK PolyData file in
+        //  outDir; does nothing without node locations
         static void writeVTK
         (
             const fileName&     outDir,

@@ -6,7 +6,7 @@ License
 #include "TWorldStateTables.H"
 #include "batchedIonicKernels.H"
 
-// Build-time tuning for controlled one-GPU MPI benchmarks.
+// CUDA block size of the TWorld kernels, set at build time
 #ifndef CARDIAC_TWORLD_CUDA_BLOCK_SIZE
 #define CARDIAC_TWORLD_CUDA_BLOCK_SIZE 256
 #endif

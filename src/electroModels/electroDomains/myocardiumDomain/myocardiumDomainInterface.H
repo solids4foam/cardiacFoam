@@ -57,10 +57,8 @@ public:
     //- Runtime type information
     TypeName("myocardiumDomainInterface");
 
-    //- Domains by myocardiumModel. cellModelPtr is the cell model
-    //  (ionicProperties with the entries of myocardiumProperties), null
-    //  for eikonal; externalPhiE means the bath solves phiE (torsoCoupling
-    //  bath)
+    //- Domain by myocardiumModel; cellModelPtr is null for eikonal, and
+    //  externalPhiE means the bath solves phiE
     declareRunTimeSelectionTable
     (
         autoPtr,

@@ -166,8 +166,6 @@ void Foam::NashPanfilov::solveAtPoint
 
     ALGEBRAICI[::AV_u] = NashPanfilovNormalisedVm(driveVal, CONSTANTS_.data());
 
-    // Nash-Panfilov ODE was derived in the same normalized time used by
-    // Aliev-Panfilov (t* = t_ms / 12.9), so convert OpenFOAM seconds first.
     const scalar tStart = scaledTime(currentT_);
     const scalar tEnd   = scaledTime(currentT_ + currentDt_);
     scalar step         = scaledTime(currentDt_);

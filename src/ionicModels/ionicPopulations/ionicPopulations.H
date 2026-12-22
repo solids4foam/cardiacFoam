@@ -49,9 +49,8 @@ public:
     struct tissueRegion
     {
         word name;
-        //- Heterogeneity field value that selects it alone: its region
-        //  index for cellZoneRegions, the middle of its range for
-        //  namedRegions
+        //- Heterogeneity field value of this region: its index
+        //  (cellZoneRegions) or the middle of its range
         scalar fieldValue = 0;
     };
 

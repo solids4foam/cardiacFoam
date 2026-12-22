@@ -16,16 +16,8 @@ License
     along with cardiacFoam.  If not, see <http://www.gnu.org/licenses/>.
 
 Description
-    One thread per cell: gather the states and algebraics of the cell from the
-    state-major device buffers, evaluate the model's rates, scatter the rates
-    and algebraics back. A model supplies a functor
-
-        __device__ void operator()
-        (
-            int cellI, double* states, double* rates, double* algebraics
-        ) const
-
-    that calls its scalar rates function.
+    Device kernels that evaluate the rates of the batched active tension models,
+    one thread per cell.
 \*---------------------------------------------------------------------------*/
 
 #ifndef batchedActiveTensionKernel_cuh

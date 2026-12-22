@@ -81,8 +81,6 @@ scalarField readTransmuralDistance
 
         const word fieldName(heterogeneityDict.lookup("field"));
 
-        // Static input: read from the latest time directory that holds it,
-        // so a restart from a later time falls back to 0.
         const volScalarField transmuralField
         (
             IOobject
@@ -109,8 +107,6 @@ scalarField readNamedScalarField
     const word& fieldName
 )
 {
-    // Static input: read from the latest time directory that holds it,
-    // so a restart from a later time falls back to 0.
     const volScalarField namedField
     (
         IOobject
@@ -221,7 +217,6 @@ void ionicPopulations::regionTissues
         return;
     }
 
-    // namedRegions: the dominant region of every point
     const List<ionicHeterogeneity::NamedFieldRegion> regions =
         ionicHeterogeneity::parseNamedFieldRegions
         (
@@ -423,7 +418,6 @@ ionicPopulations::ionicPopulations
             << "myocardium has " << nCells << "." << exit(FatalError);
     }
 
-    // Each member reads the shared settings, then its own block
     PtrList<dictionary> memberDicts(blockNames.size());
     UPtrList<const dictionary> memberDictRefs(blockNames.size());
 

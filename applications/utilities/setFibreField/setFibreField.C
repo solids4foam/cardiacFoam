@@ -19,10 +19,8 @@ Application
     setFibreField
 
 Description
-    Set the initial fibre field for cardiac simulations.
-
-    The utility currently sets the fibre field for the Land et al. (2015)
-    ellipsoidal ventricle benchmarks.
+    Set the rule-based fibre field of the Land et al. (2015) ellipsoidal
+    ventricle benchmarks.
 
 Author
     Philip Cardiff, UCD.
@@ -41,8 +39,6 @@ int main(int argc, char *argv[])
     #include "createTime.H"
     #include "createNamedMesh.H"
 
-    // Read the transmural distance field
-    // This will be calculated using the given boundary conditions
     Info<< "Reading t" << endl;
     volScalarField t
     (
@@ -57,27 +53,20 @@ int main(int argc, char *argv[])
         mesh
     );
 
-    // Solve diffusion equation to calculate the transmural distance (t)
-    // Set fixedValue = 0.0 on the endocardium and fixedValue = 1.0 on the
-    // epicardium, with zeroGradient on other patches
     Info<< "Solving the diffusion equation for t" << endl;
     fvScalarMatrix tEqn(fvm::laplacian(t));
     tEqn.solve();
     Info<< "Writing t" << endl;
     t.write();
 
-    // Base direction as per Rossi-Lassila et al. approach
     const vector k(0, 0, 1);
 
-    // Transmural direction
     volVectorField et("et", fvc::grad(t));
     et /= mag(et);
 
-    // Normal direction
     volVectorField en("en", k - (k & et)*et);
     en /= mag(en);
 
-    // Longitudinal direction
     volVectorField el("el", en ^ et);
     el /= mag(el);
 
@@ -87,13 +76,10 @@ int main(int argc, char *argv[])
     el.write();
 
 
-    // alpha at the endocardium: SHOULD BE INPUT PARAMETER
     const scalar alphaEndo = degToRad(90.0);
 
-    // alpha at the epicardium: SHOULD BE INPUT PARAMETER
     const scalar alphaEpi = degToRad(-90.0);
 
-    // Calculate alphaRadians
     const volScalarField alphaRadians
     (
         "alphaRadians",
@@ -102,7 +88,6 @@ int main(int argc, char *argv[])
     Info<< "Writing alphaRadians" << endl;
     alphaRadians.write();
 
-    // Rotate el about et by alphaRadians to get f
     volVectorField f0("f0", el);
     forAll(et, cellI)
     {
@@ -129,20 +114,14 @@ int main(int argc, char *argv[])
     f0.write();
 
 
-    // Calculate surface fields
     const surfaceScalarField tf(fvc::interpolate(t));
 
-    // Transmural direction
     surfaceVectorField etf("etf", fvc::interpolate(fvc::grad(t)));
-    //surfaceVectorField n(mesh.Sf()/mesh.magSf());
-    // etf += fvc::snGrad(t)*n - ((I - sqr(n)) & etf);
     etf /= mag(etf);
 
-    // Normal direction
     surfaceVectorField enf("enf", k - (k & etf)*etf);
     enf /= mag(enf);
 
-    // Longitudinal direction
     surfaceVectorField elf("elf", enf ^ etf);
     elf /= mag(elf);
 
@@ -150,7 +129,6 @@ int main(int argc, char *argv[])
     enf.write();
     elf.write();
 
-    // Calculate alphaRadians
     const surfaceScalarField alphaRadiansf
     (
         "alphaRadiansf",

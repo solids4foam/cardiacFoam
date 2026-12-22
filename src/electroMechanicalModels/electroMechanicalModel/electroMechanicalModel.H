@@ -19,15 +19,8 @@ Class
     electroMechanicalModel
 
 Description
-    Virtual base class for electro-mechanical coupling.
-
-    Follows the fluidSolidInterface pattern from solids4foam: owns an
-    electroModel and a solidModel in separate regions, and delegates to
-    derived classes for the coupling scheme.
-
-    constant/electroMechanicalProperties selects the model and holds its
-    coupling flat: electroRegion, solidRegion and the keys the model reads.
-    constant/activeTensionProperties holds the active-tension model.
+    Base class of the electro-mechanical coupling: owns an electroModel and a
+    solidModel in separate regions.
 
 Author
     Philip Cardiff, UCD. All rights reserved.

@@ -223,9 +223,8 @@ __device__ inline void batchedRushLarsenAdvanceCell
 }
 
 
-//- One Rush-Larsen step of cell cellI over dt from its rates and support:
-//  the gates, the fast states, the coupled pairs, then an Euler step for
-//  every other state, all in the order of the state tables
+//- One Rush-Larsen step of cell cellI over dt: gates, fast states and coupled
+//  pairs of the state tables, Euler for the other states
 template<class Tables>
 __device__ inline void batchedRushLarsenAdvanceCell
 (
@@ -270,9 +269,6 @@ __global__ void batchedRushLarsenUpdateKernel
     );
 }
 
-
-// The rates kernel reads the states through the model's state pointer
-// type; the fused kernels also advance them
 
 //- Trial time of cell cellI at the kernel's time t (native units), as
 //  ionicModel::trialTime: tMs is t in ms

@@ -18,34 +18,6 @@ License
 Description
     Exact passive-conductor references of manufacturedLeadFieldECGVerifier.
 
-    slab: heart 0 < x < 1 between torso slabs, insulated outer boundary,
-    Gi and Ge uniform with no xy or xz components, and
-        Vm  = sqrt(1+t) cos(pi x)                      (heart)
-        phi = -k sqrt(1+t) cos(pi x) + C               (heart)
-        phi = -k sqrt(1+t) + C   (x < 0),   k sqrt(1+t) + C   (x > 1)
-    with k = Gi_xx/(Gi_xx + Ge_xx) and C = k sqrt(1+t); the verifier's gauge
-    removes C.
-
-    layered: the slab with each torso side split at x = xL < 0 and
-    x = xR > 1 into two layers of isotropic conductivity, and the current
-    density -alpha along x entering through the surface currents -alpha on
-    the x = min face and alpha on the x = max face. The potential is the
-    slab's plus the piecewise linear
-        alpha R(x),   R(x) = integral from 0 to x of dx'/sigma(x')
-    with sigma = (Gi + Ge)_xx in the heart and the layer conductivity in
-    the torso: continuous, with current -alpha in every layer. Vm is the
-    slab's.
-
-    wallCurrent: the slab with Vm = sqrt(1+t) (cos(pi x) + x/2), so that
-    n.Gi grad(Vm) is non-zero on both walls; phi = -k Vm + C in the heart
-    and the wall values in the insulated torso slabs (zero total current).
-
-    The formulas between "// BEGIN GENERATED <name>" and
-    "// END GENERATED <name>" are written from the sympy definitions in
-    slab_leadfield_mms.py of the cardiac-mms repository
-    (https://github.com/svcHeidi/cardiac-mms).  Regenerate them with --write and
-    compare with --check; the rest of the file is hand-written.
-
 Author
     Simao Nieto de Castro. All rights reserved.
 \*---------------------------------------------------------------------------*/
@@ -102,8 +74,7 @@ inline scalar manufacturedLeadFieldSlabPhi
 }
 
 
-//- Heart Vm of wallCurrent at point p and time t: the slab's Vm with a
-//  wall slope, so that the wall layer n.Gi grad(Vm) is non-zero
+//- Heart Vm of wallCurrent at p and t: non-zero n.Gi grad(Vm) on the walls
 inline scalar manufacturedLeadFieldWallVm(const point& p, const scalar t)
 {
     const scalar pi = constant::mathematical::pi;
@@ -115,8 +86,7 @@ inline scalar manufacturedLeadFieldWallVm(const point& p, const scalar t)
 }
 
 
-//- Potential of wallCurrent at point p and time t, up to a constant: -k Vm
-//  in the heart, the wall values in the insulated torso slabs
+//- Potential of wallCurrent at p and t, up to a constant
 inline scalar manufacturedLeadFieldWallPhi
 (
     const point& p,
@@ -146,8 +116,7 @@ inline scalar manufacturedLeadFieldWallPhi
 }
 
 
-//- k = Gi_xx/(Gi_xx + Ge_xx) of uniform Gi and Ge without xy or xz
-//  components; the heart mesh must span 0 <= x <= 1
+//- k = Gi_xx/(Gi_xx + Ge_xx) of uniform Gi and Ge without xy or xz parts
 inline scalar manufacturedLeadFieldSlabK
 (
     const volTensorField& Gi,
@@ -172,7 +141,6 @@ inline scalar manufacturedLeadFieldSlabK
     const tensor ge =
         verificationUtils::uniformTensor(Ge.primitiveField(), "slab reference");
 
-    // x-coupling components only; yz and zy do not enter
     const scalar crossTol = 1e-12*(mag(gi) + mag(ge));
     const scalar cross =
         mag(gi.xy()) + mag(gi.xz()) + mag(gi.yx()) + mag(gi.zx())

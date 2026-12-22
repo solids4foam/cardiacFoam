@@ -186,7 +186,6 @@ Foam::electroDictionaries::electroDictionaries
 
     if (ionicPtr_)
     {
-        // An entry of both files keeps its ionicProperties value
         cellModelPtr_.reset(new dictionary(ionicPtr_()));
 
         const dictionary& owner = tissue() ? myocardiumPtr_() : root_;

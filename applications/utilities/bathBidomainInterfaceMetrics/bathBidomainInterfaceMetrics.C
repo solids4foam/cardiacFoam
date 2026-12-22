@@ -19,15 +19,8 @@ Application
     bathBidomainInterfaceMetrics
 
 Description
-    Compute region-separated potential errors and one-sided heart--bath
-    interface flux diagnostics on a reconstructed serial mesh.
-
-    The assembled current density is the face flux of
-    fvm::laplacian(Sef, phiE), Sef the face conductivity of the conductor
-    (passiveConductor::faceConductivity), whose corrections use the
-    standard cell gradient of phiE: the flux of the
-    distanceWeightedHarmonic operator. Under conormalHarmonic the solver's
-    corrections use the jump-aware gradient instead.
+    Region-separated potential errors and one-sided heart-bath interface flux
+    diagnostics on a serial mesh.
 \*---------------------------------------------------------------------------*/
 
 #include "fvCFD.H"
@@ -101,8 +94,6 @@ FaceFit oneSidedFaceFit
     HashSet<label> candidates;
     candidates.insert(cellI);
 
-    // Two point-neighbour expansions provide at least three normal layers on
-    // the structured reference and a well-populated one-sided tet stencil.
     for (label expansion = 0; expansion < 2; ++expansion)
     {
         const labelList current(candidates.toc());
@@ -249,16 +240,6 @@ int main(int argc, char* argv[])
     const dictionary& verification = coeffs.subDict("verificationModel");
     const scalar k = verification.get<scalar>("k");
     const scalar alpha = verification.get<scalar>("alpha");
-    // electrodePair has no Dirichlet ground patch, so phiE floats: the
-    // manufactured manufacturedFDABathPhiEAt() below carries a fixed additive constant that
-    // pins the groundElectrode variant's phiE(x=-1)=0, and the numerical
-    // field is instead pinned by an unrelated reference cell
-    // (torso.phiERefPoint). Comparing the two directly would
-    // measure that arbitrary gauge difference, not discretisation error, so
-    // both are shifted to zero volume-weighted mean first -- the same
-    // treatment manufacturedFDABathBidomainVerifier.C applies to its own
-    // phiE/phiI norms. groundElectrode's Dirichlet patch fixes the constant
-    // physically, so it is compared as-is (means below are then both zero).
     const word fdaBathVariant = verification.get<word>("fdaBathVariant");
     if
     (
@@ -300,32 +281,6 @@ int main(int argc, char* argv[])
     const tensor sigmaE(sigmaEFieldTmp().primitiveField()[0]);
     const tensor sigmaI(sigmaIFieldTmp().primitiveField()[0]);
 
-    // Exact-field isolation. With -exactFields the solved potential is replaced
-    // by the manufactured solution in cells and on boundary faces before any
-    // diagnostic runs, so the interface flux construction is evaluated on data
-    // that carries no solve, coupling-loop or algebraic error. Every downstream
-    // computation -- cellZone/fvMeshSubset resolution, the matchedSubmesh
-    // assembly, the one-sided reconstructions and the assembled-face flux -- is
-    // the identical code path used for the solved-field metrics, so the two
-    // runs differ only in their input. If the assembled-current-density stall
-    // survives this substitution it is a property of the interface
-    // discretisation; if it disappears the residual is solve or coupling error.
-    // SCOPE: this substitutes phiE only, so phiI = phiE + VmGlobal built below
-    // mixes an exact extracellular field with a solved transmembrane one.
-    //
-    // A closed-form exact Vm DOES exist -- computeManufacturedFDABathV in
-    // src/verificationModels/bathBidomainVerification/
-    // manufacturedFDABathBidomainReference.H -- and the verifier already uses it
-    // in preProcess to build the reaction source. It is simply not applied here.
-    // Note that the verifier's use would not help even if it were: it forces Vm
-    // only to construct the source term, and the VmGlobal written to disk still
-    // carries the PDE and time-stepping error of the solve.
-    //
-    // Consequence: the extracellular diagnostics -- assembled face current,
-    // one-sided flux jump, regional potentials -- are genuine exact-field
-    // results. The intracellular leakage columns are NOT. Substituting Vm from
-    // computeManufacturedFDABathV would make them so, and is the obvious
-    // extension if an exact-field insulation check is wanted.
     const bool exactFields = args.found("exactFields");
     if (exactFields)
     {
@@ -359,16 +314,6 @@ int main(int argc, char* argv[])
                     manufacturedFDABathPhiEAt(Cf[faceI].x(), runTime.value(), k, alpha, sigmaE.xx());
             }
         }
-        // Deliberately NOT calling correctBoundaryConditions() here. evaluate()
-        // recomputes the stored patch value from the internal field or an
-        // imposed gradient for anything other than fixedValue, so on this case
-        // it would discard the substitution just made on the fixedGradient
-        // (xMax) and zeroGradient (sides) patches and leave those patches
-        // holding solved-field data. The interior interface diagnostics are
-        // unaffected either way -- oneSidedFaceFit and the assembled face flux
-        // read cell values only -- but the domain-boundary columns
-        // (xMinPhiE, xMaxFlux, sidesFlux, exteriorFluxIntegral) would silently
-        // not be exact-field results.
     }
 
     const scalar sigmaEVariation =
@@ -417,8 +362,6 @@ int main(int argc, char* argv[])
         isHeart[cellI] = true;
     }
 
-    // The face conductivity of the conductor of the phiE equation, from
-    // sigmaTotal and Gi in the myocardium cells
     volTensorField sigmaIntracellular
     (
         IOobject
@@ -479,10 +422,6 @@ int main(int argc, char* argv[])
     const scalarField& volumes = mesh.V();
     const vectorField& centres = mesh.C();
 
-    // Zero for groundElectrode (Dirichlet patch fixes the constant, no gauge
-    // freedom to remove); non-zero for electrodePair, applied everywhere
-    // phiE is compared to manufacturedFDABathPhiEAt below (region norms, interface trace,
-    // -- see comment at the fdaBathVariant read above).
     scalar phiEComputedMean = 0.0;
     scalar phiEExactMean = 0.0;
     if (electrodePair)
@@ -534,8 +473,6 @@ int main(int argc, char* argv[])
     scalar x1IntracellularLeakIntegral = 0.0;
     label interfaceFaces = 0;
 
-    // Optional signed per-face dump. Opened before the interface loop so the
-    // stream outlives it; null unless -writeFaceErrors was given.
     autoPtr<OFstream> faceErrorsPtr;
     if (args.found("writeFaceErrors"))
     {
@@ -621,7 +558,6 @@ int main(int argc, char* argv[])
 
         if (faceErrorsPtr)
         {
-            // Signed, not magnitude: the whole point of this dump.
             faceErrorsPtr()
                 << faceI << ',' << faceCentres[faceI].x() << ','
                 << faceCentres[faceI].y() << ',' << faceCentres[faceI].z()
@@ -719,8 +655,6 @@ int main(int argc, char* argv[])
 
     const fileName outputDir(runTime.globalPath()/"postProcessing");
     mkDir(outputDir);
-    // Exact-field runs go to their own file so a solved-field result is never
-    // silently overwritten by an isolation run on the same case.
     const word outputName
     (
         exactFields

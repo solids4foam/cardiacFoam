@@ -121,6 +121,13 @@ heterogeneity (`namedRegions` or `cellZoneRegions`, with per-region
 A region may only name a cell type the model has: a `myocyte` model accepts
 `myocyte` regions with overrides, and stops for any other baseline.
 
+Region-based heterogeneity takes at least two regions, none named `global`. A
+region not named after an anatomical tissue must give its `baseline`. The
+ranges of `namedRegions` tile `[0,1]` without gaps or overlaps, and a value on
+the boundary of two regions belongs to the lower one. The heterogeneity field
+is read from the latest time directory that holds it, so a restart from a
+later time reads it from `0`.
+
 `mode` is required whenever `ionicHeterogeneity` configures region-based
 heterogeneity; there is no default. `namedRegions` are field-value regions
 with optional blending (endo/M/epi transmural bands are three regions tiling

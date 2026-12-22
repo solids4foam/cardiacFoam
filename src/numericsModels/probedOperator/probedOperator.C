@@ -30,7 +30,7 @@ namespace Foam
 namespace
 {
 
-// Rows of all processors, concatenated in processor order (global order)
+//- Rows of all processors, concatenated in processor order (global order)
 labelListList gatherRows(const labelListList& local)
 {
     List<labelListList> all(Pstream::nProcs());
@@ -97,7 +97,6 @@ labelListList probedOperator::faceGraph() const
 
 labelListList probedOperator::pointGraph() const
 {
-    // Global point labels, with points shared by processors merged
     labelList pointToGlobal;
     labelList uniquePoints;
     const autoPtr<globalIndex> globalPointsPtr
@@ -105,7 +104,6 @@ labelListList probedOperator::pointGraph() const
         mesh_.globalData().mergePoints(pointToGlobal, uniquePoints)
     );
 
-    // Each processor's cells as rows of global point labels
     const labelListList& cellPoints = mesh_.cellPoints();
     labelListList cellGlobalPoints(mesh_.nCells());
     forAll(cellPoints, cellI)
@@ -115,7 +113,6 @@ labelListList probedOperator::pointGraph() const
     }
     const labelListList allCellPoints(gatherRows(cellGlobalPoints));
 
-    // On the master: cells of each point, then cells sharing a point
     labelListList graph;
     if (Pstream::master())
     {
@@ -170,7 +167,6 @@ labelListList probedOperator::composePattern
         row.append(cellI);
         mark[cellI] = cellI;
 
-        // Every hop keeps the cells reached so far (each hop includes self)
         for (const labelListList& graph : graphs)
         {
             next.clear();
@@ -201,7 +197,6 @@ labelList probedOperator::colourColumns
     label& nColours
 )
 {
-    // Rows of each column
     labelList nRows(nCells, 0);
     for (const labelList& row : pattern)
     {
@@ -221,7 +216,6 @@ labelList probedOperator::colourColumns
         }
     }
 
-    // Smallest colour not used by a column sharing a row with j
     labelList colour(nCells, -1);
     DynamicList<label> forbidden;
     nColours = 0;
@@ -385,7 +379,6 @@ probedOperator::probedOperator
 {
     const label nCells = globalCells_.totalSize();
 
-    // Hop graphs over all cells, on the master
     const labelListList allFace(gatherRows(faceGraph()));
     List<labelListList> graphs(hops.size());
     bool hasPoint = false;
@@ -404,7 +397,6 @@ probedOperator::probedOperator
     {
         allPoint = pointGraph();
 
-        // The face row for the cells whose point hop is confined to faces
         List<boolList> allRows(Pstream::nProcs());
         allRows[Pstream::myProcNo()] = pointRows;
         Pstream::gatherList(allRows);
@@ -432,8 +424,6 @@ probedOperator::probedOperator
         }
     }
 
-    // Pattern and colours on the master; each processor receives its rows
-    // with the colour of every column, and the colours of its cells
     labelListList rowColours;
     labelList cellColour;
     {
@@ -487,7 +477,6 @@ probedOperator::probedOperator
         }
     }
 
-    // Entries of each colour: (row, position in row)
     List<DynamicList<labelPair>> colourEntries(nColours_);
     values_.setSize(columns_.size());
     forAll(rowColours, i)
@@ -499,7 +488,6 @@ probedOperator::probedOperator
         }
     }
 
-    // One probe per colour
     scalarField x(mesh_.nCells());
     for (label c = 0; c < nColours_; ++c)
     {
@@ -574,7 +562,7 @@ tmp<scalarField> probedOperator::applyAbs(const scalarField& x) const
 namespace
 {
 
-// Add the off-processor contributions to the processors owning them
+//- Add the off-processor contributions to the processors owning them
 void sendContributions
 (
     const scalarField& remote,

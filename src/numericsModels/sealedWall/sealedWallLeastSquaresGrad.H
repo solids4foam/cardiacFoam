@@ -19,20 +19,8 @@ Class
     Foam::fv::sealedWallLeastSquaresGrad
 
 Description
-    Least-squares gradient of a potential with sealed walls.
-
-    Cells without a sealed or value face use OpenFOAM's face-neighbour least
-    squares. A wall cell uses the point-neighbour least squares of
-    sealedWallLeastSquaresVectors, in which no sealed face value enters, so
-    the gradient takes no data from the walls the current cannot cross.
-
-    The per-patch states come from the field's owner through
-    sealedWallPolicy; the field is the one named in the gradient name. With
-    no sealed or value patch the result is leastSquares.
-
-    Usage in gradSchemes:
-        grad(Vm)                sealedWallLeastSquares;
-        grad(Vm.component(0))   sealedWallLeastSquares;
+    Least-squares gradient of a potential with sealed walls
+    (sealedWallLeastSquares).
 
 SourceFiles
     sealedWallLeastSquaresGrad.C

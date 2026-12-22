@@ -19,10 +19,7 @@ Function
     readEcgElectrodes
 
 Description
-    Electrode names and positions of an ECG domain entry: its
-    electrodePositions, else the electrodePositions shared by all entries of
-    ecgProperties. No electrodes is fatal. The single reader of the electrodes,
-    used by ecgDomain and by the lead-field build (leadFieldConductor).
+    Electrode names and positions of an ECG domain entry.
 
 SourceFiles
     ecgElectrodes.C

@@ -43,7 +43,7 @@ class ionicModelIO
 public:
 
 
-    // Existing generic writer
+    // Voltage transform of a trace column
     typedef scalar (*VmTransform)(const scalarField&);
 
     enum ColumnSource

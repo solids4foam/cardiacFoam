@@ -20,16 +20,7 @@ Class
 
 Description
     Single-cell pre-pacing of the myocardium's main tissues, driven by
-    constant/prePacingProperties. The ionic populations are those the cell
-    reaction mounts: the ionic model, or each ionicModels block. Within a
-    population, a main tissue is its 'tissue' entry, or each of its
-    ionicHeterogeneity regions with its own constants and overrides.
-    Blend-transition and gradientAxes-scaled cells keep their own constants
-    and start from their dominant region's state.
-
-    Pace each enabled region once, including active tension when selected.
-    Seed all participating states from the same accepted beat, and the
-    myocardium Vm field when the domain has one.
+    constant/prePacingProperties.
 
 SourceFiles
     myocardiumPrePacing.C
@@ -132,9 +123,8 @@ public:
 
     // Constructors
 
-        //- Construct from the myocardium mesh and its ionic populations,
-        //  with one point per mesh cell. VmPtr is the myocardium Vm field,
-        //  or null.
+        //- Construct from the myocardium mesh and its ionic populations; VmPtr is
+        //  the myocardium Vm field, or null
         myocardiumPrePacing
         (
             const fvMesh& mesh,

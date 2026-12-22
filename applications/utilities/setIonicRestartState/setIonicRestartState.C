@@ -19,11 +19,8 @@ Application
     setIonicRestartState
 
 Description
-    Writes the per-cell ionic restart state file (<Model>State) that the
-    myocardium reads at start-up. Each cell receives the state of its
-    ionicHeterogeneity namedRegions region, read from one single-cell
-    restart state file per region. Cells inside a blend transition receive
-    the same weighted mix that is used for the region constants.
+    Write the ionic restart state file from one single-cell state file per
+    ionicHeterogeneity region.
 
 Usage
     setIonicRestartState [-region name] [-dict file] [-parallel]
@@ -86,8 +83,6 @@ int main(int argc, char *argv[])
     #include "createTime.H"
     #include "createNamedMesh.H"
 
-    // Region definition: the ionicHeterogeneity block of ionicProperties
-
     const electroDictionaries dictionaries(runTime, mesh.name());
 
     const dictionary& coeffs = dictionaries.ionic();
@@ -115,7 +110,6 @@ int main(int argc, char *argv[])
     const word fieldName(hetDict.get<word>("field"));
     const word transitionMode(hetDict.get<word>("transitionMode"));
 
-    // Width and smoothing are read only for blend; hard does not use them
     scalar transitionWidth = 0;
     word smoothing = word::null;
 
@@ -140,8 +134,6 @@ int main(int argc, char *argv[])
     {
         regionNames[regionI] = regions[regionI].name;
     }
-
-    // State map: one single-cell state file per region
 
     const fileName dictPath
     (
@@ -212,8 +204,6 @@ int main(int argc, char *argv[])
         Info<< "    " << regionNames[regionI] << ": " << statePath << nl;
     }
 
-    // Per-cell state: region weights applied to the region states
-
     const volScalarField field
     (
         IOobject
@@ -269,8 +259,6 @@ int main(int argc, char *argv[])
         ++dominantCount[dominantI];
         states.set(cellI, new scalarField(cellState));
     }
-
-    // Write through the solver's own restart format
 
     const fileName statePath =
         restartStateIO::path(mesh, model + "State");

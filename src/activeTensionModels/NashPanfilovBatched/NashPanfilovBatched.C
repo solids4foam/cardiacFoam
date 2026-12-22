@@ -93,7 +93,6 @@ Foam::NashPanfilovBatched::NashPanfilovBatched
 
     Info<< nl << "Initialize NashPanfilovBatched constants:" << nl;
 
-    // Default Initialization
     CONSTANTS_[AC_Vp] = 20.0;
     CONSTANTS_[AC_Vr] = -80.0;
     CONSTANTS_[AC_Vth] = -70.0;
@@ -155,7 +154,6 @@ void Foam::NashPanfilovBatched::prepareCUDAInputs
     const scalarField& lambda
 ) const
 {
-    // NashPanfilov receives Vm through its dedicated device drive buffer.
     (void)driveSignals;
     (void)lambda;
 }

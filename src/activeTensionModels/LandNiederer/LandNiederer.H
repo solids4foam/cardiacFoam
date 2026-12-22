@@ -62,7 +62,7 @@ class LandNiederer
     PtrList<scalarField> RATES_;
 
     mutable scalarField CONSTANTS_;
-    //- Fibre stretch-rate cap [1/s], as in LandNiedererTWorld
+    //- Fibre stretch-rate cap [1/s]
     scalar maxLambdaRate_;
 
     mutable scalar currentLambda_;

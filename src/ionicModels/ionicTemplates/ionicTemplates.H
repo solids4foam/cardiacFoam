@@ -54,7 +54,8 @@ struct DynamicTemplate
     scalarField valuesCai;  // mM, direct ionicModel::signal(CAI) output; empty without Cai
 };
 
-//- One template per region; regionStates seeds each region's cell from its single-cell state file; an empty heterogeneityDict with uniformName gives one template named uniformName
+//- One template per region, each cell seeded from regionStates (the
+//  setIonicRestartStateDict format); one, uniformName, without regions
 List<DynamicTemplate> generatePersonalizedTemplates
 (
     const dictionary& ionicModelConfig,
@@ -73,7 +74,8 @@ void checkControls(const dictionary& templatesDict);
 //- nBeats, 1 by default when regionStates is given
 label templateBeats(const dictionary& templatesDict);
 
-//- Templates from a personalizedTemplates dictionary; an empty heterogeneityDict with uniformName gives one template named uniformName
+//- Templates of a personalizedTemplates dictionary; without regions, one
+//  template named uniformName
 List<DynamicTemplate> generate
 (
     const dictionary& templatesDict,
@@ -82,7 +84,8 @@ List<DynamicTemplate> generate
     const word& uniformName = word::null
 );
 
-//- Per-cell weight of each region, index-aligned with the templates; with selected, zero outside the selected cells
+//- Per-cell weight of each region, index-aligned with the templates; zero
+//  outside the selected cells, if given
 List<scalarField> regionWeights
 (
     const fvMesh& mesh,
@@ -90,7 +93,8 @@ List<scalarField> regionWeights
     const boolList& selected = boolList()
 );
 
-//- Templates of a templates dictionary and the per-cell weight of each, index-aligned; with ionicModels, each block's templates are weighted on its own cells; heterogeneityPtr is the ionicHeterogeneity of the case, nullptr when there is none
+//- Templates and index-aligned per-cell weights; with ionicModels, per block;
+//  heterogeneityPtr is null without ionicHeterogeneity
 void generateWithWeights
 (
     const fvMesh& mesh,

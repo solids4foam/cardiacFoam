@@ -62,10 +62,8 @@ public:
         (mesh, supportMesh, meshSubsetPtr, myocardiumDict, externalPhiE)
     );
 
-    //- Construct the kernel solverType from myocardiumProperties.
-    //  The caller decides solverType and externalPhiE: true when the bath
-    //  domain solves the extracellular potential (torsoCoupling bath), so a
-    //  kernel with phiE owns none and reads the bath's.
+    //- Construct the kernel solverType; externalPhiE is true when the bath
+    //  domain solves phiE, so the kernel reads the bath's
     static autoPtr<myocardiumSolver> New
     (
         const fvMesh& mesh,
@@ -112,9 +110,7 @@ public:
         return false;
     }
 
-    //- The phiE this solver owns and writes, or null. Its owner grants it
-    //  to a verification model, which writes the manufactured initial
-    //  values into it.
+    //- The phiE this solver owns and writes, or null
     virtual volScalarField* ownedPhiEPtr()
     {
         return nullptr;
@@ -142,10 +138,8 @@ public:
         scalar dt
     ) = 0;
 
-    //- Standard implicit diffusion advance: the outer PIMPLE loop wraps the
-    //  shared non-orthogonal corrector loop over the single-assembly
-    //  solveDiffusionImplicit(domain, dt). Kernels normally inherit this and
-    //  implement only the 2-arg single assembly.
+    //- Implicit diffusion advance: outer PIMPLE and non-orthogonal corrector
+    //  loops over solveDiffusionImplicit(domain, dt)
     virtual void solveDiffusionImplicit
     (
         electroVolumeFieldDomain& domain,

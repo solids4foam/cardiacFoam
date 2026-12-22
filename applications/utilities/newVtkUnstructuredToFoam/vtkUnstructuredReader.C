@@ -41,7 +41,6 @@ const Foam::Enum
 Foam::vtkUnstructuredReader::vtkDataTypeNames
 ({
     { vtkDataType::VTK_INT, "int" },
-    // Not yet required: { vtkDataType::VTK_INT64, "vtktypeint64" },
     { vtkDataType::VTK_UINT, "unsigned_int" },
     { vtkDataType::VTK_LONG, "long" },
     { vtkDataType::VTK_ULONG, "unsigned_long" },
@@ -138,7 +137,7 @@ void Foam::vtkUnstructuredReader::readOffsetsConnectivity
             << tok.info() << nl
             << exit(FatalIOError);
     }
-    is.getLine(nullptr);  // Consume rest of line
+    is.getLine(nullptr);
     readBlock(is, nOffsets, offsets);
 
     is.read(tok);
@@ -149,7 +148,7 @@ void Foam::vtkUnstructuredReader::readOffsetsConnectivity
             << ", found " << tok.info() << nl
             << exit(FatalIOError);
     }
-    is.getLine(nullptr);  // Consume rest of line
+    is.getLine(nullptr);
     readBlock(is, nConnectivity, connectivity);
 }
 
@@ -167,7 +166,6 @@ void Foam::vtkUnstructuredReader::extractCells
     const cellModel& pyr = cellModel::ref(cellModel::PYR);
     const cellModel& tet = cellModel::ref(cellModel::TET);
 
-    // Pass 0: sizing
     label nCells = 0, nFaces = 0, nLines = 0;
     forAll(cellTypes, elemi)
     {
@@ -214,18 +212,15 @@ void Foam::vtkUnstructuredReader::extractCells
     lines_.resize(linei + nLines);
     lineMap_.resize(lines_.size(), -1);
 
-    // General scratch space for cell vertices
     labelList cellPoints(16);
 
-    label dataIndex = 0;  // Addressing into vertices stream
+    label dataIndex = 0;
 
-    // To mark whether unhandled type has been visited.
     labelHashSet warningGiven;
 
 
     forAll(cellTypes, elemi)
     {
-        // Vertices per element - from offsets or embedded size
         const label nVerts =
         (
             elemOffsets.empty()
@@ -233,7 +228,6 @@ void Foam::vtkUnstructuredReader::extractCells
           : (elemOffsets[elemi+1] - elemOffsets[elemi])
         );
 
-        // The addresseed vertices
         const labelSubList verts(elemVerts, nVerts, dataIndex);
         dataIndex += nVerts;
 
@@ -269,7 +263,6 @@ void Foam::vtkUnstructuredReader::extractCells
                 }
                 lineMap_[linei] = elemi;
 
-                // Same vertex ordering
                 lines_[linei++] = verts;
             }
             break;
@@ -278,7 +271,6 @@ void Foam::vtkUnstructuredReader::extractCells
             {
                 lineMap_[linei] = elemi;
 
-                // Same vertex ordering
                 lines_[linei++] = verts;
             }
             break;
@@ -294,7 +286,6 @@ void Foam::vtkUnstructuredReader::extractCells
                 }
                 faceMap_[facei] = elemi;
 
-                // Same vertex ordering
                 static_cast<labelList&>(faces_[facei++]) = verts;
             }
             break;
@@ -310,7 +301,6 @@ void Foam::vtkUnstructuredReader::extractCells
                 }
                 faceMap_[facei] = elemi;
 
-                // Same vertex ordering
                 static_cast<labelList&>(faces_[facei++]) = verts;
             }
             break;
@@ -319,7 +309,6 @@ void Foam::vtkUnstructuredReader::extractCells
             {
                 faceMap_[facei] = elemi;
 
-                // Same vertex ordering
                 static_cast<labelList&>(faces_[facei++]) = verts;
             }
             break;
@@ -335,7 +324,6 @@ void Foam::vtkUnstructuredReader::extractCells
                 }
                 cellMap_[celli] = elemi;
 
-                // Same vertex ordering
                 cells_[celli++].reset(tet, verts, true);
             }
             break;
@@ -351,7 +339,6 @@ void Foam::vtkUnstructuredReader::extractCells
                 }
                 cellMap_[celli] = elemi;
 
-                // Same vertex ordering
                 cells_[celli++].reset(pyr, verts, true);
             }
             break;
@@ -367,7 +354,6 @@ void Foam::vtkUnstructuredReader::extractCells
                 }
                 cellMap_[celli] = elemi;
 
-                // VTK_WEDGE triangles point outwards (swap 1<->2, 4<->5)
                 labelSubList shape(cellPoints, nVerts);
                 shape[0] = verts[0];
                 shape[2] = verts[1];
@@ -391,7 +377,6 @@ void Foam::vtkUnstructuredReader::extractCells
                 }
                 cellMap_[celli] = elemi;
 
-                // Same vertex ordering
                 cells_[celli++].reset(hex, verts, true);
             }
             break;
@@ -475,10 +460,8 @@ void Foam::vtkUnstructuredReader::readField
                     IOobject(arrayName, "", obj),
                     size
                 );
-                // Consume current line.
                 inFile.getLine(fieldVals()[0]);
 
-                // Read without parsing
                 for (string& s : fieldVals())
                 {
                     inFile.getLine(s);
@@ -603,7 +586,6 @@ void Foam::vtkUnstructuredReader::read(ISstream& inFile)
     inFile.getLine(header_);
     DebugInfo<< "Header   : " << header_ << nl;
 
-    // Extract version number from "# vtk DataFile Version 5.1"
     const auto split = stringOps::splitSpace(header_);
     if (split.size() >= 4 && split[split.size() - 2] == "Version")
     {
@@ -632,7 +614,6 @@ void Foam::vtkUnstructuredReader::read(ISstream& inFile)
     label wantedSize = -1;
 
 
-    // Intermediate storage for vertices of cells.
     labelList cellOffsets, cellVerts;
 
     token tok;
@@ -681,7 +662,6 @@ void Foam::vtkUnstructuredReader::read(ISstream& inFile)
 
             if (version_ < 5.0)
             {
-                // VTK 4.2 and earlier (single-block)
                 DebugInfo
                     << "Reading " << nCells
                     << " cells/faces (single block)" << nl;
@@ -691,9 +671,6 @@ void Foam::vtkUnstructuredReader::read(ISstream& inFile)
             }
             else
             {
-                // VTK 5.0 and later (OFFSETS and CONNECTIVITY)
-
-                // VTK explicitly outputs only nCells offsets.
                 const label nOffsets(nCells);
 
                 DebugInfo
@@ -708,7 +685,6 @@ void Foam::vtkUnstructuredReader::read(ISstream& inFile)
                     nNumbers, cellVerts
                 );
 
-                // Add the missing final offset (total connectivity size)
                 cellOffsets.resize(nOffsets + 1);
                 cellOffsets[nOffsets] = nNumbers;
             }
@@ -741,7 +717,6 @@ void Foam::vtkUnstructuredReader::read(ISstream& inFile)
 
             if (version_ < 5.0)
             {
-                // VTK 4.2 and earlier (single-block)
                 DebugInfo
                     << "Reading " << nLines
                     << " lines (single block)" << nl;
@@ -750,9 +725,6 @@ void Foam::vtkUnstructuredReader::read(ISstream& inFile)
             }
             else
             {
-                // VTK 5.0 and later (OFFSETS and CONNECTIVITY)
-
-                // VTK explicitly outputs only nLines offsets.
                 const label nOffsets(nLines);
 
                 DebugInfo
@@ -767,12 +739,10 @@ void Foam::vtkUnstructuredReader::read(ISstream& inFile)
                     nNumbers, elemVerts
                 );
 
-                // Add the missing final offset (total connectivity size)
                 elemOffsets.resize(nOffsets + 1);
                 elemOffsets[nOffsets] = nNumbers;
             }
 
-            // Append into lines
             label linei = lines_.size();
             lines_.resize(linei+nLines);
             lineMap_.resize(lines_.size());
@@ -802,7 +772,6 @@ void Foam::vtkUnstructuredReader::read(ISstream& inFile)
 
             if (version_ < 5.0)
             {
-                // VTK 4.2 and earlier (single-block)
                 DebugInfo
                     << "Reading " << nFaces
                     << " faces (single block)" << nl;
@@ -811,9 +780,6 @@ void Foam::vtkUnstructuredReader::read(ISstream& inFile)
             }
             else
             {
-                // VTK 5.0 and later (OFFSETS and CONNECTIVITY)
-
-                // VTK explicitly outputs only nFaces offsets.
                 const label nOffsets(nFaces);
 
                 DebugInfo
@@ -828,12 +794,10 @@ void Foam::vtkUnstructuredReader::read(ISstream& inFile)
                     nNumbers, elemVerts
                 );
 
-                // Add the missing final offset (total connectivity size)
                 elemOffsets.resize(nOffsets + 1);
                 elemOffsets[nOffsets] = nNumbers;
             }
 
-            // Append into faces
             label facei = faces_.size();
             faces_.resize(facei+nFaces);
             faceMap_.resize(faces_.size());
@@ -856,7 +820,6 @@ void Foam::vtkUnstructuredReader::read(ISstream& inFile)
         }
         else if (tag == "POINT_DATA")
         {
-            // 'POINT_DATA 24'
             readMode = POINT_DATA;
             wantedSize = points_.size();
 
@@ -886,7 +849,6 @@ void Foam::vtkUnstructuredReader::read(ISstream& inFile)
         }
         else if (tag == "FIELD")
         {
-            // wantedSize already set according to type we expected to read.
             readFieldArray(inFile, selectRegistry(readMode), wantedSize);
         }
         else if (tag == "SCALARS")
@@ -897,7 +859,6 @@ void Foam::vtkUnstructuredReader::read(ISstream& inFile)
 
             word dataName(is);
             word dataType(is);
-            //label numComp(readLabel(inFile));
 
             DebugInfo
                 << "Reading scalar " << dataName
@@ -921,12 +882,11 @@ void Foam::vtkUnstructuredReader::read(ISstream& inFile)
                 selectRegistry(readMode),
                 dataName,
                 dataType,
-                wantedSize//*numComp
+                wantedSize
             );
         }
         else if (tag == "VECTORS" || tag == "NORMALS")
         {
-            // 'NORMALS Normals float'
             string line;
             inFile.getLine(line);
             IStringStream is(line);
@@ -975,7 +935,6 @@ void Foam::vtkUnstructuredReader::read(ISstream& inFile)
         }
         else if (tag == "TENSORS")
         {
-            // 'TENSORS <name> <type>'
             string line;
             inFile.getLine(line);
             IStringStream is(line);
@@ -1032,12 +991,11 @@ void Foam::vtkUnstructuredReader::read(ISstream& inFile)
         }
         else if (tag == "TEXTURE_COORDINATES")
         {
-            // 'TEXTURE_COORDINATES TCoords 2 float'
             string line;
             inFile.getLine(line);
             IStringStream is(line);
 
-            word dataName(is);          //"Tcoords"
+            word dataName(is);
             label dim(readLabel(is));
             word dataType(is);
 
@@ -1056,19 +1014,16 @@ void Foam::vtkUnstructuredReader::read(ISstream& inFile)
 
             labelList elemOffsets, elemVerts;
 
-            // Total number of faces in strips
             label nFaces = 0;
 
             if (version_ < 5.0)
             {
-                // VTK 4.2 and earlier (single-block)
                 DebugInfo
                     << "Reading " << nStrips
                     << " strips (single block)" << nl;
 
                 readBlock(inFile, nNumbers, elemVerts);
 
-                // Count number of faces (triangles)
                 {
                     label dataIndex = 0;
                     for (label i = 0; i < nStrips; ++i)
@@ -1081,8 +1036,6 @@ void Foam::vtkUnstructuredReader::read(ISstream& inFile)
             }
             else
             {
-                // VTK 5.0 and later (OFFSETS and CONNECTIVITY)
-
                 const label nOffsets(nStrips + 1);
 
                 DebugInfo
@@ -1097,7 +1050,6 @@ void Foam::vtkUnstructuredReader::read(ISstream& inFile)
                     nNumbers, elemVerts
                 );
 
-                // Count number of faces (triangles)
                 for (label i = 0; i < nStrips; ++i)
                 {
                     const label nVerts = (elemOffsets[i+1] - elemOffsets[i]);
@@ -1105,7 +1057,6 @@ void Foam::vtkUnstructuredReader::read(ISstream& inFile)
                 }
             }
 
-            // Append into faces
             label facei = faces_.size();
             faces_.resize(facei+nFaces);
             faceMap_.resize(faces_.size());
@@ -1121,7 +1072,6 @@ void Foam::vtkUnstructuredReader::read(ISstream& inFile)
                 );
                 const label nTris = nVerts-2;
 
-                // Advance before the first triangle
                 if (nTris > 0)
                 {
                     dataIndex += 2;
@@ -1134,16 +1084,13 @@ void Foam::vtkUnstructuredReader::read(ISstream& inFile)
 
                     f.resize(3);
 
-                    // NOTE: not clear if the orientation is correct
                     if ((triI % 2) == 0)
                     {
-                        // Even (eg, 0-1-2, 2-3-4)
                         f[0] = elemVerts[dataIndex-2];
                         f[1] = elemVerts[dataIndex-1];
                     }
                     else
                     {
-                        // Odd (eg, 2-1-3, 4-3-5)
                         f[0] = elemVerts[dataIndex-1];
                         f[1] = elemVerts[dataIndex-2];
                     }
@@ -1165,7 +1112,6 @@ void Foam::vtkUnstructuredReader::read(ISstream& inFile)
             DebugInfo
                 << "Ignoring " << nInfo << " metadata information." << nl;
 
-            // Consume rest of line
             inFile.getLine(nullptr);
             for (label i = 0; i < 2*nInfo; i++)
             {
@@ -1182,8 +1128,6 @@ void Foam::vtkUnstructuredReader::read(ISstream& inFile)
     }
 
 
-    // There is some problem with orientation of prisms - the point
-    // ordering seems to be different for some exports (e.g. of cgns)
     {
         const cellModel& prism = cellModel::ref(cellModel::PRISM);
 
@@ -1212,7 +1156,6 @@ void Foam::vtkUnstructuredReader::read(ISstream& inFile)
 
                 if (((topCc - bottomCc) & bottomNormal) < 0)
                 {
-                    // Flip top and bottom
                     std::swap(shape[0], shape[3]);
                     std::swap(shape[1], shape[4]);
                     std::swap(shape[2], shape[5]);

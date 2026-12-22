@@ -201,7 +201,6 @@ void LandNiedererBatched::prepareCUDAInputs
     {
         algebraic(cellI, AV_Cai) = driveSignals[cellI];
         algebraic(cellI, AV_lambda) = lambda[cellI];
-        // Keep persistent CUDA inputs in model units for every RHS evaluation.
         algebraic(cellI, AV_lambda_rate) = lambdaRate_[cellI] * 1.0e-3;
     }
 }

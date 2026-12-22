@@ -438,10 +438,6 @@ namespace Foam
             {
                 if (!heterogeneityConfigured)
                 {
-                    // No ionicHeterogeneity block at all: the only valid
-                    // top-level scopes are 'global' and this model's own
-                    // tissue name, so any other key is unambiguously a
-                    // typo, not a legitimate region name.
                     FatalErrorInFunction
                         << "Unsupported ionicConstantOverrides entry '"
                         << entryName << "' for ionic model " << modelName
@@ -453,13 +449,6 @@ namespace Foam
                         << exit(FatalError);
                 }
 
-                // A namedRegions/cellZoneRegions-only scope (e.g. a
-                // scar/disease region name), validated and applied
-                // separately by the word-scoped apply
-                // overload used by ionicModel::constantsForRegion(). Skip
-                // it here rather than fatal, since this overload has no
-                // visibility into which named regions are legitimately
-                // declared elsewhere in the dictionary.
                 continue;
             }
 
@@ -565,10 +554,6 @@ namespace Foam
             }
         }
 
-        // constantsForRegion() starts from constantsForTissue(), which has
-        // already applied global and the explicit baseline scope. Layer the
-        // region's own scope only when it names a distinct scope; validation
-        // above still catches typos in either fixed or declared scopes.
         if
         (
             !scopeName.empty()

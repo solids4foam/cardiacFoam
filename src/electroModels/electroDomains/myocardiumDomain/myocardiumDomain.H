@@ -54,9 +54,8 @@ class myocardiumDomain
 {
 protected:
 
-    //- The heart sub-mesh (null without cellZone), the ionic populations on
-    //  its cells and the verification model (null without one), owned here
-    //  and declared first: the members below refer to them
+    //- Heart sub-mesh (null without cellZone), ionic populations and
+    //  verification model (null without one); declared first
     autoPtr<fvMeshSubset> meshSubsetPtr_;
     autoPtr<ionicPopulations> populationsPtr_;
     autoPtr<electroVerificationModel> verificationModelPtr_;
@@ -128,9 +127,7 @@ protected:
         return timeCouplingScheme_ == "sbdf2";
     }
 
-    //- Time steps taken since this run started, counting the current one.
-    //  The Iion and Vm histories of sbdf2 are not written, so a restarted
-    //  run rebuilds them exactly as a run from t = 0 does.
+    //- Time steps taken since this run started, counting the current one
     label stepsThisRun() const
     {
         return mesh().time().timeIndex() - mesh().time().startTimeIndex();

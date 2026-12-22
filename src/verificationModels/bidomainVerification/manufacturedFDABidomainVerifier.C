@@ -58,7 +58,6 @@ manufacturedFDABidomainVerifier::manufacturedFDABidomainVerifier
         coeffDict,
         ionicSelector::selectDimension(coeffDict, {"1D", "2D", "3D"})
     ).k;
-    // The heart potential pin of myocardiumProperties, required as by the solver
     phiEReferenceValue_ = coeffDict.get<scalar>("phiEReferenceValue");
     phiEReferencePoint_ = coeffDict.get<point>("phiERefPoint");
 }
@@ -274,7 +273,6 @@ void manufacturedFDABidomainVerifier::postProcess
     const auto u1Norms = computeNorms(mesh, u1Values, u1Exact);
     const auto u2Norms = computeNorms(mesh, u2Values, u2Exact);
 
-    // Bulk and boundary-adjacent parts of the Vm, phiE and phiI errors and of their cell gradients
     vectorField gradVmExact(centres.size());
     vectorField gradPhiEExact(centres.size());
     vectorField gradPhiIExact(centres.size());

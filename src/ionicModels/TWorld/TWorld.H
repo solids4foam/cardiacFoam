@@ -164,7 +164,7 @@ public:
 
     virtual List<word> supportedDimensions() const override
     {
-        return {}; //No dimensions flag
+        return {};
     }
 
     // Constructors

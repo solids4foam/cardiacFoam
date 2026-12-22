@@ -311,7 +311,6 @@ namespace Foam
         VmTransform transformVm
     )
     {
-        // 1. mapping (cached between timesteps)
         const SelectionPlan& plan =
             selectedPlan
             (
@@ -323,7 +322,6 @@ namespace Foam
                 selectedPlanCache
             );
 
-        // 2. single cell only
         const scalarField& S = STATES[0];
         const scalarField& A = ALGEBRAIC[0];
         const scalarField& R = RATES[0];
@@ -339,20 +337,17 @@ namespace Foam
         bool utilitiesMode
     )
     {
-        // For utilities (like sweepCurrents): always write
         if (utilitiesMode)
         {
             return true;
         }
 
-        // User controls when to start writing
         scalar writeAfterTime = 0.0;
         if (dict.found("writeAfterTime"))
         {
             writeAfterTime = readScalar(dict.lookup("writeAfterTime"));
         }
 
-        // Start writing once we pass that time
         if (tEnd < writeAfterTime)
         {
             return false;
@@ -366,7 +361,6 @@ namespace Foam
 
         if (writeFrequency > 0.0)
         {
-            // Write only if we cross a frequency boundary between tBegin and tEnd
             label stepBegin = std::floor(tBegin / writeFrequency);
             label stepEnd = std::floor(tEnd / writeFrequency);
             return (stepEnd > stepBegin);
@@ -547,7 +541,6 @@ namespace Foam
                 << exit(FatalError);
         }
 
-        // 2. Populate volScalarFields
         forAll(STATES, cellI)
         {
             const scalarField& S = STATES[cellI];
@@ -580,7 +573,6 @@ namespace Foam
             }
         }
 
-        // 3. Boundaries
         forAll(outFields, k)
         {
             outFields[k].correctBoundaryConditions();
@@ -636,9 +628,6 @@ namespace Foam
         {
             scalarField& S = STATES[cellI];
 
-            // Keep the ionic-model voltage state synchronized with the
-            // externally provided Vm field even when the caller only imports
-            // auxiliary manufactured states such as u1/u2/u3.
             if (vmStateIndex >= 0)
             {
                 S[vmStateIndex] = VmValues[cellI];
@@ -704,14 +693,12 @@ namespace Foam
         const scalarField& S = STATES[cellI];
         const scalarField& A = ALGEBRAIC[cellI];
         const scalarField& R = RATES[cellI];
-        // Header line
         Info<< "DEBUG cell=" << cellI
             << " t=" << t1 << "→" << t2;
 
         if (step >= 0)
             Info<< " step=" << step;
 
-        // Print each selected variable
         forAll(printedNames, k)
         {
             if
