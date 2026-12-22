@@ -23,6 +23,10 @@ breaks existing cases with **Breaking**.
   tets and lowers the error; on meshes without tets the result is unchanged.
   Owners of a field publish the conormals with
   `sealedWallPolicy::publishConormals`; the eikonal myocardium does (#126).
+- `electroSolidMapping` in `electroMechanicalProperties` selects how the active
+  tension and the fibre stretch pass between the electro and solid meshes. The
+  default and so far only type, `directMap`, passes them by cell index, as
+  before; existing cases need no change (#97).
 - Troponin feedback for `TNNP` and `Gaur`, scalar and batched, and from
   `LandNiederer` and `LandNiedererBatched`: with `troponinFeedback yes` the
   tension model's troponin binding rate replaces the ionic model's own
