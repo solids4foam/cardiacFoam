@@ -267,6 +267,7 @@ breaks existing cases with **Breaking**.
 
 ### Removed
 
+- The utility `setFibreField`; fibre fields come from fiberFOAM.
 - **Breaking** `couplingSignal` in `activeTensionProperties`: each tension
   model reads its own signal (`Vm` for NashPanfilov, `Cai` for the Land
   models); the key, whose only valid value was that signal, is not read.
@@ -291,10 +292,9 @@ breaks existing cases with **Breaking**.
   states in its error control (unchanged in a single-cell `RKF45` run).
 - **Breaking:** key-level checks of the electro dictionaries in C++. A
   misspelled optional key is not reported by the solver (#117).
-- **Breaking:** the face fibre field `f0f`, which nothing reads:
-  `setFibreField` no longer writes it, the utility `interpolateFibreField`,
-  which only made it from `f0`, is removed, and the tutorials no longer ship
-  or make it (#129).
+- **Breaking:** the face fibre field `f0f`, which nothing reads: the utility
+  `interpolateFibreField`, which only made it from `f0`, is removed, and the
+  tutorials no longer ship or make it (#129).
 
 ## [0.1] - 2026-12-10
 
