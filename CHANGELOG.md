@@ -12,6 +12,10 @@ breaks existing cases with **Breaking**.
 
 ### Added
 
+- `activeTensionModel RDQ20MF`: the mean-field active-tension model of
+  Regazzoni et al. (2020), 20 states, driven by calcium, stretch and stretch
+  rate. Scalar only. It returns its troponin binding rate with
+  `troponinFeedback yes`.
 - Troponin feedback for `TNNP` and `Gaur`, scalar and batched, and from
   `LandNiederer` and `LandNiedererBatched`: with `troponinFeedback yes` the
   tension model's troponin binding rate replaces the ionic model's own

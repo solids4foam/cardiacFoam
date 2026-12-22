@@ -9,6 +9,7 @@ Cell-level models of the mechanical response: the same kind of model as the ioni
 | `NashPanfilov` / `NashPanfilovBatched` | phenomenological tension, driven by `Vm` | Nash and Panfilov (2004), Progress in Biophysics and Molecular Biology, [doi:10.1016/j.pbiomolbio.2004.01.016](https://doi.org/10.1016/j.pbiomolbio.2004.01.016) |
 | `LandNiederer` / `LandNiedererBatched` | the seven-state intact-human model, driven by `Cai` | Land et al. (2017), Journal of Molecular and Cellular Cardiology, [doi:10.1016/j.yjmcc.2017.03.008](https://doi.org/10.1016/j.yjmcc.2017.03.008) |
 | `LandNiedererTWorld` / `LandNiedererTWorldBatched` | the six-state contraction subsystem of T-World, driven by `Cai` | Tomek et al. (2025), bioRxiv, [doi:10.1101/2025.03.24.645031](https://doi.org/10.1101/2025.03.24.645031) |
+| [`RDQ20MF`](RDQ20MF/README.md) | the mean-field RDQ20 model of cooperative regulatory units and crossbridges, 20 states, driven by `Cai` | Regazzoni et al. (2020), PLOS Computational Biology, [doi:10.1371/journal.pcbi.1008294](https://doi.org/10.1371/journal.pcbi.1008294) |
 | `ManufacturedElectromechanics` | manufactured-solution model for verification, driven by `Vm` | — |
 
 In an assembled reaction, tension reads trial voltage or calcium at each
@@ -32,7 +33,7 @@ model runs on the device with it, with `euler` and troponin feedback off
 (see [`cellOdeModels`](../cellOdeModels/README.md#device)); otherwise on the
 host, where `auto` selects the host and `cuda` stops.
 `maxLambdaRate` bounds the fibre stretch rate supplied to the Land models
-in s^-1. It defaults to `20`: the rate is computed explicitly from the previous
+and `RDQ20MF` in s^-1. It defaults to `20`: the rate is computed explicitly from the previous
 step, and without the cap the coupled solve can become unstable. Set
 `maxLambdaRate 1e15` for the uncapped model.
 After the first CUDA update, batched state/rate/algebraic arrays remain on the
@@ -54,7 +55,8 @@ The tension models keep a clamp only where a run can reach it. Those that remain
 | --- | --- | --- |
 | `NashPanfilov` | `u = (Vm - Vr)/(Vp - Vr)` clamped to [0, 1] | reached every beat: the resting `Vm` of TNNP, ToRORd and Grandi is below `Vr = -80 mV` (negative tension without the clamp) and the upstroke overshoots `Vp = +20 mV` |
 | `LandNiederer`, `LandNiedererTWorld` (scalar and batched) | `TRPN` (`Ca_TRPN`) floored at 1e-15 (1e-12) before `TRPN^(-nperm/2)` | reached at the start: `TRPN` starts at 0, where the power is undefined; the published `min(100, ...)` then gives the same factor |
-| the same four models | stretch rate limited to `+-maxLambdaRate` (`activeTensionModel/landStretchRate.H`) | the mechanics predictor can produce unphysical stretch rates that destabilise the coupled solve |
+| the same four models and `RDQ20MF` | stretch rate limited to `+-maxLambdaRate` (`activeTensionModel/landStretchRate.H`) | the mechanics predictor can produce unphysical stretch rates that destabilise the coupled solve |
+| `RDQ20MF` | a conditional rate is 0 when its state has a probability below 1e-12 | published; reached at the start, where all units are in one state |
 | `LandNiederer` | `XS`, `XW`, `TRPN >= 0`, `lambda <= 1.2`, `Lfac >= 0`, `dl <= 0.2` | published (Land 2017) |
 
 ## Device functor of a mounted model
@@ -84,6 +86,7 @@ src/activeTensionModels/
 ├── NashPanfilov/
 ├── LandNiederer/
 ├── LandNiedererTWorld/
+├── RDQ20MF/
 └── <Name>Batched/        # the batched version of each model
 ```
 

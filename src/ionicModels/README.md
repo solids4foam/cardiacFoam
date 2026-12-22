@@ -248,7 +248,7 @@ A model takes a signal from another model only where its own equations
 read it: its family information lists those signals (`takesSignals`), and
 its equations receive the values of the cell system's signals. `TWorld`,
 `TNNP` and `Gaur` read the troponin binding rate of a tension model
-(`LandNiederer`, `LandNiedererTWorld`): with `troponinFeedback` on, that
+(`LandNiederer`, `LandNiedererTWorld`, `RDQ20MF`): with `troponinFeedback` on, that
 rate replaces the model's own troponin binding in the calcium balance.
 
 - `TWorld`: the rate replaces the binding rate of its troponin state.
