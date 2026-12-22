@@ -201,6 +201,30 @@ void Foam::GaurBatched::evaluateHotPathState
 }
 
 
+void Foam::GaurBatched::evaluateHotPathWithSignals
+(
+    const label cellI,
+    const scalar modelTime,
+    const scalarUList& stateValues,
+    scalarUList& rateValues,
+    scalarUList& supportValues,
+    const scalar* signals
+) const
+{
+    evaluateHotPathKernel
+    (
+        [signals](auto&&... a)
+        {
+            GaurComputeVariablesBatch
+            (
+                a..., &signals[int(CouplingSignal::TROPONIN_BINDING_RATE)]
+            );
+        },
+        cellI, modelTime, stateValues, rateValues, supportValues
+    );
+}
+
+
 void Foam::GaurBatched::derivatives
 (
     const scalar t,

@@ -117,6 +117,8 @@ protected:
     virtual void downloadCUDATension(scalarField& Ta) const override;
 #endif
 
+    label troponinStateIndex() const override { return TRPN; }
+
 public:
 
     OverrideTypeName("LandNiedererBatched");

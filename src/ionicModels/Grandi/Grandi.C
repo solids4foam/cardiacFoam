@@ -174,7 +174,10 @@ const Foam::ionicModelFamilyInfo& Foam::Grandi::familyInfo() const
     return GrandiFamilyInfo();
 }
 
-Foam::scalar Foam::Grandi::finishPoint(label i, scalar tEnd)
+Foam::scalar Foam::Grandi::finishPoint
+(
+    label i, scalar tEnd, const scalar*
+)
 {
     scalarField& STATESI = STATES_[i];
     scalarField& ALGEBRAICI = ALGEBRAIC_[i];
@@ -233,7 +236,8 @@ void Foam::Grandi::evaluateIonicCurrent
 
 void Foam::Grandi::nativeRates
 (
-    label i, scalar t, const scalar* y, scalar* dydt
+    label i, scalar t, const scalar* y, scalar* dydt,
+    const scalar*
 ) const
 {
     scalarField ALGEBRAIC_TMP(NUM_ALGEBRAIC, 0.0);

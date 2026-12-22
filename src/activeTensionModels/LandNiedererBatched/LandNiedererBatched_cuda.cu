@@ -41,7 +41,7 @@ struct landNiedererMountedRates
     const double* constants;
     double driveScale;
     double cap;
-    static constexpr int troponinState = -1;
+    static constexpr int troponinState = TRPN;
 
     __device__ double operator()
     (

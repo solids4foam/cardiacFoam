@@ -61,6 +61,16 @@ class GaurBatched final
     GaurBatched(const GaurBatched&) = delete;
     void operator=(const GaurBatched&) = delete;
 
+public:
+
+    //- The two cytosolic calcium regions, mixed by volume for the
+    //  published calcium
+    label calcium2StateIndex() const override { return cai2; }
+    scalar calcium1Fraction() const override
+    {
+        return CONSTANTS_[AC_vmyo1frac];
+    }
+
 protected:
 
     virtual scalar ionicCurrentFromEvaluation
@@ -95,6 +105,16 @@ protected:
         const scalarUList& stateValues,
         scalarUList& rateValues,
         scalarUList& supportValues
+    ) const override final;
+
+    virtual void evaluateHotPathWithSignals
+    (
+        const label cellI,
+        const scalar modelTime,
+        const scalarUList& stateValues,
+        scalarUList& rateValues,
+        scalarUList& supportValues,
+        const scalar* signals
     ) const override final;
 
 public:

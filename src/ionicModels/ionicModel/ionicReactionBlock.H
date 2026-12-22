@@ -49,16 +49,29 @@ private:
     {
         const auto& u = model_.familyInfo();
         stage[CouplingSignal::VM] = read(u.voltageStateI)*u.spanMv - u.offsetMv;
-        if (calcium() >= 0) stage[CouplingSignal::CAI] = read(calcium());
+        if (calcium() < 0) return;
+        const label c2 = model_.calcium2StateIndex();
+        stage[CouplingSignal::CAI] =
+            model_.cytosolicCalcium(read(calcium()), c2 < 0 ? 0 : read(c2));
     }
 
 public:
     explicit ionicSignalBlock(Model& model) : model_(model) {}
 
+    //- Signals of other models the model's equations read in this system
+    couplingSignalSet requiredSignals(unsigned exchanges) const override
+    {
+        return model_.familyInfo().takesSignals & exchanges;
+    }
+
+    //- The stage's signal values for the model's equations, or null when
+    //  the model reads none here
+    const scalar* signals(const cellSignals& stage, unsigned exchanges) const
+    {
+        return requiredSignals(exchanges) ? stage.value : nullptr;
+    }
+
     label cellSize(unsigned) const override { return model_.familyInfo().nStates; }
-    // A model takes a signal of another model only where its own
-    // equations have the switch for it.
-    couplingSignalSet requiredSignals(unsigned) const override { return 0; }
     unsigned stateSignals() const override
     {
         return couplingSignalBit(CouplingSignal::VM)
@@ -114,13 +127,16 @@ public:
     void cellRates
     (
         label i, scalar t, const scalar* y, scalar* rates,
-        const cellOdeInputs& input, cellSignals&, unsigned
+        const cellOdeInputs& input, cellSignals& stage, unsigned exchanges
     ) const override
     {
         const auto& u = model_.familyInfo();
         const scalar nativeTime =
             Model::trialTime(model_.stimulusProtocol(), input, t/u.timeDivisor, t);
-        model_.trialRates(i, nativeTime, y, rates);
+        model_.trialRates
+        (
+            i, nativeTime, y, rates, this->signals(stage, exchanges)
+        );
         if (u.timeDivisor != 1)
         {
             for (label j=0; j<u.nStates; ++j)
@@ -145,6 +161,12 @@ class batchedIonicReactionBlock final : public ionicSignalBlock<Model>
 public:
     using ionicSignalBlock<Model>::ionicSignalBlock;
 
+    //- The rates at a substep's midpoint would miss the other models'
+    //  signals
+    bool supports(cellOdeMethods::method m, unsigned exchanges) const override
+    {
+        return m != cellOdeMethods::rushLarsen2 || !this->requiredSignals(exchanges);
+    }
     void publishBatch(const cellBatch& batch) const override
     {
         model_.reactionVoltage(batch);

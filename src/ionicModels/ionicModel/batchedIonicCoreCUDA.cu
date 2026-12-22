@@ -42,6 +42,8 @@ namespace
         const double span,
         const double offset,
         const int caiStateI,
+        const int cai2StateI,
+        const double cai1Fraction,
         double* vm,
         double* cai
     )
@@ -54,8 +56,11 @@ namespace
           - offset;
         if (caiStateI >= 0)
         {
-            cai[cellI] =
+            const double c1 =
                 states[static_cast<std::size_t>(caiStateI)*nCells + cellI];
+            cai[cellI] = cai2StateI < 0 ? c1
+              : cai1Fraction*c1 + (1 - cai1Fraction)
+               *states[static_cast<std::size_t>(cai2StateI)*nCells + cellI];
         }
     }
 }
@@ -68,6 +73,8 @@ void launchBatchedPublishKernel
     const double span,
     const double offset,
     const int caiStateI,
+    const int cai2StateI,
+    const double cai1Fraction,
     double* d_vm,
     double* d_cai
 )
@@ -76,7 +83,8 @@ void launchBatchedPublishKernel
     constexpr int blockSize = 256;
     batchedPublishKernel<<<(nCells + blockSize - 1)/blockSize, blockSize>>>
     (
-        d_states, nCells, vmStateI, span, offset, caiStateI, d_vm, d_cai
+        d_states, nCells, vmStateI, span, offset, caiStateI, cai2StateI,
+        cai1Fraction, d_vm, d_cai
     );
     CARDIAC_CUDA_CHECK(cudaGetLastError());
 }

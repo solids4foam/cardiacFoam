@@ -541,6 +541,52 @@ protected:
     //  kernel of the model, as a batch of one. kernel forwards its arguments
     //  to <Model>ComputeVariablesBatch, which fixes the model; it is the call
     //  the device makes, so host and device evaluate the same expressions.
+    //- Hot path with the values of the cell system's signals (indexed by
+    //  CouplingSignal). A model with takesSignals overrides it and passes
+    //  the values its equations read to its kernel.
+    virtual void evaluateHotPathWithSignals
+    (
+        const label cellI,
+        const scalar modelTime,
+        const scalarUList& stateValues,
+        scalarUList& rateValues,
+        scalarUList& supportValues,
+        const scalar* signals
+    ) const
+    {
+        evaluateHotPathState
+        (
+            cellI, modelTime, stateValues, rateValues, supportValues
+        );
+    }
+
+    void evaluateHotPathStateWithSignals
+    (
+        const label cellI,
+        const scalar modelTime,
+        const scalarUList& stateValues,
+        scalarUList& rateValues,
+        scalarUList& supportValues,
+        const cellSignals& lane,
+        const unsigned exchanges
+    ) const override
+    {
+        const scalar* signals = reaction_.signals(lane, exchanges);
+        if (signals)
+        {
+            evaluateHotPathWithSignals
+            (
+                cellI, modelTime, stateValues, rateValues, supportValues,
+                signals
+            );
+            return;
+        }
+        evaluateHotPathState
+        (
+            cellI, modelTime, stateValues, rateValues, supportValues
+        );
+    }
+
     template<class Kernel>
     void evaluateHotPathKernel
     (

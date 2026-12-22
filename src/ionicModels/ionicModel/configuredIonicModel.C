@@ -27,7 +27,7 @@ void configuredIonicModel::derivatives
     scalar t, const scalarField& y, scalarField& rates
 ) const
 {
-    nativeRates(activeIntegrationPoint_, t, y.cdata(), rates.data());
+    nativeRates(activeIntegrationPoint_, t, y.cdata(), rates.data(), nullptr);
 }
 
 void configuredIonicModel::solveODE
@@ -50,7 +50,7 @@ void configuredIonicModel::solveODE
         scalar& h = step()[i];
         h = min(h, interval);
         odeSolver().solve(from, to, STATES_[i], h);
-        Im[i] = finishPoint(i, to);
+        Im[i] = finishPoint(i, to, nullptr);
         if (i == 0) debugPrintFields(i, from, to, h);
     }
 }

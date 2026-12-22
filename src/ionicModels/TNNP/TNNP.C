@@ -47,17 +47,22 @@ namespace Foam
 {
     const ionicModelFamilyInfo& TNNPFamilyInfo()
     {
-        static const ionicModelFamilyInfo info
+        static const ionicModelFamilyInfo info = []()
         {
-            NUM_CONSTANTS,
-            NUM_STATES,
-            NUM_ALGEBRAIC,
-            TNNP_CONSTANTS_NAMES,
-            TNNP_STATES_NAMES,
-            TNNP_ALGEBRAIC_NAMES,
-            V,
-            Ca_i
-        };
+            ionicModelFamilyInfo i
+            {
+                NUM_CONSTANTS,
+                NUM_STATES,
+                NUM_ALGEBRAIC,
+                TNNP_CONSTANTS_NAMES,
+                TNNP_STATES_NAMES,
+                TNNP_ALGEBRAIC_NAMES,
+                V,
+                Ca_i
+            };
+            i.takesSignals = couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE);
+            return i;
+        }();
         return info;
     }
 }
@@ -237,7 +242,10 @@ const Foam::ionicModelFamilyInfo& Foam::TNNP::familyInfo() const
     return TNNPFamilyInfo();
 }
 
-Foam::scalar Foam::TNNP::finishPoint(label i, scalar tEnd)
+Foam::scalar Foam::TNNP::finishPoint
+(
+    label i, scalar tEnd, const scalar* signals
+)
 {
     scalarField& STATESI = STATES_[i];
     scalarField& ALGEBRAICI = ALGEBRAIC_[i];
@@ -261,7 +269,8 @@ Foam::scalar Foam::TNNP::finishPoint(label i, scalar tEnd)
         STATESI.data(),
         ALGEBRAICI.data(),
         solveVmWithinODESolver(),
-        stimulusProtocol()
+        stimulusProtocol(),
+        signals ? &signals[int(CouplingSignal::TROPONIN_BINDING_RATE)] : nullptr
     );
     return ALGEBRAICI[Iion_cm];
 }
@@ -304,7 +313,8 @@ void Foam::TNNP::evaluateIonicCurrent
 
 void Foam::TNNP::nativeRates
 (
-    label i, scalar t, const scalar* y, scalar* dydt
+    label i, scalar t, const scalar* y, scalar* dydt,
+    const scalar* signals
 ) const
 {
     scalarField ALGEBRAIC_TMP(NUM_ALGEBRAIC, 0.0);
@@ -317,7 +327,8 @@ void Foam::TNNP::nativeRates
         const_cast<scalar*>(y),
         ALGEBRAIC_TMP.data(),
         solveVmWithinODESolver(),
-        stimulusProtocol()
+        stimulusProtocol(),
+        signals ? &signals[int(CouplingSignal::TROPONIN_BINDING_RATE)] : nullptr
     );
 
     if (!solveVmWithinODESolver())

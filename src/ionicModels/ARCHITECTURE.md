@@ -135,11 +135,12 @@ model. `ionicSignalBlock` publishes the full native state of every
 configured model: voltage as a state signal and calcium when the model
 has a cytosolic calcium state. `ionicReactionBlock` adds the rates of a
 scalar model; `batchedIonicReactionBlock` lets a batched model advance its
-own block. T-World provides its
-own block. It has no cross-bridge states and no tension of its own (a
-tension model provides them); its troponin occupancy is its own state,
-left out with troponin feedback, when `LandNiedererTWorld` returns the
-binding rate.
+own block. A model reads another model's signal only through its family's
+`takesSignals`: its block requires them, and its rates receive the values
+of the cell system's signals (`nativeRates`, `finishPoint`, and the batched
+`evaluateHotPathWithSignals`). T-World has no cross-bridge states and no
+tension of its own (a tension model provides them); with troponin feedback
+its troponin occupancy follows the binding rate the tension model returns.
 
 The core calls further hooks:
 

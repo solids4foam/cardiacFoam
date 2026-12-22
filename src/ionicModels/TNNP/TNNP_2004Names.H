@@ -80,6 +80,7 @@ enum CONSTANTS_INDEX {
     tauSSigmoidShift,
     tauSSigmoidScale,
     tauSOffset,
+    Tn_c_max,
 
     NUM_CONSTANTS};
 
@@ -187,6 +188,18 @@ void
 TNNPinitConsts(double* CONSTANTS, double* RATES, double *STATES, int tissueFlag, const Foam::dictionary& stimulus);
 void
 TNNPcomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STATES, double* ALGEBRAIC, bool solveVmWithinODESolver, const Foam::StimulusProtocol& stimulus);
+//- Rates of the TNNP states; troponinBindingRate is a tension model's
+//  troponin binding rate (1/ms) with troponin feedback, else null
 void
-TNNPcomputeRates(double VOI, double* CONSTANTS, double* RATES, double* STATES, double* ALGEBRAIC, bool solveVmWithinODESolver, const Foam::StimulusProtocol& stimulus);
+TNNPcomputeRates
+(
+    double VOI,
+    double* CONSTANTS,
+    double* RATES,
+    double* STATES,
+    double* ALGEBRAIC,
+    bool solveVmWithinODESolver,
+    const Foam::StimulusProtocol& stimulus,
+    const double* troponinBindingRate = nullptr
+);
 

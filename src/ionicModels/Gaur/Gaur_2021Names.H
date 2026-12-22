@@ -378,5 +378,18 @@ enum CONSTANTS_INDEX {
 void
 GaurinitConsts(double* CONSTANTS,double* RATES,double* STATES,int tissueFlag,const Foam::dictionary& stimulus);
 
+//- Rates of the Gaur states; troponinBindingRate is a tension model's
+//  troponin binding rate (1/ms) with troponin feedback, else null. The
+//  calcium it binds is taken from each region in proportion to cai_k/cai_avg.
 void
-GaurcomputeVariables(double VOI,double* CONSTANTS,double* RATES,double* STATES,double* ALGEBRAIC,bool solveVmWithinODESolver, const Foam::StimulusProtocol& stimulus);
+GaurcomputeVariables
+(
+    double VOI,
+    double* CONSTANTS,
+    double* RATES,
+    double* STATES,
+    double* ALGEBRAIC,
+    bool solveVmWithinODESolver,
+    const Foam::StimulusProtocol& stimulus,
+    const double* troponinBindingRate = nullptr
+);

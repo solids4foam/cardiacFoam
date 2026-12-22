@@ -100,6 +100,10 @@ struct ionicModelFamilyInfo
     batchedDeviceLauncher deviceLauncher = nullptr;
     unsigned deviceVariants = 0;
 
+    //- Signals of other models (couplingSignalBit) the model's equations
+    //  read when the case selects them
+    unsigned takesSignals = 0;
+
     //- Gate, fast-state and coupled-pair tables of the model, from its
     //  compile-time state tables
     template<class Tables>

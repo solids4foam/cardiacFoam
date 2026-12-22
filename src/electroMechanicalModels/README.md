@@ -102,9 +102,9 @@ restart files. Pre-pacing paces one single cell per member and main
 tissue, and seeds each member's cells and their tension states.
 
 Set `troponinFeedback yes;` in `constant/activeTensionProperties`
-for same-stage binding feedback from `LandNiedererTWorld` to `TWorld`.
-The default is off. TNNP drives tension one way, even with the same
-integration stages.
+for same-stage binding feedback from a Land model (`LandNiederer`,
+`LandNiedererTWorld`) to an ionic model that reads it (`TWorld`, `TNNP`,
+`Gaur`). The default is off.
 An incompatible feedback request fails at setup. `batchSize` sets the
 CPU traversal width. Each model retains its integration settings.
 

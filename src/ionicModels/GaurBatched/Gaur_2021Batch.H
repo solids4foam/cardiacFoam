@@ -92,7 +92,8 @@ CARDIAC_HOST_DEVICE inline void GaurComputeVariablesBatch
     double*       __restrict__ RATES_SoA,
     double*       __restrict__ SUPPORT_SoA,
     const bool solveVmWithinODESolver,
-    const StimulusProtocolPOD& stimulus
+    const StimulusProtocolPOD& stimulus,
+    const double* bindingRates = nullptr
 )
 {
     // First-full evaluation and fixed effective voltage/constants are required.
@@ -196,6 +197,7 @@ CARDIAC_HOST_DEVICE inline void GaurComputeVariablesBatch
     const double c_kmcsqn = CONSTANTS[AC_kmcsqn];
     const double c_kmtrpn = CONSTANTS[AC_kmtrpn];
     const double c_trpnmax = CONSTANTS[AC_trpnmax];
+    const double c_vmyo1frac = CONSTANTS[AC_vmyo1frac];
 
     const int cell_v_BASE = cell_v * N;
     const int nai_BASE = nai * N;
@@ -493,8 +495,19 @@ CARDIAC_HOST_DEVICE inline void GaurComputeVariablesBatch
         const double Jup2 = (1.0 - fJupp) * Jupnp2 + fJupp * Jupp2 - Jleak;
 
         const double Bcacsr = 1.0 / (1.0 + c_csqnmax * c_kmcsqn / ((c_kmcsqn + s_cacsr) * (c_kmcsqn + s_cacsr)));
-        const double Bcai = 1.0 / (1.0 + c_cmdnmax * c_kmcmdn / ((c_kmcmdn + s_cai) * (c_kmcmdn + s_cai)) + c_trpnmax * c_kmtrpn / ((c_kmtrpn + s_cai) * (c_kmtrpn + s_cai)));
-        const double Bcai2 = 1.0 / (1.0 + c_cmdnmax * c_kmcmdn / ((c_kmcmdn + s_cai2) * (c_kmcmdn + s_cai2)) + c_trpnmax * c_kmtrpn / ((c_kmtrpn + s_cai2) * (c_kmtrpn + s_cai2)));
+        const double trpnRapid = bindingRates ? 0.0 : c_trpnmax;
+        double trpnFlux1 = 0.0;
+        double trpnFlux2 = 0.0;
+        if (bindingRates)
+        {
+            const double caiAvg =
+                c_vmyo1frac * s_cai + (1.0 - c_vmyo1frac) * s_cai2;
+            const double flux = c_trpnmax * bindingRates[cellI - beginCell];
+            trpnFlux1 = caiAvg > 0.0 ? flux * s_cai / caiAvg : flux;
+            trpnFlux2 = caiAvg > 0.0 ? flux * s_cai2 / caiAvg : flux;
+        }
+        const double Bcai = 1.0 / (1.0 + c_cmdnmax * c_kmcmdn / ((c_kmcmdn + s_cai) * (c_kmcmdn + s_cai)) + trpnRapid * c_kmtrpn / ((c_kmtrpn + s_cai) * (c_kmtrpn + s_cai)));
+        const double Bcai2 = 1.0 / (1.0 + c_cmdnmax * c_kmcmdn / ((c_kmcmdn + s_cai2) * (c_kmcmdn + s_cai2)) + trpnRapid * c_kmtrpn / ((c_kmtrpn + s_cai2) * (c_kmtrpn + s_cai2)));
         const double Bcajsr = 1.0 / (1.0 + c_csqnmax * c_kmcsqn / ((c_kmcsqn + s_cajsr) * (c_kmcsqn + s_cajsr)));
         const double Bcass = 1.0 / (1.0 + c_BSRmax * c_KmBSR / ((c_KmBSR + s_cass) * (c_KmBSR + s_cass)) + c_BSLmax * c_KmBSL / ((c_KmBSL + s_cass) * (c_KmBSL + s_cass)));
 
@@ -505,10 +518,10 @@ CARDIAC_HOST_DEVICE inline void GaurComputeVariablesBatch
         const double diff_nass = -(ICaNa + 3.0 * INaCa_ss_val) * c_Acap / (2.0 * c_F * c_vss) - JdiffNa;
 
         const double diff_cacsr = Bcacsr * (Jtr2 - s_CICR_Jrel2);
-        const double diff_cai = Bcai * (-(IpCa_val + ICab_val - 2.0 * INaCa_i_val) * c_Acap / (2.0 * 2.0 * c_F * c_vmyo1) - Jup * c_vnsr1 / c_vmyo1 + Jdiff * c_vss / c_vmyo1 - Jgap);
+        const double diff_cai = Bcai * (-(IpCa_val + ICab_val - 2.0 * INaCa_i_val) * c_Acap / (2.0 * 2.0 * c_F * c_vmyo1) - Jup * c_vnsr1 / c_vmyo1 + Jdiff * c_vss / c_vmyo1 - Jgap - trpnFlux1);
         // Gap flux scaled by vmyo1/vmyo2 to conserve calcium; the
         // published CellML scales it by vmyo2/vmyo1.
-        const double diff_cai2 = Bcai2 * (s_CICR_Jrel2 * (c_vcsr / c_vmyo2) + Jgap * c_vmyo1 / c_vmyo2 - Jup2 * c_vnsr2 / c_vmyo2);
+        const double diff_cai2 = Bcai2 * (s_CICR_Jrel2 * (c_vcsr / c_vmyo2) + Jgap * c_vmyo1 / c_vmyo2 - Jup2 * c_vnsr2 / c_vmyo2 - trpnFlux2);
         const double diff_cajsr = Bcajsr * (Jtr - Jrel);
         const double diff_cass = Bcass * (-(ICaL_val - 2.0 * INaCa_ss_val) * c_Acap / (2.0 * 2.0 * c_F * c_vss) + Jrel * c_vjsr / c_vss - Jdiff);
 

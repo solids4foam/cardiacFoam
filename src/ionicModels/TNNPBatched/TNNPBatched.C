@@ -202,6 +202,30 @@ void Foam::TNNPBatched::evaluateHotPathState
 }
 
 
+void Foam::TNNPBatched::evaluateHotPathWithSignals
+(
+    const label cellI,
+    const scalar modelTime,
+    const scalarUList& stateValues,
+    scalarUList& rateValues,
+    scalarUList& supportValues,
+    const scalar* signals
+) const
+{
+    evaluateHotPathKernel
+    (
+        [signals](auto&&... a)
+        {
+            TNNPComputeVariablesBatch
+            (
+                a..., &signals[int(CouplingSignal::TROPONIN_BINDING_RATE)]
+            );
+        },
+        cellI, modelTime, stateValues, rateValues, supportValues
+    );
+}
+
+
 void Foam::TNNPBatched::derivatives
 (
     const scalar t,

@@ -174,7 +174,10 @@ const Foam::ionicModelFamilyInfo& Foam::Stewart::familyInfo() const
     return StewartFamilyInfo();
 }
 
-Foam::scalar Foam::Stewart::finishPoint(label i, scalar tEnd)
+Foam::scalar Foam::Stewart::finishPoint
+(
+    label i, scalar tEnd, const scalar*
+)
 {
     scalarField& STATESI = STATES_[i];
     scalarField& ALGEBRAICI = ALGEBRAIC_[i];
@@ -233,7 +236,8 @@ void Foam::Stewart::evaluateIonicCurrent
 
 void Foam::Stewart::nativeRates
 (
-    label i, scalar t, const scalar* y, scalar* dydt
+    label i, scalar t, const scalar* y, scalar* dydt,
+    const scalar*
 ) const
 {
     scalarField ALGEBRAIC_TMP(NUM_ALGEBRAIC, 0.0);

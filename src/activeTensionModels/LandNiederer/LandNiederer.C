@@ -127,6 +127,7 @@ void LandNiederer::cellRates
         stage[CouplingSignal::STRETCH], limitedStretchRate(stage, maxLambdaRate_)
     );
     stage[CouplingSignal::ACTIVE_TENSION] = a[AV_Ta];
+    publishTroponinRate(rates, stage);
 }
 
 void LandNiederer::acceptReaction

@@ -57,7 +57,9 @@ void launchBatchedEulerStepKernel(const batchedDeviceArgs& args);
 void launchBatchedScaleIonKernel(const batchedDeviceArgs& args);
 
 //- Voltage (mV, state*span - offset) and calcium of every cell into the
-//  signal rows vm and cai of a cell system; no calcium when caiStateI < 0
+//  signal rows vm and cai of a cell system; no calcium when caiStateI < 0.
+//  With cai2StateI >= 0 the calcium is the volume mix
+//  cai1Fraction*cai + (1 - cai1Fraction)*cai2.
 void launchBatchedPublishKernel
 (
     const double* d_states,
@@ -66,6 +68,8 @@ void launchBatchedPublishKernel
     double span,
     double offset,
     int caiStateI,
+    int cai2StateI,
+    double cai1Fraction,
     double* d_vm,
     double* d_cai
 );
