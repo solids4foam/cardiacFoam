@@ -43,20 +43,10 @@ void configureMyocardiumDomain
 )
 {
     const torsoCoupling::type coupling = dictionaries.torsoCoupling();
-    const dictionary* conductionSystemPtr = dictionaries.conductionSystemPtr();
 
     system.setMyocardium
     (
-        myocardiumDomainInterface::New
-        (
-            mesh,
-            dictionaries.myocardiumModel(),
-            dictionaries.myocardium(),
-            dictionaries.ionicPtr() ? &dictionaries.cellModel() : nullptr,
-            conductionSystemPtr ? *conductionSystemPtr : dictionary::null,
-            initialDeltaT,
-            coupling == torsoCoupling::type::bath
-        ).ptr()
+        myocardiumDomainInterface::New(mesh, dictionaries, initialDeltaT).ptr()
     );
 
     if (system.myocardium().hasExtracellularPotential())

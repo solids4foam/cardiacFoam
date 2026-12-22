@@ -97,12 +97,8 @@ public:
     eikonalMyocardiumDomain
     (
         const fvMesh& supportMesh,
-        const word& model,
-        const dictionary& myocardiumDict,
-        const dictionary* cellModelPtr,
-        const dictionary& conductionSystem,
-        const scalar initialDeltaT,
-        const bool externalPhiE
+        const electroDictionaries& dicts,
+        const scalar initialDeltaT
     );
 
     virtual ~eikonalMyocardiumDomain();
@@ -238,47 +234,7 @@ public:
         return true;
     }
 
-    virtual void bindCellReaction
-    (
-        activeTensionModel&,
-        const dictionary& options,
-        const scalarField&,
-        scalarField&,
-        bool
-    ) override
-    {
-        FatalIOErrorInFunction(options)
-            << "This domain cannot assemble a cell reaction."
-            << exit(FatalIOError);
-    }
-
-    virtual bool needsActiveTension() const override
-    {
-        return false;
-    }
-
-    virtual void prePace(activeTensionModel*, const dictionary&) override
-    {}
-
     virtual reactionDiffusionDomain* reactionDiffusion() override
-    {
-        return nullptr;
-    }
-
-    virtual bool readRestartState() override
-    {
-        return false;
-    }
-
-    virtual void writeRestartState() const override
-    {}
-
-    virtual bool hasExtracellularPotential() const override
-    {
-        return false;
-    }
-
-    virtual const ElectromechanicalSignalProvider* provider() const override
     {
         return nullptr;
     }

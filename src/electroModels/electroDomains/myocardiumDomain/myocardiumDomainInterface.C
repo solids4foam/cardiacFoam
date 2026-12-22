@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "myocardiumDomainInterface.H"
+#include "electroDictionaries.H"
 
 namespace Foam
 {
@@ -30,32 +31,40 @@ Foam::autoPtr<Foam::myocardiumDomainInterface>
 Foam::myocardiumDomainInterface::New
 (
     const fvMesh& mesh,
-    const word& model,
-    const dictionary& myocardium,
-    const dictionary* cellModelPtr,
-    const dictionary& conductionSystem,
-    const scalar initialDeltaT,
-    const bool externalPhiE
+    const electroDictionaries& dicts,
+    const scalar initialDeltaT
 )
 {
+    const word& model = dicts.myocardiumModel();
     auto* ctorPtr = dictionaryConstructorTable(model);
 
     if (!ctorPtr)
     {
         FatalIOErrorInLookup
         (
-            myocardium,
+            dicts.myocardium(),
             "myocardiumModel",
             model,
             *dictionaryConstructorTablePtr_
         ) << exit(FatalIOError);
     }
 
-    return ctorPtr
-    (
-        mesh, model, myocardium, cellModelPtr, conductionSystem,
-        initialDeltaT, externalPhiE
-    );
+    return ctorPtr(mesh, dicts, initialDeltaT);
+}
+
+
+void Foam::myocardiumDomainInterface::bindCellReaction
+(
+    activeTensionModel&,
+    const dictionary& options,
+    const scalarField&,
+    scalarField&,
+    bool
+)
+{
+    FatalIOErrorInFunction(options)
+        << "This domain cannot assemble a cell reaction."
+        << exit(FatalIOError);
 }
 
 
