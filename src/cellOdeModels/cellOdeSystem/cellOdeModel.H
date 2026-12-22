@@ -124,11 +124,8 @@ struct cellBatch
     label point(label lane) const { return view->point(first+lane); }
 };
 
-// Lanes of a population advanced on the device, one thread per lane. The
-// population owns the signal rows on the device, signal-major: the row of
-// signal s holds count values from signals + s*count. A model's states stay
-// in its own device storage; pointMap (device) takes a lane to the model's
-// point, or is nullptr when lane and point coincide.
+// Lanes of a population advanced on the device, one thread per lane; signals
+// holds one row of count values per coupling signal
 struct cellDeviceBatch
 {
     label count = 0;
@@ -139,10 +136,8 @@ struct cellDeviceBatch
     unsigned exchanges = 0;
     //- Evaluation of the accepted state at the end of the interval
     bool observe = false;
-    //- Pulse windows (ms) of the cells excited at a given time
-    //  (cellOdeInputs::stimulusOn, stimulusOff), by lane, or nullptr when
-    //  every cell follows its model's protocol or a prescribed voltage. All
-    //  cells of a population are stimulated the same way.
+    //- Pulse windows (ms) by lane; nullptr when the cells follow the
+    //  model's protocol or a prescribed voltage
     const double* stimulusOn = nullptr;
     const double* stimulusOff = nullptr;
     double* row(const CouplingSignal s) const { return signals + int(s)*count; }
@@ -159,13 +154,11 @@ public:
     //- Publish the state signals of a range. The default gathers each
     //  lane from the storage view and calls publishCell.
     virtual void publishBatch(const cellBatch&) const;
-    //- Rates of a range at batch.time, written to the storage view, and
-    //  the rate signals. The default gathers each lane and calls cellRates.
-    //  A model with state signals only may evaluate in advanceBatch.
+    //- Rates of a range at batch.time, written to the storage view and the
+    //  rate signals; the default calls cellRates per lane
     virtual void batchRates(const cellBatch&) const;
-    //- Advance the states of a range over h (ms) from the substep start,
-    //  with the signals of the substep. Each model owns its update rule;
-    //  the default is explicit Euler with the rates of batchRates.
+    //- Advance the states of a range over h (ms) with the signals of the
+    //  substep; the default is explicit Euler with the rates of batchRates
     virtual void advanceBatch
     (
         const cellBatch&, scalar h, cellOdeMethods::method
@@ -176,10 +169,8 @@ public:
     {
         return true;
     }
-    //- Whether the model integrates its block with method m on the device,
-    //  from its own device storage, when it is on the device
-    //  (cellComponent::onDevice). The device stages below are called only
-    //  for such a model, for all lanes of the population at once.
+    //- Whether the model integrates its block with method m from its own
+    //  device storage; the device stages below run only for such a model
     virtual bool supportsDevice(cellOdeMethods::method, unsigned) const
     {
         return false;

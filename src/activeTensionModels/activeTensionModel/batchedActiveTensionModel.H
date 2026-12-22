@@ -312,8 +312,8 @@ public:
         return nativePlan_.components.front().scheme;
     }
     bool onDevice() const override;
-    //- A cell system on the host advances the host arrays: the model stays
-    //  on the host from then on
+    //- Keep the states on the host: the model's cells are mounted in a system
+    //  that runs on the host
     void useHost() override;
     cellStateView cellStorage(unsigned) override
     {

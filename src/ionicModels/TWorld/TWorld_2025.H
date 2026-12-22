@@ -1321,8 +1321,6 @@ TWorldcomputeVariables(double VOI, double* CONSTANTS, double* RATES, double* STA
     ALGEBRAIC[AV_Jserca_p] = pow(CONSTANTS[AC_Q10SRCaP], CONSTANTS[AC_Qpow]) * CONSTANTS[AC_Vmax_SRCaP] * ALGEBRAIC[AV_Vmax_mult] * (pow(STATES[cai] / CONSTANTS[AC_Kmf_p], CONSTANTS[AC_hillSRCaP]) - pow(STATES[casr] / CONSTANTS[AC_Kmr], CONSTANTS[AC_hillSRCaP])) / (1.0 + pow(STATES[cai] / CONSTANTS[AC_Kmf_p], CONSTANTS[AC_hillSRCaP]) + pow(STATES[casr] / CONSTANTS[AC_Kmr], CONSTANTS[AC_hillSRCaP]));
     ALGEBRAIC[AV_Jserca] = ALGEBRAIC[AV_Jserca_np] * (1.0 - ALGEBRAIC[AV_phosphorylationTotal]) + ALGEBRAIC[AV_Jserca_p] * ALGEBRAIC[AV_phosphorylationTotal];
 
-    // A cell mounted with troponin feedback holds no occupancy state: the
-    // tension model returns its binding rate.
     const double occupancy = compactOccupancy
         ? *compactOccupancy : STATES[contraction_Ca_TRPN];
     ALGEBRAIC[AV_d_contraction_Ca_TRPN] = bindingRate ? *bindingRate : CONSTANTS[AC_koff] * (pow(STATES[cai] * 1000.0 / CONSTANTS[AC_ca50], CONSTANTS[AC_TRPN_n]) * (1.0 - occupancy) - occupancy);

@@ -29,7 +29,7 @@ Time levels of the manufactured sources:
 - **The PDE source.** A verification model adds it at `t0 + dt` with either algorithm. The explicit update evaluates diffusion and `Iion` at `t0`, so its right-hand side mixes `t0` and `t0 + dt`. That is an O(Δt) term, within the first-order accuracy of the explicit update.
 - **The heart-only bidomain φe.** It is solved from the `Vm` at the start of the sweep, with its source at `t0 + dt`. This applies to the explicit update and to an implicit step with a single sweep (`nOuterCorrectors 1`, `nNonOrthogonalCorrectors 0`). In both cases φe lags `Vm` by one step, an O(Δt) error that a second sweep removes.
 
-In the implicit solve, PIMPLE `nOuterCorrectors` and `nNonOrthogonalCorrectors` repeat the same operation: they reassemble the `Vm` equation with updated explicit terms and solve it again. Neither evaluates the ionic current again, so only their product sets the number of solves. With a bath and `bathPredictorCorrector` on, `nOuterCorrectors` sets the number of `phiE`/`Vm` passes instead. With it off, the global `phiE` is solved once per step and the outer loop repeats only the `Vm` solve with that `phiE`.
+In the implicit solve, PIMPLE `nOuterCorrectors` and `nNonOrthogonalCorrectors` repeat the same operation: they reassemble the `Vm` equation with updated explicit terms and solve it again. Neither evaluates the ionic current again, so only their product sets the number of solves. With a bath and `bathPredictorCorrector` on, `nOuterCorrectors` sets the number of `phiE`/`Vm` passes instead. With it off, the global `phiE` is solved once per step and the outer loop repeats only the `Vm` solve with that `phiE`. `bathPredictorCorrector` is read from `myocardiumProperties` (default `true`), only with `torsoCoupling bath`; the PIMPLE `residualControl` must then name `phiE`.
 
 ## Ground and surface currents of the bath
 
@@ -52,6 +52,21 @@ torso
 - `surfaceCurrentPatches`: the normal current density into the conductor (A/m², negative out of it) of each patch, set as the gradient `J/(n.sigma.n)` of `phiE`. `J` is a `Function1` of time (s): a plain number is a constant; a `table` of `(time J)` pairs is linear between them and clamped outside; other types take the dictionary form, `<patch> { type square; ... }`. A `<patch>Coeffs` entry is rejected as an unknown patch.
 - The bath evaluates `J` at the end `t0 + dt` of each step, the time level of the implicit `Vm`/`phiE` pair, before every `phiE` solve of the step. The current of a patch is `J` times its area, which the log prints at start-up.
 - With `torsoCoupling leadField` each current must be a constant `Function1` (a plain number, `constant` or `zero`): the lead fields are built once, hold the surface currents only in the constant term of each channel, and the heart does not see them. Any other type is fatal there, even one whose values do not change.
+
+Further `extracellularPotentialDomain` behaviour:
+
+- A start-time `phiE` file whose patch types differ from the ground and surface-current patches is rejected.
+- Without a ground patch (pure Neumann) a verification model's `phiE` source leaves a discrete imbalance of the equation, which the reference cell absorbs; the domain reports it at every solve and projects nothing.
+- The heart `phiE` gets its patch types and wall-gradient states once, at construction, so its gradient stencils are built from final states.
+- `phiE`, `sigmaTotal` and `VmGlobal` are written through the normal electro-model output path at OpenFOAM output times.
+
+## Restart state of `myocardiumDomain`
+
+The ionic restart state is the state of the myocardium mesh: the whole mesh,
+or with a `cellZone` the `fvMeshSubset` of the zone, whose cells are the
+zone's in ascending order. The state file has one row per cell of that mesh,
+on each processor; `redistributeRestartState` moves it between the serial and
+processor directories by those rows.
 
 ## Folders
 

@@ -121,6 +121,24 @@ heterogeneity (`namedRegions` or `cellZoneRegions`, with per-region
 A region may only name a cell type the model has: a `myocyte` model accepts
 `myocyte` regions with overrides, and stops for any other baseline.
 
+`mode` is required whenever `ionicHeterogeneity` configures region-based
+heterogeneity; there is no default. `namedRegions` are field-value regions
+with optional blending (endo/M/epi transmural bands are three regions tiling
+`[0,1]`); `cellZoneRegions` assign cells by cell zone with hard boundaries.
+`gradientAxes` are optional named exponential-scaling axes (for example
+`apicobasal`), each composing multiplicatively on top of the transmural blend.
+To give a `myocyte`-only model endo/M/epi-like behaviour in a region, declare
+the region with `baseline myocyte` and layer an `ionicConstantOverrides.<name>`
+block on top for the constants that differ.
+
+Default tissue names are `epicardialCells`, `mCells`, `endocardialCells` and
+`myocyte`; the manufactured models take a `dimension` of `1D`, `2D` or `3D`
+instead of a tissue.
+
+`outputVariables { export (...); debug (...); }` in `ionicProperties` selects
+the variables exported to `volScalarField`s and those kept for debug output,
+from the state, algebraic, rate and constant names the model reports.
+
 A batched model uses the per-cell constants in its host evaluation, its
 Rush–Larsen support and its CUDA kernels; without heterogeneity it keeps the
 single set of constants. All twelve wrappers share the batched base's backend
@@ -243,6 +261,10 @@ rate replaces the model's own troponin binding in the calcium balance.
 For any other ionic model `troponinFeedback` stops at set-up, because no
 model consumes the rate.
 
+A batched model integrates its mounted block on fixed steps itself, with the
+time arithmetic, linear `Vm` extrapolant, per-cell substep and end
+evaluation of its own `solveODE` step.
+
 For example, pair `TNNP` with `LandNiederer` for calcium drive or with
 `NashPanfilov` for voltage drive. The CPU batch equivalents use
 `TNNPcompactBatched` with `LandNiedererBatched` or `NashPanfilovBatched`.
@@ -262,6 +284,6 @@ batchedCudaDetailedProfiling true;  // Default false: diagnostic runs only.
 For four Godunov ionic substeps, RL fusion reduces ten launches to five.
 OpenFOAM profiling records detailed `cardiac::ionic.cuda.*` host scopes when
 the diagnostic switch is enabled. Submission time excludes asynchronous kernel
-execution; `waitAndCurrentDownload` includes waiting for GPU work. Nested
-profile sections are not additive. Keep instrumented runs separate from
-unprofiled benchmarks.
+execution; use a CUDA trace for kernel durations. `waitAndCurrentDownload`
+includes waiting for GPU work. Nested profile sections are not additive.
+Keep instrumented runs separate from unprofiled benchmarks.

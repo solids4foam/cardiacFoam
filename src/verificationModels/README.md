@@ -6,10 +6,10 @@ Built-in verification: verifiers that compare a run with a manufactured solution
 
 | Folder | Verifiers |
 |---|---|
-| `monodomainVerification/` | `manufacturedFDAMonodomainVerifier`, `manufacturedGraphVerifier`, `manufacturedAnisotropicMonodomainVerifier` |
-| `bidomainVerification/` | `manufacturedFDABidomainVerifier` |
-| `bathBidomainVerification/` | `manufacturedFDABathBidomainVerifier` |
-| `eikonalVerification/` | `manufacturedEikonalVerifier` |
+| `monodomainVerification/` | `manufacturedFDAMonodomainVerifier`, `manufacturedGraphVerifier`, `manufacturedAnisotropicMonodomainVerifier`, `manufacturedShellMonodomainVerifier` |
+| `bidomainVerification/` | `manufacturedFDABidomainVerifier`, `manufacturedShellBidomainVerifier` |
+| `bathBidomainVerification/` | `manufacturedFDABathBidomainVerifier`, `manufacturedShellBathBidomainVerifier` |
+| `eikonalVerification/` | `manufacturedEikonalVerifier`, `manufacturedShellEikonalVerifier`, `manufacturedRadialEikonalVerifier` |
 | `ecgVerification/` | `manufacturedPseudoECGVerifier`, `manufacturedEikonalECGVerifier`, `manufacturedLeadFieldECGVerifier`, `manufacturedShellLeadFieldECGVerifier` |
 | `coupledVerification/` | `coupled1D3DMonodomainVerifier` |
 | `electromechanicsVerification/` | `manufacturedElectromechanicsVerifier` |

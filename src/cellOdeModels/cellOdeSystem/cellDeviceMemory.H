@@ -29,9 +29,8 @@ License
 namespace Foam
 {
 
-// Device arrays that the models of a population share: one signal row per
-// coupling signal, the cells' pulse windows and a device copy of each block's
-// point map. Built with CUDA only; the layout does not depend on the build.
+// Device arrays shared by the models of a population: signal rows, pulse
+// windows and the block point maps; built with CUDA only
 class cellDeviceMemory
 {
     label count_ = 0;

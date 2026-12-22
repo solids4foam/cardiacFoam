@@ -27,9 +27,8 @@ License
 namespace Foam
 {
 
-// One numerical method per block. Adaptive methods share a tableau and
-// acceptance decision. Fixed methods consume the same trial derivatives;
-// each model advances its own block (cellOdeModel::advanceBatch).
+// One numerical method per block; each model advances its own block
+// (cellOdeModel::advanceBatch)
 struct cellComponentIntegrator : cellOdeMethods
 {
     method scheme;
@@ -83,9 +82,8 @@ struct cellIntegrationPlan
         cellOdeMethods::method scheme;
     };
 
-    // The controller of a cell system shared by its models: the union of
-    // their ODESolver entries; the tolerances stay per block. A fixed-step
-    // system advances the first model's substeps (1 when omitted).
+    // Controller of a shared cell system: the union of the models' ODESolver
+    // entries, tolerances per block
     const dictionary& configure(const std::vector<block>& blocks);
 };
 

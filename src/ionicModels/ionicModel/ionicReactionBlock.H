@@ -161,8 +161,7 @@ class batchedIonicReactionBlock final : public ionicSignalBlock<Model>
 public:
     using ionicSignalBlock<Model>::ionicSignalBlock;
 
-    //- The rates at a substep's midpoint would miss the other models'
-    //  signals
+    //- RL2 is unsupported when the model reads signals of other models
     bool supports(cellOdeMethods::method m, unsigned exchanges) const override
     {
         return m != cellOdeMethods::rushLarsen2 || !this->requiredSignals(exchanges);

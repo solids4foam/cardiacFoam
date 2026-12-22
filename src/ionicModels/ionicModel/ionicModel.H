@@ -146,15 +146,13 @@ class ionicModel
             NotImplemented;
             return 0;
         }
-        //- Start of a mounted interval of dt (s) from start, after the
-        //  prepareReaction of every point: Vm (V) of every point, null when
-        //  the model integrates its voltage
+        //- Start of a mounted interval of dt (s) from start; Vm (V) of every
+        //  point, null when the model integrates its voltage
         virtual void beginReaction(scalar start, scalar dt, const scalarField*)
         {
             reactionEnd_ = 1000*(start+dt);
         }
-        //- Evaluation of point i at the end of the interval, with its
-        //  inputs and the signals of the mounted system there: outputs
+        //- Evaluation of point i at the end of the interval: outputs
         //  synchronised, current returned
         virtual scalar endReaction
         (
@@ -166,9 +164,8 @@ class ionicModel
         {
             return reactionCurrent(i, reactionEnd_, stage, exchanges);
         }
-        //- End of the interval of every point of a system on the device, in
-        //  place of endReaction: the current of every point. Only a model
-        //  that can be on the device is called.
+        //- End of the interval of every point on the device, in place of
+        //  endReaction; gives the current of every point
         virtual void endReactions(scalarField&) {}
         //- End of the interval of every point, after endReaction
         virtual void finishReaction() {}
@@ -184,9 +181,8 @@ class ionicModel
         //  or -1 for a model without calcium
         virtual label calciumStateIndex() const { return -1; }
 
-        //- Second cytosolic calcium state of a model with two calcium
-        //  regions, or -1. The calcium the model publishes is then the
-        //  volume mix f*calcium + (1 - f)*calcium2, f = calcium1Fraction().
+        //- Second calcium state of a two-region model, or -1; the published
+        //  calcium is then the volume mix of the two (calcium1Fraction)
         virtual label calcium2StateIndex() const { return -1; }
         virtual scalar calcium1Fraction() const { return 1; }
 
@@ -206,10 +202,8 @@ class ionicModel
         //  without one.
         virtual scalar activationPulseDuration() const;
 
-        //- Native trial time at t (native units), tMs the same time in ms:
-        //  t itself for the model's own pulse train or a prescribed
-        //  voltage, otherwise a time inside the first pulse when tMs is in
-        //  the cell's pulse window and after it when not
+        //- Native trial time at t (tMs in ms): t for the model's own pulses or
+        //  a prescribed voltage, else placed by the cell's pulse window
         static scalar trialTime
         (
             const StimulusProtocol& protocol,

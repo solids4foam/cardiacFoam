@@ -24,8 +24,7 @@ License
 namespace
 {
 
-//- Settings of a model of the single pre-pacing cell: on the host, since
-//  one cell does not fill a device
+//- Settings of a model of the single pre-pacing cell, on the host backend
 Foam::dictionary singleCellSettings(const Foam::dictionary& dict)
 {
     Foam::dictionary cell(dict);
@@ -329,8 +328,6 @@ void Foam::myocardiumPrePacing::pace
             const ionicModel& cell = cellPtr->model();
             cellReaction reaction(cellPtr());
 
-            // An isometric cell: unit stretch, tension computed in place.
-            // The tension model keeps a reference to its settings.
             dictionary cellTensionDict;
             autoPtr<activeTensionModel> cellTension;
             const scalarField lambda(1, 1.0);

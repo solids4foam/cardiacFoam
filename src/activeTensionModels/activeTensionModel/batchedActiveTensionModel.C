@@ -613,8 +613,6 @@ void batchedActiveTensionModel::acceptReaction
 )
 {
 #ifdef HAS_CUDA
-    // On the device the outputs are those of the observation at the end of
-    // the interval; the host reads them when it needs them.
     if (cudaEnabled_)
     {
         cudaHostStateStale_ = true;

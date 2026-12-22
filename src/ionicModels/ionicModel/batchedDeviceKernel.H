@@ -121,10 +121,8 @@ struct batchedEulerState
 };
 
 
-//- Pulse windows (ms) of cells excited at a given time. A cell is evaluated
-//  at inside when the kernel's time is in its window and at after when not
-//  (ionicModel::trialTime); on == nullptr evaluates every cell at the
-//  kernel's time.
+//- Pulse windows (ms) of cells excited at a given time; on == nullptr
+//  evaluates every cell at the kernel's time
 struct batchedPulseWindows
 {
     const double* on = nullptr;

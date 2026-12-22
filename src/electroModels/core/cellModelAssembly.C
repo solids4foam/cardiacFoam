@@ -131,8 +131,6 @@ autoPtr<cellPopulation> mount
                 << exit(FatalIOError);
     }
 
-    // One backend for the whole system: the device when every member keeps
-    // its states there and integrates its block there with its method.
     bool device = cellDeviceMemory::available();
     for (size_t i=0; i<members.size(); ++i)
     {
