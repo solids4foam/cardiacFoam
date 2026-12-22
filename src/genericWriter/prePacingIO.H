@@ -22,6 +22,18 @@ Description
     Reader for the optional, opt-in constant/prePacingProperties
     dictionary. Absence of the file disables prePacing everywhere.
 
+    Every region of every ionicModels block is pre-paced as one single cell,
+    which is that region's tissue cell: the model, tissue, constants and
+    ODESolver of its block in ionicProperties, at the case deltaT, and in
+    electromechanics the activeTensionModel of activeTensionProperties
+    (isometric, stretch 1). Its converged state seeds every tissue cell of
+    the region.
+
+    The cell is paced with singleCellStimulus from this file, else the one
+    in ionicProperties, and its states are compared at the end of each beat
+    of stim_period_S1. A region left unpaced (e.g. a self-beating node)
+    takes stim_amplitude 0, with stim_period_S1 its cycle length.
+
     Top-level entries apply to every tissue region; regions.<name>
     overrides them for one region, where <name> is an ionicHeterogeneity
     region name, or the 'tissue' entry when there is no heterogeneity.
@@ -31,10 +43,6 @@ Description
         minBeats                10;
         maxBeats                3000;
         singleCellStimulus      { stim_start ...; stim_period_S1 ...; ... }
-        beatComparisonInterval  800;    // ms, only without a stimulus
-        singleCellIonicModel    TNNPcompactBatched;  // single cell only
-        ODESolver { solver RL1; }   // a method of that model's family
-        deltaT                  5e-5;   // s, single cell only
         regions { endocardialCells { maxBeats 5000; } }
 \*---------------------------------------------------------------------------*/
 
@@ -65,19 +73,9 @@ struct PrePacingConfig
     label minBeats = 10;
     label maxBeats = 3000;
 
-    //- ms between state comparisons when no singleCellStimulus is given
-    scalar beatComparisonInterval = 200.0;
-    bool beatComparisonIntervalSet = false;
-
     //- Pacing protocol (ms), same keys as myocardiumProperties
     bool hasSingleCellStimulus = false;
     dictionary singleCellStimulus;
-    //- Single-cell integration; empty/0 = the tissue's ionic model, its
-    //  integrator and the case deltaT
-    word singleCellIonicModel;
-    dictionary odeSolver;
-    bool hasODESolver = false;
-    scalar deltaT = 0;     // s
 };
 
 //- Apply the entries of dict on top of cfg.
@@ -94,30 +92,11 @@ inline void readEntries(const dictionary& dict, PrePacingConfig& cfg)
     cfg.minBeats = dict.lookupOrDefault<label>("minBeats", cfg.minBeats);
     cfg.maxBeats = dict.lookupOrDefault<label>("maxBeats", cfg.maxBeats);
 
-    if (dict.found("beatComparisonInterval"))
-    {
-        cfg.beatComparisonIntervalSet = true;
-        cfg.beatComparisonInterval =
-            dict.get<scalar>("beatComparisonInterval");
-    }
-
     if (dict.isDict("singleCellStimulus"))
     {
         cfg.hasSingleCellStimulus = true;
         cfg.singleCellStimulus = dict.subDict("singleCellStimulus");
     }
-
-    cfg.singleCellIonicModel =
-        dict.lookupOrDefault<word>
-        (
-            "singleCellIonicModel", cfg.singleCellIonicModel
-        );
-    if (dict.found("ODESolver"))
-    {
-        cfg.odeSolver = dict.subDict("ODESolver");
-        cfg.hasODESolver = true;
-    }
-    cfg.deltaT = dict.lookupOrDefault<scalar>("deltaT", cfg.deltaT);
 }
 
 //- Settings for one tissue region; regionName may be word::null for the

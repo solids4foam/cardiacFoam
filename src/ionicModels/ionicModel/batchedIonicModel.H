@@ -1745,7 +1745,7 @@ protected:
             }
 
             const label sampleCell =
-                emitDebugSample ? sampleIntegrationPoint(nCells_) : -1;
+                emitDebugSample && nCells_ ? 0 : -1;
             const label hotPathSupportSize =
                 activeHotPathSupportSize(kernel.useExplicitEuler);
             const bool parallelCellLoops = useParallelCellLoops();

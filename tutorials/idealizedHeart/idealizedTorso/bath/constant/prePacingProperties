@@ -15,6 +15,12 @@ FoamFile
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
+// Each region of each ionicModels block is pre-paced as one cell: its tissue
+// cell from ionicProperties (model, constants, ODESolver)
+// at the case time step. Its converged state seeds the cells of the region.
+// Each entry can be set per region: regions { <region> { ... } }; a region
+// left unpaced takes stim_amplitude 0, with stim_period_S1 its cycle length.
+
 tolerance   1e-4;
 minBeats    10;
 maxBeats    3000;

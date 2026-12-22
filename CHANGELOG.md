@@ -101,6 +101,12 @@ breaks existing cases with **Breaking**.
 
 ### Changed
 
+- **Breaking:** the activation time of the monodomain and bidomain is the
+  time `Vm` crosses `activationThreshold`, now -40 mV (-0.04 V) by default
+  instead of 0 mV, so activation times are earlier. The Niederer et al.
+  (2011) benchmark tutorials set `activationThreshold 0`, the benchmark's
+  definition, as do the tutorials whose regression references check
+  activation times.
 - The single cells of pre-pacing run on the host, with or without a tension
   model, whatever `batchedBackend` selects for the tissue: one cell does not
   fill a CUDA device.
@@ -244,6 +250,16 @@ breaks existing cases with **Breaking**.
 
 ### Removed
 
+- **Breaking:** the single-cell overrides of `prePacingProperties`
+  (`singleCellIonicModel`, `ODESolver`, `deltaT`) and
+  `beatComparisonInterval`. The single cell of each region is the region's
+  tissue cell: the model, constants and `ODESolver` of its `ionicModels`
+  block (and the tension model in electromechanics), at the case time
+  step. A region left unpaced takes a `singleCellStimulus` with
+  `stim_amplitude 0` and `stim_period_S1` its cycle length; each region can
+  set its own.
+- `initSampleCell`: the debug output of an ionic model samples its first
+  cell.
 - **Breaking:** the cross-bridge states of `TWorld` and `TWorldcompactBatched`
   (`contraction_TmBlocked`, `XW`, `XS`, `ZETAS`, `ZETAW`) and the algebraics
   that only they feed (`AV_Ta`, `AV_XU`, `AV_gamma_rate`, `AV_gamma_rate_w`,

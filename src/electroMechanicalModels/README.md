@@ -116,7 +116,9 @@ once. The solid solve remains sequential.
 For a fresh monodomain, bidomain or `eikonalIonic` run,
 `prePacingProperties` on the electrical region selects which tissues to
 pace. Each enabled region
-paces one ionic cell with its tension model at unit stretch. Supported
+paces one ionic cell with its tension model at unit stretch. That cell is
+the region's tissue cell: the model, constants and `ODESolver` of its
+`ionicModels` block and of `activeTensionProperties`, at the case time step. Supported
 pairs use the same assembled reaction and feedback setting as the slab.
 The convergence test includes both state vectors. The final beat supplies
 the ionic states and tension states together, and the tissue voltage
