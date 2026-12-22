@@ -37,6 +37,20 @@ The brain of the electrophysiology: it builds the system of domains a case needs
   A declared file that does not exist stops the run with OpenFOAM's "cannot find file" error. A file whose switch is off, or that the selected model has no use for (`ionicProperties` beside `myocardiumModel eikonal`), is not read and is ignored when present. Domains and models are handed these dictionaries and open no file. At the end of a tissue run each file read is written as `<file>.withDefaultValues`.
 - Reading entries: models read their entries with plain `get<T>` and run-time selection. A missing required entry stops the run with OpenFOAM's `Entry '<key>' not found` message, and an unknown keyword is ignored. An unknown selector value (`electroModel`, `myocardiumModel`, `ionicModel`, the coupler `type`, `ecgSolver`, `solutionAlgorithm`, `pvjKernel`) stops the run and names the valid ones; `dictionaryKeyCheck` ([genericWriter](../../genericWriter)) adds the closest valid value to the message of the enumerated ones.
 
+- `mount` takes the signals the caller prescribes at every step and the
+  optional exchanges between the models; a provider supplies any signal still
+  missing. In `cellReaction`, a point with a negative activation time is never
+  excited.
+- `writeElectroOutput` writes what `runTime.write()` does not: unregistered
+  myocardium fields, fields mapped back from a `cellZone` sub-mesh, the
+  potential domain and the restart state.
+- An entry present in both `ionicProperties` and `myocardiumProperties` takes
+  the `ionicProperties` value.
+- A verifier sub-dictionary that is absent, empty or `none` means no
+  verification.
+- `OverrideTypeName` is `TypeName` with `override` on `type()`; derived classes
+  use it to avoid `-Winconsistent-missing-override`.
+
 ## Configuration rules
 
 - `conductionSystemProperties` is read exactly when `electroProperties` sets `conductionSystem yes`; it holds at least one network, and every network entry holds a `coupling` sub-dictionary that links it to the myocardium.

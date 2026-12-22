@@ -19,21 +19,8 @@ Class
     leadFieldECG
 
 Description
-    ECG from lead fields, evaluated by torsoECG with torsoCoupling leadField:
-    the potential of electrode e is
-
-        phi_e = sum over heart cells of z_e V b(Vm) + c_e
-
-    where z_e is the lead field written by buildLeadFields in
-    constant/[region/]leadField_<e> (per processor in parallel), b is the
-    forward heart source of passiveConductor for the myocardium's Vm, and
-    c_e is the constant contribution of ground values, surface currents and
-    the reference value.
-
-    The conductor (leadFieldConductor) is built on the myocardium's sub-mesh
-    at load. Its signature must match constant/[region/]leadFieldSignature,
-    and each lead field's fingerprint the one recorded in
-    constant/[region/]leadFieldBuildRecord.
+    ECG of torsoECG from lead fields: phi_e = sum over heart cells of
+    z_e V b(Vm) + c_e.
 
 SourceFiles
     leadFieldECG.C
@@ -84,9 +71,8 @@ public:
     leadFieldECG(const leadFieldECG&) = delete;
     void operator=(const leadFieldECG&) = delete;
 
-    //- Build the conductor on the provider's myocardium with the
-    //  electrodes of the ECG domain, check the signature and read the lead
-    //  fields of the electrodes
+    //- Build the conductor on the provider's myocardium, check the signature and
+    //  read the electrodes' lead fields
     void load
     (
         const electroStateProvider& provider,

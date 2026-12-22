@@ -141,7 +141,7 @@ public:
 
     virtual scalar timeScaleFactor() const override
     {
-        return 1000.0; // scales dt from s to ms for the batched executor
+        return 1000.0;
     }
 
     virtual void calculateTension

@@ -99,9 +99,8 @@ public:
         (void)dt;
     }
 
-    //- Prepare coupling terms consumed by the primary domain advance.
-    //  Runs after the secondary domain advance and before the primary
-    //  domain solve.
+    //- Prepare coupling terms for the primary domain, after the secondary
+    //  advance and before the primary solve
     virtual void preparePrimaryCoupling
     (
         scalar t0,

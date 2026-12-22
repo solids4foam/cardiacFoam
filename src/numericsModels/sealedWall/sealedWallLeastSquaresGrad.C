@@ -82,7 +82,6 @@ Foam::fv::sealedWallLeastSquaresGrad::calcGrad
     const extendedCentredCellToCellStencil& stencil =
         centredCPCCellToCellStencilObject::New(mesh);
 
-    // Field values on the stencil, as LeastSquaresGrad builds them
     List<scalar> flatVsf(stencil.map().constructSize(), Zero);
     forAll(vsf, celli)
     {

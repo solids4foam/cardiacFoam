@@ -174,8 +174,6 @@ void manufacturedElectromechanicsVerifier::initialize
 
     setExactFields(Vm, D);
 
-    // Initialise D.oldTime() to ensure the solids4foam d2dt2 solver computes
-    // the correct initial velocity and acceleration, avoiding a massive initial shock
     if (D.nOldTimes() == 0)
     {
         D.storeOldTime();
@@ -203,12 +201,6 @@ void manufacturedElectromechanicsVerifier::preSolve
     volVectorField&
 )
 {
-    // Deliberately empty. This hook runs once per solve, so writing the
-    // manufactured fields here would overwrite the numerical solution with the
-    // exact one on every step and drive the reported errors to round-off. The
-    // manufactured fields are imposed once, as an initial condition, by
-    // initializeFields; anything beyond that would invalidate the measurement
-    // this class exists to make.
 }
 
 

@@ -63,9 +63,7 @@ public:
 
     // Static Member Functions
 
-        //- Open/create a time-series output file and write the column header.
-        //  Creates outDir if it does not exist.
-        //  Returns an autoPtr<OFstream> to the open file.
+        //- Open a time-series file, creating outDir, and write its column header
         static autoPtr<OFstream> openTimeSeries
         (
             const fileName& outDir,
@@ -81,10 +79,8 @@ public:
             const List<scalar>& values
         );
 
-        //- Load a torso surface STL from the 'torsoSurface' key in dict.
-        //  Sets faceCentres (face barycentres) and vtkDir
-        //  (runTime.path()/postProcessing/ECG, created automatically).
-        //  Returns a null autoPtr if the key is absent.
+        //- Load the torsoSurface STL of dict, its face centres and output folder;
+        //  null when the key is absent
         static autoPtr<triSurface> loadSurface
         (
             const dictionary& dict,
@@ -93,9 +89,7 @@ public:
             fileName& vtkDir
         );
 
-        //- Write face-centred ECG potentials as VTK ASCII POLYDATA.
-        //  Filename: vtkDir/phiT_<timeName>.vtk
-        //  fieldName is used for the SCALARS header (default: "phi").
+        //- Write face-centred values to vtkDir/phiT_<timeName>.vtk (VTK ASCII)
         static void writeSurfaceVtk
         (
             const triSurface& surf,

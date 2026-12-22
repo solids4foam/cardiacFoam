@@ -19,16 +19,7 @@ Class
     manufacturedShellBidomainVerifier
 
 Description
-    Manufactured heart-only bidomain verifier on the spherical shell
-    r1 < |x| < r2, sealed on both spheres: phiI = sqrt(1 + t) Fi and
-    phiE = sqrt(1 + t) Fe with n.Gi grad(Fi) = 0 and n.Ge grad(Fe) = 0 on each
-    sphere, Gi and Ge full, unequal and rotating through the wall (written
-    cell-wise as 0/ConductivityIntracellular and 0/ConductivityExtracellular
-    by setManufacturedFields), Vm = phiI - phiE and the FDA ionic closure.
-    The phiE equation takes the manufactured source, sampled at cell centres
-    with its volume-weighted mean removed so that the pure-Neumann phiE
-    system is compatible on the mesh; the solver applies no projection of
-    its own. Fields from manufacturedShellBidomainReference.H.
+    Manufactured heart-only bidomain verifier on the sealed spherical shell.
 
 Author
     Simao Nieto de Castro, UCD.

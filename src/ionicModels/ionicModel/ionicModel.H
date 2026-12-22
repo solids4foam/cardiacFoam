@@ -127,16 +127,14 @@ class ionicModel
         mutable ionicModelIO::ExportedNamesCache debugNamesCache_;
 
     public:
-        // Visit native populations once at assembly. A null point map
-        // means that the model already uses domain order.
+        //- Visitor of the populations; a null point map means domain order
         using populationVisitor = std::function<void(ionicModel&, const labelList*)>;
         virtual void visitPopulations(const populationVisitor& visit)
         {
             visit(*this, nullptr);
         }
 
-        // Optional capability for local ODE assembly.
-        // Boundary hooks for mounted reactions. PDE voltages are in V.
+        //- Boundary hooks of mounted reactions; PDE voltages are in V
         virtual void prepareReaction(label, scalar, cellOdeInputs&)
         {
             NotImplemented;
@@ -197,9 +195,8 @@ class ionicModel
         //  stimulus protocol is given
         virtual scalar protocolTimeUnit() const { return 1; }
 
-        //- Duration (ms) of the pulse a cell fires at its activation time:
-        //  the first pulse of singleCellStimulus, with its amplitude. Fatal
-        //  without one.
+        //- Duration (ms) of the first pulse of singleCellStimulus, fired at the
+        //  activation time; fatal without one
         virtual scalar activationPulseDuration() const;
 
         //- Native trial time at t (tMs in ms): t for the model's own pulses or
@@ -238,7 +235,7 @@ class ionicModel
         //  the model does not expose its states
         virtual bool setStates(const UList<scalarField>& states);
 
-        // Derived models can override these and then rely on base
+        //- State, algebraic and rate fields for output, null if not exposed
         virtual const PtrList<scalarField>* ioStatesPtr() const
         {
             return nullptr;
@@ -279,17 +276,15 @@ class ionicModel
             return restartStateName_;
         }
 
-        //- Give this instance its own restart file, so two models of one
-        //  type on one mesh (a conduction network beside the tissue) do
-        //  not share one
+        //- Restart file of this instance, so that two models of one type on one
+        //  mesh do not share it
         void setRestartStateName(const word& name)
         {
             restartStateName_ = name;
         }
 
-        //- Rows of this instance in its restart state file: by default one
-        //  file per processor; a global block shares one file in the case
-        //  root (a conduction network, whose nodes are not mesh cells)
+        //- Rows of this instance in its restart state file; a global block
+        //  shares one file in the case root
         const restartStateIO::Block& restartStateBlock() const
         {
             return restartStateBlock_;
@@ -762,7 +757,7 @@ public:
 
         virtual List<word> supportedSexTypes() const
         {
-            return {};   // empty = model does not support sex selection
+            return {};
         }
 
         //- Optional verification family tag for manufactured/reference tests.

@@ -46,8 +46,6 @@ Foam::fv::correctedGaussGrad<Type>::correctedGaussGrad
             << nCorr_ << ' ' << relax_ << exit(FatalIOError);
     }
 
-    // Optional tolerance, then keyword-value pairs. An ITstream from a
-    // dictionary must not be read past its end
     const ITstream* its = dynamic_cast<const ITstream*>(&schemeData);
     auto more = [&]()
     {
@@ -133,7 +131,6 @@ Foam::fv::correctedGaussGrad<Type>::calcGrad
     const scalarField& w = mesh.weights().primitiveField();
     const Field<Type>& q = vsf.primitiveField();
 
-    // Normalisation: inverse of T_P = sum_f S_f (c_f - c_P), or 1/V_P
     tensorField Tinv;
     if (tensorNormalisation_)
     {
@@ -157,7 +154,6 @@ Foam::fv::correctedGaussGrad<Type>::calcGrad
         Tinv = inv(T);
     }
 
-    // Internal-face offsets c_f - c_f'
     vectorField delta(own.size());
     forAll(own, facei)
     {
@@ -165,7 +161,6 @@ Foam::fv::correctedGaussGrad<Type>::calcGrad
             Cf[facei] - (w[facei]*C[own[facei]] + (1 - w[facei])*C[nei[facei]]);
     }
 
-    // Working gradient, with coupled patches to exchange neighbour values
     tmp<GradFieldType> tGrad
     (
         new GradFieldType
@@ -191,7 +186,6 @@ Foam::fv::correctedGaussGrad<Type>::calcGrad
     );
     GradFieldType& g = tGrad.ref();
 
-    // One evaluation of the face-value Gauss sum from the gradient g
     auto gaussSum = [&](const bool correct) -> tmp<Field<GradType>>
     {
         Field<GradType> acc(mesh.nCells(), Zero);
@@ -249,8 +243,6 @@ Foam::fv::correctedGaussGrad<Type>::calcGrad
             }
             else
             {
-                // Value at the face centre implied by the patch condition:
-                // its normal gradient along n, the cell gradient tangentially
                 const vectorField d(pCf - p.Cn());
                 const vectorField n(p.nf());
                 const scalarField dn(n & d);
@@ -274,7 +266,6 @@ Foam::fv::correctedGaussGrad<Type>::calcGrad
         );
     };
 
-    // Start: the stored gradient of the same name, or uncorrected Gauss
     bool started = false;
     if (lagged_)
     {

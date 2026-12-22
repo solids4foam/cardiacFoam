@@ -78,8 +78,6 @@ pvjContinuumReference::pvjContinuumReference
     nRadial_(dict.lookupOrDefault<label>("referenceRadialPoints", 48)),
     nPolar_(dict.lookupOrDefault<label>("referencePolarPoints", 48)),
     nAzimuthal_(dict.lookupOrDefault<label>("referenceAzimuthalPoints", 96)),
-    // Kernels that jump at R (uniform, gaussian) need the finest cut; the
-    // linear kernel vanishes at R and the cosine kernel's slope does too
     cutSize_
     (
         R*dict.lookupOrDefault<scalar>
@@ -151,7 +149,6 @@ scalar pvjContinuumReference::supportIntegral
     unitGaussRule(nRadial_, xr, wr);
     unitGaussRule(nPolar_, xm, wm);
 
-    // Orthonormal frame with e3 along the normal into the tissue
     vector e3(0, 0, 1);
     if (s.kind != supportKind::interior)
     {
@@ -226,7 +223,6 @@ void pvjContinuumReference::quadratureTet
     scalar& omegaF
 ) const
 {
-    // 4 points per direction on whole tets, 2 on the small clipped pieces
     static List<scalar> x4, w4, x2, w2;
     if (x4.empty())
     {
@@ -317,7 +313,6 @@ void pvjContinuumReference::clipTet
 
     if (nInside == 1 || nInside == 3)
     {
-        // The vertex alone on its side of the cut plane
         const bool loneInside = (nInside == 1);
         label lone = -1;
         for (label i = 0; i < 4; ++i)
@@ -350,7 +345,6 @@ void pvjContinuumReference::clipTet
         return;
     }
 
-    // Two inside (i, j), two outside (k, l): a prism
     label in[2], out[2];
     label nIn = 0, nOut = 0;
     for (label m = 0; m < 4; ++m)
@@ -447,13 +441,10 @@ void pvjContinuumReference::integrateTet
     integrateTet(t, c, m02, m12, m23, f, omega, omegaF);
     integrateTet(t, d, m03, m13, m23, f, omega, omegaF);
 
-    // Octahedron split about its shortest diagonal, which keeps the
-    // children shape-regular so the longest edge halves every two levels
     const scalar d0 = mag(m01 - m23);
     const scalar d1 = mag(m02 - m13);
     const scalar d2 = mag(m03 - m12);
 
-    // Diagonal (p, q) and the cycle of the other four midpoints about it
     const point* p = &m02;
     const point* q = &m13;
     const point* ring[4] = {&m01, &m03, &m23, &m12};

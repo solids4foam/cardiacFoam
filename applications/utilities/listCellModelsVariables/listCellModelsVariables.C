@@ -19,10 +19,8 @@ Application
     listCellModelsVariables
 
 Description
-    Reads physicsProperties to determine the active cardiac physics setup and
-    lists the available ionic-model variables. If an active-tension model is
-    configured, its variables are listed as well. The same report is also
-    written to a file in postProcessing/.
+    List the variables of the configured ionic and active-tension models, to the
+    log and to postProcessing/.
 
 Author
     Simao Nieto de Castro. All rights reserved.
@@ -200,7 +198,6 @@ int main(int argc, char* argv[])
             << exit(FatalError);
     }
 
-    // The electro region: constant/, or electroRegion of electroMechanicalModel
     word electroRegion(polyMesh::defaultRegion);
     autoPtr<IOdictionary> activeTensionPtr;
 

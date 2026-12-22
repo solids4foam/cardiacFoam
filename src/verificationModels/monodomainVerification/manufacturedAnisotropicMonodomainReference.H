@@ -19,24 +19,8 @@ Class
     manufacturedAnisotropicMonodomainReference
 
 Description
-    Boundary-compatible manufactured reference solution for the monodomain
-    equation with a constant, fully populated anisotropic conductivity tensor.
-
-    The spatial factor
-
-        F = sin^2(pi*x) sin^2(pi*y) sin^2(pi*z)
-
-    has zero gradient on every face of the unit cube.  It therefore satisfies
-    the homogeneous-flux boundary condition for any constant tensor.  The
-    continuous PDE source is evaluated from the analytic Hessian; no discrete
-    finite-volume operator is used to manufacture the source.
-
-    The formulas between "// BEGIN GENERATED <name>" and
-    "// END GENERATED <name>" are written from the sympy definitions in
-    the cardiac-mms repository (https://github.com/svcHeidi/cardiac-mms):
-    rotated_monodomain_mms.py (F, V, u1-u3, source) and pseudo_ecg_mms.py
-    (grad F, pseudo-ECG kernel).  Regenerate them with --write and compare
-    with --check; the rest of the file is hand-written.
+    Manufactured monodomain reference for a full anisotropic conductivity
+    tensor.
 
 Author
     Simao Nieto de Castro. All rights reserved.
@@ -149,9 +133,6 @@ inline void computeAnisotropicManufacturedPdeSource
         const vector& c = centres[cellI];
         const tensor& K = conductivity[cellI];
 
-        // The solver uses +source on the PDE right-hand side.  The FDA
-        // ionic model contributes -Cm*dV/dt + beta*V/chi, hence this source
-        // is beta*V - div(K grad(V)).
         // BEGIN GENERATED computeAnisotropicManufacturedPdeSource
         const scalar w0 = pi*c.x();
         const scalar w1 = sin(w0);

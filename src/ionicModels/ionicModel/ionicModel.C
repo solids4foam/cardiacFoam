@@ -397,7 +397,6 @@ Foam::scalar Foam::ionicModel::activationPulseDuration() const
 {
     const StimulusProtocol& pulse = stimulus_;
 
-    // The first pulse is on halfway through it and off half a pulse later
     if
     (
         !(pulse.stimDuration > 0)
@@ -443,7 +442,6 @@ bool Foam::ionicModel::VmFromState(scalarField& Vm) const
 
     const ionicModelIO::VmTransform transform = ioVmTransform();
 
-    // Model voltage in mV, Vm in V
     forAll(Vm, i)
     {
         const scalarField& state = (*statesPtr)[i];

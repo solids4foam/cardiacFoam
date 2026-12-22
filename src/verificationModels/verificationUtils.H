@@ -43,9 +43,7 @@ namespace verificationUtils
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
-//- The value of the manufactured ionic constant 'name', or a fatal error that
-//  names the verifier and lists what the ionic model exposes. A template on
-//  the model, so this header does not include ionicModel.H.
+//- Value of the manufactured ionic constant 'name'; fatal if not exposed
 template<class IonicModel>
 inline scalar requireIonicConstant
 (
@@ -70,8 +68,7 @@ inline scalar requireIonicConstant
 }
 
 
-//- A fatal error unless the ionic model is of the given manufactured family
-//  and geometric dimension
+//- Fatal unless the ionic model has the manufactured family and dimension
 template<class IonicModel>
 inline void requireIonicFamily
 (
@@ -96,19 +93,14 @@ inline void requireIonicFamily
 }
 
 
-//- The directory the verifiers write their summaries to. The caller creates
-//  it where it did before (some verifiers create it on every rank, some on
-//  the master only, some do not need to).
+//- Directory of the verifier summaries (not created here)
 inline fileName postProcessingDir(const Time& time)
 {
     return time.globalPath()/"postProcessing";
 }
 
 
-//- File name of the summary of a study over N cells or nodes:
-//  "<tag>_<N>_<unit>.dat", for example "3D_32_cells.dat". The names are read
-//  by the study summarisers, so tag and unit must stay as the verifiers wrote
-//  them.
+//- Summary file name "<tag>_<N>_<unit>.dat", read by the study summarisers
 inline string studyFileName
 (
     const string& tag,
@@ -145,8 +137,7 @@ inline label requireFieldIndex
 }
 
 
-//- Return true when the current time step is at (or past) the end time.
-//  Uses a half-step tolerance to tolerate floating-point accumulation.
+//- True at or past the end time, within half a time step
 inline bool shouldReportManufacturedErrors(const volScalarField& Vm)
 {
     const Time& time = Vm.mesh().time();
@@ -154,7 +145,7 @@ inline bool shouldReportManufacturedErrors(const volScalarField& Vm)
 }
 
 
-//- Return the global (across all MPI ranks) cell count of 'mesh'.
+//- Global cell count of the mesh
 inline label globalManufacturedCellCount(const fvMesh& mesh)
 {
     label totalCells = mesh.nCells();
@@ -163,8 +154,7 @@ inline label globalManufacturedCellCount(const fvMesh& mesh)
 }
 
 
-//- For a structured uniform mesh, return the number of cells per direction.
-//  Falls back to totalCells for 1-D domains.
+//- Cells per direction of a structured uniform mesh (total cells in 1-D)
 inline label structuredCellsPerDirection
 (
     const label totalCells,
@@ -201,13 +191,8 @@ inline scalar structuredManufacturedDx(const label nPerDirection)
 }
 
 
-//- Compute parallel L1, L2, and Linf error norms between two scalar fields.
-//
-//  Returns Tuple2< Tuple2<L1, L2>, Linf >.
-//
-//  Guards:
-//  - size mismatch → FatalError
-//  - zero global cell count → all norms return 0
+//- Parallel L1, L2 and Linf error norms of two scalar fields:
+//  Tuple2<Tuple2<L1, L2>, Linf>
 template<class FieldType1, class FieldType2>
 inline Tuple2<Tuple2<scalar, scalar>, scalar> computeNorms
 (
@@ -253,15 +238,7 @@ inline Tuple2<Tuple2<scalar, scalar>, scalar> computeNorms
 }
 
 
-//- Compute parallel, volume-weighted L1 and L2 error norms, together with
-//  the (unweighted) Linf norm, for cell-centred finite-volume fields.
-//
-//  L1 = integral(|e| dV)/integral(dV)
-//  L2 = sqrt(integral(e^2 dV)/integral(dV))
-//
-//  This normalization makes the result an RMS-type field error and leaves
-//  the values unchanged on equal-volume meshes.  The mesh-free overload
-//  above remains available for graph/node data without control volumes.
+//- Volume-weighted L1 and L2 and unweighted Linf error norms of cell fields
 template<class FieldType1, class FieldType2>
 inline Tuple2<Tuple2<scalar, scalar>, scalar> computeNorms
 (
@@ -325,21 +302,8 @@ inline Tuple2<Tuple2<scalar, scalar>, scalar> computeNorms
 }
 
 
-//- Split the volume-weighted L2 error into bulk and boundary-adjacent
-//  contributions.
-//
-//  A cell is boundary-adjacent if it owns at least one face on a non-empty
-//  boundary patch.  Both contributions are normalised by the *total* mesh
-//  volume rather than by their own sub-volume, so they are parts of one norm
-//  and satisfy
-//
-//      L2_total^2 = L2_bulk^2 + L2_boundary^2
-//
-//  The same split is reported for the field and gradient errors of the other
-//  manufactured verifiers (bulkBoundaryRows), so solved-field and
-//  reconstruction-only errors can be compared level by level on one ladder.
-//
-//  Returns Tuple2< Tuple2<L2_bulk, L2_boundary>, L2_total >.
+//- Split the volume-weighted L2 error into bulk and boundary-adjacent parts:
+//  Tuple2<Tuple2<L2_bulk, L2_boundary>, L2_total>
 template<class FieldType1, class FieldType2>
 inline Tuple2<Tuple2<scalar, scalar>, scalar> computeBoundaryBulkNorms
 (
@@ -362,9 +326,6 @@ inline Tuple2<Tuple2<scalar, scalar>, scalar> computeBoundaryBulkNorms
             << exit(FatalError);
     }
 
-    // Mark cells owning at least one physical boundary face. Empty and coupled
-    // (processor, cyclic) patches are excluded, so the split does not depend
-    // on the domain decomposition.
     const polyBoundaryMesh& bMesh = mesh.boundaryMesh();
     boolList isBoundaryCell(mesh.nCells(), false);
 
@@ -433,11 +394,7 @@ inline Tuple2<Tuple2<scalar, scalar>, scalar> computeBoundaryBulkNorms
 }
 
 
-//- Cells owning a face on a non-empty, non-coupled patch of the mesh.
-//
-//  Processor, cyclic and empty patches never mark a cell, so the set does not
-//  depend on the decomposition. On a cellZone sub-mesh the exposed-faces patch
-//  is a physical patch, so its cells are the wall cells.
+//- Cells owning a face on a non-empty, non-coupled patch
 inline boolList boundaryAdjacentCells(const fvMesh& mesh)
 {
     boolList isBoundary(mesh.nCells(), false);
@@ -459,12 +416,8 @@ inline boolList boundaryAdjacentCells(const fvMesh& mesh)
 }
 
 
-//- Volume-weighted L1, L2 and Linf of the error over the masked cells, each
-//  normalised by the total volume of the mesh.
-//
-//  The parts of a partition of the cells therefore add up: L1 = sum of the part
-//  L1 values and L2^2 = sum of the part L2^2 values. Linf is the maximum over
-//  the masked cells. Returns Tuple2< Tuple2<L1, L2>, Linf >.
+//- L1, L2 and Linf of the error over the masked cells, normalised by the
+//  total mesh volume
 template<class FieldType1, class FieldType2>
 inline Tuple2<Tuple2<scalar, scalar>, scalar> computeMaskedNorms
 (
@@ -534,13 +487,7 @@ inline Tuple2<Tuple2<scalar, scalar>, scalar> computeMaskedNorms
 }
 
 
-//- Cell gradient of an exact field, through the scheme named
-//  grad(<fieldName>): exact values in the cells and on the faces of every
-//  non-coupled patch, coupled patches evaluated from the neighbouring cells.
-//
-//  The field is unregistered and has calculated patches, so the result is the
-//  reconstruction operator alone, with no boundary condition of the solved field
-//  and no solve. exactAt(point) returns the exact value at a cell or face centre.
+//- Cell gradient of an exact field through the scheme grad(<fieldName>)
 template<class ExactFn>
 inline tmp<volVectorField> exactFieldGradient
 (
@@ -595,11 +542,7 @@ inline tmp<volVectorField> exactFieldGradient
 }
 
 
-//- Exact gradient by a fourth-order central difference of a closed-form
-//  value function, for references that provide values only.
-//
-//  With step 1e-4 the truncation error is below 1e-12 for the smooth
-//  manufactured fields; valueAt must use one smooth formula around the point.
+//- Fourth-order central-difference gradient of a closed-form value function
 template<class ValueFn>
 inline vector centralDifferenceGradient(const ValueFn& valueAt, const point& p)
 {
@@ -634,19 +577,10 @@ inline void writeNormRow
 }
 
 
-//- The error table of the FDA monodomain, anisotropic monodomain, FDA bidomain,
-//  FDA bath-bidomain (terminal only), graph and electromechanics verifiers.
-//  The shell, eikonal and ECG verifiers write other layouts by hand. A row
-//  label is the exact text before the first norm, padded by the caller to the
-//  width of its table ("Vm     "), so each verifier keeps the layout that its
-//  study summarisers parse. splitRows are the bulk/boundary rows, written by
-//  writeNormRow after the labelled rows.
+//- Error table of a manufactured verifier: title, header and labelled rows
 struct errorTable
 {
-    //- First line is titlePrefix, t and "):", for example
-    //  "Bidomain manufactured-solution error summary (t = " 1 "):". The time
-    //  is printed by the stream that writes the table, so the terminal and
-    //  the file each keep their own precision.
+    //- Start of the title, followed by t and "):"
     string titlePrefix;
 
     //- Time in the title
@@ -738,9 +672,7 @@ inline void writeErrorTableFile(Ostream& os, const errorTable& table)
 }
 
 
-//- The grid and time lines of a structured-mesh verifier's run summary, from
-//  "Number of cells (N)" to "Final simulation time". The caller appends its
-//  own constants (k, Beta) after them.
+//- Grid and time lines of a structured-mesh run summary
 inline void writeStructuredRunLines
 (
     Ostream& os,
@@ -759,12 +691,8 @@ inline void writeStructuredRunLines
 }
 
 
-//- Rows for one field, computed on every rank: <name>_bulk and <name>_boundary
-//  from the field error; grad<Name>, grad<Name>_bulk and grad<Name>_boundary from
-//  the solved-field gradient error; the same three gradRecon rows from the
-//  exact-field gradient error. Every part is normalised by the total volume of
-//  the mesh, so total^2 = bulk^2 + boundary^2 in L2. gradStem names the
-//  gradient rows when they differ from the field rows (gauge-shifted fields).
+//- Bulk and boundary rows of a field, its gradient and its exact-field
+//  gradient; gradStem names the gradient rows
 inline List<Tuple2<word, Tuple2<Tuple2<scalar, scalar>, scalar>>>
 bulkBoundaryRows
 (
@@ -843,12 +771,8 @@ inline boolList interfaceBandCells(const fvMesh& mesh, const boolList& isHeart)
 }
 
 
-//- Rows for a potential on the heart-and-bath mesh, computed on every rank. The
-//  cells are split into the interface band (rows <name>_interface), the outer
-//  boundary (boundary-adjacent cells outside the band) and the bulk, each
-//  normalised by the total volume.
-//  The exact field has a normal-derivative jump across the interface, so the
-//  reconstruction-only rows exclude the interface band.
+//- Interface-band, outer-boundary and bulk rows of a potential on the
+//  heart-and-bath mesh
 inline List<Tuple2<word, Tuple2<Tuple2<scalar, scalar>, scalar>>>
 globalPotentialRows
 (
@@ -890,8 +814,7 @@ globalPotentialRows
 }
 
 
-//- The gradient the extracellular-potential operator consumes: the jump-aware
-//  phiEInterfaceGradient when the bath domain publishes it, else fvc::grad.
+//- phiEInterfaceGradient when published, else fvc::grad
 inline tmp<volVectorField> consumedPhiEGradient(const volScalarField& phiE)
 {
     const fvMesh& mesh = phiE.mesh();
@@ -906,8 +829,7 @@ inline tmp<volVectorField> consumedPhiEGradient(const volScalarField& phiE)
 }
 
 
-//- "tet" when every cell has four faces, "hex" when every cell has six,
-//  "mixed" otherwise, over all ranks.
+//- "tet", "hex" or "mixed" over all ranks
 inline word meshCellKind(const fvMesh& mesh)
 {
     bool allTet = true;
@@ -923,7 +845,7 @@ inline word meshCellKind(const fvMesh& mesh)
 }
 
 
-//- Human-readable dimension tag ("1D", "2D", "3D", or "unknown").
+//- Dimension tag "1D", "2D", "3D" or "unknown"
 inline word dimensionName(const label dimension)
 {
     return

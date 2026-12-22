@@ -28,11 +28,8 @@ License
 namespace Foam
 {
 
-// The cells of one system over the points of a population, in the storage
-// views of the models. The population keeps the inputs and the next
-// adaptive step of every point. A fixed-step plan advances batches of
-// layout.batch points aligned to the population; an adaptive plan advances
-// one point at a time, with one error norm over all its blocks.
+// The cells of one system over the points of a population, with their
+// inputs and adaptive steps, in the storage views of the models
 class cellPopulation
 :
     private cellPointRates

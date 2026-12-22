@@ -72,7 +72,6 @@ eikonalIonicMyocardiumDomain::eikonalIonicMyocardiumDomain
         outFields_
     );
 
-    // Restored cells never enter the single-cell pacing loop.
     if (!readRestartState())
     {
         prePacingPtr_ =
@@ -109,7 +108,6 @@ void eikonalIonicMyocardiumDomain::advance
 
 bool eikonalIonicMyocardiumDomain::readRestartState()
 {
-    // The activation was written with the cell states
     const bool loaded = reaction_.readRestartState(baseMesh());
     if (loaded)
     {

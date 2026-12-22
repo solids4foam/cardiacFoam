@@ -19,10 +19,7 @@ Class
     eikonalPvjCoupler
 
 Description
-    Eikonal PVJ coupler. seedProfile sets the seed time of the junction cells:
-    flat (the terminal time), front (plus the metric distance over c0) or
-    curvedFront (plus the radial source-free solution from the metric radius
-    2/c0).
+    Eikonal PVJ coupler: seeds the activation times of the junction cells.
 
 Author
     Simao Nieto de Castro. All rights reserved.

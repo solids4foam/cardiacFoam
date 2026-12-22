@@ -21,15 +21,8 @@ Class
 Description
     Bath-bidomain variant of the FDA manufactured ionic model.
 
-    The bath variant differs from bidomainFDAManufactured by exactly one
-    invariant: the analytical state u3 = -alpha*x/se, which carries the
-    extracellular surface current along the bath boundary. This invariant
-    is baked into the dedicated header bathBidomainFDAManufactured_2014.H;
-    the initial volScalarField value of u3 is set by the matching verifier
-    (manufacturedFDABathBidomainVerifier::preProcess) and then preserved
-    by the ODE which sets RATES[u3] = 0.
-
-    The model has no `bath` runtime switch: the user selects it by name.
+    Differs from bidomainFDAManufactured in the state u3 = -alpha*x/se, the
+    extracellular surface current along the bath boundary, held constant.
 
 Author
     Simao Nieto de Castro, UCD.

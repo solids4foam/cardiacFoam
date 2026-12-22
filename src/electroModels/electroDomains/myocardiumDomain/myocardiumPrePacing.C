@@ -114,7 +114,6 @@ void Foam::myocardiumPrePacing::setRegions(population& pop)
 
         if (mode == "namedRegions")
         {
-            // The single cell sits mid-range with no transition blend.
             pop.pureHeterogeneityDict.set("transitionMode", word("hard"));
         }
         else if (mode != "cellZoneRegions")
@@ -155,9 +154,6 @@ Foam::myocardiumPrePacing::newSingleCell
     const tissueRegion& region = pop.regions[regionI];
     const prePacingIO::PrePacingConfig& cfg = region.config;
 
-    // Pacing protocol: prePacingProperties' singleCellStimulus, else the
-    // ionic dictionary's own; nstim1 is forced to maxBeats so every beat is
-    // paced (its default is a single pulse).
     dictionary modelDict(singleCellSettings(pop.cells.model.dict()));
     if (cfg.hasSingleCellStimulus)
     {

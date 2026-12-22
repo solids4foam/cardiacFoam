@@ -19,29 +19,10 @@ Application
     recomputePseudoECG
 
 Description
-    Recompute the pseudo-ECG from stored Vm and conductivity fields without
-    re-running the full simulation. Reads electrode positions from
-    constant/ecgProperties, then iterates over every stored time
-    directory, applies the Gima-Rudy dipole integral:
-
-        phi(P) = sum_c  [ (sigma_c . grad(Vm)_c) . (x_c - P) * V_c
-                          / |x_c - P|^3 ]
-
-    and writes postProcessing/pseudoECG.dat (or a user-specified file).
-
-    Use this utility after changing electrode positions in ecgProperties
-    so you do not need to re-run the 3-D simulation.
+    Recompute the pseudo-ECG from the stored Vm and conductivity fields.
 
 Usage
-    recomputeECG
-
-    Options:
-      -output   <path>   Override output file path
-                         (default: postProcessing/pseudoECG.dat)
-      -vmField  <name>   Name of the voltage field to read (default: Vm)
-      -sigmaField <name> Override the canonical conductivity field name
-      -tStart   <scalar> Skip time directories earlier than this value
-      -tEnd     <scalar> Skip time directories later than this value
+    recomputePseudoECG [options]
 
 Author
     Simao Nieto de Castro, UCD.
@@ -169,7 +150,6 @@ int main(int argc, char *argv[])
 
     const word vmFieldName = args.getOrDefault<word>("vmField", "Vm");
 
-    // electroProperties and the files it declares
     const electroDictionaries dictionaries(runTime);
     const bool bidomain = dictionaries.myocardiumModel() == "bidomain";
     const dictionary& myocardium = dictionaries.myocardium();

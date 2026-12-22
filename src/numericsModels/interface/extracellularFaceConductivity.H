@@ -33,8 +33,8 @@ namespace Foam
 namespace extracellularFaceConductivity
 {
 
-//- Distance-weighted harmonic mean of two positive scalar conductivities at
-//  distances distanceA and distanceB from the face; linear otherwise
+//- Distance-weighted harmonic mean of two positive conductivities at
+//  distanceA and distanceB from the face; linear otherwise
 inline scalar distanceWeightedHarmonic
 (
     const scalar a,
@@ -63,11 +63,8 @@ inline scalar distanceWeightedHarmonic
 }
 
 
-//- Face conductivity between two uniform materials a and b with unit face
-//  normal n, from continuity of the potential and of the normal flux:
-//  normal part the distance-weighted harmonic mean of n.a.n and n.b.n,
-//  conormal part t = (kB ta + kA tb)/(kA + kB) with t = K.n - (n.K.n) n and
-//  k = n.K.n/d, tangential block the mean of the two (it carries no flux)
+//- Face conductivity between materials a and b with unit face normal n,
+//  from continuity of the potential and of the normal flux
 inline tensor conormalHarmonic
 (
     const tensor& a,

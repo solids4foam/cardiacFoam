@@ -19,48 +19,10 @@ Application
     eikonalToionicWave
 
 Description
-    Writes the voltage wave of a steady eikonal run as OpenFOAM time
-    directories, for ParaView or any tool that reads a time series.
-
-    An eikonal run ends with the activation time tau of every cell. A cell
-    activated at tau follows the action-potential template of its region at
-    t - tau. This utility reads the converged activationTime, builds the
-    templates from the personalizedTemplates dictionary of an ECG domain in
-    constant/ecgProperties (the ones eikonalECG uses, weighted by the
-    ionicHeterogeneity of myocardiumProperties), and writes Vm (V) and
-    Cai (mM) at t = tStart, tStart + dt, tStart + 2 dt, ...
-
-    The series goes to its own case folder, <case>/wave by default, whose
-    mesh is a link to the case's mesh. It opens in ParaView as wave/wave.foam.
-    The solver's own time directories hold the pseudo-time of the steady
-    solve and are not touched.
-
-    The time step is compared with each template's sample step and upstroke
-    time.
+    Write the voltage wave of a steady eikonal run as OpenFOAM time directories.
 
 Usage
     eikonalToionicWave -dt <s> [options]
-
-    Options:
-      -dt <s>            Output interval (required)
-      -tStart <s>        First output time (default 0)
-      -tEnd <s>          Last output time (default: sampling.end of the ECG
-                         domain, else the latest activation plus the template
-                         duration)
-      -time <t>          Time directory holding activationTime
-                         (default: the latest; with a range, its last)
-      -ecgDomain <name>  ECG domain whose personalizedTemplates are used
-                         (default: the first with personalizedTemplates)
-      -ionicModel <name> Only this block of the templates' ionicModels;
-                         cells of the other blocks are NaN
-      -fields '(Vm Cai)' Fields to write (default: Vm and Cai, and Ta with
-                         -activeTension)
-      -activeTension     Also write Ta: the activeTensionModel of
-                         constant/activeTensionProperties, with its own
-                         ODESolver, driven by the templates
-      -output <dir>      Case folder, relative to the case (default wave)
-      -ascii             Write ascii instead of binary
-      -overwrite         Remove the time directories the output folder holds
 
 Author
     Simao Nieto de Castro, UCD.
@@ -173,7 +135,6 @@ void makeWaveCase
             << "timePrecision   6;\n";
     }
 
-    // An fvMesh reads both; nothing is solved in this case
     {
         OFstream os(waveDir/"system"/"fvSchemes");
         writeDictHeader(os, "fvSchemes");
@@ -306,7 +267,6 @@ List<scalarField> activeTensionTables
         activeTensionModel::New(modelDict, nTpl)
     );
 
-    // Each template is a cell of its own, at the time s on its own axis
     List<ionicTemplates::DynamicTemplate> driveTemplates(nTpl);
     List<scalarField> driveWeights(nTpl, scalarField(nTpl, 0.0));
     forAll(templates, i)
@@ -324,7 +284,6 @@ List<scalarField> activeTensionTables
     model->setElectromechanicalSignalProvider(drive);
     model->validateProvider();
 
-    // Every template starts at its first sample, the resting state
     for (label i = 0; i < nTpl; ++i)
     {
         if (templates[i].tpl->times.size() != templates[0].tpl->times.size())
@@ -353,7 +312,6 @@ List<scalarField> activeTensionTables
             model->calculateTension(tStep, dtSub, lambda, Ta);
         }
 
-        // Stretch 1 throughout; the model's kPa times TaScale
         for (label i = 0; i < nTpl; ++i)
         {
             tables[i][j] = TaScale*Ta[i];
@@ -441,7 +399,6 @@ int main(int argc, char *argv[])
     #include "setRootCase.H"
     #include "createTime.H"
 
-    // The last selected time, the latest without a time option
     const instantList timeDirs(timeSelector::select0(runTime, args));
     runTime.setTime(timeDirs.last(), timeDirs.size() - 1);
 
@@ -457,8 +414,6 @@ int main(int argc, char *argv[])
     );
 
     const bool binary = !args.found("ascii");
-
-    // Inputs
 
     if (!args.found("dt"))
     {
@@ -557,8 +512,6 @@ int main(int argc, char *argv[])
         << "Times " << tStart << " to " << tEnd << " s every " << dt << " s ("
         << nSteps << " times)" << endl;
 
-    // Templates, and the blocks they belong to
-
     List<ionicTemplates::DynamicTemplate> allTemplates;
     List<scalarField> allWeights;
     ionicTemplates::generateWithWeights
@@ -570,7 +523,6 @@ int main(int argc, char *argv[])
         allWeights
     );
 
-    // Name and block of each template, in the order of generateWithWeights
     wordList blockNames;
     if (templatesDict.found("ionicModels"))
     {
@@ -640,8 +592,6 @@ int main(int argc, char *argv[])
     }
 
     checkTimeStep(templates, dt);
-
-    // Output folder
 
     const fileName output(args.getOrDefault<fileName>("output", "wave"));
 
@@ -748,7 +698,6 @@ int main(int argc, char *argv[])
         binary ? IOstreamOption::BINARY : IOstreamOption::ASCII
     );
 
-    // Cells that have a value
     boolList valued(mesh.nCells(), false);
     for (const waveTemplate& wt : templates)
     {
@@ -760,8 +709,6 @@ int main(int argc, char *argv[])
             }
         }
     }
-
-    // Table of each field on every template's time axis
 
     List<scalarField> taTables;
     if (fieldNames.found("Ta"))
@@ -793,7 +740,6 @@ int main(int argc, char *argv[])
         }
     }
 
-    // One provider per field: Ta is a table on the template's time axis
     List<ionicTemplates::DynamicTemplate> chosenTemplates(templates.size());
     List<scalarField> chosenWeights(templates.size());
     forAll(templates, j)
@@ -831,11 +777,9 @@ int main(int argc, char *argv[])
         }
         if (name == "Vm")
         {
-            scales[fieldi] = 1e-3;                  // template mV to V
+            scales[fieldi] = 1e-3;
         }
     }
-
-    // Time directories
 
     PtrList<volScalarField> fields(fieldNames.size());
     forAll(fieldNames, fieldi)
@@ -888,7 +832,6 @@ int main(int argc, char *argv[])
                 {
                     values[celli] =
                         scale*providers[fieldi].signal(celli, signals[fieldi]);
-                    // A comparison with NaN raises the trapped FE_INVALID
                     if (!std::isnan(values[celli]))
                     {
                         lo = min(lo, values[celli]);

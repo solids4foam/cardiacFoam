@@ -36,9 +36,7 @@ namespace
 {
 
 //- Spatial pseudo-ECG reference of the sealed-shell field at every electrode,
-//  int_{r1<|x|<r2} (G grad F).(x - e)/|x - e|^3 dV, with q Gauss-Legendre
-//  nodes in r (Jacobian r^2) and in mu = cos(theta), and 2q trapezoid nodes
-//  in phi (spectrally convergent for the smooth periodic integrand)
+//  by a spherical rule of order q
 List<scalar> shellPseudoECGSpatialReference
 (
     const List<vector>& electrodePositions,
@@ -336,8 +334,6 @@ void manufacturedPseudoECGVerifier::rebuildShellReferenceCache()
         electrodePositions_, referenceQuadratureOrder_
     );
 
-    // The spatial integral to full precision, for cross-checks; the
-    // reference at time t is sqrt(1 + t) times it
     forAll(electrodePositions_, electrodeI)
     {
         std::ostringstream value;
@@ -495,7 +491,6 @@ bool manufacturedPseudoECGVerifier::read(const dictionary& dict)
     }
     else
     {
-        // Default: one comparison quadrature order.
         checkQuadratureOrders_.setSize(1);
         checkQuadratureOrders_[0] = 6;
     }
@@ -609,7 +604,6 @@ void manufacturedPseudoECGVerifier::record(const List<scalar>& numericValues)
 
     if (domain_ == "shell")
     {
-        // G(x) is fixed: check the ECG conductivity once, build once
         if (!spatialCacheValid_)
         {
             checkShellConductivity(conductivityField);

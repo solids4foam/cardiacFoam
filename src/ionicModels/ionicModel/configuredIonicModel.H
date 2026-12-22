@@ -171,7 +171,6 @@ public:
         const PtrList<scalarField>* states = ioStatesPtr();
         const PtrList<scalarField> noStates;
 
-        // A processor without rows still takes part in a global write
         if
         (
             (states == nullptr || states->empty())

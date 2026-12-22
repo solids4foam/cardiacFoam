@@ -29,10 +29,6 @@ autoPtr<graphVerificationModel> graphVerificationModel::New(const dictionary& di
 {
     const word modelType(selectedType(dict));
 
-    // Absent, empty or "none" means no verification: the sub-dict can stay
-    // in the case while it runs as a plain simulation. Matches
-    // electroVerificationModel/eikonalVerificationModel, so "off" is
-    // spelled the same way in every table.
     if (modelType.empty() || modelType == "none")
     {
         return autoPtr<graphVerificationModel>(nullptr);

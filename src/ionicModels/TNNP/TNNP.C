@@ -378,7 +378,7 @@ void Foam::TNNP::sweepCurrent
 
         ::TNNPcomputeVariables
         (
-            0.0,                       // VOI
+            0.0,
             CONSTANTS_.data(),
             RATESI.data(),
             STATESI.data(),

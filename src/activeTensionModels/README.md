@@ -17,6 +17,13 @@ stage. For prescribed signals, the model reads its drive through
 Batched tension models integrate with fixed `euler` substeps; the scalar ones with an OpenFOAM ODE solver. See [model settings](../cellOdeModels/README.md#model-settings).
 The tension model owns the native clock, rate evaluations and tension output.
 
+`LandNiedererTWorld` takes `Cai` in mM and converts it to uM itself. Its six
+states per point are the Ca-troponin occupancy (`Ca_TRPN`), the blocked
+tropomyosin fraction (`TmBlocked`), the weak and strong crossbridge fractions
+(`XW`, `XS`) and their velocity distortions (`ZETAS`, `ZETAW`); `Ta` (kPa) is
+an algebraic output. It is the contraction subsystem of the T-World ionic
+model, not the seven-state model of `LandNiederer`.
+
 ## Initial states in tissue
 
 A restart restores the saved tension states. On a fresh start, regions
@@ -39,6 +46,8 @@ After the first CUDA update, batched state/rate/algebraic arrays remain on the
 device; each coupled update transfers only its current inputs and `Ta`.
 Restart and exported-state requests deliberately synchronize the complete
 arrays back to the host.
+After a batched step, the output rates and algebraics are those of the
+advanced state.
 
 Set `batchedCUDAProfile true` for an aggregate diagnostic at solver shutdown.
 It reports steady-state H2D input, ODE-kernel, D2H `Ta`, and total wrapper
@@ -74,6 +83,18 @@ It evaluates the rates in model units from the coupling signals and returns
 the active tension. A static `int troponinState` gives the troponin state
 index, -1 for none. Lane k writes its rates times `scale` (per ms), the
 algebraics, the active tension and, with a troponin state, the binding rate.
+
+A tension model that is not mounted supplies the functor
+
+```cpp
+void operator()
+(
+    int cellI, double* states, double* rates, double* algebraics
+) const
+```
+
+declared `__device__`, which calls its scalar rates function; one thread per
+cell gathers and scatters the state-major device buffers around it.
 
 ## Folders
 

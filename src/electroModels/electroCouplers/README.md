@@ -89,6 +89,22 @@ and `pvjCouplingScheme implicit` gives cell `c` the term
 gathers the tissue `Vm` as a volume-weighted average and scatters the coupling
 current back to those cells.
 
+`pvjKernel` weights the cells within `pvjRadius` (`R`) of a terminal,
+normalised by the discrete sum of `w|K|` over them:
+
+```text
+uniform   w = 1
+linear    w = 1 - r/R
+gaussian  w = exp(-4.5 r^2/R^2), truncated at R
+cosine    w = (1 + cos(pi r/R))/2     (value and slope vanish at R)
+```
+
+`eikonalMonodomainPvjCoupler` shifts its voltage template by the tissue resting
+potential (the first tissue cell's state at a cold start), so a quiescent node
+drives no junction current. With `pvjCouplingScheme implicit`,
+`reactionDiffusionPvjCoupler` writes the junction current the tissue received,
+`G (Vn' - <V'>)`, from the solved voltages.
+
 ## Folders
 
 ```text

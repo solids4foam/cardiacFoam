@@ -62,16 +62,13 @@ GrandiFastStateSelfDerivatives
 {
     GrandiFastStateDerivatives d;
 
-    // SR release and leak
     const double release = CONSTANTS[AC_ks]*s_ryr_o;
     const double leak =
         (1.0 + 0.25*CONSTANTS[AC_AF])*CONSTANTS[AC_J_SR_leak_max];
 
-    // Calsequestrin binding
     const double dCsqnBinding_dCa_sr =
         CONSTANTS[AC_kon_csqn]*(CONSTANTS[AC_Bmax_Csqn] - s_Csqn);
 
-    // SERCA
     double dSerca_dCa_sr = 0.0;
     if (s_Ca_sr > 0.0)
     {
@@ -89,7 +86,6 @@ GrandiFastStateSelfDerivatives
     d.Csqn =
       -(CONSTANTS[AC_kon_csqn]*s_Ca_sr + CONSTANTS[AC_koff_csqn]);
 
-    // The calsequestrin binding rate enters the Ca_sr rate with a minus sign
     d.Csqn_Ca_sr = dCsqnBinding_dCa_sr;
     d.Ca_sr_Csqn = -d.Csqn;
 

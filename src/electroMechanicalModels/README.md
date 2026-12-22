@@ -63,11 +63,13 @@ activeTensionTemplates
 }
 ```
 
-The two regions must have the same mesh with the same cell order, because `Ta` and the fibre stretch are passed by cell index. The run stops at start-up if the cell centres differ. Copy one mesh to both regions, renumber it before copying (`renumberMesh` on one region alone changes its cell order), and decompose both regions in the same way.
+The two regions must have the same mesh with the same cell order, because `Ta` and the fibre stretch are passed by cell index. The run stops at start-up if the cell centres differ. Copy one mesh to both regions, renumber it before copying (`renumberMesh` on one region alone changes its cell order), and decompose both regions in the same way. The check compares the cell centres of the undeformed meshes within a tenth of the cell thickness; a solid that moves its mesh writes deformed points, so on a restart the points are read from the instance of the faces, and points written with different precisions pass.
 
-The solid needs the fibre field `f0`, e.g. from [setFibreField](../../applications/utilities/setFibreField/README.md). It is read from the start time of the run or, if it is not there, from `0`.
+The solid needs the fibre field `f0`, e.g. from fiberFOAM. It is read from the start time of the run or, if it is not there, from `0`.
 
 To be able to restart a run, set `restart yes;` in the solid model's `<solidModel>Coeffs` in `constant/solid/solidProperties` from the first run on, so that solids4foam writes the fields it restarts from. Then set `startFrom latestTime;` in `system/controlDict` and run again.
+
+At write times the solid writes the registered fields of both regions, and the electro model then writes the rest of its output.
 
 ## Folders
 

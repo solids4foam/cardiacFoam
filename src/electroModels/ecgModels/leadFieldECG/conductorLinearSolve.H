@@ -19,37 +19,8 @@ Class
     conductorLinearSolve
 
 Description
-    Linear solve with the lead-field conductor's operator A = M + C
-    (forward) or its transpose M + C^T (lead fields), through solids4foam's
-    PETSc layer (foamPetscSnesHelper).
-
-    M is the implicit fvScalarMatrix of passiveConductor::assemble with its
-    reference pin, C the explicit part stored by leadFieldAdjoint
-    (probedOperator). The PETSc matrix is M, inserted by the helper with the
-    diagonal of every patch, plus the probed entries of C (row and column
-    swapped for the transpose). It is formed once; every right-hand side
-    reuses it and its preconditioner.
-
-    The solver entry of fvSolution (named at construction) needs
-        solver   petsc;
-        options  { ... PETSc options, snes_type ksponly ... }
-    The first solve goes through the helper's SNES (one Newton step of the
-    linear residual, ksponly), which forms A and sets up the KSP and the
-    preconditioner from the options; later solves call KSPSolve on that KSP.
-    A KSP that does not converge is fatal. The true residual of the real
-    operator is the caller's check (leadFieldAdjoint::checkSolution, the
-    lead-field verifier's direct solve).
-
-    PETSc runs with floating-point traps masked: OpenFOAM's trap
-    (FOAM_SIGFPE) stops PETSc's start-up and its preconditioners, which
-    raise floating-point exceptions they expect to run untrapped. The traps
-    are restored after each PETSc call.
-
-    Cyclic patches are not supported (the helper inserts processor
-    interfaces only); a heart in a torso has no periodic boundary.
-
-    The class exists in builds with PETSc and the full solids4foam; any other
-    build stops at construction.
+    PETSc solve with the lead-field conductor's operator A = M + C (forward) or
+    M + C^T (lead fields).
 
 SourceFiles
     conductorLinearSolve.C
@@ -100,10 +71,8 @@ private:
 
 public:
 
-    //- Solver for M + C (forward) or M + C^T (transpose). M is the
-    //  implicit matrix with its reference pin and psi its unknown (whose
-    //  interfaces M uses); C the probed explicit part on the same mesh.
-    //  M, psi and C must outlive the solver.
+    //- Solver for M + C or M + C^T: M the implicit matrix with its pin, psi its
+    //  unknown, C the probed explicit part; all must outlive the solver
     conductorLinearSolve
     (
         const word& solverEntry,

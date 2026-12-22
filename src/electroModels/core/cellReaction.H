@@ -31,9 +31,8 @@ namespace Foam
 class fvMesh;
 class activeTensionModel;
 
-// The reaction of the cells of a domain: its ionic populations and, once
-// bound, an active tension model in the same cell system. The populations,
-// the tension model and the bound fields must outlive it.
+// Cell reaction of a domain: its ionic populations and, once bound, an active
+// tension model; they and the bound fields must outlive it
 class cellReaction
 {
     // One native ionic population per block. The optional point list maps
@@ -85,9 +84,8 @@ public:
         ionic_(populations.model())
     {}
 
-    //- Points that integrate their own voltage, each excited at its
-    //  activation time (s) by the first pulse of its ionic model's
-    //  singleCellStimulus; a negative time never excites
+    //- Points that integrate their own voltage, each excited at its activation
+    //  time (s); a negative time never excites
     cellReaction(ionicPopulations& populations, const scalarField& activation);
 
     cellReaction(const cellReaction&) = delete;
@@ -98,9 +96,8 @@ public:
     // Read the ionic restart state; true when it was found.
     bool readRestartState(const fvMesh& mesh);
 
-    // Mount the tension model with the ionic model, one system per ionic
-    // population. Stretch is read and the unscaled tension written at every
-    // advance. Both models must restart from the same time.
+    //- Mount the tension model with the ionic model, one system per population;
+    //  both must restart from the same time
     void bind
     (
         activeTensionModel& tension, const dictionary& dict,
@@ -111,9 +108,8 @@ public:
     // all ranks
     void report() const;
 
-    // Domain time is in seconds and voltage in V. Advance the cells once
-    // and publish the current (and the tension, when bound) from the
-    // accepted state.
+    // Advance the cells once (time in s, voltage in V) and publish the current
+    // and tension from the accepted state
     void advance
     (
         scalar start, scalar dt, const scalarField& voltage, scalarField& current

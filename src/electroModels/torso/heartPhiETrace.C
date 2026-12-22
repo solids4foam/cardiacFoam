@@ -70,8 +70,6 @@ Foam::heartPhiETrace::type Foam::heartPhiETrace::read
             << exit(FatalIOError);
     }
 
-    // Without a torso the heart wall is the outer boundary, where the heart
-    // phiE is zeroGradient
     return type::zeroGradient;
 }
 

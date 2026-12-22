@@ -68,9 +68,7 @@ protected:
     List<batchedRushLarsenEntry> gateOfState_;
     labelList selfDerivativeSlot_;
 
-    //- Stimulus protocol of the current step, for the device kernels. The
-    //  host hot path does not read it: evaluateHotPathKernel builds it per
-    //  call, because a rates evaluation can precede the step setup.
+    //- Stimulus protocol of the current step, for the device kernels
     mutable StimulusProtocolPOD stimulusPOD_;
 
 #ifdef HAS_CUDA
@@ -412,9 +410,7 @@ protected:
     }
 
 #ifdef HAS_CUDA
-    // Tissue, sex and gradient parameters are fixed during a run. Only an
-    // explicit configuration call rebuilds this table; ordinary solves do no
-    // per-cell comparisons or packing. The CUDA owner tracks residency.
+    //- Upload the per-cell constants to the device; false without heterogeneity
     bool uploadHeterogeneousConstants(batchedIonicCoreCUDA& device) const
     {
         if (!hasHeterogeneousConstants()) return false;
@@ -511,8 +507,6 @@ public:
                     state(cellI, stateI) = st[stateI];
                 }
             }
-            // The region mapper inspected the old IO rows before assigning
-            // native states. Rebuild them before VmFromState or output.
             hostStatesModified();
             clearTransientIOData();
             markIODirty();

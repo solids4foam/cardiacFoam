@@ -103,8 +103,8 @@ public:
 
 };
 
-// Full-state adapter for the scalar configured families: the rates of one
-// cell at a trial time in ms, integrated by the system's solver.
+// Full-state adapter of the scalar configured families: rates of one cell at
+// a trial time in ms
 template<class Model>
 class ionicReactionBlock final : public ionicSignalBlock<Model>
 {
@@ -151,8 +151,7 @@ public:
     }
 };
 
-// A batched model integrates its block on fixed steps itself, with the
-// update and time arithmetic of its own step (batchedIonicModel).
+// Adapter of a batched model: it integrates its block on fixed steps itself
 template<class Model>
 class batchedIonicReactionBlock final : public ionicSignalBlock<Model>
 {

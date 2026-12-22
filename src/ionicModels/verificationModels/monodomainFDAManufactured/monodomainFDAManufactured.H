@@ -19,8 +19,7 @@ Class
     Foam::monodomainFDAManufactured
 
 Description
-    Wrapper class for calling from the cellML ionic model for the ten Tusscher,
-    Noble, Noble, Panfilov, 2004, model.
+    Manufactured-solution ionic model for FDA monodomain verification.
 
 SourceFiles
     monodomainFDAManufactured.C

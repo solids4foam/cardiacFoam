@@ -51,9 +51,8 @@ public:
         pimpleControl* pimplePtr
     ) = 0;
 
-    //- Solve the implicit diffusion equation once for the coupled
-    //  bath-PDE predictor/corrector; it must not advance the cells or
-    //  physical time.
+    //- Solve the implicit diffusion equation once, advancing neither the cells
+    //  nor physical time
     virtual void solveDiffusionStepOnce
     (
         scalar t0,
@@ -68,10 +67,8 @@ public:
     //  solver in place of an own phiE
     virtual void bindExternalPhiE(const volScalarField& heartPhiE) = 0;
 
-    //- Verification only: grant the bath's global phiE (base mesh) to this
-    //  domain's verification model, which writes the manufactured initial
-    //  values into it; heartCellMap maps heart to base cells. Nothing to do
-    //  without a verification model.
+    //- Verification only: grant the bath's global phiE to the verification
+    //  model; heartCellMap maps heart to base cells
     virtual void bindVerificationPhiE
     (
         volScalarField& globalPhiE,

@@ -19,8 +19,8 @@ Class
     Foam::batchedActiveTensionModel
 
 Description
-    Reusable base for GPU-friendly active tension models that execute as batched,
-    explicit cell updates while preserving the existing activeTensionModel API.
+    Base of the active tension models that advance their cells in batches with
+    explicit Euler.
 
 Author
     Simao Nieto de Castro, UCD.
@@ -211,9 +211,8 @@ protected:
         ) const = 0;
 
 #ifdef HAS_CUDA
-        // Fill model-specific input algebraics in the host SoA buffer before
-        // it is mirrored to the device.  Land models require Cai, lambda and
-        // lambda-rate; NashPanfilov takes its drive signal separately.
+        // Fill model-specific input algebraics of the host SoA buffer before it
+        // is copied to the device
         virtual void prepareCUDAInputs
         (
             const scalarField& driveSignals,
@@ -228,9 +227,7 @@ protected:
         // The shared base applies the Euler state update between invocations.
         virtual void launchCUDAKernel() const = 0;
 
-        // `Ta` is the only active-tension quantity required by the coupled
-        // solver every step.  Download its model-specific state/algebraic row
-        // without forcing all ODE state and diagnostic arrays back to host.
+        // Download the active tension, without the state and algebraic arrays
         virtual void downloadCUDATension(scalarField& Ta) const = 0;
 
         bool solveOnCUDA
@@ -245,9 +242,6 @@ protected:
         //  with the model's own functor, its stretch-rate limit set
         virtual void launchMountedRates(mountedTensionArgs args) const = 0;
 #endif
-
-        // timeScaleFactor() is declared pure virtual on activeTensionModel;
-        // every concrete model states its own scale.
 
         // Backend Bridge API for Executor
         friend class BatchedTensionBackend;

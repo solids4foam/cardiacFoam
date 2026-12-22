@@ -60,6 +60,25 @@ Further `extracellularPotentialDomain` behaviour:
 - The heart `phiE` gets its patch types and wall-gradient states once, at construction, so its gradient stencils are built from final states.
 - `phiE`, `sigmaTotal` and `VmGlobal` are written through the normal electro-model output path at OpenFOAM output times.
 
+## Passive heart+torso conductor
+
+`passiveConductor` assembles the extracellular and torso part on the base mesh
+and the intracellular part on the heart sub-mesh, injected through the
+heart-to-base cell and face maps. Torso faces between different conductivities
+take their distance-weighted harmonic mean. Without ground patches the cell
+containing `phiERefPoint` is pinned to `phiEReferenceValue`. With
+`interfaceConductivityInterpolation conormalHarmonic`, the `phiE` solver entry
+of `fvSolution` sets the number of jump-aware gradient passes,
+`nInterfaceGradientCorrectors` (at least 1).
+
+The heart side of the heart-torso faces carries `Ge` for the bath and `Gi + Ge`
+for lead fields ([leadFieldECG](../ecgModels/leadFieldECG/README.md)).
+
+`bathHeartPhiETrace` of `myocardiumProperties` sets the heart `phiE` at that
+wall: `zeroGradient`, or `global`, the global `phiE` on the exposed heart faces,
+which requires `sealedHeartBoundary true`. It is required with a torso and
+rejected without one.
+
 ## Restart state of `myocardiumDomain`
 
 The ionic restart state is the state of the myocardium mesh: the whole mesh,
@@ -67,6 +86,52 @@ or with a `cellZone` the `fvMeshSubset` of the zone, whose cells are the
 zone's in ascending order. The state file has one row per cell of that mesh,
 on each processor; `redistributeRestartState` moves it between the serial and
 processor directories by those rows.
+
+A reaction-diffusion step resets the source field and applies the external box
+stimulus before any coupler deposits current into it.
+
+## Heart sub-mesh, electrodes and pre-pacing
+
+The faces a `cellZone` sub-mesh exposes join `exposedFacesPatch`, because
+OpenFOAM's default `empty` patch is skipped by gradients and Laplacian
+corrections. OpenFOAM before 2406 does not parse the sub-mesh `fvSchemes` and
+`fvSolution`, so they are read explicitly.
+
+The cell of an ECG electrode is the one `findCell` returns. A point found by
+several processors takes the cell with the nearest centre, ties to the lowest
+processor; a point outside the mesh is fatal.
+
+`constant/prePacingProperties` enables single-cell pre-pacing of each main
+tissue of each ionic population: its `tissue` entry, or each
+`ionicHeterogeneity` region. Cells in blend transitions or scaled by
+`gradientAxes` keep their own constants and start from their dominant region's
+state. Every beat is paced (`nstim1` is `maxBeats`), states are compared at the
+same phase of consecutive beats, and all states and `Vm` are seeded from the
+same accepted beat.
+
+The conduction network's ionic state is one file in the case root.
+
+## Eikonal myocardium
+
+`eikonalEquation` is the advection-diffusion form
+`-div(M grad T) + div(u T) - T div(u) = 1 + S`, `u = c0 (M grad T)/G`, with `u`
+lagged, or `-div(M grad T) + c0 G = 1 + S`, `G = sqrt(grad T & M grad T)`. A
+bounded `div` scheme keeps the transport monotone. A negative `G^2` within
+round-off is set to zero; beyond it, `M` is not positive definite and the run
+stops.
+
+Seeds are the cells of the seed boxes (`stimulusLocationMin/Max` or the `List`
+forms), at time zero, and every cell with `T >= 0`. `activationTime` takes its
+boundary conditions from `0/activationTime`; manufactured-solution runs need
+Dirichlet boundaries.
+
+The nonlinear solver is `picard` (default) or `newton`, after
+`eikonalNewtonPicardIterations` Picard sweeps (default 1).
+`eikonalNewtonJacobian` is `mf` (default; matrix-free, the Picard matrix as
+preconditioner) or `fdcolor` (coloured finite differences, serial only, exact
+for gradient schemes within the cell-point-cell stencil). PETSc defaults are
+line-search Newton with GMRES(200) and hypre BoomerAMG (block Jacobi with ILU
+without hypre), then `system/petscOptions.eikonal` if present.
 
 ## Folders
 

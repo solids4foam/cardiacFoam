@@ -97,7 +97,6 @@ Foam::restitutionEikonalSolver1D::restitutionEikonalSolver1D
             restitutionTemplates::purkinjeMinimumDI90
         )
     ),
-    // Capture boundary, calibrated independently of the CV table domain.
     minBeatInterval_(apdNominal_ + minimumDI90_),
     escapeInterval_
     (
@@ -139,8 +138,6 @@ void Foam::restitutionEikonalSolver1D::initialiseState
     const label N = domain.graph().nNodes;
     const scalarField& Tact = domain.activationTime();
 
-    // A restart reads the pending events; every activation time on the
-    // graph is then in the past.
     purkinjeModelIO::readGlobalField(nextTact_);
     purkinjeModelIO::readGlobalField(nextTactSource_);
     const bool restarted = nextTact_.size() == N;
@@ -162,8 +159,6 @@ void Foam::restitutionEikonalSolver1D::initialiseState
 
     tStart_ = t0;
 
-    // Seed the event queue from any activation times already present on the
-    // graph (for example the rootNode activation configured at t=0).
     forAll(Tact, i)
     {
         if (Tact[i] < 0.0)
@@ -192,7 +187,6 @@ void Foam::restitutionEikonalSolver1D::importExternalActivations
     const scalar tNow
 )
 {
-    // Observations become candidate events; the cascade is the only writer of activationTime().
     const labelList& terminalNodes = domain.terminalNodes();
     const scalarField& observed = domain.terminalActivationObservations();
 
@@ -202,8 +196,6 @@ void Foam::restitutionEikonalSolver1D::importExternalActivations
         const scalar incomingTime = observed[i];
         const scalar lastActTime = lastActTime_[nodeI];
 
-        // Negative activation times mean "not yet activated" for this graph
-        // field and must not be treated as a real incoming wave.
         if (incomingTime < 0.0)
         {
             continue;
@@ -278,7 +270,6 @@ void Foam::restitutionEikonalSolver1D::advance
         }
     }
 
-    // rootStimulus start times inside (t0, tNow] become candidate root activations.
     {
         const label root = domain.rootNode();
         const scalarList& rootStartTimes = domain.rootStartTimes();

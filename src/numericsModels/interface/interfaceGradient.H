@@ -20,11 +20,7 @@ Function
 
 Description
     Cell gradient of a potential whose normal derivative jumps across the
-    heart-bath interface (the faces between cells with and without sigmaI).
-    Cells next to the interface use least squares on their own side, with the
-    face value from two-sided flux continuity (interfaceValue) on interface
-    faces; the face values use the tangential part of gradPrev. Every other
-    cell keeps fvc::grad.
+    heart-bath interface.
 
 SourceFiles
     interfaceGradient.C

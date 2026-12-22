@@ -21,15 +21,6 @@ Class
 Description
     Pseudo-ECG manufactured verifier.
 
-    domain cube (default): the manufactured field on the unit cube with the
-    uniform conductivity of the first cell, tensor-product Gauss-Legendre.
-
-    domain shell: the sealed spherical-shell field of
-    manufacturedShellMonodomainReference.H on r1 < |x| < r2 with its
-    conductivity G(x), spherical tensor rule of order q: q Gauss-Legendre
-    nodes in r (Jacobian r^2), q in mu = cos(theta), 2q trapezoid nodes in
-    phi. Electrodes must lie outside the outer sphere.
-
 Author
     Simao Nieto de Castro, UCD.
 \*---------------------------------------------------------------------------*/

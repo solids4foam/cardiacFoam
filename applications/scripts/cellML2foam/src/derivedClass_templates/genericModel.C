@@ -55,7 +55,6 @@ Foam::genericModel::genericModel
     RATES_(num)
 {
 
-    // 🔑 First, set tissue using base logic + overrides
     ionicModel::setTissueFromDict();
     forAll(STATES_, i)
     {
@@ -63,7 +62,6 @@ Foam::genericModel::genericModel
         ALGEBRAIC_.set(i,   new scalarField(NUM_ALGEBRAIC,  0.0));
         RATES_.set(i,       new scalarField(NUM_STATES,     0.0));
 
-        // Initialise constants, states and rates from generated code
         genericModelinitConsts
         (
             CONSTANTS_.data(),
@@ -174,7 +172,6 @@ void Foam::genericModel::sweepCurrent
     const fileName& outputFile
 ) const
 {
-    // Retrieve dependency variables
     const auto& depMap = genericModelDependencyMap();
 
     if (!depMap.found(currentName))
@@ -187,29 +184,24 @@ void Foam::genericModel::sweepCurrent
 
     const wordList& deps = depMap[currentName];
     OFstream os(outputFile);
-    // Write sweep header: V,<deps...>
     ionicModelIO::writeSweepHeader(os, deps);
 
-    // Working arrays from integration point 0
     scalarField STATESI = STATES_[0];
     scalarField RATESI(NUM_STATES, 0.0);
     scalarField ALGI(NUM_ALGEBRAIC, 0.0);
     ionicModelIO::SelectedMapCache sweepPlanCache;
 
-    // Voltage sweep
     for (label i = 0; i < nPts; ++i)
     {
         scalar V = Vmin + (Vmax - Vmin) * scalar(i) / (nPts - 1);
 
-        // Reset all states to baseline
         STATESI = STATES_[0];
 
-        // Overwrite membrane voltage
         STATESI[0] = V;
 
         ::genericModelcomputeVariables
         (
-            0.0,                       // VOI
+            0.0,
             CONSTANTS_.data(),
             RATESI.data(),
             STATESI.data(),

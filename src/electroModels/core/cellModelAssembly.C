@@ -92,7 +92,6 @@ autoPtr<cellPopulation> mount
             << " in " << names << exit(FatalIOError);
     }
 
-    // The provider supplies what neither a model nor the caller does.
     const couplingSignalSet missing = needed & ~supplied & ~prescribed;
     if (provider && missing)
     {

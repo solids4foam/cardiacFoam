@@ -234,7 +234,6 @@ void LandNiederer::solveAtPoint
         algebraic.data()
     );
 
-    // Expose active tension only.
     Ta = algebraic[AV_Ta];
 }
 
