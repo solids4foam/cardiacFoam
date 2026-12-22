@@ -25,7 +25,9 @@ equation with a constant, fully populated anisotropic conductivity tensor.
 
 The spatial factor
 
-    F = sin^2(pi*x) sin^2(pi*y) sin^2(pi*z)
+```text
+F = sin^2(pi*x) sin^2(pi*y) sin^2(pi*z)
+```
 
 has zero gradient on every face of the unit cube.  It therefore satisfies
 the homogeneous-flux boundary condition for any constant tensor.  The
@@ -172,7 +174,7 @@ Exact source-free eikonal solution around a held ball in a sealed sphere,
 in s = r/L with L = Ro - R, a = R/L, b = a + 1 and Pe = c0 L/sqrt(m):
 (w' + 2 w/s)/Pe = w - 1, w(b) = 0, where w = V dpsi/dr and V = c0 sqrt(m).
 The generator radial_eikonal_mms.py of the cardiac-mms repository
-(https://github.com/svcHeidi/cardiac-mms) derives it and tests these
+(<https://github.com/svcHeidi/cardiac-mms>) derives it and tests these
 samples.
 
 ### `manufacturedPseudoECGVerifier`
@@ -258,6 +260,7 @@ and the wall values in the insulated torso slabs (zero total current).
 Lead-field ECG verifier on the spherical shell (heart shell between the
 bath zones bloodPool and bath), with the channels of
 leadFieldECGVerifierBase, against one of two solutions (key solution):
+
 - transmission (default): the lead-field conductor transmission solution
   of shell_mms.py, Vm sealed on both spheres;
 - bathShell: the bath shell of bath_shell_bidomain_mms.py with the outer
@@ -287,6 +290,7 @@ The channels and error norms shared by the lead-field ECG verifiers
 (manufacturedLeadFieldECGVerifier: slab and layered;
 manufacturedShellLeadFieldECGVerifier: the spherical shell). At each
 sample and electrode it compares:
+
 - leadField: the lead-field channel of the torsoECG domain with
   torsoCoupling leadField (z_e^T b(Vm_h) + c_e);
 - direct: a direct forward solve A phi = b of the same conductor on
@@ -364,6 +368,7 @@ below; continuum mode also writes the steps file:
 
 The charge leaving the graph over a step follows from its own budget,
 chi Cm A sum l (V' - V) = -dt chi Cm A sum l Iion + dt A sum l Iapp
+
 - (junction charge), and the imbalance is relative to the charge crossing all
 junctions. Network node volumes (pi rho^2 L/2 per segment end) come from the
 graph inputs, not from the network under test.
@@ -374,9 +379,11 @@ Continuum definition of the PVJ map, independent of pvjMapper. A
 terminal at t with support radius R and radial kernel w exchanges with
 the tissue through
 
-    W      = int_{Omega cap B} w dx                (normalisation)
-    <f>    = int_{Omega cap B} w f dx / W          (gathered value)
-    S(x)   = I w(|x - t|) / W                      (deposited source)
+```text
+W      = int_{Omega cap B} w dx                (normalisation)
+<f>    = int_{Omega cap B} w f dx / W          (gathered value)
+S(x)   = I w(|x - t|) / W                      (deposited source)
+```
 
 over the part of the ball B = {|x - t| <= R} inside the true tissue
 Omega. The kernels are written here from their definitions, not taken

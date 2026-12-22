@@ -31,6 +31,7 @@ sealedWallLeastSquares gradient scheme.
 
 The states live on the field's mesh as the labelIOList
 `wallGradientPatches_<field>`, one entry per boundary patch:
+
 - stock:  the patch takes no part in the wall-cell treatment;
 - sealed: no current crosses the patch; its face values carry no data;
 - value:  the patch value is a boundary datum of the potential.
@@ -88,7 +89,9 @@ cell layer, so about h^1.5 in L2 and h in Linf.
 This condition corrects the cell value to the foot of the face normal,
 P' = C_P + k with k = (I - n n).d:
 
-    snGrad = (q_b - (q_P + k.grad(q)_P))/(n.d)
+```text
+snGrad = (q_b - (q_P + k.grad(q)_P))/(n.d)
+```
 
 with grad(q)_P the cell gradient registered on the mesh under gradName
 (default `grad(<field>)`), lagged to its last evaluation. The implicit
@@ -124,7 +127,9 @@ values is inconsistent (zeroth order) on skewed meshes, where the face
 centre c_f is not on the line between the cell centres. Correcting the
 face value with the interpolated gradient,
 
-    q_f = q_f' + (c_f - c_f').(w grad(q)_P + (1 - w) grad(q)_N),
+```text
+q_f = q_f' + (c_f - c_f').(w grad(q)_P + (1 - w) grad(q)_N),
+```
 
 c_f' the point of the face plane on the line P-N, makes the gradient an
 implicit function of itself. The fixed point is consistent (first-order
@@ -132,6 +137,7 @@ gradient, second-order operators built on it); a finite number of
 iterations from the uncorrected Gauss gradient is not.
 
 Three choices make the fixed point consistent on general meshes:
+
 - normalisation: by the tensor T_P = sum_f S_f (c_f - c_P), which is exact
   for linear fields with exact face values, rather than by the volume;
   the two agree where the faces are planar (tensor, the default) or by
@@ -192,6 +198,7 @@ cells of a mesh, stored as a sparse matrix by graph-coloured probing.
 
 The sparsity pattern is a composition of cell-to-cell hops, outermost
 first:
+
 - face:  the cell and its face neighbours, across internal faces and
          every coupled patch;
 - point: the cell and the cells that share a point with it; with a
@@ -237,8 +244,10 @@ Term added to the Laplacian of a potential with a tensor face
 conductivity Gf so that its non-orthogonal and cross-diffusion correctors
 converge when the conductivity is oblique to the faces:
 
-    fvm::laplacian(dk, psi) - fvc::laplacian(dk, psi),
-    dk = |Gf & n| - n & Gf & n
+```text
+fvm::laplacian(dk, psi) - fvc::laplacian(dk, psi),
+dk = |Gf & n| - n & Gf & n
+```
 
 The implicit face coefficient of the stabilised operator is the conormal
 magnitude |Gf & n|. The term vanishes at convergence of the correctors,
@@ -252,10 +261,12 @@ field is not deepened by diffusion.
 
 The face flux of the stock scheme (Gauss linear corrected) is
 
-    F_f = alpha_f (psi_N - psi_P) + c_f & grad(psi)_f,
+```text
+F_f = alpha_f (psi_N - psi_P) + c_f & grad(psi)_f,
 
-    alpha_f = (S_f & gamma_f & n_f) deltaCoeffs_f,
-    c_f     = S_f & gamma_f - (S_f & gamma_f & n_f) (n_f - k_f),
+alpha_f = (S_f & gamma_f & n_f) deltaCoeffs_f,
+c_f     = S_f & gamma_f - (S_f & gamma_f & n_f) (n_f - k_f),
+```
 
 with k_f the non-orthogonal correction vector (zero with an uncorrected
 snGrad) and grad(psi)_f the linear interpolate of the cell gradients.
@@ -265,23 +276,29 @@ both explicit corrections (tensor and non-orthogonal).
 This scheme keeps the two-point flux and replaces the explicit correction
 with a limited value of the two one-sided values
 
-    q_P = c_f & g_P,  q_N = c_f & g_N,
+```text
+q_P = c_f & g_P,  q_N = c_f & g_N,
+```
 
 where g is the cell gradient (gradSchemes entry grad(psi)) scaled by
 
-    phi_P = min(1, r_P/band),
-    r_P   = min(psi_P - min_S psi, max_S psi - psi_P)/(max_S psi - min_S psi)
+```text
+phi_P = min(1, r_P/band),
+r_P   = min(psi_P - min_S psi, max_S psi - psi_P)/(max_S psi - min_S psi)
+```
 
 over the cell-point-cell stencil S of P (boundary faces included):
 zero at a local minimum or maximum, one away from it, continuous in psi
 for band > 0. band = 0 (the default) only zeroes it at extrema. The
 limiter is zero when q_P q_N <= 0:
 
-    MC       sign(q_P) min(2|q_P|, 2|q_N|, |w q_P + (1-w) q_N|)
-    vanLeer  2 q_P q_N/(q_P + q_N)
-    minmod   sign(q_P) min(|q_P|, |q_N|)
-    linear   w q_P + (1-w) q_N with no extremum test: the stock
-             correction, for checking
+```text
+MC       sign(q_P) min(2|q_P|, 2|q_N|, |w q_P + (1-w) q_N|)
+vanLeer  2 q_P q_N/(q_P + q_N)
+minmod   sign(q_P) min(|q_P|, |q_N|)
+linear   w q_P + (1-w) q_N with no extremum test: the stock
+         correction, for checking
+```
 
 with w the linear interpolation weight; MC returns the stock value where
 q_P/q_N lies between about 1/3 and 3. On a non-coupled boundary face
