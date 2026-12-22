@@ -80,11 +80,12 @@ time in `cardiac::ionic.advance` (the ionic update, on either backend),
 
 ## What runs where
 
-- All twelve models have the three forms: scalar, host-batched and CUDA. The
+- Every model except `TTP06`, which is scalar only, has the three forms:
+  scalar, host-batched and CUDA. The
   host-batched and the CUDA form of a model share `<Model>Batch.H`. TNNP and
   TWorld evaluate the scalar header on the host, so for these two the tests
   below are what ties host to device.
-- Per-cell constants (tissue regions, gradients) work for all twelve models.
+- Per-cell constants (tissue regions, gradients) work for every batched model.
   They are uploaded once and stay on the device.
 - With a prescribed voltage and Rush-Larsen, the gate coefficients that depend
   on voltage alone are computed in the first substep and reused in the others.

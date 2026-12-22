@@ -28,6 +28,8 @@ differ  singleCellTWorldLand                 singleCellTWorldLandFeedback       
 differ  singleCellTWorldRDQ20                singleCellTWorldRDQ20Feedback                    postProcessing/TWorld_endocardialCells_S1_1000.txt
 differ  singleCellTNNPLand                   singleCellTNNPLandFeedback                       postProcessing/TNNP_endocardialCells_S1_1000.txt
 differ  singleCellTNNPLandBatched            singleCellTNNPLandBatchedFeedback                postProcessing/TNNPcompactBatched_endocardialCells_S1_1000.txt
+differ  singleCellTTP06Land                  singleCellTTP06LandFeedback                      postProcessing/TTP06_endocardialCells_S1_1000.txt
+differ  singleCellTTP06RDQ20                 singleCellTTP06RDQ20Feedback                     postProcessing/TTP06_endocardialCells_S1_1000.txt
 differ  singleCellGaurLand                   singleCellGaurLandFeedback                       postProcessing/Gaur_myocyte_S1_1000.txt
 differ  singleCellGaurLandBatched            singleCellGaurLandBatchedFeedback                postProcessing/GaurcompactBatched_myocyte_S1_1000.txt
 differ  singleCellMountedTWorld              singleCellTroponinFeedbackBatched                postProcessing/TWorldcompactBatched_endocardialCells_S1_1000.txt

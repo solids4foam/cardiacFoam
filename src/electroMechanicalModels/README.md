@@ -86,7 +86,7 @@ src/electroMechanicalModels/
 ## Shared reaction in monodomain and bidomain
 
 With `activeTensionSignal electro;` (the default), a compatible pair
-advances together during the myocardial reaction. All twelve configured
+advances together during the myocardial reaction. All configured
 ionic families supply trial voltage to `NashPanfilov`. Families that expose
 cytosolic calcium can also drive `LandNiederer` or `LandNiedererTWorld`.
 Choose two scalar models or two batched models. The log identifies the
@@ -104,7 +104,7 @@ tissue, and seeds each member's cells and their tension states.
 Set `troponinFeedback yes;` in `constant/activeTensionProperties`
 for same-stage binding feedback from a Land model (`LandNiederer`,
 `LandNiedererTWorld`) to an ionic model that reads it (`TWorld`, `TNNP`,
-`Gaur`). The default is off.
+`TTP06`, `Gaur`). The default is off.
 An incompatible feedback request fails at setup. `batchSize` sets the
 CPU traversal width. Each model retains its integration settings.
 

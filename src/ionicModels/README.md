@@ -11,6 +11,7 @@ Grouped by the tissue each model represents. "Biophysical" models describe the i
 | Model | Species | Type | Reference |
 |---|---|---|---|
 | `TNNP` | human | biophysical | ten Tusscher, Noble, Noble and Panfilov (2004), American Journal of Physiology-Heart and Circulatory Physiology, [doi:10.1152/ajpheart.00794.2003](https://doi.org/10.1152/ajpheart.00794.2003) |
+| `TTP06` | human | biophysical, with a calcium subspace; scalar only ([comparison with its sources](TTP06/README.md)) | ten Tusscher and Panfilov (2006), American Journal of Physiology-Heart and Circulatory Physiology, [doi:10.1152/ajpheart.00109.2006](https://doi.org/10.1152/ajpheart.00109.2006) |
 | `BuenoOrovio` | human | phenomenological, four variables | Bueno-Orovio, Cherry and Fenton (2008), Journal of Theoretical Biology, [doi:10.1016/j.jtbi.2008.03.029](https://doi.org/10.1016/j.jtbi.2008.03.029) |
 | `ToRORd_dynCl` | human | biophysical, with dynamic intracellular chloride | Tomek et al. (2020), bioRxiv, [doi:10.1101/2020.06.01.127043](https://doi.org/10.1101/2020.06.01.127043) |
 | `TWorld` | human | biophysical, with calcium handling, contraction and β-adrenergic signalling | Tomek et al. (2025), bioRxiv, [doi:10.1101/2025.03.24.645031](https://doi.org/10.1101/2025.03.24.645031) |
@@ -40,8 +41,8 @@ Grouped by the tissue each model represents. "Biophysical" models describe the i
 
 ### Batched and CUDA implementations
 
-Each of the 12 physiological models has a batched implementation in addition
-to its scalar implementation. Select the registered `<Model>compactBatched`
+Each physiological model except `TTP06` has a batched implementation in
+addition to its scalar implementation. Select the registered `<Model>compactBatched`
 runtime name, for example `TWorldcompactBatched`; the class implementing it
 is `<Model>Batched`.
 
@@ -113,7 +114,7 @@ Second order carries through to the coupled solution when the ionic step sees
 
 ### Cell types
 
-`TNNP`, `BuenoOrovio`, `ToRORd_dynCl` and `TWorld` carry endocardial,
+`TNNP`, `TTP06`, `BuenoOrovio`, `ToRORd_dynCl` and `TWorld` carry endocardial,
 mid-myocardial and epicardial presets; the other eight expose `myocyte`.
 Every model, scalar and batched alike, takes per-cell constants from region
 heterogeneity (`namedRegions` or `cellZoneRegions`, with per-region
@@ -154,7 +155,7 @@ constant packing or comparison.
 
 ### Starting state
 
-Scalar and batched T-World use each region's tissue type for both the
+`TTP06` and scalar and batched T-World use each region's tissue type for both the
 initial state and the constants. The configured transition weights
 apply to both. The initial voltage is read after this mapping.
 
@@ -183,6 +184,8 @@ is listed here, with the reason in the model's own README.
 | Model | Difference | Why |
 | --- | --- | --- |
 | `Gaur` | the gap flux enters `cai2` scaled by `vmyo1/vmyo2` (published: `vmyo2/vmyo1`) | the published scaling creates calcium whenever `cai` exceeds `cai2`; see [Gaur](Gaur/README.md#gap-flux-into-cai2) |
+| `TTP06` | `V_rel` 0.102 and `k4` 0.005 ms⁻¹ (published table: 40.8 mM/ms and 0.000015 ms⁻¹) | the authors list the printed values as typing errors; see [TTP06](TTP06/README.md#differences-from-the-published-model) |
+| `TTP06` | `R` 8314.472 and `F` 96485.3415 (published table: 8.3143 and 96.4867) | values of the authors' code and the CellML files |
 
 ### Extreme potentials
 
@@ -195,7 +198,7 @@ The models keep a clamp or guard only where a run can reach it. Those that remai
 | Where | What | Why it stays |
 | --- | --- | --- |
 | `BuenoOrovio` | `wInfty` uses `max(u, 0)` | reached whenever `u < 0`: a hyperpolarising stimulus, a shock or a diffusion undershoot, where `wInfty` would exceed 1 |
-| Courtemanche, Gaur, Grandi, PerisYague, Stewart, TNNP, ToRORd_dynCl, Trovato, TWorld | `fabs(x) < 1e-4` at the removable 0/0 points of rate and GHK expressions, evaluated with `xOverExpm1` and `ghkDrivingForce` | `Vm` passes through these bands during the upstroke; they give the exact limit where the formula gives 0/0 |
+| Courtemanche, Gaur, Grandi, PerisYague, Stewart, TNNP, ToRORd_dynCl, Trovato, TTP06, TWorld | `fabs(x) < 1e-4` at the removable 0/0 points of rate and GHK expressions, evaluated with `xOverExpm1` and `ghkDrivingForce` | `Vm` passes through these bands during the upstroke; they give the exact limit where the formula gives 0/0 |
 | `ToRORd_dynCl`, `TWorld` | `tau_rel >= 0.001` | published (O'Hara-Rudy) |
 | `TWorld` | the embedded Land limits on `Ca_TRPN`, `lambda`, `Lfac`, `ca50` | published |
 | Rush-Larsen updates (`ionicModel/rushLarsenUpdate.H`) | the series of `exponentialStep` when the self-derivative is near 0 | exact limit, reached by states whose rate does not depend on themselves |
@@ -247,13 +250,15 @@ only one: it publishes `cai_avg`.
 A model takes a signal from another model only where its own equations
 read it: its family information lists those signals (`takesSignals`), and
 its equations receive the values of the cell system's signals. `TWorld`,
-`TNNP` and `Gaur` read the troponin binding rate of a tension model
-(`LandNiederer`, `LandNiedererTWorld`, `RDQ20MF`): with `troponinFeedback` on, that
-rate replaces the model's own troponin binding in the calcium balance.
+`TNNP`, `TTP06` and `Gaur` read the troponin binding rate of a tension model
+(`LandNiederer`, `LandNiedererTWorld`, `RDQ20MF`): with `troponinFeedback` on,
+that rate replaces the model's own troponin binding in the calcium balance.
 
 - `TWorld`: the rate replaces the binding rate of its troponin state.
 - `TNNP`: the troponin share `Tn_c_max` (0.07 mM, not in the publication)
   leaves the rapid buffer `Buf_c` and binds at the received rate.
+- `TTP06`: as `TNNP`, with `AC_Tn_c_max` (0.07 mM, not in the publication)
+  taken from the cytosolic buffer `AC_Buf_c`.
 - `Gaur`: troponin leaves the rapid buffers of both calcium regions; the
   calcium bound at the received rate is taken from `cai` and `cai2` in
   proportion to `cai_k/cai_avg`.

@@ -17,6 +17,7 @@ verificationModels/bathBidomainFDAManufactured/bathBidomainFDAManufactured.C
 
 
 TNNP/TNNP.C
+TTP06/TTP06.C
 Gaur/Gaur.C
 Grandi/Grandi.C
 Courtemanche/Courtemanche.C
