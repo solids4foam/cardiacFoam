@@ -28,3 +28,19 @@ heart+bath conductor (`passiveConductor`) and the standard cell gradient of
 operator. Under `conormalHarmonic` the solver's corrections use the
 jump-aware gradient, which the utility does not apply, so the CSV carries no
 interface option.
+Under `electrodePair` no Dirichlet patch fixes the level of `phiE`, so the
+computed and exact fields are compared after removing each one's
+volume-weighted mean; under `groundElectrode` they are compared as they are.
+Gradients are fitted on two point-neighbour layers next to the interface.
+
+## Options
+
+- `-writeFaceErrors`: also write the signed per-face error of the assembled
+  flux to `postProcessing/bathBidomainFaceErrors.csv`.
+- `-exactFields`: replace `phiE`, in cells and on boundary faces, by the
+  manufactured solution before the diagnostics, which separates the interface
+  discretisation from the solve and coupling error. The boundary conditions
+  are not re-evaluated, so that the exterior-boundary columns use the exact
+  values too. `VmGlobal` stays the solved field: the assembled face current,
+  flux jump and regional potentials are exact-field results, the intracellular
+  leakage columns are not. The output files end in `ExactField.csv`.

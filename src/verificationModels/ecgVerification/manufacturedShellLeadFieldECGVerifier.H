@@ -19,31 +19,7 @@ Class
     manufacturedShellLeadFieldECGVerifier
 
 Description
-    Lead-field ECG verifier on the spherical shell (heart shell between the
-    bath zones bloodPool and bath), with the channels of
-    leadFieldECGVerifierBase, against one of two solutions (key solution):
-    - transmission (default): the lead-field conductor transmission solution
-      of shell_mms.py, Vm sealed on both spheres;
-    - bathShell: the bath shell of bath_shell_bidomain_mms.py with the outer
-      sphere insulated. Its Vm is the bath-coupled one, whose intracellular
-      wall current n.Gi grad(Vm) = -n.Gi grad(phiE) is non-zero, and its phiE
-      is the potential of the two-way torsoCoupling bath solve: with phi_i
-      sealed, the lead-field conductor (Gi + Ge in the heart) with the source
-      Vm and the solution's phiE source has the same solution. The static
-      channels therefore compare the lead field on the bath shell's exact Vm
-      with the exact potentials the bath solve is verified against.
-
-    The conductor must be pinned, with no ground or surface-current
-    patches, and its zones, Gi, Ge and torso conductivity
-    must be those of the solution at the cell centres.
-    writeManufacturedFields (setManufacturedFields) writes them:
-    0/ConductivityIntracellular, 0/ConductivityExtracellular and
-    0/bodyAndOrgansConductivity (the outer-bath formula in the myocardium,
-    where the conductor does not read it), each cell with the formula of its
-    cellZone. The phiE source of the solution and its exact outward current
-    on the outer boundary enter both static channels as one extra source,
-    without its volume mean: the direct solve adds it to b, the lead field
-    adds sum z_e V s.
+    Lead-field ECG verifier on the spherical shell.
 
 SourceFiles
     manufacturedShellLeadFieldECGVerifier.C
@@ -88,7 +64,7 @@ private:
     shellTransmissionMMS::Params shellParams_;
     shellBathBidomainMMS::Params bathParams_;
 
-    // The functions of the selected solution
+    //- The functions of the selected solution
     label refZoneOf(const point& p) const;
     scalar refSigmaB(const point& p, const label zone) const;
     symmTensor refGi(const point& p) const;
@@ -102,8 +78,8 @@ private:
     //- The solution zone of every base cell (its cellZone)
     labelList shellZones_;
 
-    //- phiE source and outer-boundary current at time t as one source with
-    //  the dimensions dims, volume mean removed
+    //- phiE source and outer-boundary current at t as one source,
+    //  volume mean removed
     tmp<volScalarField> shellSource
     (
         const scalar t,

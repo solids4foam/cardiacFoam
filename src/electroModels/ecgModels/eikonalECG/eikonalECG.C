@@ -187,14 +187,10 @@ void eikonalECG::reconstructGradVm
                     manufacturedTemplateRise_
                 );
 
-            // Vm(x,t) = U(t - tau(x))  =>  gradVm = -dU/ds(t-tau) * gradTau
             gradVmValues[cellI] = -dUds*gradTauValues[cellI];
             continue;
         }
 
-        // Vm(x,t) = sum_k w_k(x) U_k(t - tau(x))
-        //   => gradVm = -sum_k w_k dU_k/ds gradTau + sum_k U_k grad(w_k)
-        // Templates are in mV, fields in V.
         const scalar weightedSlope =
             1e-3*templatesPtr->slope(cellI, CouplingSignal::VM, localTime);
         vector weightTerm = Zero;
@@ -291,10 +287,6 @@ void eikonalECG::calculateTransmuralWeights(const ecgDomain& domain)
     List<scalarField> regionWeights =
         ionicTemplates::regionWeights(mesh, hetDict);
 
-    // Compiled-template path: map each region to one of the 3 compiled
-    // curves [endo, mid, epi] by name, in the order regionWeights uses
-    // (ionicHeterogeneity::parseNamedFieldRegions), so a subset such as
-    // endocardial and epicardial only selects the right curves.
     const List<ionicHeterogeneity::NamedFieldRegion> regions =
         ionicHeterogeneity::parseNamedFieldRegions
         (
@@ -443,12 +435,6 @@ void eikonalECG::solve
 
     const volScalarField& activationTime = domain.activationTime();
 
-    // activationTime is fixed for the whole sampling loop below (the eikonal
-    // solve is steady-state; only sampleTime varies), so its gradient only
-    // needs computing once. Reusing it here (rather than reconstructing Vm
-    // pointwise and differencing it afresh each sample via fvc::grad(Vm)) is
-    // also what recovers the full accuracy of the underlying activation-time
-    // solve in the ECG output -- see reconstructGradVm.
     const volVectorField gradActivationTime(fvc::grad(activationTime));
     volVectorField gradVm
     (
@@ -464,8 +450,6 @@ void eikonalECG::solve
         dimensionedVector("zero", dimVoltage/dimLength, Zero)
     );
 
-    // Diagnostic only: Vm reconstructed on the mesh and differentiated by
-    // fvc::grad, as an independent check of the product-rule gradient.
     autoPtr<volScalarField> checkVmPtr;
     scalarField checkValues;
     scalar checkMaxDiff = 0.0;
@@ -511,8 +495,6 @@ void eikonalECG::solve
 
         if (checkGradVm_)
         {
-            // The same lead field applied to fvc::grad of the reconstructed
-            // Vm, as an independent check of the product-rule gradient
             reconstructVm(sampleTime, activationTime, checkVmPtr.ref());
             const volVectorField checkGradVm(fvc::grad(checkVmPtr()));
             leadField_.evaluate(domain, checkGradVm.primitiveField(), checkValues);
@@ -538,8 +520,6 @@ void eikonalECG::solve
 
     if (checkGradVm_)
     {
-        // Both traces go through the same lead field, so the ratio is
-        // unit-free.
         Info<< "eikonalECG checkGradVm: max |ECG(product rule) - "
             << "ECG(fvc::grad Vm)| / max |ECG| = "
             << checkMaxDiff/max(checkMaxSignal, VSMALL) << nl << endl;

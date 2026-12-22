@@ -45,16 +45,12 @@ addToRunTimeSelectionTable
 namespace
 {
 
-// sphericalShell: relative tolerance of the case conductivities against the
-// solution's at the cell centres
+//- Relative tolerance of the case conductivities against the solution
 const scalar shellConductivityTol = 1e-10;
 
 
-// sphericalShell: the zone of the transmission solution for every cell,
-// from the cellZones bloodPool, myocardium and bath of the mesh (fatal if a
-// cell is in none). A cell centre may lie outside the radial range of its
-// zone, where a polyhedral interface cuts the sphere, by at most the cell
-// size cbrt(V) (the zone formulas extend smoothly across the spheres).
+//- Solution zone of every cell, from the cellZones bloodPool, myocardium
+//  and bath
 labelList shellZones(const fvMesh& mesh)
 {
     using namespace shellTransmissionMMS;
@@ -159,7 +155,6 @@ bool manufacturedShellLeadFieldECGVerifier::read(const dictionary& dict)
     (
         "solution", verifierDict, solutionType::transmission
     );
-    // The lead field of the bath shell is the insulated conductor
     bathParams_.solution = shellBathBidomainMMS::insulated;
 
     return true;
@@ -354,8 +349,6 @@ void manufacturedShellLeadFieldECGVerifier::initialiseReference
             << " and " << torso.surfaceCurrentPatches << "."
             << exit(FatalError);
     }
-    // Zones from the cellZones against the conductor's heart cells, and the
-    // torso conductivity against sigmaB
     shellZones_ = shellZones(baseMesh);
     const vectorField& C = baseMesh.C().primitiveField();
     const tensorField& sigma = conductor.sigmaTotal().primitiveField();
@@ -375,7 +368,6 @@ void manufacturedShellLeadFieldECGVerifier::initialiseReference
         }
     }
 
-    // Gi and Ge of the heart cells
     const vectorField& Ch = lfc.Gi().mesh().C().primitiveField();
     const tensorField& GiI = lfc.Gi().primitiveField();
     const tensorField& GeI = lfc.Ge().primitiveField();
@@ -469,15 +461,12 @@ tmp<volScalarField> manufacturedShellLeadFieldECGVerifier::shellSource
     );
     scalarField& S = tS.ref().primitiveFieldRef();
 
-    // div(K grad phi) = b + S in every zone
     const vectorField& C = baseMesh.C().primitiveField();
     forAll(C, cellI)
     {
         S[cellI] = refPhiESource(C[cellI], t, shellZones_[cellI]);
     }
 
-    // The exact outward current g on the insulated outer boundary moves into
-    // the owner cell's balance: S -= g |Sf|/V
     const scalarField& V = baseMesh.V().field();
     forAll(baseMesh.boundary(), patchI)
     {
@@ -500,7 +489,6 @@ tmp<volScalarField> manufacturedShellLeadFieldECGVerifier::shellSource
         }
     }
 
-    // The pure-Neumann problem needs a source of zero integral
     S -= gSum(V*S)/gSum(V);
 
     return tS;

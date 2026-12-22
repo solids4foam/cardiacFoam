@@ -19,12 +19,7 @@ Class
     Foam::electroporation
 
 Description
-    Membrane electroporation current of DeBruin and Krassowska: the pore
-    density N and the pore current Iep = N i_pore(Vm). The current reverses
-    at Vm = 0, so it enters the Vm equation as the implicit coefficient
-    chi N i_pore(Vm)/Vm. Selected by an 'electroporation' sub-dictionary of
-    the myocardium solver coefficients. With currentFreeVm > 0 only the pores
-    above the equilibrium density at that |Vm| carry current. See README.md.
+    Membrane electroporation current of DeBruin and Krassowska. See README.md.
 
 SourceFiles
     electroporation.C

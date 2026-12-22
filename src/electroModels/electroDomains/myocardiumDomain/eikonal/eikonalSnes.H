@@ -19,22 +19,7 @@ Class
     Foam::eikonalSnes
 
 Description
-    Newton solve (PETSc SNES) of the steady eikonal advection-diffusion
-    equation, after the formResidual / formJacobian design of the solids4foam
-    foamPetscSnesHelper.
-
-    The caller supplies one function that assembles the discrete equation at
-    the current field (every coefficient, flux and explicit correction rebuilt
-    from it, held cells already set). Then
-        formResidual: R(x) = (A(x) x - b(x))/V        ('fvMatrix & psi')
-        formJacobian: P(x) = A(x)/V, the assembled (Picard) matrix.
-
-    The Jacobian is applied matrix-free (-snes_mf_operator) by differencing R
-    (Jacobian-free Newton-Krylov), and P is only the preconditioner.
-
-    PETSc options: defaults set in solve() (newtonls with backtracking,
-    GMRES(200), hypre BoomerAMG, |R|_2 below 1e-11 sqrt(nCells) or a relative
-    reduction of 1e-12), then <case>/system/petscOptions.eikonal if present.
+    Newton solve (PETSc SNES) of the steady eikonal advection-diffusion equation.
 
 SourceFiles
     eikonalSnes.C (compiled with USE_PETSC)

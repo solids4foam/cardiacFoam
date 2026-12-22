@@ -26,9 +26,8 @@ License
 namespace Foam
 {
 
-// What a model family exposes so that its cells can be mounted with those
-// of other families in one system per cell. The assembly sees a model only
-// through this interface.
+// The interface through which a model family's cells are mounted, with those
+// of other families, in one system per cell
 class cellComponent
 {
 public:
@@ -40,11 +39,19 @@ public:
     //- Native state storage for the selected exchanges
     virtual cellStateView cellStorage(unsigned) { return {}; }
 
+    //- Whether the model's states are resident on the device
+    virtual bool onDevice() const { return false; }
+    //- Keep the model's states on the host: its cells are mounted in a
+    //  system that runs on the host
+    virtual void useHost() {}
     //- State-major batched storage, or one row per point
     virtual bool isBatched() const { return false; }
 
     //- Dictionary that holds the model's ODESolver block
     virtual const dictionary& cellSettings() const = 0;
+
+    //- The method the model selected for its cells from its ODESolver
+    virtual cellOdeMethods::method cellMethod() const = 0;
 
     //- Model name for messages
     virtual word cellName() const = 0;

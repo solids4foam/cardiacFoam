@@ -255,7 +255,6 @@ void Foam::monodomainFDAManufactured::derivatives
 
     if (!solveVmWithinODESolver())
     {
-        // ComputeVariables pins RATES[V] to zero; use the supplied dVm/dt
         dydt[V] = activeVmRate();
     }
 }

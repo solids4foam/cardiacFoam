@@ -85,7 +85,6 @@ scalar templateSignalProvider::interpolate
     if (localTime <= times[0]) return values[0];
     if (localTime >= times[numSamples - 1]) return values[numSamples - 1];
 
-    // Direct index for a uniform time step, a bisection where it is not
     const scalar dt = times[1] - times[0];
     label lo = static_cast<label>((localTime - times[0]) / dt);
 

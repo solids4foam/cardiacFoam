@@ -19,10 +19,8 @@ Application
     checkMeshGeometry
 
 Description
-    Reads constant/<region>/polyMesh and detects whether the mesh points are in
-    SI metres. Detect-only by default (no write). Pass -rescale to apply the
-    auto-detected factor, or -scale <factor> to apply an explicit one; either
-    rewrites the region to SI metres.
+    Detect whether the mesh points are in metres and, on request, rescale the
+    mesh.
 
 Usage
     checkMeshGeometry [-region <name>] [-rescale | -scale <factor>]
@@ -92,8 +90,6 @@ int main(int argc, char* argv[])
     Info<< "Bounding box : " << bb << nl
         << "Max dimension: " << maxDim << " [raw units]" << nl << endl;
 
-    // Unit-detection thresholds. mmLower is 20 (not 1) so large SI
-    // domains (whole-torso meshes, ~1-2 m) are not mis-detected as mm.
     const scalar mmLower = 20.0;
     const scalar umLower = 1000.0;
     const scalar umUpper = 1e6;
@@ -118,8 +114,6 @@ int main(int argc, char* argv[])
         detectedUnit = "explicit";
     }
 
-    // Detect-only is the default. A write requires explicit opt-in so the
-    // utility never silently rescales a (possibly non-dimensional) mesh.
     const bool doWrite = args.found("scale") || args.found("rescale");
 
     if (mag(scaleFactor - 1.0) < SMALL)

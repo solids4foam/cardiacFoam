@@ -255,7 +255,6 @@ void manufacturedEikonalVerifier::postProcess
     const auto norms =
         computeNorms(mesh_, activationTime.primitiveField(), exact);
 
-    // Bulk and boundary-adjacent parts of the activation error and of its cell gradient
     vectorField gradExact(centres.size());
     forAll(centres, cellI)
     {
@@ -274,8 +273,6 @@ void manufacturedEikonalVerifier::postProcess
         gradExact
     );
 
-    // Bulk/boundary split of the activation error, both parts normalised by the
-    // total mesh volume, so total^2 = bulk^2 + boundary^2.
     const auto splitNorms =
         computeBoundaryBulkNorms
         (
@@ -286,11 +283,6 @@ void manufacturedEikonalVerifier::postProcess
 
     if (writeErrorField_)
     {
-        // Written into the current time directory so it sits alongside the
-        // mesh-quality volFields produced by `checkMesh -writeAllFields`,
-        // letting the local error be correlated against local
-        // non-orthogonality and skewness cell by cell. Signed rather than
-        // absolute, so that cancellation and one-sided bias remain visible.
         volScalarField activationTimeError
         (
             IOobject

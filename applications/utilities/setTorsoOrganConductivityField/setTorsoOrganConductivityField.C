@@ -19,12 +19,7 @@ Application
     setTorsoOrganConductivityField
 
 Description
-    Create a scalar torso/bath conductivity field from named mesh cellZones.
-
-    The utility reads system/setTorsoOrganConductivityFieldDict by default.
-    Conductivities are assigned from the cellZones sub-dictionary. Unknown
-    cellZone names are fatal. A default conductivity is optional and is only
-    used for cells not covered by any configured zone.
+    Create a torso/bath conductivity field from named mesh cellZones.
 
 Author
     Simao Nieto de Castro. All rights reserved.

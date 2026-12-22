@@ -56,8 +56,8 @@ autoPtr<cellPopulation> mount
         blocks.push_back
         (
             {
-                m.model->cellSettings(), components.back()->cellSize(exchanges),
-                components.back()->hasGates()
+                m.model->cellSettings().subDict("ODESolver"),
+                components.back()->cellSize(exchanges), m.model->cellMethod()
             }
         );
         names += (names.empty() ? "" : " + ") + m.model->cellName();
@@ -92,7 +92,6 @@ autoPtr<cellPopulation> mount
             << " in " << names << exit(FatalIOError);
     }
 
-    // The provider supplies what neither a model nor the caller does.
     const couplingSignalSet missing = needed & ~supplied & ~prescribed;
     if (provider && missing)
     {
@@ -119,15 +118,32 @@ autoPtr<cellPopulation> mount
         };
     }
     cellIntegrationPlan plan;
-    const auto& solver = plan.configure(blocks, batched);
+    const auto& solver = plan.configure(blocks);
     for (size_t i=0; i<members.size(); ++i)
     {
-        if (plan.components[i].scheme == cellComponentIntegrator::rushLarsen2)
-            FatalIOErrorInFunction(cellIntegrationPlan::settings(blocks[i].model))
-                << "RL2 is available only for a batched ionic model"
-                << " integrated on its own; use RL1 in a shared"
-                << " cell system" << exit(FatalIOError);
+        const dictionary& ode = blocks[i].ode;
+        if (!components[i]->supports(plan.components[i].scheme, layout.exchanges))
+            FatalIOErrorInFunction(ode)
+                << members[i].model->cellName() << " cannot be integrated with "
+                << ode.get<word>("solver") << " in the cell system of " << names
+                << ": it reads a signal of another model inside the substep"
+                << exit(FatalIOError);
     }
+
+    bool device = cellDeviceMemory::available();
+    for (size_t i=0; i<members.size(); ++i)
+    {
+        device = device && members[i].model->onDevice()
+            && components[i]->supportsDevice
+               (
+                   plan.components[i].scheme, layout.exchanges
+               );
+    }
+    if (!device)
+    {
+        for (const mountedModel& m : members) m.model->useHost();
+    }
+    layout.device = device;
 
     for (const mountedModel& m : members)
     {

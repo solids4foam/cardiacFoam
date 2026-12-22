@@ -86,18 +86,15 @@ TWorldFastStateSelfDerivatives
 {
     TWorldFastStateDerivatives d;
 
-    // SR release
     const double release =
         CONSTANTS[AC_ks]
        *(s_ryr_O_p*s_camk_f_RyR + s_ryr_O*(1.0 - s_camk_f_RyR));
 
-    // SR leak
     const double leakFactor =
         1.59306e-06*0.2144*std::exp(1.83*s_casr)*(1.0 + 2.0*s_camk_f_RyR);
     const double dLeak_dCasr = leakFactor*(1.0 + 1.83*(s_casr - s_caj));
     const double dLeak_dCaj = -leakFactor;
 
-    // SERCA
     double dSerca_dCasr = 0.0;
     if (s_casr > 0.0)
     {
@@ -122,7 +119,6 @@ TWorldFastStateSelfDerivatives
     d.buffers_Csqn =
       -(CONSTANTS[AC_kon_csqn]*s_casr + CONSTANTS[AC_koff_csqn]);
 
-    // The calsequestrin binding rate enters the casr rate with a minus sign
     d.buffers_Csqn_casr =
         CONSTANTS[AC_kon_csqn]*(CONSTANTS[AC_Bmax_Csqn] - s_buffers_Csqn);
     d.casr_buffers_Csqn = -d.buffers_Csqn;
@@ -146,7 +142,6 @@ TWorldFastStateSelfDerivatives
       - CONSTANTS[AC_kon_sll]*(CONSTANTS[AC_Bmax_SLlowsl] - s_buffers_SLLsl)
       - CONSTANTS[AC_kon_slh]*(CONSTANTS[AC_Bmax_SLhighsl] - s_buffers_SLHsl);
 
-    // IKr chain
     d.C0 = -ikr.alpha;
     d.C1 = -(ikr.beta + CONSTANTS[AC_alpha_1]);
     d.C2 = -(CONSTANTS[AC_IKr_beta_1] + ikr.alpha_2 + ikr.alpha_C2ToI);

@@ -38,9 +38,7 @@ Author
 namespace Foam
 {
 
-//- Manufactured displacement amplitude, read from the verificationModel
-//  sub-dictionary of electroMechanicalProperties: the same entry that
-//  selects the verifier.
+//- Manufactured displacement amplitude from the verificationModel entry
 inline vector manufacturedElectromechanicsAmplitude(const objectRegistry& db)
 {
     IOdictionary emProps

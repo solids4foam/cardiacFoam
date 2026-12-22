@@ -85,8 +85,7 @@ const dictionary* seedingCoupler(const dictionary& conductionSystem)
 }
 
 
-//- The seed profile of the ball: the coupler's when one seeds the ball,
-//  otherwise the verifier's own, flat or exact, with which it holds the ball
+//- The seed profile of the ball, from the coupler or the verifier
 word readSeedProfile
 (
     const dictionary& myocardiumDict,
@@ -358,7 +357,6 @@ void manufacturedRadialEikonalVerifier::postProcess
         return exactTime(max(mag(stretched(x))/L_, a_));
     };
 
-    // The gradient of the exact field in x from its radial form in the stretched coordinate
     vectorField gradExact(C.size(), Zero);
     boolList isFree(C.size(), false);
     scalarField error(C.size(), 0);
@@ -393,7 +391,6 @@ void manufacturedRadialEikonalVerifier::postProcess
     const scalar total = gSum(V);
     gradScale = Foam::sqrt(returnReduce(gradScale, sumOp<scalar>())/total);
 
-    //- L1, L2 and Linf over the selected cells; every part uses the whole volume
     const auto normsOf = [&](const auto& select, const auto& value)
     {
         scalar l1 = 0, l2 = 0, lInf = 0;

@@ -19,18 +19,7 @@ Class
     manufacturedShellEikonalVerifier
 
 Description
-    Manufactured eikonal verifier on the spherical shell r1 < |x| < r2, sealed
-    on both spheres: activation time psi with n.M grad(psi) = 0 on each sphere,
-    M = G/(chi Cm) with G full and rotating through the wall (written cell-wise
-    as 0/Conductivity by setManufacturedFields), and the manufactured source
-    that makes psi the solution of
-    -div(M grad psi) + c0 sqrt(grad psi . M grad psi) = 1 + S.
-    The sealed problem fixes psi up to a constant, so the cells whose centre
-    lies within rPin of the stimulus point are pinned to the exact psi (the
-    nearest cell when none lies within rPin); no patch imposes an exact value.
-    With initialiseExact the nonlinear iteration starts from the exact field,
-    and pinnedRadius replaces rPin. Fields from
-    manufacturedShellEikonalReference.H.
+    Manufactured eikonal verifier on the sealed spherical shell.
 
 Author
     Simao Nieto de Castro, UCD.

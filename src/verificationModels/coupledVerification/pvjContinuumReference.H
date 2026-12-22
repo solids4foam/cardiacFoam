@@ -19,32 +19,7 @@ Class
     pvjContinuumReference
 
 Description
-    Continuum definition of the PVJ map, independent of pvjMapper. A
-    terminal at t with support radius R and radial kernel w exchanges with
-    the tissue through
-
-        W      = int_{Omega cap B} w dx                (normalisation)
-        <f>    = int_{Omega cap B} w f dx / W          (gathered value)
-        S(x)   = I w(|x - t|) / W                      (deposited source)
-
-    over the part of the ball B = {|x - t| <= R} inside the true tissue
-    Omega. The kernels are written here from their definitions, not taken
-    from pvjMapper, so a kernel defect there is not reproduced here.
-
-    supportIntegral() integrates over Omega cap B in spherical coordinates
-    about t with Gauss-Legendre in r and in mu = cos(theta) and the periodic
-    trapezoidal rule in phi. Omega cap B is exact for three support kinds:
-    interior (B inside Omega), plane (t on a flat wall, mu >= 0 about the
-    inward normal) and cavitySphere (t on a sphere of radius rho with the
-    tissue outside it, mu >= -r/(2 rho) about the outward radius).
-
-    cellIntegrals() integrates w and w f over K cap B for each mesh cell K:
-    K is split into tetrahedra (cell centre, face centre, face edge), tets
-    cut by the sphere |x - t| = R are subdivided down to cutSize and then
-    clipped by the linear interpolant of |x - t| - R, and each piece is
-    integrated with a collapsed (Duffy) Gauss rule, 4x4x4 points on whole
-    tets and 2x2x2 on clipped pieces. The cell average
-    of the continuum source is then I*omega_K/(W*|K|).
+    Continuum definition of the PVJ map, independent of pvjMapper.
 
 SourceFiles
     pvjContinuumReference.C
@@ -113,8 +88,7 @@ private:
         scalar& omegaF
     ) const;
 
-    //- Collapsed Gauss rule on one tet, kernel extended past R; the
-    //  coarser rule on clipped pieces
+    //- Collapsed Gauss rule on one tet, kernel extended past R
     void quadratureTet
     (
         const point& t,

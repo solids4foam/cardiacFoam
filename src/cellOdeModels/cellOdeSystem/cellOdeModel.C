@@ -37,9 +37,7 @@ void cellOdeModel::publishBatch(const cellBatch& batch) const
 void cellOdeModel::batchRates(const cellBatch& batch) const
 {
     const cellStateView& view = *batch.view;
-    const bool gated = batch.gates && hasGates();
     scalarField y(view.size()), rates(view.size());
-    List<cellGate> gates(gated ? view.size() : 0);
     for (label k=0; k<batch.count; ++k)
     {
         const label i = batch.first+k;
@@ -47,12 +45,24 @@ void cellOdeModel::batchRates(const cellBatch& batch) const
         cellRates
         (
             view.point(i), batch.time, y.cdata(), rates.data(), batch.inputs[k],
-            batch.signals[k], batch.exchanges, gated ? gates.data() : nullptr
+            batch.signals[k], batch.exchanges
         );
-        forAll(y, j)
+        forAll(y, j) view.rates[view.offset(i, j)] = rates[j];
+    }
+}
+
+void cellOdeModel::advanceBatch
+(
+    const cellBatch& batch, scalar h, cellOdeMethods::method
+) const
+{
+    const cellStateView& view = *batch.view;
+    for (label j=0; j<view.size(); ++j)
+    {
+        for (label k=0; k<batch.count; ++k)
         {
-            view.rates[view.offset(i, j)] = rates[j];
-            if (gated) batch.gates[j*batch.count+k] = gates[j];
+            const label i = batch.first+k;
+            view.value(i, j) += h*view.rate(i, j);
         }
     }
 }

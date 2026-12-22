@@ -33,21 +33,8 @@ namespace Foam
 namespace
 {
 
-// Fills one field of the metric G = sqrt(Q), Q = g & (M & g), and of the
-// direction a = (M & g)/G, given w = M & g.
-//
-// Q is non-negative for positive-definite M. Evaluated in floating point
-// (the matrix-vector product w, then the inner product g & w) it differs from
-// the exact value by at most gamma_6 (|g| & (|M| & |g|)), with
-// gamma_k = k u/(1 - k u) and u the unit roundoff (Higham, Accuracy and
-// Stability of Numerical Algorithms, 2nd ed., Sec. 3.1 and 3.5). A negative Q
-// within that bound is rounding of a zero or vanishing Q and is set to zero;
-// a negative Q beyond it means M is not positive definite, and a non-finite Q
-// means g or M is not finite: both are fatal.
-//
-// a = w/G where Q > 0 and a = 0 where Q = 0, so a & g = G everywhere. For
-// symmetric positive-definite M, |a| = |M^1/2 (M^1/2 g)|/|M^1/2 g|
-// <= sqrt(lambda_max(M)).
+// Fill one field of the metric G = sqrt(g & (M & g)) and of the direction
+// a = (M & g)/G; fatal for a non-finite or non-positive-definite M
 void evaluateMetric
 (
     const vectorField& g,
@@ -208,8 +195,6 @@ tmp<fvScalarMatrix> eikonalEquation::assemble(const volScalarField& S)
         phiU_ = (fvc::interpolate(u_) & T_.mesh().Sf());
         divPhiU_ = fvc::div(phiU_);
 
-        // c0 |grad psi|_M = u & grad psi with u lagged; a bounded div
-        // scheme keeps the transport monotone
         tmp<fvScalarMatrix> tEqn
         (
             new fvScalarMatrix

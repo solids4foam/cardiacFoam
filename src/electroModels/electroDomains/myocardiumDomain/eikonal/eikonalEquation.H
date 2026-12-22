@@ -19,11 +19,8 @@ Class
     Foam::eikonalEquation
 
 Description
-    The discrete eikonal equation of the activation time T with the metric
-    M: either the advection-diffusion form
-        -div(M grad T) + div(u T) - T div(u) = 1 + S,  u = c0 (M grad T)/G,
-    with u lagged, or the form -div(M grad T) + c0 G = 1 + S, where
-    G = sqrt(grad T & M grad T) and S is a manufactured source.
+    The discrete eikonal equation of the activation time, in advection-diffusion
+    or diffusion form.
 
 SourceFiles
     eikonalEquation.C
@@ -65,9 +62,8 @@ class eikonalEquation
 
 public:
 
-    //- Construct for T with metric M and front coefficient c0; advection
-    //  selects the advection-diffusion form, conormal its conormal
-    //  stabilisation, and sealed insulates the sealed heart patches
+    //- Construct for T with metric M and front coefficient c0; advection, conormal
+    //  and sealed select the form, its stabilisation and the insulated patches
     eikonalEquation
     (
         volScalarField& T,

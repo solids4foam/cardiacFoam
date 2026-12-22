@@ -34,6 +34,63 @@ namespace
 
 namespace
 {
+    __global__ void batchedPublishKernel
+    (
+        const double* states,
+        const int nCells,
+        const int vmStateI,
+        const double span,
+        const double offset,
+        const int caiStateI,
+        const int cai2StateI,
+        const double cai1Fraction,
+        double* vm,
+        double* cai
+    )
+    {
+        const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
+        if (cellI >= nCells) return;
+
+        vm[cellI] =
+            states[static_cast<std::size_t>(vmStateI)*nCells + cellI]*span
+          - offset;
+        if (caiStateI >= 0)
+        {
+            const double c1 =
+                states[static_cast<std::size_t>(caiStateI)*nCells + cellI];
+            cai[cellI] = cai2StateI < 0 ? c1
+              : cai1Fraction*c1 + (1 - cai1Fraction)
+               *states[static_cast<std::size_t>(cai2StateI)*nCells + cellI];
+        }
+    }
+}
+
+void launchBatchedPublishKernel
+(
+    const double* d_states,
+    const int nCells,
+    const int vmStateI,
+    const double span,
+    const double offset,
+    const int caiStateI,
+    const int cai2StateI,
+    const double cai1Fraction,
+    double* d_vm,
+    double* d_cai
+)
+{
+    if (nCells == 0) return;
+    constexpr int blockSize = 256;
+    batchedPublishKernel<<<(nCells + blockSize - 1)/blockSize, blockSize>>>
+    (
+        d_states, nCells, vmStateI, span, offset, caiStateI, cai2StateI,
+        cai1Fraction, d_vm, d_cai
+    );
+    CARDIAC_CUDA_CHECK(cudaGetLastError());
+}
+
+namespace
+{
     __global__ void batchedMidpointRateCorrectionKernel
     (
         double* rates,
@@ -57,8 +114,6 @@ namespace
                     static_cast<std::size_t>(fastStates.slot[i])*nCells + cellI
                 ];
 
-            // Without a finite self-derivative the state takes an Euler
-            // step with the midpoint rate, as on the host
             if (::isfinite(selfDerivative))
             {
                 rates[idx] +=
@@ -66,7 +121,6 @@ namespace
             }
         }
 
-        // Cross terms of the states that are advanced together
         for (int i = 0; i < fastStates.nCoupled; ++i)
         {
             const std::size_t idx =

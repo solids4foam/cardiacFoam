@@ -19,28 +19,8 @@ Class
     Foam::electroDictionaries
 
 Description
-    The electro dictionaries of a case, read from the constant directory of
-    the electro mesh: constant/ or constant/<region>/.
-
-        electroProperties            always: electroModel and the
-                                     declaration of the optional files
-        myocardiumProperties         electroModel electrophysiology; its
-                                     first entry is myocardiumModel
-        ionicProperties              electroModel singleCell, and
-                                     myocardiumModel monodomain | bidomain
-        conductionSystemProperties   conductionSystem yes
-        torsoProperties              torsoCoupling bath | leadField
-        ecgProperties                ecg yes
-        activeTensionProperties      activeTension yes (singleCell), in the
-                                     constant directory of the case
-
-    electroProperties of electroModel electrophysiology holds electroModel,
-    torsoCoupling, conductionSystem and ecg; that of electroModel singleCell
-    holds electroModel, activeTension and the pacing protocol. A declared
-    file that does not exist is fatal; a file that is not declared is not
-    read.
-
-    Domains and models are handed these dictionaries and open no file.
+    The electro dictionaries of a case, read from constant/ or
+    constant/<region>/; domains and models open no file.
 
 SourceFiles
     electroDictionaries.C
@@ -242,18 +222,15 @@ public:
             return activeTensionPtr_.get();
         }
 
-        //- The ionicHeterogeneity that weights templates: that of
-        //  ionicProperties, or of myocardiumProperties for eikonal;
-        //  nullptr when there is none
+        //- The ionicHeterogeneity that weights templates (ionicProperties, or
+        //  myocardiumProperties for eikonal), or nullptr
         const dictionary* heterogeneityDict() const;
 
         //- The ionicHeterogeneity that weights templates, required
         const dictionary& heterogeneity() const;
 
-        //- The dictionary the cell model of the myocardium, its verifier and
-        //  pre-pacing are built from: ionicProperties with the entries of
-        //  myocardiumProperties, or of electroProperties for singleCell;
-        //  fatal for myocardiumModel eikonal
+        //- Cell model dictionary of the myocardium: ionicProperties merged with
+        //  myocardiumProperties or electroProperties; fatal for eikonal
         const dictionary& cellModel() const;
 
         //- Write each file read as <file>.withDefaultValues

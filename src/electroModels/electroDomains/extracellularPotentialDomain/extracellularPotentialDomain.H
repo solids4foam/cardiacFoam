@@ -57,26 +57,19 @@ class extracellularPotentialDomain
     // Heart Vm, read from the myocardium
     const volScalarField& heartVm_;
 
-    //- Passive heart+bath operator built from torsoProperties,
-    //  with its conductivities, boundary data, reference and heart -> base
-    //  map
+    //- Passive heart+bath operator built from torsoProperties
     autoPtr<passiveConductor> conductorPtr_;
 
-    //- The heart phiE (heart mesh, named phiE): the restriction of the
-    //  global phiE to the heart cells, with the exposed-face trace when
-    //  bathHeartPhiETrace is global. Owned and written here only; the
-    //  myocardium solver reads it in its Vm equation, and the operator uses
-    //  it as its heart companion. Its patch types and wall states are set
-    //  once, at construction.
+    //- The heart phiE (heart mesh): the global phiE restricted to the heart,
+    //  owned and written here, read by the myocardium solver
     autoPtr<volScalarField> heartPhiEPtr_;
 
     // Global potential and the V_m field projected to the base mesh.
     autoPtr<volScalarField> phiEPtr_;
     autoPtr<volScalarField> VmGlobalPtr_;
 
-    //- Shared number of additional corrected-Laplacian assemblies, read from
-    //  PIMPLE/nNonOrthogonalCorrectors (required) and used for phiE and Vm.
-    //  Zero means one equation solve.
+    //- Corrected-Laplacian passes of phiE and Vm
+    //  (PIMPLE/nNonOrthogonalCorrectors, required)
     label nNonOrthogonalCorrectors_;
 
     //- The end t0 + dt of the step: the time of the manufactured data and

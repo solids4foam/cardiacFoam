@@ -122,6 +122,24 @@ void Foam::TNNPBatched::solveOnHost
 }
 
 
+void Foam::TNNPBatched::reactionAdvance(const cellBatch& batch) const
+{
+    reactionAdvanceImpl(*this, batch);
+}
+
+
+Foam::scalar Foam::TNNPBatched::endReaction
+(
+    label i,
+    const cellOdeInputs& input,
+    const cellSignals& stage,
+    unsigned exchanges
+)
+{
+    return endReactionImpl(*this, i, input, stage, exchanges);
+}
+
+
 void Foam::TNNPBatched::evaluateState
 (
     const scalar modelTime,
@@ -179,6 +197,30 @@ void Foam::TNNPBatched::evaluateHotPathState
     evaluateHotPathKernel
     (
         [](auto&&... a) { TNNPComputeVariablesBatch(a...); },
+        cellI, modelTime, stateValues, rateValues, supportValues
+    );
+}
+
+
+void Foam::TNNPBatched::evaluateHotPathWithSignals
+(
+    const label cellI,
+    const scalar modelTime,
+    const scalarUList& stateValues,
+    scalarUList& rateValues,
+    scalarUList& supportValues,
+    const scalar* signals
+) const
+{
+    evaluateHotPathKernel
+    (
+        [signals](auto&&... a)
+        {
+            TNNPComputeVariablesBatch
+            (
+                a..., &signals[int(CouplingSignal::TROPONIN_BINDING_RATE)]
+            );
+        },
         cellI, modelTime, stateValues, rateValues, supportValues
     );
 }

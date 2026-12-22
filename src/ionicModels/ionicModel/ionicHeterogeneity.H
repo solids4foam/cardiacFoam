@@ -57,13 +57,8 @@ struct NamedFieldRegion
     scalar rangeMin;
     scalar rangeMax;
 
-    //- Explicit tissue baseline this region resolves to via
-    //  constantsForTissue()/initialStatesForTissue(). If the region name
-    //  differs from the baseline, ionicConstantOverrides.<name> is layered
-    //  on top. One of: epicardialCells, mCells, endocardialCells, myocyte.
-    //  Defaults to the region's own name only when that name is one of
-    //  the three anatomical names; any other region name must declare
-    //  'baseline' explicitly, or parsing fatals.
+    //- Tissue baseline of the region; ionicConstantOverrides.<name> is layered
+    //  on it when the region name differs
     word baseline;
 };
 
@@ -80,37 +75,23 @@ struct NamedRegionWeight
     scalar weight;
 };
 
-//- Parse an open dictionary of {name: {range (min max); baseline <word>;}}
-//  entries into a list sorted by rangeMin. 'baseline' is required for any
-//  region name that is not itself one of epicardialCells/mCells/
-//  endocardialCells (see NamedFieldRegion::baseline); when given it must
-//  be one of epicardialCells/mCells/endocardialCells/myocyte.
-//  Fatals if any region is named 'global', if any region is missing
-//  'range', if a range is malformed, if fewer than two regions are
-//  declared, if a non-anatomical region name is missing 'baseline', if
-//  'baseline' is not a supported tissue name, or if the sorted regions
-//  do not tile [0,1] contiguously with no gaps/overlaps — including at
-//  the edges: the first region's rangeMin must be exactly 0 and the last
-//  region's rangeMax must be exactly 1 (within SMALL).
+//- Parse {name: {range (min max); baseline <word>;}} entries, sorted by
+//  range; fatal unless they tile [0,1]
 List<NamedFieldRegion> parseNamedFieldRegions(const dictionary& regionsDict);
 
-//- Parse an open dictionary of {name: {cellZone <word>; baseline <word>;}}
-//  entries. 'baseline' follows the same required-unless-anatomical rule
-//  as NamedFieldRegion. Fatals if any region is missing 'cellZone'.
+//- Parse {name: {cellZone <word>; baseline <word>;}} entries
 List<NamedCellZoneRegion> parseNamedCellZoneRegions(const dictionary& regionsDict);
 
-//- Region of every mesh cell from the cellZone of each region of an
-//  ionicHeterogeneity of mode cellZoneRegions, -1 for a cell in none.
-//  Fatals on a missing zone or a cell claimed twice.
+//- Region of every mesh cell from the cellZoneRegions of ionicHeterogeneity,
+//  -1 for none; fatal on a missing zone or a cell claimed twice
 labelList cellZoneRegionOfCell
 (
     const fvMesh& mesh,
     const dictionary& regionsDict
 );
 
-//- Per-cell region weights (sum to 1) for field value t against a
-//  pre-sorted, contiguous region list. transitionWidth <= SMALL or
-//  transitionMode "hard" gives a single region with weight 1.
+//- Region weights (sum 1) at field value t; one region of weight 1 when hard
+//  or transitionWidth <= SMALL
 List<NamedRegionWeight> namedRegionWeightsAt
 (
     scalar t,

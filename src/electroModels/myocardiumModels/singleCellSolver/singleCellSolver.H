@@ -126,9 +126,7 @@ public:
 
     // Member Functions
 
-        //- singleCellSolver is ODE-only; deltaT is driven by controlDict.
-        //  Override to prevent the base class from dereferencing the empty
-        //  domainSystem_.
+        //- No-op: deltaT comes from controlDict
         virtual void setDeltaT(Time& runTime) override
         {
             physicsModel::setDeltaT(runTime);

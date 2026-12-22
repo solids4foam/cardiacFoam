@@ -20,42 +20,7 @@ Class
 
 Description
     Fixed value whose face normal gradient carries the non-orthogonal
-    correction of the boundary face.
-
-    OpenFOAM's fixedValue takes the normal gradient of a boundary face as
-    (q_b - q_P)/(n.d), with d = C_f - C_P. That is the derivative along d,
-    not along n, unless d is normal to the face: on a boundary face whose
-    owner centre is not on the face normal through the face centre, the
-    flux carries an O(1) relative error, of random sign from face to face.
-    In a convergence study this gives an O(h) error confined to the first
-    cell layer, so about h^1.5 in L2 and h in Linf.
-
-    This condition corrects the cell value to the foot of the face normal,
-    P' = C_P + k with k = (I - n n).d:
-
-        snGrad = (q_b - (q_P + k.grad(q)_P))/(n.d)
-
-    with grad(q)_P the cell gradient registered on the mesh under gradName
-    (default grad(<field>)), lagged to its last evaluation. The implicit
-    coefficient is that of fixedValue; the correction is explicit. Until the
-    gradient is registered (in the first evaluation of the gradient itself)
-    the correction is zero.
-
-    The correction is only as good as the wall-cell gradient: with
-    leastSquares, which pairs the face-centre value with the normal vector
-    delta(), the wall-cell gradient is itself inconsistent. Use it with a
-    gradient that takes boundary values at the face centres, such as
-    sealedWallLeastSquares with the field's wall states published.
-
-Usage
-    \verbatim
-    wall
-    {
-        type        nonOrthogonalFixedValue;
-        value       uniform 0;
-        gradName    grad(activationTime);  // optional
-    }
-    \endverbatim
+    correction of the boundary face (nonOrthogonalFixedValue).
 
 SourceFiles
     nonOrthogonalFixedValueFvPatchScalarField.C

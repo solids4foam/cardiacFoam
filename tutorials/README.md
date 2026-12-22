@@ -64,7 +64,7 @@ its model directly, and a domain or model is named once.
 | `conductionSystemProperties` | one named entry per network: graph, `conductionSystemSolver` and the keywords that solver reads, root stimulus, outputs, its cell model in `ionic { }` (for `monodomain1DSolver`) and its coupling to the myocardium in `coupling { }`, which selects its coupler with `type` and holds that coupler's keywords | with `conductionSystem yes` |
 | `torsoProperties` | the torso conductor: cell zones, conductivity field, interface interpolation, ground and surface-current patches, and the potential pin when no patch is grounded | with `torsoCoupling bath` or `leadField` |
 | `ecgProperties` | one named entry per ECG domain, each with its `ecgSolver`, and the shared `electrodePositions` | with `ecg yes` |
-| `activeTensionProperties` | the cell-level active-tension model: `activeTensionModel`, `constants`, `initialStates`, `couplingSignal`, its ODE and batched settings, `outputVariables` | single cell: with `activeTension yes`; electromechanics: always |
+| `activeTensionProperties` | the cell-level active-tension model: `activeTensionModel`, `constants`, `initialStates`, its ODE and batched settings, `outputVariables` | single cell: with `activeTension yes`; electromechanics: always |
 
 - **Location.** An electrophysiology case keeps these files in `constant/`.
   An electromechanics case keeps them in `constant/electro/`, the region of

@@ -12,12 +12,28 @@ breaks existing cases with **Breaking**.
 
 ### Added
 
+- Troponin feedback for `TNNP` and `Gaur`, scalar and batched, and from
+  `LandNiederer` and `LandNiedererBatched`: with `troponinFeedback yes` the
+  tension model's troponin binding rate replaces the ionic model's own
+  troponin binding. An ionic model lists the signals its equations read;
+  the cell system passes them to it (T-World uses the same connection).
+  Feedback stays on the host. TNNP's troponin share is the new constant
+  `Tn_c_max` (0.07 mM); Gaur takes the bound calcium from both regions in
+  proportion to their calcium.
 - Coupled cell integration (`cellOdeModels`): an ionic and an active-tension
   model advance as one system per cell, in the same stages, in the
   myocardium reaction step (monodomain, bidomain), the single-cell solver
   and tissue pre-pacing. `troponinFeedback yes` in
   `activeTensionProperties` returns the troponin binding rate of
   `LandNiedererTWorld` to `TWorld` within each stage (#134).
+- Electromechanics with batched ionic and active-tension models runs on a
+  CUDA device (`batchedBackend cuda`, or `auto` with a device) with troponin
+  feedback off: the monodomain and bidomain reaction step, `eikonalIonic`
+  (each cell stimulated in its pulse window at its own trial time) and the
+  single-cell solver. The cell system keeps its stages; each
+  model runs its own kernels and keeps its states on the device, and the
+  ionic model reaches the states it reaches alone on the device. Troponin
+  feedback stays on the host; `batchedBackend cuda` stops there.
 - `myocardiumModel eikonalIonic`: the eikonal myocardium with one ionic
   cell per cell, from `ionicProperties` as for monodomain (`ionicModels`
   blocks, `ionicHeterogeneity`, pre-pacing, restart). In electromechanics
@@ -92,14 +108,73 @@ breaks existing cases with **Breaking**.
 
 ### Changed
 
+- Documentation: the ARCHITECTURE.md files describe only the architecture
+  (components, interfaces, data flow, library dependencies), checked
+  against the code; keys, equations and usage moved to the module READMEs.
+  Interface comments are one or two lines, with the detail in the READMEs.
+- **Breaking** `Gaur` and `GaurBatched` publish as `Cai` the volume average
+  of their two calcium regions (`cai_avg`, 0.4·`cai` + 0.6·`cai2`) instead
+  of the t-tubular `cai`, on the host and on the device: a tension model
+  binds the calcium of the whole cell. Every Gaur case with a tension model
+  changes.
+- **Breaking:** the activation time of the monodomain and bidomain is the
+  time `Vm` crosses `activationThreshold`, now -40 mV (-0.04 V) by default
+  instead of 0 mV, so activation times are earlier. The Niederer et al.
+  (2011) benchmark tutorials set `activationThreshold 0`, the benchmark's
+  definition, as do the tutorials whose regression references check
+  activation times.
+- The single cells of pre-pacing run on the host, with or without a tension
+  model, whatever `batchedBackend` selects for the tissue: one cell does not
+  fill a CUDA device.
+- **Breaking:** a batched ionic model mounted with an active-tension model
+  (electromechanics, single cell, `eikonalIonic`) is integrated exactly as
+  on its own: its own update (Rush–Larsen gates, fast states and coupled
+  pairs, `RL2`), time arithmetic, SBDF2 voltage and end current. Without
+  troponin feedback its states are those of the ionic model alone, bit for
+  bit; before they differed by 1e-12 to 1e-3 relative, and T-World and
+  Grandi failed at `RL1` with one 10 µs substep. Results of mounted
+  fixed-step cases change.
+- `solver RL2` for a batched ionic model mounted with a tension model,
+  except with troponin feedback.
+- A batched ionic model mounted with an active-tension model runs its
+  substeps with the hot path of its own class, as on its own, and publishes
+  its voltage and calcium without copying its state. The reaction step with
+  tension costs 1.07-1.11 times the ionic model alone with `NashPanfilov`
+  (was 1.16-1.21) and 1.13-1.21 times with `LandNiedererTWorld` (was
+  1.22-1.31): TNNP and T-World, 4000 cells, `RL1` with 10 substeps, one
+  thread. Results are unchanged, bit for bit.
+- **Breaking:** the substeps of a shared fixed-step cell system are the
+  ionic model's (1 when omitted); an active-tension `substeps` that differs
+  is refused.
+- `myocardiumModel eikonalIonic`: a cell's step is no longer split where its
+  pulse starts and ends; the pulse is evaluated at the trial times, so that
+  a fixed method resolves it to the substep. `Ta` of `eikonalIonicSlab`
+  changes by less than 1 Pa (adaptive) and 3 Pa (batched `RL1`, 10
+  substeps).
 - **Breaking:** every model reads its integration settings from one
   `ODESolver` block: an OpenFOAM adaptive solver with `absTol`, `relTol`,
   `maxSteps`, or for batched models `euler`, `RL1` or `RL2` with
   `substeps`. `RL1` is the first-order Rush–Larsen update that was
-  `batchedIntegrator rushLarsen`; `RL2` is the second-order one.
-  `batchedIntegrator`, `batchedSubsteps` and flat `solver`, `absTol`,
-  `relTol`, `maxSteps`, `substeps` entries stop the run; pre-pacing
+  `batchedIntegrator rushLarsen`; `RL2` is the second-order one. Pre-pacing
   overrides take an `ODESolver` block too (#134).
+- **Breaking:** each model family selects its own method in `ODESolver`:
+  the scalar models an OpenFOAM ODE solver, the batched ionic models
+  `euler`, `RL1` or `RL2`, the batched active-tension models `euler`, each
+  with `substeps` (default 1). The batched models no longer integrate with
+  an adaptive solver: a batched model, or an `ionicModels` block of batched
+  models, that keeps `RKF45` stops at its own selection. As elsewhere in
+  OpenFOAM, a key that the selected method does not read is ignored:
+  `batchedIntegrator`, `batchedSubsteps` (the run takes 1 substep; use
+  `substeps`), `batchedUseCUDA` (use `batchedBackend`), flat `solver`,
+  `absTol`, `relTol`, `maxSteps`, `substeps`, and adaptive controls with a
+  fixed method no longer stop the run. An ionic and a tension model
+  integrated together share one solve: with adaptive solvers a control that
+  both set must have the same value, and with fixed methods the tension
+  model may repeat the ionic model's `substeps` only with the same value.
+- **Breaking:** `eikonalToionicWave -activeTension` is a switch: `Ta` comes
+  from the `activeTensionModel` of `constant/activeTensionProperties`, with
+  its constants and its own `ODESolver`, in place of a model named on the
+  command line and integrated with `RKF45`.
 - **Breaking:** electro-driven active tension integrates with the ionic
   model, so both must be scalar or both batched and support the coupled
   cell; another pairing stops at setup (#134).
@@ -144,6 +219,10 @@ breaks existing cases with **Breaking**.
 
 ### Fixed
 
+- `purkinjeRestitution2D/retrograde`: the full-tier reference takes the
+  second-beat activation times the code gives (15 µs later).
+- `ToRORd_dynClBatched` mounted with a tension model no longer normalises
+  its IKr Markov states, which it does not do on its own.
 - `AlievPanfilov` (scalar): a prescribed SBDF2 voltage ramp now moves
   `Vm` by the full rate times the step; it was 12.9 times too small (#134).
 - Batched `AlievPanfilov`, `Courtemanche`, `Fabbri`, `Gaur`, `Grandi`,
@@ -189,12 +268,34 @@ breaks existing cases with **Breaking**.
 
 ### Removed
 
+- The utility `setFibreField`; fibre fields come from fiberFOAM.
+- **Breaking** `couplingSignal` in `activeTensionProperties`: each tension
+  model reads its own signal (`Vm` for NashPanfilov, `Cai` for the Land
+  models); the key, whose only valid value was that signal, is not read.
+- **Breaking:** the single-cell overrides of `prePacingProperties`
+  (`singleCellIonicModel`, `ODESolver`, `deltaT`) and
+  `beatComparisonInterval`. The single cell of each region is the region's
+  tissue cell: the model, constants and `ODESolver` of its `ionicModels`
+  block (and the tension model in electromechanics), at the case time
+  step. A region left unpaced takes a `singleCellStimulus` with
+  `stim_amplitude 0` and `stim_period_S1` its cycle length; each region can
+  set its own.
+- `initSampleCell`: the debug output of an ionic model samples its first
+  cell.
+- **Breaking:** the cross-bridge states of `TWorld` and `TWorldcompactBatched`
+  (`contraction_TmBlocked`, `XW`, `XS`, `ZETAS`, `ZETAW`) and the algebraics
+  that only they feed (`AV_Ta`, `AV_XU`, `AV_gamma_rate`, `AV_gamma_rate_w`,
+  `AV_xb_*`). An ionic model alone makes no tension: it comes from the
+  tension model (`LandNiedererTWorld`). T-World keeps its troponin
+  occupancy; it now has 88 states, and restart files or pre-pacing seeds
+  written with 93 do not load. Its other states are unchanged, bit for bit
+  with fixed steps; an adaptive solver no longer includes the removed
+  states in its error control (unchanged in a single-cell `RKF45` run).
 - **Breaking:** key-level checks of the electro dictionaries in C++. A
   misspelled optional key is not reported by the solver (#117).
-- **Breaking:** the face fibre field `f0f`, which nothing reads:
-  `setFibreField` no longer writes it, the utility `interpolateFibreField`,
-  which only made it from `f0`, is removed, and the tutorials no longer ship
-  or make it (#129).
+- **Breaking:** the face fibre field `f0f`, which nothing reads: the utility
+  `interpolateFibreField`, which only made it from `f0`, is removed, and the
+  tutorials no longer ship or make it (#129).
 
 ## [0.1] - 2026-12-10
 

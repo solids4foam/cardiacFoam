@@ -227,8 +227,6 @@ extracellularPotentialDomain::extracellularPotentialDomain
     torso.setGroundValues(phiEPtr_());
     sealedWallPolicy::publish(phiEPtr_(), false);
 
-    // The surface currents, densities set at the end of each step: the
-    // current of a patch is its density times its area
     forAll(torso.surfaceCurrentPatches, i)
     {
         const label patchI =
@@ -288,10 +286,6 @@ extracellularPotentialDomain::extracellularPotentialDomain
         }
     }
 
-    // The heart phiE, with its final patch types and wall states: the
-    // exposed heart faces carry the global trace under bathHeartPhiETrace
-    // global (sealed heart only), every heart patch is zeroGradient
-    // otherwise
     heartPhiEPtr_.reset
     (
         new volScalarField
@@ -334,8 +328,6 @@ extracellularPotentialDomain::extracellularPotentialDomain
 
     sealedWallPolicy::publish(heartPhiEPtr_(), sealedHeartBoundary);
 
-    // The myocardium reads the heart phiE; a verification model writes the
-    // manufactured initial global phiE, which the heart phiE then follows
     heartSteps_.bindExternalPhiE(heartPhiEPtr_());
     heartSteps_.bindVerificationPhiE
     (
@@ -429,8 +421,6 @@ void extracellularPotentialDomain::solvePhiEOnce()
         interfaceGradientPtr_() = correction.gradient();
     }
 
-    // Pure Neumann (no ground patch): report the discrete imbalance the
-    // reference cell absorbs
     if (torso.pinsReference())
     {
         reportCompatibilityImbalance(phiEqn);
@@ -447,14 +437,12 @@ void extracellularPotentialDomain::solvePhiE()
 {
     scatterHeartVm();
 
-    // Reassemble and solve global phiE with the configured correction count.
     correctNonOrthogonalLoop
     (
         nNonOrthogonalCorrectors_,
         [&]() { solvePhiEOnce(); }
     );
 
-    // The myocardium's Vm equation reads the solved potential
     updateHeartPhiE();
 }
 

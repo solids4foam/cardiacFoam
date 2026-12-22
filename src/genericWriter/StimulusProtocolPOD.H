@@ -16,27 +16,9 @@ License
     along with cardiacFoam.  If not, see <http://www.gnu.org/licenses/>.
 
 Description
-    Plain-Old-Data (POD) projection of `Foam::StimulusProtocol`, designed to
-    be safely passed to and used inside batched / device-side ionic-model
-    evaluators.
+    Plain-data copy of Foam::StimulusProtocol and its evaluation, for host and
+    device code.
 
-    Why this exists
-    ---------------
-    `Foam::StimulusProtocol` (in stimulusIO.H) pulls in `scalarField.H`,
-    `dictionary.H`, `OFstream.H`, `boundBox.H`, etc. - none of which are
-    device-callable and many of which are `<iostream>`/<fstream>-heavy.
-    A `__device__` evaluator cannot include any of them.
-
-    `StimulusProtocolPOD` is a flat, trivially-copyable, zero-init-able
-    struct containing only `double` and `int` members. The companion
-    `computeStimulusPOD()` is a header-only inline (annotated
-    `__host__ __device__` when compiling under CUDA/HIP) that mirrors the
-    behavior of `Foam::stimulusIO::computeStimulus()`.
-
-    To pass a stimulus from host to device, build a `StimulusProtocolPOD`
-    on the host (use `Foam::stimulusIO::toPOD()` from stimulusIO.H), then
-    pass-by-value into the kernel - no pointer chasing, no virtual calls,
-    no Foam types crossing the device boundary.
 Author
     Simao Nieto de Castro, UCD.
 \*---------------------------------------------------------------------------*/
@@ -46,9 +28,7 @@ Author
 
 #include <cmath>
 
-// Host/device qualifier - empty on host-only builds, expanded under CUDA
-// or HIP. Centralised here so the macro can be redefined or undefined by
-// callers if needed.
+// Host/device qualifier: empty on host-only builds
 #if defined(__CUDACC__) || defined(__HIPCC__)
     #define CARDIAC_HOST_DEVICE __host__ __device__
 #else
@@ -58,9 +38,7 @@ Author
 namespace Foam
 {
 
-//- Flat, trivially-copyable mirror of Foam::StimulusProtocol. POD-only:
-//  safe to memcpy, safe to pass by value into a CUDA/HIP kernel, safe to
-//  store in unified memory.
+//- Trivially-copyable mirror of Foam::StimulusProtocol for device kernels
 struct StimulusProtocolPOD
 {
     double stimStart;     // (ms) onset of S1 train
@@ -79,14 +57,8 @@ static_assert
     "StimulusProtocolPOD size unexpected - check padding"
 );
 
-//- Bit-equivalent of `Foam::stimulusIO::computeStimulus(t, stim)`,
-//  callable from host or device code. Pure function; no globals, no
-//  Foam types.
-//
-//  NOTE: keep this implementation in lock-step with
-//        `stimulusIO.C::computeStimulus(...)`. Any logic change there
-//        must be mirrored here, otherwise host-vs-device runs will
-//        diverge.
+//- Same result as stimulusIO::computeStimulus, callable on host and
+//  device; the two implementations must stay identical
 CARDIAC_HOST_DEVICE inline double computeStimulusPOD
 (
     const double t,
@@ -95,8 +67,6 @@ CARDIAC_HOST_DEVICE inline double computeStimulusPOD
 {
     double Istim = 0.0;
 
-    // ---------- S1 ----------
-    // Gate by nearest pulse index so boundary pulse onsets are retained.
     if (s.stimPeriodS1 > 0.0 && s.nStim1 > 0)
     {
         const double tp = t - s.stimStart;
@@ -109,8 +79,6 @@ CARDIAC_HOST_DEVICE inline double computeStimulusPOD
         }
     }
 
-    // ---------- S2 ----------
-    // S2 pulses follow the last S1 pulse at multiples of stimPeriodS2.
     if (Istim == 0.0 && s.stimPeriodS2 > 0.0 && s.nStim2 > 0)
     {
         const double tAnchor =

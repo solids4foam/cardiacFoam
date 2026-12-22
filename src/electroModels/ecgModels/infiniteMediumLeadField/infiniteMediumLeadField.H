@@ -22,18 +22,6 @@ Description
     Lead field of an infinite homogeneous extracellular medium, shared by
     pseudoECG and eikonalECG.
 
-    The unipolar potential at electrode e is
-
-        phi_e = 1/(4 pi sigma_e) sum_cells (grad Vm & z_e) ,
-        z_e   = (G & r) V/|r|^3 ,  r = x - x_e ,
-
-    with G the domain conductivity, x and V the cell centre and volume, and
-    sigma_e the scalar extracellular conductivity. A cell centre within VSMALL
-    of an electrode contributes nothing.
-
-    Reads from the ECG domain entry:
-        sigmaExtracellular   required, positive
-
 SourceFiles
     infiniteMediumLeadField.C
 
@@ -70,8 +58,7 @@ public:
     scalar scale() const;
 
     //- Potential at each electrode of domain from the cell gradient of Vm,
-    //  summed over all processors. The lead vectors are built on the first
-    //  call.
+    //  summed over all processors
     void evaluate
     (
         const ecgDomain& domain,

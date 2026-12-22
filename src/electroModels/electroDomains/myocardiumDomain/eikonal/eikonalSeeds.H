@@ -19,12 +19,7 @@ Class
     Foam::eikonalSeeds
 
 Description
-    The activation seeds of the eikonal myocardium: the cells of the seed
-    boxes, set to time zero, and every cell with a time T >= 0. A seed is
-    held at its time in the solve; with first arrival, a seed is released
-    while the equation reaches it earlier. The graph pre-population fills
-    the other cells with the arrival times of a front at the fastest speed
-    of the metric.
+    Activation seeds of the eikonal myocardium and its graph pre-population.
 
 SourceFiles
     eikonalSeeds.C
@@ -75,9 +70,8 @@ public:
     //  c0 sqrt(max diag M)
     void prePopulate(const volTensorField& M, const dimensionedScalar& c0);
 
-    //- First arrival: a held seed is released when the equation reaches
-    //  it earlier, and a released seed is held again once it activates
-    //  later
+    //- First arrival: release a held seed the equation reaches earlier, hold it
+    //  again once it activates later
     void release(const fvScalarMatrix& eqn);
 
     //- Hold the held seeds in eqn

@@ -19,19 +19,7 @@ Class
     manufacturedEikonalECGVerifier
 
 Description
-    Manufactured verifier for eikonal template-surrogate ECG.
-
-    domain cube (default): Vm = U(t - psi) with psi = exp(k.x) on the unit
-    cube and the uniform conductivity of the first cell, tensor-product
-    Gauss-Legendre.
-
-    domain shell: Vm = U(t - psi) with psi, grad psi and the conductivity
-    G(x) of manufacturedShellEikonalReference.H on r1 < |x| < r2, spherical
-    tensor rule of order q: q Gauss-Legendre nodes in r (Jacobian r^2), q in
-    mu = cos(theta), 2q trapezoid nodes in phi. psi, G grad psi and the
-    kernel are evaluated once per order; each sample is then the sum over
-    the nodes of the kernel weight times U'(t - psi). Electrodes must lie
-    outside the outer sphere.
+    Manufactured verifier for the eikonal template-surrogate ECG.
 
 Author
     Simao Nieto de Castro, UCD.
@@ -69,9 +57,7 @@ class manufacturedEikonalECGVerifier
 
     bool summaryWritten_;
 
-    // Shell domain: per order (the checks, then the reference) the exact psi
-    // at this rank's quadrature nodes and, per electrode, the node weight
-    // times -(G grad psi).(x - e)/|x - e|^3
+    //- Shell domain: cached psi and kernel weights per quadrature order
     bool shellCacheValid_;
     List<scalarField> shellPsi_;
     List<List<scalarField>> shellKernel_;
@@ -89,8 +75,7 @@ class manufacturedEikonalECGVerifier
     //- Shell domain: electrodes outside the outer sphere
     void checkShellElectrodes() const;
 
-    //- Shell domain: chi and Cm of the header, conductivity G at every cell
-    //  centre
+    //- Shell domain: check chi, Cm and the conductivity at every cell centre
     void checkShellConfiguration() const;
 
     void rebuildShellCache();
@@ -134,9 +119,7 @@ public:
     // Base class override for implicitly timed workflows
     virtual void record(const List<scalar>& numericValues) override;
 
-    // Overload for eikonal ECG, which is driven by a post-processing pass
-    // over activation times rather than a time-stepping loop, and thus
-    // requires explicit time stamps.
+    //- Record a sample at an explicit time (post-processing pass)
 
     virtual void record
     (

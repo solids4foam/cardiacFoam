@@ -21,13 +21,6 @@ Class
 Description
     Manufactured FDA reference solution.
 
-    The formulas between "// BEGIN GENERATED <name>" and
-    "// END GENERATED <name>" are written from the sympy definitions in
-    the cardiac-mms repository (https://github.com/svcHeidi/cardiac-mms):
-    fda_monodomain_mms.py (F, G, V, u1-u3, Iion) and pseudo_ecg_mms.py (time
-    factor, grad F, pseudo-ECG kernel).  Regenerate them with --write and
-    compare with --check; the rest of the file is hand-written.
-
 Author
     Simao Nieto de Castro. All rights reserved.
 \*---------------------------------------------------------------------------*/

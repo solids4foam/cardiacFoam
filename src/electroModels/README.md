@@ -27,6 +27,28 @@ The electrophysiology part of the core: the core itself, the domains it builds (
 
 **Deep dive:** [ARCHITECTURE.md](./ARCHITECTURE.md) and [core/ARCHITECTURE.md](./core/ARCHITECTURE.md) explain how this library is built inside.
 
+## solids4foam terms
+
+| Term here | Nearest solids4foam term |
+|---|---|
+| model | `solidModel`, `fluidModel`, `fluidSolidInterface` |
+| properties file (holds its settings directly, with no `<name>Coeffs` sub-dictionaries) | `<solidModel>Coeffs`, for example `kirchhoffPlateCoeffs` |
+| domain | the solid or fluid region of a `fluidSolidInterface` |
+| solver (kernel) | the discretisation inside a `solidModel` (no separate selector) |
+| ionic model | mechanical law (the `type` of an entry in the `mechanical` list of `mechanicalProperties`) |
+| coupler | the interface coupling of `fluidSolidInterface` (with `interfaceToInterfaceMapping`) |
+| advance scheme | the coupling algorithm of a `fluidSolidInterface`: closest is the single-pass `weakCoupling`; `fixedRelaxation`, `Aitken` and `IQNILS` iterate to strong coupling. In solids4foam this choice is the `fluidSolidInterface` type itself, not a separate selector |
+
+In solids4foam the key that selects the model is named after the model family
+(`solidModel kirchhoffPlate;`). Here `electroModel electrophysiology` selects
+one spatial model for every tissue case, and `myocardiumModel <name>` in
+`myocardiumProperties` selects its myocardium: `monodomain` and `bidomain` name
+a kernel (`monodomainSolver`, `bidomainSolver`), and `eikonal` has no kernel. A
+solids4foam `solidModel` is one class per method; here one model assembles
+several domains, each of which selects its own solver. A model is selected in
+`constant/physicsProperties` (`type electroModel;` or
+`type electroMechanicalModel;`).
+
 ## What this does not own
 
 - The cell models: [ionicModels](../ionicModels/README.md).

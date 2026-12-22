@@ -36,11 +36,6 @@ eikonalSeeds::eikonalSeeds(volScalarField& T, const dictionary& myocardiumDict)
     heldCells_(),
     heldTimes_()
 {
-    // Optional seed boxes: one (stimulusLocationMin/Max) or several
-    // (stimulusLocationMinList/MaxList), read as for the external stimulus.
-    // Without a box the activation comes from other seeds, e.g. the
-    // junctions of a coupled conduction network; collect() stops if there
-    // is no seed at all.
     List<boundBox> stimulusBoxes;
     if
     (
@@ -175,7 +170,6 @@ void eikonalSeeds::prePopulate
 {
     scalarField& T = T_.primitiveFieldRef();
 
-    // Upper-bound CV from the fastest propagation direction of M
     scalar maxMdiag = 0;
     forAll(M, cellI)
     {
@@ -184,13 +178,9 @@ void eikonalSeeds::prePopulate
     reduce(maxMdiag, maxOp<scalar>());
     const scalar CV_est = c0.value() * Foam::sqrt(maxMdiag + SMALL);
 
-    // Seed cells keep their constrained values; all others go to GREAT
     forAll(T, cellI) { if (T[cellI] < 0) T[cellI] = GREAT; }
     T_.correctBoundaryConditions();
 
-    // Bellman-Ford relay: propagate minimum arrival time across face connectivity.
-    // Each pass reduces T for cells reachable from seeds; parallel-safe because
-    // correctBoundaryConditions syncs processor patches after every pass.
     const vectorField& cc = T_.mesh().cellCentres();
     const label nIntFaces  = T_.mesh().nInternalFaces();
     const labelList& own   = T_.mesh().faceOwner();
@@ -241,10 +231,8 @@ void eikonalSeeds::prePopulate
         reduce(changed, orOp<bool>());
     }
 
-    // Re-enforce exact seed values (BF may have relaxed them from a closer seed)
     forAll(cells_, i) { T[cells_[i]] = times_[i]; }
 
-    // Cells with no path to any seed (disconnected regions) → restore sentinel
     forAll(T, cellI) { if (T[cellI] >= GREAT/2) T[cellI] = -1; }
 
     T_.correctBoundaryConditions();
@@ -260,8 +248,6 @@ void eikonalSeeds::release(const fvScalarMatrix& eqn)
     );
     const scalarField& T = T_.primitiveField();
 
-    // Only an earlier neighbour can reach a cell first; a centred row also
-    // sees later cells downstream
     scalarField earliestNeighbour(T.size(), GREAT);
     const labelUList& own = T_.mesh().owner();
     const labelUList& nei = T_.mesh().neighbour();

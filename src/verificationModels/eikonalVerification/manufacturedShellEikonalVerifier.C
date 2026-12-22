@@ -142,7 +142,6 @@ manufacturedShellEikonalVerifier::manufacturedShellEikonalVerifier
 
     selfTest();
 
-    // Optional conductivity of the field, in place of the default tensor
     const dictionary& verifierDict = myocardiumDict.subDict("verificationModel");
     if (verifierDict.found("conductivityEigenvalues"))
     {
@@ -162,7 +161,6 @@ manufacturedShellEikonalVerifier::manufacturedShellEikonalVerifier
         p_.Msi[5] = Msi.zz();
     }
 
-    // The family is exact for any front-speed constant
     p_.c0 = c0.value();
     validateConfiguration(chi, Cm);
 
@@ -179,7 +177,6 @@ void manufacturedShellEikonalVerifier::validateConfiguration
     const dimensionedScalar& Cm
 ) const
 {
-    // The reference header fixes chi and Cm through the stimulus metric
     if
     (
         mag(chi.value() - p_.chi) > 1e-12
@@ -192,7 +189,6 @@ void manufacturedShellEikonalVerifier::validateConfiguration
             << ", cm = " << Cm.value() << "." << exit(FatalError);
     }
 
-    // Mesh points lie in the closed shell, so the walls are the two spheres
     const scalar tol = 1e-8;
     label nOutside = 0;
     for (const point& pt : mesh_.points())
@@ -243,7 +239,6 @@ void manufacturedShellEikonalVerifier::pinCell
 {
     const scalar psi = shellEikonalMMS::psi(centre, p_);
 
-    // The solver treats a negative activation time as not constrained
     if (psi < 0)
     {
         FatalErrorInFunction
@@ -286,7 +281,6 @@ void manufacturedShellEikonalVerifier::applyConstraints
         }
     }
 
-    // A mesh coarser than rPin pins the cell nearest the stimulus point (the gauge)
     label nPinned = nPinned_;
     reduce(nPinned, sumOp<label>());
     if (nPinned == 0)
@@ -341,7 +335,6 @@ tmp<volScalarField> manufacturedShellEikonalVerifier::sourceTerm() const
         Smms[cellI] = shellEikonalMMS::source(C[cellI], p_);
     }
 
-    // Called after the constraints and initial guess are set: the unconstrained cells start exact
     if (initialiseExact_ && activationTimePtr_)
     {
         const point xs(stimulusPoint(p_));

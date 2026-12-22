@@ -209,7 +209,10 @@ const Foam::ionicModelFamilyInfo& Foam::BuenoOrovio::familyInfo() const
     return BuenoOrovioFamilyInfo();
 }
 
-Foam::scalar Foam::BuenoOrovio::finishPoint(label i, scalar tEnd)
+Foam::scalar Foam::BuenoOrovio::finishPoint
+(
+    label i, scalar tEnd, const scalar*
+)
 {
     scalarField& STATESI = STATES_[i];
     scalarField& ALGEBRAICI = ALGEBRAIC_[i];
@@ -269,7 +272,8 @@ void Foam::BuenoOrovio::evaluateIonicCurrent
 
 void Foam::BuenoOrovio::nativeRates
 (
-    label i, scalar t, const scalar* y, scalar* dydt
+    label i, scalar t, const scalar* y, scalar* dydt,
+    const scalar*
 ) const
 {
     scalarField ALGEBRAIC_TMP(NUM_ALGEBRAIC, 0.0);
@@ -348,7 +352,7 @@ void Foam::BuenoOrovio::sweepCurrent
 
         ::BuenoOroviocomputeVariables
         (
-            0.0,                       // VOI
+            0.0,
             CONSTANTS_.data(),
             RATESI.data(),
             STATESI.data(),

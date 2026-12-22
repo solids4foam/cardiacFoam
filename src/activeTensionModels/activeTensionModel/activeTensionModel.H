@@ -63,9 +63,7 @@ protected:
     // Optional pointer to coupling signal provider (typically ionicModel or adapter)
     const ElectromechanicalSignalProvider* providerPtr_;
 
-    //- Drive signal value for the current integration point.
-    //  Set by the base calculateTension() loop before each solveAtPoint() call
-    //  so that derivatives() can read it during ODE sub-steps.
+    //- Drive signal of the current integration point, read by derivatives()
     scalar currentDriveSignal_;
 
     //- Fibre stretch of each integration point at the last accepted step;
@@ -204,6 +202,11 @@ public:
             NotImplemented;
         }
         const dictionary& cellSettings() const override { return dict_; }
+        //- An OpenFOAM ODE solver; the batched models select their own
+        cellOdeMethods::method cellMethod() const override
+        {
+            return cellOdeMethods::adaptive;
+        }
         word cellName() const override { return type(); }
 
 
@@ -581,14 +584,8 @@ public:
         );
     }
 
-    //- Advance ODE and write active tension for a single integration point.
-    //  Called by the base calculateTension() loop.
-    //  Derived classes must NOT call provider() directly — driveVal is already resolved.
-    //
-    //  i        : integration-point (cell) index
-    //  driveVal : coupling signal in this model's declared input units
-    //  lambda   : stretch at this cell (ignored by models that don't use it)
-    //  Ta       : output — active tension at this cell
+    //- Advance the ODE of cell i over one step and write Ta; driveVal is the
+    //  coupling signal in the model's input units, lambda the fibre stretch
     virtual void solveAtPoint
     (
         label i,

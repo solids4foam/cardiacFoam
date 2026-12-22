@@ -73,7 +73,6 @@ tmp<volTensorField> mapToSolverMesh
         tmapped.ref().rename(internalName);
     }
 
-    // Coupled patches take the neighbour cell values; decomposePar writes owner values on processorCyclic faces
     tmapped.ref().correctBoundaryConditions();
 
     return tmapped;
@@ -104,12 +103,8 @@ tmp<volTensorField> widenSymmetricField
 }
 
 
-// Find the time instance holding fieldName under supportMesh, or return an
-// empty word if it genuinely cannot be found anywhere (not even
-// "constant"). OpenFOAM.com added findInstance's constant_fallback argument
-// in 2406; before that it always falls back to "constant" internally, so an
-// empty result never gets returned and the fallback has to be detected by
-// checking whether the field actually exists at the resolved instance.
+// Time instance holding fieldName under supportMesh (including
+// "constant"), or an empty word when there is none
 word findFieldInstance(const fvMesh& supportMesh, const word& fieldName)
 {
     word instance = supportMesh.time().findInstance

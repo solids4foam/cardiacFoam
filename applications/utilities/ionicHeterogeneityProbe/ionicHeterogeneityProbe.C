@@ -20,8 +20,7 @@ Application
 
 Description
     Probe a BuenoOrovio transmural heterogeneity setup with synthetic
-    transmural-distance samples. Writes Vm traces, action-potential metrics,
-    and adjacent-sample smoothness checks.
+    transmural-distance samples.
 
 Author
     Simao Nieto de Castro. All rights reserved.
@@ -272,7 +271,6 @@ int main(int argc, char *argv[])
         )
     );
 
-    // ionicProperties with the entries of myocardiumProperties
     dictionary modelDict(dictionaries.cellModel());
 
     if (probeDict.found("singleCellStimulus"))
@@ -359,8 +357,6 @@ int main(int argc, char *argv[])
             heterogeneityDict.subDict("regions")
         );
 
-    // APD envelope references: outer edge of the first and last regions,
-    // midpoint of every interior region.
     const label nRegions = regions.size();
     scalarList referenceT(nRegions);
     wordList referenceNames(nRegions);

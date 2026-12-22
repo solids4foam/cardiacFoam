@@ -19,16 +19,8 @@ Function
     conormalStabilisation
 
 Description
-    Term added to the Laplacian of a potential with a tensor face
-    conductivity Gf so that its non-orthogonal and cross-diffusion correctors
-    converge when the conductivity is oblique to the faces:
-
-        fvm::laplacian(dk, psi) - fvc::laplacian(dk, psi),
-        dk = |Gf & n| - n & Gf & n
-
-    The implicit face coefficient of the stabilised operator is the conormal
-    magnitude |Gf & n|. The term vanishes at convergence of the correctors,
-    and dk is zero on faces whose normal is a principal direction of Gf.
+    Term added to a tensor Laplacian that makes the face-conormal magnitude its
+    implicit coefficient.
 
 SourceFiles
     conormalStabilisation.C

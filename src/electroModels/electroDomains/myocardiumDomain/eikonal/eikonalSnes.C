@@ -98,8 +98,6 @@ PetscErrorCode eikonalSnes::residual(Vec x, Vec f)
     tmp<fvScalarMatrix> teqn(assemble_());
     scalarField R((teqn() & psi_)().primitiveField());
     {
-        // fvMatrix::setValues resets the held cells of psi to their
-        // values: their residual is diag*(x - value)/V, not zero
         const PetscScalar* xa;
         VecGetArrayRead(x, &xa);
         const scalarField& d = teqn().diag();
@@ -131,7 +129,6 @@ PetscErrorCode eikonalSnes::jacobian(Vec x, Mat P)
 
     MatZeroEntries(P);
 
-    // Diagonal plus the patch internal coefficients (as addBoundaryDiag)
     scalarField diag(eqn.diag());
     forAll(mesh_.boundary(), pi)
     {
@@ -152,12 +149,10 @@ PetscErrorCode eikonalSnes::jacobian(Vec x, Mat P)
     forAll(own, f)
     {
         const label o = own[f], m = nei[f];
-        // Row o, column m: upper; row m, column o: lower
         MatSetValue(P, off + o, off + m, upper[f]/V[o], ADD_VALUES);
         MatSetValue(P, off + m, off + o, lower[f]/V[m], ADD_VALUES);
     }
 
-    // Processor patches: A x gets -boundaryCoeffs * x_nbr
     forAll(mesh_.boundary(), pi)
     {
         if (!nbrGid_.set(pi)) continue;
@@ -194,8 +189,6 @@ int eikonalSnes::solve()
         check(PetscInitializeNoArguments(), "PetscInitialize");
     }
 
-    // Keep the defaults and case overrides local to this solve, including
-    // options read lazily by the linear solver and preconditioner.
     PetscOptions options;
     check(PetscOptionsCreate(&options), "PetscOptionsCreate");
     check(PetscOptionsPush(options), "PetscOptionsPush");
@@ -217,14 +210,12 @@ int eikonalSnes::solve()
         }
         else
         {
-            // Without hypre: block Jacobi (ILU per block), ILU in serial
             PetscOptionsSetValue
             (
                 nullptr, "-pc_type", Pstream::parRun() ? "bjacobi" : "ilu"
             );
         }
     }
-    // The case's system/, also in parallel (path() is processorN there)
     const fileName optFile(mesh_.time().globalPath()/"system"/"petscOptions.eikonal");
     if (isFile(optFile))
     {
@@ -256,7 +247,6 @@ int eikonalSnes::solve()
 
     Mat P;
     {
-        // Picard matrix: face-neighbour pattern
         labelList dnz(n, 1), onz(n, 0);
         forAll(mesh_.owner(), f)
         {
@@ -293,7 +283,6 @@ int eikonalSnes::solve()
                 static_cast<eikonalSnes*>(ctx)->jacobian(xv, Pm);
             if (J != Pm)
             {
-                // Matrix-free operator: sets its base point
                 MatAssemblyBegin(J, MAT_FINAL_ASSEMBLY);
                 MatAssemblyEnd(J, MAT_FINAL_ASSEMBLY);
             }
@@ -301,8 +290,6 @@ int eikonalSnes::solve()
         },
         this
     );
-    // The round-off floor of |R|_2 grows like sqrt(nCells). Pass the
-    // tolerance numerically so small values retain their precision.
     check
     (
         SNESSetTolerances
@@ -333,7 +320,6 @@ int eikonalSnes::solve()
             << int(reason) << "), |R|_2 " << Rend << endl;
     }
 
-    // Leave psi at the SNES solution and every field consistent with it
     setField(x);
     assemble_();
 

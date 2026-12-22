@@ -46,7 +46,7 @@ class LandNiedererBatched
 
     mutable scalarField CONSTANTS_;
     mutable scalarField lambdaRate_;
-    //- Fibre stretch-rate cap [1/s], as in LandNiedererTWorld
+    //- Fibre stretch-rate cap [1/s]
     scalar maxLambdaRate_;
 
 
@@ -112,9 +112,12 @@ protected:
     virtual void uploadCUDAInputs() const override;
 
     virtual void launchCUDAKernel() const override;
+    virtual void launchMountedRates(mountedTensionArgs args) const override;
 
     virtual void downloadCUDATension(scalarField& Ta) const override;
 #endif
+
+    label troponinStateIndex() const override { return TRPN; }
 
 public:
 

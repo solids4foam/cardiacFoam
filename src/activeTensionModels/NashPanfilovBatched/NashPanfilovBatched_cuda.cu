@@ -39,6 +39,24 @@ struct nashPanfilovRates
     }
 };
 
+struct nashPanfilovMountedRates
+{
+    const double* constants;
+    double driveScale;
+    static constexpr int troponinState = -1;
+
+    __device__ double operator()
+    (
+        double t, double* states, double* rates, double* algebraics,
+        double, double vm, double, double
+    ) const
+    {
+        algebraics[AV_u] = NashPanfilovNormalisedVm(vm*driveScale, constants);
+        NashPanfilovcomputeVariables(t, constants, rates, states, algebraics);
+        return states[Ta];
+    }
+};
+
 } // End unnamed namespace
 
 
@@ -56,6 +74,14 @@ void launchNashPanfilovBatchKernel
     (
         N, d_STATES, d_RATES, d_ALGEBRAIC,
         nashPanfilovRates{d_driveSignals, d_CONSTANTS}
+    );
+}
+
+void launchNashPanfilovMountedRates(const mountedTensionArgs& a)
+{
+    launchMountedTensionRates<NUM_STATES, NUM_ALGEBRAIC>
+    (
+        a, nashPanfilovMountedRates{a.constants, a.driveScale}
     );
 }
 

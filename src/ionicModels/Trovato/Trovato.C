@@ -73,7 +73,6 @@ Foam::Trovato::Trovato
     RATES_(num)
 {
 
-    // First, set tissue using base logic and overrides
     ionicModel::setTissueFromDict();
     forAll(STATES_, i)
     {
@@ -174,7 +173,10 @@ const Foam::ionicModelFamilyInfo& Foam::Trovato::familyInfo() const
     return TrovatoFamilyInfo();
 }
 
-Foam::scalar Foam::Trovato::finishPoint(label i, scalar tEnd)
+Foam::scalar Foam::Trovato::finishPoint
+(
+    label i, scalar tEnd, const scalar*
+)
 {
     scalarField& STATESI = STATES_[i];
     scalarField& ALGEBRAICI = ALGEBRAIC_[i];
@@ -233,7 +235,8 @@ void Foam::Trovato::evaluateIonicCurrent
 
 void Foam::Trovato::nativeRates
 (
-    label i, scalar t, const scalar* y, scalar* dydt
+    label i, scalar t, const scalar* y, scalar* dydt,
+    const scalar*
 ) const
 {
     scalarField ALGEBRAIC_TMP(NUM_ALGEBRAIC, 0.0);
@@ -312,7 +315,7 @@ void Foam::Trovato::sweepCurrent
 
         ::TrovatocomputeVariables
         (
-            0.0,                       // VOI
+            0.0,
             CONSTANTS_.data(),
             RATESI.data(),
             STATESI.data(),

@@ -59,25 +59,17 @@ class eikonalECG
 
     infiniteMediumLeadField leadField_;
 
-    //- Region i of templatesPtr_ is the i'th of personalizedTemplates, or
-    //  of the 3 fixed compiled tissueTemplates.H curves selected by region
-    //  name (compiled/no-personalization path), with its per-cell weight.
-    //  Built by generatePersonalizedTemplates() or
-    //  calculateTransmuralWeights().
+    //- Per-cell weight of template i (personalizedTemplates[i], or compiled
+    //  tissueTemplates.H curve i selected by region name)
     bool weightsCalculated_;
     autoPtr<templateSignalProvider> templatesPtr_;
 
-    //- Cell gradients of the region weights, index-aligned with them. With
-    //  Vm = sum_k w_k U_k(t - tau), grad(Vm) has a second product-rule
-    //  term, sum_k U_k(t - tau) grad(w_k), which carries the voltage
-    //  difference between templates (e.g. transmural repolarisation
-    //  heterogeneity). Computed once, after the weights. Empty on the
-    //  manufactured-template path, which uses one template.
+    //- Cell gradients of the region weights, index-aligned with them; empty on
+    //  the manufactured-template path
     List<vectorField> regionWeightGradients_;
 
-    //- Optional diagnostic: also evaluate the ECG from fvc::grad of the
-    //  reconstructed Vm and report the largest difference from the
-    //  product-rule ECG. Off by default.
+    //- Also evaluate the ECG from fvc::grad of the reconstructed Vm (diagnostic,
+    //  off by default)
     Switch checkGradVm_;
 
     //- See the "personalizedTemplates" sub-dictionary, README.md.
@@ -106,13 +98,7 @@ class eikonalECG
     void generatePersonalizedTemplates(const ecgDomain& domain);
 
     //- Analytic grad(Vm) = -sum_k w_k dU_k/ds(t-tau) grad(tau)
-    //                      + sum_k U_k(t-tau) grad(w_k),
-    //  reusing tau's own gradient
-    //  instead of numerically re-differentiating the reconstructed Vm field.
-    //  Differentiating U(t-tau) via a mesh stencil applied to its sampled
-    //  values loses an order of accuracy relative to this chain rule, because
-    //  it re-derives a gradient from an already nonlinear-transformed field
-    //  rather than reusing tau's own smooth, well-resolved gradient.
+    //                      + sum_k U_k(t-tau) grad(w_k)
     void reconstructGradVm
     (
         scalar sampleTime,
@@ -136,8 +122,8 @@ public:
         return true;
     }
 
-    //- Requires an activation-time myocardium (myocardiumModel eikonal), whose Vm it
-    //  reconstructs from the activation time
+    //- Requires myocardiumModel eikonal; reconstructs its Vm from the activation
+    //  time
     virtual void checkMyocardium
     (
         const myocardiumDomainInterface& myocardium,

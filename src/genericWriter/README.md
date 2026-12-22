@@ -17,6 +17,45 @@ All the output logic, shared by the ionic, active-tension and electro libraries:
 | `conductivityFieldIO` | resolves the conductivity used by the tissue solvers |
 | `mappedCellFieldIO` | writes a cell field of a sub-mesh (such as the myocardium on a `cellZone`) on its support mesh, zero outside it |
 
+## Notes
+
+**Stimulus pacing.** A protocol is an S1 train from `stim_start` with period
+`stim_period_S1` (`nstim1` pulses), followed by `nstim2` S2 pulses at
+multiples of `stim_period_S2` after the last S1. A time is gated by its
+nearest pulse index, so that a pulse onset on a boundary is kept. Without a
+`singleCellStimulus` dictionary there is no stimulus; an incomplete one is an
+error. `StimulusProtocolPOD` exists because `stimulusIO.H` includes OpenFOAM
+headers that device code cannot: `stimulusIO::toPOD` converts a protocol,
+which a kernel takes by value, and `computeStimulusPOD` must be kept
+identical to `stimulusIO::computeStimulus`.
+
+**Variable names.** Matching ignores case and separators (`_`, `-`, space),
+`AV_<name>` is the same algebraic as `<name>`, and `RATES_<state>` names a
+rate. A model that exposes a single voltage-like state uses it as `Vm`.
+
+**Pre-pacing settings.** `constant/prePacingProperties`:
+
+```foam
+tolerance               1e-3;    // default with tension, 1e-4 ionic only
+absoluteTolerance       1e-10;
+minBeats                10;
+maxBeats                3000;
+singleCellStimulus      { stim_start ...; stim_period_S1 ...; ... }
+regions { endocardialCells { maxBeats 5000; } }
+```
+
+**Conductivity on coupled patches.** Coupled patches of a mapped conductivity
+take the neighbour cell values (`decomposePar` writes owner values on
+`processorCyclic` faces). A field is looked for in the time directories and in
+`constant`; before OpenFOAM.com 2406 `findInstance` returns `constant` also
+for a missing field, so the header is checked.
+
+**Purkinje VTK output.** Each output time gives one legacy PolyData file
+`purkinjeNetwork_<timeStepIndex>.vtk` (zero-padded index) with node positions,
+edges as lines, `Vm` (V), `Iion`, the ionic fields and, for a network with an
+ionic model, the volumetric source at the PVJ nodes. The `.vtk.series` file
+gives ParaView (5.6 or later) the physical times.
+
 ## Folders
 
 All files sit directly in `src/genericWriter/`.

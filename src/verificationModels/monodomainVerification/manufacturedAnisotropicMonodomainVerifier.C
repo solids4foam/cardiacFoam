@@ -371,7 +371,6 @@ void manufacturedAnisotropicMonodomainVerifier::postProcess
     const auto u2Norms =
         computeNorms(mesh, fields[u2Idx].primitiveField(), u2Exact);
 
-    // Bulk and boundary-adjacent parts of the Vm error and of its cell gradient
     const scalar S = Foam::sqrt(1.0 + t);
     vectorField gradVmExact(centres.size());
     forAll(centres, cellI)

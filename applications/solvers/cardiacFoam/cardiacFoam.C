@@ -19,12 +19,8 @@ Application
     cardiacFoam
 
 Description
-    General solver where the solved mathematical model  is chosen at run-time.
-
-    cardiacFoam is the same as solids4Foam, except additional libraries (e.g.
-    electroModels) are linked at compile time. solids4Foam can mimic the
-    behaviour of cardiacFoam if all required libraries are loaded in the
-    controlDict.
+    General solver: the mathematical model is chosen at run-time, as in
+    solids4Foam, with the cardiac libraries linked at compile time.
 
 Author
     Philip Cardiff, UCD.
@@ -41,12 +37,10 @@ int main(int argc, char *argv[])
 #   include "setRootCase.H"
 #   include "createTime.H"
 
-    // Create the general physics class
     autoPtr<physicsModel> physics = physicsModel::New(runTime);
 
     while (runTime.run())
     {
-        // Update deltaT, if desired, before moving to the next step
         physics().setDeltaT(runTime);
 
         runTime++;
@@ -56,10 +50,8 @@ int main(int argc, char *argv[])
             Info<< "Time = " << runTime.timeName() << nl << endl;
         }
 
-        // Solve the mathematical model
         physics().evolve();
 
-        // Let the physics model know the end of the time-step has been reached
         physics().updateTotalFields();
 
         if (runTime.outputTime())

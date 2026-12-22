@@ -102,14 +102,11 @@ StimulusProtocol stimulusIO::loadStimulusProtocol
     const dictionary* stimDictPtr = singleCellStimulusDict(dict);
     if (!stimDictPtr)
     {
-        // Default no-stimulus protocol if no explicit singleCellStimulus
-        // dictionary is provided.
         return stim;
     }
     const dictionary& stimDict = *stimDictPtr;
     const bool hasAnyStimulusKey = hasAnySingleCellStimulusKey(stimDict);
 
-    // Incomplete definitions are usually a typo and should fail fast.
     if
     (
         hasAnyStimulusKey
@@ -202,8 +199,6 @@ scalar stimulusIO::computeStimulus
 {
     scalar Istim = 0.0;
 
-    // ---------- S1 ----------
-    // Gate by nearest pulse index so boundary pulse onsets are retained.
     if (stim_period_S1 > 0.0 && nstim1 > 0)
     {
         const scalar tp = VOI - stim_start;
@@ -216,8 +211,6 @@ scalar stimulusIO::computeStimulus
         }
     }
 
-    // ---------- S2 ----------
-    // S2 pulses follow the last S1 pulse at multiples of stim_period_S2.
     if (Istim == 0.0 && stim_period_S2 > 0.0 && nstim2 > 0)
     {
         const scalar tAnchor =

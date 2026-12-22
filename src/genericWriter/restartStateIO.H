@@ -19,9 +19,8 @@ Namespace
     Foam::restartStateIO
 
 Description
-    Binary restart files of the cell-model states (<Model>State): the file
-    header, per-processor and global (master-written) row blocks, and the
-    read and write helpers the ionic and active-tension models share.
+    Binary restart files of the cell-model states (<Model>State): header, row
+    blocks, reading and writing.
 \*---------------------------------------------------------------------------*/
 
 #ifndef restartStateIO_H
@@ -54,10 +53,8 @@ inline fileName path(const fvMesh& mesh, const word& name)
 }
 
 
-//- Where a model's rows sit in its state file. By default each processor
-//  writes and reads its own file. A global block shares one file, written
-//  by the master in the case root: this processor holds rows
-//  [start, start + n) of nGlobal.
+//- Where a model's rows sit in its state file: one file per processor, or
+//  rows [start, start + n) of one global file written by the master
 struct Block
 {
     bool global = false;
@@ -423,7 +420,6 @@ inline void writeStates
 {
     if (block.global)
     {
-        // Every processor's rows, in processor order, to the master
         scalarField localRows(states.size()*stride);
         label rowI = 0;
         forAll(states, integrationPtI)

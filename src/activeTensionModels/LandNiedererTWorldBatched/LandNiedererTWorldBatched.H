@@ -107,6 +107,7 @@ protected:
     virtual void uploadCUDAInputs() const override;
 
     virtual void launchCUDAKernel() const override;
+    virtual void launchMountedRates(mountedTensionArgs args) const override;
 
     virtual void downloadCUDATension(scalarField& Ta) const override;
 #endif
@@ -140,7 +141,7 @@ public:
 
     virtual scalar timeScaleFactor() const override
     {
-        return 1000.0; // scales dt from s to ms for the batched executor
+        return 1000.0;
     }
 
     virtual void calculateTension

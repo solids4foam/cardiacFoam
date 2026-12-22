@@ -19,7 +19,7 @@ Application
     sweepCurrents
 
 Description
-    Read Ionic Currents dependencies and gating variables evolution with Voltage
+    Sweep ionic currents and their gate dependencies over membrane voltage.
 
 Author
     Simao Nieto de Castro. All rights reserved.

@@ -19,54 +19,8 @@ Class
     Foam::fv::correctedGaussGrad
 
 Description
-    Gauss gradient with skewness-corrected face values, iterated towards the
-    consistent (converged) gradient, after Syrakos et al. (2017),
-    doi:10.1016/j.compfluid.2017.09.005.
-
-    The Gauss gradient (1/V) sum_f S_f q_f with linearly interpolated face
-    values is inconsistent (zeroth order) on skewed meshes, where the face
-    centre c_f is not on the line between the cell centres. Correcting the
-    face value with the interpolated gradient,
-
-        q_f = q_f' + (c_f - c_f').(w grad(q)_P + (1 - w) grad(q)_N),
-
-    c_f' the point of the face plane on the line P-N, makes the gradient an
-    implicit function of itself. The fixed point is consistent (first-order
-    gradient, second-order operators built on it); a finite number of
-    iterations from the uncorrected Gauss gradient is not.
-
-    Three choices make the fixed point consistent on general meshes:
-    - normalisation: by the tensor T_P = sum_f S_f (c_f - c_P), which is exact
-      for linear fields with exact face values, rather than by the volume;
-      the two agree where the faces are planar (tensor, the default) or by
-      V_P (volume)
-    - boundary values: a value patch (fixesValue) gives its face-centre
-      value; any other non-coupled patch, whose patch value is not the field
-      value at the face centre, gives the value its condition implies there,
-      q_P + snGrad (n.d) + grad(q)_P.(d - n (n.d)) with d = c_f - c_P. Pure
-      extrapolation q_P + grad(q)_P.d is not offered: a cell with fewer
-      interior faces than dimensions then has no unique fixed point
-    - start: the stored gradient of the same name, when there is one (lagged,
-      the default), so that one correction per call in an outer iteration
-      converges with the outer iteration (Syrakos et al., eq. 22); or the
-      uncorrected Gauss gradient (gauss)
-
-    Coupled patches (processor, cyclic) are corrected as internal faces.
-
-Usage
-    \verbatim
-    gradSchemes
-    {
-        // nCorr relax [tolerance] [keyword value ...]
-        grad(q)     correctedGauss 1 0.5;
-        grad(T)     correctedGauss 50 0.5 1e-8;
-        grad(U)     correctedGauss 2 0.5 normalisation volume start gauss;
-    }
-    \endverbatim
-
-    nCorr corrections per call, each under-relaxed by relax (0.5 is robust;
-    1 can diverge on tetrahedra), stopping early when the relative change
-    max|g_new - g|/max|g_new| falls below tolerance (default 0: never).
+    Gauss gradient with skewness-corrected face values (correctedGauss), after
+    Syrakos et al. (2017), doi:10.1016/j.compfluid.2017.09.005.
 
 SourceFiles
     correctedGaussGrad.C
@@ -136,7 +90,7 @@ public:
     // Member Functions
 
         //- Return the gradient of the given field to the gradScheme::grad
-        //- for optional caching
+        //  for optional caching
         virtual tmp
         <
             GeometricField

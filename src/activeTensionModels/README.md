@@ -14,8 +14,15 @@ Cell-level models of the mechanical response: the same kind of model as the ioni
 In an assembled reaction, tension reads trial voltage or calcium at each
 stage. For prescribed signals, the model reads its drive through
 `ElectromechanicalSignalProvider` in [couplingModels](../couplingModels/README.md).
-Standalone CPU batches support fixed `euler` substeps and per-point adaptive integration. See [model settings](../cellOdeModels/README.md#model-settings).
+Batched tension models integrate with fixed `euler` substeps; the scalar ones with an OpenFOAM ODE solver. See [model settings](../cellOdeModels/README.md#model-settings).
 The tension model owns the native clock, rate evaluations and tension output.
+
+`LandNiedererTWorld` takes `Cai` in mM and converts it to uM itself. Its six
+states per point are the Ca-troponin occupancy (`Ca_TRPN`), the blocked
+tropomyosin fraction (`TmBlocked`), the weak and strong crossbridge fractions
+(`XW`, `XS`) and their velocity distortions (`ZETAS`, `ZETAW`); `Ta` (kPa) is
+an algebraic output. It is the contraction subsystem of the T-World ionic
+model, not the seven-state model of `LandNiederer`.
 
 ## Initial states in tissue
 
@@ -28,7 +35,9 @@ cells start from the model defaults with any `initialStates` overrides.
 keeps the host-batched path, `cuda` stops when no device is available.
 `substeps` in the model's `ODESolver` block controls explicit-Euler substeps
 in model time. A batched tension model integrated together with an ionic
-model runs on the host: `auto` selects the host there and `cuda` stops.
+model runs on the device with it, with `euler` and troponin feedback off
+(see [`cellOdeModels`](../cellOdeModels/README.md#device)); otherwise on the
+host, where `auto` selects the host and `cuda` stops.
 `maxLambdaRate` bounds the fibre stretch rate supplied to the Land models
 in s^-1. It defaults to `20`: the rate is computed explicitly from the previous
 step, and without the cap the coupled solve can become unstable. Set
@@ -37,6 +46,8 @@ After the first CUDA update, batched state/rate/algebraic arrays remain on the
 device; each coupled update transfers only its current inputs and `Ta`.
 Restart and exported-state requests deliberately synchronize the complete
 arrays back to the host.
+After a batched step, the output rates and algebraics are those of the
+advanced state.
 
 Set `batchedCUDAProfile true` for an aggregate diagnostic at solver shutdown.
 It reports steady-state H2D input, ODE-kernel, D2H `Ta`, and total wrapper
@@ -54,6 +65,36 @@ The tension models keep a clamp only where a run can reach it. Those that remain
 | `LandNiederer`, `LandNiedererTWorld` (scalar and batched) | `TRPN` (`Ca_TRPN`) floored at 1e-15 (1e-12) before `TRPN^(-nperm/2)` | reached at the start: `TRPN` starts at 0, where the power is undefined; the published `min(100, ...)` then gives the same factor |
 | the same four models | stretch rate limited to `+-maxLambdaRate` (`activeTensionModel/landStretchRate.H`) | the mechanics predictor can produce unphysical stretch rates that destabilise the coupled solve |
 | `LandNiederer` | `XS`, `XW`, `TRPN >= 0`, `lambda <= 1.2`, `Lfac >= 0`, `dl <= 0.2` | published (Land 2017) |
+
+## Device functor of a mounted model
+
+A batched tension model mounted in a cell system supplies a `__device__`
+functor
+
+```cpp
+double operator()
+(
+    double t, double* states, double* rates, double* algebraics,
+    double cai, double vm, double stretch, double stretchRate
+) const
+```
+
+It evaluates the rates in model units from the coupling signals and returns
+the active tension. A static `int troponinState` gives the troponin state
+index, -1 for none. Lane k writes its rates times `scale` (per ms), the
+algebraics, the active tension and, with a troponin state, the binding rate.
+
+A tension model that is not mounted supplies the functor
+
+```cpp
+void operator()
+(
+    int cellI, double* states, double* rates, double* algebraics
+) const
+```
+
+declared `__device__`, which calls its scalar rates function; one thread per
+cell gathers and scatters the state-major device buffers around it.
 
 ## Folders
 
