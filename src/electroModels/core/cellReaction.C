@@ -82,7 +82,9 @@ void cellReaction::bind
         }
     }
     Info<< "Shared cellular reaction: " << ionic_.type() << " + " << tension.type()
-        << ", troponin feedback " << Switch(exchanges != 0) << nl;
+        << ", troponin feedback " << Switch(exchanges != 0) << ", on the "
+        << (blocks_.size() && blocks_.first().cells->onDevice()
+            ? "device" : "host") << nl;
 
     if (ionicLoaded_ != tensionLoaded)
     {
@@ -186,17 +188,37 @@ void cellReaction::advanceBound
         }
         cells.advance(0, cells.size(), from, to);
 
-        for (label local=0; local<cells.size(); ++local)
+        if (cells.onDevice())
         {
-            const label i = b.point(local);
-            const auto stage = cells.observe(local, to);
-            const scalar Iion = member.endReaction
-            (
-                local, cells.inputs(local), stage, cells.exchanges()
-            );
-            if (current) (*current)[i] = Iion;
-            tension.acceptReaction(i, to, cells.inputs(local), stage);
-            ta[i] = stage[CouplingSignal::ACTIVE_TENSION];
+            // The rate signals of the accepted states, then the current; the
+            // tension model keeps its stretch history on the host.
+            cells.observeDevice(to);
+            member.endReactions(b.current);
+            b.tension.setSize(cells.size());
+            cells.deviceSignal(CouplingSignal::ACTIVE_TENSION, b.tension);
+            for (label local=0; local<cells.size(); ++local)
+            {
+                const label i = b.point(local);
+                const cellOdeInputs& input = cells.inputs(local);
+                if (current) (*current)[i] = b.current[local];
+                tension.acceptReaction(i, to, input, input.prescribed);
+                ta[i] = b.tension[local];
+            }
+        }
+        else
+        {
+            for (label local=0; local<cells.size(); ++local)
+            {
+                const label i = b.point(local);
+                const auto stage = cells.observe(local, to);
+                const scalar Iion = member.endReaction
+                (
+                    local, cells.inputs(local), stage, cells.exchanges()
+                );
+                if (current) (*current)[i] = Iion;
+                tension.acceptReaction(i, to, cells.inputs(local), stage);
+                ta[i] = stage[CouplingSignal::ACTIVE_TENSION];
+            }
         }
         member.finishReaction();
         member.clearVmRate();

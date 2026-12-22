@@ -51,6 +51,47 @@ void launchBatchedActiveTensionEulerKernel
     double dtModel
 );
 
+//- Explicit Euler update of the cells of a mounted block: lane k advances
+//  cell map[k], or cell k without a map
+void launchBatchedActiveTensionMappedEulerKernel
+(
+    double* d_states,
+    const double* d_rates,
+    int nCells,
+    int nStates,
+    int lanes,
+    const int* d_map,
+    double h
+);
+
+//- Rates of the cells of a mounted block on the device. Lane k evaluates
+//  cell map[k] (cell k without a map) at model time t from the signal rows
+//  of the cell system, writes its rates times scale (per ms), algebraics,
+//  active tension and, for a model with a troponin state, its binding rate.
+struct mountedTensionArgs
+{
+    const double* constants = nullptr;
+    int nCells = 0;
+    int lanes = 0;
+    const int* map = nullptr;
+    const double* cai = nullptr;
+    const double* vm = nullptr;
+    const double* stretch = nullptr;
+    const double* stretchRate = nullptr;
+    double* activeTension = nullptr;
+    double* troponinRate = nullptr;
+    double t = 0;
+    double scale = 1;
+    double driveScale = 1;
+    //- Stretch-rate limit (1/ms) of the Land models
+    double stretchRateCap = 0;
+    double* states = nullptr;
+    double* rates = nullptr;
+    double* algebraics = nullptr;
+    //- Store the algebraics (the observation at the end of a step)
+    bool writeAlgebraics = false;
+};
+
 class batchedActiveTensionCoreCUDA
 {
 public:
@@ -142,6 +183,29 @@ public:
         CARDIAC_ACTIVE_TENSION_CUDA_CHECK
         (
             cudaMemcpy(d_driveSignals, driveSignals, sizeof(double)*nCells,
+                       cudaMemcpyHostToDevice)
+        );
+    }
+
+    //- States and algebraics of a mounted model, which has no drive row
+    void uploadStatesAndAlgebraics
+    (
+        const double* states,
+        const double* algebraics,
+        const std::size_t nCells,
+        const std::size_t nStates,
+        const std::size_t nAlgebraics
+    )
+    {
+        CARDIAC_ACTIVE_TENSION_CUDA_CHECK
+        (
+            cudaMemcpy(d_states, states, sizeof(double)*nCells*nStates,
+                       cudaMemcpyHostToDevice)
+        );
+        CARDIAC_ACTIVE_TENSION_CUDA_CHECK
+        (
+            cudaMemcpy(d_algebraics, algebraics,
+                       sizeof(double)*nCells*nAlgebraics,
                        cudaMemcpyHostToDevice)
         );
     }

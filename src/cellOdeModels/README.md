@@ -90,8 +90,11 @@ ODESolver { solver RL1; substeps 4; }
 
 A batched ionic model integrated on its own (no tension model in the same
 cell system) uses its own kernels for the fixed methods, on the host or on
-a CUDA device (`batchedBackend`). A shared system runs on the host, with
-the same update of the ionic model.
+a CUDA device (`batchedBackend`). A shared system runs on the device when
+every member keeps its states there (`batchedBackend auto` or `cuda` on a
+CUDA build with a device) and integrates its block there with its method;
+otherwise it runs on the host, and an explicit `cuda` stops the run. See
+[Device](#device).
 
 `substeps` belongs to the fixed methods and `absTol`, `relTol` and
 `maxSteps` to the adaptive ones. Names are case sensitive: OpenFOAM's
@@ -126,6 +129,25 @@ and writes the accepted result back. A fixed step updates the model's
 arrays in place, `batchSize` cells at a time in batches aligned to the
 population. `state(i)` returns that shared work vector; copy it before
 the next read or advance.
+
+## Device
+
+`cellModelAssembly::mount` chooses one backend per system: the device when
+every member is on the device (`cellComponent::onDevice`) and its block
+supports the device with its method (`cellOdeModel::supportsDevice`); else
+every member is told to use the host (`cellComponent::useHost`). A system on
+the device advances all its cells at once, one thread per cell, with the
+same stages as on the host: each model publishes its state signals
+(`publishDevice`), the rates follow in dependency order (`ratesDevice`), then
+each model updates its own block (`advanceDevice`). The population owns the
+shared device arrays (`cellDeviceMemory`, built with CUDA only): one row of
+cells per coupling signal and each block's point map. Each model keeps its
+states in its own device storage. The prescribed signals are uploaded once
+per step; `observeDevice` evaluates the rate signals of the accepted states
+at the end, and `deviceSignal` downloads a row.
+
+Not on the device yet: troponin feedback, adaptive solvers, and cells that
+integrate their own voltage (eikonalIonic, single cell, pre-pacing).
 
 ## Activation pulses
 

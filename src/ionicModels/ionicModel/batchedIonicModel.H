@@ -458,7 +458,7 @@ protected:
             return false;
         }
 
-        // A shared cell system advances the host arrays. From then on
+        // A cell system on the host advances the host arrays. From then on
         // this model stays on the host.
         void releaseDeviceForSharedCellSystem()
         {
@@ -468,9 +468,11 @@ protected:
             {
                 FatalIOErrorInFunction(dict())
                     << "batchedBackend cuda is not available for " << type()
-                    << " integrated together with an active tension model:"
-                    << " that integration runs on the host. Use batchedBackend"
-                    << " auto or host." << exit(FatalIOError);
+                    << " in this cell system, which runs on the host: a"
+                    << " member is on the host or cannot integrate on the"
+                    << " device (an adaptive solver, troponin feedback, or a"
+                    << " cell that integrates its own voltage). Use"
+                    << " batchedBackend auto or host." << exit(FatalIOError);
             }
             synchronizeCudaStatesAndSupport();
             useDevice_ = false;
@@ -854,7 +856,7 @@ protected:
             const BatchedFastStateMap& fast,
             EvaluateMidpoint&& evaluateMidpoint,
             Step&& step
-        )
+        ) const
         {
             const scalar tMid = tSub + 0.5*dtSubstep;
 

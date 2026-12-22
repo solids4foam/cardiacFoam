@@ -47,6 +47,8 @@ class cellReaction
         scalar pulse = 0;
         //- Voltage (V) and its rate (V/s) of the member's points
         scalarField voltage, voltageRate;
+        //- Current and active tension of the member's points on the device
+        scalarField current, tension;
 
         block(ionicModel& model, const labelList* map)
         :

@@ -18,6 +18,14 @@ breaks existing cases with **Breaking**.
   and tissue pre-pacing. `troponinFeedback yes` in
   `activeTensionProperties` returns the troponin binding rate of
   `LandNiedererTWorld` to `TWorld` within each stage (#134).
+- Electromechanics with batched ionic and active-tension models runs on a
+  CUDA device (`batchedBackend cuda`, or `auto` with a device) in the
+  monodomain and bidomain reaction step, with troponin feedback off. The
+  cell system keeps its stages; each model runs its own kernels and keeps its
+  states on the device, and the ionic model reaches the states it reaches
+  alone on the device. Troponin feedback, `eikonalIonic`, the single-cell
+  solver and pre-pacing stay on the host; `batchedBackend cuda` stops
+  there.
 - `myocardiumModel eikonalIonic`: the eikonal myocardium with one ionic
   cell per cell, from `ionicProperties` as for monodomain (`ionicModels`
   blocks, `ionicHeterogeneity`, pre-pacing, restart). In electromechanics

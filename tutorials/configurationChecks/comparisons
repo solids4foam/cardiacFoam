@@ -102,6 +102,9 @@ close:1e-8:1e-10  monodomainTWorldBatchedRL2Host  monodomainTWorldBatchedRL2Cuda
 close:0:1e-3      monodomainStewartRegions  monodomainStewartRegionsBatched  0.005/Vm
 differ            monodomainStewartBatched  monodomainStewartRegionsBatched  0.005/Vm
 close:0:1e-3      electroMechanical  electroMechanicalBatchedHost  0.001/electro/Vm
+close:1e-8:1e-10  electroMechanicalBatchedHost  electroMechanicalBatchedCuda  0.001/electro/Vm
+close:1e-8:1e-10  electroMechanicalBatchedHost  electroMechanicalBatchedCuda  0.001/electro/BuenoOroviocompactBatchedState
+close:1e-8:1e-10  electroMechanicalBatchedHost  electroMechanicalBatchedCuda  0.001/solid/NashPanfilovBatchedState
 
 # Parallel runs must reproduce the serial ones up to round-off: rtol covers
 # the 8 significant digits written, atol the round-off in values near zero

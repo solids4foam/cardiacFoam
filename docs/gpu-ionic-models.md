@@ -63,6 +63,16 @@ The batched active tension models (`NashPanfilovBatched`,
 `batchedCUDAProfile true` prints their transfer and kernel times at the end of
 the run.
 
+In electromechanics the ionic and the tension model of a domain form one cell
+system. It runs on the device when both models are there and their methods
+are fixed (`euler`, `RL1`, `RL2` for the ionic model, `euler` for the tension
+model), in the monodomain and bidomain reaction step with
+`troponinFeedback no`. Each model keeps its states on the device and runs its
+own kernels; the system holds the signal rows they exchange. The log states
+`Shared cellular reaction: ... on the device`. Troponin feedback, adaptive
+solvers, `eikonalIonic`, the single-cell solver and pre-pacing run the system
+on the host; `auto` selects the host there and `cuda` stops.
+
 With `profiling { active true; }` in `system/controlDict`, the run reports the
 time in `cardiac::ionic.advance` (the ionic update, on either backend),
 `cardiac::ionic.refresh` and `cardiac::diffusion.implicit` or `.explicit`.
@@ -103,6 +113,10 @@ cd tutorials/configurationChecks
 ./Allrun monodomainIonicModelsHeterogeneityBatchedHost \
          monodomainIonicModelsHeterogeneityBatchedCuda
 ```
+
+`electroMechanicalBatchedCuda` runs the electromechanics slab with both
+models on the device and is compared with `electroMechanicalBatchedHost`
+(relative 1e-8, absolute 1e-10).
 
 The other batched checks of `configurationChecks` and the tutorial
 [`batchedBackends`](../tutorials/electrophysiologyProtocols/batchedBackends/README.md)

@@ -1,6 +1,7 @@
 cellOdeSystem/cellOdeModel.C
 cellOdeSystem/cellOdeSystem.C
 cellOdeSystem/cellPopulation.C
+cellOdeSystem/cellDeviceMemory.C
 cellIntegrators/cellIntegrator.C
 
 LIB = $(FOAM_USER_LIBBIN)/libcellOdeModels

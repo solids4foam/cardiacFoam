@@ -151,6 +151,8 @@ The core calls further hooks:
   `cellStateView`.
 - `endReaction(i, input, stage, links)` evaluates point i at the end of
   the interval, synchronises its outputs and returns the ionic current;
+  `endReactions(current)` does so for every point of a system on the
+  device;
   `finishReaction()` closes the interval of all the points. An adaptive
   model evaluates through `reactionCurrent(i, t, stage, links)`.
 
@@ -167,6 +169,18 @@ reaches alone. As with `solveOnHost`, each final class implements
 and `endReactionImpl(*this, ...)`, so that the substep calls the model's
 hot path without dispatch, as its own step does. The block publishes the
 voltage and calcium of a cell from those two states only.
+
+On the device a mounted batched model runs the kernels of its own device
+step: `solveOnDevice` is `beginDeviceInterval`, then per substep
+`deviceVoltage` (the extrapolated voltage) and `deviceSubstep` (its fused,
+Rush-Larsen or RL2 kernels), then `endDeviceInterval` (the current). In a
+system on the device, `beginReaction` opens the same interval, the block's
+`publishDevice` applies the substep voltage and writes VM (mV) and CAI to
+the system's signal rows, `advanceDevice` runs `deviceSubstep`, and
+`endReactions` closes the interval and returns the current of every point.
+Its states are therefore those it reaches alone on the device. A model is
+on the device when `batchedBackend` selects it; `useHost()` brings its states
+to the host when the system runs there.
 
 A model integrating a slice of a coupled cell reports voltage in mV and
 calcium in mM, and returns rates per ms.

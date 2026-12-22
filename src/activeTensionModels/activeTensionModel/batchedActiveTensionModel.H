@@ -68,6 +68,15 @@ class batchedActiveTensionModel
         {
             return model_.tensionRateSignals();
         }
+        bool supportsDevice(cellOdeMethods::method m, unsigned) const override
+        {
+            return m == cellOdeMethods::euler && model_.onDevice();
+        }
+        void ratesDevice(const cellDeviceBatch&) const override;
+        void advanceDevice
+        (
+            const cellDeviceBatch&, scalar h, cellOdeMethods::method
+        ) const override;
         void cellRates
         (
             label, scalar, const scalar*, scalar*, const cellOdeInputs&,
@@ -236,6 +245,10 @@ protected:
             const scalarField& lambda,
             scalarField& Ta
         ) const;
+
+        //- Rates of the lanes of a mounted block: launchMountedTensionRates
+        //  with the model's own functor, its stretch-rate limit set
+        virtual void launchMountedRates(mountedTensionArgs args) const = 0;
 #endif
 
         // timeScaleFactor() is declared pure virtual on activeTensionModel;
@@ -299,12 +312,13 @@ public:
     (
         label, scalar, const cellOdeInputs&, const cellSignals&
     ) override;
-    // A shared cell system advances the host arrays: the model stays on
-    // the host from then on
+    // A cell system on the host advances the host arrays: the model stays
+    // on the host from then on
     void releaseDeviceForSharedCellSystem();
+    bool onDevice() const override;
+    void useHost() override { releaseDeviceForSharedCellSystem(); }
     cellStateView cellStorage(unsigned) override
     {
-        releaseDeviceForSharedCellSystem();
         cellStateView view;
         view.width = nStates_;
         view.points = nCells_;

@@ -77,6 +77,14 @@ cellPopulation::cellPopulation
     if (fixed_)
     {
         signals_.setSize(layout.batch);
+        if (layout.device)
+        {
+            std::vector<const labelList*> maps;
+            for (const auto& v : layout.storage) maps.push_back(v.pointMap);
+            device_.reset(new cellDeviceMemory(layout.points, maps));
+            for (size_t b=0; b<maps.size(); ++b)
+                deviceMaps_.push_back(device_->map(b));
+        }
         return;
     }
     equations_.reset(new cellPointEquations(*this, nEqns(), solver, plan));
@@ -110,6 +118,14 @@ void cellPopulation::restore(label i, const UList<scalar>& y, scalar step)
 
 void cellPopulation::advance(label first, label count, scalar from, scalar to)
 {
+    if (device_.valid())
+    {
+        if (first != 0 || count != size())
+            FatalErrorInFunction << "A population on the device advances all"
+                << " its points" << exit(FatalError);
+        advanceDevice(from, to);
+        return;
+    }
     if (fixed_)
     {
         for (label begin=first; begin<first+count;)
@@ -155,6 +171,60 @@ void cellPopulation::advanceBatch(label first, label count, scalar from, scalar 
     );
     for (const auto& v : layout_.storage)
         if (v.changed) v.changed();
+}
+
+cellDeviceBatch cellPopulation::deviceBatch(scalar t) const
+{
+    cellDeviceBatch batch;
+    batch.count = size();
+    batch.signals = device_->signals();
+    batch.time = t;
+    batch.exchanges = layout_.exchanges;
+    return batch;
+}
+
+void cellPopulation::advanceDevice(scalar from, scalar to)
+{
+    const label n = size();
+    if (!n) return;
+    scalarField row(n);
+    for (label i=0; i<n; ++i) sample(i);
+    for (int s=0; s<nCouplingSignals; ++s)
+    {
+        if (!(layout_.prescribed & (1u << s))) continue;
+        for (label i=0; i<n; ++i) row[i] = inputs_[i].prescribed.value[s];
+        device_->upload(CouplingSignal(s), row);
+    }
+    cellDeviceBatch batch = deviceBatch(from);
+    plan_.advanceSubsteps
+    (
+        from, (to-from)/plan_.substeps,
+        [&](label k, scalar t)
+        {
+            batch.substep = k;
+            batch.time = t;
+            system_.evaluateDevice(batch, deviceMaps_);
+        },
+        [&](size_t b, const cellComponentIntegrator& block, scalar dt)
+        {
+            system_.advanceDevice(b, batch, deviceMaps_, dt, block.scheme);
+        }
+    );
+    for (const auto& v : layout_.storage)
+        if (v.changed) v.changed();
+}
+
+void cellPopulation::observeDevice(scalar t)
+{
+    if (!size()) return;
+    cellDeviceBatch batch = deviceBatch(t);
+    batch.observe = true;
+    system_.evaluateDevice(batch, deviceMaps_);
+}
+
+void cellPopulation::deviceSignal(CouplingSignal s, UList<scalar>& values) const
+{
+    device_->download(s, values);
 }
 
 cellSignals cellPopulation::observe(label i, scalar t)

@@ -34,6 +34,55 @@ namespace
 
 namespace
 {
+    __global__ void batchedPublishKernel
+    (
+        const double* states,
+        const int nCells,
+        const int vmStateI,
+        const double span,
+        const double offset,
+        const int caiStateI,
+        double* vm,
+        double* cai
+    )
+    {
+        const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
+        if (cellI >= nCells) return;
+
+        vm[cellI] =
+            states[static_cast<std::size_t>(vmStateI)*nCells + cellI]*span
+          - offset;
+        if (caiStateI >= 0)
+        {
+            cai[cellI] =
+                states[static_cast<std::size_t>(caiStateI)*nCells + cellI];
+        }
+    }
+}
+
+void launchBatchedPublishKernel
+(
+    const double* d_states,
+    const int nCells,
+    const int vmStateI,
+    const double span,
+    const double offset,
+    const int caiStateI,
+    double* d_vm,
+    double* d_cai
+)
+{
+    if (nCells == 0) return;
+    constexpr int blockSize = 256;
+    batchedPublishKernel<<<(nCells + blockSize - 1)/blockSize, blockSize>>>
+    (
+        d_states, nCells, vmStateI, span, offset, caiStateI, d_vm, d_cai
+    );
+    CARDIAC_CUDA_CHECK(cudaGetLastError());
+}
+
+namespace
+{
     __global__ void batchedMidpointRateCorrectionKernel
     (
         double* rates,
