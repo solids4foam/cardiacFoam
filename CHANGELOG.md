@@ -109,6 +109,10 @@ breaks existing cases with **Breaking**.
 
 ### Changed
 
+- `ionicProperties` is read when a myocardium domain first asks for its cell
+  model, not by model name: `eikonal` never reads it (#160). Each myocardium
+  domain is constructed from `electroDictionaries`, and its optional members
+  have a default in `myocardiumDomainInterface` (#158).
 - Documentation: the ARCHITECTURE.md files describe only the architecture
   (components, interfaces, data flow, library dependencies), checked
   against the code; keys, equations and usage moved to the module READMEs.
