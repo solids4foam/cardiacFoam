@@ -12,6 +12,9 @@ breaks existing cases with **Breaking**.
 
 ### Added
 
+- Tutorial `idealizedHeart/squareHeart/eikonal`: a four-chamber heart as a 2D
+  slice of hex cells, atria and ventricles insulated from each other and joined
+  by a conduction network with an AV delay, solved in two eikonal passes.
 - Troponin feedback on the device: a mounted ionic and tension cell system
   with `troponinFeedback yes` runs on the GPU (TNNP, Gaur, T-World), the ionic
   kernels reading the binding-rate row of the tension model.
