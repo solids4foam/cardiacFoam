@@ -49,6 +49,7 @@ class configuredIonicModel
 :
     public ionicModel
 {
+    friend class ionicSignalBlock<configuredIonicModel>;
     friend class ionicReactionBlock<configuredIonicModel>;
     ionicReactionBlock<configuredIonicModel> reaction_{*this};
 

@@ -535,49 +535,12 @@ void configuredBatchedIonicModel::finishReaction()
 
 bool configuredBatchedIonicModel::supportsReactionDevice
 (
-    cellOdeMethods::method m, unsigned exchanges
+    cellOdeMethods::method, unsigned exchanges
 ) const
 {
-    return metadata_.deviceLauncher
-        && m != cellOdeMethods::adaptive
-        && !cellOde()->requiredSignals(exchanges);
+    return metadata_.deviceLauncher && !cellOde()->requiredSignals(exchanges);
 }
 
 
-void configuredBatchedIonicModel::trialRates
-(
-    label i, scalar t, const scalar* y, scalar* rates
-) const
-{
-    const scalarUList stateValues(const_cast<scalar*>(y), metadata_.nStates);
-    scalarUList rateValues(rates, metadata_.nStates);
-    rateValues = 0.0;
-    scalarField& support = trialSupport_;
-    support.setSize(max(activeHotPathSupportSize(true), label(1)));
-    support = Zero;
-    evaluateHotPathStateForCell(i, t, stateValues, rateValues, support);
-}
-
-scalar configuredBatchedIonicModel::reactionCurrent
-(
-    label i, scalar t, const cellSignals&, unsigned
-)
-{
-    const scalar nativeTime = t/metadata_.timeDivisor;
-    scalarField& y = reactionStates_;
-    scalarField& rates = reactionRates_;
-    scalarField& a = reactionAlgebraics_;
-    y.setSize(metadata_.nStates);
-    rates.setSize(metadata_.nStates);
-    a.setSize(metadata_.nAlgebraics);
-    rates = Zero;
-    a = Zero;
-    gatherCellState(i, y);
-    evaluateState(i, nativeTime, y, rates, a);
-    scatterCellRatesAndAlgebraics(i, rates, a);
-    setIOEvaluationModelTime(nativeTime);
-    markIODirty();
-    return ionicCurrentFromEvaluation(a);
-}
 
 }

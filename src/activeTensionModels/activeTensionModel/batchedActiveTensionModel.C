@@ -74,7 +74,15 @@ batchedActiveTensionModel::batchedActiveTensionModel
     cudaProfileTotalSeconds_(0.0)
 #endif
 {
-    nativePlan_.configure({{dict, nStates_, false}}, true);
+    const dictionary& ode = dict.subDict("ODESolver");
+    nativePlan_ = cellIntegrationPlan::single
+    (
+        methods().get("solver", ode), nStates_,
+        ode.getCheckOrDefault<label>
+        (
+            "substeps", 1, [](const label n) { return n >= 1; }
+        )
+    );
     if (parallelMinCells_ < 1) parallelMinCells_ = 1;
 
 #ifndef _OPENMP
@@ -100,13 +108,6 @@ batchedActiveTensionModel::batchedActiveTensionModel
             << "'. Valid values are auto, host, cuda."
             << exit(FatalIOError);
     }
-    if (dict.found("batchedUseCUDA"))
-    {
-        FatalIOErrorInFunction(dict)
-            << "batchedUseCUDA is replaced by batchedBackend "
-            << "(auto, host or cuda)."
-            << exit(FatalIOError);
-    }
 #ifndef HAS_CUDA
     if (backend == "cuda")
     {
@@ -116,13 +117,6 @@ batchedActiveTensionModel::batchedActiveTensionModel
     }
 #endif
 
-    if (backend == "cuda" && nativePlan_.adaptive())
-    {
-        FatalIOErrorInFunction(dict)
-            << "batchedBackend cuda requires the fixed-step solver euler"
-            << " in ODESolver" << exit(FatalIOError);
-    }
-
 #ifdef HAS_CUDA
     // CUDA evaluation needs an algebraic mirror even when callers elect not
     // to expose/store algebraics through the restart/output API.
@@ -131,7 +125,7 @@ batchedActiveTensionModel::batchedActiveTensionModel
         core_.setAlgebraicsStorageEnabled(true);
     }
 
-    if (backend != "host" && !nativePlan_.adaptive())
+    if (backend != "host")
     {
         int nDevices = 0;
         const cudaError_t cudaStatus = cudaGetDeviceCount(&nDevices);
@@ -327,9 +321,8 @@ void batchedActiveTensionModel::useHost()
         FatalIOErrorInFunction(dict_)
             << "batchedBackend cuda is not available for " << type()
             << " in this cell system, which runs on the host: a member is on"
-            << " the host or cannot integrate on the device (an adaptive"
-            << " solver or troponin feedback). Use batchedBackend auto or"
-            << " host."
+            << " the host or cannot integrate on the device (troponin"
+            << " feedback). Use batchedBackend auto or host."
             << exit(FatalIOError);
     }
     if (cudaHostStateStale_)
@@ -526,17 +519,13 @@ void batchedActiveTensionModel::reactionBlock::cellRates
     model_.publishTroponinRate(rates, stage);
 }
 
-void batchedActiveTensionModel::pointRates
-(
-    label i, scalar t, const scalarField& y, scalarField& r
-) const
+const Enum<cellOdeMethods::method>& batchedActiveTensionModel::methods()
 {
-    r = 0;
-    adaptiveAlgebraics_ = 0;
-    evaluateHotPathStateForCell
-    (
-        i, t, driveSignals_[i], adaptiveStretch_, y, r, adaptiveAlgebraics_
-    );
+    static const Enum<cellOdeMethods::method> names
+    ({
+        {cellOdeMethods::euler, "euler"}
+    });
+    return names;
 }
 
 bool batchedActiveTensionModel::onDevice() const
@@ -683,34 +672,6 @@ void batchedActiveTensionModel::calculateTension
         driveSignals_[cellI] = coupledDriveSignal(cellI);
     }
 
-    if (nativePlan_.adaptive())
-    {
-        if (!adaptive_)
-        {
-            adaptiveAlgebraics_.setSize(nAlgebraics_);
-            adaptive_.reset(new cellPointEquations
-            (
-                *this, nStates_, dict_.subDict("ODESolver")
-            ));
-        }
-        CellScratch scratch(nStates_, nAlgebraics_);
-        BatchedTensionBackend backend(*this);
-        const scalar from = t*timeScaleFactor(), to = (t+dt)*timeScaleFactor();
-        for (label i=0; i<nCells_; ++i)
-        {
-            adaptiveStretch_ = lambda[i];
-            backend.gatherCellState(i, scratch.stateValues);
-            scalar h = dt*timeScaleFactor();
-            adaptive_->solve(i, from, to, scratch.stateValues, h);
-            scratch.resetPrimary();
-            backend.evaluateScratchAtTime(i, to, driveSignals_[i], lambda[i], scratch);
-            backend.scatterCellState(i, scratch.stateValues);
-            backend.syncEvaluatedOutputs(i, scratch);
-            Ta[i] = backend.activeTensionFromScratch(i, scratch);
-        }
-        ioSynchronized_ = false;
-        return;
-    }
 #ifdef HAS_CUDA
     if (solveOnCUDA(t, dt, lambda, Ta))
     {

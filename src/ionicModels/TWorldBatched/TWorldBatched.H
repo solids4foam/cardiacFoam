@@ -134,7 +134,6 @@ public:
         reactionAdvanceDevice(batch);
     }
     void prepareReaction(label, scalar, cellOdeInputs&) override;
-    scalar reactionCurrent(label, scalar, const cellSignals&, unsigned) override;
     cellStateView cellStorage(unsigned exchanges) override
     {
         cellStateView view;

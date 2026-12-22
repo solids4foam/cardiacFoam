@@ -55,6 +55,9 @@ Usage
                          cells of the other blocks are NaN
       -fields '(Vm Cai)' Fields to write (default: Vm and Cai, and Ta with
                          -activeTension)
+      -activeTension     Also write Ta: the activeTensionModel of
+                         constant/activeTensionProperties, with its own
+                         ODESolver, driven by the templates
       -output <dir>      Case folder, relative to the case (default wave)
       -ascii             Write ascii instead of binary
       -overwrite         Remove the time directories the output folder holds
@@ -292,20 +295,11 @@ void checkTimeStep
 List<scalarField> activeTensionTables
 (
     const List<waveTemplate>& templates,
-    const word& modelName,
+    const dictionary& modelDict,
     const scalar TaScale,
     const scalar TaDt
 )
 {
-    dictionary odeDict;
-    odeDict.add("solver", word("RKF45"));
-    odeDict.add("absTol", scalar(1e-8));
-    odeDict.add("relTol", scalar(1e-6));
-
-    dictionary modelDict;
-    modelDict.add("activeTensionModel", modelName);
-    modelDict.add("ODESolver", odeDict);
-
     const label nTpl = templates.size();
     autoPtr<activeTensionModel> model
     (
@@ -413,12 +407,11 @@ int main(int argc, char *argv[])
         "Fields to write, from Vm, Cai and Ta (default '(Vm Cai)', "
         "with -activeTension '(Vm Cai Ta)')"
     );
-    argList::addOption
+    argList::addBoolOption
     (
         "activeTension",
-        "model",
-        "Also write Ta: this activeTensionModel driven by the templates, "
-        "isometric"
+        "Also write Ta: the activeTensionModel of "
+        "constant/activeTensionProperties driven by the templates, isometric"
     );
     argList::addOption
     (
@@ -666,8 +659,7 @@ int main(int argc, char *argv[])
 
     const fileName waveDir(runTime.path()/output);
 
-    word taModel;
-    const bool withTa = args.readIfPresent("activeTension", taModel);
+    const bool withTa = args.found("activeTension");
     const scalar TaScale = args.getOrDefault<scalar>("TaScale", 1e3);
     const scalar TaDt = args.getOrDefault<scalar>("TaDt", 1e-5);
 
@@ -714,7 +706,7 @@ int main(int argc, char *argv[])
         if (name == "Ta" && !withTa)
         {
             FatalErrorInFunction
-                << "Ta needs -activeTension <model>." << exit(FatalError);
+                << "Ta needs -activeTension." << exit(FatalError);
         }
     }
 
@@ -774,10 +766,21 @@ int main(int argc, char *argv[])
     List<scalarField> taTables;
     if (fieldNames.found("Ta"))
     {
-        Info<< nl << "Active tension: " << taModel << ", isometric, "
+        const IOdictionary properties
+        (
+            IOobject
+            (
+                "activeTensionProperties", runTime.constant(), runTime,
+                IOobject::MUST_READ, IOobject::NO_WRITE, false
+            )
+        );
+        dictionary tension(properties);
+        tension.set("batchedBackend", word("host"));
+        Info<< nl << "Active tension: "
+            << tension.get<word>("activeTensionModel") << ", isometric, "
             << "TaScale " << TaScale << ", step " << TaDt << " s" << endl;
 
-        taTables = activeTensionTables(templates, taModel, TaScale, TaDt);
+        taTables = activeTensionTables(templates, tension, TaScale, TaDt);
 
         forAll(templates, j)
         {

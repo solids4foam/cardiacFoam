@@ -171,10 +171,10 @@ public:
         const cellBatch&, scalar h, cellOdeMethods::method
     ) const;
     //- Whether the model integrates its block with method m in a system
-    //  with these exchanges. The default: adaptive and euler.
-    virtual bool supports(cellOdeMethods::method m, unsigned exchanges) const
+    //  with these exchanges. The default: the method the model selected.
+    virtual bool supports(cellOdeMethods::method, unsigned) const
     {
-        return m == cellOdeMethods::adaptive || m == cellOdeMethods::euler;
+        return true;
     }
     //- Whether the model integrates its block with method m on the device,
     //  from its own device storage, when it is on the device

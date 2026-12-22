@@ -47,16 +47,11 @@ class configuredBatchedIonicModel
 :
     public batchedIonicModel
 {
-    friend class ionicReactionBlock<configuredBatchedIonicModel>;
+    friend class ionicSignalBlock<configuredBatchedIonicModel>;
     friend class batchedIonicReactionBlock<configuredBatchedIonicModel>;
     batchedIonicReactionBlock<configuredBatchedIonicModel> reaction_{*this};
 
-    mutable scalarField trialSupport_;
-    scalarField reactionStates_, reactionRates_, reactionAlgebraics_;
-
     const ionicModelFamilyInfo& familyInfo() const { return metadata_; }
-    void trialRates(label, scalar, const scalar*, scalar*) const;
-    scalar& nativeState(label i, label j) { return state(i, j); }
 
     template<class Model, class FieldBuffer>
     friend class BatchedKernelModelPolicy;
@@ -459,11 +454,10 @@ public:
         return familyInfo().timeDivisor;
     }
     const cellOdeModel* cellOde() const override { return &reaction_; }
-    //- On fixed steps the voltage is set by beginReaction
-    void prepareReaction(label i, scalar volts, cellOdeInputs& input) override
+    //- The voltage is set by beginReaction
+    void prepareReaction(label, scalar, cellOdeInputs& input) override
     {
-        if (adaptiveReaction()) reaction_.prepare(i, volts, input);
-        else reaction_.flags(input);
+        reaction_.flags(input);
     }
     bool onDevice() const override;
     using batchedIonicModel::useHost;
@@ -487,7 +481,6 @@ public:
         view.changed = [this]() { markIODirty(); };
         return view;
     }
-    scalar reactionCurrent(label, scalar, const cellSignals&, unsigned) override;
 
 
     virtual void configureIonicHeterogeneity

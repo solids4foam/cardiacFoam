@@ -32,6 +32,7 @@ Author
 #include "activeTensionModel.H"
 #include "batchedActiveTensionCore.H"
 #include "batchedActiveTensionExecution.H"
+#include "Enum.H"
 #ifdef HAS_CUDA
 #include "batchedActiveTensionCoreCUDA.H"
 #endif
@@ -41,8 +42,7 @@ namespace Foam
 
 class batchedActiveTensionModel
 :
-    public activeTensionModel,
-    private cellPointRates
+    public activeTensionModel
 {
     // Ordinary one-way tension models reuse their native point evaluator.
     // Components publishing extra signals can supply a specialised block.
@@ -85,10 +85,8 @@ class batchedActiveTensionModel
     };
     reactionBlock reaction_{*this};
 
-    void pointRates
-    (
-        label, scalar, const scalarField&, scalarField&
-    ) const override;
+    //- The methods of the batched tension models
+    static const Enum<cellOdeMethods::method>& methods();
 
 protected:
 
@@ -104,9 +102,6 @@ protected:
         label nStates_;
         label nAlgebraics_;
         cellIntegrationPlan nativePlan_;
-        autoPtr<cellPointEquations> adaptive_;
-        mutable scalarField adaptiveAlgebraics_;
-        scalar adaptiveStretch_ = 1;
         bool persistAlgebraics_;
         Switch parallelCellUpdates_;
         label parallelMinCells_;
@@ -312,6 +307,10 @@ public:
     (
         label, scalar, const cellOdeInputs&, const cellSignals&
     ) override;
+    cellOdeMethods::method cellMethod() const override
+    {
+        return nativePlan_.components.front().scheme;
+    }
     bool onDevice() const override;
     //- A cell system on the host advances the host arrays: the model stays
     //  on the host from then on

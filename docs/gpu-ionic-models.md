@@ -45,7 +45,7 @@ batchedBackend      auto;         // auto (default) | host | cuda
 | Keyword | Default | Meaning |
 | --- | --- | --- |
 | `batchedBackend` | `auto` | `host`: CPU. `cuda`: device, and a fatal error without a CUDA build or a device. `auto`: device when there is one, otherwise CPU without a message |
-| `ODESolver/solver` | none | `euler`, `RL1` (first-order Rush–Larsen) or `RL2` (second order) run on the host and on the device. An adaptive solver such as `RKF45` runs on the host only, and `batchedBackend cuda` then stops |
+| `ODESolver/solver` | none | `euler`, `RL1` (first-order Rush–Larsen) or `RL2` (second order), on the host and on the device |
 | `ODESolver/substeps` | `1` | substeps of the ionic update inside one time step |
 | `batchedEulerFusion` | `false` | Bueno-Orovio: one kernel for rates and update (TNNP and TWorld always fuse) |
 | `batchedRushLarsenFusion` | `false` | TWorld: one kernel for rates and Rush-Larsen update |
@@ -71,9 +71,8 @@ model) and `troponinFeedback no`: the monodomain and bidomain reaction step,
 time) and the single-cell solver. The single cells of pre-pacing run on the
 host, since one cell does not fill a device. Each model keeps its states on the device and runs its
 own kernels; the system holds the signal rows they exchange. The log states
-`Shared cellular reaction: ... on the device`. Troponin feedback and adaptive
-solvers run the system on the host; `auto` selects the host there and `cuda`
-stops.
+`Shared cellular reaction: ... on the device`. Troponin feedback runs the
+system on the host; `auto` selects the host there and `cuda` stops.
 
 With `profiling { active true; }` in `system/controlDict`, the run reports the
 time in `cardiac::ionic.advance` (the ionic update, on either backend),

@@ -216,6 +216,11 @@ class ionicModel
         }
 
         const dictionary& cellSettings() const override { return dict_; }
+        //- An OpenFOAM ODE solver; the batched models select their own
+        cellOdeMethods::method cellMethod() const override
+        {
+            return cellOdeMethods::adaptive;
+        }
         word cellName() const override { return type(); }
         bool supportsCellExecution(bool batch) const override
         {
@@ -429,7 +434,7 @@ public:
         {
             if (!odeSolver_)
             {
-                odeSolver_.reset(cellIntegrator::New(*this, cellIntegrationPlan::adaptiveSettings(dict_)));
+                odeSolver_.reset(cellIntegrator::New(*this, dict_.subDict("ODESolver")));
             }
             return odeSolver_();
         }

@@ -56,11 +56,8 @@ autoPtr<cellPopulation> mount
         blocks.push_back
         (
             {
-                m.model->cellSettings(), components.back()->cellSize(exchanges),
-                components.back()->supports
-                (
-                    cellComponentIntegrator::rushLarsen, exchanges
-                )
+                m.model->cellSettings().subDict("ODESolver"),
+                components.back()->cellSize(exchanges), m.model->cellMethod()
             }
         );
         names += (names.empty() ? "" : " + ") + m.model->cellName();
@@ -122,10 +119,10 @@ autoPtr<cellPopulation> mount
         };
     }
     cellIntegrationPlan plan;
-    const auto& solver = plan.configure(blocks, batched);
+    const auto& solver = plan.configure(blocks);
     for (size_t i=0; i<members.size(); ++i)
     {
-        const dictionary& ode = cellIntegrationPlan::settings(blocks[i].model);
+        const dictionary& ode = blocks[i].ode;
         if (!components[i]->supports(plan.components[i].scheme, layout.exchanges))
             FatalIOErrorInFunction(ode)
                 << members[i].model->cellName() << " cannot be integrated with "
@@ -136,7 +133,7 @@ autoPtr<cellPopulation> mount
 
     // One backend for the whole system: the device when every member keeps
     // its states there and integrates its block there with its method.
-    bool device = !plan.adaptive() && cellDeviceMemory::available();
+    bool device = cellDeviceMemory::available();
     for (size_t i=0; i<members.size(); ++i)
     {
         device = device && members[i].model->onDevice()

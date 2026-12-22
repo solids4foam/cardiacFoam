@@ -293,35 +293,10 @@ void Foam::TWorldBatched::derivatives
 
 // ************************************************************************* //
 
-void Foam::TWorldBatched::prepareReaction(label i, scalar volts, cellOdeInputs& input)
+void Foam::TWorldBatched::prepareReaction(label, scalar, cellOdeInputs& input)
 {
     input.prescribedVoltage = !solveVmWithinODESolver();
     input.useProtocol = !input.prescribedVoltage;
-    // On fixed steps the voltage is set by beginReaction
-    if (input.prescribedVoltage && adaptiveReaction())
-    {
-        state(i, v) = vmToState(volts);
-    }
 }
 
-Foam::scalar Foam::TWorldBatched::reactionCurrent
-(
-    label i, scalar t, const cellSignals& stage, unsigned exchanges
-)
-{
-    scalar y[NUM_STATES], rates[NUM_STATES] = {}, a[NUM_ALGEBRAIC] = {};
-    for (label j=0; j<NUM_STATES; ++j) y[j] = state(i, j);
-    ::TWorldcomputeVariables
-    (
-        t, constants(i).data(), rates, y, a, solveVmWithinODESolver(),
-        stimulusProtocol(), &y[contraction_Ca_TRPN],
-        requiredSignals(exchanges) ? &stage.value[int(CouplingSignal::TROPONIN_BINDING_RATE)] : nullptr
-    );
-    for (label j=0; j<NUM_STATES; ++j) rate(i, j) = rates[j];
-    if (persistentAlgebraicsEnabled())
-        for (label j=0; j<NUM_ALGEBRAIC; ++j) algebraic(i, j) = a[j];
-    setIOEvaluationModelTime(t);
-    markIODirty();
-    return a[Iion_cm];
-}
 
