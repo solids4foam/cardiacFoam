@@ -210,6 +210,15 @@ breaks existing cases with **Breaking**.
 
 ### Removed
 
+- **Breaking:** the cross-bridge states of `TWorld` and `TWorldcompactBatched`
+  (`contraction_TmBlocked`, `XW`, `XS`, `ZETAS`, `ZETAW`) and the algebraics
+  that only they feed (`AV_Ta`, `AV_XU`, `AV_gamma_rate`, `AV_gamma_rate_w`,
+  `AV_xb_*`). An ionic model alone makes no tension: it comes from the
+  tension model (`LandNiedererTWorld`). T-World keeps its troponin
+  occupancy; it now has 88 states, and restart files or pre-pacing seeds
+  written with 93 do not load. Its other states are unchanged, bit for bit
+  with fixed steps; an adaptive solver no longer includes the removed
+  states in its error control (unchanged in a single-cell `RKF45` run).
 - **Breaking:** key-level checks of the electro dictionaries in C++. A
   misspelled optional key is not reported by the solver (#117).
 - **Breaking:** the face fibre field `f0f`, which nothing reads:

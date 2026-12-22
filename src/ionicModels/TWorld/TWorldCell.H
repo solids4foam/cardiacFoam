@@ -26,8 +26,9 @@ License
 namespace Foam
 {
 
-// Both storage backends expose the same compact ionic block. Only the
-// native buffer occupancy survives when no binding rate is returned.
+// Both storage backends expose the native block. With troponin feedback
+// the occupancy state is left out: the tension model returns the binding
+// rate.
 class TWorldCell : public cellOdeModel
 {
     virtual scalarField& ionicConstants(label) const = 0;
