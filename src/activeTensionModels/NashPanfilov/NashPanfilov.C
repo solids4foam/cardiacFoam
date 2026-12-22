@@ -174,10 +174,7 @@ void Foam::NashPanfilov::solveAtPoint
 
     if (!odeSolver_)
     {
-        odeSolver_ = cellIntegrator::New
-        (
-            *this, cellIntegrationPlan::adaptiveSettings(dict_)
-        );
+        odeSolver_ = cellIntegrator::New(*this, dict_.subDict("ODESolver"));
     }
     odeSolver_->solve(tStart, tEnd, STATESI, step);
 
@@ -224,7 +221,7 @@ void Foam::NashPanfilov::derivatives
 void Foam::NashPanfilov::cellRates
 (
     label, scalar t, const scalar* y, scalar* rates, const cellOdeInputs&,
-    cellSignals& stage, unsigned, cellGate*
+    cellSignals& stage, unsigned
 ) const
 {
     scalar algebraic[NUM_ALGEBRAIC] = {};

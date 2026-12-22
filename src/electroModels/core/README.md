@@ -17,7 +17,10 @@ The brain of the electrophysiology: it builds the system of domains a case needs
   activation time, and the fibre stretch. The myocardium's reaction step,
   the eikonal-ionic domain, the single-cell solver and tissue pre-pacing
   hold one. A composite ionic model mounts one system per member, against
-  the members' points of the mesh-order tension model.
+  the members' points of the mesh-order tension model. Every member is
+  validated on every rank, also when its region is empty there. `report` is
+  collective: every rank calls it. `bind` communicates nothing, so a rank may
+  bind a cell of its own (pre-pacing).
 - The abstract verifier bases, which the concrete verifiers in [src/verificationModels](../../verificationModels/README.md) inherit from.
 - `electroDictionaries`: the single reader of the electro dictionaries of a case, in the `constant` directory of the electro mesh (`constant/`, or `constant/<electroRegion>/` in electromechanics). It reads `electroProperties` first and, from its entries, decides which other files it reads:
 
@@ -33,6 +36,15 @@ The brain of the electrophysiology: it builds the system of domains a case needs
 
   A declared file that does not exist stops the run with OpenFOAM's "cannot find file" error. A file whose switch is off, or that the selected model has no use for (`ionicProperties` beside `myocardiumModel eikonal`), is not read and is ignored when present. Domains and models are handed these dictionaries and open no file. At the end of a tissue run each file read is written as `<file>.withDefaultValues`.
 - Reading entries: models read their entries with plain `get<T>` and run-time selection. A missing required entry stops the run with OpenFOAM's `Entry '<key>' not found` message, and an unknown keyword is ignored. An unknown selector value (`electroModel`, `myocardiumModel`, `ionicModel`, the coupler `type`, `ecgSolver`, `solutionAlgorithm`, `pvjKernel`) stops the run and names the valid ones; `dictionaryKeyCheck` ([genericWriter](../../genericWriter)) adds the closest valid value to the message of the enumerated ones.
+
+## Configuration rules
+
+- `conductionSystemProperties` is read exactly when `electroProperties` sets `conductionSystem yes`; it holds at least one network, and every network entry holds a `coupling` sub-dictionary that links it to the myocardium.
+- At most one conduction network is accepted: the root stimulus starts a single network, and its outputs (`purkinjeNetwork.dat`, ...) have fixed names.
+- One ECG domain per `ecgSolver`, holding all its electrodes; domains with different solvers run together. The output file is named after the solver (`pseudoECG.dat`, `torsoECG.dat`, `eikonalECG.dat`). An ECG domain entry takes no `coupling`.
+- An ECG domain writes its time series at the output times; with `writeEveryTimeStep yes` it writes a row every time step, for QRS and waveform measurements independent of `writeInterval`.
+- `torsoProperties` is read exactly when `torsoCoupling` is `bath` or `leadField`: `bath` builds the bath domain from it, `leadField` leaves it to the lead fields of `torsoECG`. `torsoECG` requires `torsoCoupling` other than `none`.
+- With `torsoCoupling bath`, the bath scheme reads `bathPredictorCorrector` from `myocardiumProperties` (default `true`). `nOuterCorrectors` of PIMPLE sets the number of `phiE`/`Vm` passes, and `residualControl` must name `phiE`, since the `Vm` residuals live on the heart submesh and the base-mesh `pimpleControl` does not see them; the run stops otherwise.
 
 ## Folders
 

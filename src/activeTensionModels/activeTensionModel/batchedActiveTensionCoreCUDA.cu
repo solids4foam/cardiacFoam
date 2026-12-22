@@ -30,6 +30,47 @@ __global__ void batchedActiveTensionEulerKernel
         states[offset] += dtModel*rates[offset];
     }
 }
+
+__global__ void batchedActiveTensionMappedEulerKernel
+(
+    double* states,
+    const double* rates,
+    const int nCells,
+    const int nStates,
+    const int lanes,
+    const int* map,
+    const double h
+)
+{
+    const int lane = blockIdx.x*blockDim.x + threadIdx.x;
+    if (lane >= lanes) return;
+    const int cellI = map ? map[lane] : lane;
+
+    for (int stateI = 0; stateI < nStates; ++stateI)
+    {
+        const std::size_t offset = static_cast<std::size_t>(stateI)*nCells + cellI;
+        states[offset] += h*rates[offset];
+    }
+}
+}
+
+void launchBatchedActiveTensionMappedEulerKernel
+(
+    double* d_states,
+    const double* d_rates,
+    const int nCells,
+    const int nStates,
+    const int lanes,
+    const int* d_map,
+    const double h
+)
+{
+    if (lanes == 0) return;
+    batchedActiveTensionMappedEulerKernel<<<(lanes + blockSize - 1)/blockSize, blockSize>>>
+    (
+        d_states, d_rates, nCells, nStates, lanes, d_map, h
+    );
+    CARDIAC_ACTIVE_TENSION_CUDA_CHECK(cudaGetLastError());
 }
 
 void launchBatchedActiveTensionEulerKernel

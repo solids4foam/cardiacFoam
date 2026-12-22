@@ -39,6 +39,7 @@ Author
 #include "../ionicModel/batchedKernelExecution.H"
 #include "restartStateIO.H"
 #include "PstreamReduceOps.H"
+#include "Enum.H"
 #include <cmath>
 #ifdef HAS_CUDA
 #include "batchedIonicCoreCUDA.H"
@@ -52,8 +53,7 @@ namespace Foam
 
 class batchedIonicModel
 :
-    public ionicModel,
-    private cellPointRates
+    public ionicModel
 {
     template<class Model, class FieldBuffer>
     friend class BatchedKernelModelPolicy;
@@ -66,11 +66,9 @@ class batchedIonicModel
         label nStates_;
         label nAlgebraics_;
         label nHotPathSupport_;
-        cellIntegrationPlan nativePlan_;
-        //- euler, RL1, RL2 or adaptive, from the ODESolver dictionary
-        word integratorName_;
-        autoPtr<cellPointEquations> adaptive_;
-        mutable scalarField adaptiveAlgebraics_;
+        //- euler, RL1 or RL2, from the ODESolver dictionary
+        cellOdeMethods::method method_;
+        label substeps_;
         Switch parallelCellUpdates_;
         label parallelMinCells_;
         bool persistAlgebraics_;
@@ -89,6 +87,18 @@ class batchedIonicModel
 
         bool cudaExecutionLogged_ = false;
 
+        //- The methods of the batched ionic models
+        static const Enum<cellOdeMethods::method>& methods()
+        {
+            static const Enum<cellOdeMethods::method> names
+            ({
+                {cellOdeMethods::euler, "euler"},
+                {cellOdeMethods::rushLarsen, "RL1"},
+                {cellOdeMethods::rushLarsen2, "RL2"}
+            });
+            return names;
+        }
+
 
     // Private Member Functions
 
@@ -106,6 +116,11 @@ protected:
         //- Per-cell linear Vm extrapolant, in model state/time units
         mutable scalarField vmStateStart_;
         mutable scalarField vmStateRate_;
+
+        //- Mounted fixed-step interval, in model time units
+        SolveKernelConfig reactionKernel_;
+        scalar reactionStart_ = 0;
+        scalar reactionStep_ = 0;
 
         //- Build the Vm extrapolant for the step in model state/time units
         void buildVmExtrapolant
@@ -411,17 +426,6 @@ protected:
             {
                 return false;
             }
-            if (nativePlan_.adaptive())
-            {
-                if (backend == "cuda")
-                {
-                    FatalIOErrorInFunction(dict())
-                        << "batchedBackend cuda requires a fixed-step solver"
-                        << " (euler, RL1 or RL2) in ODESolver"
-                        << exit(FatalIOError);
-                }
-                return false;
-            }
             if (utilitiesMode())
             {
                 if (backend == "cuda")
@@ -453,9 +457,9 @@ protected:
             return false;
         }
 
-        // A shared cell system advances the host arrays. From then on
-        // this model stays on the host.
-        void releaseDeviceForSharedCellSystem()
+        //- A cell system on the host advances the host arrays. From then on
+        //  this model stays on the host.
+        void useHost() override
         {
 #ifdef HAS_CUDA
             if (!useDevice_) return;
@@ -463,9 +467,11 @@ protected:
             {
                 FatalIOErrorInFunction(dict())
                     << "batchedBackend cuda is not available for " << type()
-                    << " integrated together with an active tension model:"
-                    << " that integration runs on the host. Use batchedBackend"
-                    << " auto or host." << exit(FatalIOError);
+                    << " in this cell system, which runs on the host: a"
+                    << " member is on the host or cannot integrate on the"
+                    << " device (troponin feedback)."
+                    << " Use batchedBackend auto or host."
+                    << exit(FatalIOError);
             }
             synchronizeCudaStatesAndSupport();
             useDevice_ = false;
@@ -615,18 +621,12 @@ protected:
             solveScratchSupportSize_(-1),
             solveScratchGates_(false)
         {
-            nativePlan_.configure({{dict, nStates_, true}}, true);
-            switch (nativePlan_.components.front().scheme)
-            {
-                case cellComponentIntegrator::euler:
-                    integratorName_ = "euler"; break;
-                case cellComponentIntegrator::rushLarsen:
-                    integratorName_ = "RL1"; break;
-                case cellComponentIntegrator::rushLarsen2:
-                    integratorName_ = "RL2"; break;
-                default:
-                    integratorName_ = "adaptive";
-            }
+            const dictionary& ode = dict.subDict("ODESolver");
+            method_ = methods().get("solver", ode);
+            substeps_ = ode.getCheckOrDefault<label>
+            (
+                "substeps", 1, [](const label n) { return n >= 1; }
+            );
 
             const word backend =
                 dict.lookupOrDefault<word>("batchedBackend", "auto");
@@ -681,22 +681,7 @@ protected:
 
         bool useEulerIntegrator() const
         {
-            if (integratorName_ == "euler" || integratorName_ == "adaptive")
-            {
-                return true;
-            }
-
-            if (integratorName_ == "RL1" || integratorName_ == "RL2")
-            {
-                return false;
-            }
-
-            FatalIOErrorInFunction(dict())
-                << "Unknown integrator '" << integratorName_
-                << "' for ionic model " << type()
-                << ". Valid values are: euler, RL1, RL2."
-                << exit(FatalIOError);
-            return false;
+            return method_ == cellOdeMethods::euler;
         }
 
         void configurePersistentAlgebraics()
@@ -823,13 +808,13 @@ protected:
 
         inline label nSubsteps() const
         {
-            return nativePlan_.substeps;
+            return substeps_;
         }
 
         //- Second-order Rush-Larsen (RL2)
         bool useRushLarsen2() const
         {
-            return integratorName_ == "RL2";
+            return method_ == cellOdeMethods::rushLarsen2;
         }
 
 #ifdef HAS_CUDA
@@ -849,7 +834,7 @@ protected:
             const BatchedFastStateMap& fast,
             EvaluateMidpoint&& evaluateMidpoint,
             Step&& step
-        )
+        ) const
         {
             const scalar tMid = tSub + 0.5*dtSubstep;
 
@@ -1196,15 +1181,54 @@ protected:
             );
         }
 
+        //- Hot-path evaluation with the signals of the other models of a
+        //  shared cell system; the default ignores them
+        virtual void evaluateHotPathStateWithSignals
+        (
+            const label cellI,
+            const scalar modelTime,
+            const scalarUList& stateValues,
+            scalarUList& rateValues,
+            scalarUList& supportValues,
+            const cellSignals&,
+            const unsigned
+        ) const
+        {
+            evaluateHotPathState
+            (
+                cellI,
+                modelTime,
+                stateValues,
+                rateValues,
+                supportValues
+            );
+        }
+
         void evaluateHotPathStateForCell
         (
             const label cellI,
             const scalar modelTime,
             const scalarUList& stateValues,
             scalarUList& rateValues,
-            scalarUList& supportValues
+            scalarUList& supportValues,
+            const cellSignals* lane = nullptr,
+            const unsigned exchanges = 0
         ) const
         {
+            if (lane)
+            {
+                evaluateHotPathStateWithSignals
+                (
+                    cellI,
+                    modelTime,
+                    stateValues,
+                    rateValues,
+                    supportValues,
+                    *lane,
+                    exchanges
+                );
+                return;
+            }
             evaluateHotPathState
             (
                 cellI,
@@ -1453,17 +1477,6 @@ protected:
             return nAlgebraics_;
         }
 
-        void pointRates
-        (
-            label i, scalar t, const scalarField& y, scalarField& r
-        ) const override
-        {
-            r = 0;
-            adaptiveAlgebraics_ = 0;
-            evaluateState(i, t, y, r, adaptiveAlgebraics_);
-            if (!solveVmWithinODESolver()) r[voltageStateIndex()] = vmStateRate_[i];
-        }
-
         //- Evaluate the ionic current of every cell at its stored state with
         //  the supplied Vm; storeEvaluation also keeps Vm in the state and
         //  the rates
@@ -1476,7 +1489,7 @@ protected:
         ) const
         {
             const label vmStateI = voltageStateIndex();
-            const bool useExplicitEuler = nativePlan_.components.front().scheme == cellComponentIntegrator::euler;
+            const bool useExplicitEuler = method_ == cellOdeMethods::euler;
             const label supportSize = activeHotPathSupportSize(useExplicitEuler);
             scalarField stateValues(nStates_, 0.0);
             scalarField rateValues(nStates_, 0.0);
@@ -1514,46 +1527,166 @@ protected:
             }
         }
 
-        // A standalone batch keeps the full native state (including
-        // T-World's mechanical slots) and integrates each point adaptively.
-        void advanceAdaptive
+        //- Model time at the start of substep k of the mounted interval
+        scalar reactionTime(const label k) const
+        {
+            return reactionStart_ + scalar(k)*reactionKernel_.dtSubstep;
+        }
+
+public:
+
+        //- Mounted fixed-step interval: the cells take the steps of solveODEImpl
+
+        void beginReaction
         (
-            scalar start, scalar dt, const scalarField& Vm, scalarField& Im
+            scalar start, scalar dt, const scalarField* Vm
+        ) override
+        {
+            reactionStart_ = start*timeScaleFactor();
+            reactionStep_ = dt*timeScaleFactor();
+            SolveKernelConfig& kernel = reactionKernel_;
+            kernel = SolveKernelConfig();
+            kernel.dtSubstep = reactionStep_/scalar(substeps_);
+            kernel.vmStateI = voltageStateIndex();
+            kernel.solveVm = solveVmWithinODESolver();
+            kernel.useExplicitEuler = method_ == cellOdeMethods::euler;
+            kernel.useRushLarsen2 = method_ == cellOdeMethods::rushLarsen2;
+            kernel.useRushLarsen = !kernel.useExplicitEuler;
+            const bool parallelCellLoops = useParallelCellLoops();
+            if (Vm && !kernel.solveVm)
+            {
+                BatchedKernelExecutor<batchedIonicModel, SolveKernelConfig, CellScratch>
+                    executor
+                    (
+                        *this, step(), kernel, parallelCellLoops, solveScratch_
+                    );
+                executor.syncVmInputs(*Vm);
+                if (hasVmRate())
+                {
+                    buildVmExtrapolant(dt, reactionStep_, *Vm);
+                    kernel.vmStateStart = vmStateStart_.cdata();
+                    kernel.vmStateRate = vmStateRate_.cdata();
+                    kernel.tStartModel = reactionStart_;
+                }
+            }
+            prepareSolveScratch
+            (
+                parallelCellLoops ? maxCellLoopThreads() : 1,
+                activeHotPathSupportSize(kernel.useExplicitEuler),
+                !kernel.useExplicitEuler
+            );
+            markIODirty();
+            setIOEvaluationModelTime(reactionStart_);
+        }
+
+        //- Vm of the lanes at their substep, before the states are published
+        void reactionVoltage(const cellBatch& batch) const
+        {
+            const SolveKernelConfig& kernel = reactionKernel_;
+            if (kernel.solveVm || !kernel.vmStateRate) return;
+            const scalar t = reactionTime(batch.substep);
+            for (label k=0; k<batch.count; ++k)
+            {
+                const label cellI = batch.point(k);
+                state(cellI, kernel.vmStateI) =
+                    BatchedKernelModelPolicy<batchedIonicModel, SolveFieldBuffer>
+                    ::extrapolatedVm(cellI, t, kernel);
+            }
+        }
+
+        //- One substep of the lanes with the signals the other models
+        //  published; implemented by reactionAdvanceImpl in the final class
+        virtual void reactionAdvance(const cellBatch& batch) const = 0;
+
+        //- End of the interval of cell i: endReactionImpl(*this, ...) in the
+        //  final class
+        scalar endReaction
+        (
+            label i,
+            const cellOdeInputs& input,
+            const cellSignals& stage,
+            unsigned exchanges
+        ) override = 0;
+
+protected:
+
+        template<class Model>
+        void reactionAdvanceImpl(const Model& model, const cellBatch& batch) const
+        {
+            const BatchedKernelModelPolicy<Model, SolveFieldBuffer>
+                policy(model);
+            const SolveKernelConfig& kernel = reactionKernel_;
+            const scalar t = reactionTime(batch.substep);
+            CellScratch& scratch = solveScratch_[batchedCellLoopThread()];
+            for (label k=0; k<batch.count; ++k)
+            {
+                const label cellI = batch.point(k);
+                const cellOdeInputs& input = batch.inputs[k];
+                gatherCellState(cellI, scratch.stateValues);
+                policy.advanceSubstep
+                (
+                    cellI,
+                    t,
+                    scratch,
+                    kernel,
+                    [&](const scalar time)
+                    {
+                        return trialTime
+                        (
+                            stimulusProtocol(), input, time,
+                            1000*time/timeScaleFactor()
+                        );
+                    },
+                    &batch.signals[k],
+                    batch.exchanges
+                );
+                scatterCellState(cellI, scratch.stateValues);
+                recordStep(cellI, kernel.dtSubstep);
+            }
+        }
+
+        template<class Model>
+        scalar endReactionImpl
+        (
+            const Model& model,
+            label i,
+            const cellOdeInputs& input,
+            const cellSignals& stage,
+            unsigned exchanges
         )
         {
-            const scalar from = start*timeScaleFactor();
-            const scalar interval = dt*timeScaleFactor();
-            const scalar to = from+interval;
-            const label v = voltageStateIndex();
-            const bool prescribed = !solveVmWithinODESolver();
-            if (prescribed) buildVmExtrapolant(dt, interval, Vm);
-            if (!adaptive_)
-            {
-                adaptiveAlgebraics_.setSize(nAlgebraics_);
-                adaptive_.reset(new cellPointEquations
+            const BatchedKernelModelPolicy<Model, SolveFieldBuffer>
+                policy(model);
+            const scalar tEnd = reactionStart_ + reactionStep_;
+            CellScratch& scratch = solveScratch_[batchedCellLoopThread()];
+            gatherCellState(i, scratch.stateValues);
+            const scalar current = policy.endStep
+            (
+                i,
+                trialTime
                 (
-                    *this, nStates_, dict().subDict("ODESolver")
-                ));
-            }
-            scalarField y(nStates_), rates(nStates_);
-            for (label i=0; i<nCells_; ++i)
-            {
-                gatherCellState(i, y);
-                if (prescribed) y[v] = vmStateStart_[i];
-                scalar& h = step()[i];
-                h = min(h, interval);
-                adaptive_->solve(i, from, to, y, h);
-                rates = 0;
-                adaptiveAlgebraics_ = 0;
-                evaluateState(i, to, y, rates, adaptiveAlgebraics_);
-                if (prescribed) rates[v] = 0;
-                scatterCellState(i, y);
-                scatterCellRatesAndAlgebraics(i, rates, adaptiveAlgebraics_);
-                Im[i] = ionicCurrentFromEvaluation(adaptiveAlgebraics_);
-            }
-            markIODirty();
-            setIOEvaluationModelTime(to);
+                    stimulusProtocol(), input, tEnd,
+                    1000*tEnd/timeScaleFactor()
+                ),
+                scratch,
+                reactionKernel_,
+                &stage,
+                exchanges
+            );
+            scatterCellState(i, scratch.stateValues);
+            return current;
         }
+
+public:
+
+        void finishReaction() override
+        {
+            markIODirty();
+            setIOEvaluationModelTime(reactionStart_ + reactionStep_);
+            hostStatesModified();
+        }
+
+protected:
 
         //- Host step of the model: solveODEImpl(*this, ...) in the final
         //  class, so that the model's overrides are called without dispatch
@@ -1585,25 +1718,19 @@ protected:
             scalarField& Im
         )
         {
-            if (nativePlan_.adaptive())
-            {
-                advanceAdaptive(stepStartTime, deltaT, Vm, Im);
-                return;
-            }
             const bool emitDebugSample = debugPrintedNames().size();
             const scalar tStart = stepStartTime*timeScaleFactor();
             const scalar dtModel = deltaT*timeScaleFactor();
             const scalar tEnd = tStart + dtModel;
-            const scalar dtSubstep = dtModel/scalar(nativePlan_.substeps);
+            const scalar dtSubstep = dtModel/scalar(substeps_);
             const label vmStateI = voltageStateIndex();
             SolveKernelConfig kernel;
             kernel.dtSubstep = dtSubstep;
             kernel.vmStateI = vmStateI;
             kernel.solveVm = solveVmWithinODESolver();
-            kernel.useExplicitEuler = integratorName_ == "euler";
-            kernel.useRushLarsen2 = integratorName_ == "RL2";
-            kernel.useRushLarsen =
-                integratorName_ == "RL1" || kernel.useRushLarsen2;
+            kernel.useExplicitEuler = method_ == cellOdeMethods::euler;
+            kernel.useRushLarsen2 = method_ == cellOdeMethods::rushLarsen2;
+            kernel.useRushLarsen = !kernel.useExplicitEuler;
 
             if (hasVmRate() && !kernel.solveVm)
             {
@@ -1614,7 +1741,7 @@ protected:
             }
 
             const label sampleCell =
-                emitDebugSample ? sampleIntegrationPoint(nCells_) : -1;
+                emitDebugSample && nCells_ ? 0 : -1;
             const label hotPathSupportSize =
                 activeHotPathSupportSize(kernel.useExplicitEuler);
             const bool parallelCellLoops = useParallelCellLoops();
@@ -1652,6 +1779,7 @@ protected:
 
 public:
     bool isBatched() const override { return true; }
+    cellOdeMethods::method cellMethod() const override { return method_; }
 
         virtual bool supportsRestartState() const override
         {
@@ -1935,7 +2063,11 @@ public:
 
                 if (caiIdx >= 0 && caiIdx < ioNumStates())
                 {
-                    return state(i, caiIdx);
+                    const label c2 = calcium2StateIndex();
+                    return cytosolicCalcium
+                    (
+                        state(i, caiIdx), c2 < 0 ? 0 : state(i, c2)
+                    );
                 }
             }
 

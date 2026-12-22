@@ -274,6 +274,22 @@ __global__ void batchedRushLarsenUpdateKernel
 // The rates kernel reads the states through the model's state pointer
 // type; the fused kernels also advance them
 
+//- Trial time of cell cellI at the kernel's time t (native units), as
+//  ionicModel::trialTime: tMs is t in ms
+__device__ inline double batchedCellTrialTime
+(
+    const double t,
+    const batchedPulseWindows& pulse,
+    const int cellI
+)
+{
+    if (!pulse.on) return t;
+    const double tMs = 1000*t/pulse.timeScaleFactor;
+    return pulse.on[cellI] <= tMs && tMs < pulse.off[cellI]
+        ? pulse.inside : pulse.after;
+}
+
+
 template<class Rates, bool reuseVoltageSupport>
 __global__ void batchedRatesKernel
 (
@@ -286,14 +302,15 @@ __global__ void batchedRatesKernel
     double* __restrict__ RATES,
     double* __restrict__ SUPPORT,
     const bool solveVm,
-    const StimulusProtocolPOD stimulus
+    const StimulusProtocolPOD stimulus,
+    const batchedPulseWindows pulse
 )
 {
     const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
     if (cellI >= N) return;
     Rates::template evaluate<true, reuseVoltageSupport>
     (
-        t,
+        batchedCellTrialTime(t, pulse, cellI),
         useCellConstants ? CELL_CONSTANTS + cellI*Rates::nConstants : CONSTANTS,
         N, cellI, STATES, RATES, SUPPORT, solveVm, stimulus
     );
@@ -313,6 +330,7 @@ __global__ void batchedFusedEulerKernel
     double* __restrict__ SUPPORT,
     const bool solveVm,
     const StimulusProtocolPOD stimulus,
+    const batchedPulseWindows pulse,
     const double dt,
     const int nStates,
     const int vmStateI
@@ -322,7 +340,7 @@ __global__ void batchedFusedEulerKernel
     if (cellI >= N) return;
     Rates::template evaluate<false, false>
     (
-        t,
+        batchedCellTrialTime(t, pulse, cellI),
         useCellConstants ? CELL_CONSTANTS + cellI*Rates::nConstants : CONSTANTS,
         N, cellI, STATES, RATES, SUPPORT, solveVm, stimulus
     );
@@ -348,6 +366,7 @@ __global__ void batchedCurrentKernel
     double* __restrict__ SUPPORT,
     const bool solveVm,
     const StimulusProtocolPOD stimulus,
+    const batchedPulseWindows pulse,
     double* __restrict__ Im,
     const double IionScale,
     const int IionSlot
@@ -357,7 +376,7 @@ __global__ void batchedCurrentKernel
     if (cellI >= N) return;
     Rates::template evaluate<true, reuseVoltageSupport>
     (
-        t,
+        batchedCellTrialTime(t, pulse, cellI),
         useCellConstants ? CELL_CONSTANTS + cellI*Rates::nConstants : CONSTANTS,
         N, cellI, STATES, RATES, SUPPORT, solveVm, stimulus
     );
@@ -378,6 +397,7 @@ __global__ void batchedFusedRushLarsenKernel
     double* __restrict__ SUPPORT,
     const bool solveVm,
     const StimulusProtocolPOD stimulus,
+    const batchedPulseWindows pulse,
     const double dt,
     const int vmStateI
 )
@@ -386,7 +406,7 @@ __global__ void batchedFusedRushLarsenKernel
     if (cellI >= N) return;
     Rates::template evaluate<true, reuseVoltageSupport>
     (
-        t,
+        batchedCellTrialTime(t, pulse, cellI),
         useCellConstants ? CELL_CONSTANTS + cellI*Rates::nConstants : CONSTANTS,
         N, cellI, STATES, RATES, SUPPORT, solveVm, stimulus
     );
@@ -411,7 +431,8 @@ void batchedLaunchWithRates
     kernel<<<blocks, Rates::blockSize>>>
     (
         a.t, a.constants, a.cellConstants, a.cellConstants != nullptr, a.N,
-        a.states, a.rates, a.support, a.solveVm, a.stimulus, extra...
+        a.states, a.rates, a.support, a.solveVm, a.stimulus, a.pulse,
+        extra...
     );
 }
 

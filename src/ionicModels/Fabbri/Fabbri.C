@@ -174,7 +174,10 @@ const Foam::ionicModelFamilyInfo& Foam::Fabbri::familyInfo() const
     return FabbriFamilyInfo();
 }
 
-Foam::scalar Foam::Fabbri::finishPoint(label i, scalar tEnd)
+Foam::scalar Foam::Fabbri::finishPoint
+(
+    label i, scalar tEnd, const scalar*
+)
 {
     scalarField& STATESI = STATES_[i];
     scalarField& ALGEBRAICI = ALGEBRAIC_[i];
@@ -233,7 +236,8 @@ void Foam::Fabbri::evaluateIonicCurrent
 
 void Foam::Fabbri::nativeRates
 (
-    label i, scalar t, const scalar* y, scalar* dydt
+    label i, scalar t, const scalar* y, scalar* dydt,
+    const scalar*
 ) const
 {
     scalarField ALGEBRAIC_TMP(NUM_ALGEBRAIC, 0.0);

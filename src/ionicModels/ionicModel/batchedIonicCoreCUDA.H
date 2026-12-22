@@ -56,6 +56,22 @@ void launchBatchedEulerStepKernel(const batchedDeviceArgs& args);
 //- Im = IionScale*support[IionSlot]
 void launchBatchedScaleIonKernel(const batchedDeviceArgs& args);
 
+//- Voltage (mV) and calcium of every cell into the signal rows vm and cai;
+//  calcium is the volume mix of cai and cai2 when cai2StateI >= 0
+void launchBatchedPublishKernel
+(
+    const double* d_states,
+    int nCells,
+    int vmStateI,
+    double span,
+    double offset,
+    int caiStateI,
+    int cai2StateI,
+    double cai1Fraction,
+    double* d_vm,
+    double* d_cai
+);
+
 // Apply the tissue solver's linearly extrapolated voltage to the voltage
 // slice of a device-resident SoA state array before evaluating ionic rates.
 void launchBatchedVmExtrapolantKernel

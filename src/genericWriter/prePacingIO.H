@@ -19,22 +19,14 @@ Class
     prePacingIO
 
 Description
-    Reader for the optional, opt-in constant/prePacingProperties
-    dictionary. Absence of the file disables prePacing everywhere.
-
-    Top-level entries apply to every tissue region; regions.<name>
-    overrides them for one region, where <name> is an ionicHeterogeneity
-    region name, or the 'tissue' entry when there is no heterogeneity.
+    Reader of the opt-in constant/prePacingProperties; absence of the file
+    disables pre-pacing everywhere.
 
         tolerance               1e-3;    // default with tension, 1e-4 ionic only
         absoluteTolerance       1e-10;
         minBeats                10;
         maxBeats                3000;
         singleCellStimulus      { stim_start ...; stim_period_S1 ...; ... }
-        beatComparisonInterval  800;    // ms, only without a stimulus
-        singleCellIonicModel    TNNPcompactBatched;  // single cell only
-        ODESolver { solver RL1; }
-        deltaT                  5e-5;   // s, single cell only
         regions { endocardialCells { maxBeats 5000; } }
 \*---------------------------------------------------------------------------*/
 
@@ -65,18 +57,9 @@ struct PrePacingConfig
     label minBeats = 10;
     label maxBeats = 3000;
 
-    //- ms between state comparisons when no singleCellStimulus is given
-    scalar beatComparisonInterval = 200.0;
-    bool beatComparisonIntervalSet = false;
-
     //- Pacing protocol (ms), same keys as myocardiumProperties
     bool hasSingleCellStimulus = false;
     dictionary singleCellStimulus;
-    //- Single-cell integration; empty/0 = the tissue's ionic model, its
-    //  integrator and the case deltaT
-    word singleCellIonicModel;
-    dictionary odeSolver;
-    scalar deltaT = 0;     // s
 };
 
 //- Apply the entries of dict on top of cfg.
@@ -93,33 +76,11 @@ inline void readEntries(const dictionary& dict, PrePacingConfig& cfg)
     cfg.minBeats = dict.lookupOrDefault<label>("minBeats", cfg.minBeats);
     cfg.maxBeats = dict.lookupOrDefault<label>("maxBeats", cfg.maxBeats);
 
-    if (dict.found("beatComparisonInterval"))
-    {
-        cfg.beatComparisonIntervalSet = true;
-        cfg.beatComparisonInterval =
-            dict.get<scalar>("beatComparisonInterval");
-    }
-
     if (dict.isDict("singleCellStimulus"))
     {
         cfg.hasSingleCellStimulus = true;
         cfg.singleCellStimulus = dict.subDict("singleCellStimulus");
     }
-
-    cfg.singleCellIonicModel =
-        dict.lookupOrDefault<word>
-        (
-            "singleCellIonicModel", cfg.singleCellIonicModel
-        );
-    if (dict.found("batchedIntegrator") || dict.found("batchedSubsteps"))
-        FatalIOErrorInFunction(dict)
-            << "Use ODESolver for pacing overrides" << exit(FatalIOError);
-    if (dict.found("ODESolver"))
-    {
-        cfg.odeSolver = dict.subDict("ODESolver");
-        cfg.odeSolver.get<word>("solver");
-    }
-    cfg.deltaT = dict.lookupOrDefault<scalar>("deltaT", cfg.deltaT);
 }
 
 //- Settings for one tissue region; regionName may be word::null for the

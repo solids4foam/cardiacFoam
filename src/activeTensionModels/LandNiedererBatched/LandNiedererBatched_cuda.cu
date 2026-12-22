@@ -36,6 +36,30 @@ struct landNiedererRates
     }
 };
 
+struct landNiedererMountedRates
+{
+    const double* constants;
+    double driveScale;
+    double cap;
+    static constexpr int troponinState = TRPN;
+
+    __device__ double operator()
+    (
+        double t, double* states, double* rates, double* algebraics,
+        double cai, double, double stretch, double stretchRate
+    ) const
+    {
+        algebraics[AV_Cai] = cai*driveScale;
+        algebraics[AV_lambda] = stretch;
+        algebraics[AV_lambda_rate] = fmax(fmin(stretchRate, cap), -cap);
+        LandNiederer2017computeVariables
+        (
+            t, const_cast<double*>(constants), rates, states, algebraics
+        );
+        return algebraics[AV_Ta];
+    }
+};
+
 } // End unnamed namespace
 
 
@@ -52,6 +76,14 @@ void launchLandNiedererBatchedKernel
     (
         nCells, deviceStates, deviceRates, deviceAlgebraics,
         landNiedererRates{deviceConstants}
+    );
+}
+
+void launchLandNiedererMountedRates(const mountedTensionArgs& a)
+{
+    launchMountedTensionRates<NUM_STATES, NUM_ALGEBRAIC>
+    (
+        a, landNiedererMountedRates{a.constants, a.driveScale, a.stretchRateCap}
     );
 }
 

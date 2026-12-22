@@ -24,6 +24,14 @@ License
 namespace
 {
 
+//- Settings of a model of the single pre-pacing cell, on the host backend
+Foam::dictionary singleCellSettings(const Foam::dictionary& dict)
+{
+    Foam::dictionary cell(dict);
+    cell.set("batchedBackend", Foam::word("host"));
+    return cell;
+}
+
 //- Keep the entry of the processor that computed it
 struct takeComputed
 {
@@ -137,16 +145,6 @@ void Foam::myocardiumPrePacing::setRegions(population& pop)
 }
 
 
-Foam::scalar Foam::myocardiumPrePacing::singleCellDt
-(
-    const tissueRegion& region
-) const
-{
-    const scalar deltaT = region.config.deltaT;
-    return deltaT > 0 ? deltaT : dt_;
-}
-
-
 Foam::autoPtr<Foam::ionicPopulations>
 Foam::myocardiumPrePacing::newSingleCell
 (
@@ -160,7 +158,7 @@ Foam::myocardiumPrePacing::newSingleCell
     // Pacing protocol: prePacingProperties' singleCellStimulus, else the
     // ionic dictionary's own; nstim1 is forced to maxBeats so every beat is
     // paced (its default is a single pulse).
-    dictionary modelDict(pop.cells.model.dict());
+    dictionary modelDict(singleCellSettings(pop.cells.model.dict()));
     if (cfg.hasSingleCellStimulus)
     {
         modelDict.set("singleCellStimulus", cfg.singleCellStimulus);
@@ -172,31 +170,22 @@ Foam::myocardiumPrePacing::newSingleCell
         stimDict.set("nstim1", cfg.maxBeats);
         modelDict.set("singleCellStimulus", stimDict);
     }
-    else if (!cfg.beatComparisonIntervalSet)
+    else
     {
         FatalErrorInFunction
             << "constant/prePacingProperties enables prePacing for region '"
             << pop.cells.regions[regionI].name << "', but no pacing protocol is defined: add a "
             << "'singleCellStimulus' sub-dictionary (stim_start, "
             << "stim_period_S1, stim_duration, stim_amplitude; ms) to "
-            << "constant/prePacingProperties. For a self-beating model left "
-            << "unpaced, set 'beatComparisonInterval' (ms, its own beat "
-            << "period) explicitly instead."
+            << "constant/prePacingProperties. A cell left unpaced takes "
+            << "stim_amplitude 0, with stim_period_S1 the interval between "
+            << "two state comparisons."
             << exit(FatalError);
-    }
-
-    if (!cfg.singleCellIonicModel.empty())
-    {
-        modelDict.set("ionicModel", cfg.singleCellIonicModel);
-    }
-    if (!cfg.odeSolver.empty())
-    {
-        modelDict.set("ODESolver", cfg.odeSolver);
     }
 
     autoPtr<ionicPopulations> cellPtr
     (
-        new ionicPopulations(modelDict, 1, singleCellDt(region), true)
+        new ionicPopulations(modelDict, 1, dt_, true)
     );
     ionicModel& model = cellPtr->model();
 
@@ -237,45 +226,6 @@ void Foam::myocardiumPrePacing::seedIonic(const population& pop) const
             << "cells; prePacing cannot seed it. Remove "
             << "constant/prePacingProperties."
             << exit(FatalError);
-    }
-
-    // The single-cell model (possibly a batched twin) must share the
-    // tissue model's state layout.
-    forAll(pop.regions, regionI)
-    {
-        const tissueRegion& region = pop.regions[regionI];
-        if (!region.paced)
-        {
-            continue;
-        }
-
-        const autoPtr<ionicPopulations> cellPtr = newSingleCell(pop, regionI);
-        const ionicModel& cell = cellPtr->model();
-        const label nStates = tissueModel.ioNumStates();
-        const char* const* tissueNames = tissueModel.ioStateNames();
-        const char* const* cellNames = cell.ioStateNames();
-
-        bool sameLayout =
-            nStates == cell.ioNumStates()
-         && region.ionicState.size() == nStates
-         && tissueNames && cellNames;
-
-        for (label i = 0; sameLayout && i < nStates; ++i)
-        {
-            sameLayout = (word(tissueNames[i]) == word(cellNames[i]));
-        }
-
-        if (!sameLayout)
-        {
-            FatalErrorInFunction
-                << "prePacing single-cell model '" << cell.type()
-                << "' does not share the state layout of the tissue model '"
-                << tissueModel.type() << "'; its states cannot seed the "
-                << "tissue. Use a singleCellIonicModel with identical states "
-                << "in constant/prePacingProperties."
-                << exit(FatalError);
-        }
-        break;
     }
 
     const ionicModelIO::VmTransform transform = tissueModel.ioVmTransform();
@@ -378,13 +328,14 @@ void Foam::myocardiumPrePacing::pace
             const ionicModel& cell = cellPtr->model();
             cellReaction reaction(cellPtr());
 
-            // An isometric cell: unit stretch, tension computed in place
+            dictionary cellTensionDict;
             autoPtr<activeTensionModel> cellTension;
             const scalarField lambda(1, 1.0);
             scalarField ta(1, 0.0);
             if (tension)
             {
-                cellTension = activeTensionModel::New(tension->dict(), 1);
+                cellTensionDict = singleCellSettings(tension->dict());
+                cellTension = activeTensionModel::New(cellTensionDict, 1);
                 cellTension->setElectromechanicalSignalProvider(cell);
                 cellTension->validateProvider();
                 if
@@ -406,12 +357,11 @@ void Foam::myocardiumPrePacing::pace
                     cell,
                     reaction,
                     cellTension.get(),
-                    singleCellDt(region),
+                    dt_,
                     cfg.relativeTolerance(cellTension.valid()),
                     cfg.absoluteTolerance,
                     cfg.minBeats,
-                    cfg.maxBeats,
-                    cfg.beatComparisonInterval
+                    cfg.maxBeats
                 );
 
             if (cellTension)

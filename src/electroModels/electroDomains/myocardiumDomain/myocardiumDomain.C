@@ -269,7 +269,7 @@ myocardiumDomain::myocardiumDomain
     ),
     activationThreshold_
     (
-        myocardiumDict_.lookupOrDefault<scalar>("activationThreshold", 0.0)
+        myocardiumDict_.lookupOrDefault<scalar>("activationThreshold", -0.04)
     ),
     setDeltaT_(true),
     electroporationPtr_
@@ -612,6 +612,7 @@ void myocardiumDomain::bindCellReaction
 )
 {
     reaction_.bind(tension, options, stretch, ta, tensionLoaded);
+    reaction_.report();
 }
 
 tmp<volScalarField> myocardiumDomain::ionicCurrentForImplicitDiffusion() const

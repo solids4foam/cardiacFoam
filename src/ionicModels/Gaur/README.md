@@ -19,8 +19,23 @@ state:
 The regions exchange calcium through `Jgap = (cai − cai2)/tau_gap`, with
 `tau_gap = 3` ms. Each region buffers calcium on calmodulin and troponin
 (`trpnmax = 0.07` mM, `kmtrpn = 0.0005` mM) in rapid equilibrium (`Bcai`,
-`Bcai2`). The two-step calcium transient of pig myocytes comes from the two
-releases.
+`Bcai2`). With `troponinFeedback yes` and a Land tension model,
+troponin leaves both rapid buffers and binds at the rate Land returns; the
+bound calcium (`trpnmax` times that rate) is taken from `cai` and `cai2` in
+proportion to `cai_k/cai_avg`. The two-step calcium transient of pig
+myocytes comes from the two releases.
+
+## Published calcium
+
+Troponin, at the same concentration in both regions, holds 40 % of the
+cell's troponin in `cai` and 60 % in `cai2`. Gaur therefore publishes as
+`Cai` the volume average `cai_avg = vmyo1frac·cai + (1 − vmyo1frac)·cai2`
+(the published model's `cai_avg`, compared there with fura-2 transients),
+on the host and on the device. A tension model with one troponin state
+then binds the calcium of the whole cell: its troponin is closer to the
+volume mix of two regional troponin pools than with `cai` or `cai2` alone.
+Pig calcium is lower than human, so the tension of a human-calibrated Land
+model is lower too; calibration for pig is not part of the model.
 
 ## Differences from the published model
 

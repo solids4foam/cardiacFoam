@@ -116,6 +116,24 @@ void Foam::GaurBatched::solveOnHost
 }
 
 
+void Foam::GaurBatched::reactionAdvance(const cellBatch& batch) const
+{
+    reactionAdvanceImpl(*this, batch);
+}
+
+
+Foam::scalar Foam::GaurBatched::endReaction
+(
+    label i,
+    const cellOdeInputs& input,
+    const cellSignals& stage,
+    unsigned exchanges
+)
+{
+    return endReactionImpl(*this, i, input, stage, exchanges);
+}
+
+
 Foam::List<Foam::word> Foam::GaurBatched::supportedTissueTypes() const
 {
     return {"myocyte"};
@@ -178,6 +196,30 @@ void Foam::GaurBatched::evaluateHotPathState
     evaluateHotPathKernel
     (
         [](auto&&... a) { GaurComputeVariablesBatch(a...); },
+        cellI, modelTime, stateValues, rateValues, supportValues
+    );
+}
+
+
+void Foam::GaurBatched::evaluateHotPathWithSignals
+(
+    const label cellI,
+    const scalar modelTime,
+    const scalarUList& stateValues,
+    scalarUList& rateValues,
+    scalarUList& supportValues,
+    const scalar* signals
+) const
+{
+    evaluateHotPathKernel
+    (
+        [signals](auto&&... a)
+        {
+            GaurComputeVariablesBatch
+            (
+                a..., &signals[int(CouplingSignal::TROPONIN_BINDING_RATE)]
+            );
+        },
         cellI, modelTime, stateValues, rateValues, supportValues
     );
 }

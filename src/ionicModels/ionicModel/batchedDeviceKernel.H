@@ -121,6 +121,18 @@ struct batchedEulerState
 };
 
 
+//- Pulse windows (ms) of cells excited at a given time; on == nullptr
+//  evaluates every cell at the kernel's time
+struct batchedPulseWindows
+{
+    const double* on = nullptr;
+    const double* off = nullptr;
+    double timeScaleFactor = 1;
+    double inside = 0;
+    double after = 0;
+};
+
+
 //- Arguments of a device kernel
 struct batchedDeviceArgs
 {
@@ -140,6 +152,7 @@ struct batchedDeviceArgs
     int IionSlot;
     double IionScale;
     StimulusProtocolPOD stimulus;
+    batchedPulseWindows pulse;
 };
 
 

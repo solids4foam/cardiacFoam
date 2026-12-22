@@ -112,9 +112,12 @@ protected:
     virtual void uploadCUDAInputs() const override;
 
     virtual void launchCUDAKernel() const override;
+    virtual void launchMountedRates(mountedTensionArgs args) const override;
 
     virtual void downloadCUDATension(scalarField& Ta) const override;
 #endif
+
+    label troponinStateIndex() const override { return TRPN; }
 
 public:
 

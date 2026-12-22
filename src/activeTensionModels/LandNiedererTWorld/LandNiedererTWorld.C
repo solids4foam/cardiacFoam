@@ -176,10 +176,7 @@ cellIntegrator& LandNiedererTWorld::standaloneSolver()
 {
     if (!odeSolver_)
     {
-        odeSolver_ = cellIntegrator::New
-        (
-            *this, cellIntegrationPlan::adaptiveSettings(dict_)
-        );
+        odeSolver_ = cellIntegrator::New(*this, dict_.subDict("ODESolver"));
     }
     return odeSolver_();
 }
@@ -296,7 +293,7 @@ void LandNiedererTWorld::solveAtPoint
 void Foam::LandNiedererTWorld::cellRates
 (
     label, scalar t, const scalar* y, scalar* rates,
-    const cellOdeInputs& input, cellSignals& stage, unsigned, cellGate*
+    const cellOdeInputs& input, cellSignals& stage, unsigned
 ) const
 {
     scalar a[NUM_ALGEBRAIC] = {};

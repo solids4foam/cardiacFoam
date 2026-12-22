@@ -27,24 +27,18 @@ License
 namespace Foam
 {
 
-// One numerical method per block. Adaptive methods share a tableau and
-// acceptance decision. Fixed methods consume the same trial derivatives.
-struct cellComponentIntegrator
+// One numerical method per block; each model advances its own block
+// (cellOdeModel::advanceBatch)
+struct cellComponentIntegrator : cellOdeMethods
 {
-    // euler, RL1 (rushLarsen) and RL2 (rushLarsen2) in ODESolver. RL2 is
-    // integrated by the batched ionic kernels only
-    enum method { adaptive, euler, rushLarsen, rushLarsen2 };
     method scheme;
     label offset;
     label size;
     scalar absTol;
     scalar relTol;
 
-    void advanceBatch(scalar, const cellStateView&, const cellBatch&) const;
-    void advance
-    (
-        scalar dt, scalarField& y, const scalarField& rates, const List<cellGate>& gates
-    ) const;
+    //- Explicit Euler step of the block of one point
+    void advance(scalar dt, scalarField& y, const scalarField& rates) const;
 };
 
 struct cellIntegrationPlan
@@ -54,9 +48,11 @@ struct cellIntegrationPlan
     //- Shared ODESolver controls of a multi-model plan
     dictionary shared;
 
-    // Model dictionaries have exactly one numerical configuration.
-    static const dictionary& settings(const dictionary& model);
-    static const dictionary& adaptiveSettings(const dictionary& model);
+    //- The plan of one model alone: one block of size states
+    static cellIntegrationPlan single
+    (
+        cellOdeMethods::method scheme, label size, label substeps
+    );
     bool adaptive() const
     {
         return components.front().scheme == cellComponentIntegrator::adaptive;
@@ -70,24 +66,25 @@ struct cellIntegrationPlan
     {
         for (label k=0; k<substeps; ++k)
         {
-            evaluate(from+k*dt);
+            evaluate(k, from+k*dt);
             for (size_t b=0; b<components.size(); ++b)
                 update(b, components[b], dt);
         }
         return dt;
     }
 
-    // One block per model of a cell system: the model's dictionary, its
-    // number of states and whether it supplies gate coefficients.
+    // One block per model of a cell system: the model's ODESolver
+    // dictionary, its number of states and the method the model selected.
     struct block
     {
-        const dictionary& model;
+        const dictionary& ode;
         label size;
-        bool gates;
+        cellOdeMethods::method scheme;
     };
 
-    // Returns the controller settings owned by the selected models.
-    const dictionary& configure(const std::vector<block>& blocks, bool batched);
+    // Controller of a shared cell system: the union of the models' ODESolver
+    // entries, tolerances per block
+    const dictionary& configure(const std::vector<block>& blocks);
 };
 
 // One instance per independently advanced system. The caller owns the

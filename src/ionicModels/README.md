@@ -121,6 +121,24 @@ heterogeneity (`namedRegions` or `cellZoneRegions`, with per-region
 A region may only name a cell type the model has: a `myocyte` model accepts
 `myocyte` regions with overrides, and stops for any other baseline.
 
+`mode` is required whenever `ionicHeterogeneity` configures region-based
+heterogeneity; there is no default. `namedRegions` are field-value regions
+with optional blending (endo/M/epi transmural bands are three regions tiling
+`[0,1]`); `cellZoneRegions` assign cells by cell zone with hard boundaries.
+`gradientAxes` are optional named exponential-scaling axes (for example
+`apicobasal`), each composing multiplicatively on top of the transmural blend.
+To give a `myocyte`-only model endo/M/epi-like behaviour in a region, declare
+the region with `baseline myocyte` and layer an `ionicConstantOverrides.<name>`
+block on top for the constants that differ.
+
+Default tissue names are `epicardialCells`, `mCells`, `endocardialCells` and
+`myocyte`; the manufactured models take a `dimension` of `1D`, `2D` or `3D`
+instead of a tissue.
+
+`outputVariables { export (...); debug (...); }` in `ionicProperties` selects
+the variables exported to `volScalarField`s and those kept for debug output,
+from the state, algebraic, rate and constant names the model reports.
+
 A batched model uses the per-cell constants in its host evaluation, its
 Rush–Larsen support and its CUDA kernels; without heterogeneity it keeps the
 single set of constants. All twelve wrappers share the batched base's backend
@@ -144,7 +162,7 @@ Each myocardium cell and Purkinje node starts from its ionic model's initial sta
 
 ### Several models in one myocardium
 
-An `ionicModels` block in `ionicProperties`, in place of a top-level `ionicModel`, gives each region its own model, for example atrial and ventricular cells on one mesh. Each block selects its cells by a `cellZone`, or by a `field` and a `range (min max)`; every myocardium cell belongs to exactly one block. A block holds the same keys as a single-model `ionicProperties` (`ionicModel`, `tissue`, `ionicHeterogeneity`, `ionicConstantOverrides`, `outputVariables`), read by that block's model. Keys set outside `ionicModels`, such as the [ODE solver settings](../cellOdeModels/README.md#model-settings), apply to every block. A regional `ODESolver` replaces the entire inherited solver block.
+An `ionicModels` block in `ionicProperties`, in place of a top-level `ionicModel`, gives each region its own model, for example atrial and ventricular cells on one mesh. Each block selects its cells by a `cellZone`, or by a `field` and a `range (min max)`; every myocardium cell belongs to exactly one block. A block holds the same keys as a single-model `ionicProperties` (`ionicModel`, `tissue`, `ionicHeterogeneity`, `ionicConstantOverrides`, `outputVariables`), read by that block's model. Keys set outside `ionicModels`, such as the [ODE solver settings](../cellOdeModels/README.md#model-settings), apply to every block. A regional `ODESolver` replaces the entire inherited solver block. Its method must be one of the block's model family: a batched model in a block that inherits `RKF45` needs an `ODESolver` of its own.
 
 ```text
 ODESolver { solver RKF45; }
@@ -217,19 +235,35 @@ src/ionicModels/
 retains its native equations, constants and state layout. The adapter
 converts trial times and rates between the native clock and milliseconds,
 publishes voltage in mV and exposes cytosolic calcium in mM when present.
-The PDE still supplies prescribed voltage in volts. T-World specializes
-the block for its active state subset and optional binding feedback.
+The PDE still supplies prescribed voltage in volts.
 
 Each model names its calcium state in its family information, next to
 the voltage state (`Ca_i`, `Cai`, `cai` or `calcium_Cai`, depending on the
-model). A model that names none provides no `Cai`.
+model). A model that names none provides no `Cai`. A model with two
+cytosolic calcium regions names the second (`calcium2StateIndex`) and the
+volume fraction of the first; it publishes their volume mix. `Gaur` is the
+only one: it publishes `cai_avg`.
 
 A model takes a signal from another model only where its own equations
-have the switch for it. `TWorld` has one for the troponin binding rate
-of a tension model: with `troponinFeedback` on, that rate replaces the
-model's own troponin binding in the calcium balance. For any other ionic
-model `troponinFeedback` stops at set-up, because no model consumes the
-rate.
+read it: its family information lists those signals (`takesSignals`), and
+its equations receive the values of the cell system's signals. `TWorld`,
+`TNNP` and `Gaur` read the troponin binding rate of a tension model
+(`LandNiederer`, `LandNiedererTWorld`): with `troponinFeedback` on, that
+rate replaces the model's own troponin binding in the calcium balance.
+
+- `TWorld`: the rate replaces the binding rate of its troponin state.
+- `TNNP`: the troponin share `Tn_c_max` (0.07 mM, not in the publication)
+  leaves the rapid buffer `Buf_c` and binds at the received rate.
+- `Gaur`: troponin leaves the rapid buffers of both calcium regions; the
+  calcium bound at the received rate is taken from `cai` and `cai2` in
+  proportion to `cai_k/cai_avg`.
+
+For any other ionic model `troponinFeedback` stops at set-up, because no
+model consumes the rate.
+
+A batched model integrates its mounted block on fixed steps itself, with the
+time arithmetic, linear `Vm` extrapolant, per-cell substep and end
+evaluation of its own `solveODE` step.
 
 For example, pair `TNNP` with `LandNiederer` for calcium drive or with
 `NashPanfilov` for voltage drive. The CPU batch equivalents use
@@ -250,6 +284,6 @@ batchedCudaDetailedProfiling true;  // Default false: diagnostic runs only.
 For four Godunov ionic substeps, RL fusion reduces ten launches to five.
 OpenFOAM profiling records detailed `cardiac::ionic.cuda.*` host scopes when
 the diagnostic switch is enabled. Submission time excludes asynchronous kernel
-execution; `waitAndCurrentDownload` includes waiting for GPU work. Nested
-profile sections are not additive. Keep instrumented runs separate from
-unprofiled benchmarks.
+execution; use a CUDA trace for kernel durations. `waitAndCurrentDownload`
+includes waiting for GPU work. Nested profile sections are not additive.
+Keep instrumented runs separate from unprofiled benchmarks.

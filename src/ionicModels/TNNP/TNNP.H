@@ -53,8 +53,11 @@ class TNNP
     public configuredIonicModel
 {
     const ionicModelFamilyInfo& familyInfo() const override;
-    void nativeRates(label, scalar, const scalar*, scalar*) const override;
-    scalar finishPoint(label, scalar) override;
+    void nativeRates
+    (
+        label, scalar, const scalar*, scalar*, const scalar*
+    ) const override;
+    scalar finishPoint(label, scalar, const scalar*) override;
 
     // Private Data
 

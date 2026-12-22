@@ -32,7 +32,6 @@ Author
 #ifndef TWorld_H
 #define TWorld_H
 
-#include "TWorldCell.H"
 #include "configuredIonicModel.H"
 #include "OFstream.H"
 #include "volFields.H"
@@ -50,15 +49,14 @@ namespace Foam
 
 class TWorld
 :
-    public TWorldCell,
     public configuredIonicModel
 {
-    scalarField& ionicConstants(label i) const override { return constants(i); }
-    const StimulusProtocol& cellPulse() const override { return stimulusProtocol(); }
-
     const ionicModelFamilyInfo& familyInfo() const override;
-    void nativeRates(label, scalar, const scalar*, scalar*) const override;
-    scalar finishPoint(label, scalar) override;
+    void nativeRates
+    (
+        label, scalar, const scalar*, scalar*, const scalar*
+    ) const override;
+    scalar finishPoint(label, scalar, const scalar*) override;
 
     // Private Data
 
@@ -123,20 +121,12 @@ class TWorld
         }
 
 public:
-    void prepareReaction(label, scalar, cellOdeInputs&) override;
-    scalar reactionCurrent(label, scalar, const cellSignals&, unsigned) override;
-    cellStateView cellStorage(unsigned exchanges) override
-    {
-        cellStateView view;
-        view.width = NUM_STATES;
-        view.rows = &STATES_;
-        view.points = STATES_.size();
-        view.active.setSize(cellSize(exchanges));
-        forAll(view.active, j) view.active[j] = j;
-        if (!requiredSignals(exchanges)) view.active.last() = contraction_Ca_TRPN;
-        return view;
-    }
-    const cellOdeModel* cellOde() const override { return this; }
+
+    //- Initial states of a tissue (endo 3, M 2, epi 1) and sex
+    static scalarField tissueStates
+    (
+        label tissueFlag, label sex, const dictionary& dict
+    );
 
     //- Runtime type information
     OverrideTypeName("TWorld");

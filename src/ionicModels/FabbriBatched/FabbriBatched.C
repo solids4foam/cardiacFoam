@@ -184,6 +184,24 @@ void Foam::FabbriBatched::solveOnHost
 }
 
 
+void Foam::FabbriBatched::reactionAdvance(const cellBatch& batch) const
+{
+    reactionAdvanceImpl(*this, batch);
+}
+
+
+Foam::scalar Foam::FabbriBatched::endReaction
+(
+    label i,
+    const cellOdeInputs& input,
+    const cellSignals& stage,
+    unsigned exchanges
+)
+{
+    return endReactionImpl(*this, i, input, stage, exchanges);
+}
+
+
 void Foam::FabbriBatched::derivatives
 (
     const scalar t,

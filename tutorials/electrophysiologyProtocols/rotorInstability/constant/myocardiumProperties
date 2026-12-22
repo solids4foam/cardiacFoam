@@ -16,6 +16,8 @@ FoamFile
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 myocardiumModel     monodomain;
+// Activation time: Vm crossing 0 mV (V); the regression references use it
+activationThreshold 0;
 
 sealedHeartBoundary false;
 conductivitySource uniform;

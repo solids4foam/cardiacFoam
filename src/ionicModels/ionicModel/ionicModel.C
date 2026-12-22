@@ -137,20 +137,6 @@ bool Foam::ionicModel::utilitiesMode() const
         && readBool(dict_.lookup("utilities"));
 }
 
-Foam::label
-Foam::ionicModel::sampleIntegrationPoint(const label nPoints) const
-{
-    if (nPoints <= 0)
-    {
-        return 0;
-    }
-
-    const label requested =
-        dict_.lookupOrDefault<label>("initSampleCell", 0);
-
-    return max(label(0), min(requested, nPoints - 1));
-}
-
 void Foam::ionicModel::advanceReaction
 (
     scalar start, scalar dt, const scalarField& Vm, scalarField& Im
@@ -241,7 +227,8 @@ Foam::scalar Foam::ionicModel::signal(const label i,
         const label caiIdx = calciumStateIndex();
         if (caiIdx >= 0 && caiIdx < state.size())
         {
-            return state[caiIdx];
+            const label c2 = calcium2StateIndex();
+            return cytosolicCalcium(state[caiIdx], c2 < 0 ? 0 : state[c2]);
         }
     }
 

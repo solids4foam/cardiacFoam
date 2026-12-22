@@ -91,6 +91,7 @@ void eikonalIonicMyocardiumDomain::bindCellReaction
 )
 {
     reaction_.bind(tension, options, stretch, ta, tensionLoaded);
+    reaction_.report();
 }
 
 
@@ -128,7 +129,6 @@ void eikonalIonicMyocardiumDomain::exportStates()
 {
     if (!outFields_.empty())
     {
-        reaction_.refreshIonicOutputs(time().value());
         populationsPtr_->model().exportStates(outFields_);
     }
 }

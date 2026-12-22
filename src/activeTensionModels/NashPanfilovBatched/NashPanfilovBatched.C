@@ -25,6 +25,7 @@ License
 #ifdef HAS_CUDA
 namespace Foam
 {
+void launchNashPanfilovMountedRates(const mountedTensionArgs&);
 void launchNashPanfilovBatchKernel
 (
     const double* driveSignals,
@@ -177,6 +178,12 @@ void Foam::NashPanfilovBatched::launchCUDAKernel() const
         cuda_.d_rates,
         cuda_.d_algebraics
     );
+}
+
+
+void Foam::NashPanfilovBatched::launchMountedRates(mountedTensionArgs args) const
+{
+    launchNashPanfilovMountedRates(args);
 }
 
 

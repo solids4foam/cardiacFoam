@@ -27,6 +27,7 @@ License
 #ifdef HAS_CUDA
 namespace Foam
 {
+void launchLandNiedererTWorldMountedRates(const mountedTensionArgs&);
 void launchLandNiedererTWorldBatchKernel
 (
     const double* constants,
@@ -247,6 +248,13 @@ void Foam::LandNiedererTWorldBatched::launchCUDAKernel() const
 }
 
 
+void Foam::LandNiedererTWorldBatched::launchMountedRates(mountedTensionArgs args) const
+{
+    args.stretchRateCap = 1e-3*maxLambdaRate_;
+    launchLandNiedererTWorldMountedRates(args);
+}
+
+
 void Foam::LandNiedererTWorldBatched::downloadCUDATension(scalarField& Ta) const
 {
     cuda_.downloadAlgebraicRow(Ta.data(), AV_Ta, nCells_);
@@ -262,6 +270,11 @@ void Foam::LandNiedererTWorldBatched::acceptReaction
 {
     prevLambda_[i] = stage[CouplingSignal::STRETCH];
     lambdaRate_[i] = 1000*limitedStretchRate(stage, maxLambdaRate_);
+    if (onDevice())
+    {
+        batchedActiveTensionModel::acceptReaction(i, t, input, stage);
+        return;
+    }
     scalar y[NUM_STATES], rates[NUM_STATES], a[NUM_ALGEBRAIC] = {};
     for (label j=0; j<NUM_STATES; ++j) y[j] = state(i, j);
     a[AV_Cai] = stage[CouplingSignal::CAI];

@@ -10,6 +10,11 @@ The ECG models, used by `ecgDomain`. They read the electrical state after each s
 
 `pseudoECG` and `eikonalECG` share `infiniteMediumLeadField`, the lead field of an infinite homogeneous medium; they need no torso mesh.
 
+`pseudoECG` requires `sigmaExtracellular`; `torsoECG` requires the top-level
+`torso` block. An `ecgDomain` reads the electrode positions of its own
+`ecgProperties` entry, else the `electrodePositions` shared by all ECG domains;
+the lead-field build reads them the same way.
+
 ## Folders
 
 ```text
