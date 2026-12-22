@@ -154,8 +154,7 @@ public:
     myocardiumDomain
     (
         const fvMesh& supportMesh,
-        const electroDictionaries& dicts,
-        const scalar initialDeltaT
+        const electroDictionaries& dicts
     );
 
     virtual ~myocardiumDomain() = default;

@@ -76,8 +76,7 @@ addNamedToRunTimeSelectionTable
 myocardiumDomain::myocardiumDomain
 (
     const fvMesh& supportMesh,
-    const electroDictionaries& dicts,
-    const scalar initialDeltaT
+    const electroDictionaries& dicts
 )
 :
     meshSubsetPtr_(createMyocardiumMeshSubset(supportMesh, dicts.myocardium())),
@@ -88,7 +87,7 @@ myocardiumDomain::myocardiumDomain
             supportMesh,
             dicts.cellModel(),
             meshSubsetPtr_.valid() ? &meshSubsetPtr_->cellMap() : nullptr,
-            initialDeltaT,
+            supportMesh.time().deltaTValue(),
             false
         )
     ),
@@ -388,7 +387,7 @@ myocardiumDomain::myocardiumDomain
         prePacingPtr_ =
             myocardiumPrePacing::New
             (
-                supportMesh_, myocardiumMesh_, initialDeltaT,
+                supportMesh_, myocardiumMesh_, supportMesh_.time().deltaTValue(),
                 populationsPtr_(), &Vm_
             );
     }

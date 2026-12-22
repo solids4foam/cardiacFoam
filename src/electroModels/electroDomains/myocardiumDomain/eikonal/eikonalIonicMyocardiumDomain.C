@@ -37,11 +37,10 @@ addNamedToRunTimeSelectionTable
 eikonalIonicMyocardiumDomain::eikonalIonicMyocardiumDomain
 (
     const fvMesh& supportMesh,
-    const electroDictionaries& dicts,
-    const scalar initialDeltaT
+    const electroDictionaries& dicts
 )
 :
-    eikonalMyocardiumDomain(supportMesh, dicts, initialDeltaT),
+    eikonalMyocardiumDomain(supportMesh, dicts),
     populationsPtr_
     (
         new ionicPopulations
@@ -49,7 +48,7 @@ eikonalIonicMyocardiumDomain::eikonalIonicMyocardiumDomain
             supportMesh,
             dicts.cellModel(),
             subsetCellMapPtr(),
-            initialDeltaT,
+            supportMesh.time().deltaTValue(),
             true
         )
     ),
@@ -70,7 +69,11 @@ eikonalIonicMyocardiumDomain::eikonalIonicMyocardiumDomain
         prePacingPtr_ =
             myocardiumPrePacing::New
             (
-                supportMesh, mesh(), initialDeltaT, populationsPtr_(), nullptr
+                supportMesh,
+                mesh(),
+                supportMesh.time().deltaTValue(),
+                populationsPtr_(),
+                nullptr
             );
     }
 }

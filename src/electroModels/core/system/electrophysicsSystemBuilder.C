@@ -38,15 +38,14 @@ void configureMyocardiumDomain
 (
     electrophysicsSystem&       system,
     const fvMesh&               mesh,
-    const electroDictionaries&  dictionaries,
-    scalar                      initialDeltaT
+    const electroDictionaries&  dictionaries
 )
 {
     const torsoCoupling::type coupling = dictionaries.torsoCoupling();
 
     system.setMyocardium
     (
-        myocardiumDomainInterface::New(mesh, dictionaries, initialDeltaT).ptr()
+        myocardiumDomainInterface::New(mesh, dictionaries).ptr()
     );
 
     if (system.myocardium().hasExtracellularPotential())

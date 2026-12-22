@@ -66,18 +66,16 @@ public:
         dictionary,
         (
             const fvMesh& mesh,
-            const electroDictionaries& dicts,
-            const scalar initialDeltaT
+            const electroDictionaries& dicts
         ),
-        (mesh, dicts, initialDeltaT)
+        (mesh, dicts)
     );
 
     //- The domain of the myocardiumModel of dicts
     static autoPtr<myocardiumDomainInterface> New
     (
         const fvMesh& mesh,
-        const electroDictionaries& dicts,
-        const scalar initialDeltaT
+        const electroDictionaries& dicts
     );
 
     virtual ~myocardiumDomainInterface() = default;

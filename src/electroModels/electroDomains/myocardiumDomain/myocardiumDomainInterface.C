@@ -31,8 +31,7 @@ Foam::autoPtr<Foam::myocardiumDomainInterface>
 Foam::myocardiumDomainInterface::New
 (
     const fvMesh& mesh,
-    const electroDictionaries& dicts,
-    const scalar initialDeltaT
+    const electroDictionaries& dicts
 )
 {
     const word& model = dicts.myocardiumModel();
@@ -49,7 +48,7 @@ Foam::myocardiumDomainInterface::New
         ) << exit(FatalIOError);
     }
 
-    return ctorPtr(mesh, dicts, initialDeltaT);
+    return ctorPtr(mesh, dicts);
 }
 
 

@@ -58,8 +58,7 @@ public:
     eikonalIonicMyocardiumDomain
     (
         const fvMesh& supportMesh,
-        const electroDictionaries& dicts,
-        const scalar initialDeltaT
+        const electroDictionaries& dicts
     );
 
     virtual ~eikonalIonicMyocardiumDomain() = default;

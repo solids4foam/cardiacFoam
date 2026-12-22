@@ -111,8 +111,7 @@ addNamedToRunTimeSelectionTable
 eikonalMyocardiumDomain::eikonalMyocardiumDomain
 (
     const fvMesh& supportMesh,
-    const electroDictionaries& dicts,
-    const scalar
+    const electroDictionaries& dicts
 )
 :
     meshSubsetPtr_(createMyocardiumMeshSubset(supportMesh, dicts.myocardium())),
