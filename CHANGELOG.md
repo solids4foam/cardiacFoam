@@ -220,6 +220,8 @@ breaks existing cases with **Breaking**.
 
 ### Fixed
 
+- `purkinjeRestitution2D/retrograde`: the full-tier reference takes the
+  second-beat activation times the code gives (15 µs later).
 - `ToRORd_dynClBatched` mounted with a tension model no longer normalises
   its IKr Markov states, which it does not do on its own.
 - `AlievPanfilov` (scalar): a prescribed SBDF2 voltage ramp now moves
