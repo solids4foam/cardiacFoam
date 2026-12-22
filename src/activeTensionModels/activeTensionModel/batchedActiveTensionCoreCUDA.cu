@@ -3,11 +3,6 @@ License
     This file is part of cardiacFoam.
 \\*---------------------------------------------------------------------------*/
 
-/*---------------------------------------------------------------------------*\\
-License
-    This file is part of cardiacFoam.
-\\*---------------------------------------------------------------------------*/
-
 #include <cuda_runtime.h>
 #include "batchedActiveTensionCoreCUDA.H"
 

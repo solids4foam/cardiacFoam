@@ -146,8 +146,12 @@ states in its own device storage. The prescribed signals are uploaded once
 per step; `observeDevice` evaluates the rate signals of the accepted states
 at the end, and `deviceSignal` downloads a row.
 
-Not on the device yet: troponin feedback, adaptive solvers, and cells that
-integrate their own voltage (eikonalIonic, single cell, pre-pacing).
+Cells excited at their activation time take their pulse windows to the
+device: the population uploads them each step (`uploadPulses`) and the batch
+carries them (`stimulusOn`, `stimulusOff`), so that a model evaluates each
+cell at its own trial time, as on the host.
+
+Not on the device yet: troponin feedback and adaptive solvers.
 
 ## Activation pulses
 

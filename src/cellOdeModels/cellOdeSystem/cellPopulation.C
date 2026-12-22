@@ -120,9 +120,6 @@ void cellPopulation::advance(label first, label count, scalar from, scalar to)
 {
     if (device_.valid())
     {
-        if (first != 0 || count != size())
-            FatalErrorInFunction << "A population on the device advances all"
-                << " its points" << exit(FatalError);
         advanceDevice(from, to);
         return;
     }
@@ -180,6 +177,11 @@ cellDeviceBatch cellPopulation::deviceBatch(scalar t) const
     batch.signals = device_->signals();
     batch.time = t;
     batch.exchanges = layout_.exchanges;
+    if (pulses_)
+    {
+        batch.stimulusOn = device_->stimulusOn();
+        batch.stimulusOff = device_->stimulusOff();
+    }
     return batch;
 }
 
@@ -194,6 +196,19 @@ void cellPopulation::advanceDevice(scalar from, scalar to)
         if (!(layout_.prescribed & (1u << s))) continue;
         for (label i=0; i<n; ++i) row[i] = inputs_[i].prescribed.value[s];
         device_->upload(CouplingSignal(s), row);
+    }
+    // Cells excited at a given time are stimulated in their pulse windows;
+    // all cells of a population share how they are stimulated.
+    pulses_ = !inputs_[0].useProtocol && !inputs_[0].prescribedVoltage;
+    if (pulses_)
+    {
+        scalarField off(n);
+        for (label i=0; i<n; ++i)
+        {
+            row[i] = inputs_[i].stimulusOn;
+            off[i] = inputs_[i].stimulusOff;
+        }
+        device_->uploadPulses(row, off);
     }
     cellDeviceBatch batch = deviceBatch(from);
     plan_.advanceSubsteps

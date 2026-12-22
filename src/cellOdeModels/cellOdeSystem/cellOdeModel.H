@@ -139,6 +139,12 @@ struct cellDeviceBatch
     unsigned exchanges = 0;
     //- Evaluation of the accepted state at the end of the interval
     bool observe = false;
+    //- Pulse windows (ms) of the cells excited at a given time
+    //  (cellOdeInputs::stimulusOn, stimulusOff), by lane, or nullptr when
+    //  every cell follows its model's protocol or a prescribed voltage. All
+    //  cells of a population are stimulated the same way.
+    const double* stimulusOn = nullptr;
+    const double* stimulusOff = nullptr;
     double* row(const CouplingSignal s) const { return signals + int(s)*count; }
 };
 
@@ -171,8 +177,9 @@ public:
         return m == cellOdeMethods::adaptive || m == cellOdeMethods::euler;
     }
     //- Whether the model integrates its block with method m on the device,
-    //  from its own device storage. The device stages below are called only
-    //  for such a model.
+    //  from its own device storage, when it is on the device
+    //  (cellComponent::onDevice). The device stages below are called only
+    //  for such a model, for all lanes of the population at once.
     virtual bool supportsDevice(cellOdeMethods::method, unsigned) const
     {
         return false;

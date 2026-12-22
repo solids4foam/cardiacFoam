@@ -70,7 +70,7 @@ class batchedActiveTensionModel
         }
         bool supportsDevice(cellOdeMethods::method m, unsigned) const override
         {
-            return m == cellOdeMethods::euler && model_.onDevice();
+            return m == cellOdeMethods::euler;
         }
         void ratesDevice(const cellDeviceBatch&) const override;
         void advanceDevice
@@ -312,11 +312,10 @@ public:
     (
         label, scalar, const cellOdeInputs&, const cellSignals&
     ) override;
-    // A cell system on the host advances the host arrays: the model stays
-    // on the host from then on
-    void releaseDeviceForSharedCellSystem();
     bool onDevice() const override;
-    void useHost() override { releaseDeviceForSharedCellSystem(); }
+    //- A cell system on the host advances the host arrays: the model stays
+    //  on the host from then on
+    void useHost() override;
     cellStateView cellStorage(unsigned) override
     {
         cellStateView view;

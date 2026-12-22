@@ -47,6 +47,19 @@ bool cellReaction::readRestartState(const fvMesh& mesh)
     return ionicLoaded_;
 }
 
+void cellReaction::report() const
+{
+    label onDevice = 0;
+    for (const auto& b : blocks_) onDevice += b.cells->onDevice();
+    const label total = returnReduce(blocks_.size(), sumOp<label>());
+    reduce(onDevice, sumOp<label>());
+    Info<< "Shared cellular reaction: " << ionic_.type() << " + "
+        << tension_->type() << ", troponin feedback "
+        << Switch(tension_->selectedExchanges() != 0) << ", on the "
+        << (onDevice == total ? "device" : onDevice ? "device and host" : "host")
+        << nl;
+}
+
 void cellReaction::bind
 (
     activeTensionModel& tension, const dictionary& dict,
@@ -62,30 +75,32 @@ void cellReaction::bind
       | couplingSignalBit(CouplingSignal::STRETCH_RATE);
     const couplingSignalSet exchanges = tension.selectedExchanges();
 
-    for (label k=0; k<populations_.size(); ++k)
+    const auto mount = [&](block& b)
     {
-        ionicModel& member = populations_[k].model;
-        const labelList* points = populations_[k].points;
-        // Validate every member even when its region is empty on this rank.
-        blocks_.append(new block(member, points));
-        if (activation_) blocks_.last().pulse = pulses_[k];
-        auto& cells = blocks_.last().cells;
-        cells = cellModelAssembly::mount
+        b.cells = cellModelAssembly::mount
         (
-            {{&member, nullptr}, {&tension, points}}, member.step().size(),
-            dict, stretchSignals, exchanges
+            {{&b.member, nullptr}, {&tension, b.points}},
+            b.member.step().size(), dict, stretchSignals, exchanges
         );
         // The first adaptive step of every cell is the model's own.
-        for (label i=0; i<cells->size(); ++i)
+        for (label i=0; i<b.cells->size(); ++i)
         {
-            cells->step(i, member.step()[i]);
+            b.cells->step(i, b.member.step()[i]);
         }
+    };
+    for (label k=0; k<populations_.size(); ++k)
+    {
+        // Validate every member even when its region is empty on this rank.
+        blocks_.append(new block(populations_[k].model, populations_[k].points));
+        if (activation_) blocks_.last().pulse = pulses_[k];
+        mount(blocks_.last());
     }
-    Info<< "Shared cellular reaction: " << ionic_.type() << " + " << tension.type()
-        << ", troponin feedback " << Switch(exchanges != 0) << ", on the "
-        << (blocks_.size() && blocks_.first().cells->onDevice()
-            ? "device" : "host") << nl;
-
+    // The tension model is shared: once a population runs on the host, so do
+    // the populations mounted on the device before it.
+    for (auto& b : blocks_)
+    {
+        if (b.cells->onDevice() && !tension.onDevice()) mount(b);
+    }
     if (ionicLoaded_ != tensionLoaded)
     {
         FatalErrorInFunction

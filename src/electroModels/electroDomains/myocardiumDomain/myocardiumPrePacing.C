@@ -24,6 +24,15 @@ License
 namespace
 {
 
+//- Settings of a model of the single pre-pacing cell: on the host, since
+//  one cell does not fill a device
+Foam::dictionary singleCellSettings(const Foam::dictionary& dict)
+{
+    Foam::dictionary cell(dict);
+    cell.set("batchedBackend", Foam::word("host"));
+    return cell;
+}
+
 //- Keep the entry of the processor that computed it
 struct takeComputed
 {
@@ -160,7 +169,7 @@ Foam::myocardiumPrePacing::newSingleCell
     // Pacing protocol: prePacingProperties' singleCellStimulus, else the
     // ionic dictionary's own; nstim1 is forced to maxBeats so every beat is
     // paced (its default is a single pulse).
-    dictionary modelDict(pop.cells.model.dict());
+    dictionary modelDict(singleCellSettings(pop.cells.model.dict()));
     if (cfg.hasSingleCellStimulus)
     {
         modelDict.set("singleCellStimulus", cfg.singleCellStimulus);
@@ -378,13 +387,16 @@ void Foam::myocardiumPrePacing::pace
             const ionicModel& cell = cellPtr->model();
             cellReaction reaction(cellPtr());
 
-            // An isometric cell: unit stretch, tension computed in place
+            // An isometric cell: unit stretch, tension computed in place.
+            // The tension model keeps a reference to its settings.
+            dictionary cellTensionDict;
             autoPtr<activeTensionModel> cellTension;
             const scalarField lambda(1, 1.0);
             scalarField ta(1, 0.0);
             if (tension)
             {
-                cellTension = activeTensionModel::New(tension->dict(), 1);
+                cellTensionDict = singleCellSettings(tension->dict());
+                cellTension = activeTensionModel::New(cellTensionDict, 1);
                 cellTension->setElectromechanicalSignalProvider(cell);
                 cellTension->validateProvider();
                 if

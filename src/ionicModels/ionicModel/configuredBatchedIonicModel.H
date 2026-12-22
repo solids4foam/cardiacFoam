@@ -466,12 +466,13 @@ public:
         else reaction_.flags(input);
     }
     bool onDevice() const override;
-    void useHost() override { releaseDeviceForSharedCellSystem(); }
+    using batchedIonicModel::useHost;
     void beginReaction(scalar start, scalar dt, const scalarField* Vm) override;
     void endReactions(scalarField& current) override;
     void finishReaction() override;
     //- Device stages of the mounted block: the voltage and the published
-    //  signals of a substep or of the end, and the update of a substep
+    //  signals of a substep or of the end, and the update of a substep. The
+    //  block covers all points of the model, unmapped (lane = point).
     bool supportsReactionDevice(cellOdeMethods::method, unsigned exchanges) const;
     void reactionPublishDevice(const cellDeviceBatch&) const;
     void reactionAdvanceDevice(const cellDeviceBatch&) const;
