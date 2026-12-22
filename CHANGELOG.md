@@ -227,6 +227,10 @@ breaks existing cases with **Breaking**.
 
 ### Fixed
 
+- `springSupportedSlab`: the stiffness sweep `sweep_springStiffness.json` names
+  its case folder and the file of each swept entry, and
+  `postprocess_springStiffness.py` also finds finished cases nested below the
+  case directories.
 - `purkinjeRestitution2D/retrograde`: the full-tier reference takes the
   second-beat activation times the code gives (15 µs later).
 - `ToRORd_dynClBatched` mounted with a tension model no longer normalises
