@@ -149,8 +149,8 @@ void configuredBatchedIonicModel::prepareIOAccess
 {
     if (useDevice_ && cuda_.deviceDirty)
     {
-        cudaPhase readback(profileCudaPhases_, "cardiac::ionic.cuda.stateAndSupportReadback");
-        synchronizeCudaStatesAndSupport();
+        cudaPhase readback(profileCudaPhases_, "cardiac::ionic.cuda.stateReadback");
+        synchronizeCudaStates();
     }
     batchedIonicModel::prepareIOAccess(requestedNames, needsAlgebraics);
 }
@@ -229,7 +229,7 @@ bool configuredBatchedIonicModel::beginDeviceInterval
             static_cast<std::size_t>(N)
         );
     }
-    else if (!s.solveVm)
+    else if (!s.solveVm && !s.useVmExtrapolant)
     {
         cuda_.syncStateSliceHostToDevice
         (
@@ -351,7 +351,7 @@ void configuredBatchedIonicModel::deviceSubstep(const label sub) const
 }
 
 
-void configuredBatchedIonicModel::endDeviceInterval(scalarField& Im) const
+void configuredBatchedIonicModel::endDeviceInterval(scalarField* Im) const
 {
     deviceInterval& s = interval_;
     const ionicModelFamilyInfo& d = metadata_;
@@ -378,7 +378,7 @@ void configuredBatchedIonicModel::endDeviceInterval(scalarField& Im) const
     }
     finalCurrent.stop();
     cudaPhase download(profileCudaPhases_, "cardiac::ionic.cuda.waitAndCurrentDownload");
-    cuda_.downloadIm(Im.data(), static_cast<std::size_t>(s.N));
+    if (Im) cuda_.downloadIm(Im->data(), static_cast<std::size_t>(s.N));
     cuda_.deviceDirty = true;
     setIOEvaluationModelTime(tEnd);
 }
@@ -402,7 +402,7 @@ void configuredBatchedIonicModel::solveOnDevice
             deviceSubstep(sub);
         }
         submit.stop();
-        endDeviceInterval(Im);
+        endDeviceInterval(&Im);
     }
     clearVmRate();
 }
@@ -475,14 +475,14 @@ void configuredBatchedIonicModel::reactionAdvanceDevice
 }
 
 
-void configuredBatchedIonicModel::endReactions(scalarField& current)
+void configuredBatchedIonicModel::endReactions(scalarField* current)
 {
     if (!useDevice_)
     {
         ionicModel::endReactions(current);
         return;
     }
-    current.setSize(nCells());
+    if (current) current->setSize(nCells());
     if (deviceActive_) endDeviceInterval(current);
     deviceActive_ = false;
 }
@@ -517,7 +517,7 @@ void configuredBatchedIonicModel::reactionAdvanceDevice(const cellDeviceBatch&) 
 {}
 
 
-void configuredBatchedIonicModel::endReactions(scalarField& current)
+void configuredBatchedIonicModel::endReactions(scalarField* current)
 {
     ionicModel::endReactions(current);
 }

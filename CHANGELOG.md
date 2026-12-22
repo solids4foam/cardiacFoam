@@ -119,6 +119,10 @@ breaks existing cases with **Breaking**.
 
 ### Changed
 
+- Batched ionic models on the device no longer copy what nothing reads: the
+  hot-path support array with every state read-back, the voltage row under
+  `sbdf2` (the extrapolant overwrites it), and the ionic current of an
+  `eikonalIonic` step. Results are unchanged.
 - The eikonal tutorials `sphericalShell`, `coupled1D3DSphere`, the Niederer
   benchmark, `electroHeart/eikonal` and `electroMechHeart/eikonal` use
   `sealedWallLeastSquares hybrid` for `grad(activationTime)`. Results on hex meshes are unchanged; on tets they
