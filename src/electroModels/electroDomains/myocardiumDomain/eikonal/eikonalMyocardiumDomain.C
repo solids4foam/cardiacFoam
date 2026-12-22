@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "eikonalMyocardiumDomain.H"
+#include "electroDictionaries.H"
 #include "mappedCellFieldIO.H"
 #include "addToRunTimeSelectionTable.H"
 #include "error.H"
@@ -110,15 +111,10 @@ addNamedToRunTimeSelectionTable
 eikonalMyocardiumDomain::eikonalMyocardiumDomain
 (
     const fvMesh& supportMesh,
-    const word&,
-    const dictionary& myocardiumDict,
-    const dictionary*,
-    const dictionary& conductionSystem,
-    const scalar,
-    const bool
+    const electroDictionaries& dicts
 )
 :
-    meshSubsetPtr_(createMyocardiumMeshSubset(supportMesh, myocardiumDict)),
+    meshSubsetPtr_(createMyocardiumMeshSubset(supportMesh, dicts.myocardium())),
     supportMesh_(supportMesh),
     activationTime_
     (
@@ -146,27 +142,27 @@ eikonalMyocardiumDomain::eikonalMyocardiumDomain
         dimensionedScalar("zero", dimCurrent/dimVolume, 0.0),
         "zeroGradient"
     ),
-    myocardiumDict_(myocardiumDict),
-    chi_("chi", dimArea/dimVolume, myocardiumDict),
-    Cm_("cm", dimCurrent*dimTime/(dimVoltage*dimArea), myocardiumDict),
+    myocardiumDict_(dicts.myocardium()),
+    chi_("chi", dimArea/dimVolume, myocardiumDict_),
+    Cm_("cm", dimCurrent*dimTime/(dimVoltage*dimArea), myocardiumDict_),
     conductivity_(initialiseConductivity()),
     M_("M", conductivity_/(chi_*Cm_)),
-    c0_("c0", myocardiumDict),
+    c0_("c0", myocardiumDict_),
     eikonalAdvectionDiffusionApproach_
     (
-        myocardiumDict.lookup("eikonalAdvectionDiffusionApproach")
+        myocardiumDict_.lookup("eikonalAdvectionDiffusionApproach")
     ),
     conormalStabilisation_
     (
-        myocardiumDict.lookupOrDefault<Switch>("eikonalConormalStabilisation", false)
+        myocardiumDict_.lookupOrDefault<Switch>("eikonalConormalStabilisation", false)
     ),
     useGraphPrePopulation_
     (
-        myocardiumDict.lookupOrDefault<Switch>("useGraphPrePopulation", true)
+        myocardiumDict_.lookupOrDefault<Switch>("useGraphPrePopulation", true)
     ),
     sealedHeartBoundary_
     (
-        myocardiumDict.get<Switch>("sealedHeartBoundary")
+        myocardiumDict_.get<Switch>("sealedHeartBoundary")
     ),
     equation_
     (
@@ -177,17 +173,24 @@ eikonalMyocardiumDomain::eikonalMyocardiumDomain
         conormalStabilisation_,
         sealedHeartBoundary_
     ),
-    seeds_(activationTime_, myocardiumDict),
+    seeds_(activationTime_, myocardiumDict_),
     verificationModelPtr_(),
     solved_(false)
 {
     sealedWallPolicy::publish(activationTime_, sealedHeartBoundary_);
+    if (sealedHeartBoundary_)
+    {
+        // The sealed walls are conormal: n.M grad(activationTime) = 0
+        sealedWallPolicy::publishConormals(activationTime_, M_);
+    }
 
     verificationModelPtr_ =
         eikonalVerificationModel::New
         (
             myocardiumDict_,
-            conductionSystem,
+            dicts.conductionSystemPtr()
+          ? *dicts.conductionSystemPtr()
+          : dictionary::null,
             mesh(),
             conductivity_,
             chi_,
@@ -198,7 +201,7 @@ eikonalMyocardiumDomain::eikonalMyocardiumDomain
 
     if (conormalStabilisation_ && !eikonalAdvectionDiffusionApproach_)
     {
-        FatalIOErrorInFunction(myocardiumDict)
+        FatalIOErrorInFunction(myocardiumDict_)
             << "eikonalConormalStabilisation needs "
             << "eikonalAdvectionDiffusionApproach true."
             << exit(FatalIOError);
@@ -265,8 +268,7 @@ void eikonalMyocardiumDomain::newton(const volScalarField& S)
             tmp<fvScalarMatrix> tEqn = equation_.assemble(S);
             seeds_.hold(tEqn.ref());
             return tEqn;
-        },
-        myocardiumDict_
+        }
     );
 
     snes.solve();

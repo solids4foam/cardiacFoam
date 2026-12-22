@@ -19,6 +19,7 @@ License
 
 #include "correctedGaussGrad.H"
 #include "gaussGrad.H"
+#include "correctBoundaryGradient.H"
 #include "volFields.H"
 #include "ITstream.H"
 #include "extrapolatedCalculatedFvPatchFields.H"
@@ -314,7 +315,7 @@ Foam::fv::correctedGaussGrad<Type>::calcGrad
             << (started ? " (lagged start)" : " (Gauss start)") << endl;
     }
 
-    gaussGrad<Type>::correctBoundaryConditions(vsf, g);
+    correctBoundaryGradient(vsf, g);
 
     return tGrad;
 }

@@ -299,7 +299,9 @@ __global__ void batchedRatesKernel
     double* __restrict__ SUPPORT,
     const bool solveVm,
     const StimulusProtocolPOD stimulus,
-    const batchedPulseWindows pulse
+    const batchedPulseWindows pulse,
+    const double* __restrict__ SIGNALS,
+    const int signalStride
 )
 {
     const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
@@ -308,7 +310,8 @@ __global__ void batchedRatesKernel
     (
         batchedCellTrialTime(t, pulse, cellI),
         useCellConstants ? CELL_CONSTANTS + cellI*Rates::nConstants : CONSTANTS,
-        N, cellI, STATES, RATES, SUPPORT, solveVm, stimulus
+        N, cellI, STATES, RATES, SUPPORT, solveVm, stimulus,
+        SIGNALS, signalStride
     );
 }
 
@@ -327,6 +330,8 @@ __global__ void batchedFusedEulerKernel
     const bool solveVm,
     const StimulusProtocolPOD stimulus,
     const batchedPulseWindows pulse,
+    const double* __restrict__ SIGNALS,
+    const int signalStride,
     const double dt,
     const int nStates,
     const int vmStateI
@@ -338,7 +343,8 @@ __global__ void batchedFusedEulerKernel
     (
         batchedCellTrialTime(t, pulse, cellI),
         useCellConstants ? CELL_CONSTANTS + cellI*Rates::nConstants : CONSTANTS,
-        N, cellI, STATES, RATES, SUPPORT, solveVm, stimulus
+        N, cellI, STATES, RATES, SUPPORT, solveVm, stimulus,
+        SIGNALS, signalStride
     );
     for (int stateI = 0; stateI < nStates; ++stateI)
     {
@@ -363,6 +369,8 @@ __global__ void batchedCurrentKernel
     const bool solveVm,
     const StimulusProtocolPOD stimulus,
     const batchedPulseWindows pulse,
+    const double* __restrict__ SIGNALS,
+    const int signalStride,
     double* __restrict__ Im,
     const double IionScale,
     const int IionSlot
@@ -374,7 +382,8 @@ __global__ void batchedCurrentKernel
     (
         batchedCellTrialTime(t, pulse, cellI),
         useCellConstants ? CELL_CONSTANTS + cellI*Rates::nConstants : CONSTANTS,
-        N, cellI, STATES, RATES, SUPPORT, solveVm, stimulus
+        N, cellI, STATES, RATES, SUPPORT, solveVm, stimulus,
+        SIGNALS, signalStride
     );
     Im[cellI] = IionScale*SUPPORT[IionSlot*N + cellI];
 }
@@ -394,6 +403,8 @@ __global__ void batchedFusedRushLarsenKernel
     const bool solveVm,
     const StimulusProtocolPOD stimulus,
     const batchedPulseWindows pulse,
+    const double* __restrict__ SIGNALS,
+    const int signalStride,
     const double dt,
     const int vmStateI
 )
@@ -404,7 +415,8 @@ __global__ void batchedFusedRushLarsenKernel
     (
         batchedCellTrialTime(t, pulse, cellI),
         useCellConstants ? CELL_CONSTANTS + cellI*Rates::nConstants : CONSTANTS,
-        N, cellI, STATES, RATES, SUPPORT, solveVm, stimulus
+        N, cellI, STATES, RATES, SUPPORT, solveVm, stimulus,
+        SIGNALS, signalStride
     );
     batchedRushLarsenAdvanceCell<typename Rates::tables>
     (
@@ -428,7 +440,7 @@ void batchedLaunchWithRates
     (
         a.t, a.constants, a.cellConstants, a.cellConstants != nullptr, a.N,
         a.states, a.rates, a.support, a.solveVm, a.stimulus, a.pulse,
-        extra...
+        a.signals, a.signalStride, extra...
     );
 }
 

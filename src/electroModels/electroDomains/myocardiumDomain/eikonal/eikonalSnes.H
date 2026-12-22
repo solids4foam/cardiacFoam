@@ -37,8 +37,6 @@ SourceFiles
 #include "globalIndex.H"
 #include "processorFvPatch.H"
 #include "OSspecific.H"
-#include "CPCCellToCellStencil.H"
-#include "HashSet.H"
 #include "clockTime.H"
 #include <vector>
 
@@ -57,13 +55,9 @@ private:
     assembleFunction assemble_;
     const fvMesh& mesh_;
     globalIndex gi_;
-    labelList start_;
     // Global ids of the neighbour cells across each processor patch
     PtrList<labelList> nbrGid_;
     label nResidual_ = 0;
-
-    //- Jacobian: mf (matrix-free, Picard matrix as preconditioner) | fdcolor
-    word jacobianType_;
 
     static void check(const PetscErrorCode ierr, const char* what);
 
@@ -76,8 +70,7 @@ public:
     eikonalSnes
     (
         volScalarField& psi,
-        const assembleFunction& assemble,
-        const dictionary& dict
+        const assembleFunction& assemble
     );
 
     //- R(x) = (A(x) x - b(x))/V, held rows included
@@ -85,9 +78,6 @@ public:
 
     //- Assembled matrix A(x)/V into P
     PetscErrorCode jacobian(Vec x, Mat P);
-
-    //- Global ids of the cells the residual of each local cell depends on
-    List<labelHashSet> jacobianPattern() const;
 
     //- |R(x)|_2
     scalar residualNorm(Vec x, Vec r);

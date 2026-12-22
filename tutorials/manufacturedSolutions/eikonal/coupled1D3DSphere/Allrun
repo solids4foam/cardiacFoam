@@ -19,8 +19,9 @@ Usage: Allrun [OPTIONS]
                         (default "1 1 1"); the domain and the ball become ellipsoids,
                         which the coupler cannot seed: the verifier holds the ball
                         with seedProfile flat (the default here) or exact
-  -gradient scheme      sealed, stock, gaussLinear or pointCells for
-                        grad(activationTime) (default sealed)
+  -gradient scheme      sealed (sealedWallLeastSquares hybrid), sealedFaceFit
+                        (sealedWallLeastSquares), stock, gaussLinear or pointCells
+                        for grad(activationTime) (default sealed)
   -upstream scheme      gradient of the upstream face value: stockLimited, sealed,
                         stock or pointCellsLimited (default stockLimited)
   -conormalStabilisation
@@ -64,7 +65,7 @@ do
 done
 
 case "$convection" in linearUpwind|upwind) ;; *) usage ;; esac
-case "$gradient" in sealed|stock|gaussLinear|pointCells) ;; *) usage ;; esac
+case "$gradient" in sealed|sealedFaceFit|stock|gaussLinear|pointCells) ;; *) usage ;; esac
 case "$upstream" in stockLimited|sealed|stock|pointCellsLimited) ;; *) usage ;; esac
 case "$seedProfile" in flat|front|curvedFront|exact) ;; *) usage ;; esac
 read -r ax ay az extra <<EOF
@@ -132,7 +133,8 @@ case "$gradient" in
     stock) grad=leastSquares ;;
     gaussLinear) grad="Gauss linear" ;;
     pointCells) grad=pointCellsLeastSquares ;;
-    *) grad=sealedWallLeastSquares ;;
+    sealedFaceFit) grad=sealedWallLeastSquares ;;
+    *) grad="sealedWallLeastSquares hybrid" ;;
 esac
 {
     echo "grad(activationTime) $grad;"

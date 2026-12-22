@@ -1,9 +1,10 @@
 # Reference grammar: tutorials/regression/lib.sh.
 # error <field> <norm> <expected> <tolerance>
 # Case defaults: gmsh 4.15.2, seed 1. Tolerances
-# cover the spread over gmsh mesh seeds 1 to 4.
-error  eps        L2  0.0049182239  0.00049
-error  eps_bulk   L2  0.0025351856  0.00039
-error  eps_wall   L2  0.00421012  0.00038
-error  eps_ball   L2  0.00019144068  9e-05
-error  grad_bulk  L2  0.068187038  0.0023
+# are max(10% of the value, twice the spread over gmsh mesh seeds 1 to 4),
+# with grad(activationTime) sealedWallLeastSquares hybrid.
+error  eps        L2  0.0098914494  0.00099
+error  eps_bulk   L2  0.0072968133  0.00073
+error  eps_wall   L2  0.0066745794  0.00067
+error  eps_ball   L2  0.0002174319  2.2e-05
+error  grad_bulk  L2  0.10780006  0.011

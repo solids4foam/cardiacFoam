@@ -58,8 +58,7 @@ Foam::electrophysiologyModel::electrophysiologyModel
     (
         domainSystem_,
         mesh(),
-        dictionaries(),
-        runTime.deltaTValue()
+        dictionaries()
     );
 
     electrophysicsSystemBuilder::configureAdvanceScheme
