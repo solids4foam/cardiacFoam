@@ -126,10 +126,8 @@ boundary conditions from `0/activationTime`; manufactured-solution runs need
 Dirichlet boundaries.
 
 The nonlinear solver is `picard` (default) or `newton`, after
-`eikonalNewtonPicardIterations` Picard sweeps (default 1).
-`eikonalNewtonJacobian` is `mf` (default; matrix-free, the Picard matrix as
-preconditioner) or `fdcolor` (coloured finite differences, serial only, exact
-for gradient schemes within the cell-point-cell stencil). PETSc defaults are
+`eikonalNewtonPicardIterations` Picard sweeps (default 1). Its Jacobian is
+applied matrix-free, with the Picard matrix as preconditioner. PETSc defaults are
 line-search Newton with GMRES(200) and hypre BoomerAMG (block Jacobi with ILU
 without hypre), then `system/petscOptions.eikonal` if present.
 

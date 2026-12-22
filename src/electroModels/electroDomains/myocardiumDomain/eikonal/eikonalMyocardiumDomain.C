@@ -268,8 +268,7 @@ void eikonalMyocardiumDomain::newton(const volScalarField& S)
             tmp<fvScalarMatrix> tEqn = equation_.assemble(S);
             seeds_.hold(tEqn.ref());
             return tEqn;
-        },
-        myocardiumDict_
+        }
     );
 
     snes.solve();

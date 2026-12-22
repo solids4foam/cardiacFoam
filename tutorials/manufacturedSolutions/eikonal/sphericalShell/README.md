@@ -300,14 +300,9 @@ with every coefficient, flux and explicit correction rebuilt from the current
 `psi`, is driven to zero; relaxation does not enter it. The converged solution is
 the same as for the outer iteration with the same held seeds.
 
-- `eikonalNewtonJacobian mf` (default): Jacobian-free Newton-Krylov. The
-  Jacobian is applied by differencing the residual; the assembled outer
-  iteration matrix is only the preconditioner.
-- `eikonalNewtonJacobian fdcolor` (serial only; parallel runs fall back to
-  `mf`): the Jacobian is assembled by coloured finite differences on the cell-point-cell stencils of each cell and its face
-  neighbours. It is exact for the gradient schemes with stencils inside that
-  pattern (Gauss, least squares, `sealedWallLeastSquares`), and takes fewer
-  Krylov iterations and more residual evaluations than `mf`.
+- The solve is Jacobian-free Newton-Krylov: the Jacobian is applied by
+  differencing the residual; the assembled outer iteration matrix is only
+  the preconditioner.
 - PETSc defaults: line-searched Newton, GMRES(200) with hypre BoomerAMG
   (ILU or block Jacobi without hypre), stopped when `|R|_2` falls below
   `1e-11 sqrt(nCells)` or by a factor `1e-12`. Options in
