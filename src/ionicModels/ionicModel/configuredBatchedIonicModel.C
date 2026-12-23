@@ -149,8 +149,6 @@ void configuredBatchedIonicModel::evaluateIonicCurrent
 )
 {
     const deviceInterval& s = interval_;
-    // Before the first device interval, with states changed on the host, or
-    // for a model that integrates its own voltage: on the host
     if
     (
         !useDevice_ || !cuda_.allocated || cuda_.hostDirty

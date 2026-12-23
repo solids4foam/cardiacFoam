@@ -244,8 +244,9 @@ protected:
         scalarField& Im
     ) override;
 
-    //- The current at the device states with the supplied Vm, evaluated
-    //  on the device; the states and their rates are left as they are
+    //- The current at the device states with the supplied Vm, on the device;
+    //  on the host before the first device interval, with host-changed states
+    //  or a model that integrates its own voltage
     virtual void evaluateIonicCurrent
     (
         const scalar t,
