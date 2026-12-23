@@ -12,6 +12,9 @@ breaks existing cases with **Breaking**.
 
 ### Added
 
+- `c0` of `myocardiumModel eikonal` can be a dictionary of blocks, one value per
+  `cellZone` or field range, so that each cell type has its own front
+  coefficient. A single value works as before.
 - Configuration checks of every ionic model as a scalar single cell against
   its batched model (RL1, 100 substeps), Vm within 0.15 mV over 30 ms. A line
   of `comparisons` takes an optional fifth field, the file's name in the

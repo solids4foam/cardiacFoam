@@ -51,7 +51,7 @@ autoPtr<eikonalVerificationModel> eikonalVerificationModel::New
     const volTensorField& conductivity,
     const dimensionedScalar& chi,
     const dimensionedScalar& Cm,
-    const dimensionedScalar& c0,
+    const dimensionedScalar* c0Ptr,
     const Switch& eikonalAdvectionDiffusionApproach
 )
 {
@@ -60,6 +60,13 @@ autoPtr<eikonalVerificationModel> eikonalVerificationModel::New
     if (modelType.empty() || modelType == "none")
     {
         return autoPtr<eikonalVerificationModel>(nullptr);
+    }
+
+    if (!c0Ptr)
+    {
+        FatalIOErrorInFunction(dict)
+            << "The exact solution of " << modelType << " has one c0: "
+            << "c0 blocks cannot be verified." << exit(FatalIOError);
     }
 
     Info<< "Selecting eikonalVerificationModel " << modelType << endl;
@@ -93,7 +100,7 @@ autoPtr<eikonalVerificationModel> eikonalVerificationModel::New
             conductivity,
             chi,
             Cm,
-            c0,
+            *c0Ptr,
             eikonalAdvectionDiffusionApproach
         )
     );

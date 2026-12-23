@@ -72,7 +72,8 @@ public:
         )
     );
 
-    //- Select from myocardiumProperties and conductionSystemProperties
+    //- Select from myocardiumProperties and conductionSystemProperties;
+    //  c0Ptr is null with c0 blocks
     static autoPtr<eikonalVerificationModel> New
     (
         const dictionary& dict,
@@ -81,7 +82,7 @@ public:
         const volTensorField& conductivity,
         const dimensionedScalar& chi,
         const dimensionedScalar& Cm,
-        const dimensionedScalar& c0,
+        const dimensionedScalar* c0Ptr,
         const Switch& eikonalAdvectionDiffusionApproach
     );
 

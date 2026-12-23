@@ -113,7 +113,7 @@ public:
     void setSeedOffsets
     (
         const volTensorField& M,
-        scalar c0,
+        const volScalarField& c0Field,
         bool curvedFront
     );
 

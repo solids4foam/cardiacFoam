@@ -121,6 +121,14 @@ eikonalECGGradientCheck                slab  eikonalECG                         
 eikonalECGRegionStates                 slab  eikonalECGRegionStates                 pass
 # personalizedTemplates with a different ionic model on each half of the slab
 eikonalECGIonicModels                  slab  eikonalECGIonicModels                  pass
+# c0 blocks on the two halves of that slab: with the single value in both,
+# with a slower right half, and the latter in parallel
+eikonalC0BlocksEqual                   slab  eikonalECGIonicModels                  pass  myocardiumProperties:c0={left~{cellZone~left;~value~60;}~right~{cellZone~right;~value~60;}}
+eikonalC0Blocks                        slab  eikonalECGIonicModels                  pass  myocardiumProperties:c0={left~{cellZone~left;~value~60;}~right~{cellZone~right;~value~40;}}
+eikonalC0BlocksParallel                slab  eikonalECGIonicModels                  pass  np=2  myocardiumProperties:c0={left~{cellZone~left;~value~60;}~right~{cellZone~right;~value~40;}}
+# The junctions lie between the two halves: each seeded cell takes its own c0
+eikonalC0BlocksPurkinje                slab  eikonalC0BlocksPurkinje                pass
+eikonalC0BlocksPurkinjeEqual           slab  eikonalC0BlocksPurkinje                pass  myocardiumProperties:c0/right/value=60
 
 # ---- Bath (extracellular potential domain) and torso ECG ------------------
 bathBidomain                           bath  bathBidomain                           pass
@@ -387,6 +395,10 @@ ionicModelsBlockWithoutCells           slab  monodomainIonicModels       fail:ne
 ionicModelsReversedRange               slab  monodomainIonicModels       fail:with~min~<=~max  ionicProperties:ionicModels/right={field~t;range~(1~0);ionicModel~BuenoOrovio;tissue~epicardialCells;}
 ionicModelsWithoutBlocks               slab  monodomainIonicModels       fail:ionicModels~has~no~blocks  ionicProperties:ionicModels={}
 ionicModelsVerificationModel           slab  monodomainIonicModels       fail:verification~model~is~not~available~with~ionicModels  myocardiumProperties:verificationModel={type~manufacturedFDAMonodomainVerifier;}
+# c0 blocks select their cells as ionicModels blocks do; the exact solution of
+# an eikonal verification model has a single c0
+eikonalC0BlocksCellsInNoBlock          slab  eikonalECGIonicModels       fail:myocardium~cells~belong~to~no~block  myocardiumProperties:c0={left~{cellZone~left;~value~60;}}
+eikonalC0BlocksVerificationModel       slab  eikonalECGIonicModels       fail:c0~blocks~cannot~be~verified  myocardiumProperties:c0={left~{cellZone~left;~value~60;}~right~{cellZone~right;~value~60;}}  myocardiumProperties:verificationModel={type~manufacturedEikonalVerifier;}
 
 # ---- Electromechanics ---------------------------------------------------
 # The coupling passes values by cell index: the same mesh in both regions runs;

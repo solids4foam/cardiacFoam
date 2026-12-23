@@ -54,7 +54,9 @@ class eikonalMyocardiumDomain
     const dimensionedScalar Cm_;
     volTensorField conductivity_;
     const volTensorField M_;
-    const dimensionedScalar c0_;
+    //- The single c0, null with c0 blocks
+    const autoPtr<dimensionedScalar> singleC0Ptr_;
+    const volScalarField c0_;
     const Switch eikonalAdvectionDiffusionApproach_;
     const Switch conormalStabilisation_; // Conormal magnitude as the implicit diffusion coefficient
     const Switch useGraphPrePopulation_; // Initial guess by graph relaxation from the constrained cells
@@ -66,6 +68,9 @@ class eikonalMyocardiumDomain
     bool solved_;
 
     tmp<volTensorField> initialiseConductivity() const;
+
+    //- c0 of every cell, from the single value or the c0 blocks
+    tmp<volScalarField> initialiseC0() const;
 
     //- One Picard solve of the equation with u lagged; with release,
     //  first arrival from the second sweep on
@@ -162,7 +167,7 @@ public:
         return &M_;
     }
 
-    virtual const dimensionedScalar* frontCoefficientPtr() const override
+    virtual const volScalarField* frontCoefficientPtr() const override
     {
         return &c0_;
     }
@@ -205,7 +210,7 @@ public:
 
     virtual const dimensionedScalar* c0Ptr() const override
     {
-        return &c0_;
+        return singleC0Ptr_.get();
     }
 
     virtual void advance
