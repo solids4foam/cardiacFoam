@@ -1,4 +1,5 @@
 0.0005/electro/BuenoOrovioState
+0.0005/electro/NashPanfilovState
 0.0005/electro/Vm
 0.0005/electro/Vm_0
 0.0005/electro/activationTime
@@ -7,7 +8,6 @@
 0.0005/solid/D
 0.0005/solid/D_0
 0.0005/solid/F
-0.0005/solid/NashPanfilovState
 0.0005/solid/Ta
 0.0005/solid/U
 0.0005/solid/heartTissue_cellCentredIntegrationPointTopology_integrationPoints
@@ -17,6 +17,7 @@
 0.0005/uniform/functionObjects/functionObjectProperties
 0.0005/uniform/time
 0.001/electro/BuenoOrovioState
+0.001/electro/NashPanfilovState
 0.001/electro/Vm
 0.001/electro/Vm_0
 0.001/electro/activationTime
@@ -25,7 +26,6 @@
 0.001/solid/D
 0.001/solid/D_0
 0.001/solid/F
-0.001/solid/NashPanfilovState
 0.001/solid/Ta
 0.001/solid/U
 0.001/solid/heartTissue_cellCentredIntegrationPointTopology_integrationPoints

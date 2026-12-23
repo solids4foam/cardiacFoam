@@ -1,9 +1,9 @@
+0.0025/electro/LandNiedererTWorldBatchedState
 0.0025/electro/TNNPcompactBatchedState
 0.0025/electro/activationTime
 0.0025/solid/D
 0.0025/solid/D_0
 0.0025/solid/F
-0.0025/solid/LandNiedererTWorldBatchedState
 0.0025/solid/Ta
 0.0025/solid/U
 0.0025/solid/heartTissue_cellCentredIntegrationPointTopology_integrationPoints
@@ -12,12 +12,12 @@
 0.0025/solid/sigmaEq
 0.0025/uniform/functionObjects/functionObjectProperties
 0.0025/uniform/time
+0.005/electro/LandNiedererTWorldBatchedState
 0.005/electro/TNNPcompactBatchedState
 0.005/electro/activationTime
 0.005/solid/D
 0.005/solid/D_0
 0.005/solid/F
-0.005/solid/LandNiedererTWorldBatchedState
 0.005/solid/Ta
 0.005/solid/U
 0.005/solid/heartTissue_cellCentredIntegrationPointTopology_integrationPoints
