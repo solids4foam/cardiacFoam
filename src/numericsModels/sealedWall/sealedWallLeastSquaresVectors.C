@@ -150,15 +150,15 @@ void Foam::sealedWallLeastSquaresVectors::calcVectors()
         }
     }
 
-    // Hybrid: tet cells and cells whose face-neighbour fit (the normal
+    // pointNeighbours: tet cells and cells whose face-neighbour fit (the normal
     // matrix of OpenFOAM's leastSquares) is poorly conditioned switch to the
     // point-neighbour fit, with the sealed condition as a row of the fit
-    const bool hybrid = maxCondition_ > 0;
+    const bool pointNeighbours = maxCondition_ > 0;
     bitSet isSwitched(mesh.nCells());
     label nTet = 0;
     label nIllConditioned = 0;
     scalar maxFaceCondition = 0;
-    if (hybrid)
+    if (pointNeighbours)
     {
         const symmTensor ddE(sqr((Vector<label>::one - mesh.geometricD())/2));
         symmTensorField ddF(mesh.nCells(), ddE);
@@ -211,16 +211,17 @@ void Foam::sealedWallLeastSquaresVectors::calcVectors()
 
     // Unit conormals of the sealed faces, for the rows of switched cells
     List<List<vector>> conormalData;
-    if (hybrid && returnReduceOr(isSwitched.any()))
+    if (pointNeighbours && returnReduceOr(isSwitched.any()))
     {
         const volVectorField* conormalsPtr =
             sealedWallPolicy::conormals(mesh, conormalsKey_);
         if (!conormalsPtr && states_.found(label(sealedWallPolicy::sealed)))
         {
             FatalErrorInFunction
-                << "The hybrid option of sealedWallLeastSquares needs the"
-                << " wall conormals of " << conormalsKey_ << " on mesh "
-                << mesh.name() << ", which the owner of the field has not"
+                << "The pointNeighbours option of sealedWallLeastSquares"
+                << " needs the wall conormals of " << conormalsKey_
+                << " on mesh " << mesh.name()
+                << ", which the owner of the field has not"
                 << " published (sealedWallPolicy::publishConormals)"
                 << exit(FatalError);
         }
@@ -250,7 +251,7 @@ void Foam::sealedWallLeastSquaresVectors::calcVectors()
         // A switched cell imposes the sealed condition m.g = 0 of each sealed
         // face as a row of unit weight, the weight of a neighbour's row
         const bool imposeSealed =
-            hybrid && isSwitched.test(celli) && conormalData.size();
+            pointNeighbours && isSwitched.test(celli) && conormalData.size();
 
         symmTensor dd(dd0);
         for (label j = 1; j < pos.size(); ++j)
@@ -318,9 +319,9 @@ void Foam::sealedWallLeastSquaresVectors::calcVectors()
             << " at cell centre " << minRatioCentre;
     }
     Info<< endl;
-    if (hybrid)
+    if (pointNeighbours)
     {
-        Info<< "    hybrid: " << returnReduce(nTet, sumOp<label>())
+        Info<< "    pointNeighbours: " << returnReduce(nTet, sumOp<label>())
             << " tet cells and "
             << returnReduce(nIllConditioned, sumOp<label>())
             << " cells with a face-neighbour condition number above "

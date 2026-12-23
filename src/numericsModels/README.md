@@ -6,9 +6,9 @@ The discretisation pieces the tissue solvers share: how a sealed heart wall and 
 
 | File | What it does |
 |---|---|
-| `sealedWall/sealedWallPolicy` | which patches of a potential are sealed, the per-patch wall-gradient states (stock, sealed, value) a field's owner publishes, and the sealed-wall conormals it may publish for `hybrid` |
+| `sealedWall/sealedWallPolicy` | which patches of a potential are sealed, the per-patch wall-gradient states (stock, sealed, value) a field's owner publishes, and the sealed-wall conormals it may publish for `pointNeighbours` |
 | `sealedWall/insulatedFaceConductivity` | face conductivity with zero values on sealed walls, so no current crosses them |
-| `sealedWall/sealedWallLeastSquaresGrad` | gradient scheme `sealedWallLeastSquares`: least squares on the point-neighbour stencil without sealed-face values in wall cells, `leastSquares` elsewhere; with `hybrid`, tet and poorly conditioned cells also use the point-neighbour stencil, with the sealed condition `m.g = 0` as a fit row for each sealed face |
+| `sealedWall/sealedWallLeastSquaresGrad` | gradient scheme `sealedWallLeastSquares`: least squares on the point-neighbour stencil without sealed-face values in wall cells, `leastSquares` elsewhere; with `pointNeighbours`, tet and poorly conditioned cells also use the point-neighbour stencil, with the sealed condition `m.g = 0` as a fit row for each sealed face |
 | `sealedWall/sealedWallLeastSquaresVectors` | the wall-cell least-squares vectors of one field, cached on its mesh |
 | `boundaryCorrection/nonOrthogonalFixedValueFvPatchScalarField` | boundary condition `nonOrthogonalFixedValue`: a fixed value whose face normal gradient carries the boundary non-orthogonal correction, the cell value moved to the foot of the face normal with the registered cell gradient `grad(<field>)`; pair it with a wall-cell gradient that takes the wall values at the face centres, such as `sealedWallLeastSquares` or `correctedGauss` |
 | `boundaryCorrection/correctBoundaryGradient` | wall values of a cell gradient, as Gauss gradients set them, with the correction of a `nonOrthogonalFixedValue` wall taken from the new gradient rather than the registered one, so that they do not lag one evaluation behind; used by `sealedWallLeastSquares` and `correctedGauss` |
@@ -40,8 +40,8 @@ The states live on the field's mesh as the labelIOList
 The gradient scheme finds the states from its gradient name:
 `grad(<field>)` and `grad(<field>.component(N))` both give `<field>`.
 
-The owner may also publish the unit conormals `sigma n/|sigma n|` of the
-sealed patches, as the volVectorField `wallConormals_<field>`; the `hybrid`
+The owner may also publish the unit conormals `sigma n/|sigma n|` of the sealed
+patches, as the volVectorField `wallConormals_<field>`; the `pointNeighbours`
 option of `sealedWallLeastSquares` imposes the sealed condition with them.
 
 ### `sealedWallLeastSquares`
@@ -57,24 +57,24 @@ The per-patch states come from the field's owner through
 sealedWallPolicy; the field is the one named in the gradient name. With
 no sealed or value patch the result is leastSquares.
 
-The `hybrid` option is for tet and mixed meshes. A tet cell has only four
-face neighbours, and on tets the face-neighbour fit can leave a Newton solve
-unconverged in a few cells (cf. Syrakos et al., Int. J. Numer. Meth. Fluids
-83, 2017). With `hybrid`, every tet cell, and every cell whose face-neighbour
-fit has a condition number above `maxCondition` (default 100), uses the
-point-neighbour fit. In such a cell each sealed face in the stencil adds the
-sealed condition itself as a row of the fit, `m.g = 0` with `m` the unit
-conormal the field's owner publishes; dropping those faces without the row
-costs order of accuracy on tets. Other cells are as without `hybrid`, so on a
-mesh with no tet or poorly conditioned cell the result is the same.
+The `pointNeighbours` option is for tet and mixed meshes. A tet cell has only
+four face neighbours, and on tets the face-neighbour fit can leave a Newton
+solve unconverged in a few cells (cf. Syrakos et al., Int. J. Numer. Meth.
+Fluids 83, 2017). With `pointNeighbours`, every tet cell, and every cell whose
+face-neighbour fit has a condition number above `maxCondition` (default 100),
+uses the point-neighbour fit. In such a cell each sealed face in the stencil
+adds the sealed condition itself as a row of the fit, `m.g = 0` with `m` the
+unit conormal the field's owner publishes; dropping those faces without the row
+costs order of accuracy on tets. Other cells are as without `pointNeighbours`,
+so on a mesh with no tet or poorly conditioned cell the result is the same.
 
 Usage in gradSchemes:
 
 ```text
 grad(Vm)                sealedWallLeastSquares;
 grad(Vm.component(0))   sealedWallLeastSquares;
-grad(activationTime)    sealedWallLeastSquares hybrid;
-grad(activationTime)    sealedWallLeastSquares hybrid 50;   // maxCondition
+grad(activationTime)    sealedWallLeastSquares pointNeighbours;
+grad(activationTime)    sealedWallLeastSquares pointNeighbours 50;   // maxCondition
 ```
 
 ### Wall-cell vectors (`sealedWallLeastSquaresVectors`)

@@ -45,7 +45,8 @@ class sealedWallLeastSquaresGrad
 {
     // Private Data
 
-        //- Hybrid: condition limit of the face-neighbour fit; zero: off
+        //- pointNeighbours: condition limit of the face-neighbour fit;
+        //- zero: off
         scalar maxCondition_;
 
 

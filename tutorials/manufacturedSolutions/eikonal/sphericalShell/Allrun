@@ -19,9 +19,10 @@ local/ and included by the dictionaries):
                             cells per unit length; tet: element size 1/n
   -seed n                   gmsh random seed for -mesh tet (default 1)
   -wallGradient sealed|sealedFaceFit|stock
-                            gradient of activationTime: sealedWallLeastSquares hybrid
-                            (default), sealedWallLeastSquares without hybrid, or the
-                            stock leastSquares control
+                            gradient of activationTime: sealedWallLeastSquares
+                            pointNeighbours (default), sealedWallLeastSquares
+                            without pointNeighbours, or the stock leastSquares
+                            control
   -formulation explicit|advectionDiffusion
                             eikonalAdvectionDiffusionApproach false or true (default)
   -iterations n             at most n outer iterations (default 8000, stopped by the

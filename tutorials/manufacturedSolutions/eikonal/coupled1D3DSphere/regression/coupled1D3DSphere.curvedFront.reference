@@ -2,7 +2,7 @@
 # error <field> <norm> <expected> <tolerance>
 # -seedProfile curvedFront -PeL 21 -N 20: gmsh 4.15.2, seed 1. Tolerances
 # are max(10% of the value, twice the spread over gmsh mesh seeds 1 to 4),
-# with grad(activationTime) sealedWallLeastSquares hybrid.
+# with grad(activationTime) sealedWallLeastSquares pointNeighbours.
 error  eps        L2  0.0012061447  0.00026
 error  eps_bulk   L2  0.0011276214  0.00034
 error  eps_wall   L2  0.00042030544  0.00013

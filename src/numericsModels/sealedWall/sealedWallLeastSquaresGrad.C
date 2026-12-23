@@ -59,11 +59,11 @@ Foam::fv::sealedWallLeastSquaresGrad::sealedWallLeastSquaresGrad
     }
 
     const word option(is);
-    if (option != "hybrid")
+    if (option != "pointNeighbours")
     {
         FatalIOErrorInFunction(is)
             << "Unknown option " << option << " of " << typeName
-            << "; valid: hybrid [maxCondition]" << exit(FatalIOError);
+            << "; valid: pointNeighbours [maxCondition]" << exit(FatalIOError);
     }
 
     maxCondition_ = 100;
@@ -74,7 +74,8 @@ Foam::fv::sealedWallLeastSquaresGrad::sealedWallLeastSquaresGrad
         {
             FatalIOErrorInFunction(is)
                 << "maxCondition " << maxCondition_ << " of " << typeName
-                << " hybrid is below 1, the smallest condition number"
+                << " pointNeighbours is below 1, the smallest condition"
+                << " number"
                 << exit(FatalIOError);
         }
     }
@@ -111,7 +112,11 @@ Foam::fv::sealedWallLeastSquaresGrad::calcGrad
         sealedWallLeastSquaresVectors::New
         (
             sealedWallLeastSquaresVectors::typeName + '_' + key
-          + (maxCondition_ ? "_hybrid" + Foam::name(maxCondition_) : word()),
+          + (
+                maxCondition_
+              ? "_pointNeighbours" + Foam::name(maxCondition_)
+              : word()
+            ),
             mesh,
             states,
             maxCondition_,
