@@ -12,6 +12,12 @@ breaks existing cases with **Breaking**.
 
 ### Added
 
+- Tutorial `idealizedHeart/squareHeart/eikonal`: a four-chamber heart as a 2D
+  slice of hex cells, atria and ventricles insulated from each other and joined
+  by a conduction network with an AV delay, solved in two eikonal passes.
+- `c0` of `myocardiumModel eikonal` can be a dictionary of blocks, one value per
+  `cellZone` or field range, so that each cell type has its own front
+  coefficient. A single value works as before.
 - Configuration checks of every ionic model as a scalar single cell against
   its batched model (RL1, 100 substeps), Vm within 0.15 mV over 30 ms. A line
   of `comparisons` takes an optional fifth field, the file's name in the
@@ -19,6 +25,9 @@ breaks existing cases with **Breaking**.
 - Configuration checks for a Purkinje network whose `ionic` block selects a batched
   model, with the tissue's, on the host and on the GPU (serial and two ranks),
   compared within rtol 1e-8.
+- Configuration checks of a restart against the uninterrupted run (`Vm` at the
+  same time), and of the active tension of single cells on the GPU against the
+  host.
 - Troponin feedback on the device: a mounted ionic and tension cell system
   with `troponinFeedback yes` runs on the GPU (TNNP, Gaur, T-World), the ionic
   kernels reading the binding-rate row of the tension model.

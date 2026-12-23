@@ -300,6 +300,11 @@ copyCase()
               "${TEST_ROOT}/idealizedHeart/mesh/constant/"
         cp -a "${ROOT_DIR}/idealizedHeart/prepareHeartMesh" "${TEST_ROOT}/idealizedHeart/"
     fi
+    # squareHeart/* cases build their mesh with squareHeart/mesh/prepareMesh
+    if [[ "${case}" == idealizedHeart/squareHeart/* \
+          && ! -d "${TEST_ROOT}/idealizedHeart/squareHeart/mesh" ]]; then
+        cp -a "${ROOT_DIR}/idealizedHeart/squareHeart/mesh" "${TEST_ROOT}/idealizedHeart/squareHeart/mesh"
+    fi
 }
 
 # ------------------------------------------------------------

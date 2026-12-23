@@ -1,0 +1,27 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| cardiacFoam: the OpenFOAM heart project                                     |
+| Version:     v0.1                                                           |
+| Web:         https://cardiacFoam.github.io                                  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      topoSetDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// The cellZones atria and ventricles, and the faceZone avPlane: every face
+// between an atrial and a ventricular cell, oriented out of the atria.
+
+actions
+(
+    { name atriaCells;     type cellSet;     action new;    source zoneToCell; zones (atria); }
+    { name ventricleCells; type cellSet;     action new;    source zoneToCell; zones (ventricles); }
+    { name avFaces;        type faceSet;     action new;    source cellToFace; set atriaCells;     option all; }
+    { name avFaces;        type faceSet;     action subset; source cellToFace; set ventricleCells; option all; }
+    { name avPlane;        type faceZoneSet; action new;    source setsToFaceZone; faceSet avFaces; cellSet atriaCells; }
+);
+
+// ************************************************************************* //

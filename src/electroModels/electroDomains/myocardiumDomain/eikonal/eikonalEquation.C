@@ -128,7 +128,7 @@ eikonalEquation::eikonalEquation
 (
     volScalarField& T,
     const volTensorField& M,
-    const dimensionedScalar& c0,
+    const volScalarField& c0,
     const Switch advection,
     const Switch conormal,
     const Switch sealed
