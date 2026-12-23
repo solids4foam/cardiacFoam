@@ -19,6 +19,9 @@ breaks existing cases with **Breaking**.
 - Configuration checks for a Purkinje network whose `ionic` block selects a batched
   model, with the tissue's, on the host and on the GPU (serial and two ranks),
   compared within rtol 1e-8.
+- Configuration checks of a restart against the uninterrupted run (`Vm` at the
+  same time), and of the active tension of single cells on the GPU against the
+  host.
 - Troponin feedback on the device: a mounted ionic and tension cell system
   with `troponinFeedback yes` runs on the GPU (TNNP, Gaur, T-World), the ionic
   kernels reading the binding-rate row of the tension model.
