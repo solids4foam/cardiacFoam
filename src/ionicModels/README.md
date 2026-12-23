@@ -168,6 +168,22 @@ apply to both. The initial voltage is read after this mapping.
 
 Each myocardium cell and Purkinje node starts from its ionic model's initial state, `Vm` included; with `ionicModels`, each block from its own model. A `Vm` file at the start time replaces that `Vm`, a restart state replaces the states (and `Vm`, without a `Vm` file), and pre-pacing seeds the paced states. A `restitutionEikonalSolver1D` network starts at its template's resting potential. An eikonal myocardium and an `eikonalSolver1D` network solve activation times only: exporting or coupling their `Vm` stops with an error.
 
+### Stimulus units
+
+The entries of `singleCellStimulus` are in the units of the model's own
+equations. `stim_start`, `stim_duration` and the two periods are in the
+model's time, and `stim_amplitude` is in the model's voltage per unit of its
+time.
+
+| Model | Time unit | Voltage unit | Amplitude that fires the cell |
+|---|---|---|---|
+| `AlievPanfilov` | 12.9 ms | 100 mV | 0.4 for 1 time unit |
+| `BuenoOrovio` | 1 ms | 85.7 mV | 0.4 for 1 ms |
+| `Fabbri` | 1 ms | 1 mV | none: the cell paces itself |
+| all others | 1 ms | 1 mV | 60 for 1 ms |
+
+With `AlievPanfilov`, `stim_start 20` is therefore a start at 258 ms.
+
 ### Several models in one myocardium
 
 An `ionicModels` block in `ionicProperties`, in place of a top-level `ionicModel`, gives each region its own model, for example atrial and ventricular cells on one mesh. Each block selects its cells by a `cellZone`, or by a `field` and a `range (min max)`; every myocardium cell belongs to exactly one block. A block holds the same keys as a single-model `ionicProperties` (`ionicModel`, `tissue`, `ionicHeterogeneity`, `ionicConstantOverrides`, `outputVariables`), read by that block's model. Keys set outside `ionicModels`, such as the [ODE solver settings](../cellOdeModels/README.md#model-settings), apply to every block. A regional `ODESolver` replaces the entire inherited solver block. Its method must be one of the block's model family: a batched model in a block that inherits `RKF45` needs an `ODESolver` of its own.

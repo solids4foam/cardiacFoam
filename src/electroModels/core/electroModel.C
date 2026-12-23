@@ -71,9 +71,11 @@ Foam::electroModel::electroModel
     physicsModel(type, runTime),
     // electroProperties and the files it declares, in constant/[region/]
     dictionaries_(runTime, region),
-    meshPtr_
+    meshOwnerPtr_
     (
-        dynamicFvMesh::New
+        runTime.foundObject<dynamicFvMesh>(region)
+      ? autoPtr<dynamicFvMesh>()
+      : dynamicFvMesh::New
         (
             IOobject
             (
@@ -83,6 +85,12 @@ Foam::electroModel::electroModel
                 IOobject::MUST_READ
             )
         )
+    ),
+    meshPtr_
+    (
+        meshOwnerPtr_
+      ? meshOwnerPtr_.get()
+      : runTime.getObjectPtr<dynamicFvMesh>(region)
     ),
     pimplePtr_(),
     advanceTimings_(),

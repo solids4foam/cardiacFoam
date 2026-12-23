@@ -409,16 +409,6 @@ public:
         ));
     }
 
-    void syncSupportDeviceToHost(double* h_support, const std::size_t nSupport, const std::size_t nCells)
-    {
-        if (!h_support || nSupport == 0) return;
-        CARDIAC_CUDA_CHECK(cudaMemcpy
-        (
-            h_support, d_support,
-            sizeof(double)*nSupport*nCells, cudaMemcpyDeviceToHost
-        ));
-    }
-
     void downloadIm(double* h_Im, const std::size_t nCells)
     {
         CARDIAC_CUDA_CHECK(cudaMemcpy

@@ -395,16 +395,12 @@ protected:
             cuda_.uploadConstants(constants.cdata(), constants.size());
         }
 
-        void synchronizeCudaStatesAndSupport() const
+        void synchronizeCudaStates() const
         {
             if (!useDevice_ || !cuda_.deviceDirty) return;
             cuda_.syncStatesDeviceToHost
             (
                 statesSoAData(), nStates_, nCells_
-            );
-            cuda_.syncSupportDeviceToHost
-            (
-                supportSoAData(), nHotPathSupport_, nCells_
             );
         }
 #else
@@ -468,7 +464,7 @@ protected:
                     << " Use batchedBackend auto or host."
                     << exit(FatalIOError);
             }
-            synchronizeCudaStatesAndSupport();
+            synchronizeCudaStates();
             useDevice_ = false;
 #endif
         }
@@ -784,11 +780,6 @@ protected:
         inline scalar* ratesSoAData() const
         {
             return core_.ratesSoAData();
-        }
-
-        inline scalar* supportSoAData() const
-        {
-            return core_.supportSoAData();
         }
 
         inline scalar* algebraicsSoAData() const
@@ -1416,7 +1407,7 @@ protected:
         virtual void prepareSignalAccess() const
         {
 #ifdef HAS_CUDA
-            synchronizeCudaStatesAndSupport();
+            synchronizeCudaStates();
 #else
             prepareIOAccess(wordList(), false);
 #endif
@@ -1429,7 +1420,7 @@ protected:
         ) const
         {
 #ifdef HAS_CUDA
-            synchronizeCudaStatesAndSupport();
+            synchronizeCudaStates();
             if (useDevice_ && cuda_.allocated && !cuda_.hostDirty
              && gpuSelectionNeedsRates(requestedNames))
             {
