@@ -355,11 +355,11 @@ TTP06initConsts(double* CONSTANTS, double* RATES, double* STATES, int tissueFlag
 }
 
 
-inline void
-TTP06computeVariables(double VOI, double* CONSTANTS, double* RATES, double* STATES, double* ALGEBRAIC, bool solveVmWithinODESolver, const Foam::StimulusProtocol& stimulus, const double* troponinBindingRate)
+//- Rates and algebraics with the stimulus current in ALGEBRAIC[Istim], shared
+//  by the scalar and the batched model on the host and on the device
+CARDIAC_HOST_DEVICE inline void
+TTP06computeRates(const double* CONSTANTS, double* RATES, const double* STATES, double* ALGEBRAIC, bool solveVmWithinODESolver, const double* troponinBindingRate)
 {
-    ALGEBRAIC[Istim] = computeIstim(VOI, stimulus);
-
     ALGEBRAIC[AV_alpha_d] = divOnePlusExp(1.4, (-35.0 - STATES[V]) / 13.0) + 0.25;
     ALGEBRAIC[AV_beta_d] = divOnePlusExp(1.4, (STATES[V] + 5.0) / 5.0);
     ALGEBRAIC[AV_d_inf] = divOnePlusExp(1.0, (-8.0 - STATES[V]) / 7.5);
@@ -478,4 +478,12 @@ TTP06computeVariables(double VOI, double* CONSTANTS, double* RATES, double* STAT
         RATES[V] = -ALGEBRAIC[Iion_cm] - ALGEBRAIC[Istim];
     }
     RATES[K_i] = -(ALGEBRAIC[AV_i_K1] + ALGEBRAIC[AV_i_to] + ALGEBRAIC[AV_i_Kr] + ALGEBRAIC[AV_i_Ks] + ALGEBRAIC[AV_i_p_K] + ALGEBRAIC[Istim] - 2.0 * ALGEBRAIC[AV_i_NaK]) / (CONSTANTS[AC_V_c] * CONSTANTS[AC_F]) * CONSTANTS[AC_Cm];
+}
+
+
+inline void
+TTP06computeVariables(double VOI, double* CONSTANTS, double* RATES, double* STATES, double* ALGEBRAIC, bool solveVmWithinODESolver, const Foam::StimulusProtocol& stimulus, const double* troponinBindingRate)
+{
+    ALGEBRAIC[Istim] = computeIstim(VOI, stimulus);
+    TTP06computeRates(CONSTANTS, RATES, STATES, ALGEBRAIC, solveVmWithinODESolver, troponinBindingRate);
 }
