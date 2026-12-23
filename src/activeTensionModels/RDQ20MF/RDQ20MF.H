@@ -189,6 +189,18 @@ public:
 
     RDQ20MF(const dictionary& dict, const label nIntegrationPoints);
 
+    //- Stop when the calcium dissociation constant is not positive at
+    //  fibre stretch lambda of integration point i
+    static void checkDissociation
+    (
+        const scalarField& constants,
+        scalar lambda,
+        label i
+    );
+
+    //- Stop when Ca_i, in unit, of integration point i is negative
+    static void checkCalcium(scalar Cai, const word& unit, label i);
+
     virtual ~RDQ20MF() = default;
 
     virtual bool supportsRestartState() const override

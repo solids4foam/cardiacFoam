@@ -125,8 +125,12 @@ inline void RDQ20MFinitConsts(double* CONSTANTS, double* STATES)
 }
 
 
+#ifndef CARDIAC_HOST_DEVICE
+#define CARDIAC_HOST_DEVICE
+#endif
+
 //- Dissociation constant of calcium from troponin [uM]
-inline double RDQ20MFdissociation(const double* CONSTANTS, const double lambda)
+CARDIAC_HOST_DEVICE inline double RDQ20MFdissociation(const double* CONSTANTS, const double lambda)
 {
     return CONSTANTS[AC_Kd0]
       - CONSTANTS[AC_alphaKd]*(2.15 - CONSTANTS[AC_SL0]*lambda);
@@ -134,7 +138,7 @@ inline double RDQ20MFdissociation(const double* CONSTANTS, const double lambda)
 
 
 //- Fraction of the thick filament in single overlap
-inline double RDQ20MFoverlap(const double* CONSTANTS, const double SL)
+CARDIAC_HOST_DEVICE inline double RDQ20MFoverlap(const double* CONSTANTS, const double SL)
 {
     const double LA = CONSTANTS[AC_LA];
     const double LM = CONSTANTS[AC_LM];
@@ -162,7 +166,7 @@ inline double RDQ20MFoverlap(const double* CONSTANTS, const double SL)
 
 
 //- Rates [1/s] and outputs for Cai [uM], fibre stretch and its rate [1/s]
-inline void RDQ20MFevaluate
+CARDIAC_HOST_DEVICE inline void RDQ20MFevaluate
 (
     const double* CONSTANTS,
     const double* STATES,

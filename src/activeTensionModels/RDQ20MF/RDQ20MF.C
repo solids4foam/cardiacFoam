@@ -94,6 +94,38 @@ RDQ20MF::RDQ20MF
 }
 
 
+void RDQ20MF::checkDissociation
+(
+    const scalarField& constants,
+    const scalar lambda,
+    const label i
+)
+{
+    if (RDQ20MFdissociation(constants.cdata(), lambda) <= 0)
+    {
+        FatalErrorInFunction
+            << "The calcium dissociation constant of RDQ20MF is not positive "
+            << "at fibre stretch " << lambda << ", integration point " << i
+            << ". The model holds for stretches below "
+            << (2.15 - constants[AC_Kd0]/constants[AC_alphaKd])
+              /constants[AC_SL0]
+            << '.' << exit(FatalError);
+    }
+}
+
+
+void RDQ20MF::checkCalcium(const scalar Cai, const word& unit, const label i)
+{
+    if (Cai < 0)
+    {
+        FatalErrorInFunction
+            << "RDQ20MF requires a non-negative Ca_i, got " << Cai
+            << ' ' << unit << " at integration point " << i << '.'
+            << exit(FatalError);
+    }
+}
+
+
 void RDQ20MF::evaluate
 (
     const label i,
@@ -105,16 +137,7 @@ void RDQ20MF::evaluate
     const scalar lambdaRate
 ) const
 {
-    if (RDQ20MFdissociation(CONSTANTS_.cdata(), lambda) <= 0)
-    {
-        FatalErrorInFunction
-            << "The calcium dissociation constant of RDQ20MF is not positive "
-            << "at fibre stretch " << lambda << ", integration point " << i
-            << ". The model holds for stretches below "
-            << (2.15 - CONSTANTS_[AC_Kd0]/CONSTANTS_[AC_alphaKd])
-              /CONSTANTS_[AC_SL0]
-            << '.' << exit(FatalError);
-    }
+    checkDissociation(CONSTANTS_, lambda, i);
 
     RDQ20MFevaluate
     (
@@ -160,13 +183,7 @@ void RDQ20MF::acceptReaction
     label i, scalar, const cellOdeInputs&, const cellSignals& stage
 )
 {
-    if (stage[CouplingSignal::CAI] < 0)
-    {
-        FatalErrorInFunction
-            << "RDQ20MF requires a non-negative Ca_i, got "
-            << stage[CouplingSignal::CAI] << " mM at integration point " << i
-            << '.' << exit(FatalError);
-    }
+    checkCalcium(stage[CouplingSignal::CAI], "mM", i);
     prevLambda_[i] = stage[CouplingSignal::STRETCH];
     evaluate
     (
@@ -217,12 +234,7 @@ void RDQ20MF::solveAtPoint
     scalar& Ta
 )
 {
-    if (driveVal < 0.0)
-    {
-        FatalErrorInFunction
-            << "RDQ20MF requires a non-negative Ca_i, got " << driveVal
-            << " uM at integration point " << i << '.' << exit(FatalError);
-    }
+    checkCalcium(driveVal, "uM", i);
 
     currentPoint_ = i;
     currentDriveSignal_ = driveVal;

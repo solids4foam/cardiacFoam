@@ -14,6 +14,7 @@ activeTensionModel/batchedActiveTensionModel.C
 NashPanfilovBatched/NashPanfilovBatched.C
 LandNiedererBatched/LandNiedererBatched.C
 LandNiedererTWorldBatched/LandNiedererTWorldBatched.C
+RDQ20MFBatched/RDQ20MFBatched.C
 
 
 
