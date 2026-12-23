@@ -1,0 +1,26 @@
+#!/bin/bash
+# Builds the square heart in the case it is called from: constant/polyMesh with
+# the insulating wall, and 0/ from 0.orig/ with fibreAngle added. The fields come
+# after the wall because createBaffles rewrites the ones it finds in 0/.
+set -e
+
+meshDir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+. "$WM_PROJECT_DIR/bin/tools/RunFunctions"
+
+rm -rf 0
+runApplication blockMesh -dict "$meshDir/blockMeshDict"
+runApplication topoSet -dict "$meshDir/topoSetDict"
+runApplication createBaffles -dict "$meshDir/createBafflesDict" -overwrite
+runApplication mergeOrSplitBaffles -split -overwrite
+runApplication checkMesh
+
+if ! grep -q 'Number of regions: 2' log.checkMesh || ! grep -q 'Mesh OK' log.checkMesh
+then
+    echo "prepareMesh: the insulating wall must leave two regions, atria and" \
+        "ventricles, in a valid mesh; see log.topoSet and log.checkMesh" >&2
+    exit 1
+fi
+
+restore0Dir
+runApplication -s fibreAngle setExprFields -dict "$meshDir/setFibreAngleDict"

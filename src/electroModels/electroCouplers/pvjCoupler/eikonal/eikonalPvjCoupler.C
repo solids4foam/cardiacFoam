@@ -114,7 +114,7 @@ void eikonalPvjCoupler::preparePrimaryCoupling(scalar t0, scalar dt)
         mapper_.setSeedOffsets
         (
             *primaryDomain_.activationMetricPtr(),
-            primaryDomain_.frontCoefficientPtr()->value(),
+            *primaryDomain_.frontCoefficientPtr(),
             seedProfile_ == "curvedFront"
         );
         seedOffsetsSet_ = true;

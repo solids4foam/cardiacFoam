@@ -97,6 +97,11 @@ monodomainPurkinjeBidirectionalBatchedCuda  slab  monodomainPurkinjeReactionDiff
 monodomainPurkinjeBidirectionalBatchedHostParallel  slab  monodomainPurkinjeReactionDiffusionBidirectional  pass  ionicProperties:ionicModel=BuenoOroviocompactBatched  ionicProperties:ODESolver={~solver~RL1;~substeps~10;~}  ionicProperties:batchedBackend=host  conductionSystemProperties:purkinjeNetwork/ionic/ionicModel=BuenoOroviocompactBatched  conductionSystemProperties:purkinjeNetwork/ionic/ODESolver={~solver~RL1;~substeps~10;~}  conductionSystemProperties:purkinjeNetwork/ionic/batchedBackend=host  np=2
 monodomainPurkinjeBidirectionalBatchedCudaParallel  slab  monodomainPurkinjeReactionDiffusionBidirectional  pass  ionicProperties:ionicModel=BuenoOroviocompactBatched  ionicProperties:ODESolver={~solver~RL1;~substeps~10;~}  ionicProperties:batchedBackend=cuda  conductionSystemProperties:purkinjeNetwork/ionic/ionicModel=BuenoOroviocompactBatched  conductionSystemProperties:purkinjeNetwork/ionic/ODESolver={~solver~RL1;~substeps~10;~}  conductionSystemProperties:purkinjeNetwork/ionic/batchedBackend=cuda  np=2  needs=cuda
 monodomainPurkinjeRestitutionEikonal   slab  monodomainPurkinjeRestitutionEikonal   pass
+# The junctions of this network couple to two ionicModels blocks, TNNP and
+# Courtemanche; each takes the resting voltage of its own tissue
+monodomainPurkinjeRestitutionEikonalIonicModels  slab  monodomainPurkinjeRestitutionEikonalIonicModels  pass  post=junctionRestingVoltages
+# The junctions rest at the pre-paced tissue voltage
+monodomainPurkinjeRestitutionEikonalPrePacing  slab  monodomainPurkinjeRestitutionEikonalPrePacing  pass
 # Bidomain myocardium excited through the junctions only (no tissue stimulus)
 bidomainPurkinjeReactionDiffusion      slab  bidomainPurkinjeReactionDiffusion      pass
 eikonalPurkinje                        slab  eikonalPurkinje                        pass
@@ -121,6 +126,14 @@ eikonalECGGradientCheck                slab  eikonalECG                         
 eikonalECGRegionStates                 slab  eikonalECGRegionStates                 pass
 # personalizedTemplates with a different ionic model on each half of the slab
 eikonalECGIonicModels                  slab  eikonalECGIonicModels                  pass
+# c0 blocks on the two halves of that slab: with the single value in both,
+# with a slower right half, and the latter in parallel
+eikonalC0BlocksEqual                   slab  eikonalECGIonicModels                  pass  myocardiumProperties:c0={left~{cellZone~left;~value~60;}~right~{cellZone~right;~value~60;}}
+eikonalC0Blocks                        slab  eikonalECGIonicModels                  pass  myocardiumProperties:c0={left~{cellZone~left;~value~60;}~right~{cellZone~right;~value~40;}}
+eikonalC0BlocksParallel                slab  eikonalECGIonicModels                  pass  np=2  myocardiumProperties:c0={left~{cellZone~left;~value~60;}~right~{cellZone~right;~value~40;}}
+# The junctions lie between the two halves: each seeded cell takes its own c0
+eikonalC0BlocksPurkinje                slab  eikonalC0BlocksPurkinje                pass
+eikonalC0BlocksPurkinjeEqual           slab  eikonalC0BlocksPurkinje                pass  myocardiumProperties:c0/right/value=60
 
 # ---- Bath (extracellular potential domain) and torso ECG ------------------
 bathBidomain                           bath  bathBidomain                           pass
@@ -248,6 +261,7 @@ bidomainParallel                       slab  bidomain                           
 eikonalParallel                        slab  eikonal                                pass  np=2
 monodomainPurkinjeReactionDiffusionParallel slab monodomainPurkinjeReactionDiffusion pass np=2
 monodomainPurkinjeRestitutionEikonalParallel slab monodomainPurkinjeRestitutionEikonal pass np=2
+monodomainPurkinjeRestitutionEikonalIonicModelsParallel  slab  monodomainPurkinjeRestitutionEikonalIonicModels  pass  np=2  post=junctionRestingVoltages
 monodomainPurkinjeIonicExportParallel  slab  monodomainPurkinjeReactionDiffusion    pass  np=2  conductionSystemProperties:purkinjeNetwork/outputVariables={export~(IcouplingSource~Vm~v);}
 eikonalPurkinjeParallel                slab  eikonalPurkinje                        pass  np=2
 eikonalPurkinjeSeedFlat                slab  eikonalPurkinje                        pass  conductionSystemProperties:purkinjeNetwork/coupling/seedProfile=flat
@@ -284,6 +298,10 @@ monodomainSbdf2Restart                 slab  monodomainSbdf2                    
 # Each ionicModels block reads back its own <Model>State.<block>
 monodomainIonicModelsRestart           slab  monodomainIonicModels                  pass  post=restartLatestTime
 monodomainIonicModelsRestartParallel   slab  monodomainIonicModels                  pass  np=3  post=restartLatestTime
+monodomainPurkinjeRestitutionEikonalIonicModelsRestart  slab  monodomainPurkinjeRestitutionEikonalIonicModels  pass  post=restartLatestTime
+# The uninterrupted run to the restart's end time: the edit reaches
+# system/controlDict through its path from constant/
+monodomainPurkinjeRestitutionEikonalIonicModelsUninterrupted  slab  monodomainPurkinjeRestitutionEikonalIonicModels  pass  ../system/controlDict:endTime=0.01
 # The ionicHeterogeneity field (0/t, regions and a gradient axis) is static:
 # the restart reads it from 0, where it is, not from the restart time
 monodomainHeterogeneityRestart         slab  monodomainHeterogeneity                pass  post=restartLatestTime
@@ -387,6 +405,10 @@ ionicModelsBlockWithoutCells           slab  monodomainIonicModels       fail:ne
 ionicModelsReversedRange               slab  monodomainIonicModels       fail:with~min~<=~max  ionicProperties:ionicModels/right={field~t;range~(1~0);ionicModel~BuenoOrovio;tissue~epicardialCells;}
 ionicModelsWithoutBlocks               slab  monodomainIonicModels       fail:ionicModels~has~no~blocks  ionicProperties:ionicModels={}
 ionicModelsVerificationModel           slab  monodomainIonicModels       fail:verification~model~is~not~available~with~ionicModels  myocardiumProperties:verificationModel={type~manufacturedFDAMonodomainVerifier;}
+# c0 blocks select their cells as ionicModels blocks do; the exact solution of
+# an eikonal verification model has a single c0
+eikonalC0BlocksCellsInNoBlock          slab  eikonalECGIonicModels       fail:myocardium~cells~belong~to~no~block  myocardiumProperties:c0={left~{cellZone~left;~value~60;}}
+eikonalC0BlocksVerificationModel       slab  eikonalECGIonicModels       fail:c0~blocks~cannot~be~verified  myocardiumProperties:c0={left~{cellZone~left;~value~60;}~right~{cellZone~right;~value~60;}}  myocardiumProperties:verificationModel={type~manufacturedEikonalVerifier;}
 
 # ---- Electromechanics ---------------------------------------------------
 # The coupling passes values by cell index: the same mesh in both regions runs;

@@ -195,6 +195,8 @@ differs from its siblings only in the dictionaries of its models.
 | [`idealizedHeart/electroHeart/monodomain`](idealizedHeart/electroHeart/monodomain/README.md) | Run whole-ventricle electrophysiology with a Purkinje network and pseudo-ECG: monodomain tissue, monodomain Purkinje cable | lightweight or full | `full` (human tree) |
 | [`idealizedHeart/electroHeart/hybrid`](idealizedHeart/electroHeart/hybrid/README.md) | The same heart with an eikonal restitution Purkinje network | lightweight or full | `full` (human tree) |
 | [`idealizedHeart/electroHeart/eikonal`](idealizedHeart/electroHeart/eikonal/README.md) | The same heart with eikonal tissue and network and the eikonal ECG | lightweight or full | `full` (human tree) |
+| [`idealizedHeart/squareHeart/eikonal`](idealizedHeart/squareHeart/eikonal/README.md) | Activate a four-chamber 2D heart: atria and ventricles insulated from each other and joined by a conduction network with an AV delay, all eikonal | lightweight or full | `full` |
+| [`idealizedHeart/squareHeart/monodomain`](idealizedHeart/squareHeart/monodomain/README.md) | The same heart with monodomain tissue, Courtemanche atria and TNNP ventricles: the atrial wave starts the network, which activates the ventricles | lightweight or full | `full` |
 | [`idealizedHeart/idealizedTorso/leadField`](idealizedHeart/idealizedTorso/leadField/README.md) | Run one beat of the bidomain ventricles inside an idealized torso, with the body-surface ECG from lead fields (one-way) | full only, with PETSc | `full` (expected skip in lightweight mode; with the limited Laplacian) |
 | [`idealizedHeart/idealizedTorso/bath`](idealizedHeart/idealizedTorso/bath/README.md) | The same, with one `phiE` over the heart and the torso (two-way) | lightweight or full | `none` (the heart-bath interface: `bathBidomain/slab`) |
 | [`idealizedHeart/idealizedTorso/torsoDefibrillation`](idealizedHeart/idealizedTorso/torsoDefibrillation/README.md) | The same bath, restarted from a re-entry state, with a biphasic shock from an anterior to a grounded posterior pad | lightweight or full | `full` (pad potential during the pulse, `Vm` polarisation and its return after the pulse) |
@@ -300,7 +302,7 @@ the real solver. A case passes when
 and `FOAM Warning` lines are counted on the case line without failing it.
 `Alltest` checks no values.
 
-In lightweight mode 29 cases run.
+In lightweight mode 31 cases run.
 
 ### Markers
 

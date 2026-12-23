@@ -29,8 +29,8 @@ The couplers that pass data between electrical domains, and the interfaces the d
     `reactionDiffusionPvjCoupler`.
   - `seedProfile` (`eikonalPvjCoupler`, default `front`): the seed time of the support
     cells. `flat` holds them at the terminal time; `front` adds `rho/c0` and `curvedFront`
-    the source-free radial solution, with `rho` the metric distance to the terminal. A
-    time away from the terminal depends on `pvjRadius` linearly for `flat`, through a
+    the source-free radial solution, with `rho` the metric distance to the terminal and
+    `c0` that of the cell. A time away from the terminal depends on `pvjRadius` linearly for `flat`, through a
     logarithm for `front`, and not at all for `curvedFront`. The eikonal myocardium holds
     a seed until the equation reaches the cell earlier (first arrival), from the second
     outer iteration on, so it needs PIMPLE `nOuterCorrectors` of at least 2.
@@ -99,11 +99,14 @@ gaussian  w = exp(-4.5 r^2/R^2), truncated at R
 cosine    w = (1 + cos(pi r/R))/2     (value and slope vanish at R)
 ```
 
-`eikonalMonodomainPvjCoupler` shifts its voltage template by the tissue resting
-potential (the first tissue cell's state at a cold start), so a quiescent node
-drives no junction current. With `pvjCouplingScheme implicit`,
-`reactionDiffusionPvjCoupler` writes the junction current the tissue received,
-`G (Vn' - <V'>)`, from the solved voltages.
+`eikonalMonodomainPvjCoupler` shifts its voltage template at each junction to
+the resting potential of the tissue there, so a quiescent node drives no
+junction current, also where the junctions of one network meet different ionic
+models. The shift is `<Vm_3D>_i` at the first time step of a cold start, after
+any pre-pacing, and is kept for the whole run: start from tissue at rest, and
+pre-pace an ionic model whose initial states are not settled. With
+`pvjCouplingScheme implicit`, `reactionDiffusionPvjCoupler` writes the junction
+current the tissue received, `G (Vn' - <V'>)`, from the solved voltages.
 
 ## Folders
 

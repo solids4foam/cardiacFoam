@@ -17,6 +17,10 @@ idealizedHeart/
 ├── electroMechHeart/  sequential electromechanical coupling
 │   ├── monodomain/
 │   └── eikonal/
+├── squareHeart/       four chambers in a 2D slice, insulated atria and ventricles
+│   ├── mesh/          builds the mesh, the insulating wall and the network
+│   ├── eikonal/       eikonal tissue and network
+│   └── monodomain/    monodomain tissue, eikonal network started by the atria
 ├── idealizedTorso/    the bidomain heart in an idealized torso, body-surface ECG
 │   ├── leadField/     heart-only bidomain, ECG from lead fields
 │   ├── bath/          heart and torso phiE solved together
@@ -33,7 +37,8 @@ idealizedHeart/
 Every case directory (one holding `Allrun`) is self-contained: its electro
 dictionaries are plain files in its `constant/`, with no variant files or
 links, and everything its `Allrun` runs is inside it or in `mesh/` and
-`prepareHeartMesh` (the regression runner copies only those). The `setup/`
+`prepareHeartMesh`, or in `squareHeart/mesh/` for the `squareHeart` cases (the
+regression runner copies only those). The `setup/`
 plotting scripts of a parent directory are for finished runs only. Cases that run the same heart with another model are siblings under
 one directory, whose `README.md` describes what they share.
 
@@ -95,6 +100,11 @@ same mesh: `monodomain` (TNNP ionic model in each cell) and `eikonal` (TNNP
 single-cell templates). See its README for mechanical boundary conditions
 and calibration caveats.
 
+## `squareHeart/`
+
+A whole heart, atria and ventricles, as a 2D slice of hex cells with its own
+mesh: see [`squareHeart/README.md`](squareHeart/README.md).
+
 ## `idealizedTorso/`
 
 The bidomain ventricles inside an idealized torso (blood, lungs, chest wall,
@@ -117,6 +127,8 @@ Two techniques for injecting a pathology into the model —
 | Case | Tier |
 | --- | --- |
 | `electroHeart/monodomain`, `electroHeart/hybrid`, `electroHeart/eikonal` | `full`, each on the human tree |
+| `squareHeart/eikonal` | `full`, serial and parallel |
+| `squareHeart/monodomain` | `full`, parallel |
 | `electroMechHeart/monodomain` | `full`, an expected skip in `lightweight` build mode |
 | `electroMechHeart/eikonal` | `none` |
 | `pathos/conductionBlock` | `full`: `lbbb` and `rbbb` |

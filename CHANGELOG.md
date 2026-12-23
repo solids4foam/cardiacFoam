@@ -12,6 +12,15 @@ breaks existing cases with **Breaking**.
 
 ### Added
 
+- Tutorial `idealizedHeart/squareHeart/eikonal`: a four-chamber heart as a 2D
+  slice of hex cells, atria and ventricles insulated from each other and joined
+  by a conduction network with an AV delay, solved in two eikonal passes.
+- Tutorial `idealizedHeart/squareHeart/monodomain`: the same heart with
+  monodomain tissue, Courtemanche atria and TNNP ventricles. The atrial wave
+  starts the network, which activates the ventricles through its junctions.
+- `c0` of `myocardiumModel eikonal` can be a dictionary of blocks, one value per
+  `cellZone` or field range, so that each cell type has its own front
+  coefficient. A single value works as before.
 - Configuration checks of every ionic model as a scalar single cell against
   its batched model (RL1, 100 substeps), Vm within 0.15 mV over 30 ms. A line
   of `comparisons` takes an optional fifth field, the file's name in the
@@ -276,6 +285,11 @@ breaks existing cases with **Breaking**.
 
 ### Fixed
 
+- `eikonalMonodomainPvjCoupler` runs with `ionicModels` blocks, and shifts its
+  voltage template at each junction to the resting potential of the tissue
+  there, after any pre-pacing, instead of one cell's value for the whole
+  network. `vmTemplateOffset.<network>` holds one value per junction; a restart
+  file with a single value is read as that value at every junction.
 - `Allwmake` no longer reports a build error because of a Clang warning in the
   log of `modules/solids4foam` that quotes a line containing `largestError /`.
 - `TNNP` and `TNNPcompactBatched`: the `s` gate of the transient outward

@@ -164,7 +164,7 @@ Foam::wordList Foam::compositeIonicModel::blockNames
     if (result.empty())
     {
         FatalIOErrorInFunction(blocksDict)
-            << "ionicModels has no blocks." << exit(FatalIOError);
+            << blocksDict.dictName() << " has no blocks." << exit(FatalIOError);
     }
 
     return result;
@@ -205,7 +205,8 @@ Foam::labelList Foam::compositeIonicModel::cellBlocks
         if (fullBlock[celli] >= 0)
         {
             FatalErrorInFunction
-                << "ionicModels: cell " << celli << " belongs to blocks '"
+                << blocksDict.dictName() << ": cell " << celli
+                << " belongs to blocks '"
                 << blockNames[fullBlock[celli]] << "' and '" << blockNames[k]
                 << "'." << exit(FatalError);
         }
@@ -221,7 +222,8 @@ Foam::labelList Foam::compositeIonicModel::cellBlocks
         if (byZone == byField)
         {
             FatalIOErrorInFunction(blockDict)
-                << "ionicModels block '" << blockNames[k] << "' needs either "
+                << blocksDict.dictName() << " block '" << blockNames[k]
+                << "' needs either "
                 << "'cellZone' or 'field' with 'range'."
                 << exit(FatalIOError);
         }
@@ -234,7 +236,7 @@ Foam::labelList Foam::compositeIonicModel::cellBlocks
             if (zoneId < 0)
             {
                 FatalErrorInFunction
-                    << "ionicModels block '" << blockNames[k]
+                    << blocksDict.dictName() << " block '" << blockNames[k]
                     << "' specifies cellZone '" << zoneName
                     << "' but it does not exist on mesh '" << mesh.name()
                     << "'." << exit(FatalError);
@@ -252,8 +254,9 @@ Foam::labelList Foam::compositeIonicModel::cellBlocks
             if (range.size() != 2 || range[0] > range[1])
             {
                 FatalIOErrorInFunction(blockDict)
-                    << "ionicModels block '" << blockNames[k] << "': range "
-                    << "must be two values (min max) with min <= max, got "
+                    << blocksDict.dictName() << " block '" << blockNames[k]
+                    << "': range must be two values (min max) "
+                    << "with min <= max, got "
                     << range << exit(FatalIOError);
             }
 
@@ -283,6 +286,31 @@ Foam::labelList Foam::compositeIonicModel::cellBlocks
     }
 
     return fullBlock;
+}
+
+
+void Foam::compositeIonicModel::checkAllAssigned
+(
+    const labelUList& blockOfCell,
+    const dictionary& blocksDict
+)
+{
+    label nUnassigned = 0;
+    for (const label k : blockOfCell)
+    {
+        if (k < 0)
+        {
+            ++nUnassigned;
+        }
+    }
+    reduce(nUnassigned, sumOp<label>());
+
+    if (nUnassigned)
+    {
+        FatalErrorInFunction
+            << blocksDict.dictName() << ": " << nUnassigned
+            << " myocardium cells belong to no block." << exit(FatalError);
+    }
 }
 
 
