@@ -24,6 +24,25 @@ ODESolver
 `constants` and `initialStates` override the values by name. The resting
 sarcomere length is `AC_SL0` (2.2 um) at a stretch of 1.
 
+| Constant | Value | Unit |
+|---|---|---|
+| `AC_LA` | 1.25 | um |
+| `AC_LM` | 1.65 | um |
+| `AC_LB` | 0.18 | um |
+| `AC_SL0` | 2.2 | um |
+| `AC_mu` | 10 | - |
+| `AC_gamma` | 12 | - |
+| `AC_Q` | 2 | - |
+| `AC_Kd0` | 0.381 | uM |
+| `AC_alphaKd` | -0.571 | uM/um |
+| `AC_Koff` | 100 | 1/s |
+| `AC_Kbasic` | 13 | 1/s |
+| `AC_mu0_fP` | 32.653 | 1/s |
+| `AC_mu1_fP` | 0.778 | 1/s |
+| `AC_r0` | 134.31 | 1/s |
+| `AC_alpha` | 25.184 | - |
+| `AC_a_XB` | 22.894e3 | kPa |
+
 | Output | Meaning |
 |---|---|
 | `AV_Ta` | active tension [kPa] |

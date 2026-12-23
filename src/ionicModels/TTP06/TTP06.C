@@ -81,7 +81,6 @@ Foam::TTP06::TTP06
     RATES_(num)
 {
 
-    // First, set tissue using base logic and overrides
     ionicModel::setTissueFromDict();
     forAll(STATES_, i)
     {
@@ -107,7 +106,6 @@ Foam::TTP06::TTP06
 }
 
 
-
 // * * * * * * * * * * * * * * * * Destructor  * * * * * * * * * * * * * * * //
 
 Foam::TTP06::~TTP06()
@@ -122,13 +120,7 @@ Foam::List<Foam::word> Foam::TTP06::supportedTissueTypes() const
 }
 
 
-// ------------------------------------------------------------------------- //
-//  Native voltage units and end-of-step current
-// ------------------------------------------------------------------------- //
-Foam::scalarField& Foam::TTP06::constants
-(
-    const label integrationPtI
-) const
+Foam::scalarField& Foam::TTP06::constants(const label integrationPtI) const
 {
     if (!HETEROGENEOUS_CONSTANTS_.empty())
     {
@@ -213,8 +205,9 @@ Foam::scalarField Foam::TTP06::initialStatesForTissue
 }
 
 
-
-
+// ------------------------------------------------------------------------- //
+//  Native voltage units and end-of-step current
+// ------------------------------------------------------------------------- //
 const Foam::ionicModelFamilyInfo& Foam::TTP06::familyInfo() const
 {
     return TTP06FamilyInfo();
@@ -361,7 +354,7 @@ void Foam::TTP06::sweepCurrent
 
         ::TTP06computeVariables
         (
-            0.0,                       // VOI
+            0.0,
             CONSTANTS_.data(),
             RATESI.data(),
             STATESI.data(),

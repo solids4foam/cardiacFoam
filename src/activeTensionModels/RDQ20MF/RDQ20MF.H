@@ -21,6 +21,9 @@ Class
 Description
     Mean-field RDQ20 active-tension model of Regazzoni et al. (2020),
     20 states.
+    Port of models_cpp/model_RDQ20_MF.cpp of the authors' code,
+    https://github.com/FrancescoRegazzoni/cardiac-activation
+    (MIT License, Copyright (c) 2020 Francesco Regazzoni; text in README.md).
 
 SourceFiles
     RDQ20MF.C

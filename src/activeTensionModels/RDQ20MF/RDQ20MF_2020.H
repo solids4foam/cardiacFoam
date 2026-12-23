@@ -18,6 +18,9 @@ License
 Description
     Equations of the RDQ20-MF active-tension model, human body-temperature
     parameters.
+    Port of models_cpp/model_RDQ20_MF.cpp of the authors' code,
+    https://github.com/FrancescoRegazzoni/cardiac-activation
+    (MIT License, Copyright (c) 2020 Francesco Regazzoni; text in README.md).
 
 Reference
     Regazzoni F, Dede L, Quarteroni A (2020).
@@ -97,22 +100,22 @@ static const char* RDQ20MFCONSTANTS_NAMES[NUM_CONSTANTS] =
 
 inline void RDQ20MFinitConsts(double* CONSTANTS, double* STATES)
 {
-    CONSTANTS[AC_LA] = 1.25; // um
-    CONSTANTS[AC_LM] = 1.65; // um
-    CONSTANTS[AC_LB] = 0.18; // um
-    CONSTANTS[AC_SL0] = 2.2; // um
-    CONSTANTS[AC_mu] = 10; // -
-    CONSTANTS[AC_gamma] = 12; // -
-    CONSTANTS[AC_Q] = 2; // -
-    CONSTANTS[AC_Kd0] = 0.381; // uM
-    CONSTANTS[AC_alphaKd] = -0.571; // uM/um
-    CONSTANTS[AC_Koff] = 100; // 1/s
-    CONSTANTS[AC_Kbasic] = 13; // 1/s
-    CONSTANTS[AC_mu0_fP] = 32.653; // 1/s
-    CONSTANTS[AC_mu1_fP] = 0.778; // 1/s
-    CONSTANTS[AC_r0] = 134.31; // 1/s
-    CONSTANTS[AC_alpha] = 25.184; // -
-    CONSTANTS[AC_a_XB] = 22.894e3; // kPa
+    CONSTANTS[AC_LA] = 1.25;
+    CONSTANTS[AC_LM] = 1.65;
+    CONSTANTS[AC_LB] = 0.18;
+    CONSTANTS[AC_SL0] = 2.2;
+    CONSTANTS[AC_mu] = 10;
+    CONSTANTS[AC_gamma] = 12;
+    CONSTANTS[AC_Q] = 2;
+    CONSTANTS[AC_Kd0] = 0.381;
+    CONSTANTS[AC_alphaKd] = -0.571;
+    CONSTANTS[AC_Koff] = 100;
+    CONSTANTS[AC_Kbasic] = 13;
+    CONSTANTS[AC_mu0_fP] = 32.653;
+    CONSTANTS[AC_mu1_fP] = 0.778;
+    CONSTANTS[AC_r0] = 134.31;
+    CONSTANTS[AC_alpha] = 25.184;
+    CONSTANTS[AC_a_XB] = 22.894e3;
 
     for (int i = 0; i < NUM_STATES; ++i)
     {
@@ -170,10 +173,8 @@ inline void RDQ20MFevaluate
     const double lambdaRate
 )
 {
-    // Probability below which the published code sets a conditional rate to 0
     const double minProbability = 1e-12;
 
-    // Index of the regulatory unit state (left, centre, right, troponin)
     const auto ru = [](const int l, const int c, const int r, const int b)
     {
         return 8*l + 4*c + 2*r + b;
@@ -184,8 +185,6 @@ inline void RDQ20MFevaluate
     const double gamma = CONSTANTS[AC_gamma];
     const double gammaPow[3] = {1.0, gamma, gamma*gamma};
 
-    // Flux out of each state by a transition of the centre tropomyosin (T)
-    // and of the troponin (C)
     double fluxT[16];
     double fluxC[16];
     double permissivity = 0;
@@ -221,8 +220,6 @@ inline void RDQ20MFevaluate
         }
     }
 
-    // Mean-field rates of the outer units, given their own state a and that
-    // of the centre unit c
     double rateL[2][2];
     double rateR[2][2];
     for (int a = 0; a < 2; ++a)
@@ -275,7 +272,6 @@ inline void RDQ20MFevaluate
     const double kNP =
         1 - permissivity >= minProbability ? fluxNP/(1 - permissivity) : 0.0;
 
-    // Shortening velocity
     const double v = -lambdaRate;
     const double r = CONSTANTS[AC_r0] + CONSTANTS[AC_alpha]*std::fabs(v);
 

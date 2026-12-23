@@ -68,7 +68,7 @@ the tension model together with an ionic model:
 | Model | Requires | Provides |
 | --- | --- | --- |
 | `NashPanfilov`, `NashPanfilovBatched` | voltage | tension |
-| `LandNiederer`, `LandNiedererBatched` | calcium | tension |
+| `LandNiederer`, `LandNiedererBatched` | calcium | tension, troponin binding rate |
 | `LandNiedererTWorld`, `LandNiedererTWorldBatched` | calcium | tension, troponin binding rate |
 | `RDQ20MF` | calcium | tension, troponin binding rate |
 | `ManufacturedElectromechanics` | — | — |
@@ -120,6 +120,10 @@ The tension of a coupled cell is reported in kPa; the electromechanical model ap
 - its equations are in s; the rates given to a cell system are in 1/ms
 - its troponin binding rate is the net binding flux over the 16 joint states
 - no batched version
+- in electromechanics it takes calcium, the fibre stretch and its rate (limited
+  to `maxLambdaRate`) and gives `Ta` in kPa to the solid, on the host
+- above a stretch of 1.28 its calcium dissociation constant is not positive and
+  the run stops
 
 ### `ManufacturedElectromechanics`
 

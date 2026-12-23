@@ -66,6 +66,7 @@ The tension models keep a clamp only where a run can reach it. Those that remain
 | `LandNiederer`, `LandNiedererTWorld` (scalar and batched) | `TRPN` (`Ca_TRPN`) floored at 1e-15 (1e-12) before `TRPN^(-nperm/2)` | reached at the start: `TRPN` starts at 0, where the power is undefined; the published `min(100, ...)` then gives the same factor |
 | the same four models and `RDQ20MF` | stretch rate limited to `+-maxLambdaRate` (`activeTensionModel/landStretchRate.H`) | the mechanics predictor can produce unphysical stretch rates that destabilise the coupled solve |
 | `RDQ20MF` | a conditional rate is 0 when its state has a probability below 1e-12 | published; reached at the start, where all units are in one state |
+| `RDQ20MF` | the run stops at a stretch above 1.28 | the calcium dissociation constant is not positive there; the published law has no meaning |
 | `LandNiederer` | `XS`, `XW`, `TRPN >= 0`, `lambda <= 1.2`, `Lfac >= 0`, `dl <= 0.2` | published (Land 2017) |
 
 ## Device functor of a mounted model

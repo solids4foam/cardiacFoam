@@ -129,7 +129,7 @@ protected:
         //- Runtime type information
         OverrideTypeName("TTP06");
 
-        //- Tissue types supported by this model (endo / M / epi)
+        //- Tissue types supported by this model
         virtual List<word> supportedTissueTypes() const override;
 
         //- Per-point constants accessor (heterogeneous when configured)
@@ -154,12 +154,13 @@ protected:
         ) const override;
         virtual List<word> supportedDimensions() const override
         {
-            return {}; //No dimensions flag
+            return {};
         }
 
         // Constructors
 
-            //- Construct given a dictionary, the number of integration points and a
+            //- Construct from a dictionary, the number of integration points, the
+            //  initial time step and whether the ODE solver integrates Vm
             TTP06
             (
                 const dictionary& dict,
