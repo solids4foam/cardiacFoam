@@ -244,6 +244,15 @@ protected:
         scalarField& Im
     ) override;
 
+    //- The current at the device states with the supplied Vm, evaluated
+    //  on the device; the states and their rates are left as they are
+    virtual void evaluateIonicCurrent
+    (
+        const scalar t,
+        const scalarField& Vm,
+        scalarField& Im
+    ) override;
+
     virtual void prepareIOAccess
     (
         const wordList& requestedNames,

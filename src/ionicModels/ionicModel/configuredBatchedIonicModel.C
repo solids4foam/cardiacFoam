@@ -141,6 +141,48 @@ void configuredBatchedIonicModel::describeStateUpdates()
 
 
 #ifdef HAS_CUDA
+void configuredBatchedIonicModel::evaluateIonicCurrent
+(
+    const scalar t,
+    const scalarField& Vm,
+    scalarField& Im
+)
+{
+    const deviceInterval& s = interval_;
+    // Before the first device interval, with states changed on the host, or
+    // for a model that integrates its own voltage: on the host
+    if
+    (
+        !useDevice_ || !cuda_.allocated || cuda_.hostDirty
+     || s.N == 0 || s.N != nCells() || s.solveVm
+    )
+    {
+        batchedIonicModel::evaluateIonicCurrent(t, Vm, Im);
+        return;
+    }
+
+    cudaPhase refresh(profileCudaPhases_, "cardiac::ionic.cuda.currentRefresh");
+    const std::size_t N = static_cast<std::size_t>(s.N);
+    scalarField vmState(s.N);
+    forAll(vmState, cellI)
+    {
+        vmState[cellI] = vmToState(Vm[cellI]);
+    }
+    cuda_.beginTrialRow
+    (
+        vmState.cdata(), static_cast<std::size_t>(s.vmStateI), N
+    );
+    batchedDeviceArgs args = s.args;
+    args.t = t*timeScaleFactor();
+    args.dt = 0.0;
+    args.rates = cuda_.trialRates();
+    metadata_.deviceLauncher(batchedDeviceKernel::rates, args);
+    launchBatchedScaleIonKernel(args);
+    cuda_.downloadIm(Im.data(), N);
+    cuda_.endTrialRow(static_cast<std::size_t>(s.vmStateI), N);
+}
+
+
 void configuredBatchedIonicModel::prepareIOAccess
 (
     const wordList& requestedNames,

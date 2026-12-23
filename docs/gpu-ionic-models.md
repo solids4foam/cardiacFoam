@@ -91,8 +91,9 @@ time in `cardiac::ionic.advance` (the ionic update, on either backend),
   on voltage alone are computed in the first substep and reused in the others.
   Aliev-Panfilov has no such coefficient.
 - With `solutionAlgorithm implicit` and the SBDF2 scheme the solver asks for
-  the ionic current at the new voltage. That evaluation runs on the host and
-  brings all states back every time step.
+  the ionic current at the new voltage. That evaluation runs on the device:
+  one voltage row goes up and the current comes down; the device states and
+  their rates are left as they are.
 - A model's cell count is fixed when it is built. A mesh that changes during
   the run (adaptive refinement, load balancing) is not supported by the batched
   models, on either backend.

@@ -119,6 +119,10 @@ breaks existing cases with **Breaking**.
 
 ### Changed
 
+- With `timeCouplingScheme sbdf2`, the ionic current at the new voltage of a
+  batched model on the device is evaluated on the device, no longer on the
+  host with all states brought back every time step. Fields are unchanged;
+  restart states change at round-off.
 - Batched ionic models on the device no longer copy what nothing reads: the
   hot-path support array with every state read-back, the voltage row under
   `sbdf2` (the extrapolant overwrites it), and the ionic current of an
