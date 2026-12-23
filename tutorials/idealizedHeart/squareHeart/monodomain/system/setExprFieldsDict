@@ -1,0 +1,50 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v1912                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      setExprFieldsDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Tissue tensor G = ST I + (SL - ST) f f^T, f along the fibre, with the
+// conductivities [S/m] of the atria above y = 60 mm and the ventricles below.
+
+readFields      ( fibreAngle );
+
+expressions
+(
+    Conductivity
+    {
+        field       Conductivity;
+
+        variables
+        (
+            "SL = pos().y() > 0.06 ? 0.89 : 0.168"
+            "ST = pos().y() > 0.06 ? 0.245 : 0.056"
+        );
+
+        expression
+        #{
+            symmTensor
+            (
+                ST + (SL - ST)*sqr(cos(fibreAngle)),
+                (SL - ST)*cos(fibreAngle)*sin(fibreAngle),
+                0,
+                ST + (SL - ST)*sqr(sin(fibreAngle)),
+                0,
+                ST
+            )
+        #};
+    }
+);
+
+// ************************************************************************* //

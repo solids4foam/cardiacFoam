@@ -1,0 +1,41 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v1912                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      myocardiumProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+myocardiumModel     monodomain;
+
+sealedHeartBoundary true;
+
+// 0/Conductivity is written by setExprFields
+conductivitySource field;
+chi         [ 0 -1 0 0 0 0 0 ] 140000;
+cm          [ -1 -4 4 0 0 2 0 ] 0.01;
+
+solutionAlgorithm implicit;
+
+electrophysicsAdvanceScheme staggeredElectrophysicsAdvanceScheme;
+
+// Sinus node: a 3 mm box in the roof of the right atrium, paced at t = 0
+externalStimulus
+{
+    stimulusLocationMin  (0.0065 0.087 0);
+    stimulusLocationMax  (0.0095 0.090 0.00025);
+    stimulusDuration     2e-3;
+    stimulusIntensity    50000;
+    stimulusStartTime    0;
+}
+
+// ************************************************************************* //

@@ -127,6 +127,7 @@ Two techniques for injecting a pathology into the model —
 | --- | --- |
 | `electroHeart/monodomain`, `electroHeart/hybrid`, `electroHeart/eikonal` | `full`, each on the human tree |
 | `squareHeart/eikonal` | `full`, serial and parallel |
+| `squareHeart/monodomain` | `full`, parallel |
 | `electroMechHeart/monodomain` | `full`, an expected skip in `lightweight` build mode |
 | `electroMechHeart/eikonal` | `none` |
 | `pathos/conductionBlock` | `full`: `lbbb` and `rbbb` |

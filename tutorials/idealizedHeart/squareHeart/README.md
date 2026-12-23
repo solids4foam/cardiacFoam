@@ -11,6 +11,7 @@ that reaches the ventricles through the AV delay.
 | Case | Tissue | Network |
 |---|---|---|
 | [`eikonal`](eikonal/README.md) | eikonal | eikonal, started at the atrial time by a second pass |
+| [`monodomain`](monodomain/README.md) | monodomain | eikonal, started by the atrial wave |
 
 ## Regression
 
