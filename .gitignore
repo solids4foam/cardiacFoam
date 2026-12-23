@@ -18,6 +18,8 @@ log.Allcheck
 *.bak[0-9][0-9]
 *.orig
 *.orig[0-9][0-9]
+# ...except the initial fields that a mesh step would rewrite in 0/
+!tutorials/**/0.orig/
 \#*\#
 
 # file-browser settings - anywhere

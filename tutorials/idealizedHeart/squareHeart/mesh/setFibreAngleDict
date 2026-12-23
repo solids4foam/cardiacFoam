@@ -1,0 +1,40 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| cardiacFoam: the OpenFOAM heart project                                     |
+| Version:     v0.1                                                           |
+| Web:         https://cardiacFoam.github.io                                  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      setFibreAngleDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Fibre angle to the x axis [rad]: along each wall, and 30 degrees to the
+// insulating wall in the 56-63 mm strips on its two sides.
+
+readFields      ();
+
+expressions
+(
+    fibreAngle
+    {
+        field       fibreAngle;
+        create      true;
+        dimensions  [0 0 0 0 0 0 0];
+
+        variables
+        (
+            "y = 1000*pos().y()"
+        );
+
+        expression
+        #{
+            (y < 10 || y > 87) ? 0 : ((y > 56 && y < 63) ? pi()/6 : pi()/2)
+        #};
+    }
+);
+
+// ************************************************************************* //
