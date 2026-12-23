@@ -172,10 +172,12 @@ close:1e-7:1e-15  monodomainPseudoECG            monodomainPseudoECGRecomputed  
 # Every ionic model: the batched model (Batch kernel, RL1 with 100 substeps)
 # against the scalar one (maths function, RKF45), Vm within 0.15 mV. Measured:
 # at most 0.07 mV; with 1 substep 0.6 to 4 mV, falling with the substep
+# Fabbri paces itself and does not beat within the run: 0.46 mV of drift,
+# so 1e-3 mV (measured 4e-5 mV)
 close:0:0.15  singleCellScalarAlievPanfilov  singleCellFineAlievPanfilov  postProcessing/AlievPanfilov_myocyte_S1_1000.txt  postProcessing/AlievPanfilovcompactBatched_myocyte_S1_1000.txt
 close:0:0.15  singleCellScalarBuenoOrovio    singleCellFineBuenoOrovio    postProcessing/BuenoOrovio_endocardialCells_S1_1000.txt  postProcessing/BuenoOroviocompactBatched_endocardialCells_S1_1000.txt
 close:0:0.15  singleCellScalarCourtemanche   singleCellFineCourtemanche   postProcessing/Courtemanche_myocyte_S1_1000.txt  postProcessing/CourtemanchecompactBatched_myocyte_S1_1000.txt
-close:0:0.15  singleCellScalarFabbri         singleCellFineFabbri         postProcessing/Fabbri_myocyte_S1_1000.txt  postProcessing/FabbricompactBatched_myocyte_S1_1000.txt
+close:0:1e-3  singleCellScalarFabbri         singleCellFineFabbri         postProcessing/Fabbri_myocyte_S1_1000.txt  postProcessing/FabbricompactBatched_myocyte_S1_1000.txt
 close:0:0.15  singleCellScalarGaur           singleCellFineGaur           postProcessing/Gaur_myocyte_S1_1000.txt  postProcessing/GaurcompactBatched_myocyte_S1_1000.txt
 close:0:0.15  singleCellScalarGrandi         singleCellFineGrandi         postProcessing/Grandi_myocyte_S1_1000.txt  postProcessing/GrandicompactBatched_myocyte_S1_1000.txt
 close:0:0.15  singleCellScalarPerisYague     singleCellFinePerisYague     postProcessing/PerisYague_myocyte_S1_1000.txt  postProcessing/PerisYaguecompactBatched_myocyte_S1_1000.txt
