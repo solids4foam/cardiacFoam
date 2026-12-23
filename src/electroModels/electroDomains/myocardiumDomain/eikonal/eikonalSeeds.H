@@ -68,7 +68,7 @@ public:
 
     //- Fill T from the seeds by graph relaxation at the fastest speed
     //  c0 sqrt(max diag M)
-    void prePopulate(const volTensorField& M, const dimensionedScalar& c0);
+    void prePopulate(const volTensorField& M, const volScalarField& c0);
 
     //- First arrival: release a held seed the equation reaches earlier, hold it
     //  again once it activates later

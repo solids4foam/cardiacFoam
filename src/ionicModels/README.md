@@ -167,6 +167,22 @@ apply to both. The initial voltage is read after this mapping.
 
 Each myocardium cell and Purkinje node starts from its ionic model's initial state, `Vm` included; with `ionicModels`, each block from its own model. A `Vm` file at the start time replaces that `Vm`, a restart state replaces the states (and `Vm`, without a `Vm` file), and pre-pacing seeds the paced states. A `restitutionEikonalSolver1D` network starts at its template's resting potential. An eikonal myocardium and an `eikonalSolver1D` network solve activation times only: exporting or coupling their `Vm` stops with an error.
 
+### Stimulus units
+
+The entries of `singleCellStimulus` are in the units of the model's own
+equations. `stim_start`, `stim_duration` and the two periods are in the
+model's time, and `stim_amplitude` is in the model's voltage per unit of its
+time.
+
+| Model | Time unit | Voltage unit | Amplitude that fires the cell |
+|---|---|---|---|
+| `AlievPanfilov` | 12.9 ms | 100 mV | 0.4 for 1 time unit |
+| `BuenoOrovio` | 1 ms | 85.7 mV | 0.4 for 1 ms |
+| `Fabbri` | 1 ms | 1 mV | none: the cell paces itself |
+| all others | 1 ms | 1 mV | 60 for 1 ms |
+
+With `AlievPanfilov`, `stim_start 20` is therefore a start at 258 ms.
+
 ### Several models in one myocardium
 
 An `ionicModels` block in `ionicProperties`, in place of a top-level `ionicModel`, gives each region its own model, for example atrial and ventricular cells on one mesh. Each block selects its cells by a `cellZone`, or by a `field` and a `range (min max)`; every myocardium cell belongs to exactly one block. A block holds the same keys as a single-model `ionicProperties` (`ionicModel`, `tissue`, `ionicHeterogeneity`, `ionicConstantOverrides`, `outputVariables`), read by that block's model. Keys set outside `ionicModels`, such as the [ODE solver settings](../cellOdeModels/README.md#model-settings), apply to every block. A regional `ODESolver` replaces the entire inherited solver block. Its method must be one of the block's model family: a batched model in a block that inherits `RKF45` needs an `ODESolver` of its own.
@@ -181,6 +197,32 @@ ionicModels
 ```
 
 Each block writes its restart state to `<Model>State.<block>`, and beside it `ionicModelCells.<block>`, the cell of each of its rows; `redistributeRestartState` moves both, and a restart stops if the two do not match the block's cells. With a myocardium `cellZone`, `redistributeRestartState` does not yet move block states and warns that a restart from that time lacks them. Exported variables are written per cell from that cell's model, and are zero where the model has no such variable. Pre-pacing paces one single cell per block and main tissue, from the block's own dictionary, and seeds that block's cells. Verification models and `eikonalMonodomainPvjCoupler` stop with an error when `ionicModels` is set. [purkinjeRestitution2D](../../tutorials/electrophysiologyProtocols/purkinjeRestitution2D/README.md) (`monodomain` variant) runs a Courtemanche half and a BuenoOrovio half.
+
+### Front coefficient for the eikonal
+
+`c0 = CV/sqrt(M)`, `M = sigma/(chi Cm)`, is the front coefficient an eikonal
+myocardium takes to reproduce the conduction velocity of an ionic model. It
+depends on the model and its state, not on the conductivity or the fibre
+direction. The values, in s^-1/2, are the mesh-converged velocities of
+monodomain cables with cells of 0.0125 to 0.05 mm, at 0.1334 S/m,
+`chi` 140000 1/m and `cm` 0.01 F/m^2:
+
+| Model | First beat | Paced at 1 Hz |
+| --- | --- | --- |
+| `TNNP` (epicardial) | 62 | 63 |
+| `ToRORd_dynCl` (epicardial) | 57 | 57 |
+| `TWorld` (epicardial) | 72 | 71 |
+| `BuenoOrovio` (epicardial) | 73 | 74 |
+| `Gaur` | 63 | 66 |
+| `Courtemanche` | 49 | 49 |
+| `Grandi` | 55 | 45 |
+| `PerisYague` | 60 | 62 |
+| `Stewart` | 89 | |
+| `Trovato` | 56 | 57 |
+| `AlievPanfilov` | 50 | 50 |
+
+A velocity from a coarser monodomain mesh carries that mesh's error, which
+differs along and across the fibre, so it does not give a `c0`.
 
 ### Differences from the published models
 

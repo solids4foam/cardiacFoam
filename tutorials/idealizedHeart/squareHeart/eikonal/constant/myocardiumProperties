@@ -23,7 +23,13 @@ sealedHeartBoundary true;
 conductivitySource  field;
 chi         [ 0 -1 0 0 0 0 0 ] 140000;
 cm          [ -1 -4 4 0 0 2 0 ] 0.01;
-c0          [ 0 0 -0.5 0 0 0 0 ] 29.7;
+
+// Front coefficient [s^-1/2] of the ionic model of each tissue
+c0
+{
+    atria      { cellZone atria;      value 49; }    // Courtemanche
+    ventricles { cellZone ventricles; value 62; }    // TNNP
+}
 
 eikonalAdvectionDiffusionApproach true;
 useGraphPrePopulation true;

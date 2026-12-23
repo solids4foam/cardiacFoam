@@ -803,22 +803,7 @@ void generateWithWeights
             compositeIonicModel::cellBlocks(mesh, blocksDict, names)
         );
 
-        label nUnassigned = 0;
-        for (const label k : blockOf)
-        {
-            if (k < 0)
-            {
-                ++nUnassigned;
-            }
-        }
-        reduce(nUnassigned, sumOp<label>());
-
-        if (nUnassigned)
-        {
-            FatalErrorInFunction
-                << "ionicModels: " << nUnassigned << " cells belong to no "
-                << "block." << exit(FatalError);
-        }
+        compositeIonicModel::checkAllAssigned(blockOf, blocksDict);
 
         templates.clear();
         weights.clear();

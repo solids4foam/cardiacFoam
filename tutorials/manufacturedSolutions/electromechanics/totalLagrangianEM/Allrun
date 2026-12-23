@@ -13,6 +13,8 @@ Usage: ${0##*/} [parallel] [OPTION]...
 Options (parameters are written to local/ and included by the dictionaries):
   parallel                  decomposePar per region, run cardiacFoam in parallel
   -N n                      cells per unit length of the cube (default 20)
+  -Nsolid n                 cells per unit length of the solid mesh (default N);
+                            if not N, electroSolidMapping cellVolumeWeight
   -dt x                     time step
   -endTime x                end time (default 0.1)
 
@@ -24,6 +26,7 @@ USAGE
 
 parallel=false
 N=20
+Nsolid=
 dt=
 endTime=0.1
 
@@ -57,6 +60,10 @@ do
         -N)
             needValue "$@"; N="$2"; shift
             positiveInteger -N "$N"
+            ;;
+        -Nsolid)
+            needValue "$@"; Nsolid="$2"; shift
+            positiveInteger -Nsolid "$Nsolid"
             ;;
         -dt)
             needValue "$@"; dt="$2"; shift
@@ -129,9 +136,17 @@ case "$(uname -s)" in
         ;;
 esac
 
-# One mesh for both regions
+# One mesh for both regions, unless the solid has its own number of cells
 runApplication blockMesh -dict system/blockMeshDict.3D
 cp -r constant/polyMesh constant/electro/
+if [ "${Nsolid:-$N}" != "$N" ]
+then
+    echo "N $Nsolid;" > local/mesh
+    echo "electroSolidMapping cellVolumeWeight;" > local/mapping
+    # Split the solid in y; the electro mesh is split in x
+    echo "n (1 6 1);" > local/solidDecomposition
+    runApplication -s solid blockMesh -dict system/blockMeshDict.3D
+fi
 cp -r constant/polyMesh constant/solid/
 
 if [ "$(uname -s)" = Darwin ]

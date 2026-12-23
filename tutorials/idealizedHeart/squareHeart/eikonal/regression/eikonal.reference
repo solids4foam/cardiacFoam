@@ -5,13 +5,13 @@
 # then on the atrial and ventricular sides of the insulating wall (A1, V1, A2,
 # V2), and at the AV entry and the first left ventricular junction of the
 # network; electrode potentials [V] in the P wave, the QRS complex and the T wave.
-probe  postProcessing/activationProbes/0/activationTime  1  2  0.0462318  1e-4
-probe  postProcessing/activationProbes/0/activationTime  1  3  0.0489608  1e-4
-probe  postProcessing/activationProbes/0/activationTime  1  4  0.241535   1e-4
-probe  postProcessing/activationProbes/0/activationTime  1  5  0.0730874  1e-4
-probe  postProcessing/activationProbes/0/activationTime  1  6  0.239091   1e-4
-probe  postProcessing/purkinjeNetwork.dat  1  node0_activationTime   0.0462318    1e-4
-probe  postProcessing/purkinjeNetwork.dat  1  node11_activationTime  0.154932561  1e-4
-probe  postProcessing/eikonalECG.dat  0.03   R  -1.77102977e-05  9e-7
-probe  postProcessing/eikonalECG.dat  0.18   F   5.15505016e-05  2.6e-6
-probe  postProcessing/eikonalECG.dat  0.447  F  -2.73776688e-05  1.4e-6
+probe  postProcessing/activationProbes/0/activationTime  1  2  0.044483   1e-4
+probe  postProcessing/activationProbes/0/activationTime  1  3  0.0477009  1e-4
+probe  postProcessing/activationProbes/0/activationTime  1  4  0.217042   1e-4
+probe  postProcessing/activationProbes/0/activationTime  1  5  0.0709131  1e-4
+probe  postProcessing/activationProbes/0/activationTime  1  6  0.210549   1e-4
+probe  postProcessing/purkinjeNetwork.dat  1  node0_activationTime   0.044483     1e-4
+probe  postProcessing/purkinjeNetwork.dat  1  node11_activationTime  0.153183761  1e-4
+probe  postProcessing/eikonalECG.dat  0.03   R  -6.84980717e-06  3.5e-7
+probe  postProcessing/eikonalECG.dat  0.18   F   2.20152033e-05  1.1e-6
+probe  postProcessing/eikonalECG.dat  0.447  F  -9.69332179e-06  4.8e-7

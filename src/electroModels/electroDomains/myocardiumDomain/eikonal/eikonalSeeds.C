@@ -165,18 +165,18 @@ void eikonalSeeds::warnUnconstrainedRegions() const
 void eikonalSeeds::prePopulate
 (
     const volTensorField& M,
-    const dimensionedScalar& c0
+    const volScalarField& c0
 )
 {
     scalarField& T = T_.primitiveFieldRef();
 
-    scalar maxMdiag = 0;
+    scalar CV_est = 0;
     forAll(M, cellI)
     {
-        maxMdiag = max(maxMdiag, max(M[cellI].xx(), max(M[cellI].yy(), M[cellI].zz())));
+        const scalar maxMdiag = max(M[cellI].xx(), max(M[cellI].yy(), M[cellI].zz()));
+        CV_est = max(CV_est, c0[cellI] * Foam::sqrt(maxMdiag + SMALL));
     }
-    reduce(maxMdiag, maxOp<scalar>());
-    const scalar CV_est = c0.value() * Foam::sqrt(maxMdiag + SMALL);
+    reduce(CV_est, maxOp<scalar>());
 
     forAll(T, cellI) { if (T[cellI] < 0) T[cellI] = GREAT; }
     T_.correctBoundaryConditions();
