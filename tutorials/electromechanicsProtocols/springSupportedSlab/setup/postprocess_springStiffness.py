@@ -21,9 +21,9 @@
 #----------------------------------------------------------------------------#
 """Summarise finished springSupportedSlab cases.
 
-Every subdirectory of --input-dir that holds a finished case is read. The
-script writes springStiffness_summary.csv and springStiffness.png to
---output-dir.
+Every finished case below --input-dir is read, at any depth, and named after
+the subdirectory of --input-dir that holds it. The script writes
+springStiffness_summary.csv and springStiffness.png to --output-dir.
 """
 
 from __future__ import annotations
@@ -81,7 +81,7 @@ def readColumns(path: Path) -> np.ndarray:
     return np.array(rows)
 
 
-def readCase(case: Path) -> dict:
+def readCase(name: str, case: Path) -> dict:
     pp = case / "postProcessing"
     tD, dMin = readVectorSeries(next(pp.glob("solid/D_xMin/*/surfaceFieldValue.dat")))
     _, dMax = readVectorSeries(next(pp.glob("solid/D_xMax/*/surfaceFieldValue.dat")))
@@ -100,7 +100,7 @@ def readCase(case: Path) -> dict:
     forceScale = ta[:, 1:].max()*A0
 
     return {
-        "name": case.name,
+        "name": name,
         "kEnds": k,
         "deltaT": readParameter(case, "deltaT"),
         "t": t,
@@ -161,12 +161,12 @@ def plot(cases: list[dict], outFile: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input-dir", type=Path, required=True,
-                        help="directory whose subdirectories are finished cases")
+                        help="directory with one subdirectory per case")
     parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args()
 
-    cases = [readCase(c) for c in sorted(args.input_dir.iterdir())
-             if (c / "postProcessing" / "solid" / "D_xMin").is_dir()]
+    cases = [readCase(d.relative_to(args.input_dir).parts[0], d.parents[2])
+             for d in sorted(args.input_dir.rglob("postProcessing/solid/D_xMin"))]
     if not cases:
         raise SystemExit(f"no finished cases found under {args.input_dir}")
     cases.sort(key=lambda c: (-c["kEnds"], -c["deltaT"]))

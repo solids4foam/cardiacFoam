@@ -23,6 +23,10 @@ breaks existing cases with **Breaking**.
   tets and lowers the error; on meshes without tets the result is unchanged.
   Owners of a field publish the conormals with
   `sealedWallPolicy::publishConormals`; the eikonal myocardium does (#126).
+- `electroSolidMapping` in `electroMechanicalProperties` selects how the active
+  tension and the fibre stretch pass between the electro and solid meshes. The
+  default and so far only type, `directMap`, passes them by cell index, as
+  before; existing cases need no change (#97).
 - Troponin feedback for `TNNP` and `Gaur`, scalar and batched, and from
   `LandNiederer` and `LandNiedererBatched`: with `troponinFeedback yes` the
   tension model's troponin binding rate replaces the ionic model's own
@@ -123,6 +127,9 @@ breaks existing cases with **Breaking**.
   hot-path support array with every state read-back, the voltage row under
   `sbdf2` (the extrapolant overwrites it), and the ionic current of an
   `eikonalIonic` step. Results are unchanged.
+- `electroModel` uses the `dynamicFvMesh` of its region if one is already
+  registered, as solids4foam's `solidModel` does, instead of always reading a
+  second mesh.
 - The eikonal tutorials `sphericalShell`, `coupled1D3DSphere`, the Niederer
   benchmark, `electroHeart/eikonal` and `electroMechHeart/eikonal` use
   `sealedWallLeastSquares hybrid` for `grad(activationTime)`. Results on hex meshes are unchanged; on tets they
@@ -255,6 +262,10 @@ breaks existing cases with **Breaking**.
   Newton still fails with it; with `start gauss` it needs enough corrections
   to converge the gradient in each evaluation. The outer iteration converges
   to the same result as before (#126).
+- `springSupportedSlab`: the stiffness sweep `sweep_springStiffness.json` names
+  its case folder and the file of each swept entry, and
+  `postprocess_springStiffness.py` also finds finished cases nested below the
+  case directories.
 - `purkinjeRestitution2D/retrograde`: the full-tier reference takes the
   second-beat activation times the code gives (15 µs later).
 - `ToRORd_dynClBatched` mounted with a tension model no longer normalises

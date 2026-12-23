@@ -20,7 +20,7 @@ Class
 
 Description
     Base class of the electro-mechanical coupling: owns an electroModel and a
-    solidModel in separate regions.
+    solidModel in separate regions, and the electroSolidMapping between them.
 
 Author
     Philip Cardiff, UCD. All rights reserved.
@@ -39,6 +39,7 @@ SourceFiles
 #include "runTimeSelectionTables.H"
 #include "electroModel.H"
 #include "solidModel.H"
+#include "electroSolidMapping.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -64,6 +65,9 @@ class electroMechanicalModel
 
         //- Solid solver
         autoPtr<solidModel> solid_;
+
+        //- Mapping of cell values between the electro and solid meshes
+        autoPtr<electroSolidMapping> mapping_;
 
 
     // Private Member Functions
@@ -177,6 +181,12 @@ public:
             solidModel& solid()
             {
                 return solid_();
+            }
+
+            //- Return the mapping between the electro and solid meshes
+            const electroSolidMapping& mapping() const
+            {
+                return mapping_();
             }
 
         // Edit

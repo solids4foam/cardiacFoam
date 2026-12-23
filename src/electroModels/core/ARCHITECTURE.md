@@ -134,6 +134,10 @@ electroStateDomain
 `constant/[region/]electroProperties` (`electroDictionaries::readElectroModel`)
 and dispatches to a registered `electroModel` subtype.
 
+The model uses the `dynamicFvMesh` of its region if one is already registered
+in `Time`, and reads the mesh otherwise, as solids4foam's `solidModel` does.
+A mesh that it did not create must outlive the model.
+
 `electrophysiologyModel` is registered once, under `electrophysiology` — the
 same top-level wrapper is used for all myocardium-centred spatial workflows.
 `singleCellSolver` is registered under `singleCell` in the same table and
