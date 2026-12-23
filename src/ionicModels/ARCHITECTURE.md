@@ -105,7 +105,7 @@ A standalone scalar model advances its own state rows with its own
 rate as `VmRateSI * vmInputScale()/timeScale()`, in native voltage per native
 time. Batched models advance with the fixed `euler`, `RL1` or `RL2`
 method of their `ODESolver` block.
-Manufactured models and device kernels keep their own execution.
+The scalar manufactured models keep their own execution.
 
 ## Cell ODE capability
 
@@ -281,7 +281,10 @@ the single-cell solver and each pre-paced single cell are built through it.
 The wrappers in `verificationModels/` differ from the physiological models in
 two ways: they select by `dimension` instead of tissue type, and they expose
 verification metadata through `verificationFamily()` and
-`geometricDimension()`. `monodomainFDAManufactured` also has a batched form.
+`geometricDimension()`. `monodomainFDAManufactured` also has a batched form,
+`monodomainFDAManufacturedBatched`, which advances on the host and on the
+device like the other batched models and adds its manufactured source to the
+returned current.
 Each is used by the verifier of the same family in `src/verificationModels`
 (`monodomainFDAManufactured` by `manufacturedFDAMonodomainVerifier`, and
 likewise for the bidomain and bath-bidomain wrappers), not as a standalone

@@ -384,9 +384,9 @@ regression_init "Configuration checks" "" "${reportArgs[@]+"${reportArgs[@]}"}"
 # whose checks did not both run is recorded as skipped.
 runComparison()
 {
-    local relation="$1" nameA="$2" nameB="$3" file="$4"
+    local relation="$1" nameA="$2" nameB="$3" file="$4" fileOfB="${5:-$4}"
     local label="${relation} ${nameA} ${nameB}" missing
-    local fileA="${runRoot}/${nameA}/${file}" fileB="${runRoot}/${nameB}/${file}"
+    local fileA="${runRoot}/${nameA}/${file}" fileB="${runRoot}/${nameB}/${fileOfB}"
 
     for missing in "${nameA}" "${nameB}"; do
         if [[ ! -d "${runRoot}/${missing}" ]]; then
@@ -452,10 +452,10 @@ do
 done
 compareTool="${compareTool}/applications/scripts/cardiacCompareCases"
 
-while IFS=$' \t' read -r relation nameA nameB file; do
+while IFS=$' \t' read -r relation nameA nameB file fileOfB; do
     [[ -z "${relation}" || "${relation}" == \#* ]] && continue
     isSelected "${nameA}" && isSelected "${nameB}" || continue
-    runComparison "${relation}" "${nameA}" "${nameB}" "${file}"
+    runComparison "${relation}" "${nameA}" "${nameB}" "${file}" "${fileOfB}"
 done < "${caseDir}/comparisons"
 
 regression_finish

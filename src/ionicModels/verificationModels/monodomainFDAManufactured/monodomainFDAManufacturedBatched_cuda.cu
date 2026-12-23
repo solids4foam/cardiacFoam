@@ -1,227 +1,83 @@
 /*---------------------------------------------------------------------------*\
 License
     This file is part of cardiacFoam.
+
+    cardiacFoam is free software: you can redistribute it and/or modify it
+    under the terms of the GNU General Public License as published by the
+    Free Software Foundation, either version 3 of the License, or (at your
+    option) any later version.
+
+    cardiacFoam is distributed in the hope that it will be useful, but
+    WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+    General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with cardiacFoam.  If not, see <http://www.gnu.org/licenses/>.
+
 \*---------------------------------------------------------------------------*/
 
-#include <cuda_runtime.h>
-#include <cstdio>
-#include <cstdlib>
-
 #include "monodomainFDAManufacturedBatch.H"
+#include "batchedIonicKernels.H"
 
 namespace Foam
 {
 namespace
 {
-    constexpr int blockSize = 256;
-
-    inline int nBlocks(const int N)
+    struct monodomainFDAManufacturedStateTables
     {
-        return (N + blockSize - 1)/blockSize;
-    }
+        static constexpr int nStates = NUM_STATES;
+        static constexpr const ionicGate* gates = nullptr;
+        static constexpr int nGates = 0;
+        static constexpr const ionicFastState* fastStates = nullptr;
+        static constexpr int nFastStates = 0;
+        static constexpr const ionicCoupledPair* coupledPairs = nullptr;
+        static constexpr int nCoupledPairs = 0;
+    };
 
-    __global__ void monodomainFDAManufacturedBatchKernel
-    (
-        const double* __restrict__ CONSTANTS,
-        const int N,
-        const double* __restrict__ STATES,
-        double* __restrict__ RATES,
-        double* __restrict__ SUPPORT
-    )
+    struct monodomainFDAManufacturedDeviceRates
     {
-        const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
-        if (cellI >= N)
-        {
-            return;
-        }
+        static constexpr int nConstants = NUM_CONSTANTS;
+        static constexpr int blockSize = 256;
+        static constexpr bool reuseVoltageSupport = false;
+        static constexpr bool fusedEuler = false;
+        static constexpr bool fusedRushLarsen = false;
+        typedef const double* statePointer;
+        typedef monodomainFDAManufacturedStateTables tables;
 
-        monodomainFDAManufacturedComputeBatch
+        template<bool gateSupport, bool reuse>
+        __device__ static void evaluate
         (
-            N, cellI, cellI + 1, CONSTANTS,
-            STATES, RATES, SUPPORT
-        );
-    }
-
-
-    __global__ void monodomainFDAManufacturedEulerStepKernel
-    (
-        double* __restrict__ STATES,
-        const double* __restrict__ RATES,
-        const double dt,
-        const int N,
-        const int nStates,
-        const bool solveVm,
-        const int vmStateI
-    )
-    {
-        const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
-        if (cellI >= N)
+            const double t,
+            const double* constants,
+            const int N,
+            const int cellI,
+            statePointer states,
+            double* rates,
+            double* support,
+            const bool solveVm,
+            const StimulusProtocolPOD& stimulus,
+            const double*,
+            const int
+        )
         {
-            return;
+            monodomainFDAManufacturedComputeBatch
+            (
+                t, constants, N, cellI, cellI + 1,
+                states, rates, support, solveVm, stimulus
+            );
         }
-
-        for (int stateI = 0; stateI < nStates; ++stateI)
-        {
-            if (!solveVm && stateI == vmStateI)
-            {
-                continue;
-            }
-
-            const int idx = stateI*N + cellI;
-            STATES[idx] += dt*RATES[idx];
-        }
-    }
-
-
-    __global__ void monodomainFDAManufacturedScaleIonKernel
-    (
-        const double* __restrict__ SUPPORT,
-        double* __restrict__ Im,
-        const double scale,
-        const int N,
-        const int IionSlot
-    )
-    {
-        const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
-        if (cellI >= N)
-        {
-            return;
-        }
-
-        Im[cellI] = scale*SUPPORT[IionSlot*N + cellI];
-    }
-
-
-    __global__ void monodomainFDAManufacturedSetVmKernel
-    (
-        double* __restrict__ STATES,
-        const double* __restrict__ VM_START,
-        const double* __restrict__ VM_RATE,
-        const double modelTimeOffset,
-        const int N,
-        const int vmStateI
-    )
-    {
-        const int cellI = blockIdx.x*blockDim.x + threadIdx.x;
-        if (cellI >= N)
-        {
-            return;
-        }
-
-        STATES[vmStateI*N + cellI] =
-            VM_START[cellI] + modelTimeOffset*VM_RATE[cellI];
-    }
+    };
 }
 
 
-void launchMonodomainFDAManufacturedBatchKernel
+void launchMonodomainFDAManufacturedDevice
 (
-    const double* d_CONSTANTS,
-    const int N,
-    const double* d_STATES,
-    double* d_RATES,
-    double* d_SUPPORT
+    const batchedDeviceKernel kernel,
+    const batchedDeviceArgs& args
 )
 {
-    monodomainFDAManufacturedBatchKernel<<<nBlocks(N), blockSize>>>
-    (
-        d_CONSTANTS, N, d_STATES, d_RATES, d_SUPPORT
-    );
-    const cudaError_t err = cudaGetLastError();
-    if (err != cudaSuccess)
-    {
-        fprintf
-        (
-            stderr,
-            "[cardiacFoam CUDA] manufactured batch kernel failed: %s\n",
-            cudaGetErrorString(err)
-        );
-        std::abort();
-    }
-}
-
-
-void launchMonodomainFDAManufacturedEulerStepKernel
-(
-    double* d_STATES,
-    const double* d_RATES,
-    const double dt,
-    const int N,
-    const int nStates,
-    const bool solveVm,
-    const int vmStateI
-)
-{
-    monodomainFDAManufacturedEulerStepKernel<<<nBlocks(N), blockSize>>>
-    (
-        d_STATES, d_RATES, dt, N, nStates, solveVm, vmStateI
-    );
-    const cudaError_t err = cudaGetLastError();
-    if (err != cudaSuccess)
-    {
-        fprintf
-        (
-            stderr,
-            "[cardiacFoam CUDA] manufactured Euler kernel failed: %s\n",
-            cudaGetErrorString(err)
-        );
-        std::abort();
-    }
-}
-
-
-void launchMonodomainFDAManufacturedScaleIonKernel
-(
-    const double* d_SUPPORT,
-    double* d_Im,
-    const double scale,
-    const int N,
-    const int IionSlot
-)
-{
-    monodomainFDAManufacturedScaleIonKernel<<<nBlocks(N), blockSize>>>
-    (
-        d_SUPPORT, d_Im, scale, N, IionSlot
-    );
-    const cudaError_t err = cudaGetLastError();
-    if (err != cudaSuccess)
-    {
-        fprintf
-        (
-            stderr,
-            "[cardiacFoam CUDA] manufactured current kernel failed: %s\n",
-            cudaGetErrorString(err)
-        );
-        std::abort();
-    }
-}
-
-
-void launchMonodomainFDAManufacturedSetVmKernel
-(
-    double* d_STATES,
-    const double* d_VM_START,
-    const double* d_VM_RATE,
-    const double modelTimeOffset,
-    const int N,
-    const int vmStateI
-)
-{
-    monodomainFDAManufacturedSetVmKernel<<<nBlocks(N), blockSize>>>
-    (
-        d_STATES, d_VM_START, d_VM_RATE, modelTimeOffset, N, vmStateI
-    );
-    const cudaError_t err = cudaGetLastError();
-    if (err != cudaSuccess)
-    {
-        fprintf
-        (
-            stderr,
-            "[cardiacFoam CUDA] manufactured Vm extrapolation kernel failed: %s\n",
-            cudaGetErrorString(err)
-        );
-        std::abort();
-    }
+    batchedDeviceLaunch<monodomainFDAManufacturedDeviceRates>(kernel, args);
 }
 
 } // End namespace Foam
