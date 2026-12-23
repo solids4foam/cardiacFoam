@@ -66,6 +66,10 @@ protected:
 
     // Protected Member Functions
 
+        //- True if the points were read from a later time than the faces: a
+        //  solid that moves its mesh writes the deformed points
+        static bool movedOnDisk(const fvMesh& mesh);
+
         //- Stop unless the fields have one value per cell of their mesh
         void checkFieldSizes
         (
@@ -140,19 +144,22 @@ public:
                 return solidMesh_;
             }
 
+            //- Return the points of the undeformed mesh
+            static pointField referencePoints(const fvMesh& mesh);
+
 
         // Mapping
         //  A mapping sets every value of the field it returns: the previous
         //  values can be in other units
 
-            //- Map cell values of the electro mesh to the solid mesh
+            //- Map the active tension of the electro cells to the solid cells
             virtual void electroToSolid
             (
                 const scalarField& electroField,
                 scalarField& solidField
             ) const = 0;
 
-            //- Map cell values of the solid mesh to the electro mesh
+            //- Map the fibre stretch of the solid cells to the electro cells
             virtual void solidToElectro
             (
                 const scalarField& solidField,

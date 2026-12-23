@@ -12,6 +12,13 @@ breaks existing cases with **Breaking**.
 
 ### Added
 
+- Configuration checks of every ionic model as a scalar single cell against
+  its batched model (RL1, 100 substeps), Vm within 0.15 mV over 30 ms. A line
+  of `comparisons` takes an optional fifth field, the file's name in the
+  second check (#195).
+- Configuration checks for a Purkinje network whose `ionic` block selects a batched
+  model, with the tissue's, on the host and on the GPU (serial and two ranks),
+  compared within rtol 1e-8.
 - Troponin feedback on the device: a mounted ionic and tension cell system
   with `troponinFeedback yes` runs on the GPU (TNNP, Gaur, T-World), the ionic
   kernels reading the binding-rate row of the tension model.
@@ -25,8 +32,10 @@ breaks existing cases with **Breaking**.
   `sealedWallPolicy::publishConormals`; the eikonal myocardium does (#126).
 - `electroSolidMapping` in `electroMechanicalProperties` selects how the active
   tension and the fibre stretch pass between the electro and solid meshes. The
-  default and so far only type, `directMap`, passes them by cell index, as
-  before; existing cases need no change (#97).
+  default, `directMap`, passes them by cell index, as before; existing cases
+  need no change. `cellVolumeWeight` averages over the common volume of the
+  cells, so that the two regions can have different meshes, e.g. a fine electro
+  mesh and a coarser solid mesh, and different decompositions (#97).
 - Troponin feedback for `TNNP` and `Gaur`, scalar and batched, and from
   `LandNiederer` and `LandNiedererBatched`: with `troponinFeedback yes` the
   tension model's troponin binding rate replaces the ionic model's own
@@ -123,6 +132,14 @@ breaks existing cases with **Breaking**.
 
 ### Changed
 
+- **Breaking:** the restart file of the active-tension model
+  (`<Model>State`) is in the electro region, whose cells it describes, not in
+  the solid region. A restart of an older run stops and names the file to
+  move, in each processor directory of a parallel run.
+- Batched ionic models on the device no longer copy what nothing reads: the
+  hot-path support array with every state read-back, the voltage row under
+  `sbdf2` (the extrapolant overwrites it), and the ionic current of an
+  `eikonalIonic` step. Results are unchanged.
 - `electroModel` uses the `dynamicFvMesh` of its region if one is already
   registered, as solids4foam's `solidModel` does, instead of always reading a
   second mesh.
@@ -249,6 +266,11 @@ breaks existing cases with **Breaking**.
 
 ### Fixed
 
+- `TNNP` and `TNNPcompactBatched`: the `s` gate of the transient outward
+  current follows ten Tusscher et al. (2004) in endocardial and M cells. The
+  endocardial steady state is `1/(1 + exp((V + 28)/5))`, and M cells use the
+  epicardial gate. The lowest voltage of the early notch rises by about
+  0.5 mV in endocardial cells and 2 mV in M cells (single cell, 1 Hz).
 - The eikonal Newton solver (`eikonalNonlinearSolver newton`) converges with
   `nonOrthogonalFixedValue` walls on non-orthogonal meshes and the
   `sealedWallLeastSquares` gradient. The wall values of the gradient took the

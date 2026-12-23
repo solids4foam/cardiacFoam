@@ -21,6 +21,7 @@ License
 #include "addToRunTimeSelectionTable.H"
 #include "fibreStretch.H"
 #include "dictionaryKeyCheck.H"
+#include "restartStateIO.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -143,12 +144,32 @@ sequentialElectroMechanical::sequentialElectroMechanical
     }
 
     const bool activeTensionRestarted =
-        activeTensionModel_->readRestartState(solid().mesh());
+        activeTensionModel_->readRestartState(electro().mesh());
+
+    // Older runs wrote the tension states in the solid region
+    const fileName oldState
+    (
+        restartStateIO::path
+        (
+            solid().mesh(), activeTensionModel_->type() + "State"
+        )
+    );
+    if (!activeTensionRestarted && isFile(oldState))
+    {
+        FatalErrorInFunction
+            << "The active tension states are read from the region "
+            << electro().mesh().name() << ". Move " << oldState << " to "
+            << restartStateIO::path(electro().mesh(), oldState.name())
+            << exit(FatalError);
+    }
 
     if (activeTensionRestarted)
     {
         updateLambda();
-        activeTensionModel_->refreshRestartState(solid().mesh(), lambdaField_);
+        activeTensionModel_->refreshRestartState
+        (
+            electro().mesh(), lambdaField_
+        );
         if (activeTensionModel_->restartTension(electroTa_))
         {
             updateTa();
@@ -219,7 +240,7 @@ sequentialElectroMechanical::sequentialElectroMechanical
 void sequentialElectroMechanical::writeFields(const Time& runTime)
 {
     electroMechanicalModel::writeFields(runTime);
-    activeTensionModel_->writeRestartState(solid().mesh());
+    activeTensionModel_->writeRestartState(electro().mesh());
 }
 
 

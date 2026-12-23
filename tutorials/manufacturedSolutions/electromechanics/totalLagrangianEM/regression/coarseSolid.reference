@@ -1,0 +1,13 @@
+# Reference grammar: tutorials/regression/lib.sh.
+# summary <key> <expected> <tolerance>; error    Vm         L1        0.000360105  3.60e-06
+error    Vm         L2        0.000490418  4.90e-06
+error    Vm         Linf      0.00138085   1.38e-05
+error    D          L1        5.99542e-05  6.00e-07
+error    D          L2        8.40722e-05  8.41e-07
+error    D          Linf      0.000364966  3.65e-06
+error    lambda     L1        0.000323919  3.24e-06
+error    lambda     L2        0.000514181  5.14e-06
+error    lambda     Linf      0.00384202   3.84e-05
+error    Ta         L1        10.4693      1.05e-01
+error    Ta         L2        14.5545      1.46e-01
+error    Ta         Linf      54.1938      5.42e-01

@@ -197,7 +197,7 @@ void cellReaction::advanceBound
         if (cells.onDevice())
         {
             cells.observeDevice(to);
-            member.endReactions(b.current);
+            member.endReactions(current ? &b.current : nullptr);
             b.tension.setSize(cells.size());
             cells.deviceSignal(CouplingSignal::ACTIVE_TENSION, b.tension);
             for (label local=0; local<cells.size(); ++local)

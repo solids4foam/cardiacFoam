@@ -358,27 +358,23 @@ CONSTANTS[g_to] = (tissueFlag == 3)
           ? 0.073
           : 0.294;
 
-// Tissue-dependent algebraic parameters, promoted from hot-path branches in
-// TNNPcomputeRates / TNNPcomputeVariables so the per-cell tissue type is
-// resolved once here rather than re-branched on every call. Original branch:
-// only tissueFlag == 1 (epi) selects the first set; M-cells and endo share
-// the second set.
+// s gate: endocardial cells have their own set, epicardial and M cells share one
 {
-    const bool isEpi = (tissueFlag == 1);
+    const bool isEndo = (tissueFlag == 3);
 
-    CONSTANTS[sInfPrefactor]    = isEpi ?    1.00000 :    1.10000;
-    CONSTANTS[sInfShift]        = isEpi ?   20.00000 :   28.00000;
-    CONSTANTS[sInfScale]        = isEpi ?    5.00000 :    6.00000;
+    CONSTANTS[sInfPrefactor]    = 1.00000;
+    CONSTANTS[sInfShift]        = isEndo ?   28.00000 :   20.00000;
+    CONSTANTS[sInfScale]        = 5.00000;
 
-    CONSTANTS[tauSGaussAmp]     = isEpi ?   85.00000 : 1000.00000;
-    CONSTANTS[tauSGaussShift]   = isEpi ?   45.00000 :   67.00000;
-    CONSTANTS[tauSGaussWidth]   = isEpi ?  320.00000 : 1000.00000;
+    CONSTANTS[tauSGaussAmp]     = isEndo ? 1000.00000 :   85.00000;
+    CONSTANTS[tauSGaussShift]   = isEndo ?   67.00000 :   45.00000;
+    CONSTANTS[tauSGaussWidth]   = isEndo ? 1000.00000 :  320.00000;
 
-    CONSTANTS[tauSSigmoidAmp]   = isEpi ?    5.00000 :    0.00000;
-    CONSTANTS[tauSSigmoidShift] = isEpi ?  -20.00000 :    0.00000;
-    CONSTANTS[tauSSigmoidScale] = isEpi ?    5.00000 :    1.00000;
+    CONSTANTS[tauSSigmoidAmp]   = isEndo ?    0.00000 :    5.00000;
+    CONSTANTS[tauSSigmoidShift] = isEndo ?    0.00000 :  -20.00000;
+    CONSTANTS[tauSSigmoidScale] = isEndo ?    1.00000 :    5.00000;
 
-    CONSTANTS[tauSOffset]       = isEpi ?    3.00000 :    8.00000;
+    CONSTANTS[tauSOffset]       = isEndo ?    8.00000 :    3.00000;
 }
 
 STATES[s] = 1;
