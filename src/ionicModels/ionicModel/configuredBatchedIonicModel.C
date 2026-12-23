@@ -148,20 +148,17 @@ void configuredBatchedIonicModel::evaluateIonicCurrent
     scalarField& Im
 )
 {
-    const deviceInterval& s = interval_;
-    if
-    (
-        !useDevice_ || !cuda_.allocated || cuda_.hostDirty
-     || s.N == 0 || s.N != nCells() || s.solveVm
-    )
+    if (!useDevice_)
     {
         batchedIonicModel::evaluateIonicCurrent(t, Vm, Im);
         return;
     }
+    if (nCells() == 0) return;
 
     cudaPhase refresh(profileCudaPhases_, "cardiac::ionic.cuda.currentRefresh");
-    const std::size_t N = static_cast<std::size_t>(s.N);
-    scalarField vmState(s.N);
+    const deviceInterval& s = interval_;
+    const std::size_t N = static_cast<std::size_t>(nCells());
+    scalarField vmState(nCells());
     forAll(vmState, cellI)
     {
         vmState[cellI] = vmToState(Vm[cellI]);
