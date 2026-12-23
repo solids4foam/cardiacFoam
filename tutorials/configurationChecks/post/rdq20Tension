@@ -1,0 +1,19 @@
+#!/bin/bash
+# The tension of RDQ20MF driven by TTP06 at 29 ms [kPa], with and without
+# troponin feedback, against the values of the scalar models.
+cd "${0%/*}" || exit 1
+. "${WM_PROJECT_DIR:?}"/bin/tools/RunFunctions
+
+case "$(foamDictionary constant/activeTensionProperties -entry troponinFeedback -value 2> /dev/null)" in
+    yes) expected=0.8833 ;;
+    *) expected=1.8460 ;;
+esac
+tension="$(awk 'NR == 1 { for (i = 1; i <= NF; i++) if ($i == "AV_Ta") c = i }
+    NR > 1 && c && $1 >= 0.029 { print $c; exit }' postProcessing/*_Ta.txt)"
+if ! awk -v a="$tension" -v b="$expected" \
+    'BEGIN { d = a - b; exit !(a != "" && d*d <= 5e-3*5e-3) }'
+then
+    echo "Expected a tension of $expected kPa within 5e-3, found: $tension"
+    exit 1
+fi
+printf '%s\nEnd\n' "Tension [kPa]: $tension" > log.rdq20Tension

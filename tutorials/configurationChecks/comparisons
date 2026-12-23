@@ -211,6 +211,7 @@ close:0:0.15  singleCellScalarGrandi         singleCellFineGrandi         postPr
 close:0:0.15  singleCellScalarPerisYague     singleCellFinePerisYague     postProcessing/PerisYague_myocyte_S1_1000.txt  postProcessing/PerisYaguecompactBatched_myocyte_S1_1000.txt
 close:0:0.15  singleCellScalarStewart        singleCellFineStewart        postProcessing/Stewart_myocyte_S1_1000.txt  postProcessing/StewartcompactBatched_myocyte_S1_1000.txt
 close:0:0.15  singleCellScalarTNNP           singleCellFineTNNP           postProcessing/TNNP_endocardialCells_S1_1000.txt  postProcessing/TNNPcompactBatched_endocardialCells_S1_1000.txt
+close:0:0.15  singleCellScalarTTP06          singleCellFineTTP06          postProcessing/TTP06_endocardialCells_S1_1000.txt  postProcessing/TTP06compactBatched_endocardialCells_S1_1000.txt
 close:0:0.15  singleCellScalarToRORd_dynCl   singleCellFineToRORd_dynCl   postProcessing/ToRORd_dynCl_endocardialCells_S1_1000.txt  postProcessing/ToRORd_dynClcompactBatched_endocardialCells_S1_1000.txt
 close:0:0.15  singleCellScalarTrovato        singleCellFineTrovato        postProcessing/Trovato_myocyte_S1_1000.txt  postProcessing/TrovatocompactBatched_myocyte_S1_1000.txt
 close:0:0.15  singleCellScalarTWorld         singleCellFineTWorld         postProcessing/TWorld_endocardialCells_S1_1000.txt  postProcessing/TWorldcompactBatched_endocardialCells_S1_1000.txt
