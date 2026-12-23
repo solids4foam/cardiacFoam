@@ -28,8 +28,8 @@ expressions
 
         variables
         (
-            "SL = pos().y() > 0.06 ? 0.89 : 0.168"
-            "ST = pos().y() > 0.06 ? 0.245 : 0.056"
+            "SL = pos().y() > 0.06 ? 0.89 : 0.306"
+            "ST = pos().y() > 0.06 ? 0.245 : 0.0935"
         );
 
         expression
