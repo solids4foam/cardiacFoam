@@ -1,0 +1,81 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v1912                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      ecgProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+ECG
+{
+    ecgSolver eikonalECG;
+    sigmaExtracellular 0.2;
+
+    sampling
+    {
+        start  0;
+        end    0.8;
+        deltaT 1e-3;
+    }
+
+    electrodePositions
+    {
+        R (-0.020  0.110 0.000125);
+        L ( 0.100  0.110 0.000125);
+        F ( 0.040 -0.020 0.000125);
+    }
+
+    personalizedTemplates
+    {
+        duration 0.8;
+        dt       1e-4;
+        nBeats   3;
+
+        ionicModels
+        {
+            atria
+            {
+                cellZone atria;
+                ionicModelConfig
+                {
+                    ionicModel Courtemanche;
+                    tissue     myocyte;
+                    ODESolver { solver RKF45; }
+                    singleCellStimulus
+                    {
+                        stim_start 20; stim_duration 1; stim_amplitude 60;
+                        stim_period_S1 1000; nstim1 1;
+                        stim_period_S2 0; nstim2 0;
+                    }
+                }
+            }
+            ventricles
+            {
+                cellZone ventricles;
+                ionicModelConfig
+                {
+                    ionicModel TNNP;
+                    tissue     epicardialCells;
+                    ODESolver { solver RKF45; }
+                    singleCellStimulus
+                    {
+                        stim_start 20; stim_duration 1; stim_amplitude 60;
+                        stim_period_S1 1000; nstim1 1;
+                        stim_period_S2 0; nstim2 0;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ************************************************************************* //

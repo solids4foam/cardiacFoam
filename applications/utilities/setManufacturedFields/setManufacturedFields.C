@@ -135,6 +135,7 @@ int main(int argc, char *argv[])
             mesh,
             dimensionedTensor(dimless, Zero)
         );
+        const dimensionedScalar c0("c0", coeffs);
 
         eikonalVerificationModel::New
         (
@@ -151,7 +152,7 @@ int main(int argc, char *argv[])
                 dimCurrent*dimTime/(dimVoltage*dimArea),
                 coeffs
             ),
-            dimensionedScalar("c0", coeffs),
+            &c0,
             Switch(coeffs.lookup("eikonalAdvectionDiffusionApproach"))
         )->writeManufacturedFields(mesh);
     }

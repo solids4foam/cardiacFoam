@@ -65,6 +65,8 @@ same  singleCellAloneTWorld               singleCellMountedTWorldRDQ20        po
 differ  eikonalPurkinje                      eikonalPurkinjeCutBranch                         1/activationTime.purkinjeNetwork
 differ  eikonalECG                           eikonalECGRegionStates                           postProcessing/eikonalECG.dat
 differ  eikonalECGRegionStates               eikonalECGIonicModels                            postProcessing/eikonalECG.dat
+differ  eikonalC0BlocksEqual                 eikonalC0Blocks                                  1/activationTime
+differ  eikonalPurkinje                      eikonalC0BlocksPurkinje                          1/activationTime
 
 # Purkinje junction couplers must feed the network activation into the slab
 differ  monodomainExplicit                   monodomainPurkinjeReactionDiffusion              0.005/Vm
@@ -90,6 +92,8 @@ same    monodomainPurkinjeReactionDiffusion  monodomainPurkinjeIonicExport      
 same    monodomainExplicit                   monodomainPseudoECG                              0.005/Vm
 same    bidomain                             bidomainPseudoECG                                0.005/Vm
 same    eikonal                              eikonalECG                                       1/activationTime
+same    eikonalECGIonicModels                eikonalC0BlocksEqual                             1/activationTime
+same    eikonalPurkinje                      eikonalC0BlocksPurkinjeEqual                     1/activationTime
 same    eikonal                              eikonalSeedBoxListSingle                         1/activationTime
 same    eikonalPurkinje                      eikonalPurkinjeCutBranchIgnored                  1/activationTime.purkinjeNetwork
 same    eikonalPurkinje                      eikonalPurkinjeCutBranchIgnored                  1/activationTime
@@ -168,6 +172,7 @@ close:1e-6:1e-12  monodomainExplicit                   monodomainExplicitParalle
 close:1e-6:1e-12  monodomainImplicit                   monodomainImplicitParallel                   .
 close:1e-6:1e-12  bidomain                             bidomainParallel                             .
 close:1e-6:1e-12  eikonal                              eikonalParallel                              .
+close:1e-6:1e-12  eikonalC0Blocks                      eikonalC0BlocksParallel              .
 close:1e-6:1e-12  monodomainPurkinjeReactionDiffusion  monodomainPurkinjeReactionDiffusionParallel  .
 close:1e-6:1e-12  bidomainPurkinjeReactionDiffusion     bidomainPurkinjeReactionDiffusionParallel     .
 # ionicModels blocks: the gathered <Model>State.<block> and
@@ -225,3 +230,23 @@ close:1e-8:1e-10  monodomainPurkinjeBidirectionalBatchedHostParallel  monodomain
 close:1e-8:1e-10  monodomainPurkinjeBidirectionalBatchedHostParallel  monodomainPurkinjeBidirectionalBatchedCudaParallel  0.005/Vm.purkinjeNetwork
 close:1e-8:1e-10  monodomainPurkinjeBidirectionalBatchedHostParallel  monodomainPurkinjeBidirectionalBatchedCudaParallel  0.005/BuenoOroviocompactBatchedState.purkinjeNetwork
 close:1e-8:1e-10  monodomainPurkinjeBidirectionalBatchedHostParallel  monodomainPurkinjeBidirectionalBatchedCudaParallel  0.005/activationTime.purkinjeNetwork
+
+# The exported tension of a single cell on the device as on the host: AV_Ta for
+# the Land models, Ta and AV_u for NashPanfilov. The file has seven decimals, and
+# the tension of Gaur stays below 1e-4 in its 30 ms
+close:1e-8:1e-10  singleCellTroponinFeedbackBatched  singleCellTroponinFeedbackBatchedCuda  postProcessing/TWorldcompactBatched_endocardialCells_S1_1000_Ta.txt
+close:1e-8:1e-10  singleCellTNNPLandBatchedFeedback  singleCellTNNPLandBatchedFeedbackCuda  postProcessing/TNNPcompactBatched_endocardialCells_S1_1000_Ta.txt
+close:1e-8:1e-10  singleCellGaurLandBatchedFeedback  singleCellGaurLandBatchedFeedbackCuda  postProcessing/GaurcompactBatched_myocyte_S1_1000_Ta.txt
+close:1e-8:1e-10  singleCellAlievNashBatched         singleCellAlievNashBatchedCuda         postProcessing/AlievPanfilovcompactBatched_myocyte_S1_1000.txt
+close:1e-8:1e-10  singleCellAlievNashBatched         singleCellAlievNashBatchedCuda         postProcessing/AlievPanfilovcompactBatched_myocyte_S1_1000_Ta.txt
+
+# A restart must reproduce the uninterrupted run: Vm at the restart's end
+# time within 1e-8 V (measured 1e-9 V, the precision of the written fields)
+close:0:1e-8  monodomainExplicitRestart        monodomainExplicitUninterrupted        0.01/Vm
+close:0:1e-8  monodomainIonicModelsRestart     monodomainIonicModelsUninterrupted     0.01/Vm
+close:0:1e-8  monodomainHeterogeneityRestart   monodomainHeterogeneityUninterrupted   0.01/Vm
+# sbdf2 does not keep its current and voltage histories, so its restart takes
+# two first-order steps (#198): measured 4.4e-5 V
+close:0:2e-4  monodomainSbdf2Restart           monodomainSbdf2Uninterrupted           0.01/Vm
+# A cellZone myocardium does not reproduce either (#209): measured 6.1e-5 V
+close:0:2e-4  monodomainCellZoneRestart        monodomainCellZoneUninterrupted        0.01/Vm

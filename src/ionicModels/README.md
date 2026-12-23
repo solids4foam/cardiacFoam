@@ -202,6 +202,32 @@ ionicModels
 
 Each block writes its restart state to `<Model>State.<block>`, and beside it `ionicModelCells.<block>`, the cell of each of its rows; `redistributeRestartState` moves both, and a restart stops if the two do not match the block's cells. With a myocardium `cellZone`, `redistributeRestartState` does not yet move block states and warns that a restart from that time lacks them. Exported variables are written per cell from that cell's model, and are zero where the model has no such variable. Pre-pacing paces one single cell per block and main tissue, from the block's own dictionary, and seeds that block's cells. Verification models and `eikonalMonodomainPvjCoupler` stop with an error when `ionicModels` is set. [purkinjeRestitution2D](../../tutorials/electrophysiologyProtocols/purkinjeRestitution2D/README.md) (`monodomain` variant) runs a Courtemanche half and a BuenoOrovio half.
 
+### Front coefficient for the eikonal
+
+`c0 = CV/sqrt(M)`, `M = sigma/(chi Cm)`, is the front coefficient an eikonal
+myocardium takes to reproduce the conduction velocity of an ionic model. It
+depends on the model and its state, not on the conductivity or the fibre
+direction. The values, in s^-1/2, are the mesh-converged velocities of
+monodomain cables with cells of 0.0125 to 0.05 mm, at 0.1334 S/m,
+`chi` 140000 1/m and `cm` 0.01 F/m^2:
+
+| Model | First beat | Paced at 1 Hz |
+| --- | --- | --- |
+| `TNNP` (epicardial) | 62 | 63 |
+| `ToRORd_dynCl` (epicardial) | 57 | 57 |
+| `TWorld` (epicardial) | 72 | 71 |
+| `BuenoOrovio` (epicardial) | 73 | 74 |
+| `Gaur` | 63 | 66 |
+| `Courtemanche` | 49 | 49 |
+| `Grandi` | 55 | 45 |
+| `PerisYague` | 60 | 62 |
+| `Stewart` | 89 | |
+| `Trovato` | 56 | 57 |
+| `AlievPanfilov` | 50 | 50 |
+
+A velocity from a coarser monodomain mesh carries that mesh's error, which
+differs along and across the fibre, so it does not give a `c0`.
+
 ### Differences from the published models
 
 Every equation, constant or signal that differs from a model's publication

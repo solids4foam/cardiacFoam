@@ -1,0 +1,35 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v1912                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      activationProbes;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+type            probes;
+libs            ("libsampling.so");
+enabled         true;
+
+writeControl    timeStep;
+
+fields          ( activationTime );
+
+probeLocations
+(
+    (0.037125 0.062125 0.000125)    // AV entry
+    (0.020125 0.060125 0.000125)    // A1, atrial side of the insulating wall
+    (0.020125 0.059875 0.000125)    // V1, ventricular side
+    (0.060125 0.060125 0.000125)    // A2, atrial side
+    (0.060125 0.059875 0.000125)    // V2, ventricular side
+);
+
+// ************************************************************************* //

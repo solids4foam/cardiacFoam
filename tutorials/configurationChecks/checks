@@ -128,6 +128,14 @@ eikonalECGGradientCheck                slab  eikonalECG                         
 eikonalECGRegionStates                 slab  eikonalECGRegionStates                 pass
 # personalizedTemplates with a different ionic model on each half of the slab
 eikonalECGIonicModels                  slab  eikonalECGIonicModels                  pass
+# c0 blocks on the two halves of that slab: with the single value in both,
+# with a slower right half, and the latter in parallel
+eikonalC0BlocksEqual                   slab  eikonalECGIonicModels                  pass  myocardiumProperties:c0={left~{cellZone~left;~value~60;}~right~{cellZone~right;~value~60;}}
+eikonalC0Blocks                        slab  eikonalECGIonicModels                  pass  myocardiumProperties:c0={left~{cellZone~left;~value~60;}~right~{cellZone~right;~value~40;}}
+eikonalC0BlocksParallel                slab  eikonalECGIonicModels                  pass  np=2  myocardiumProperties:c0={left~{cellZone~left;~value~60;}~right~{cellZone~right;~value~40;}}
+# The junctions lie between the two halves: each seeded cell takes its own c0
+eikonalC0BlocksPurkinje                slab  eikonalC0BlocksPurkinje                pass
+eikonalC0BlocksPurkinjeEqual           slab  eikonalC0BlocksPurkinje                pass  myocardiumProperties:c0/right/value=60
 
 # ---- Bath (extracellular potential domain) and torso ECG ------------------
 bathBidomain                           bath  bathBidomain                           pass
@@ -254,6 +262,11 @@ singleCellMountedTTP06euler            singleCell singleCellTWorldActiveTension 
 singleCellMountedTTP06RDQ20            singleCell singleCellTWorldActiveTension  pass  ionicProperties:ionicModel=TTP06compactBatched  ionicProperties:tissue=endocardialCells  ionicProperties:ODESolver={~solver~RL1;~substeps~1;~}  ionicProperties:batchedBackend=host  activeTensionProperties:activeTensionModel=RDQ20MFBatched  activeTensionProperties:ODESolver={~solver~euler;~substeps~1;~}  activeTensionProperties:batchedBackend=host
 singleCellMountedTWorldRDQ20           singleCell singleCellTWorldActiveTension  pass  ionicProperties:ionicModel=TWorldcompactBatched  ionicProperties:tissue=endocardialCells  ionicProperties:ODESolver={~solver~RL1;~substeps~1;~}  ionicProperties:batchedBackend=host  activeTensionProperties:activeTensionModel=RDQ20MFBatched  activeTensionProperties:ODESolver={~solver~euler;~substeps~1;~}  activeTensionProperties:batchedBackend=host
 
+# AlievPanfilov with NashPanfilovBatched, which integrates in its own time
+# unit, on the host and on the device: Vm, Ta and AV_u. The rate of Ta is
+# left out: the device exports it per model time unit, the host per ms (#185)
+singleCellAlievNashBatched          singleCell singleCellTWorldActiveTension  pass  ionicProperties:ionicModel=AlievPanfilovcompactBatched  ionicProperties:tissue=myocyte  ionicProperties:ODESolver={~solver~RL1;~substeps~1;~}  ionicProperties:batchedBackend=host  ionicProperties:outputVariables={~export~(Vm);~debug~();~}  activeTensionProperties:activeTensionModel=NashPanfilovBatched  activeTensionProperties:outputVariables={~export~(Ta~AV_u);~debug~();~}  activeTensionProperties:ODESolver={~solver~euler;~substeps~1;~}  activeTensionProperties:batchedBackend=host  electroProperties:singleCellStimulus/stim_amplitude=0.4  electroProperties:singleCellStimulus/stim_start=1.55
+singleCellAlievNashBatchedCuda      singleCell singleCellTWorldActiveTension  pass  needs=cuda  ionicProperties:ionicModel=AlievPanfilovcompactBatched  ionicProperties:tissue=myocyte  ionicProperties:ODESolver={~solver~RL1;~substeps~1;~}  ionicProperties:batchedBackend=cuda  ionicProperties:outputVariables={~export~(Vm);~debug~();~}  activeTensionProperties:activeTensionModel=NashPanfilovBatched  activeTensionProperties:outputVariables={~export~(Ta~AV_u);~debug~();~}  activeTensionProperties:ODESolver={~solver~euler;~substeps~1;~}  activeTensionProperties:batchedBackend=cuda  electroProperties:singleCellStimulus/stim_amplitude=0.4  electroProperties:singleCellStimulus/stim_start=1.55
 # Every ionic model as a scalar single cell (its own maths function, RKF45):
 # the batched model (Batch kernel, RL1) must give the same action potential
 singleCellScalarAlievPanfilov       singleCell singleCellTWorldActiveTension  pass  electroProperties:activeTension=no  ionicProperties:ionicModel=AlievPanfilov  ionicProperties:tissue=myocyte  ionicProperties:outputVariables={~export~(Vm);~debug~();~}  electroProperties:singleCellStimulus/stim_amplitude=0.4  electroProperties:singleCellStimulus/stim_start=1.55
@@ -332,6 +345,14 @@ monodomainIonicModelsRestartParallel   slab  monodomainIonicModels              
 # The ionicHeterogeneity field (0/t, regions and a gradient axis) is static:
 # the restart reads it from 0, where it is, not from the restart time
 monodomainHeterogeneityRestart         slab  monodomainHeterogeneity                pass  post=restartLatestTime
+# The uninterrupted runs of the restart checks, to the restart's end time
+# (comparisons: a restart must reproduce the uninterrupted run); the edit
+# reaches system/controlDict through its path from constant/
+monodomainExplicitUninterrupted        slab  monodomainExplicit                     pass  ../system/controlDict:endTime=0.01
+monodomainCellZoneUninterrupted        slab  monodomainCellZone                     pass  ../system/controlDict:endTime=0.01
+monodomainSbdf2Uninterrupted           slab  monodomainSbdf2                        pass  ../system/controlDict:endTime=0.01
+monodomainIonicModelsUninterrupted     slab  monodomainIonicModels                  pass  ../system/controlDict:endTime=0.01
+monodomainHeterogeneityUninterrupted   slab  monodomainHeterogeneity                pass  ../system/controlDict:endTime=0.01
 
 # ---- Declared dictionaries ---------------------------------------------------
 # electroProperties declares the optional files with its switches: a declared
@@ -432,6 +453,10 @@ ionicModelsBlockWithoutCells           slab  monodomainIonicModels       fail:ne
 ionicModelsReversedRange               slab  monodomainIonicModels       fail:with~min~<=~max  ionicProperties:ionicModels/right={field~t;range~(1~0);ionicModel~BuenoOrovio;tissue~epicardialCells;}
 ionicModelsWithoutBlocks               slab  monodomainIonicModels       fail:ionicModels~has~no~blocks  ionicProperties:ionicModels={}
 ionicModelsVerificationModel           slab  monodomainIonicModels       fail:verification~model~is~not~available~with~ionicModels  myocardiumProperties:verificationModel={type~manufacturedFDAMonodomainVerifier;}
+# c0 blocks select their cells as ionicModels blocks do; the exact solution of
+# an eikonal verification model has a single c0
+eikonalC0BlocksCellsInNoBlock          slab  eikonalECGIonicModels       fail:myocardium~cells~belong~to~no~block  myocardiumProperties:c0={left~{cellZone~left;~value~60;}}
+eikonalC0BlocksVerificationModel       slab  eikonalECGIonicModels       fail:c0~blocks~cannot~be~verified  myocardiumProperties:c0={left~{cellZone~left;~value~60;}~right~{cellZone~right;~value~60;}}  myocardiumProperties:verificationModel={type~manufacturedEikonalVerifier;}
 
 # ---- Electromechanics ---------------------------------------------------
 # The coupling passes values by cell index: the same mesh in both regions runs;

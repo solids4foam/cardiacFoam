@@ -357,7 +357,7 @@ void pvjMapper::depositImplicitCoupling
 void pvjMapper::setSeedOffsets
 (
     const volTensorField& M,
-    const scalar c0,
+    const volScalarField& c0Field,
     const bool curvedFront
 )
 {
@@ -374,6 +374,7 @@ void pvjMapper::setSeedOffsets
         forAll(cells, localI)
         {
             const label cellI = cells[localI];
+            const scalar c0 = c0Field[cellI];
             const vector d(centres[cellI] - terminalLocations_[i]);
             const scalar rho =
                 Foam::sqrt(max(d & (inv(M[cellI]) & d), scalar(0)));

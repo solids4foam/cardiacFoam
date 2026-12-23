@@ -41,7 +41,7 @@ class eikonalEquation
 {
     volScalarField& T_;
     const volTensorField& M_;
-    const dimensionedScalar& c0_;
+    const volScalarField& c0_;
     const Switch advection_;
     const Switch conormal_;
     const Switch sealed_;
@@ -68,7 +68,7 @@ public:
     (
         volScalarField& T,
         const volTensorField& M,
-        const dimensionedScalar& c0,
+        const volScalarField& c0,
         const Switch advection,
         const Switch conormal,
         const Switch sealed
