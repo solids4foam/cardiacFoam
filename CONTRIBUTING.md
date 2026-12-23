@@ -34,7 +34,7 @@ A change is ready for review when:
 
 - it builds with `./Allwmake` in the mode it touches (see [Build modes](README.md#build-modes));
 - the tutorials it affects still pass (see [Testing](README.md#testing) and [Testing the tutorials](tutorials/README.md#testing-the-tutorials));
-- the checks below pass. CI runs all of them, together with the build and the tutorial tests on each supported OpenFOAM version.
+- the checks below pass. CI runs all of them, together with the build and the tutorial tests on each supported OpenFOAM version, and a compile-only Clang build. A pull request that changes only Markdown files or issue templates skips the builds.
 
 | Check | Run it locally |
 |---|---|

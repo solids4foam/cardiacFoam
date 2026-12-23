@@ -18,6 +18,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "electroSolidMapping.H"
+#include "pointIOField.H"
 
 // * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
 
@@ -29,6 +30,12 @@ namespace Foam
 
 
 // * * * * * * * * * * * * * Protected Member Functions  * * * * * * * * * * //
+
+bool Foam::electroSolidMapping::movedOnDisk(const fvMesh& mesh)
+{
+    return mesh.pointsInstance() != mesh.facesInstance();
+}
+
 
 void Foam::electroSolidMapping::checkFieldSizes
 (
@@ -99,6 +106,33 @@ Foam::electroSolidMapping::New
     return autoPtr<electroSolidMapping>
     (
         ctorPtr(dict, electroMesh, solidMesh)
+    );
+}
+
+// * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
+
+Foam::pointField Foam::electroSolidMapping::referencePoints
+(
+    const fvMesh& mesh
+)
+{
+    if (!movedOnDisk(mesh))
+    {
+        return mesh.points();
+    }
+
+    return pointIOField
+    (
+        IOobject
+        (
+            "points",
+            mesh.facesInstance(),
+            polyMesh::meshSubDir,
+            mesh,
+            IOobject::MUST_READ,
+            IOobject::NO_WRITE,
+            false
+        )
     );
 }
 

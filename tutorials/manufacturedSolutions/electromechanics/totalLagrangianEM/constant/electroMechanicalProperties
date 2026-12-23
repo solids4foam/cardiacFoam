@@ -19,6 +19,8 @@ electroRegion       electro;
 solidRegion         solid;
 TaScale             1.0;
 
+#includeIfPresent "<case>/local/mapping"
+
 verificationModel
 {
     type    manufacturedElectromechanicsVerifier;

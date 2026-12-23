@@ -92,7 +92,7 @@ Read-only, pointer-based state interface for one-way downstream coupling
 | `activationTimePtr()` | `const volScalarField*` or `nullptr` |
 | `phiEPtr()` | `const volScalarField*` or `nullptr` (monodomain → nullptr) |
 | `conductivityPtr()` | `const volTensorField*` or `nullptr` |
-| `chiPtr()` / `CmPtr()` / `c0Ptr()` | `const dimensionedScalar*` or `nullptr` |
+| `chiPtr()` / `CmPtr()` / `c0Ptr()` | `const dimensionedScalar*` or `nullptr` (`c0Ptr()` also with `c0` blocks) |
 | `intracellularConductivityPtr()` / `extracellularConductivityPtr()` | `const volTensorField*` or `nullptr` (non-null for a bidomain myocardium only) |
 | `mesh()` / `baseMesh()` | Active mesh / base mesh |
 | `subsetFaceMapPtr()` / `subsetCellMapPtr()` | Non-null only for submesh strategy |
@@ -133,6 +133,10 @@ electroStateDomain
 `electroModel::New(...)` reads `electroModel <name>` from
 `constant/[region/]electroProperties` (`electroDictionaries::readElectroModel`)
 and dispatches to a registered `electroModel` subtype.
+
+The model uses the `dynamicFvMesh` of its region if one is already registered
+in `Time`, and reads the mesh otherwise, as solids4foam's `solidModel` does.
+A mesh that it did not create must outlive the model.
 
 `electrophysiologyModel` is registered once, under `electrophysiology` — the
 same top-level wrapper is used for all myocardium-centred spatial workflows.

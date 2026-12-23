@@ -229,11 +229,6 @@ public:
         return ratesSoA_.data();
     }
 
-    inline scalar* supportSoAData() const
-    {
-        return nHotPathSupport_ > 0 ? supportSoA_.data() : nullptr;
-    }
-
     inline scalar* algebraicsSoAData() const
     {
         return algebraicsSoA_.size() ? algebraicsSoA_.data() : nullptr;

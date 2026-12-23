@@ -141,6 +141,8 @@ public:
     double* d_vmStateRate = nullptr;
     //- Start state of an RL2 substep; allocated on first use
     double* d_statesStart = nullptr;
+    //- State row kept during a trial evaluation; allocated on first use
+    double* d_trialRow = nullptr;
     std::size_t statesBytes = 0;
 
     bool hostDirty   = true;
@@ -314,6 +316,48 @@ public:
         ));
     }
 
+    //- Rates of a trial evaluation between two steps, written in the RL2
+    //  start-state array so that the rates of the accepted state stay
+    double* trialRates()
+    {
+        if (!d_statesStart)
+        {
+            CARDIAC_CUDA_CHECK(cudaMalloc(&d_statesStart, statesBytes));
+        }
+        return d_statesStart;
+    }
+
+    //- Trial evaluation at another value of one state row: the device row
+    //  is kept aside and the host row takes its place
+    void beginTrialRow
+    (
+        const double* h_row,
+        const std::size_t stateI,
+        const std::size_t nCells
+    )
+    {
+        if (!d_trialRow)
+        {
+            CARDIAC_CUDA_CHECK(cudaMalloc(&d_trialRow, sizeof(double)*nCells));
+        }
+        CARDIAC_CUDA_CHECK(cudaMemcpy
+        (
+            d_trialRow, d_states + stateI*nCells,
+            sizeof(double)*nCells, cudaMemcpyDeviceToDevice
+        ));
+        syncStateSliceHostToDevice(h_row, stateI, nCells);
+    }
+
+    //- Return the row kept by beginTrialRow
+    void endTrialRow(const std::size_t stateI, const std::size_t nCells)
+    {
+        CARDIAC_CUDA_CHECK(cudaMemcpy
+        (
+            d_states + stateI*nCells, d_trialRow,
+            sizeof(double)*nCells, cudaMemcpyDeviceToDevice
+        ));
+    }
+
     //- Return to the start state kept by saveStartStates
     void restoreStartStates()
     {
@@ -409,16 +453,6 @@ public:
         ));
     }
 
-    void syncSupportDeviceToHost(double* h_support, const std::size_t nSupport, const std::size_t nCells)
-    {
-        if (!h_support || nSupport == 0) return;
-        CARDIAC_CUDA_CHECK(cudaMemcpy
-        (
-            h_support, d_support,
-            sizeof(double)*nSupport*nCells, cudaMemcpyDeviceToHost
-        ));
-    }
-
     void downloadIm(double* h_Im, const std::size_t nCells)
     {
         CARDIAC_CUDA_CHECK(cudaMemcpy
@@ -444,6 +478,7 @@ public:
         safeFree(d_vmStateStart);
         safeFree(d_vmStateRate);
         safeFree(d_statesStart);
+        safeFree(d_trialRow);
         statesBytes = 0;
         uploadedConstants_.clear();
         cellConstantsRevisionValid_ = false;
