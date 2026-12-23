@@ -155,7 +155,8 @@ single set of constants. All thirteen wrappers share the batched base's backend
 selection, CUDA mirror, constant residency, state invalidation and IO
 synchronization. Model classes retain their equations, kernel launches and
 execution options. The manufactured batched verification wrapper uses the same
-lifecycle.
+lifecycle and the same host and CUDA steps; its manufactured source is added
+to the current it returns.
 
 Heterogeneity and sex are fixed during a run. CUDA flattens and uploads per-cell
 constants once, then reuses them until an explicit region or gradient
