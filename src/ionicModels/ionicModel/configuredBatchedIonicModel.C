@@ -141,6 +141,43 @@ void configuredBatchedIonicModel::describeStateUpdates()
 
 
 #ifdef HAS_CUDA
+void configuredBatchedIonicModel::evaluateIonicCurrent
+(
+    const scalar t,
+    const scalarField& Vm,
+    scalarField& Im
+)
+{
+    if (!useDevice_)
+    {
+        batchedIonicModel::evaluateIonicCurrent(t, Vm, Im);
+        return;
+    }
+    if (nCells() == 0) return;
+
+    cudaPhase refresh(profileCudaPhases_, "cardiac::ionic.cuda.currentRefresh");
+    const deviceInterval& s = interval_;
+    const std::size_t N = static_cast<std::size_t>(nCells());
+    scalarField vmState(nCells());
+    forAll(vmState, cellI)
+    {
+        vmState[cellI] = vmToState(Vm[cellI]);
+    }
+    cuda_.beginTrialRow
+    (
+        vmState.cdata(), static_cast<std::size_t>(s.vmStateI), N
+    );
+    batchedDeviceArgs args = s.args;
+    args.t = t*timeScaleFactor();
+    args.dt = 0.0;
+    args.rates = cuda_.trialRates();
+    metadata_.deviceLauncher(batchedDeviceKernel::rates, args);
+    launchBatchedScaleIonKernel(args);
+    cuda_.downloadIm(Im.data(), N);
+    cuda_.endTrialRow(static_cast<std::size_t>(s.vmStateI), N);
+}
+
+
 void configuredBatchedIonicModel::prepareIOAccess
 (
     const wordList& requestedNames,

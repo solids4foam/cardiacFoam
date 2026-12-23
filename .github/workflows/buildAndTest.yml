@@ -17,6 +17,9 @@
 #                          full build against modules/solids4foam, the pinned
 #                          solids4foam cardiacFoam targets, built in the job.
 #                          Every Alltest-regression case runs, solids4foam ones included.
+#
+# A pull request that changes only documentation skips the builds. The
+# docs-only job then reports the same check names, which development requires.
 
 name: Build and test
 
@@ -24,9 +27,71 @@ on:
   workflow_dispatch:
   pull_request:
 
+# A new push to a pull request cancels the run for the previous push
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  changes:
+    name: Find what changed
+    runs-on: ubuntu-22.04
+    outputs:
+      build: ${{ steps.filter.outputs.build }}
+
+    steps:
+      # On a pull request this is its merge commit; the first parent is the
+      # base branch
+      - name: Checkout cardiacFoam
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      # --no-renames also lists the old name of a renamed file
+      - name: Look for changes other than documentation
+        id: filter
+        shell: bash
+        run: |
+          set -euo pipefail
+          build=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+              files=$(git diff --no-renames --name-only HEAD^1 HEAD)
+              echo "$files"
+              if [ -n "$files" ] \
+                  && ! grep -qvE '\.md$|^\.github/ISSUE_TEMPLATE/' <<< "$files"
+              then
+                  build=false
+              fi
+          fi
+          echo "build=$build" | tee -a "$GITHUB_OUTPUT"
+
+  # The names must match those of build-and-test below
+  docs-only:
+    name: ${{ matrix.name }}
+    needs: changes
+    if: needs.changes.outputs.build == 'false'
+    runs-on: ubuntu-22.04
+    strategy:
+      matrix:
+        name:
+          - "Build on solids4foam-v2.3-OpenFOAM-v2312 (lightweight, solids4foam from image)"
+          - "Build on solids4foam-v2.3-OpenFOAM-v2412 (lightweight, solids4foam from image)"
+          - "Build on solids4foam-v2.3-OpenFOAM-v2512 (lightweight, solids4foam from image)"
+          - "Build on solids4foam-v2.4-OpenFOAM-v2412 (with-solids4foam, solids4foam from image)"
+          - "Build on solids4foam-v2.4-OpenFOAM-v2412 (with-solids4foam, solids4foam from submodule)"
+
+    steps:
+      - name: Checkout cardiacFoam
+        uses: actions/checkout@v4
+
+      # The one build-and-test check that reads a Markdown file
+      - name: Regression index check
+        run: ./tutorials/regression/checkIndex.sh
+
   build-and-test:
     name: Build on ${{ matrix.container-image.name }} (${{ matrix.mode }}, solids4foam from ${{ matrix.solids4foam_source }})
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
     runs-on: ubuntu-22.04
     env:
       HOME: /root

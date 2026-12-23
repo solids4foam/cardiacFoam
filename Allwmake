@@ -41,15 +41,16 @@ fi
 (cd applications && ./Allwmake "$@" 2>&1 | tee log.Allwmake)
 
 # Check if the build succeeded
+# (only cardiacFoam's own logs: solids4foam's Allwmake checks its own)
 echo; echo "Checking if the installation was a success:"
-N_ERRORS_1=$({ find . -name log.Allwmake -exec grep -h "Error " {} + 2>/dev/null || true; } | wc -l)
-N_ERRORS_2=$({ find . -name log.Allwmake -exec grep -h "Stop." {} + 2>/dev/null || true; } | wc -l)
+N_ERRORS_1=$({ find src applications -name log.Allwmake -exec grep -h " Error " {} + 2>/dev/null || true; } | wc -l)
+N_ERRORS_2=$({ find src applications -name log.Allwmake -exec grep -h " Stop\." {} + 2>/dev/null || true; } | wc -l)
 if [[ $N_ERRORS_1 -gt 0 ]] || [[ $N_ERRORS_2 -gt 0 ]]
 then
     echo "** BUILD ERROR **"
     echo "There were build errors in the following logs:"
-    find . -name 'log.*' -exec grep -l "Error " {} + 2>/dev/null
-    find . -name 'log.*' -exec grep -l "Stop." {} + 2>/dev/null
+    find src applications -name log.Allwmake -exec grep -l " Error " {} + 2>/dev/null
+    find src applications -name log.Allwmake -exec grep -l " Stop\." {} + 2>/dev/null
     echo; echo "Please examine these logs for additional details"; echo
     exit 1
 else

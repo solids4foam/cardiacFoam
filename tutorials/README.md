@@ -227,9 +227,9 @@ needs the build mode set explicitly:
 | `Alltest-regression` | `regression` | the manufactured solutions (`manufacturedSolutions/`), the single-cell and meshless ionic cases `singleCell`, `ionicHeterogeneity` and `restitutionCurves_s1s2Protocol`, and `configurationChecks` | the results against the case's reference data |
 | `Alltest-full` | `full` | the published benchmarks, the tissue protocols and the idealized-heart cases | the results against the case's reference data |
 
-CI runs `Alltest` and `Alltest-regression` on every change. `Alltest-full`
-runs locally and does not repeat the `Alltest-regression` cases: run both for
-everything.
+CI runs `Alltest` and `Alltest-regression` on every pull request that changes
+more than documentation. `Alltest-full` runs locally and does not repeat the
+`Alltest-regression` cases: run both for everything.
 
 ```bash
 ./tutorials/Alltest-regression --list

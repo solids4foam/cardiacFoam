@@ -132,6 +132,16 @@ breaks existing cases with **Breaking**.
 
 ### Changed
 
+- With `timeCouplingScheme sbdf2`, the ionic current at the new voltage of a
+  batched model on the device is evaluated on the device, no longer on the
+  host with all states brought back every time step. Fields are unchanged;
+  restart states change at round-off.
+- `monodomainFDAManufacturedBatched` on a CUDA device advances through the
+  device path of the other batched models (their rates and update kernels,
+  substeps, voltage extrapolant and current) in place of a solver of its own,
+  so that its manufactured solutions check that path. Its device steps now
+  follow the `ODESolver` method (with `RL2` they were Euler steps); host
+  results are unchanged.
 - **Breaking:** the restart file of the active-tension model
   (`<Model>State`) is in the electro region, whose cells it describes, not in
   the solid region. A restart of an older run stops and names the file to
@@ -271,6 +281,8 @@ breaks existing cases with **Breaking**.
   there, after any pre-pacing, instead of one cell's value for the whole
   network. `vmTemplateOffset.<network>` holds one value per junction; a restart
   file with a single value is read as that value at every junction.
+- `Allwmake` no longer reports a build error because of a Clang warning in the
+  log of `modules/solids4foam` that quotes a line containing `largestError /`.
 - `TNNP` and `TNNPcompactBatched`: the `s` gate of the transient outward
   current follows ten Tusscher et al. (2004) in endocardial and M cells. The
   endocardial steady state is `1/(1 + exp((V + 28)/5))`, and M cells use the
