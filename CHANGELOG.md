@@ -123,6 +123,10 @@ breaks existing cases with **Breaking**.
 
 ### Changed
 
+- Batched ionic models on the device no longer copy what nothing reads: the
+  hot-path support array with every state read-back, the voltage row under
+  `sbdf2` (the extrapolant overwrites it), and the ionic current of an
+  `eikonalIonic` step. Results are unchanged.
 - `electroModel` uses the `dynamicFvMesh` of its region if one is already
   registered, as solids4foam's `solidModel` does, instead of always reading a
   second mesh.

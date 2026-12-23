@@ -103,6 +103,8 @@ close:1e-8:1e-10  monodomainIonicModelsHeterogeneityBatchedRL2Host  monodomainIo
 differ            monodomainIonicModelsHeterogeneityBatchedHost  monodomainIonicModelsHeterogeneityBatchedRL2Host  0.005/Vm
 close:1e-8:1e-10  monodomainTWorldBatchedHost  monodomainTWorldBatchedCuda  0.005/Vm
 close:1e-8:1e-10  monodomainTWorldBatchedRL2Host  monodomainTWorldBatchedRL2Cuda  0.005/Vm
+close:1e-8:1e-10  monodomainSbdf2BatchedHost  monodomainSbdf2BatchedCuda  0.005/Vm
+close:1e-8:1e-10  monodomainSbdf2BatchedHost  monodomainSbdf2BatchedCuda  0.005/TNNPcompactBatchedState
 # A myocyte region map, and electromechanics with batched ionic and tension
 # models
 close:0:1e-3      monodomainStewartRegions  monodomainStewartRegionsBatched  0.005/Vm
