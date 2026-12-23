@@ -42,18 +42,21 @@ first pass is kept in `postProcessing.firstPass` and
 
 | | Atria | Ventricles |
 |---|---|---|
-| Conductivity along / across the fibre (S/m) | 2.29 / 0.571 | 0.571 / 0.143 |
+| `c0` (s^-1/2) | 49 | 62 |
+| Conductivity along / across the fibre (S/m) | 0.841 / 0.210 | 0.26 / 0.065 |
+| Conduction speed (m/s) | 1.20 / 0.60 | 0.84 / 0.42 |
 | ECG template | `Courtemanche`, `myocyte` | `TNNP`, `epicardialCells` |
 
-With `c0` = 29.7 s^-1/2 they give about 1.2 / 0.6 m/s in the atria and 0.6 / 0.3
-m/s in the ventricles. The ionic models shape the ECG
-only: `eikonalECG` shifts each template to the activation time of the cell.
+`c0` is set per `cellZone`, with the value of the ionic model of that tissue
+([`src/ionicModels`](../../../../src/ionicModels/README.md)). The conductivity
+then gives the speed, `c0 sqrt(sigma/(chi Cm))`. The ionic models also shape the
+ECG: `eikonalECG` shifts each template to the activation time of the cell.
 
 ## Numerics
 
 `system/fvSolution` stops the outer iteration at a residual of 1e-8, with
-relaxation 0.9 (about 860 iterations). The residual starts near 2e-4, so a stop
-at 1e-5 leaves activation times up to 6 ms early.
+relaxation 0.9 (about 350 iterations). A stop at 1e-5
+leaves activation times up to 1 ms early.
 
 ## Results
 
@@ -61,8 +64,8 @@ First, median and last activation of each chamber (ms):
 
 | RA | LA | RV | LV |
 |---|---|---|---|
-| 0.0 / 23.0 / 54.1 | 23.4 / 55.9 / 84.8 | 156.9 / 191.5 / 242.9 | 155.4 / 196.2 / 239.2 |
+| 0.0 / 22.3 / 53.0 | 23.1 / 54.5 / 83.5 | 155.0 / 181.9 / 217.9 | 153.5 / 185.5 / 214.5 |
 
-The AV entry activates at 46.2 ms and the first junction at 154.9 ms. The last
+The AV entry activates at 44.5 ms and the first junction at 153.2 ms. The last
 ventricular tissue is the strip under the insulating wall, far from every
 junction.
