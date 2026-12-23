@@ -154,10 +154,10 @@ close:1e-8:1e-10  singleCellTWorldRDQ20Batched  singleCellTWorldRDQ20BatchedCuda
 close:1e-8:1e-10  singleCellTWorldRDQ20BatchedFeedback  singleCellTWorldRDQ20BatchedFeedbackCuda  postProcessing/TWorldcompactBatched_endocardialCells_S1_1000.txt
 close:1e-8:1e-10  electroMechanicalTTP06RDQ20BatchedHost  electroMechanicalTTP06RDQ20BatchedCuda  0.001/electro/Vm
 close:1e-8:1e-10  electroMechanicalTTP06RDQ20BatchedHost  electroMechanicalTTP06RDQ20BatchedCuda  0.001/electro/TTP06compactBatchedState
-close:1e-8:1e-10  electroMechanicalTTP06RDQ20BatchedHost  electroMechanicalTTP06RDQ20BatchedCuda  0.001/solid/RDQ20MFBatchedState
+close:1e-8:1e-10  electroMechanicalTTP06RDQ20BatchedHost  electroMechanicalTTP06RDQ20BatchedCuda  0.001/electro/RDQ20MFBatchedState
 close:1e-8:1e-10  electroMechanicalTTP06RDQ20BatchedHostFeedback  electroMechanicalTTP06RDQ20BatchedCudaFeedback  0.001/electro/Vm
 close:1e-8:1e-10  electroMechanicalTTP06RDQ20BatchedHostFeedback  electroMechanicalTTP06RDQ20BatchedCudaFeedback  0.001/electro/TTP06compactBatchedState
-close:1e-8:1e-10  electroMechanicalTTP06RDQ20BatchedHostFeedback  electroMechanicalTTP06RDQ20BatchedCudaFeedback  0.001/solid/RDQ20MFBatchedState
+close:1e-8:1e-10  electroMechanicalTTP06RDQ20BatchedHostFeedback  electroMechanicalTTP06RDQ20BatchedCudaFeedback  0.001/electro/RDQ20MFBatchedState
 close:0:1e-3  electroMechanicalTTP06RDQ20  electroMechanicalTTP06RDQ20BatchedHost  0.001/electro/Vm
 differ  electroMechanicalTTP06RDQ20BatchedHost  electroMechanicalTTP06RDQ20BatchedHostFeedback  0.001/electro/TTP06compactBatchedState
 

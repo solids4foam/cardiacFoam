@@ -23,9 +23,11 @@ ODESolver
 
 `RDQ20MFBatched` is the batched model, on the host or on a CUDA device
 (`batchedBackend`, as for the other batched tension models), with explicit
-Euler (`ODESolver { solver euler; substeps 1; }`). It evaluates the same
+Euler (`ODESolver { solver euler; substeps 10; }`). It evaluates the same
 equations (`RDQ20MFevaluate` in `RDQ20MF_2020.H`) and stops at the same
-stretch.
+stretch. Choose `substeps` so that a substep is at most 0.1 ms: explicit Euler
+diverges above about 0.3 ms at stretches up to 1.2, and above 0.1 to 0.2 ms near
+the largest stretch.
 
 `constants` and `initialStates` override the values by name. The resting
 sarcomere length is `AC_SL0` (2.2 um) at a stretch of 1.

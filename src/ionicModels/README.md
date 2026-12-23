@@ -164,8 +164,8 @@ constant packing or comparison.
 
 ### Starting state
 
-`TTP06` and scalar and batched T-World use each region's tissue type for both the
-initial state and the constants. The configured transition weights
+Scalar and batched `TTP06` and T-World use each region's tissue type for both
+the initial state and the constants. The configured transition weights
 apply to both. The initial voltage is read after this mapping.
 
 Each myocardium cell and Purkinje node starts from its ionic model's initial state, `Vm` included; with `ionicModels`, each block from its own model. A `Vm` file at the start time replaces that `Vm`, a restart state replaces the states (and `Vm`, without a `Vm` file), and pre-pacing seeds the paced states. A `restitutionEikonalSolver1D` network starts at its template's resting potential. An eikonal myocardium and an `eikonalSolver1D` network solve activation times only: exporting or coupling their `Vm` stops with an error.
