@@ -33,6 +33,9 @@ differ  singleCellTTP06RDQ20                 singleCellTTP06RDQ20Feedback       
 differ  singleCellGaurLand                   singleCellGaurLandFeedback                       postProcessing/Gaur_myocyte_S1_1000.txt
 differ  singleCellGaurLandBatched            singleCellGaurLandBatchedFeedback                postProcessing/GaurcompactBatched_myocyte_S1_1000.txt
 differ  singleCellMountedTWorld              singleCellTroponinFeedbackBatched                postProcessing/TWorldcompactBatched_endocardialCells_S1_1000.txt
+differ  singleCellTTP06LandBatched           singleCellTTP06LandBatchedFeedback               postProcessing/TTP06compactBatched_endocardialCells_S1_1000.txt
+differ  singleCellTTP06RDQ20Batched          singleCellTTP06RDQ20BatchedFeedback              postProcessing/TTP06compactBatched_endocardialCells_S1_1000.txt
+differ  singleCellTWorldRDQ20Batched         singleCellTWorldRDQ20BatchedFeedback             postProcessing/TWorldcompactBatched_endocardialCells_S1_1000.txt
 
 # A batched model alone and mounted with a tension model without feedback
 same  singleCellAloneAlievPanfilov        singleCellMountedAlievPanfilov      postProcessing/AlievPanfilovcompactBatched_myocyte_S1_1000.txt
@@ -50,6 +53,11 @@ same  singleCellAloneTWorld               singleCellMountedTWorld             po
 same  singleCellAloneTWorldRL2            singleCellMountedTWorldRL2          postProcessing/TWorldcompactBatched_endocardialCells_S1_1000.txt
 same  singleCellAloneGrandiRL2            singleCellMountedGrandiRL2          postProcessing/GrandicompactBatched_myocyte_S1_1000.txt
 same  singleCellAloneTNNPeuler            singleCellMountedTNNPeuler          postProcessing/TNNPcompactBatched_endocardialCells_S1_1000.txt
+same  singleCellAloneTTP06                singleCellMountedTTP06              postProcessing/TTP06compactBatched_endocardialCells_S1_1000.txt
+same  singleCellAloneTTP06RL2             singleCellMountedTTP06RL2           postProcessing/TTP06compactBatched_endocardialCells_S1_1000.txt
+same  singleCellAloneTTP06euler           singleCellMountedTTP06euler         postProcessing/TTP06compactBatched_endocardialCells_S1_1000.txt
+same  singleCellAloneTTP06                singleCellMountedTTP06RDQ20         postProcessing/TTP06compactBatched_endocardialCells_S1_1000.txt
+same  singleCellAloneTWorld               singleCellMountedTWorldRDQ20        postProcessing/TWorldcompactBatched_endocardialCells_S1_1000.txt
 
 # A zero-conductance edge must block the eikonal network
 differ  eikonalPurkinje                      eikonalPurkinjeCutBranch                         1/activationTime.purkinjeNetwork
@@ -126,6 +134,30 @@ close:1e-8:1e-10  singleCellTNNPLandBatchedFeedback  singleCellTNNPLandBatchedFe
 close:1e-8:1e-10  singleCellGaurLandBatchedFeedback  singleCellGaurLandBatchedFeedbackCuda  postProcessing/GaurcompactBatched_myocyte_S1_1000.txt
 close:1e-8:1e-10  electroMechanicalEikonalIonicBatchedHost  electroMechanicalEikonalIonicBatchedCuda  0.005/electro/TNNPcompactBatchedState
 close:1e-8:1e-10  electroMechanicalEikonalIonicBatchedHost  electroMechanicalEikonalIonicBatchedCuda  0.005/solid/LandNiedererTWorldBatchedState
+
+# TTP06 and RDQ20MF: batched as scalar (Vm within 1 mV), and CUDA as host
+# (skipped without a CUDA build and device)
+close:0:1e-3  monodomainTTP06  monodomainTTP06BatchedHost  0.005/Vm
+close:0:1e-3  monodomainTTP06  monodomainTTP06BatchedRL2Host  0.005/Vm
+close:1e-8:1e-10  monodomainTTP06BatchedHost  monodomainTTP06BatchedCuda  0.005/Vm
+close:1e-8:1e-10  monodomainTTP06BatchedRL2Host  monodomainTTP06BatchedRL2Cuda  0.005/Vm
+close:1e-8:1e-10  singleCellAloneTTP06  singleCellAloneTTP06Cuda  postProcessing/TTP06compactBatched_endocardialCells_S1_1000.txt
+close:1e-8:1e-10  singleCellAloneTTP06M  singleCellAloneTTP06MCuda  postProcessing/TTP06compactBatched_mCells_S1_1000.txt
+close:1e-8:1e-10  singleCellAloneTTP06Epi  singleCellAloneTTP06EpiCuda  postProcessing/TTP06compactBatched_epicardialCells_S1_1000.txt
+close:1e-8:1e-10  singleCellTTP06LandBatched  singleCellTTP06LandBatchedCuda  postProcessing/TTP06compactBatched_endocardialCells_S1_1000.txt
+close:1e-8:1e-10  singleCellTTP06LandBatchedFeedback  singleCellTTP06LandBatchedFeedbackCuda  postProcessing/TTP06compactBatched_endocardialCells_S1_1000.txt
+close:1e-8:1e-10  singleCellTTP06RDQ20Batched  singleCellTTP06RDQ20BatchedCuda  postProcessing/TTP06compactBatched_endocardialCells_S1_1000.txt
+close:1e-8:1e-10  singleCellTTP06RDQ20BatchedFeedback  singleCellTTP06RDQ20BatchedFeedbackCuda  postProcessing/TTP06compactBatched_endocardialCells_S1_1000.txt
+close:1e-8:1e-10  singleCellTWorldRDQ20Batched  singleCellTWorldRDQ20BatchedCuda  postProcessing/TWorldcompactBatched_endocardialCells_S1_1000.txt
+close:1e-8:1e-10  singleCellTWorldRDQ20BatchedFeedback  singleCellTWorldRDQ20BatchedFeedbackCuda  postProcessing/TWorldcompactBatched_endocardialCells_S1_1000.txt
+close:1e-8:1e-10  electroMechanicalTTP06RDQ20BatchedHost  electroMechanicalTTP06RDQ20BatchedCuda  0.001/electro/Vm
+close:1e-8:1e-10  electroMechanicalTTP06RDQ20BatchedHost  electroMechanicalTTP06RDQ20BatchedCuda  0.001/electro/TTP06compactBatchedState
+close:1e-8:1e-10  electroMechanicalTTP06RDQ20BatchedHost  electroMechanicalTTP06RDQ20BatchedCuda  0.001/solid/RDQ20MFBatchedState
+close:1e-8:1e-10  electroMechanicalTTP06RDQ20BatchedHostFeedback  electroMechanicalTTP06RDQ20BatchedCudaFeedback  0.001/electro/Vm
+close:1e-8:1e-10  electroMechanicalTTP06RDQ20BatchedHostFeedback  electroMechanicalTTP06RDQ20BatchedCudaFeedback  0.001/electro/TTP06compactBatchedState
+close:1e-8:1e-10  electroMechanicalTTP06RDQ20BatchedHostFeedback  electroMechanicalTTP06RDQ20BatchedCudaFeedback  0.001/solid/RDQ20MFBatchedState
+close:0:1e-3  electroMechanicalTTP06RDQ20  electroMechanicalTTP06RDQ20BatchedHost  0.001/electro/Vm
+differ  electroMechanicalTTP06RDQ20BatchedHost  electroMechanicalTTP06RDQ20BatchedHostFeedback  0.001/electro/TTP06compactBatchedState
 
 # Parallel runs must reproduce the serial ones up to round-off: rtol covers
 # the 8 significant digits written, atol the round-off in values near zero
