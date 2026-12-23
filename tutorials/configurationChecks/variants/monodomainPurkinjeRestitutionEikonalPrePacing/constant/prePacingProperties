@@ -1,0 +1,30 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| cardiacFoam: the OpenFOAM heart project                                     |
+| Version:     v0.1                                                           |
+| Web:         https://cardiacFoam.github.io                                  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      prePacingProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+tolerance   1e-4;
+minBeats    2;
+maxBeats    10;
+
+singleCellStimulus
+{
+    stim_start      20;
+    stim_duration   1;
+    stim_amplitude  0.4;
+    stim_period_S1  1000;
+    stim_period_S2  0;
+    nstim2          0;
+}
+
+// ************************************************************************* //

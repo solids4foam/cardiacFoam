@@ -249,6 +249,11 @@ breaks existing cases with **Breaking**.
 
 ### Fixed
 
+- `eikonalMonodomainPvjCoupler` runs with `ionicModels` blocks, and shifts its
+  voltage template at each junction to the resting potential of the tissue
+  there, after any pre-pacing, instead of one cell's value for the whole
+  network. `vmTemplateOffset.<network>` holds one value per junction; a restart
+  file with a single value is read as that value at every junction.
 - The eikonal Newton solver (`eikonalNonlinearSolver newton`) converges with
   `nonOrthogonalFixedValue` walls on non-orthogonal meshes and the
   `sealedWallLeastSquares` gradient. The wall values of the gradient took the

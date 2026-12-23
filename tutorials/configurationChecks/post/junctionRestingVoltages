@@ -1,0 +1,14 @@
+#!/bin/bash
+# Each junction rests at the voltage of the tissue around it: the two junctions
+# of the slab, one per ionicModels block, must have different template shifts.
+cd "${0%/*}" || exit 1
+. "${WM_PROJECT_DIR:?}"/bin/tools/RunFunctions
+
+file="$(foamListTimes -latestTime | tail -1)/vmTemplateOffset.purkinjeNetwork"
+values="$(sed '1,/^\/\/ \*/d' "$file" | tr -s '()\n' ' ' | sed 's#//.*##')"
+if ! awk -v v="$values" 'BEGIN { n = split(v, a, " "); exit !(n == 3 && a[1] == 2 && a[2] != a[3]) }'
+then
+    echo "Expected two different values in $file, found: $values"
+    exit 1
+fi
+printf '%s\nEnd\n' "Template shifts [V]: $values" > log.junctionRestingVoltages

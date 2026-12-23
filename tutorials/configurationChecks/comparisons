@@ -56,6 +56,7 @@ differ  eikonalECGRegionStates               eikonalECGIonicModels              
 # Purkinje junction couplers must feed the network activation into the slab
 differ  monodomainExplicit                   monodomainPurkinjeReactionDiffusion              0.005/Vm
 differ  monodomainExplicit                   monodomainPurkinjeRestitutionEikonal             0.005/Vm
+differ  monodomainPurkinjeRestitutionEikonal monodomainPurkinjeRestitutionEikonalPrePacing 0.005/vmTemplateOffset.purkinjeNetwork
 differ  monodomainPurkinjeReactionDiffusion  monodomainPurkinjeReactionDiffusionBidirectional 0.005/Vm
 differ  bidomain                             bidomainPurkinjeReactionDiffusion                0.005/Vm
 
@@ -145,6 +146,7 @@ close:1e-6:1e-12  bathBidomainPurkinjeReactionDiffusion bathBidomainPurkinjeReac
 close:1e-6:1e-12  bathBidomainPurkinjeReactionDiffusion bathBidomainPurkinjeReactionDiffusionParallel postProcessing/purkinjeNetwork.dat
 close:1e-6:1e-12  bathBidomainPurkinjeReactionDiffusion bathBidomainPurkinjeReactionDiffusionParallel postProcessing/torsoECG.dat
 close:1e-6:1e-12  monodomainPurkinjeRestitutionEikonal monodomainPurkinjeRestitutionEikonalParallel .
+close:1e-6:1e-12  monodomainPurkinjeRestitutionEikonalIonicModels monodomainPurkinjeRestitutionEikonalIonicModelsParallel .
 close:1e-6:1e-12  monodomainPurkinjeIonicExport        monodomainPurkinjeIonicExportParallel        .
 close:1e-6:1e-12  eikonalPurkinje                      eikonalPurkinjeParallel                      .
 close:1e-6:1e-12  monodomainPseudoECG                  monodomainPseudoECGParallel                  .
