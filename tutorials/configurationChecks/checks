@@ -291,6 +291,9 @@ monodomainSbdf2Restart                 slab  monodomainSbdf2                    
 monodomainIonicModelsRestart           slab  monodomainIonicModels                  pass  post=restartLatestTime
 monodomainIonicModelsRestartParallel   slab  monodomainIonicModels                  pass  np=3  post=restartLatestTime
 monodomainPurkinjeRestitutionEikonalIonicModelsRestart  slab  monodomainPurkinjeRestitutionEikonalIonicModels  pass  post=restartLatestTime
+# The uninterrupted run to the restart's end time: the edit reaches
+# system/controlDict through its path from constant/
+monodomainPurkinjeRestitutionEikonalIonicModelsUninterrupted  slab  monodomainPurkinjeRestitutionEikonalIonicModels  pass  ../system/controlDict:endTime=0.01
 # The ionicHeterogeneity field (0/t, regions and a gradient axis) is static:
 # the restart reads it from 0, where it is, not from the restart time
 monodomainHeterogeneityRestart         slab  monodomainHeterogeneity                pass  post=restartLatestTime
