@@ -152,7 +152,8 @@ single set of constants. All twelve wrappers share the batched base's backend
 selection, CUDA mirror, constant residency, state invalidation and IO
 synchronization. Model classes retain their equations, kernel launches and
 execution options. The manufactured batched verification wrapper uses the same
-lifecycle.
+lifecycle and the same host and CUDA steps; its manufactured source is added
+to the current it returns.
 
 Heterogeneity and sex are fixed during a run. CUDA flattens and uploads per-cell
 constants once, then reuses them until an explicit region or gradient
@@ -196,7 +197,7 @@ ionicModels
 }
 ```
 
-Each block writes its restart state to `<Model>State.<block>`, and beside it `ionicModelCells.<block>`, the cell of each of its rows; `redistributeRestartState` moves both, and a restart stops if the two do not match the block's cells. With a myocardium `cellZone`, `redistributeRestartState` does not yet move block states and warns that a restart from that time lacks them. Exported variables are written per cell from that cell's model, and are zero where the model has no such variable. Pre-pacing paces one single cell per block and main tissue, from the block's own dictionary, and seeds that block's cells. Verification models and `eikonalMonodomainPvjCoupler` stop with an error when `ionicModels` is set. [purkinjeRestitution2D](../../tutorials/electrophysiologyProtocols/purkinjeRestitution2D/README.md) (`monodomain` variant) runs a Courtemanche half and a BuenoOrovio half.
+Each block writes its restart state to `<Model>State.<block>`, and beside it `ionicModelCells.<block>`, the cell of each of its rows; `redistributeRestartState` moves both, and a restart stops if the two do not match the block's cells. With a myocardium `cellZone`, `redistributeRestartState` does not yet move block states and warns that a restart from that time lacks them. Exported variables are written per cell from that cell's model, and are zero where the model has no such variable. Pre-pacing paces one single cell per block and main tissue, from the block's own dictionary, and seeds that block's cells. Verification models stop with an error when `ionicModels` is set. [purkinjeRestitution2D](../../tutorials/electrophysiologyProtocols/purkinjeRestitution2D/README.md) (`monodomain` variant) runs a Courtemanche half and a BuenoOrovio half.
 
 ### Front coefficient for the eikonal
 

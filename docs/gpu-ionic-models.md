@@ -85,14 +85,22 @@ time in `cardiac::ionic.advance` (the ionic update, on either backend),
   host-batched and the CUDA form of a model share `<Model>Batch.H`. TNNP and
   TWorld evaluate the scalar header on the host, so for these two the tests
   below are what ties host to device.
+- `monodomainFDAManufacturedBatched`, the ionic model of the monodomain
+  manufactured solutions, takes the same device steps as the twelve; its
+  manufactured source is added to the returned current on the host. With this
+  model and `batchedBackend cuda`, the case
+  [`manufacturedSolutions/monodomain/cube`](../tutorials/manufacturedSolutions/monodomain/cube/README.md)
+  checks the device steps against an exact solution.
 - Per-cell constants (tissue regions, gradients) work for all twelve models.
   They are uploaded once and stay on the device.
 - With a prescribed voltage and Rush-Larsen, the gate coefficients that depend
   on voltage alone are computed in the first substep and reused in the others.
   Aliev-Panfilov has no such coefficient.
 - With `solutionAlgorithm implicit` and the SBDF2 scheme the solver asks for
-  the ionic current at the new voltage. That evaluation runs on the host and
-  brings all states back every time step.
+  the ionic current at the new voltage. For a model on the device, the
+  manufactured one included, that evaluation runs on the device: one voltage
+  row goes up and the current comes down; the device states and their rates
+  are left as they are.
 - A model's cell count is fixed when it is built. A mesh that changes during
   the run (adaptive refinement, load balancing) is not supported by the batched
   models, on either backend.

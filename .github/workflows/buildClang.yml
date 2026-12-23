@@ -1,0 +1,153 @@
+# Build cardiacFoam with Clang on OpenFOAM-v2512
+#
+# buildAndTest.yml compiles with GCC, which accepts some code that Clang (the
+# compiler on macOS) rejects. This job only compiles: the libraries, the
+# solver, the utilities and the code in tutorials/, and runs no cases.
+#
+#   lightweight        electrophysiology-only build
+#   with-solids4foam   full build against the pinned modules/solids4foam, built
+#                      with Clang in the job
+#
+# It follows solids4foam's workflow of the same name. OpenFOAM comes from the
+# GCC-built OpenFOAM.com packages: on Linux, Clang uses GCC's libstdc++, so
+# they link with Clang-built objects. PETSc is Ubuntu's package, so the code
+# inside USE_PETSC is compiled too. Apple Clang itself is not covered.
+
+name: Build with Clang
+
+on:
+  workflow_dispatch:
+  pull_request:
+    # Skipped only when every changed file matches
+    paths-ignore:
+      - "**/*.md"
+      - ".github/ISSUE_TEMPLATE/**"
+
+# A new push to a pull request cancels the run for the previous push
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build-clang:
+    name: Clang build on OpenFOAM-v2512 (${{ matrix.mode }})
+    # Ubuntu 24.04 runners come with Clang 18 as clang++
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [lightweight, with-solids4foam]
+
+    steps:
+      - name: Checkout cardiacFoam
+        uses: actions/checkout@v4
+        with:
+          submodules: ${{ matrix.mode == 'with-solids4foam' }}
+
+      - name: Install OpenFOAM-v2512 and PETSc
+        run: |
+          set -euo pipefail
+          curl -fsSL https://dl.openfoam.com/pubkey.gpg \
+            | sudo gpg --dearmor -o /etc/apt/trusted.gpg.d/openfoam.gpg
+          echo "deb [arch=amd64] https://dl.openfoam.com/repos/deb noble main" \
+            | sudo tee /etc/apt/sources.list.d/openfoam.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends openfoam2512-dev petsc-dev
+          # A Clang build looks for the OpenFOAM libraries and the wmake tools
+          # under Clang platform names, which the packages do not have
+          cd /usr/lib/openfoam/openfoam2512/platforms
+          sudo ln -s linux64GccDPInt32Opt linux64ClangDPInt32Opt
+          sudo ln -s linux64Gcc tools/linux64Clang
+          test -x tools/linux64Clang/wmkdepend
+          test -f /usr/lib/petsc/include/petscversion.h
+          clang++ --version
+
+      # Sourced in the later steps, after the OpenFOAM bashrc
+      - name: Write the build environment
+        run: |
+          {
+            echo 'export PETSC_DIR=/usr/lib/petsc'
+            if [ "${{ matrix.mode }}" = with-solids4foam ]; then
+              echo 'export SOLIDS4FOAM_INST_DIR="$GITHUB_WORKSPACE/modules/solids4foam"'
+              echo 'export S4F_NO_FILE_FIXES=1'
+            else
+              echo 'export FORCE_LIGHTWEIGHT_PHYSICSMODEL=1'
+            fi
+          } > .ci-env.sh
+          cat .ci-env.sh
+
+      - name: Build solids4foam from the submodule
+        if: matrix.mode == 'with-solids4foam'
+        shell: bash -l {0}
+        run: |
+          source /usr/lib/openfoam/openfoam2512/etc/bashrc WM_COMPILER=Clang
+          source .ci-env.sh
+          # After the bashrc, which is not written for "set -e"
+          set -eo pipefail
+          (cd modules/solids4foam && ./Allwmake -j)
+          test -f "$FOAM_USER_LIBBIN/libsolids4FoamModels.so"
+
+      - name: Build cardiacFoam
+        shell: bash -l {0}
+        run: |
+          source /usr/lib/openfoam/openfoam2512/etc/bashrc WM_COMPILER=Clang
+          source .ci-env.sh
+          set -eo pipefail
+          echo "WM_OPTIONS = $WM_OPTIONS, compiler = $(wmake -show-cxx)"
+          [[ "$WM_COMPILER" == Clang ]]
+          ./Allwmake -j
+
+      # Code that the tutorials compile when they run
+      - name: Build the tutorial code
+        shell: bash -l {0}
+        run: |
+          source /usr/lib/openfoam/openfoam2512/etc/bashrc WM_COMPILER=Clang
+          source .ci-env.sh
+          set -eo pipefail
+          cd tutorials/manufacturedSolutions
+          wmake parity
+          wmake parity/pvjContinuum
+          if [[ "${{ matrix.mode }}" == with-solids4foam ]]
+          then
+              electromechanics/totalLagrangianEM/src/Allwmake
+          fi
+
+      # Every library and application that has a Make/files must exist
+      - name: Check the build
+        shell: bash -l {0}
+        run: |
+          source /usr/lib/openfoam/openfoam2512/etc/bashrc WM_COMPILER=Clang
+          status=0
+          for f in src/*/Make/files applications/{solvers,utilities}/*/Make/files
+          do
+              if [[ "${{ matrix.mode }}" == lightweight && "$f" == src/electroMechanicalModels/* ]]
+              then
+                  continue
+              fi
+              lib=$(sed -nE 's/^LIB *= *.*\///p' "$f")
+              exe=$(sed -nE 's/^EXE *= *.*\///p' "$f")
+              if [[ -n "$lib" ]]; then
+                  target="$FOAM_USER_LIBBIN/$lib.so"
+              elif [[ -n "$exe" ]]; then
+                  target="$FOAM_USER_APPBIN/$exe"
+              else
+                  continue
+              fi
+              if [[ -e "$target" ]]
+              then
+                  echo "Found $target"
+              else
+                  echo "::error::Not built: $target"
+                  status=1
+              fi
+          done
+          if ! ldd "$FOAM_USER_LIBBIN/libelectroModels.so" | grep -q libpetsc
+          then
+              echo "::error::libelectroModels.so was built without PETSc"
+              status=1
+          fi
+          exit "$status"

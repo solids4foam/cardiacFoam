@@ -28,7 +28,8 @@ namespace Foam
 
 enum MONODOMAIN_FDA_BATCH_SUPPORT_INDEX
 {
-    MONODOMAIN_FDA_BATCH_SUPPORT_Iion,
+    //- Iion/Cm, the current returned to the tissue
+    MONODOMAIN_FDA_BATCH_SUPPORT_Iion_Cm,
     NUM_MONODOMAIN_FDA_BATCH_SUPPORT
 };
 
@@ -40,13 +41,16 @@ static_assert
 
 CARDIAC_HOST_DEVICE inline void monodomainFDAManufacturedComputeBatch
 (
+    const double,
+    const double* __restrict__ CONSTANTS,
     const int N,
     const int beginCell,
     const int endCell,
-    const double* __restrict__ CONSTANTS,
     const double* __restrict__ STATES_SoA,
     double* __restrict__ RATES_SoA,
-    double* __restrict__ SUPPORT_SoA
+    double* __restrict__ SUPPORT_SoA,
+    const bool,
+    const StimulusProtocolPOD&
 )
 {
     const int V_BASE = V*N;
@@ -73,8 +77,8 @@ CARDIAC_HOST_DEVICE inline void monodomainFDAManufacturedComputeBatch
         RATES_SoA[u2_BASE + cellI] = -q*s2sq*s2;
         RATES_SoA[u3_BASE + cellI] = 0.0;
 
-        SUPPORT_SoA[MONODOMAIN_FDA_BATCH_SUPPORT_Iion*N + cellI] =
-            -0.5*cm*q*s2sq*vMinusU3 + (beta*vMinusU3)/chi;
+        SUPPORT_SoA[MONODOMAIN_FDA_BATCH_SUPPORT_Iion_Cm*N + cellI] =
+            (-0.5*cm*q*s2sq*vMinusU3 + (beta*vMinusU3)/chi)/cm;
     }
 }
 

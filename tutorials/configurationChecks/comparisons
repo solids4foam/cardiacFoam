@@ -73,6 +73,8 @@ same    monodomainExplicit                   monodomainCaseVariable             
 same    monodomainExplicit                   monodomainIonicModels                            0.005/Vm
 same    monodomainExplicit                   monodomainIonicModels                            0.005/ionicCurrent
 same    monodomainExplicitRestart            monodomainIonicModelsRestart                     0.01/Vm
+# A restart keeps the shift taken at the first time step
+same    monodomainPurkinjeRestitutionEikonalIonicModelsUninterrupted  monodomainPurkinjeRestitutionEikonalIonicModelsRestart  0.01/vmTemplateOffset.purkinjeNetwork
 # Pre-pacing seeds each ionicModels block from its own single cell, the same
 # state as for one model; and it changes the solution
 same    monodomainPrePacing                  monodomainIonicModelsPrePacing                   0.005/Vm
