@@ -97,6 +97,11 @@ monodomainPurkinjeBidirectionalBatchedCuda  slab  monodomainPurkinjeReactionDiff
 monodomainPurkinjeBidirectionalBatchedHostParallel  slab  monodomainPurkinjeReactionDiffusionBidirectional  pass  ionicProperties:ionicModel=BuenoOroviocompactBatched  ionicProperties:ODESolver={~solver~RL1;~substeps~10;~}  ionicProperties:batchedBackend=host  conductionSystemProperties:purkinjeNetwork/ionic/ionicModel=BuenoOroviocompactBatched  conductionSystemProperties:purkinjeNetwork/ionic/ODESolver={~solver~RL1;~substeps~10;~}  conductionSystemProperties:purkinjeNetwork/ionic/batchedBackend=host  np=2
 monodomainPurkinjeBidirectionalBatchedCudaParallel  slab  monodomainPurkinjeReactionDiffusionBidirectional  pass  ionicProperties:ionicModel=BuenoOroviocompactBatched  ionicProperties:ODESolver={~solver~RL1;~substeps~10;~}  ionicProperties:batchedBackend=cuda  conductionSystemProperties:purkinjeNetwork/ionic/ionicModel=BuenoOroviocompactBatched  conductionSystemProperties:purkinjeNetwork/ionic/ODESolver={~solver~RL1;~substeps~10;~}  conductionSystemProperties:purkinjeNetwork/ionic/batchedBackend=cuda  np=2  needs=cuda
 monodomainPurkinjeRestitutionEikonal   slab  monodomainPurkinjeRestitutionEikonal   pass
+# The junctions of this network couple to two ionicModels blocks, TNNP and
+# Courtemanche; each takes the resting voltage of its own tissue
+monodomainPurkinjeRestitutionEikonalIonicModels  slab  monodomainPurkinjeRestitutionEikonalIonicModels  pass  post=junctionRestingVoltages
+# The junctions rest at the pre-paced tissue voltage
+monodomainPurkinjeRestitutionEikonalPrePacing  slab  monodomainPurkinjeRestitutionEikonalPrePacing  pass
 # Bidomain myocardium excited through the junctions only (no tissue stimulus)
 bidomainPurkinjeReactionDiffusion      slab  bidomainPurkinjeReactionDiffusion      pass
 eikonalPurkinje                        slab  eikonalPurkinje                        pass
@@ -261,6 +266,7 @@ bidomainParallel                       slab  bidomain                           
 eikonalParallel                        slab  eikonal                                pass  np=2
 monodomainPurkinjeReactionDiffusionParallel slab monodomainPurkinjeReactionDiffusion pass np=2
 monodomainPurkinjeRestitutionEikonalParallel slab monodomainPurkinjeRestitutionEikonal pass np=2
+monodomainPurkinjeRestitutionEikonalIonicModelsParallel  slab  monodomainPurkinjeRestitutionEikonalIonicModels  pass  np=2  post=junctionRestingVoltages
 monodomainPurkinjeIonicExportParallel  slab  monodomainPurkinjeReactionDiffusion    pass  np=2  conductionSystemProperties:purkinjeNetwork/outputVariables={export~(IcouplingSource~Vm~v);}
 eikonalPurkinjeParallel                slab  eikonalPurkinje                        pass  np=2
 eikonalPurkinjeSeedFlat                slab  eikonalPurkinje                        pass  conductionSystemProperties:purkinjeNetwork/coupling/seedProfile=flat
@@ -297,6 +303,10 @@ monodomainSbdf2Restart                 slab  monodomainSbdf2                    
 # Each ionicModels block reads back its own <Model>State.<block>
 monodomainIonicModelsRestart           slab  monodomainIonicModels                  pass  post=restartLatestTime
 monodomainIonicModelsRestartParallel   slab  monodomainIonicModels                  pass  np=3  post=restartLatestTime
+monodomainPurkinjeRestitutionEikonalIonicModelsRestart  slab  monodomainPurkinjeRestitutionEikonalIonicModels  pass  post=restartLatestTime
+# The uninterrupted run to the restart's end time: the edit reaches
+# system/controlDict through its path from constant/
+monodomainPurkinjeRestitutionEikonalIonicModelsUninterrupted  slab  monodomainPurkinjeRestitutionEikonalIonicModels  pass  ../system/controlDict:endTime=0.01
 # The ionicHeterogeneity field (0/t, regions and a gradient axis) is static:
 # the restart reads it from 0, where it is, not from the restart time
 monodomainHeterogeneityRestart         slab  monodomainHeterogeneity                pass  post=restartLatestTime

@@ -19,7 +19,6 @@ License
 
 #include "eikonalMonodomainPvjCoupler.H"
 #include "restitutionTemplates.H"
-#include "ionicModel.H"
 #include "purkinjeModelIO.H"
 #include "dictionaryKeyCheck.H"
 #include "addToRunTimeSelectionTable.H"
@@ -88,45 +87,31 @@ eikonalMonodomainPvjCoupler::eikonalMonodomainPvjCoupler
             << "eikonalMonodomainPvjCoupler" << exit(FatalError);
     }
 
-    const ionicModel* tissueModel = primaryDomain.ionicModelPtr();
-    if (!tissueModel)
+    if (!primaryDomain.ionicModelPtr())
     {
         FatalErrorInFunction
             << "eikonalMonodomainPvjCoupler requires a tissue domain with an "
             << "ionic model" << exit(FatalError);
     }
 
-    const PtrList<scalarField>* tissueStates = tissueModel->ioStatesPtr();
+    const label nTerminals = R_pvj_.size();
 
-    if (!tissueStates)
+    if (purkinjeModelIO::readGlobalField(vmTemplateOffset_))
     {
-        FatalErrorInFunction
-            << "eikonalMonodomainPvjCoupler requires a tissue ionic model "
-            << "that exposes its states; " << tissueModel->type()
-            << " does not." << exit(FatalError);
+        if (vmTemplateOffset_.size() == 1)
+        {
+            const scalar offset = vmTemplateOffset_[0];
+            vmTemplateOffset_.setSize(nTerminals);
+            vmTemplateOffset_ = offset;
+        }
+        else if (vmTemplateOffset_.size() != nTerminals)
+        {
+            FatalErrorInFunction
+                << vmTemplateOffset_.objectPath() << " has "
+                << vmTemplateOffset_.size() << " values for "
+                << nTerminals << " junctions" << exit(FatalError);
+        }
     }
-
-    if
-    (
-        purkinjeModelIO::readGlobalField(vmTemplateOffset_)
-     && vmTemplateOffset_.size() == 1
-    )
-    {
-        return;
-    }
-
-    scalarField tissueVm(tissueStates->size());
-    tissueModel->VmFromState(tissueVm);
-    const bool hasCells = !tissueVm.empty();
-    scalar vmRestSum = hasCells ? tissueVm[0] : 0.0;
-    label nRanksWithCells = hasCells ? 1 : 0;
-    reduce(vmRestSum, sumOp<scalar>());
-    reduce(nRanksWithCells, sumOp<label>());
-
-    vmTemplateOffset_.setSize(1);
-    vmTemplateOffset_[0] =
-        vmRestSum/max(nRanksWithCells, 1)
-      - restitutionTemplates::purkinjeVmValues[0]*1e-3;
 }
 
 
@@ -170,10 +155,19 @@ void eikonalMonodomainPvjCoupler::preparePrimaryCoupling(scalar t0, scalar dt)
 
     const label nTerminalNodes = networkTerminalDomain_.terminalNodes().size();
 
+    scalarField tissueVoltage;
+    mapper_.gatherVm3DPvjs(primaryDomain_.Vm(), tissueVoltage);
+
+    // First step of a cold start: the tissue is at rest, after any pre-pacing
+    if (vmTemplateOffset_.empty())
+    {
+        vmTemplateOffset_ =
+            tissueVoltage - restitutionTemplates::purkinjeVmValues[0]*1e-3;
+    }
+
     scalarField terminalVoltage
     (
-        nTerminalNodes,
-        restitutionTemplates::purkinjeVmValues[0]*1e-3 + vmTemplateOffset_[0]
+        vmTemplateOffset_ + restitutionTemplates::purkinjeVmValues[0]*1e-3
     );
     const scalar currentTime = mesh_.time().value();
 
@@ -186,12 +180,9 @@ void eikonalMonodomainPvjCoupler::preparePrimaryCoupling(scalar t0, scalar dt)
             const scalar localTime = currentTime - tact;
             terminalVoltage[i] =
                 restitutionTemplates::evaluatePurkinjeVmTemplate(localTime)*1e-3
-              + vmTemplateOffset_[0];
+              + vmTemplateOffset_[i];
         }
     }
-
-    scalarField tissueVoltage;
-    mapper_.gatherVm3DPvjs(primaryDomain_.Vm(), tissueVoltage);
 
     const scalarField* specificR_pvj = networkTerminalDomain_.terminalResistances();
     if (specificR_pvj)
