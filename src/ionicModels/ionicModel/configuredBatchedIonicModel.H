@@ -111,8 +111,9 @@ protected:
     void deviceVoltage(scalar t) const;
     //- Update of substep sub, the voltage of its start already applied
     void deviceSubstep(label sub) const;
-    //- Current at the end of the interval
-    void endDeviceInterval(scalarField& Im) const;
+    //- End of the interval: the current evaluation, downloaded when Im is
+    //  given
+    void endDeviceInterval(scalarField* Im) const;
 #endif
 
     configuredBatchedIonicModel
@@ -458,7 +459,7 @@ public:
     bool onDevice() const override;
     using batchedIonicModel::useHost;
     void beginReaction(scalar start, scalar dt, const scalarField* Vm) override;
-    void endReactions(scalarField& current) override;
+    void endReactions(scalarField* current) override;
     void finishReaction() override;
     //- Device stages of the mounted block (voltage, signals, update of a
     //  substep) over all points of the model, lane = point

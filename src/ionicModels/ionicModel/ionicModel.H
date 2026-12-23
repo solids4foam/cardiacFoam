@@ -163,8 +163,8 @@ class ionicModel
             return reactionCurrent(i, reactionEnd_, stage, exchanges);
         }
         //- End of the interval of every point on the device, in place of
-        //  endReaction; gives the current of every point
-        virtual void endReactions(scalarField&) {}
+        //  endReaction; gives the current of every point when asked for
+        virtual void endReactions(scalarField*) {}
         //- End of the interval of every point, after endReaction
         virtual void finishReaction() {}
 

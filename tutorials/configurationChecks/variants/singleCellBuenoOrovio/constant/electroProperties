@@ -20,7 +20,7 @@ singleCellStimulus
 {
     stim_start      20;
     stim_duration   1;
-    stim_amplitude  60;
+    stim_amplitude  0.4;
     stim_period_S1  1000;
     nstim1          1;
     stim_period_S2  0;
