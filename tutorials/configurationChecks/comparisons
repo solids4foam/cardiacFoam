@@ -161,3 +161,12 @@ close:1e-6:1e-12  monodomainPeriodicFieldConductivity  monodomainPeriodicFieldCo
 # recomputePseudoECG must reproduce the pseudo-ECG the solver wrote (both
 # are written with 8 significant digits)
 close:1e-7:1e-15  monodomainPseudoECG            monodomainPseudoECGRecomputed                postProcessing/pseudoECG.dat
+# The network's batched ionic model on the device as on the host
+close:1e-8:1e-10  monodomainPurkinjeBidirectionalBatchedHost  monodomainPurkinjeBidirectionalBatchedCuda  0.005/Vm
+close:1e-8:1e-10  monodomainPurkinjeBidirectionalBatchedHost  monodomainPurkinjeBidirectionalBatchedCuda  0.005/Vm.purkinjeNetwork
+close:1e-8:1e-10  monodomainPurkinjeBidirectionalBatchedHost  monodomainPurkinjeBidirectionalBatchedCuda  0.005/BuenoOroviocompactBatchedState.purkinjeNetwork
+close:1e-8:1e-10  monodomainPurkinjeBidirectionalBatchedHost  monodomainPurkinjeBidirectionalBatchedCuda  0.005/activationTime.purkinjeNetwork
+close:1e-8:1e-10  monodomainPurkinjeBidirectionalBatchedHostParallel  monodomainPurkinjeBidirectionalBatchedCudaParallel  0.005/Vm
+close:1e-8:1e-10  monodomainPurkinjeBidirectionalBatchedHostParallel  monodomainPurkinjeBidirectionalBatchedCudaParallel  0.005/Vm.purkinjeNetwork
+close:1e-8:1e-10  monodomainPurkinjeBidirectionalBatchedHostParallel  monodomainPurkinjeBidirectionalBatchedCudaParallel  0.005/BuenoOroviocompactBatchedState.purkinjeNetwork
+close:1e-8:1e-10  monodomainPurkinjeBidirectionalBatchedHostParallel  monodomainPurkinjeBidirectionalBatchedCudaParallel  0.005/activationTime.purkinjeNetwork
