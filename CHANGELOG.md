@@ -12,6 +12,10 @@ breaks existing cases with **Breaking**.
 
 ### Added
 
+- Configuration checks of every ionic model as a scalar single cell against
+  its batched model (RL1, 100 substeps), Vm within 0.15 mV over 30 ms. A line
+  of `comparisons` takes an optional fifth field, the file's name in the
+  second check (#195).
 - Configuration checks for a Purkinje network whose `ionic` block selects a batched
   model, with the tissue's, on the host and on the GPU (serial and two ranks),
   compared within rtol 1e-8.
