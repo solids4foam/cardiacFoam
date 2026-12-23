@@ -266,6 +266,8 @@ breaks existing cases with **Breaking**.
 
 ### Fixed
 
+- `Allwmake` no longer reports a build error because of a Clang warning in the
+  log of `modules/solids4foam` that quotes a line containing `largestError /`.
 - `TNNP` and `TNNPcompactBatched`: the `s` gate of the transient outward
   current follows ten Tusscher et al. (2004) in endocardial and M cells. The
   endocardial steady state is `1/(1 + exp((V + 28)/5))`, and M cells use the
