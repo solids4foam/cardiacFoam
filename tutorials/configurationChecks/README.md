@@ -162,7 +162,8 @@ level, so they are compared within a tolerance.
   eikonal variants have no `ionicProperties`.
 - The single-cell variants (`singleCellBuenoOrovio`,
   `singleCellTWorldActiveTension`) give one beat at 20 ms; `singleCellStimulus`
-  times are in ms.
+  times are in the model's time unit, which is 1 ms except for `AlievPanfilov`
+  (12.9 ms).
 - `base/slab` is a 10 mm x 10 mm x 0.1 mm slab with 20 x 20 x 1 cells
   (0.5 mm); `monodomainPeriodicFieldConductivity` is periodic in x.
   `system/topoSetDict` defines the left half of the slab as a cellZone for the
