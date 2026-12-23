@@ -172,12 +172,19 @@ public:
             return -1;
         }
 
+        //- Algebraic holding the troponin binding rate, in the model's time
+        //  unit, of a model whose binding rate is not one state's rate, or -1
+        virtual label troponinRateAlgebraicIndex() const
+        {
+            return -1;
+        }
+
         //- Signals published by the rates of a mounted component
         couplingSignalSet tensionRateSignals() const
         {
             couplingSignalSet signals =
                 couplingSignalBit(CouplingSignal::ACTIVE_TENSION);
-            if (troponinStateIndex() >= 0)
+            if (troponinStateIndex() >= 0 || troponinRateAlgebraicIndex() >= 0)
             {
                 signals |=
                     couplingSignalBit(CouplingSignal::TROPONIN_BINDING_RATE);
@@ -185,13 +192,26 @@ public:
             return signals;
         }
 
-        //- Publish the troponin binding rate from the model's rates
-        void publishTroponinRate(const scalar* rates, cellSignals& stage) const
+        //- Publish the troponin binding rate from the model's rates, or from
+        //  its algebraics times scale, the model's time unit per ms
+        void publishTroponinRate
+        (
+            const scalar* rates,
+            cellSignals& stage,
+            const scalar* algebraics = nullptr,
+            const scalar scale = 1
+        ) const
         {
             const label stateI = troponinStateIndex();
+            const label algebraicI = troponinRateAlgebraicIndex();
             if (stateI >= 0)
             {
                 stage[CouplingSignal::TROPONIN_BINDING_RATE] = rates[stateI];
+            }
+            else if (algebraics && algebraicI >= 0)
+            {
+                stage[CouplingSignal::TROPONIN_BINDING_RATE] =
+                    scale*algebraics[algebraicI];
             }
         }
         virtual void acceptReaction
