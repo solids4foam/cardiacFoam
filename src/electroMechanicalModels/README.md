@@ -103,7 +103,8 @@ With `activeTensionSignal electro;` (the default), a compatible pair
 advances together during the myocardial reaction. All configured
 ionic families supply trial voltage to `NashPanfilov`. Families that expose
 cytosolic calcium can also drive `LandNiederer`, `LandNiedererTWorld` or
-`RDQ20MF`.
+`RDQ20MF`, or their batched forms (`RDQ20MFBatched` with
+`TTP06compactBatched`, for example).
 Choose two scalar models or two batched models. The log identifies the
 mounted models. The assembled batched reaction runs on the CPU.
 A physical pair that cannot assemble fails during setup, including when
@@ -118,16 +119,17 @@ tissue, and seeds each member's cells and their tension states.
 
 Set `troponinFeedback yes;` in `constant/activeTensionProperties`
 for same-stage binding feedback from a tension model (`LandNiederer`,
-`LandNiedererTWorld`, `RDQ20MF`) to an ionic model that reads it (`TWorld`,
-`TNNP`, `TTP06`, `Gaur`). The default is off.
+`LandNiedererTWorld`, `RDQ20MF`, scalar or batched) to an ionic model that
+reads it (`TWorld`, `TNNP`, `TTP06`, `Gaur`, scalar or batched). The default
+is off.
 An incompatible feedback request fails at setup. `batchSize` sets the
 CPU traversal width. Each model retains its integration settings.
 
 Stretch comes from the previous converged deformation. The reaction
 uses its backward difference and updates stretch history after acceptance.
 The Land models and `RDQ20MF` limit the stretch rate to `maxLambdaRate`
-(±20 per second by default). `RDQ20MF` stops the run at a stretch above
-1.28. The coupling then applies `TaScale`
+(±20 per second by default). `RDQ20MF` and `RDQ20MFBatched` stop the run
+at a stretch above 1.28. The coupling then applies `TaScale`
 once. The solid solve remains sequential.
 
 For a fresh monodomain, bidomain or `eikonalIonic` run,

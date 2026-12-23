@@ -6,7 +6,14 @@ H1088-H1100,
 [doi:10.1152/ajpheart.00109.2006](https://doi.org/10.1152/ajpheart.00109.2006),
 converted from the
 [Physiome CellML files](https://models.physiomeproject.org/workspace/tentusscher_panfilov_2006)
-(one file per cell type). It has 19 states. The model is scalar only.
+(one file per cell type). It has 19 states.
+
+`TTP06compactBatched` is the batched model, on the host or on a CUDA device.
+`TTP06_2006Batch.H` evaluates the scalar equations, `TTP06computeRates` in
+`TTP06_2006.H`, for each cell, so that both models share one set of
+equations. `RL1` and `RL2` advance the twelve gates (`Xr1`, `Xr2`, `Xs`, `m`,
+`h`, `j`, `d`, `f`, `f2`, `fCass`, `s`, `r`) with the exact exponential
+update and the other states with the explicit one.
 
 ## Cell types
 

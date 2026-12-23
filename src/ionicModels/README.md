@@ -11,7 +11,7 @@ Grouped by the tissue each model represents. "Biophysical" models describe the i
 | Model | Species | Type | Reference |
 |---|---|---|---|
 | `TNNP` | human | biophysical | ten Tusscher, Noble, Noble and Panfilov (2004), American Journal of Physiology-Heart and Circulatory Physiology, [doi:10.1152/ajpheart.00794.2003](https://doi.org/10.1152/ajpheart.00794.2003) |
-| `TTP06` | human | biophysical, with a calcium subspace; scalar only ([comparison with its sources](TTP06/README.md)) | ten Tusscher and Panfilov (2006), American Journal of Physiology-Heart and Circulatory Physiology, [doi:10.1152/ajpheart.00109.2006](https://doi.org/10.1152/ajpheart.00109.2006) |
+| `TTP06` | human | biophysical, with a calcium subspace ([comparison with its sources](TTP06/README.md)) | ten Tusscher and Panfilov (2006), American Journal of Physiology-Heart and Circulatory Physiology, [doi:10.1152/ajpheart.00109.2006](https://doi.org/10.1152/ajpheart.00109.2006) |
 | `BuenoOrovio` | human | phenomenological, four variables | Bueno-Orovio, Cherry and Fenton (2008), Journal of Theoretical Biology, [doi:10.1016/j.jtbi.2008.03.029](https://doi.org/10.1016/j.jtbi.2008.03.029) |
 | `ToRORd_dynCl` | human | biophysical, with dynamic intracellular chloride | Tomek et al. (2020), bioRxiv, [doi:10.1101/2020.06.01.127043](https://doi.org/10.1101/2020.06.01.127043) |
 | `TWorld` | human | biophysical, with calcium handling, contraction and β-adrenergic signalling | Tomek et al. (2025), bioRxiv, [doi:10.1101/2025.03.24.645031](https://doi.org/10.1101/2025.03.24.645031) |
@@ -41,7 +41,7 @@ Grouped by the tissue each model represents. "Biophysical" models describe the i
 
 ### Batched and CUDA implementations
 
-Each physiological model except `TTP06` has a batched implementation in
+Each physiological model has a batched implementation in
 addition to its scalar implementation. Select the registered `<Model>compactBatched`
 runtime name, for example `TWorldcompactBatched`; the class implementing it
 is `<Model>Batched`.
@@ -55,7 +55,9 @@ device kernels its equations. Shared allocation, integration dispatch, the
 device step, transfers, and current coupling live in `ionicModel/` and the
 batched model support layer. This keeps the CPU-batched and CUDA paths on the same batched
 equations; scalar generated CellML equations remain in the scalar model folder
-as the independent reference.
+as the independent reference. `TTP06_2006Batch.H` instead evaluates the
+scalar equations (`TTP06computeRates` in `TTP06/TTP06_2006.H`) cell by cell,
+so that the scalar and the batched `TTP06` share one set of equations.
 
 Build with `CARDIAC_ENABLE_CUDA=1` to include the model CUDA sources from
 `Make/files-gpu` and link them into `libionicModels`. A batched runtime model
@@ -149,7 +151,7 @@ from the state, algebraic, rate and constant names the model reports.
 
 A batched model uses the per-cell constants in its host evaluation, its
 Rush–Larsen support and its CUDA kernels; without heterogeneity it keeps the
-single set of constants. All twelve wrappers share the batched base's backend
+single set of constants. All thirteen wrappers share the batched base's backend
 selection, CUDA mirror, constant residency, state invalidation and IO
 synchronization. Model classes retain their equations, kernel launches and
 execution options. The manufactured batched verification wrapper uses the same

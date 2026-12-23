@@ -9,7 +9,7 @@ Cell-level models of the mechanical response: the same kind of model as the ioni
 | `NashPanfilov` / `NashPanfilovBatched` | phenomenological tension, driven by `Vm` | Nash and Panfilov (2004), Progress in Biophysics and Molecular Biology, [doi:10.1016/j.pbiomolbio.2004.01.016](https://doi.org/10.1016/j.pbiomolbio.2004.01.016) |
 | `LandNiederer` / `LandNiedererBatched` | the seven-state intact-human model, driven by `Cai` | Land et al. (2017), Journal of Molecular and Cellular Cardiology, [doi:10.1016/j.yjmcc.2017.03.008](https://doi.org/10.1016/j.yjmcc.2017.03.008) |
 | `LandNiedererTWorld` / `LandNiedererTWorldBatched` | the six-state contraction subsystem of T-World, driven by `Cai` | Tomek et al. (2025), bioRxiv, [doi:10.1101/2025.03.24.645031](https://doi.org/10.1101/2025.03.24.645031) |
-| [`RDQ20MF`](RDQ20MF/README.md) | the mean-field RDQ20 model of cooperative regulatory units and crossbridges, 20 states, driven by `Cai` | Regazzoni et al. (2020), PLOS Computational Biology, [doi:10.1371/journal.pcbi.1008294](https://doi.org/10.1371/journal.pcbi.1008294) |
+| [`RDQ20MF`](RDQ20MF/README.md) / `RDQ20MFBatched` | the mean-field RDQ20 model of cooperative regulatory units and crossbridges, 20 states, driven by `Cai` | Regazzoni et al. (2020), PLOS Computational Biology, [doi:10.1371/journal.pcbi.1008294](https://doi.org/10.1371/journal.pcbi.1008294) |
 | `ManufacturedElectromechanics` | manufactured-solution model for verification, driven by `Vm` | — |
 
 In an assembled reaction, tension reads trial voltage or calcium at each
@@ -84,8 +84,11 @@ double operator()
 
 It evaluates the rates in model units from the coupling signals and returns
 the active tension. A static `int troponinState` gives the troponin state
-index, -1 for none. Lane k writes its rates times `scale` (per ms), the
-algebraics, the active tension and, with a troponin state, the binding rate.
+index, -1 for none; a static `int troponinAlgebraic` gives, for a model
+whose binding rate is not the rate of one state, the algebraic that holds it
+in model units, -1 for none (`RDQ20MFBatched`: `AV_boundTroponin_rate`).
+Lane k writes its rates times `scale` (per ms), the algebraics, the active
+tension and, with either, the binding rate (per ms).
 
 A tension model that is not mounted supplies the functor
 

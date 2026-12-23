@@ -56,7 +56,7 @@ when it is `1.0`.
 | --- | --- |
 | `NashPanfilov`, `NashPanfilovBatched` | `1000/12.9` (Aliev-Panfilov dimensionless time) |
 | `LandNiederer*`, `LandNiedererTWorld*` (scalar and batched) | `1000` (ms) |
-| `RDQ20MF` | `1.0` (s) |
+| `RDQ20MF`, `RDQ20MFBatched` | `1.0` (s) |
 | `ManufacturedElectromechanics` | `1.0` |
 
 ## Cell ODE capability
@@ -70,7 +70,7 @@ the tension model together with an ionic model:
 | `NashPanfilov`, `NashPanfilovBatched` | voltage | tension |
 | `LandNiederer`, `LandNiedererBatched` | calcium | tension, troponin binding rate |
 | `LandNiedererTWorld`, `LandNiedererTWorldBatched` | calcium | tension, troponin binding rate |
-| `RDQ20MF` | calcium | tension, troponin binding rate |
+| `RDQ20MF`, `RDQ20MFBatched` | calcium | tension, troponin binding rate |
 | `ManufacturedElectromechanics` | — | — |
 
 A scalar model is itself a `cellOdeModel` (`cellOde()` returns the model);
@@ -118,10 +118,13 @@ The tension of a coupled cell is reported in kPa; the electromechanical model ap
 - 20 states: 16 joint states of three neighbouring regulatory units and the
   centre troponin, and 4 crossbridge moments
 - its equations are in s; the rates given to a cell system are in 1/ms
-- its troponin binding rate is the net binding flux over the 16 joint states
-- no batched version
+- its troponin binding rate is the net binding flux over the 16 joint states,
+  the algebraic `AV_boundTroponin_rate`; the batched model names it with
+  `troponinRateAlgebraicIndex()`, since no single state carries it
+- batched CPU/GPU runtime name: `RDQ20MFBatched`; the scalar and the batched
+  model evaluate the same `RDQ20MFevaluate` of `RDQ20MF_2020.H`
 - in electromechanics it takes calcium, the fibre stretch and its rate (limited
-  to `maxLambdaRate`) and gives `Ta` in kPa to the solid, on the host
+  to `maxLambdaRate`) and gives `Ta` in kPa to the solid
 - above a stretch of 1.28 its calcium dissociation constant is not positive and
   the run stops
 

@@ -14,12 +14,14 @@ breaks existing cases with **Breaking**.
 
 - `activeTensionModel RDQ20MF`: the mean-field active-tension model of
   Regazzoni et al. (2020), 20 states, driven by calcium, stretch and stretch
-  rate. Scalar only. It returns its troponin binding rate with
-  `troponinFeedback yes`.
+  rate. It returns its troponin binding rate with `troponinFeedback yes`.
 - Ionic model `TTP06`: the human ventricular model of ten Tusscher and
   Panfilov (2006), with endocardial, mid-myocardial and epicardial cells.
-  Scalar only. It reads the troponin binding rate of a tension model with
+  It reads the troponin binding rate of a tension model with
   `troponinFeedback yes`.
+- Batched `TTP06compactBatched` and `RDQ20MFBatched`, on the host and on a
+  CUDA device, alone or mounted together, with and without troponin feedback.
+  They evaluate the equations of the scalar models.
 - Troponin feedback on the device: a mounted ionic and tension cell system
   with `troponinFeedback yes` runs on the GPU (TNNP, Gaur, T-World), the ionic
   kernels reading the binding-rate row of the tension model.
