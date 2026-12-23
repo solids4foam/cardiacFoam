@@ -45,8 +45,8 @@ reference grammar. It runs the 270 checks in `checks`, serial except the 21
   recomputed against the solver's pseudo-ECG, and batched ionic models against
   scalar ones, with `applications/scripts/cardiacCompareCases`; 23 at rtol
   1e-6, atol 1e-12, one at rtol 1e-7, atol 1e-15, six at atol 1e-3 V, 12 at
-  atol 0.15 mV, and 26 at rtol 1e-8, atol 1e-10, most of them for the CUDA against the host backend of a batched model). A
-  comparison is skipped unless both of its checks ran.
+  atol 0.15 mV, and 26 at rtol 1e-8, atol 1e-10 for the CUDA against the host
+  backend of a batched model). A comparison is skipped unless both of its checks ran.
 
 37 checks carry `needs=solids4foam` and are skipped in the `lightweight`
 build mode; 25 carry `skip=v2312` and are skipped on OpenFOAM v2312; 14 carry
