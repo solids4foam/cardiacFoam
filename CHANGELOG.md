@@ -123,6 +123,9 @@ breaks existing cases with **Breaking**.
 
 ### Changed
 
+- `electroModel` uses the `dynamicFvMesh` of its region if one is already
+  registered, as solids4foam's `solidModel` does, instead of always reading a
+  second mesh.
 - The eikonal tutorials `sphericalShell`, `coupled1D3DSphere`, the Niederer
   benchmark, `electroHeart/eikonal` and `electroMechHeart/eikonal` use
   `sealedWallLeastSquares hybrid` for `grad(activationTime)`. Results on hex meshes are unchanged; on tets they
