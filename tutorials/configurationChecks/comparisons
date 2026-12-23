@@ -1,7 +1,9 @@
 # Comparisons between two checks' outputs, run by regression/regressionTest.sh
 # after the checks (a line is skipped unless both checks ran)
 #
-# relation  checkA  checkB  file
+# relation  checkA  checkB  file  [fileOfB]
+#
+#   fileOfB   the file's name in checkB, when it differs from that in checkA
 #
 #   same    the file must be identical in both runs
 #   differ  the file must differ, i.e. the option has an effect
@@ -159,3 +161,19 @@ close:1e-6:1e-12  monodomainPeriodicFieldConductivity  monodomainPeriodicFieldCo
 # recomputePseudoECG must reproduce the pseudo-ECG the solver wrote (both
 # are written with 8 significant digits)
 close:1e-7:1e-15  monodomainPseudoECG            monodomainPseudoECGRecomputed                postProcessing/pseudoECG.dat
+
+# Every ionic model: the batched model (Batch kernel, RL1 with 100 substeps)
+# against the scalar one (maths function, RKF45), Vm within 0.15 mV. Measured:
+# at most 0.07 mV; with 1 substep 0.6 to 4 mV, falling with the substep
+close:0:0.15  singleCellScalarAlievPanfilov  singleCellFineAlievPanfilov  postProcessing/AlievPanfilov_myocyte_S1_1000.txt  postProcessing/AlievPanfilovcompactBatched_myocyte_S1_1000.txt
+close:0:0.15  singleCellScalarBuenoOrovio    singleCellFineBuenoOrovio    postProcessing/BuenoOrovio_endocardialCells_S1_1000.txt  postProcessing/BuenoOroviocompactBatched_endocardialCells_S1_1000.txt
+close:0:0.15  singleCellScalarCourtemanche   singleCellFineCourtemanche   postProcessing/Courtemanche_myocyte_S1_1000.txt  postProcessing/CourtemanchecompactBatched_myocyte_S1_1000.txt
+close:0:0.15  singleCellScalarFabbri         singleCellFineFabbri         postProcessing/Fabbri_myocyte_S1_1000.txt  postProcessing/FabbricompactBatched_myocyte_S1_1000.txt
+close:0:0.15  singleCellScalarGaur           singleCellFineGaur           postProcessing/Gaur_myocyte_S1_1000.txt  postProcessing/GaurcompactBatched_myocyte_S1_1000.txt
+close:0:0.15  singleCellScalarGrandi         singleCellFineGrandi         postProcessing/Grandi_myocyte_S1_1000.txt  postProcessing/GrandicompactBatched_myocyte_S1_1000.txt
+close:0:0.15  singleCellScalarPerisYague     singleCellFinePerisYague     postProcessing/PerisYague_myocyte_S1_1000.txt  postProcessing/PerisYaguecompactBatched_myocyte_S1_1000.txt
+close:0:0.15  singleCellScalarStewart        singleCellFineStewart        postProcessing/Stewart_myocyte_S1_1000.txt  postProcessing/StewartcompactBatched_myocyte_S1_1000.txt
+close:0:0.15  singleCellScalarTNNP           singleCellFineTNNP           postProcessing/TNNP_endocardialCells_S1_1000.txt  postProcessing/TNNPcompactBatched_endocardialCells_S1_1000.txt
+close:0:0.15  singleCellScalarToRORd_dynCl   singleCellFineToRORd_dynCl   postProcessing/ToRORd_dynCl_endocardialCells_S1_1000.txt  postProcessing/ToRORd_dynClcompactBatched_endocardialCells_S1_1000.txt
+close:0:0.15  singleCellScalarTrovato        singleCellFineTrovato        postProcessing/Trovato_myocyte_S1_1000.txt  postProcessing/TrovatocompactBatched_myocyte_S1_1000.txt
+close:0:0.15  singleCellScalarTWorld         singleCellFineTWorld         postProcessing/TWorld_endocardialCells_S1_1000.txt  postProcessing/TWorldcompactBatched_endocardialCells_S1_1000.txt
