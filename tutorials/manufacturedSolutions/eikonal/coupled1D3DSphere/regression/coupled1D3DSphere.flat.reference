@@ -2,7 +2,7 @@
 # error <field> <norm> <expected> <tolerance>
 # Case defaults with -seedProfile flat: gmsh 4.15.2, seed 1. Tolerances
 # are max(10% of the value, twice the spread over gmsh mesh seeds 1 to 4),
-# with grad(activationTime) sealedWallLeastSquares hybrid.
+# with grad(activationTime) sealedWallLeastSquares pointNeighbours.
 error  eps        L2  0.018216387  0.0045
 error  eps_bulk   L2  0.015614032  0.0045
 error  eps_wall   L2  0.0093284537  0.0013

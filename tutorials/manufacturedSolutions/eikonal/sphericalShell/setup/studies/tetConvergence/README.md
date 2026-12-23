@@ -195,14 +195,14 @@ decreasing. The errors of these rows are those of unconverged iterates.
 These [Newton solver](../../../README.md#newton-solver) runs stopped on
 the relative tolerance `1e-12`; the absolute tolerance was `0`.
 
-For `LUST`, `c0 = 3`, eigenvalues `0.17 0.019 0.01` and fibre angles
-`-60 120`, the outer iteration failed to converge on every level tested
-from `N = 5` to `N = 40`. With `sealedWallLeastSquares` without `hybrid`
-(`-wallGradient sealedFaceFit`), Newton converged on 21 of 24 meshes from
-`N = 10` to `N = 160`. A few cells remained unconverged on each of the
-other three meshes. With the default `sealedWallLeastSquares hybrid` it
-converged on every mesh tested, including those three (see
-[Gradient on tets](../../../README.md#gradient-on-tets)).
+For `LUST`, `c0 = 3`, eigenvalues `0.17 0.019 0.01` and fibre angles `-60 120`,
+the outer iteration failed to converge on every level tested from `N = 5` to `N
+= 40`. With `sealedWallLeastSquares` without `pointNeighbours` (`-wallGradient
+sealedFaceFit`), Newton converged on 21 of 24 meshes from `N = 10` to `N = 160`.
+A few cells remained unconverged on each of the other three meshes. With the
+default `sealedWallLeastSquares pointNeighbours` it converged on every mesh
+tested, including those three (see [Gradient on
+tets](../../../README.md#gradient-on-tets)).
 
 With `pointCellsLeastSquares` for `grad(activationTime)`, Newton converged
 on every tet mesh tested in 10 to 12 iterations. This scheme fits the
