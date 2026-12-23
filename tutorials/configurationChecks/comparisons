@@ -1,7 +1,9 @@
 # Comparisons between two checks' outputs, run by regression/regressionTest.sh
 # after the checks (a line is skipped unless both checks ran)
 #
-# relation  checkA  checkB  file
+# relation  checkA  checkB  file  [fileOfB]
+#
+#   fileOfB   the file's name in checkB, when it differs from that in checkA
 #
 #   same    the file must be identical in both runs
 #   differ  the file must differ, i.e. the option has an effect
@@ -116,17 +118,17 @@ differ            monodomainStewartBatched  monodomainStewartRegionsBatched  0.0
 close:0:1e-3      electroMechanical  electroMechanicalBatchedHost  0.001/electro/Vm
 close:1e-8:1e-10  electroMechanicalBatchedHost  electroMechanicalBatchedCuda  0.001/electro/Vm
 close:1e-8:1e-10  electroMechanicalBatchedHost  electroMechanicalBatchedCuda  0.001/electro/BuenoOroviocompactBatchedState
-close:1e-8:1e-10  electroMechanicalBatchedHost  electroMechanicalBatchedCuda  0.001/solid/NashPanfilovBatchedState
+close:1e-8:1e-10  electroMechanicalBatchedHost  electroMechanicalBatchedCuda  0.001/electro/NashPanfilovBatchedState
 close:1e-8:1e-10  electroMechanicalEikonalIonicBatchedHost  electroMechanicalEikonalIonicBatchedCuda  0.005/electro/activationTime
 # Troponin feedback on the device as on the host
 close:1e-8:1e-10  electroMechanicalBatchedHostFeedback  electroMechanicalBatchedCudaFeedback  0.001/electro/Vm
 close:1e-8:1e-10  electroMechanicalBatchedHostFeedback  electroMechanicalBatchedCudaFeedback  0.001/electro/TWorldcompactBatchedState
-close:1e-8:1e-10  electroMechanicalBatchedHostFeedback  electroMechanicalBatchedCudaFeedback  0.001/solid/LandNiedererTWorldBatchedState
+close:1e-8:1e-10  electroMechanicalBatchedHostFeedback  electroMechanicalBatchedCudaFeedback  0.001/electro/LandNiedererTWorldBatchedState
 close:1e-8:1e-10  singleCellTroponinFeedbackBatched  singleCellTroponinFeedbackBatchedCuda  postProcessing/TWorldcompactBatched_endocardialCells_S1_1000.txt
 close:1e-8:1e-10  singleCellTNNPLandBatchedFeedback  singleCellTNNPLandBatchedFeedbackCuda  postProcessing/TNNPcompactBatched_endocardialCells_S1_1000.txt
 close:1e-8:1e-10  singleCellGaurLandBatchedFeedback  singleCellGaurLandBatchedFeedbackCuda  postProcessing/GaurcompactBatched_myocyte_S1_1000.txt
 close:1e-8:1e-10  electroMechanicalEikonalIonicBatchedHost  electroMechanicalEikonalIonicBatchedCuda  0.005/electro/TNNPcompactBatchedState
-close:1e-8:1e-10  electroMechanicalEikonalIonicBatchedHost  electroMechanicalEikonalIonicBatchedCuda  0.005/solid/LandNiedererTWorldBatchedState
+close:1e-8:1e-10  electroMechanicalEikonalIonicBatchedHost  electroMechanicalEikonalIonicBatchedCuda  0.005/electro/LandNiedererTWorldBatchedState
 
 # Parallel runs must reproduce the serial ones up to round-off: rtol covers
 # the 8 significant digits written, atol the round-off in values near zero
@@ -166,3 +168,29 @@ close:1e-6:1e-12  monodomainPeriodicFieldConductivity  monodomainPeriodicFieldCo
 # recomputePseudoECG must reproduce the pseudo-ECG the solver wrote (both
 # are written with 8 significant digits)
 close:1e-7:1e-15  monodomainPseudoECG            monodomainPseudoECGRecomputed                postProcessing/pseudoECG.dat
+
+# Every ionic model: the batched model (Batch kernel, RL1 with 100 substeps)
+# against the scalar one (maths function, RKF45), Vm within 0.15 mV. Measured:
+# at most 0.07 mV; with 1 substep 0.6 to 4 mV, falling with the substep
+close:0:0.15  singleCellScalarAlievPanfilov  singleCellFineAlievPanfilov  postProcessing/AlievPanfilov_myocyte_S1_1000.txt  postProcessing/AlievPanfilovcompactBatched_myocyte_S1_1000.txt
+close:0:0.15  singleCellScalarBuenoOrovio    singleCellFineBuenoOrovio    postProcessing/BuenoOrovio_endocardialCells_S1_1000.txt  postProcessing/BuenoOroviocompactBatched_endocardialCells_S1_1000.txt
+close:0:0.15  singleCellScalarCourtemanche   singleCellFineCourtemanche   postProcessing/Courtemanche_myocyte_S1_1000.txt  postProcessing/CourtemanchecompactBatched_myocyte_S1_1000.txt
+close:0:0.15  singleCellScalarFabbri         singleCellFineFabbri         postProcessing/Fabbri_myocyte_S1_1000.txt  postProcessing/FabbricompactBatched_myocyte_S1_1000.txt
+close:0:0.15  singleCellScalarGaur           singleCellFineGaur           postProcessing/Gaur_myocyte_S1_1000.txt  postProcessing/GaurcompactBatched_myocyte_S1_1000.txt
+close:0:0.15  singleCellScalarGrandi         singleCellFineGrandi         postProcessing/Grandi_myocyte_S1_1000.txt  postProcessing/GrandicompactBatched_myocyte_S1_1000.txt
+close:0:0.15  singleCellScalarPerisYague     singleCellFinePerisYague     postProcessing/PerisYague_myocyte_S1_1000.txt  postProcessing/PerisYaguecompactBatched_myocyte_S1_1000.txt
+close:0:0.15  singleCellScalarStewart        singleCellFineStewart        postProcessing/Stewart_myocyte_S1_1000.txt  postProcessing/StewartcompactBatched_myocyte_S1_1000.txt
+close:0:0.15  singleCellScalarTNNP           singleCellFineTNNP           postProcessing/TNNP_endocardialCells_S1_1000.txt  postProcessing/TNNPcompactBatched_endocardialCells_S1_1000.txt
+close:0:0.15  singleCellScalarToRORd_dynCl   singleCellFineToRORd_dynCl   postProcessing/ToRORd_dynCl_endocardialCells_S1_1000.txt  postProcessing/ToRORd_dynClcompactBatched_endocardialCells_S1_1000.txt
+close:0:0.15  singleCellScalarTrovato        singleCellFineTrovato        postProcessing/Trovato_myocyte_S1_1000.txt  postProcessing/TrovatocompactBatched_myocyte_S1_1000.txt
+close:0:0.15  singleCellScalarTWorld         singleCellFineTWorld         postProcessing/TWorld_endocardialCells_S1_1000.txt  postProcessing/TWorldcompactBatched_endocardialCells_S1_1000.txt
+
+# The network's batched ionic model on the device as on the host
+close:1e-8:1e-10  monodomainPurkinjeBidirectionalBatchedHost  monodomainPurkinjeBidirectionalBatchedCuda  0.005/Vm
+close:1e-8:1e-10  monodomainPurkinjeBidirectionalBatchedHost  monodomainPurkinjeBidirectionalBatchedCuda  0.005/Vm.purkinjeNetwork
+close:1e-8:1e-10  monodomainPurkinjeBidirectionalBatchedHost  monodomainPurkinjeBidirectionalBatchedCuda  0.005/BuenoOroviocompactBatchedState.purkinjeNetwork
+close:1e-8:1e-10  monodomainPurkinjeBidirectionalBatchedHost  monodomainPurkinjeBidirectionalBatchedCuda  0.005/activationTime.purkinjeNetwork
+close:1e-8:1e-10  monodomainPurkinjeBidirectionalBatchedHostParallel  monodomainPurkinjeBidirectionalBatchedCudaParallel  0.005/Vm
+close:1e-8:1e-10  monodomainPurkinjeBidirectionalBatchedHostParallel  monodomainPurkinjeBidirectionalBatchedCudaParallel  0.005/Vm.purkinjeNetwork
+close:1e-8:1e-10  monodomainPurkinjeBidirectionalBatchedHostParallel  monodomainPurkinjeBidirectionalBatchedCudaParallel  0.005/BuenoOroviocompactBatchedState.purkinjeNetwork
+close:1e-8:1e-10  monodomainPurkinjeBidirectionalBatchedHostParallel  monodomainPurkinjeBidirectionalBatchedCudaParallel  0.005/activationTime.purkinjeNetwork

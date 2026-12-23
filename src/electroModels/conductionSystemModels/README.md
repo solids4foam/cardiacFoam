@@ -5,6 +5,9 @@ The Purkinje-network solvers, used by `conductionSystemDomain`.
 ## What's available
 
 - `monodomain1DSolver`: the cable equation on the network graph, with an ionic model at each node.
+  The `ionic` block of the network entry takes the keys of `ionicProperties`: a batched model
+  (`<Model>compactBatched`, `batchedBackend auto` or `cuda`) runs the network's cells on the GPU, as its
+  own model beside the tissue's.
 - `eikonalSolver1D`: activation times only, from edge lengths and a conduction speed. As in
   `restitutionEikonalSolver1D`, an edge of conductance `g` conducts at `purkinjeCV*sqrt(g/referenceConductance)`
   and a zero-conductance edge blocks (`useEdgeConductance`, default on).
