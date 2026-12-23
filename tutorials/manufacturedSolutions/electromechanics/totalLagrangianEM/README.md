@@ -39,6 +39,12 @@ steps, final time `0.100897`). It compares
 L1, L2 and Linf errors of `Vm`, `D`, `lambda` and `Ta`. The values are frozen
 from an earlier run, with absolute tolerances of about `1e-2` of each value.
 
+A second run, `parallel -Nsolid 13`, checks `electroSolidMapping
+cellVolumeWeight` against `regression/coarseSolid.reference`: the solid mesh is
+coarser, does not nest in the electro mesh and is decomposed in another
+direction. `--check-only` is refused, since the second run replaces the output
+of the first.
+
 Marker: `regression/needs-solids4foam`. The script exits 77 (skip) under
 `CARDIAC_REGRESSION_BUILD_MODE=lightweight` or without a solids4foam tree,
 and fails when solids4foam is present but `libelectroMechanicalModels` is not
@@ -76,7 +82,7 @@ the test points of `verification/verify_B_expr_harness.cpp` (which compiles
 ### Stack
 
 - coupling: `electroMechanicalModel sequentialElectroMechanical`, regions
-  `electro` and `solid` on the same mesh
+  `electro` and `solid` on the same mesh, or on two meshes with `-Nsolid`
 - electro: `myocardiumModel monodomain`, `solutionAlgorithm implicit`, `ddt(Vm)
   backward`, `Gauss linear` gradient, ionic model `monodomainFDAManufactured`,
   verifier `manufacturedFDAMonodomainVerifier`
@@ -100,7 +106,9 @@ its residual.
 ## Mesh
 
 `system/blockMeshDict.3D`: `N` hexahedra per unit length in each direction,
-copied to both regions.
+copied to both regions. With `-Nsolid n` the solid has its own mesh of `n`
+hexahedra per unit length, and `electroSolidMapping cellVolumeWeight` passes
+the tension and the stretch between the two.
 
 ## Usage
 
@@ -119,6 +127,7 @@ include; `Allclean` removes `local/`, the meshes and the case-local library.
 |---|---|---|
 | `parallel` | `decomposePar` per region (6 subdomains), parallel `cardiacFoam` | serial |
 | `-N n` | cells per unit length | 20 |
+| `-Nsolid n` | cells per unit length of the solid mesh; if not `N`, sets `electroSolidMapping cellVolumeWeight` | `N` |
 | `-dt x` | time step | `endTime/ceil(endTime/(0.00892857 (10/N)^2))` |
 | `-endTime x` | end time | 0.1 |
 

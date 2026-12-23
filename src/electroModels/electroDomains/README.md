@@ -120,6 +120,24 @@ bounded `div` scheme keeps the transport monotone. A negative `G^2` within
 round-off is set to zero; beyond it, `M` is not positive definite and the run
 stops.
 
+`c0` is one value for the whole myocardium, or one block per cell type. A block
+selects its cells by `cellZone`, or by `field` and `range`, as an `ionicModels`
+block does, and every cell belongs to exactly one block:
+
+```cpp
+c0
+{
+    atria      { cellZone atria;      value 49; }
+    ventricles { cellZone ventricles; value 62; }
+}
+```
+
+A plane front travels at `c0 sqrt(M)`, so `c0` belongs to the ionic model and the
+conductivity to the tissue; [ionicModels](../../ionicModels/README.md) lists `c0`
+for each model. Next to the interface of two touching blocks the speed is
+approximate within about a front thickness, `sqrt(M)/c0`. A verification model
+needs a single value.
+
 Seeds are the cells of the seed boxes (`stimulusLocationMin/Max` or the `List`
 forms), at time zero, and every cell with `T >= 0`. `activationTime` takes its
 boundary conditions from `0/activationTime`; manufactured-solution runs need

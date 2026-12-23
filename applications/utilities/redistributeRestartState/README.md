@@ -13,8 +13,8 @@ to restart from, and a serial state cannot start a parallel run.
   processor's `constant/polyMesh/cellProcAddressing`.
 - `-decompose`: scatters `<time>/<Model>State` into the processor
   directories the same way.
-- `-region <name>`: the files of one mesh region, for example `electro` or
-  `solid` in an electromechanics case.
+- `-region <name>`: the files of one mesh region, for example `electro` in an
+  electromechanics case, which holds the ionic and the active-tension states.
 
 A state file holds one row per cell, in ascending cell order. When the
 myocardium is solved on a `cellZone` (`cellZone` in `myocardiumProperties`, as

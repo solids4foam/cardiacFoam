@@ -60,8 +60,11 @@ private:
   //- The electro dictionaries of the region, read first
   electroDictionaries dictionaries_;
 
-  //- Mesh
-  autoPtr<dynamicFvMesh> meshPtr_;
+  //- The mesh if this model created it
+  autoPtr<dynamicFvMesh> meshOwnerPtr_;
+
+  //- The mesh in use, created here or already registered
+  dynamicFvMesh* meshPtr_;
 
   //- Pimple control for monitoring the convergence of the outer loop
   mutable autoPtr<pimpleControl> pimplePtr_;
@@ -135,13 +138,13 @@ public:
   // Access
 
   //- Return reference to the mesh
-  dynamicFvMesh &mesh() { return meshPtr_(); }
+  dynamicFvMesh &mesh() { return *meshPtr_; }
 
   //- Return const reference to the mesh
-  const dynamicFvMesh &mesh() const { return meshPtr_(); }
+  const dynamicFvMesh &mesh() const { return *meshPtr_; }
 
   //- Return time
-  const Time &runTime() const { return meshPtr_().time(); }
+  const Time &runTime() const { return meshPtr_->time(); }
 
   // Edit
 

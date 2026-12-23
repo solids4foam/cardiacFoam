@@ -162,6 +162,13 @@ public:
                 const wordList& blockNames
             );
 
+            //- Fatal if a cell of the myocardium belongs to no block
+            static void checkAllAssigned
+            (
+                const labelUList& blockOfCell,
+                const dictionary& blocksDict
+            );
+
 
         // Blocks
 

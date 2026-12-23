@@ -69,7 +69,7 @@ public:
     }
 
     //- Front coefficient c0 of an activation-time tissue, null for other tissue models.
-    virtual const dimensionedScalar* frontCoefficientPtr() const
+    virtual const volScalarField* frontCoefficientPtr() const
     {
         return nullptr;
     }
