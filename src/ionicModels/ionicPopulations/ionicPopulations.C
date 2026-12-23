@@ -152,22 +152,7 @@ labelList readBlockOfCell
         )
     );
 
-    label nUnassigned = 0;
-    for (const label k : blockOfCell)
-    {
-        if (k < 0)
-        {
-            ++nUnassigned;
-        }
-    }
-    reduce(nUnassigned, sumOp<label>());
-
-    if (nUnassigned)
-    {
-        FatalErrorInFunction
-            << "ionicModels: " << nUnassigned << " myocardium cells belong "
-            << "to no block." << exit(FatalError);
-    }
+    compositeIonicModel::checkAllAssigned(blockOfCell, blocksDict);
 
     return blockOfCell;
 }

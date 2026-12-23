@@ -12,6 +12,9 @@ breaks existing cases with **Breaking**.
 
 ### Added
 
+- `c0` of `myocardiumModel eikonal` can be a dictionary of blocks, one value per
+  `cellZone` or field range, so that each cell type has its own front
+  coefficient. A single value works as before.
 - Troponin feedback on the device: a mounted ionic and tension cell system
   with `troponinFeedback yes` runs on the GPU (TNNP, Gaur, T-World), the ionic
   kernels reading the binding-rate row of the tension model.

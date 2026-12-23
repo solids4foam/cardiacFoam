@@ -25,6 +25,7 @@ License
 #include "Switch.H"
 #include "fixedValueFvPatchFields.H"
 #include "conductivityFieldIO.H"
+#include "compositeIonicModel.H"
 #include "eikonalVerificationModel.H"
 #include "zeroGradientFvPatchFields.H"
 #include "sealedWallPolicy.H"
@@ -99,6 +100,68 @@ tmp<volTensorField> eikonalMyocardiumDomain::initialiseConductivity() const
 }
 
 
+tmp<volScalarField> eikonalMyocardiumDomain::initialiseC0() const
+{
+    const dimensionSet dimC0(dimless/sqrt(dimTime));
+
+    tmp<volScalarField> tc0
+    (
+        new volScalarField
+        (
+            IOobject
+            (
+                "c0",
+                mesh().time().timeName(),
+                mesh(),
+                IOobject::NO_READ,
+                IOobject::NO_WRITE
+            ),
+            mesh(),
+            singleC0Ptr_ ? *singleC0Ptr_ : dimensionedScalar(dimC0, Zero),
+            "zeroGradient"
+        )
+    );
+
+    if (singleC0Ptr_)
+    {
+        return tc0;
+    }
+
+    const dictionary& blocksDict = myocardiumDict_.subDict("c0");
+    const wordList names(compositeIonicModel::blockNames(blocksDict));
+
+    scalarList values(names.size());
+    forAll(names, k)
+    {
+        values[k] =
+            dimensionedScalar
+            (
+                "value", dimC0, blocksDict.subDict(names[k])
+            ).value();
+    }
+
+    // The zones and range fields are those of the support mesh
+    labelList blockOf
+    (
+        compositeIonicModel::cellBlocks(supportMesh_, blocksDict, names)
+    );
+    if (const labelUList* cellsPtr = subsetCellMapPtr())
+    {
+        blockOf = labelList(blockOf, *cellsPtr);
+    }
+    compositeIonicModel::checkAllAssigned(blockOf, blocksDict);
+
+    volScalarField& c0 = tc0.ref();
+    forAll(blockOf, cellI)
+    {
+        c0[cellI] = values[blockOf[cellI]];
+    }
+    c0.correctBoundaryConditions();
+
+    return tc0;
+}
+
+
 addNamedToRunTimeSelectionTable
 (
     myocardiumDomainInterface,
@@ -147,7 +210,13 @@ eikonalMyocardiumDomain::eikonalMyocardiumDomain
     Cm_("cm", dimCurrent*dimTime/(dimVoltage*dimArea), myocardiumDict_),
     conductivity_(initialiseConductivity()),
     M_("M", conductivity_/(chi_*Cm_)),
-    c0_("c0", myocardiumDict_),
+    singleC0Ptr_
+    (
+        myocardiumDict_.isDict("c0")
+      ? nullptr
+      : new dimensionedScalar("c0", myocardiumDict_)
+    ),
+    c0_(initialiseC0()),
     eikonalAdvectionDiffusionApproach_
     (
         myocardiumDict_.lookup("eikonalAdvectionDiffusionApproach")
@@ -195,7 +264,7 @@ eikonalMyocardiumDomain::eikonalMyocardiumDomain
             conductivity_,
             chi_,
             Cm_,
-            c0_,
+            singleC0Ptr_.get(),
             eikonalAdvectionDiffusionApproach_
         );
 

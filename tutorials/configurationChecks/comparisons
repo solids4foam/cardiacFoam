@@ -52,6 +52,8 @@ same  singleCellAloneTNNPeuler            singleCellMountedTNNPeuler          po
 differ  eikonalPurkinje                      eikonalPurkinjeCutBranch                         1/activationTime.purkinjeNetwork
 differ  eikonalECG                           eikonalECGRegionStates                           postProcessing/eikonalECG.dat
 differ  eikonalECGRegionStates               eikonalECGIonicModels                            postProcessing/eikonalECG.dat
+differ  eikonalC0BlocksEqual                 eikonalC0Blocks                                  1/activationTime
+differ  eikonalPurkinje                      eikonalC0BlocksPurkinje                          1/activationTime
 
 # Purkinje junction couplers must feed the network activation into the slab
 differ  monodomainExplicit                   monodomainPurkinjeReactionDiffusion              0.005/Vm
@@ -77,6 +79,8 @@ same    monodomainPurkinjeReactionDiffusion  monodomainPurkinjeIonicExport      
 same    monodomainExplicit                   monodomainPseudoECG                              0.005/Vm
 same    bidomain                             bidomainPseudoECG                                0.005/Vm
 same    eikonal                              eikonalECG                                       1/activationTime
+same    eikonalECGIonicModels                eikonalC0BlocksEqual                             1/activationTime
+same    eikonalPurkinje                      eikonalC0BlocksPurkinjeEqual                     1/activationTime
 same    eikonal                              eikonalSeedBoxListSingle                         1/activationTime
 same    eikonalPurkinje                      eikonalPurkinjeCutBranchIgnored                  1/activationTime.purkinjeNetwork
 same    eikonalPurkinje                      eikonalPurkinjeCutBranchIgnored                  1/activationTime
@@ -131,6 +135,7 @@ close:1e-6:1e-12  monodomainExplicit                   monodomainExplicitParalle
 close:1e-6:1e-12  monodomainImplicit                   monodomainImplicitParallel                   .
 close:1e-6:1e-12  bidomain                             bidomainParallel                             .
 close:1e-6:1e-12  eikonal                              eikonalParallel                              .
+close:1e-6:1e-12  eikonalC0Blocks                      eikonalC0BlocksParallel              .
 close:1e-6:1e-12  monodomainPurkinjeReactionDiffusion  monodomainPurkinjeReactionDiffusionParallel  .
 close:1e-6:1e-12  bidomainPurkinjeReactionDiffusion     bidomainPurkinjeReactionDiffusionParallel     .
 # ionicModels blocks: the gathered <Model>State.<block> and
