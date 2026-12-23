@@ -132,6 +132,12 @@ breaks existing cases with **Breaking**.
 
 ### Changed
 
+- `monodomainFDAManufacturedBatched` on a CUDA device advances through the
+  device path of the other batched models (their rates and update kernels,
+  substeps, voltage extrapolant and current) in place of a solver of its own,
+  so that its manufactured solutions check that path. Its device steps now
+  follow the `ODESolver` method (with `RL2` they were Euler steps); host
+  results are unchanged.
 - **Breaking:** the restart file of the active-tension model
   (`<Model>State`) is in the electro region, whose cells it describes, not in
   the solid region. A restart of an older run stops and names the file to

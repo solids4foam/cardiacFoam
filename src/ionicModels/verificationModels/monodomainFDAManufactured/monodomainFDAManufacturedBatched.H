@@ -26,11 +26,6 @@ License
 #include "overrideTypeName.H"
 #include "StimulusProtocolPOD.H"
 #include "volFields.H"
-#include <cstddef>
-
-#ifdef HAS_CUDA
-#include "batchedIonicCoreCUDA.H"
-#endif
 
 namespace Foam
 {
@@ -53,14 +48,6 @@ class monodomainFDAManufacturedBatched
     scalar manufacturedSourceCm_;
     label manufacturedSourceStart_;
 
-#ifdef HAS_CUDA
-    double* dVmStateStart_;
-    double* dVmStateRate_;
-    std::size_t vmBufferSize_;
-    scalarField vmStateStartHost_;
-    scalarField vmStateRateHost_;
-#endif
-
     scalar manufacturedSourceCorrection(const label cellI) const;
 
 protected:
@@ -71,14 +58,6 @@ protected:
     ) const override final
     {
         return algebraicValues[Iion]/CONSTANTS_[Cm];
-    }
-
-    virtual scalar ionicCurrentFromHotPathSupport
-    (
-        const scalarUList& supportValues
-    ) const override final
-    {
-        return supportValues[MONODOMAIN_FDA_BATCH_SUPPORT_Iion]/CONSTANTS_[Cm];
     }
 
     virtual List<word> supportedTissueTypes() const override final
@@ -115,6 +94,7 @@ protected:
 
     virtual void evaluateHotPathState
     (
+        const label cellI,
         const scalar modelTime,
         const scalarUList& stateValues,
         scalarUList& rateValues,
@@ -215,22 +195,6 @@ public:
         const scalarField& y,
         scalarField& dydt
     ) const override;
-
-#ifdef HAS_CUDA
-    virtual void solveOnDevice
-    (
-        const scalar stepStartTime,
-        const scalar deltaT,
-        const scalarField& Vm,
-        scalarField& Im
-    ) override;
-
-    void setDeviceVmExtrapolant
-    (
-        const double modelTimeOffset,
-        const label nCells
-    );
-#endif
 };
 
 } // End namespace Foam

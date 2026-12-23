@@ -24,44 +24,12 @@ License
 #include "Pstream.H"
 
 #ifdef HAS_CUDA
-#include <cuda_runtime.h>
-
 namespace Foam
 {
-    void launchMonodomainFDAManufacturedBatchKernel
+    void launchMonodomainFDAManufacturedDevice
     (
-        const double* d_CONSTANTS,
-        int N,
-        const double* d_STATES,
-        double* d_RATES,
-        double* d_SUPPORT
-    );
-    void launchMonodomainFDAManufacturedEulerStepKernel
-    (
-        double* d_STATES,
-        const double* d_RATES,
-        double dt,
-        int N,
-        int nStates,
-        bool solveVm,
-        int vmStateI
-    );
-    void launchMonodomainFDAManufacturedScaleIonKernel
-    (
-        const double* d_SUPPORT,
-        double* d_Im,
-        double scale,
-        int N,
-        int IionSlot
-    );
-    void launchMonodomainFDAManufacturedSetVmKernel
-    (
-        double* d_STATES,
-        const double* d_VM_START,
-        const double* d_VM_RATE,
-        double modelTimeOffset,
-        int N,
-        int vmStateI
+        batchedDeviceKernel kernel,
+        const batchedDeviceArgs& args
     );
 }
 #endif
@@ -84,19 +52,28 @@ namespace
         {
             "Iion"
         };
-        static const ionicModelFamilyInfo info
+        static const ionicModelFamilyInfo info = []
         {
-            NUM_CONSTANTS,
-            NUM_STATES,
-            NUM_ALGEBRAIC,
-            constantNames,
-            stateNames,
-            algebraicNames,
-            V,
-            -1,
-            1000, 1000, 0,
-            nullptr
-        };
+            ionicModelFamilyInfo i
+            {
+                NUM_CONSTANTS,
+                NUM_STATES,
+                NUM_ALGEBRAIC,
+                constantNames,
+                stateNames,
+                algebraicNames,
+                V,
+                -1,
+                1000, 1000, 0,
+                nullptr
+            };
+            i.nSupport = NUM_MONODOMAIN_FDA_BATCH_SUPPORT;
+            i.IionSlot = MONODOMAIN_FDA_BATCH_SUPPORT_Iion_Cm;
+#ifdef HAS_CUDA
+            i.deviceLauncher = launchMonodomainFDAManufacturedDevice;
+#endif
+            return i;
+        }();
         return info;
     }
 }
@@ -132,13 +109,6 @@ Foam::monodomainFDAManufacturedBatched::monodomainFDAManufacturedBatched
     manufacturedSourceChi_(1.0),
     manufacturedSourceCm_(1.0),
     manufacturedSourceStart_(0)
-#ifdef HAS_CUDA
-  , dVmStateStart_(nullptr)
-  , dVmStateRate_(nullptr)
-  , vmBufferSize_(0)
-  , vmStateStartHost_()
-  , vmStateRateHost_()
-#endif
 {
     setTissue(ionicSelector::selectDimension(dict, supportedDimensions()));
     CONSTANTS_ = constantsForTissue(tissue());
@@ -157,30 +127,10 @@ Foam::monodomainFDAManufacturedBatched::monodomainFDAManufacturedBatched
 
     configurePersistentAlgebraics();
     syncAllToIO();
-
-
 }
 
 
-Foam::monodomainFDAManufacturedBatched::~monodomainFDAManufacturedBatched()
-{
-#ifdef HAS_CUDA
-    if (useDevice_)
-    {
-        if (dVmStateStart_)
-        {
-            cudaFree(dVmStateStart_);
-            dVmStateStart_ = nullptr;
-        }
-        if (dVmStateRate_)
-        {
-            cudaFree(dVmStateRate_);
-            dVmStateRate_ = nullptr;
-        }
-        vmBufferSize_ = 0;
-    }
-#endif
-}
+Foam::monodomainFDAManufacturedBatched::~monodomainFDAManufacturedBatched() = default;
 
 
 void Foam::monodomainFDAManufacturedBatched::initConsts
@@ -271,15 +221,18 @@ void Foam::monodomainFDAManufacturedBatched::evaluateState
 
 void Foam::monodomainFDAManufacturedBatched::evaluateHotPathState
 (
+    const label cellI,
     const scalar modelTime,
     const scalarUList& stateValues,
     scalarUList& rateValues,
     scalarUList& supportValues
 ) const
 {
-    scalarField algebraics(NUM_ALGEBRAIC, 0.0);
-    evaluateState(modelTime, stateValues, rateValues, algebraics);
-    supportValues[MONODOMAIN_FDA_BATCH_SUPPORT_Iion] = algebraics[Iion];
+    evaluateHotPathKernel
+    (
+        [](auto&&... a) { monodomainFDAManufacturedComputeBatch(a...); },
+        cellI, modelTime, stateValues, rateValues, supportValues
+    );
 }
 
 
@@ -375,201 +328,6 @@ Foam::scalar Foam::monodomainFDAManufacturedBatched::endReaction
 {
     return endReactionImpl(*this, i, input, stage, exchanges);
 }
-
-
-#ifdef HAS_CUDA
-void Foam::monodomainFDAManufacturedBatched::solveOnDevice
-(
-    const scalar stepStartTime,
-    const scalar deltaT,
-    const scalarField& Vm,
-    scalarField& Im
-)
-{
-    const label N = nCells();
-    if (N == 0)
-    {
-        clearVmRate();
-        return;
-    }
-    announceCudaExecution();
-    const label nSub = nSubsteps();
-    const scalar dtModel = deltaT*timeScaleFactor();
-    const scalar dtSubstep = dtModel/scalar(nSub);
-    const scalar tStart = stepStartTime*timeScaleFactor();
-    const bool solveVm = solveVmWithinODESolver();
-    const bool extrapolateVm = !solveVm && hasVmRate();
-
-    if (extrapolateVm)
-    {
-        vmStateStartHost_.setSize(N);
-        vmStateRateHost_.setSize(N);
-        for (label cellI = 0; cellI < N; ++cellI)
-        {
-            const scalar vmStart = vmToState(Vm[cellI]);
-            const scalar vmEnd =
-                vmToState(Vm[cellI] + VmRateSI(cellI)*deltaT);
-            vmStateStartHost_[cellI] = vmStart;
-            vmStateRateHost_[cellI] =
-                (mag(dtModel) > VSMALL)
-              ? (vmEnd - vmStart)/dtModel
-              : 0.0;
-        }
-        if (vmBufferSize_ != static_cast<std::size_t>(N))
-        {
-            if (dVmStateStart_)
-            {
-                CARDIAC_CUDA_CHECK(cudaFree(dVmStateStart_));
-                dVmStateStart_ = nullptr;
-            }
-            if (dVmStateRate_)
-            {
-                CARDIAC_CUDA_CHECK(cudaFree(dVmStateRate_));
-                dVmStateRate_ = nullptr;
-            }
-
-            CARDIAC_CUDA_CHECK
-            (
-                cudaMalloc
-                (
-                    reinterpret_cast<void**>(&dVmStateStart_),
-                    sizeof(double)*static_cast<std::size_t>(N)
-                )
-            );
-            CARDIAC_CUDA_CHECK
-            (
-                cudaMalloc
-                (
-                    reinterpret_cast<void**>(&dVmStateRate_),
-                    sizeof(double)*static_cast<std::size_t>(N)
-                )
-            );
-            vmBufferSize_ = static_cast<std::size_t>(N);
-        }
-
-        CARDIAC_CUDA_CHECK
-        (
-            cudaMemcpy
-            (
-                dVmStateStart_, vmStateStartHost_.cdata(),
-                sizeof(double)*static_cast<std::size_t>(N),
-                cudaMemcpyHostToDevice
-            )
-        );
-        CARDIAC_CUDA_CHECK
-        (
-            cudaMemcpy
-            (
-                dVmStateRate_, vmStateRateHost_.cdata(),
-                sizeof(double)*static_cast<std::size_t>(N),
-                cudaMemcpyHostToDevice
-            )
-        );
-    }
-
-    if (!solveVm)
-    {
-        for (label cellI = 0; cellI < N; ++cellI)
-        {
-            state(cellI, V) = vmToState(Vm[cellI]);
-        }
-    }
-
-    markIODirty();
-    setIOEvaluationModelTime(tStart);
-    prepareCudaStorage(CONSTANTS_);
-
-    if (cuda_.hostDirty)
-    {
-        cuda_.syncStatesHostToDevice
-        (
-            statesSoAData(),
-            static_cast<std::size_t>(NUM_STATES),
-            static_cast<std::size_t>(N)
-        );
-    }
-    else if (!solveVm)
-    {
-        const std::size_t vmStateI = static_cast<std::size_t>(V);
-        cuda_.syncStateSliceHostToDevice
-        (
-            statesSoAData() + vmStateI*static_cast<std::size_t>(N),
-            vmStateI,
-            static_cast<std::size_t>(N)
-        );
-    }
-
-    for (label sub = 0; sub < nSub; ++sub)
-    {
-        if (extrapolateVm)
-        {
-            setDeviceVmExtrapolant(scalar(sub)*dtSubstep, N);
-        }
-
-        launchMonodomainFDAManufacturedBatchKernel
-        (
-            cuda_.d_constants,
-            static_cast<int>(N),
-            cuda_.d_states,
-            cuda_.d_rates,
-            cuda_.d_support
-        );
-        launchMonodomainFDAManufacturedEulerStepKernel
-        (
-            cuda_.d_states,
-            cuda_.d_rates,
-            static_cast<double>(dtSubstep),
-            static_cast<int>(N),
-            static_cast<int>(NUM_STATES),
-            solveVm,
-            static_cast<int>(V)
-        );
-    }
-
-    if (extrapolateVm)
-    {
-        setDeviceVmExtrapolant(dtModel, N);
-    }
-    launchMonodomainFDAManufacturedBatchKernel
-    (
-        cuda_.d_constants,
-        static_cast<int>(N),
-        cuda_.d_states,
-        cuda_.d_rates,
-        cuda_.d_support
-    );
-    launchMonodomainFDAManufacturedScaleIonKernel
-    (
-        cuda_.d_support,
-        cuda_.d_Im,
-        1.0/CONSTANTS_[Cm],
-        static_cast<int>(N),
-        static_cast<int>(MONODOMAIN_FDA_BATCH_SUPPORT_Iion)
-    );
-    cuda_.downloadIm(Im.data(), static_cast<std::size_t>(N));
-    cuda_.deviceDirty = true;
-    setIOEvaluationModelTime(tStart + dtModel);
-    clearVmRate();
-}
-
-
-void Foam::monodomainFDAManufacturedBatched::setDeviceVmExtrapolant
-(
-    const double modelTimeOffset,
-    const label N
-)
-{
-    launchMonodomainFDAManufacturedSetVmKernel
-    (
-        cuda_.d_states,
-        dVmStateStart_,
-        dVmStateRate_,
-        modelTimeOffset,
-        static_cast<int>(N),
-        static_cast<int>(V)
-    );
-}
-#endif
 
 
 void Foam::monodomainFDAManufacturedBatched::evaluateIonicCurrent
