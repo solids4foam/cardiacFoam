@@ -6,7 +6,7 @@ The electromechanics part of the core: it couples the electrophysiology to a sol
 
 - `sequentialElectroMechanical`: each timestep it advances the electrophysiology, computes the active tension `Ta` with the chosen active-tension model, and advances the solid, in one pass with no outer correctors. `electroMechanicalModel` is its base class; it follows solids4foam's `fluidSolidInterface` pattern, which is also the intended route to fluid–structure interaction.
 
-Input is two dictionaries in the case's `constant/`: `electroMechanicalProperties` selects the model with `electroMechanicalModel` and holds the coupling directly after it (`electroRegion`, `solidRegion`, `TaScale`, `activeTensionSignal`, `activeTensionTemplates`, `verificationModel`), and `activeTensionProperties` holds the active-tension model (`activeTensionModel`, its `constants`, `initialStates`, ODE settings and outputs). The electrophysiology reads its own dictionaries from `constant/<electroRegion>/`, starting with `electroProperties`.
+Input is two dictionaries in the case's `constant/`: `electroMechanicalProperties` selects the model with `electroMechanicalModel` and holds the coupling directly after it (`electroRegion`, `solidRegion`, `electroSolidMapping`, `TaScale`, `activeTensionSignal`, `activeTensionTemplates`, `verificationModel`), and `activeTensionProperties` holds the active-tension model (`activeTensionModel`, its `constants`, `initialStates`, ODE settings and outputs). The electrophysiology reads its own dictionaries from `constant/<electroRegion>/`, starting with `electroProperties`.
 
 ```cpp
 // constant/activeTensionProperties
@@ -53,6 +53,7 @@ electroMechanicalModel  sequentialElectroMechanical;
 
 electroRegion        electro;
 solidRegion          solid;
+electroSolidMapping  directMap;   // directMap (default) | cellVolumeWeight
 activeTensionSignal  templates;   // electro (default) | templates
 activeTensionTemplates
 {
@@ -63,7 +64,24 @@ activeTensionTemplates
 }
 ```
 
-The two regions must have the same mesh with the same cell order, because `Ta` and the fibre stretch are passed by cell index. The run stops at start-up if the cell centres differ. Copy one mesh to both regions, renumber it before copying (`renumberMesh` on one region alone changes its cell order), and decompose both regions in the same way. The check compares the cell centres of the undeformed meshes within a tenth of the cell thickness; a solid that moves its mesh writes deformed points, so on a restart the points are read from the instance of the faces, and points written with different precisions pass.
+## Passing values between the meshes
+
+`electroSolidMapping` selects how `Ta` goes to the solid mesh and the fibre stretch comes back. The class follows solids4foam's `interfaceToInterfaceMapping`.
+
+| `electroSolidMapping` | Meshes |
+|---|---|
+| `directMap` (default) | one mesh, copied to both regions; values are passed by cell index |
+| `cellVolumeWeight` | two meshes of one heart, e.g. a fine electro mesh and a coarser solid mesh; each cell takes the average of the other mesh's cells over their common volume |
+
+With `directMap` the two regions must have the same mesh with the same cell order. The run stops at start-up if the cell centres differ. Copy one mesh to both regions, renumber it before copying (`renumberMesh` on one region alone changes its cell order), and decompose both regions in the same way. The check compares the cell centres of the undeformed meshes within a tenth of the cell thickness; a solid that moves its mesh writes deformed points, so on a restart the points are read from the instance of the faces, and points written with different precisions pass.
+
+With `cellVolumeWeight` (OpenFOAM's `meshToMesh`) the meshes, their cell order and their decomposition can differ. The weights are computed once, at start-up, from the undeformed meshes.
+
+- A cell partly outside the other mesh takes the average over the part inside. A solid cell outside the electro mesh gets no active tension, and an electro cell outside the solid gets a stretch of 1. The log gives the number of each. The run stops if the meshes do not overlap at all.
+- Both directions take the values as constant over a cell. In the [manufactured solution](../../tutorials/manufacturedSolutions/electromechanics/totalLagrangianEM/README.md), refined at a fixed ratio of the two meshes, the displacement keeps its second order, and the error of the tension on the solid falls with order 1.8 when the meshes nest (2:1) and 1.5 when they do not (3:2).
+- The total tension is preserved where the meshes cover each other. At a curved wall, which two meshes follow differently, it is not: a solid cell partly inside the electro mesh takes the average of that part.
+
+## Fibre field and restart
 
 The solid needs the fibre field `f0`, e.g. from fiberFOAM. It is read from the start time of the run or, if it is not there, from `0`.
 
@@ -76,6 +94,7 @@ At write times the solid writes the registered fields of both regions, and the e
 ```text
 src/electroMechanicalModels/
 ├── electroMechanicalModel/       # base class
+├── electroSolidMapping/          # passes values between the electro and solid meshes
 └── sequentialElectroMechanical/  # the sequential, weakly coupled scheme
 ```
 

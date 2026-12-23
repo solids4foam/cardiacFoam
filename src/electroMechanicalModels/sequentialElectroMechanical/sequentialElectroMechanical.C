@@ -19,9 +19,9 @@ License
 
 #include "sequentialElectroMechanical.H"
 #include "addToRunTimeSelectionTable.H"
-#include "conformingRegions.H"
 #include "fibreStretch.H"
 #include "dictionaryKeyCheck.H"
+#include "restartStateIO.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -72,6 +72,7 @@ sequentialElectroMechanical::sequentialElectroMechanical
     (
         electroMechanicalProperties().lookupOrDefault<scalar>("TaScale", 1e3)
     ),
+    electroTa_(electro().mesh().nCells(), 0.0),
     lambdaField_(electro().mesh().nCells(), 1.0),
     activeTensionModel_
     (
@@ -120,8 +121,6 @@ sequentialElectroMechanical::sequentialElectroMechanical
 
     activeTensionModel_->validateProvider();
 
-    conformingRegions::check(electro().mesh(), solid().mesh());
-
     if (!solid().mesh().foundObject<volVectorField>("f0"))
     {
         IOobject f0Header
@@ -145,21 +144,35 @@ sequentialElectroMechanical::sequentialElectroMechanical
     }
 
     const bool activeTensionRestarted =
-        activeTensionModel_->readRestartState(solid().mesh());
+        activeTensionModel_->readRestartState(electro().mesh());
+
+    // Older runs wrote the tension states in the solid region
+    const fileName oldState
+    (
+        restartStateIO::path
+        (
+            solid().mesh(), activeTensionModel_->type() + "State"
+        )
+    );
+    if (!activeTensionRestarted && isFile(oldState))
+    {
+        FatalErrorInFunction
+            << "The active tension states are read from the region "
+            << electro().mesh().name() << ". Move " << oldState << " to "
+            << restartStateIO::path(electro().mesh(), oldState.name())
+            << exit(FatalError);
+    }
 
     if (activeTensionRestarted)
     {
         updateLambda();
-        activeTensionModel_->refreshRestartState(solid().mesh(), lambdaField_);
-        scalarField restartTa(Ta_.primitiveField());
-        if (activeTensionModel_->restartTension(restartTa))
+        activeTensionModel_->refreshRestartState
+        (
+            electro().mesh(), lambdaField_
+        );
+        if (activeTensionModel_->restartTension(electroTa_))
         {
-            if (TaScale_ != 1.0)
-            {
-                restartTa *= TaScale_;
-            }
-            Ta_.primitiveFieldRef() = restartTa;
-            Ta_.correctBoundaryConditions();
+            updateTa();
         }
     }
 
@@ -201,7 +214,7 @@ sequentialElectroMechanical::sequentialElectroMechanical
     {
         electro().bindCellReaction
         (
-            activeTensionModel_(), dict, lambdaField_, Ta_.primitiveFieldRef(),
+            activeTensionModel_(), dict, lambdaField_, electroTa_,
             activeTensionRestarted
         );
         sharedReaction_ = true;
@@ -227,11 +240,26 @@ sequentialElectroMechanical::sequentialElectroMechanical
 void sequentialElectroMechanical::writeFields(const Time& runTime)
 {
     electroMechanicalModel::writeFields(runTime);
-    activeTensionModel_->writeRestartState(solid().mesh());
+    activeTensionModel_->writeRestartState(electro().mesh());
 }
 
 
 // * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
+
+void sequentialElectroMechanical::updateTa()
+{
+    scalarField& TaI = Ta_.primitiveFieldRef();
+
+    mapping().electroToSolid(electroTa_, TaI);
+
+    if (TaScale_ != 1.0)
+    {
+        TaI *= TaScale_;
+    }
+
+    Ta_.correctBoundaryConditions();
+}
+
 
 void sequentialElectroMechanical::updateLambda()
 {
@@ -240,7 +268,9 @@ void sequentialElectroMechanical::updateLambda()
     const volVectorField& D  = solidMesh.lookupObject<volVectorField>("D");
     const volVectorField& f0 = solidMesh.lookupObject<volVectorField>("f0");
 
-    fibreStretch(D, f0, lambdaField_);
+    scalarField solidLambda(solidMesh.nCells());
+    fibreStretch(D, f0, solidLambda);
+    mapping().solidToElectro(solidLambda, lambdaField_);
 }
 
 
@@ -263,19 +293,12 @@ bool sequentialElectroMechanical::evolve()
     const scalar t  = runTime().value();
     const scalar dt = runTime().deltaT().value();
 
-    scalarField& TaI = Ta_.primitiveFieldRef();
-
     if (templateProviderPtr_ || (verificationModelPtr_ && !sharedReaction_))
     {
-        activeTensionModel_->calculateTension(t, dt, lambdaField_, TaI);
+        activeTensionModel_->calculateTension(t, dt, lambdaField_, electroTa_);
     }
 
-    if (TaScale_ != 1.0)
-    {
-        TaI *= TaScale_;
-    }
-
-    Ta_.correctBoundaryConditions();
+    updateTa();
 
     solid().evolve();
     solid().updateTotalFields();

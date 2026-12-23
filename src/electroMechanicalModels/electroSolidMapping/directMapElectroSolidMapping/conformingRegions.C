@@ -18,8 +18,8 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "conformingRegions.H"
+#include "electroSolidMapping.H"
 #include "primitiveMeshTools.H"
-#include "pointIOField.H"
 
 namespace Foam
 {
@@ -36,24 +36,7 @@ void referenceCellGeometry
     scalarField& thickness
 )
 {
-    pointField points(mesh.points());
-
-    if (mesh.pointsInstance() != mesh.facesInstance())
-    {
-        points = pointIOField
-        (
-            IOobject
-            (
-                "points",
-                mesh.facesInstance(),
-                polyMesh::meshSubDir,
-                mesh,
-                IOobject::MUST_READ,
-                IOobject::NO_WRITE,
-                false
-            )
-        );
-    }
+    const pointField points(electroSolidMapping::referencePoints(mesh));
 
     vectorField faceCentres(mesh.nFaces());
     vectorField faceAreas(mesh.nFaces());
@@ -97,7 +80,7 @@ void conformingRegions::check(const fvMesh& electroMesh, const fvMesh& solidMesh
     )
     {
         FatalErrorInFunction
-            << "sequentialElectroMechanical requires conforming meshes "
+            << "electroSolidMapping directMap requires conforming meshes "
             << "(same cell count). Solid has "
             << returnReduce(solidMesh.nCells(), sumOp<label>())
             << " cells, electro has "
@@ -108,6 +91,8 @@ void conformingRegions::check(const fvMesh& electroMesh, const fvMesh& solidMesh
                  ? "; in parallel the counts must match on every processor."
                  : "."
                )
+            << " For different meshes select electroSolidMapping "
+            << "cellVolumeWeight."
             << abort(FatalError);
     }
 
@@ -142,15 +127,16 @@ void conformingRegions::check(const fvMesh& electroMesh, const fvMesh& solidMesh
     if (nMismatched)
     {
         FatalErrorInFunction
-            << "sequentialElectroMechanical requires the same mesh, with the "
-            << "same cell order, in both regions: it passes the active "
+            << "electroSolidMapping directMap requires the same mesh, with "
+            << "the same cell order, in both regions: it passes the active "
             << "tension and the fibre stretch by cell index. The cell centres "
             << "of regions " << electroMesh.name() << " and "
             << solidMesh.name() << " differ in " << nMismatched << " of "
             << returnReduce(electroMesh.nCells(), sumOp<label>())
             << " cells, by up to " << maxDistance << " m." << nl
             << "Copy one mesh to both regions, renumber it before copying, "
-            << "and decompose both regions in the same way."
+            << "and decompose both regions in the same way, or select "
+            << "electroSolidMapping cellVolumeWeight."
             << abort(FatalError);
     }
 }

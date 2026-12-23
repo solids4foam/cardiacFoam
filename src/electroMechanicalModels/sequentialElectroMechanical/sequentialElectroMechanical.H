@@ -62,7 +62,10 @@ class sequentialElectroMechanical
         //- Factor from the model's output to Ta_ [Pa]; default 1e3 (from kPa)
         scalar TaScale_;
 
-        //- Fibre stretch of each cell; 1 in the undeformed state
+        //- Active tension of the electro cells, in the model's units
+        scalarField electroTa_;
+
+        //- Fibre stretch of the electro cells; 1 in the undeformed state
         scalarField lambdaField_;
         bool sharedReaction_ = false;
 
@@ -78,8 +81,11 @@ class sequentialElectroMechanical
 
     // Private Member Functions
 
-        //- Update lambdaField_ = mag(F & f0) from the displacement of the previous
-        //  converged step
+        //- Map electroTa_ to the solid and scale it into Ta_
+        void updateTa();
+
+        //- Update lambdaField_: mag(F & f0) on the solid mesh, from the
+        //  displacement of the previous converged step, mapped to the electro mesh
         void updateLambda();
 
         //- Disallow default bitwise copy construct
