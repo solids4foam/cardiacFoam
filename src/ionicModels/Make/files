@@ -17,6 +17,7 @@ verificationModels/bathBidomainFDAManufactured/bathBidomainFDAManufactured.C
 
 
 TNNP/TNNP.C
+TTP06/TTP06.C
 Gaur/Gaur.C
 Grandi/Grandi.C
 Courtemanche/Courtemanche.C
@@ -32,6 +33,7 @@ PerisYague/PerisYague.C
 BuenoOrovioBatched/BuenoOrovioBatched.C
 GaurBatched/GaurBatched.C
 TNNPBatched/TNNPBatched.C
+TTP06Batched/TTP06Batched.C
 ToRORd_dynClBatched/ToRORd_dynClBatched.C
 AlievPanfilovBatched/AlievPanfilovBatched.C
 CourtemancheBatched/CourtemancheBatched.C

@@ -44,6 +44,7 @@ struct nashPanfilovMountedRates
     const double* constants;
     double driveScale;
     static constexpr int troponinState = -1;
+    static constexpr int troponinAlgebraic = -1;
 
     __device__ double operator()
     (

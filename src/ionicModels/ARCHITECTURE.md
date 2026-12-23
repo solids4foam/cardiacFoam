@@ -177,8 +177,9 @@ Optional overrides:
 
 **Heterogeneity support:** scalar models gain it by inheriting from
 `configuredIonicModel` rather than overriding `configureIonicHeterogeneity(...)`
-directly. `ToRORd_dynCl` overrides it to apply per-cell initial-state
-blending through its own `HETEROGENEOUS_INITIAL_STATES_` member; `TWorld`
+directly. `ToRORd_dynCl` and `TTP06` override it to apply per-cell
+initial-state blending through their own `HETEROGENEOUS_INITIAL_STATES_`
+member; `TWorld`
 overrides it to forward to `ionicHeterogeneityOrchestrator`.
 Batched models inherit from `configuredBatchedIonicModel`; each returns its
 own tissue types from `supportedTissueTypes()`.

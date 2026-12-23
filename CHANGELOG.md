@@ -12,6 +12,16 @@ breaks existing cases with **Breaking**.
 
 ### Added
 
+- `activeTensionModel RDQ20MF`: the mean-field active-tension model of
+  Regazzoni et al. (2020), 20 states, driven by calcium, stretch and stretch
+  rate. It returns its troponin binding rate with `troponinFeedback yes`.
+- Ionic model `TTP06`: the human ventricular model of ten Tusscher and
+  Panfilov (2006), with endocardial, mid-myocardial and epicardial cells.
+  It reads the troponin binding rate of a tension model with
+  `troponinFeedback yes`.
+- Batched `TTP06compactBatched` and `RDQ20MFBatched`, on the host and on a
+  CUDA device, alone or mounted together, with and without troponin feedback.
+  They evaluate the equations of the scalar models.
 - Tutorial `idealizedHeart/squareHeart/eikonal`: a four-chamber heart as a 2D
   slice of hex cells, atria and ventricles insulated from each other and joined
   by a conduction network with an AV delay, solved in two eikonal passes.

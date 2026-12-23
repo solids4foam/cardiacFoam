@@ -41,6 +41,7 @@ struct landNiedererTWorldMountedRates
     const double* constants;
     double cap;
     static constexpr int troponinState = Ca_TRPN;
+    static constexpr int troponinAlgebraic = -1;
 
     __device__ double operator()
     (

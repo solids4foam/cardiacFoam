@@ -30,26 +30,29 @@ Tier: `regression` (`Alltest-regression`).
 
 `regression/regressionTest.sh` (which `Allrun` calls) has its own driver and
 message format; it uses only helpers from the shared library, not its
-reference grammar. It runs the 270 checks in `checks`, serial except the 21
-`np=2` and 2 `np=3` checks, then the 134 comparisons in `comparisons`:
+reference grammar. It runs the 321 checks in `checks`, serial except the 21
+`np=2` and 2 `np=3` checks, then the 177 comparisons in `comparisons`:
 
-- 181 `pass` checks: every log must end cleanly with no FOAM FATAL error, and
-  the written files must match `regression/manifests/<name>` (181 manifests).
-  15 of them also run a script from `post/` (`restartLatestTime` 12 times,
-  `recomputePseudoECG`, `eikonalECGGradientCheck`,
+- 231 `pass` checks: every log must end cleanly with no FOAM FATAL error, and
+  the written files must match `regression/manifests/<name>` (231 manifests). 19
+  of them also run a script from `post/` (`restartLatestTime` 12 times,
+  `rdq20Tension`, the tension against stored values, 4 times,
+  `eikonalECGGradientCheck`, `recomputePseudoECG`,
   `bathBidomainInterfaceMetrics`).
-- 89 `fail:<text>` checks: the run or its preparation must stop with a FOAM
+- 90 `fail:<text>` checks: the run or its preparation must stop with a FOAM
   FATAL error that mentions `<text>`.
-- 134 comparisons: 37 `same` (identical file), 29 `differ` (the option has an
-  effect) and 68 `close:<rtol>:<atol>` (parallel against serial, the
-  recomputed against the solver's pseudo-ECG, and batched ionic models against
-  scalar ones, with `applications/scripts/cardiacCompareCases`; 23 at rtol
-  1e-6, atol 1e-12, one at rtol 1e-7, atol 1e-15, six at atol 1e-3 V, 12 at
-  atol 0.15 mV, and 26 at rtol 1e-8, atol 1e-10 for the CUDA against the host
-  backend of a batched model). A comparison is skipped unless both of its checks ran.
+- 177 comparisons: 42 `same` (identical file), 36 `differ` (the option has an
+  effect) and 99 `close:<rtol>:<atol>` (parallel against serial, the recomputed
+  against the solver's pseudo-ECG, batched ionic models against scalar ones, and
+  a restart against the uninterrupted run, with
+  `applications/scripts/cardiacCompareCases`; 23 at rtol 1e-6, atol 1e-12, one
+  at rtol 1e-7, atol 1e-15, nine at atol 1e-3 V, 13 at atol 0.15 mV, three at
+  atol 1e-8 V and two at atol 2e-4 V for the restarts, and 48 at rtol 1e-8, atol
+  1e-10 for the CUDA against the host backend of a batched model). A comparison
+  is skipped unless both of its checks ran.
 
-37 checks carry `needs=solids4foam` and are skipped in the `lightweight`
-build mode; 25 carry `skip=v2312` and are skipped on OpenFOAM v2312; 14 carry
+42 checks carry `needs=solids4foam` and are skipped in the `lightweight` build
+mode; 25 carry `skip=v2312` and are skipped on OpenFOAM v2312; 28 carry
 `needs=cuda` and run only when `libionicModels` was built with
 `CARDIAC_ENABLE_CUDA` and `nvidia-smi` lists a device. The case
 has no marker files. Each check and comparison prints `PASS`, `FAIL` or

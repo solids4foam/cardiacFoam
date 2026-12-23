@@ -57,7 +57,7 @@ Rank `r` takes device `r % n`. Several ranks can share one device; start the
 CUDA MPS daemon for that, otherwise the ranks' kernels take turns.
 
 The batched active tension models (`NashPanfilovBatched`,
-`LandNiedererBatched`, `LandNiedererTWorldBatched`) read the same
+`LandNiedererBatched`, `LandNiedererTWorldBatched`, `RDQ20MFBatched`) read the same
 `batchedBackend` keyword from `activeTensionProperties`, with the same rules
 (`auto`, `host`, `cuda`);
 `batchedCUDAProfile true` prints their transfer and kernel times at the end of
@@ -81,21 +81,23 @@ time in `cardiac::ionic.advance` (the ionic update, on either backend),
 
 ## What runs where
 
-- All twelve models have the three forms: scalar, host-batched and CUDA. The
+- Every model has the three forms: scalar, host-batched and CUDA. The
   host-batched and the CUDA form of a model share `<Model>Batch.H`. TNNP and
   TWorld evaluate the scalar header on the host, so for these two the tests
-  below are what ties host to device.
+  below are what ties host to device. `TTP06_2006Batch.H` calls the scalar
+  equations of `TTP06` for each cell, on the host and on the device.
 - `monodomainFDAManufacturedBatched`, the ionic model of the monodomain
-  manufactured solutions, takes the same device steps as the twelve; its
+  manufactured solutions, takes the same device steps as the others; its
   manufactured source is added to the returned current on the host. With this
   model and `batchedBackend cuda`, the case
   [`manufacturedSolutions/monodomain/cube`](../tutorials/manufacturedSolutions/monodomain/cube/README.md)
   checks the device steps against an exact solution.
-- Per-cell constants (tissue regions, gradients) work for all twelve models.
+- Per-cell constants (tissue regions, gradients) work for every batched model.
   They are uploaded once and stay on the device.
 - With a prescribed voltage and Rush-Larsen, the gate coefficients that depend
   on voltage alone are computed in the first substep and reused in the others.
-  Aliev-Panfilov has no such coefficient.
+  Aliev-Panfilov has no such coefficient; TTP06 evaluates them in every
+  substep, as the scalar equations do.
 - With `solutionAlgorithm implicit` and the SBDF2 scheme the solver asks for
   the ionic current at the new voltage. For a model on the device, the
   manufactured one included, that evaluation runs on the device: one voltage

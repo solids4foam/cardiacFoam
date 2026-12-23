@@ -28,7 +28,7 @@ License
 namespace Foam
 {
 
-//- Fibre stretch-rate cap of the Land models, maxLambdaRate in 1/s
+//- Fibre stretch-rate cap of the tension models, maxLambdaRate in 1/s
 inline scalar readMaxLambdaRate(const dictionary& dict, const word& modelName)
 {
     const scalar cap = dict.lookupOrDefault<scalar>("maxLambdaRate", 20.0);
