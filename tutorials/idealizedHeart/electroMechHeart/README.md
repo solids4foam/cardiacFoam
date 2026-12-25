@@ -20,7 +20,7 @@ diff -r monodomain/constant eikonal/constant
 
 ## Regression
 
-`monodomain/regression/regressionTest.sh`, tier `full`, marker `needs-solids4foam` (exits 77 in `lightweight` build mode). It runs `./Allrun parallel` (6 subdomains per region, `simple` strips along x) with `endTime` set to 0.01 instead of the tutorial's 0.02. It compares `monodomain/regression/electroMechHeart.reference` (10 rows, values frozen from an earlier run of the code): `activationTime` at the apex probe (3.2 ms, tolerance 1e-5 s) and at the mid-wall probe (still -1); the displacement `D` at both probes at 5 and 10 ms (apex x and z, mid-wall y; tolerance 1e-6 m, 2e-6 m for the mid-wall); and the apical active tension `Ta` at 5 and 10 ms (tolerance 10 Pa). `eikonal` has no regression. This is the slowest regression of the suite.
+`monodomain/regression/regressionTest.sh`, tier `full`, marker `needs-solids4foam` (exits 77 in `lightweight` build mode). It runs `./Allrun parallel` (6 subdomains per region, `simple` strips along x) with `endTime` set to 0.01 instead of the tutorial's 0.02. It compares `monodomain/regression/electroMechHeart.reference` (10 rows, values frozen from an earlier run of the code): `activationTime` at the apex probe (3.2 ms, tolerance 1e-5 s) and at the mid-wall probe (still -1); the displacement `D` at both probes at 5 and 10 ms (apex x and z, mid-wall y; tolerance 1e-7 m, 5e-7 m for the mid-wall); and the apical active tension `Ta` at 5 and 10 ms (tolerance 10 Pa). `eikonal` has no regression. This is the slowest regression of the suite.
 
 ```bash
 ./monodomain/regression/regressionTest.sh
@@ -82,11 +82,14 @@ adds `activeTensionSignal templates` and its `activeTensionTemplates`
 [`src/activeTensionModels/README.md`](../../../src/activeTensionModels/README.md).
 
 **Solid solver.** In `constant/solid/solidProperties`, `rTol` is the relative
-residual (converged when residual < rTol x initial residual; the solver
-plateaus at ~12 % of the initial residual because of under-relaxation, which
-0.2 accepts), `aTol` the absolute residual, and `sTol` the step norm
-(converged when deltaX < sTol x xNorm). `0/solid/D`: the basal cut plane
-anchors this simplified, unloaded ventricle.
+residual (converged when residual < rTol x initial residual), `aTol` the
+absolute residual, and `sTol` the step norm (converged when deltaX < sTol x
+xNorm). `aTol` and `sTol` are set low enough that `rTol` decides, after about
+nine iterations; with `rTol 0.2` and `sTol 1e-4` a step stops after one to
+four, far from equilibrium. `stabilisation` sets the momentum `scaleFactor` to
+0.5: with the solids4foam default, 0.1, a converged solid inverts cells on
+this tetrahedral mesh. `0/solid/D`: the basal cut plane anchors this
+simplified, unloaded ventricle.
 
 **Mesh and decomposition.** `system/decomposeParDict` uses six contiguous
 base-to-apex strips along global x, matching the regional electro and solid

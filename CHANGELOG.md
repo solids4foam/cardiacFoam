@@ -285,6 +285,10 @@ breaks existing cases with **Breaking**.
 
 ### Fixed
 
+- `idealizedHeart/electroMechHeart/*`: the solid is converged in every step
+  (`rTol 0.01`), with a momentum stabilisation `scaleFactor` of 0.5; the default
+  0.1 inverts cells on this mesh. The displacements change, because the earlier
+  tolerances stopped each step after one to four iterations.
 - `Allwmake` no longer reports a build error because of a Clang warning in the
   log of `modules/solids4foam` that quotes a line containing `largestError /`.
 - `TNNP` and `TNNPcompactBatched`: the `s` gate of the transient outward

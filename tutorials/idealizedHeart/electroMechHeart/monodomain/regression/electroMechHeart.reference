@@ -11,13 +11,14 @@
 # The apex activates at 3.2 ms; the mid-wall probe has not activated by 10 ms.
 probe  postProcessing/CaiProbes/electro/0/activationTime  0.01   2  0.00325629    1e-5
 probe  postProcessing/CaiProbes/electro/0/activationTime  0.01   3  -1            1e-9
-# D: apex x and z, mid-wall y, at 5 and 10 ms.
-probe  postProcessing/Taprobes/solid/0/D                  0.005  2  1.62644e-06   1e-6
-probe  postProcessing/Taprobes/solid/0/D                  0.005  4  -1.50126e-06  1e-6
-probe  postProcessing/Taprobes/solid/0/D                  0.005  6  -3.43543e-06  2e-6
-probe  postProcessing/Taprobes/solid/0/D                  0.01   2  2.33106e-06   1e-6
-probe  postProcessing/Taprobes/solid/0/D                  0.01   4  -2.34629e-06  1e-6
-probe  postProcessing/Taprobes/solid/0/D                  0.01   6  -6.74179e-06  2e-6
-# Apical active tension, rising after activation (by 28 Pa from 5 to 10 ms).
-probe  postProcessing/Taprobes/solid/0/Ta                 0.005  2  187.372       10.0
-probe  postProcessing/Taprobes/solid/0/Ta                 0.01   2  215.447       10.0
+# D: apex x and z, mid-wall y, at 5 and 10 ms. A 128-rank run on another
+# machine agrees within 2e-10 m.
+probe  postProcessing/Taprobes/solid/0/D                  0.005  2  4.55148e-06   1e-7
+probe  postProcessing/Taprobes/solid/0/D                  0.005  4  -5.56448e-06  1e-7
+probe  postProcessing/Taprobes/solid/0/D                  0.005  6  -4.64605e-05  5e-7
+probe  postProcessing/Taprobes/solid/0/D                  0.01   2  3.07793e-06   1e-7
+probe  postProcessing/Taprobes/solid/0/D                  0.01   4  -2.92794e-06  1e-7
+probe  postProcessing/Taprobes/solid/0/D                  0.01   6  -2.91967e-05  5e-7
+# Apical active tension, rising after activation (by 29 Pa from 5 to 10 ms).
+probe  postProcessing/Taprobes/solid/0/Ta                 0.005  2  187.782       10.0
+probe  postProcessing/Taprobes/solid/0/Ta                 0.01   2  216.528       10.0
