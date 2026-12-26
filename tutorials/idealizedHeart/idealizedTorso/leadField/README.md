@@ -14,8 +14,9 @@ solids4foam and PETSc.
 
 ## Regression
 
-Tier: `full`, marker `needs-solids4foam`. `regression/regressionTest.sh`
-runs `./Allrun sealed parallel -endTime 0.03 -laplacian limited` and compares
+Tier: `full`, markers `needs-solids4foam` and `no-smoke` (not in `Alltest`: its
+lead fields take minutes to build). `regression/regressionTest.sh` runs
+`./Allrun sealed parallel -endTime 0.03 -laplacian limited` and compares
 `regression/idealizedTorso.reference`.
 
 ## Execution
