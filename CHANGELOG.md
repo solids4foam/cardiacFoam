@@ -141,6 +141,8 @@ breaks existing cases with **Breaking**.
 
 ### Changed
 
+- `tutorials/Alltest` ends pre-pacing after two beats and leaves out
+  `idealizedHeart/idealizedTorso/leadField`, which `Alltest-full` runs.
 - With `timeCouplingScheme sbdf2`, the ionic current at the new voltage of a
   batched model on the device is evaluated on the device, no longer on the
   host with all states brought back every time step. Fields are unchanged;
