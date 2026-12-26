@@ -285,6 +285,9 @@ breaks existing cases with **Breaking**.
 
 ### Fixed
 
+- Exported ionic variables (`export` in `ionicProperties`) are zero until the
+  first write time. Before, they held arbitrary numbers, which a probe sampling
+  them earlier would record.
 - `Allwmake` no longer reports a build error because of a Clang warning in the
   log of `modules/solids4foam` that quotes a line containing `largestError /`.
 - `TNNP` and `TNNPcompactBatched`: the `s` gate of the transient outward
