@@ -404,7 +404,7 @@ namespace Foam
                         w
                     ),
                     mesh,
-                    dimless,
+                    dimensionedScalar(dimless, Zero),
                     "zeroGradient"
                 )
             );

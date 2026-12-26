@@ -153,7 +153,7 @@ public:
     static word exportFieldName(const word& name);
 
     //- One field of mesh per exported variable, named for writing, with
-    //  write option w
+    //  write option w. Zero until the first export
     static void allocateExportFields
     (
         const wordList& exportedNames,
