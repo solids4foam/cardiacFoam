@@ -27,7 +27,7 @@ stability of the eikonal solve, are described in
 
 Tier: `full`. `regression/regressionTest.sh` runs `./Allrun human parallel`,
 requires `PIMPLE: converged` in the solver log, and compares
-`regression/injection.reference`: the probe activates at 7.4 ms, plus three
+`regression/injection.reference`: the probe activates at 15.3 ms, plus three
 ECG samples (see `../README.md`).
 
 ## Execution

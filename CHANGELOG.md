@@ -141,6 +141,10 @@ breaks existing cases with **Breaking**.
 
 ### Changed
 
+- The heart of the `idealizedHeart` tutorials has anatomical wall thickness
+  (LV wall and septum 9 mm, RV wall 4 mm), 180 222 cells, and new fibres and
+  Purkinje trees; probes, stimulus, pads and regression references follow it.
+  Results of these tutorials change (#216).
 - With `timeCouplingScheme sbdf2`, the ionic current at the new voltage of a
   batched model on the device is evaluated on the device, no longer on the
   host with all states brought back every time step. Fields are unchanged;

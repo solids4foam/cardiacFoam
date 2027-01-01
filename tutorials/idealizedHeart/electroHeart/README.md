@@ -45,9 +45,9 @@ Each case's `regression/regressionTest.sh` runs `./Allrun human parallel`
 (6 subdomains, `scotch`) to the case's `endTime 0.04` and compares against
 its own `regression/injection.reference` (4 rows each, values frozen from an
 earlier run of the code): `activationTime` at the `system/injectionProbe`
-junction site (tolerance 1e-4 s; 28.6 ms for `monodomain`, 28.9 ms for
-`hybrid`, 7.4 ms for `eikonal`, which writes only time 1), and three ECG
-samples, V4 at 25 ms, V2 at 40 ms (35 ms for `eikonal`) and V6 at 40 ms
+junction site (tolerance 1e-4 s; 25.0 ms for `monodomain`, 27.1 ms for
+`hybrid`, 15.3 ms for `eikonal`, which writes only time 1), and three ECG
+samples, V2 at 35 ms, V4 at 40 ms and V6 at 40 ms
 (tolerance 2e-4). The `eikonal` run must also log `PIMPLE: converged`. The
 pig tree is only a different input and is not run.
 
@@ -84,11 +84,8 @@ The mesh (`constant/polyMesh`) and the anatomy fields `fiber`, `sheet`,
 `../mesh/heartTorso` (see `../README.md`), shared with `electroMechHeart` and
 `pathos/`. Each case's `Allrun` calls it, then copies them in.
 
-The mesh in `../mesh/` is already scaled to adult-heart-scale SI
-metres (from a raw idealized geometry spanning x:[0,4.0] y:[-2.0,3.0]
-z:[-2.0,2.0], uniformly scaled by `0.02`), spanning approximately
-x:[0,0.08] y:[-0.04,0.06] z:[-0.04,0.04] metres. `Allrun` copies it in
-as-is — no scaling happens here.
+The mesh in `../mesh/` is in metres and spans approximately x:[0,0.084]
+y:[-0.034,0.066] z:[-0.036,0.036]. `Allrun` copies it in as it is.
 
 ## Setup & Fields
 
@@ -175,27 +172,27 @@ both copied in as `constant/purkinjeGraph`, so no dictionary changes:
 
 | tree | source file | terminals | PVJs (LV/RV) | PVJs inside the wall |
 |---|---|---|---|---|
-| `human` (default) | `../mesh/constant/purkinjeGraph` | all on the endocardium | 1142 (387/755) | 1% |
-| `pig` | `../mesh/constant/purkinjeGraphPig` | transmural insertion | 920 (360/560) | 83% |
+| `human` (default) | `../mesh/constant/purkinjeGraph` | all on the endocardium | 854 (425/429) | 1% |
+| `pig` | `../mesh/constant/purkinjeGraphPig` | transmural insertion | 629 (200/429) | 58% |
 
 The pig tree uses the same His, LV and RV seeds and growth parameters; only
 the terminals differ. The LV terminals follow the Garcia-Bustos
-subendocardial/intramural proportions (122 subendocardial, 238 intramural),
+subendocardial/intramural proportions,
 the RV keeps every leaf, and the terminals of both ventricles extend into
-the wall to a random depth of 0.25-0.4 of the wall thickness; 3 of the 560
-RV terminals leave the mesh. 46 PVJs on the basal rim sit up to 0.5 mm past
-the open base plane. On the pig tree the probe activates at 32.5 ms
-(`monodomain`) and 34.5 ms (`hybrid`).
+the wall to a random depth of 0.25-0.4 of the wall thickness. 33 PVJs on
+the basal rim sit up to 0.4 mm past the open base plane. On the pig tree the
+probe activates at 25.5 ms (`monodomain`) and 27.5 ms (`hybrid`).
 
-Each junction's current is spread over the tissue within `pvjRadius` of it,
-so the radius is the smallest the mesh allows at every junction of both
-trees (`1.65e-3`; the coarsest junction cell, mid-wall on the pig tree, is
-1.60 mm across). A junction is physiologically a point contact, and a larger
-sphere dilutes the current: at `2.5e-3` only 26% of the pig
-tree's intramural junctions captured the tissue within 40 ms under
-`hybrid`. At `1.65e-3` every junction of both trees captures; at `rPvj 1000`
-intramural junctions capture after ~11 ms against ~5 ms at the surface, so
-the pig tree activates slightly more slowly than the human tree, and faster below `rPvj` 300.
+Each junction's current is spread over the tissue within `pvjRadius` of it.
+The radius, `1.65e-3`, is set by the mesh: at every junction of both trees it
+holds at least three cell centres. A junction is physiologically a point
+contact, and a larger sphere dilutes the current. On the pig tree under
+`hybrid`, with `rPvj 1000`, 37 junctions are reached within 20 ms; by 40 ms
+33 of them have activated all the tissue in their sphere at `1.65e-3`, and 7
+at `2.5e-3`. At `1.65e-3`, 94% of all its junctions have done so by 60 ms,
+after about 8 ms at the surface and 10 ms inside the wall (medians). At
+`rPvj 200` the probe activates at 14.9 ms on the pig tree and 14.6 ms on the
+human tree.
 "Inside the wall" counts PVJs deeper than 0.15 of the wall thickness.
 
 ## ECG electrodes
@@ -204,7 +201,7 @@ the pig tree activates slightly more slowly than the human tree, and faster belo
 around the LV long axis in the LV frame (`L` apex-to-base, `S` LV centre to
 RV centre, anterior `A = L x S`, here `-z`):
 V1..V6 at 35, 65, 100, 135, 170, 205 deg from `S` toward `A`, each at its
-original apex-base height and 25mm from the nearest tissue. V1 thus faces the
+own apex-base height, 21 to 30 mm from the nearest tissue. V1 thus faces the
 anterior RV free wall (which spans about +-54 deg) and V6 the LV lateral
 wall. With this placement `hybrid` gives V1 rS, V2 RS, V3-V6 R. The mesh is
 mirror-symmetric in `z`, so the choice of `-z` as anterior is the frame's
@@ -261,9 +258,9 @@ path of `setExprFields`. `system/controlDict` sets `endTime 0.04`; the eikonal
 myocardium overrides its own time control internally regardless of
 `controlDict`, per `eikonalMyocardiumDomain::applyModelTimeControls`.
 
-**Injection probe.** `system/injectionProbe` is a single probe on the LV free
+**Injection probe.** `system/injectionProbe` is a single probe on the LV septal
 wall at a Purkinje-myocardial-junction site of the shared `purkinjeGraph`
-(node 211): the junction with the earliest healthy activation (~3.6 ms) whose
+(node 359): the junction with the earliest healthy activation (~11.7 ms) whose
 downstream tissue is fully cut off from the root in the `lbbb` variant of
 `../pathos/conductionBlock` (severed LV subtree, no alternate path). The
 regression uses this point in both places: in the healthy cases it confirms

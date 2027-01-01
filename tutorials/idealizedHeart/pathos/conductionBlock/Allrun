@@ -80,8 +80,8 @@ runApplication setExprFields
 # bridge edge's conductance fully disconnects that whole ventricle's tree
 # from the root (it's a tree - no alternate path exists).
 #
-# LBB bridge = conductionEdges[0]  = 4(0 22375 ...)  -> LV subtree
-# RBB bridge = conductionEdges[22] = 4(0 22396 ...)  -> RV subtree
+# LBB bridge = conductionEdges[0]  = 4(0 27581 ...)  -> LV subtree
+# RBB bridge = conductionEdges[15] = 4(0 27595 ...)  -> RV subtree
 severBundleBranch()
 {
     local inFile="$1" outFile="$2" edgeIndex="$3" expectedPrefix="$4"
@@ -117,8 +117,8 @@ severBundleBranch()
     ' "$inFile" > "$outFile"
 }
 
-severBundleBranch constant/purkinjeGraph.healthy constant/purkinjeGraph.lbbb 0  "4(0 22375"
-severBundleBranch constant/purkinjeGraph.healthy constant/purkinjeGraph.rbbb 22 "4(0 22396"
+severBundleBranch constant/purkinjeGraph.healthy constant/purkinjeGraph.lbbb 0  "4(0 27581"
+severBundleBranch constant/purkinjeGraph.healthy constant/purkinjeGraph.rbbb 15 "4(0 27595"
 
 ln -sf "purkinjeGraph.$variant" constant/purkinjeGraph
 echo "Active conduction-block variant: $variant (constant/purkinjeGraph -> purkinjeGraph.$variant)"

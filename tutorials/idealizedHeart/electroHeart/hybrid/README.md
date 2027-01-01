@@ -28,7 +28,7 @@ trees, heterogeneity, electrodes and probe are described in
 
 Tier: `full`. `regression/regressionTest.sh` runs `./Allrun human parallel`
 and compares `regression/injection.reference`: the probe activates at
-28.9 ms, plus three ECG samples (see `../README.md`).
+27.1 ms, plus three ECG samples (see `../README.md`).
 
 ## Execution
 

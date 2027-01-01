@@ -26,7 +26,7 @@ probe are shared with `../hybrid` and `../eikonal` and described in
 
 Tier: `full`. `regression/regressionTest.sh` runs `./Allrun human parallel`
 and compares `regression/injection.reference`: the probe activates at
-28.6 ms, plus three ECG samples (see `../README.md`).
+25.0 ms, plus three ECG samples (see `../README.md`).
 
 ## Execution
 
