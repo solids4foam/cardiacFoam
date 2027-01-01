@@ -38,7 +38,8 @@ The full beat of 0.6 s takes about 6 minutes on 4 cores.
 | Conduction speed (m/s) | 1.20 / 0.60 | 0.84 / 0.42 |
 
 The speeds are those measured on a 20 mm cable with the cell size, time step and
-solver of this case.
+solver of this case. They include the error of this mesh: the conductivities are
+fitted to it, and the same values conduct slightly faster on a converged mesh.
 
 `eikonalMonodomainPvjCoupler` works in both directions, so node 0 of the network
 is a junction: it starts the network from the atria. Each junction rests at the

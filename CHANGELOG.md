@@ -28,6 +28,9 @@ breaks existing cases with **Breaking**.
 - Configuration checks for a Purkinje network whose `ionic` block selects a batched
   model, with the tissue's, on the host and on the GPU (serial and two ranks),
   compared within rtol 1e-8.
+- Configuration checks of a restart against the uninterrupted run (`Vm` at the
+  same time), and of the active tension of single cells on the GPU against the
+  host.
 - Troponin feedback on the device: a mounted ionic and tension cell system
   with `troponinFeedback yes` runs on the GPU (TNNP, Gaur, T-World), the ionic
   kernels reading the binding-rate row of the tension model.
@@ -289,7 +292,8 @@ breaks existing cases with **Breaking**.
   voltage template at each junction to the resting potential of the tissue
   there, after any pre-pacing, instead of one cell's value for the whole
   network. `vmTemplateOffset.<network>` holds one value per junction; a restart
-  file with a single value is read as that value at every junction.
+  file with a single value is read as that value at every junction, and a
+  restart without the file stops with an error.
 - `Allwmake` no longer reports a build error because of a Clang warning in the
   log of `modules/solids4foam` that quotes a line containing `largestError /`.
 - `TNNP` and `TNNPcompactBatched`: the `s` gate of the transient outward

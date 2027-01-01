@@ -112,6 +112,16 @@ eikonalMonodomainPvjCoupler::eikonalMonodomainPvjCoupler
                 << nTerminals << " junctions" << exit(FatalError);
         }
     }
+    else if (mesh_.time().startTimeIndex() > 0)
+    {
+        FatalErrorInFunction
+            << "Incomplete restart. Missing " << vmTemplateOffset_.name()
+            << " at time " << mesh_.time().timeName()
+            << ": the tissue may no longer be at rest, so the resting "
+            << "potential at the junctions cannot be taken from it. Restore "
+            << "the file from the run that wrote this time."
+            << exit(FatalError);
+    }
 }
 
 
