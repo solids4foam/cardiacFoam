@@ -141,6 +141,8 @@ breaks existing cases with **Breaking**.
 
 ### Changed
 
+- `tutorials/Alltest` ends pre-pacing after two beats and leaves out
+  `idealizedHeart/idealizedTorso/leadField`, which `Alltest-full` runs.
 - With `timeCouplingScheme sbdf2`, the ionic current at the new voltage of a
   batched model on the device is evaluated on the device, no longer on the
   host with all states brought back every time step. Fields are unchanged;
@@ -291,6 +293,9 @@ breaks existing cases with **Breaking**.
   network. `vmTemplateOffset.<network>` holds one value per junction; a restart
   file with a single value is read as that value at every junction, and a
   restart without the file stops with an error.
+- Exported ionic variables (`export` in `ionicProperties`) are zero until the
+  first write time. Before, they held arbitrary numbers, which a probe sampling
+  them earlier would record.
 - `Allwmake` no longer reports a build error because of a Clang warning in the
   log of `modules/solids4foam` that quotes a line containing `largestError /`.
 - `TNNP` and `TNNPcompactBatched`: the `s` gate of the transient outward

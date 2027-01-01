@@ -224,7 +224,7 @@ needs the build mode set explicitly:
 
 | Script | Level | Runs | Checks |
 | --- | --- | --- | --- |
-| `Alltest` | `smoke` | every tracked tutorial `Allrun`, cut to a few time steps | that it finishes cleanly (below); no values |
+| `Alltest` | `smoke` | every tracked tutorial `Allrun` without a `no-smoke` marker, cut to a few time steps | that it finishes cleanly (below); no values |
 | `Alltest-regression` | `regression` | the manufactured solutions (`manufacturedSolutions/`), the single-cell and meshless ionic cases `singleCell`, `ionicHeterogeneity` and `restitutionCurves_s1s2Protocol`, and `configurationChecks` | the results against the case's reference data |
 | `Alltest-full` | `full` | the published benchmarks, the tissue protocols and the idealized-heart cases | the results against the case's reference data |
 
@@ -287,8 +287,10 @@ fails a case; a case in which no check ran fails.
 `Alltest` puts `regression/smoke/bin/cardiacFoam` first on `PATH`. Every
 `cardiacFoam` an `Allrun` starts goes through it: it sets `writeControl
 timeStep`, `writeInterval 5`, `stopAt nextWrite` and `writeFormat ascii` in
-the copy's `system/controlDict` (`CARDIAC_SMOKE_STEPS` changes the 5), then runs
-the real solver. A case passes when
+the copy's `system/controlDict` (`CARDIAC_SMOKE_STEPS` changes the 5), and
+sets every `prePacingProperties` of the copy so that pre-pacing ends after two
+beats, then runs the real solver. Converged pre-pacing is left to
+`Alltest-full`. A case passes when
 
 1. its `Allrun` exits 0;
 2. every `log.*` is free of `FOAM FATAL`, and every `log.cardiacFoam*` has its
@@ -333,7 +335,10 @@ where their error rows differ from the reference in the CI image.
 and some of its runs must stop with a FOAM FATAL error. Neither is
 `electrophysiologyProtocols/ionicHeterogeneity`, whose `Allrun` runs
 `ionicHeterogeneityProbe` rather than `cardiacFoam`; `Alltest-regression`
-runs it. In
+runs it. Nor is `idealizedHeart/idealizedTorso/leadField`, whose lead fields
+take minutes to build: the `leadFieldECG` cases and `configurationChecks` cover
+lead fields, `idealizedHeart/idealizedTorso/bath` the same geometry, and
+`Alltest-full` runs the case itself. In
 `with-solids4foam` mode no solids4foam skip is expected, so a missing
 solids4foam build fails these cases instead of skipping them. In CI only the
 `with-solids4foam` job that builds solids4foam from the submodule runs them;
