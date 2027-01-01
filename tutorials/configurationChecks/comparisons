@@ -156,6 +156,13 @@ close:1e-8:1e-10  singleCellTTP06RDQ20Batched  singleCellTTP06RDQ20BatchedCuda  
 close:1e-8:1e-10  singleCellTTP06RDQ20BatchedFeedback  singleCellTTP06RDQ20BatchedFeedbackCuda  postProcessing/TTP06compactBatched_endocardialCells_S1_1000.txt
 close:1e-8:1e-10  singleCellTWorldRDQ20Batched  singleCellTWorldRDQ20BatchedCuda  postProcessing/TWorldcompactBatched_endocardialCells_S1_1000.txt
 close:1e-8:1e-10  singleCellTWorldRDQ20BatchedFeedback  singleCellTWorldRDQ20BatchedFeedbackCuda  postProcessing/TWorldcompactBatched_endocardialCells_S1_1000.txt
+close:1e-8:1e-10  singleCellTTP06LandBatched  singleCellTTP06LandBatchedCuda  postProcessing/TTP06compactBatched_endocardialCells_S1_1000_Ta.txt
+close:1e-8:1e-10  singleCellTTP06LandBatchedFeedback  singleCellTTP06LandBatchedFeedbackCuda  postProcessing/TTP06compactBatched_endocardialCells_S1_1000_Ta.txt
+close:1e-8:1e-10  singleCellTTP06RDQ20Batched  singleCellTTP06RDQ20BatchedCuda  postProcessing/TTP06compactBatched_endocardialCells_S1_1000_Ta.txt
+close:1e-8:1e-10  singleCellTTP06RDQ20BatchedFeedback  singleCellTTP06RDQ20BatchedFeedbackCuda  postProcessing/TTP06compactBatched_endocardialCells_S1_1000_Ta.txt
+close:1e-8:1e-10  singleCellTTP06RDQ20BatchedShort  singleCellTTP06RDQ20BatchedShortCuda  postProcessing/TTP06compactBatched_endocardialCells_S1_1000_Ta.txt
+close:1e-8:1e-10  singleCellTWorldRDQ20Batched  singleCellTWorldRDQ20BatchedCuda  postProcessing/TWorldcompactBatched_endocardialCells_S1_1000_Ta.txt
+close:1e-8:1e-10  singleCellTWorldRDQ20BatchedFeedback  singleCellTWorldRDQ20BatchedFeedbackCuda  postProcessing/TWorldcompactBatched_endocardialCells_S1_1000_Ta.txt
 close:1e-8:1e-10  electroMechanicalTTP06RDQ20BatchedHost  electroMechanicalTTP06RDQ20BatchedCuda  0.001/electro/Vm
 close:1e-8:1e-10  electroMechanicalTTP06RDQ20BatchedHost  electroMechanicalTTP06RDQ20BatchedCuda  0.001/electro/TTP06compactBatchedState
 close:1e-8:1e-10  electroMechanicalTTP06RDQ20BatchedHost  electroMechanicalTTP06RDQ20BatchedCuda  0.001/electro/RDQ20MFBatchedState

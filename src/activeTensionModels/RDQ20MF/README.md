@@ -26,8 +26,9 @@ ODESolver
 Euler (`ODESolver { solver euler; substeps 10; }`). It evaluates the same
 equations (`RDQ20MFevaluate` in `RDQ20MF_2020.H`) and stops at the same
 stretch. Choose `substeps` so that a substep is at most 0.1 ms: explicit Euler
-diverges above about 0.3 ms at stretches up to 1.2, and above 0.1 to 0.2 ms near
-the largest stretch.
+diverges above about 0.3 ms at stretches up to 1.2. Towards the largest stretch
+the limit falls to zero with the dissociation constant, as `2 Kd/(Koff Ca)`:
+about 0.3 ms at 1.27 and 0.04 ms at 1.279, for 1 uM of calcium.
 
 `constants` and `initialStates` override the values by name. The resting
 sarcomere length is `AC_SL0` (2.2 um) at a stretch of 1.
@@ -80,10 +81,12 @@ calcium balance.
 Radišić et al. (2025),
 [doi:10.1016/j.cma.2025.118172](https://doi.org/10.1016/j.cma.2025.118172),
 couple RDQ20 to TTP06 in this way. They weigh the troponin inside and outside
-the filament overlap separately. Here one population stands for both.
+the filament overlap separately, and use their own RDQ20 constants. Here one
+population stands for both, with the constants above.
 
 The published constants of the two models are not calibrated together:
 feedback changes the calcium transient and the tension, also at a stretch of 1.
+The first beats are a transient: pre-pace the cells before reading a tension.
 
 ## Licence of the author's code
 
