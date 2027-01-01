@@ -104,7 +104,8 @@ the resting potential of the tissue there, so a quiescent node drives no
 junction current, also where the junctions of one network meet different ionic
 models. The shift is `<Vm_3D>_i` at the first time step of a cold start, after
 any pre-pacing, and is kept for the whole run: start from tissue at rest, and
-pre-pace an ionic model whose initial states are not settled. With
+pre-pace an ionic model whose initial states are not settled. A restart reads it
+from `vmTemplateOffset.<network>` and stops if that file is missing. With
 `pvjCouplingScheme implicit`, `reactionDiffusionPvjCoupler` writes the junction
 current the tissue received, `G (Vn' - <V'>)`, from the solved voltages.
 

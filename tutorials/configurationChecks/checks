@@ -303,6 +303,8 @@ monodomainSbdf2Restart                 slab  monodomainSbdf2                    
 # Each ionicModels block reads back its own <Model>State.<block>
 monodomainIonicModelsRestart           slab  monodomainIonicModels                  pass  post=restartLatestTime
 monodomainIonicModelsRestartParallel   slab  monodomainIonicModels                  pass  np=3  post=restartLatestTime
+# Without the junctions' template shift a restart must stop
+monodomainPurkinjeRestitutionEikonalRestartWithoutShift  slab  monodomainPurkinjeRestitutionEikonal  pass  post=restartWithoutJunctionShift
 monodomainPurkinjeRestitutionEikonalIonicModelsRestart  slab  monodomainPurkinjeRestitutionEikonalIonicModels  pass  post=restartLatestTime
 # The uninterrupted run to the restart's end time: the edit reaches
 # system/controlDict through its path from constant/

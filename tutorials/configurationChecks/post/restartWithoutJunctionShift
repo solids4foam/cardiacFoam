@@ -1,0 +1,20 @@
+#!/bin/bash
+# A restart without the junctions' template shift must stop: the tissue is no
+# longer at rest, so the shift cannot be taken again.
+cd "${0%/*}" || exit 1
+. "${WM_PROJECT_DIR:?}"/bin/tools/RunFunctions
+
+file="$(foamListTimes -latestTime | tail -1)/vmTemplateOffset.purkinjeNetwork"
+mv "$file" removedShift || exit 1
+foamDictionary system/controlDict -entry startFrom -set latestTime > /dev/null
+foamDictionary system/controlDict -entry endTime -set 0.01 > /dev/null
+
+if cardiacFoam < /dev/null > restart.out 2>&1 \
+    || ! grep -q 'Incomplete restart. Missing vmTemplateOffset.purkinjeNetwork' restart.out
+then
+    echo "The restart without $file did not stop with its error"
+    tail -30 restart.out
+    exit 1
+fi
+mv removedShift "$file"
+printf '%s\nEnd\n' "The restart without $file stopped" > log.restartWithoutJunctionShift
