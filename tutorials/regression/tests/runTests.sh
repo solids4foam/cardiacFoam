@@ -384,6 +384,21 @@ test_shim_caps_untracked_copy()
     assert_contains shim.err 'smoke: capped at 5 time steps' "says so"
 }
 
+test_shim_caps_prepacing()
+{
+    makeStubs
+    mkdir -p case/system case/constant/electro
+    echo 'endTime 1;' > case/system/controlDict
+    echo 'maxBeats 3000;' | tee case/constant/prePacingProperties > case/constant/electro/prePacingProperties
+    (cd case && PATH="$(dirname "${SHIM}"):${PWD}/../stubs:${PATH}" "${SHIM}" 2> /dev/null)
+    local f
+    for f in constant/prePacingProperties constant/electro/prePacingProperties; do
+        assert_contains foamDictionary.calls "${f} -entry tolerance -set 1e10" "${f}: any beat converges"
+        assert_contains foamDictionary.calls "${f} -entry minBeats -set 1" "${f}: minBeats"
+        assert_contains foamDictionary.calls "${f} -entry maxBeats -set 3" "${f}: maxBeats"
+    done
+}
+
 test_shim_edits_once_per_controlDict()
 {
     makeStubs

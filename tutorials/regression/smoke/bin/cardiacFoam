@@ -17,6 +17,11 @@
 # after the Allrun's own edits of the controlDict, so they hold whatever the
 # Allrun sets endTime to.
 #
+# Pre-pacing runs before the first time step, so it is capped too: every
+# constant/prePacingProperties and constant/<region>/prePacingProperties gets
+# a tolerance that any beat meets, and pre-pacing ends after the two beats its
+# convergence check needs.
+#
 # It refuses (exit 3) to edit a controlDict that git tracks: the smoke level
 # only ever runs on copies.
 # ============================================================
@@ -50,6 +55,14 @@ capRun()
     foamDictionary "${dict}" -entry writeInterval -set "${steps}" > /dev/null
     foamDictionary "${dict}" -entry stopAt -set nextWrite > /dev/null
     foamDictionary "${dict}" -entry writeFormat -set ascii > /dev/null
+
+    local pacing
+    for pacing in "${caseDir}"/constant/prePacingProperties "${caseDir}"/constant/*/prePacingProperties; do
+        [[ -f "${pacing}" ]] || continue
+        foamDictionary "${pacing}" -entry tolerance -set 1e10 > /dev/null
+        foamDictionary "${pacing}" -entry minBeats -set 1 > /dev/null
+        foamDictionary "${pacing}" -entry maxBeats -set 3 > /dev/null
+    done
 }
 
 isCapped() { [[ -f "${done}" && "$(cat "${done}")" == "$(checksum)" ]]; }
