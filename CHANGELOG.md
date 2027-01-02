@@ -287,6 +287,12 @@ breaks existing cases with **Breaking**.
 
 ### Fixed
 
+- `eikonalMonodomainPvjCoupler` runs with `ionicModels` blocks, and shifts its
+  voltage template at each junction to the resting potential of the tissue
+  there, after any pre-pacing, instead of one cell's value for the whole
+  network. `vmTemplateOffset.<network>` holds one value per junction; a restart
+  file with a single value is read as that value at every junction, and a
+  restart without the file stops with an error.
 - Exported ionic variables (`export` in `ionicProperties`) are zero until the
   first write time. Before, they held arbitrary numbers, which a probe sampling
   them earlier would record.
