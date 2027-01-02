@@ -12,12 +12,12 @@
 probe  postProcessing/CaiProbes/electro/0/activationTime  0.01   2  0.00325006    1e-5
 probe  postProcessing/CaiProbes/electro/0/activationTime  0.01   3  -1            1e-9
 # D: apex y and z, mid-wall y, at 5 and 10 ms.
-probe  postProcessing/Taprobes/solid/0/D                  0.005  3  -4.7632e-06   1e-6
-probe  postProcessing/Taprobes/solid/0/D                  0.005  4  -4.52359e-06  1e-6
-probe  postProcessing/Taprobes/solid/0/D                  0.005  6  -2.29893e-06  2e-6
-probe  postProcessing/Taprobes/solid/0/D                  0.01   3  -5.62023e-06  1e-6
-probe  postProcessing/Taprobes/solid/0/D                  0.01   4  -5.11411e-06  1e-6
-probe  postProcessing/Taprobes/solid/0/D                  0.01   6  -3.87835e-06  2e-6
-# Apical active tension, rising after activation (by 29 Pa from 5 to 10 ms).
-probe  postProcessing/Taprobes/solid/0/Ta                 0.005  2  185.521       10.0
-probe  postProcessing/Taprobes/solid/0/Ta                 0.01   2  214.336       10.0
+probe  postProcessing/Taprobes/solid/0/D                  0.005  3  -5.50957e-06  1e-7
+probe  postProcessing/Taprobes/solid/0/D                  0.005  4  -5.24437e-06  1e-7
+probe  postProcessing/Taprobes/solid/0/D                  0.005  6  -2.40116e-05  5e-7
+probe  postProcessing/Taprobes/solid/0/D                  0.01   3  -3.19954e-06  1e-7
+probe  postProcessing/Taprobes/solid/0/D                  0.01   4  -3.18968e-06  1e-7
+probe  postProcessing/Taprobes/solid/0/D                  0.01   6  -3.60572e-05  5e-7
+# Apical active tension, rising after activation (by 28 Pa from 5 to 10 ms).
+probe  postProcessing/Taprobes/solid/0/Ta                 0.005  2  185.97        10.0
+probe  postProcessing/Taprobes/solid/0/Ta                 0.01   2  214.44        10.0
