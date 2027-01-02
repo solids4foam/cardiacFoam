@@ -2,3 +2,4 @@ activeTensionModel/batchedActiveTensionCoreCUDA.cu
 NashPanfilovBatched/NashPanfilovBatched_cuda.cu
 LandNiedererBatched/LandNiedererBatched_cuda.cu
 LandNiedererTWorldBatched/LandNiedererTWorldBatched_cuda.cu
+RDQ20MFBatched/RDQ20MFBatched_cuda.cu

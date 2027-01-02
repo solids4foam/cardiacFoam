@@ -9,10 +9,12 @@ verificationModels/ManufacturedElectromechanics/ManufacturedElectromechanics.C
 /*NiedererHunterSmith/NiedererHunterSmith.C*/
 LandNiederer/LandNiederer.C
 LandNiedererTWorld/LandNiedererTWorld.C
+RDQ20MF/RDQ20MF.C
 activeTensionModel/batchedActiveTensionModel.C
 NashPanfilovBatched/NashPanfilovBatched.C
 LandNiedererBatched/LandNiedererBatched.C
 LandNiedererTWorldBatched/LandNiedererTWorldBatched.C
+RDQ20MFBatched/RDQ20MFBatched.C
 
 
 

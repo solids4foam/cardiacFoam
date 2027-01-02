@@ -509,7 +509,7 @@ void batchedActiveTensionModel::reactionBlock::cellRates
     model_.evaluateReaction(i, t*scale, input, stage, values, r, a);
     stage[CouplingSignal::ACTIVE_TENSION] = model_.activeTensionFromHotPath(i, values, a);
     forAll(r, j) r[j] *= scale;
-    model_.publishTroponinRate(rates, stage);
+    model_.publishTroponinRate(rates, stage, a.cdata(), scale);
 }
 
 const Enum<cellOdeMethods::method>& batchedActiveTensionModel::methods()

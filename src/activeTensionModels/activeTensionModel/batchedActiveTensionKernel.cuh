@@ -138,6 +138,11 @@ __global__ void mountedTensionRatesKernel
     {
         a.troponinRate[lane] = localRates[Rates::troponinState];
     }
+    else if (Rates::troponinAlgebraic >= 0)
+    {
+        a.troponinRate[lane] =
+            a.scale*localAlgebraics[Rates::troponinAlgebraic];
+    }
 }
 
 

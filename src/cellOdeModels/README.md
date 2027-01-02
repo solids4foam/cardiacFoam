@@ -48,7 +48,7 @@ is computed before the component that reads it.
 At each trial stage every component first publishes its state signals
 from the trial state; the components then evaluate their rates in that
 order. Calcium is therefore known when Land evaluates, and an ionic model
-whose equations read the troponin binding rate (T-World, TNNP, Gaur) uses
+whose equations read the troponin binding rate (T-World, TNNP, TTP06, Gaur) uses
 the rate Land returns in the same stage. An observation
 pass re-evaluates the rate providers on the accepted state, so tension
 and current never come from a rejected trial.
