@@ -43,8 +43,8 @@ int main(int argc, char* argv[])
     argList::noParallel();
     argList::addNote
     (
-        "Report whether the mesh points are in metres and, on request, write "
-        "the scaled points to the start time directory."
+        "Check that a mesh, such as one from another tool, is in metres; on "
+        "request write the scaled points to the start time directory."
     );
     argList::addBoolOption
     (
