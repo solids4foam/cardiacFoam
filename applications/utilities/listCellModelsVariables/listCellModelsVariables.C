@@ -167,6 +167,11 @@ void writeActiveTensionReport(Ostream& os, activeTensionModel& model)
 
 int main(int argc, char* argv[])
 {
+    argList::addNote
+    (
+        "List the variables of the case's ionic and active-tension models, to "
+        "the log and to postProcessing/listCellModelsVariables.txt."
+    );
     argList::noParallel();
     #include "setRootCase.H"
     #include "createTime.H"

@@ -155,7 +155,8 @@ int main(int argc, char* argv[])
     timeSelector::addOptions();
     argList::addNote
     (
-        "Report manufactured bath-bidomain region and interface metrics."
+        "Report the region potential errors and one-sided interface fluxes of "
+        "a manufactured bath-bidomain case, at the last selected time."
     );
     argList::addBoolOption
     (

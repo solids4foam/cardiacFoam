@@ -15,7 +15,8 @@ postProcessing/bathBidomainInterfaceMetrics.csv
 ```
 
 Cell norms are volume weighted and interface/boundary norms are area weighted.
-One-sided interface fluxes are reconstructed independently from cell gradients;
+One-sided interface fluxes are reconstructed independently on each side from
+a quadratic fit to same-material cell values;
 the reported flux jump therefore tests constitutive reconstruction rather than
 merely restating the conservative assembled face flux.
 The utility also reconstructs the intracellular interface leakage

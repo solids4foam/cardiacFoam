@@ -2,7 +2,8 @@
 
 Starts a myocardium from converged ionic states instead of the ionic model's
 default initial state. Every cell gets the state of its `ionicHeterogeneity`
-region, taken from a single-cell run of that region.
+region, taken from a single-cell run of that region, or the weighted mix of
+the regions' states inside a `blend` transition.
 
 ## Why
 

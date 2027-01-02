@@ -92,8 +92,8 @@ int main(int argc, char *argv[])
 {
     argList::addNote
     (
-        "Convert legacy VTK file (ascii) containing an unstructured grid"
-        " to an OpenFOAM mesh without boundary information"
+        "Convert a legacy ASCII VTK unstructured grid to an OpenFOAM mesh and "
+        "write its float CELL_DATA arrays as dimensionless fields."
     );
 
     argList::noParallel();

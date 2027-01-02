@@ -97,6 +97,11 @@ wordList readSweepHeaderColumns(const fileName& sweepFile)
 
 int main(int argc, char *argv[])
 {
+    argList::addNote
+    (
+        "Sweep the currents of the ionic model of constant/sweepCurrents over "
+        "membrane voltage, one file per current in postProcessing/."
+    );
     argList::noParallel();
     #include "setRootCase.H"
     #include "createTime.H"
