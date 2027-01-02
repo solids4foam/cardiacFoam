@@ -87,8 +87,8 @@ int main(int argc, char *argv[])
     (
         "dict",
         "file",
-        "Alternative dictionary path. Default: system/"
-        "setTorsoOrganConductivityFieldDict"
+        "Dictionary, relative to the case (default: system/"
+        "setTorsoOrganConductivityFieldDict)"
     );
 
     #include "addRegionOption.H"

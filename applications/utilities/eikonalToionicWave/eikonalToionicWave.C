@@ -343,20 +343,25 @@ int main(int argc, char *argv[])
     argList::noParallel();
     timeSelector::addOptions();
 
-    argList::addOption("dt", "seconds", "Output interval");
+    argList::addOption("dt", "seconds", "Output interval (required)");
     argList::addOption("tStart", "seconds", "First time (default 0)");
-    argList::addOption("tEnd", "seconds", "Last time");
+    argList::addOption
+    (
+        "tEnd",
+        "seconds",
+        "Last time (default: ECG sampling end, else last activation + duration)"
+    );
     argList::addOption
     (
         "ecgDomain",
         "name",
-        "ECG domain whose personalizedTemplates are used"
+        "ECG domain whose personalizedTemplates are used (default: the first)"
     );
     argList::addOption
     (
         "ionicModel",
         "name",
-        "Only this block of the templates' ionicModels"
+        "Only this block of the templates' ionicModels (default: all)"
     );
     argList::addOption
     (

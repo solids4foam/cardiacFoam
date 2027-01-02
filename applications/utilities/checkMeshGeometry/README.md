@@ -13,8 +13,10 @@ of `constant/polyMesh`:
 | 1 000 – 999 999 | µm | 1e-6 |
 | ≥ 1 000 000 | m (no automatic scaling) | none |
 
-When rescaling is requested, the utility overwrites the selected region's
-`points` and prints the original and scaled bounding boxes.
+When rescaling is requested, the utility writes the scaled points of the
+selected region to the start time directory (`<startTime>/polyMesh/points`, or
+`<startTime>/<region>/polyMesh/points`) and prints the original and scaled
+bounding boxes. The points in `constant/` are not changed.
 
 ## Usage
 
@@ -27,9 +29,10 @@ checkMeshGeometry -region <name>
 
 ## Options
 
-- `-rescale` — apply the automatically detected factor and rewrite the mesh.
-- `-scale <factor>` — apply an explicit factor and rewrite the mesh; this
-  overrides automatic detection.
+- `-rescale` — apply the automatically detected factor and write the scaled
+  points.
+- `-scale <factor>` — apply an explicit factor and write the scaled points;
+  this overrides automatic detection.
 - `-region <name>` — operate on the named mesh region (default: `region0`).
 
 ## Notes
@@ -38,5 +41,5 @@ checkMeshGeometry -region <name>
 - Without `-rescale` or `-scale`, the utility only reports its detection and
   does not modify the mesh.
 - No other mesh files (boundary, faces, owner, neighbour) are modified; only
-  `points` is rewritten via `polyMesh::movePoints` + `write()`.
+  `points` is written, via `polyMesh::movePoints` + `write()`.
 - Run this utility before any solver that requires SI-unit coordinates.

@@ -2,8 +2,8 @@
 
 Converts a legacy ASCII VTK graph made of `VTK_LINE`, `VTK_POLY_LINE`, or
 `POLYDATA LINES` into a Foam dictionary at `constant/purkinjeGraph`. Every VTK
-line segment becomes one `conductionEdges` entry as-is; run `refine1Dgraph` on
-the VTK graph beforehand if edges need subdividing to a maximum length.
+line segment becomes one `conductionEdges` entry as-is; subdivide the edges in
+the VTK graph beforehand if they need a maximum length.
 
 Recommended VTK data layout:
 
@@ -37,6 +37,9 @@ The output contains:
 - `pointFields`: preserved `POINT_DATA`.
 - `edgeFields`: preserved line `CELL_DATA`, mapped through `edgeVtkCellMap`.
 
+One-component arrays and float `VECTORS` and `TENSORS` are preserved;
+multi-component `FIELD` arrays and string arrays are not supported.
+
 For `conductionEdges`, conductance is read from the first available scalar
-`CELL_DATA` field in this order: `conductance`, `conductivity`, `D`, `sigma`,
-`conductivity`. If none is present, the utility writes `1.0`.
+`CELL_DATA` field in this order: `conductance`, `conductivity`, `D`, `sigma`.
+If none is present, the utility writes `1.0`.

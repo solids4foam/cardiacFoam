@@ -43,12 +43,13 @@ int main(int argc, char* argv[])
     argList::noParallel();
     argList::addNote
     (
-        "Detect mesh point units and rescale a region to SI metres."
+        "Report whether the mesh points are in metres and, on request, write "
+        "the scaled points to the start time directory."
     );
     argList::addBoolOption
     (
         "rescale",
-        "Apply the auto-detected scale factor and rewrite the mesh "
+        "Apply the detected scale factor and write the scaled points "
         "(default: report only, no write)"
     );
     argList::addOption
@@ -61,7 +62,7 @@ int main(int argc, char* argv[])
     (
         "scale",
         "factor",
-        "Apply this explicit scale factor and rewrite (overrides auto-detect)"
+        "Apply this scale factor, not the detected one, and write the points"
     );
 
     #include "setRootCase.H"
@@ -133,7 +134,7 @@ int main(int argc, char* argv[])
     else
     {
         Info<< "Applying scale factor " << scaleFactor
-            << " (" << detectedUnit << ") and rewriting constant/polyMesh ..."
+            << " (" << detectedUnit << ") and writing the scaled points ..."
             << nl << endl;
 
         pointField newPoints(mesh.points());

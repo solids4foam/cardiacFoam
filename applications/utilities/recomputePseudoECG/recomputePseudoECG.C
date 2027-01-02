@@ -107,9 +107,8 @@ int main(int argc, char *argv[])
 {
     argList::addNote
     (
-        "Recompute pseudo-ECG from stored Vm and conductivity fields.\n"
-        "Electrode positions are read from constant/ecgProperties.\n"
-        "Output: postProcessing/pseudoECG.dat"
+        "Recompute the pseudo-ECG from the stored Vm and conductivity, for "
+        "the first ecgProperties entry that has electrodePositions."
     );
 
     timeSelector::addOptions();
@@ -118,7 +117,8 @@ int main(int argc, char *argv[])
     (
         "output",
         "fileName",
-        "Output file path (default: postProcessing/pseudoECG.dat)"
+        "Output file, relative to the working directory "
+        "(default: <case>/postProcessing/pseudoECG.dat)"
     );
     argList::addOption
     (
@@ -130,7 +130,8 @@ int main(int argc, char *argv[])
     (
         "sigmaField",
         "word",
-        "override the canonical conductivity field name"
+        "Conductivity field name (default: Conductivity, or "
+        "ConductivityIntracellular for bidomain)"
     );
 
     #include "setRootCase.H"

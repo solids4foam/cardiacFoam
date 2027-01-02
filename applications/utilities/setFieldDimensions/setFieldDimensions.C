@@ -172,23 +172,22 @@ int main(int argc, char* argv[])
     argList::noParallel();
     argList::addNote
     (
-        "Assign correct SI dimensions to dimensionless fields produced by\n"
-        "newVtkUnstructuredToFoam. Patches only the 'dimensions' header line;\n"
-        "internalField and boundaryField data are never parsed or rewritten."
+        "Set the dimensions entry of field files, by default S/m for the "
+        "conductivity fields; the field data is not parsed or altered."
     );
 
     argList::addOption
     (
         "field",
         "word",
-        "process only this named field (default: all fields in the built-in catalogue)"
+        "process only this field (default: every catalogue field present)"
     );
     argList::addOption
     (
         "dim",
         "string",
-        "dimension set to apply, e.g. \"[-1 -3 3 0 0 2 0]\" — required when\n"
-        "-field names a field not in the built-in catalogue"
+        "dimensions to apply, e.g. \"[-1 -3 3 0 0 2 0]\"; needs -field, and "
+        "is required for a field outside the built-in catalogue"
     );
     argList::addOption
     (

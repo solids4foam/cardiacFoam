@@ -12,8 +12,9 @@ newVtkUnstructuredToFoam myMesh.vtk -case ./myCase
 
 ## After import
 
-Imported coordinates are at source units, and every CELL_DATA field is
-written dimensionless — VTK carries no unit information. Scaling the mesh to
+Imported coordinates are at source units, and every float or double CELL_DATA
+field is written dimensionless — VTK carries no unit information. Integer
+arrays are not written. Scaling the mesh to
 SI metres and fixing field dimensions are always required next; see
 [utilities: Importing an external mesh](../README.md#importing-an-external-mesh)
 for the full sequence and which tool owns each step.

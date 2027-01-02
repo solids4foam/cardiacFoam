@@ -1,12 +1,13 @@
 # setFieldDimensions
 
 Assigns correct SI dimensions to field files that were produced by
-`newVtkUnstructuredToFoam`, which writes every CELL_DATA field as
-dimensionless `[0 0 0 0 0 0 0]`; the VTK format carries no unit information.
+`newVtkUnstructuredToFoam`, which writes every float or double CELL_DATA
+field as dimensionless `[0 0 0 0 0 0 0]`; the VTK format carries no unit
+information.
 
-The utility patches **only the `dimensions` header line**. It never reads
-or rewrites `internalField` or `boundaryField`, so it is safe and fast
-even on very large meshes (millions of cells).
+The utility changes **only the `dimensions` entry**. The file is read and
+written back whole, but `internalField` and `boundaryField` are not parsed or
+altered.
 
 ## Built-in catalogue
 

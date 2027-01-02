@@ -19,8 +19,8 @@ Application
     setManufacturedFields
 
 Description
-    Write the fields that a manufactured-solution verification model prescribes.
-    Serial only.
+    Write the conductivity fields that a manufactured-solution verification
+    model prescribes. Serial only.
 \*---------------------------------------------------------------------------*/
 
 #include "fvCFD.H"
@@ -61,6 +61,11 @@ public:
 
 int main(int argc, char *argv[])
 {
+    argList::addNote
+    (
+        "Write in 0/ the conductivity fields that the case's "
+        "manufactured-solution verification model prescribes."
+    );
     argList::noParallel();
 
     #include "setRootCase.H"

@@ -428,8 +428,8 @@ int main(int argc, char *argv[])
 {
     argList::addNote
     (
-        "Convert a legacy ASCII VTK 1D graph into constant/<name> while "
-        "preserving POINT_DATA and line CELL_DATA."
+        "Convert a legacy ASCII VTK line graph into the dictionary "
+        "constant/<name>, with its one-component point and line data."
     );
 
     argList::noParallel();
@@ -438,7 +438,7 @@ int main(int argc, char *argv[])
     (
         "name",
         "word",
-        "Name of the graph object written under constant/ (default: purkinjeGraph)"
+        "Name of the dictionary written in constant/ (default: purkinjeGraph)"
     );
 
     #include "setRootCase.H"

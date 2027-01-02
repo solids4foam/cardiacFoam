@@ -19,8 +19,8 @@ Application
     ionicHeterogeneityProbe
 
 Description
-    Probe a BuenoOrovio transmural heterogeneity setup with synthetic
-    transmural-distance samples.
+    Probe the ionicHeterogeneity namedRegions setup of the case's ionic model
+    with synthetic samples of the region field.
 
 Author
     Simao Nieto de Castro. All rights reserved.
@@ -251,6 +251,11 @@ void writeMetrics(OFstream& os, const ProbeMetrics& m)
 
 int main(int argc, char *argv[])
 {
+    argList::addNote
+    (
+        "Check the action potentials of the case's ionic model across its "
+        "ionicHeterogeneity namedRegions, with reports in postProcessing/."
+    );
     argList::noParallel();
     #include "setRootCase.H"
     #include "createTime.H"

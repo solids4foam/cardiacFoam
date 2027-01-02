@@ -36,16 +36,22 @@ int main(int argc, char *argv[])
 {
     argList::addNote
     (
-        "Sealed-wall cell gradient of an affine or manufactured field"
+        "Print the sealed-wall cell gradient errors of an affine or "
+        "manufactured field; writes no file."
     );
-    argList::addOption("field", "affine|shell", "prescribed field (shell)");
+    argList::addOption
+    (
+        "field",
+        "affine|shell",
+        "Prescribed field (default: shell)"
+    );
     argList::addOption
     (
         "sealed",
         "wordRes",
-        "sealed patches (endocardium epicardium)"
+        "Sealed patches (default: (endocardium epicardium))"
     );
-    argList::addOption("value", "wordRes", "value patches (none)");
+    argList::addOption("value", "wordRes", "Value patches (default: none)");
 
     #include "setRootCase.H"
     #include "createTime.H"
