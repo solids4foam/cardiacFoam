@@ -88,9 +88,9 @@ EOF
 [ -z "$endTime" ] || echo "endTime $endTime;" > local/time
 
 # The pulse as a normal current density (A/m^2) on padAnterior: 10 A over the
-# pad area, 8.8235e-3 m^2, is 1133.339838958 A/m^2. The steps are 1e-9 s wide.
-density=$(awk -v i="$current" 'BEGIN { printf "%.9f", i*113.3339838958 }')
-half=$(awk -v i="$current" 'BEGIN { printf "%.9f", -0.5*i*113.3339838958 }')
+# pad area, 8.7579e-3 m^2, is 1141.820356648 A/m^2. The steps are 1e-9 s wide.
+density=$(awk -v i="$current" 'BEGIN { printf "%.9f", i*114.1820356648 }')
+half=$(awk -v i="$current" 'BEGIN { printf "%.9f", -0.5*i*114.1820356648 }')
 cat > local/torsoBoundary <<EOF
 groundPatches          { padPosterior 0; }
 surfaceCurrentPatches

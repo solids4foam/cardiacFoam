@@ -30,25 +30,24 @@ described in "Torso defibrillation" below.
 `leadField/regression/regressionTest.sh`, tier `full` (expected skip in
 lightweight mode; needs solids4foam and PETSc). It runs
 `./Allrun sealed parallel -endTime 0.03 -laplacian limited` (6
-subdomains, `scotch`; about 16 min on 6 cores): by 30 ms the Purkinje network
+subdomains, `scotch`; about 45 min on 6 cores): by 30 ms the Purkinje network
 has excited the endocardium and the front is in the wall. It compares
 `leadField/regression/idealizedTorso.reference` (4 rows, values frozen from an earlier
 run of the code): the lowest `Vm` of the myocardium at 25 and 30 ms
-(`postProcessing/myocardiumVmMin.dat`, tolerance 1e-4 V), which with
-`-laplacian corrected` are about 12 and 14 mV lower, and the electrode
+(`postProcessing/myocardiumVmMin.dat`, tolerance 1e-4 V) and the electrode
 potentials E5 and LL at 30 ms (`postProcessing/torsoECG.dat`, tolerance
 2e-5 V). `bath` has no regression; its heart-bath interface is
 checked by `manufacturedSolutions/bathBidomain/slab`.
 
 `torsoDefibrillation/regression/regressionTest.sh`, tier `full`, in either
 build mode. It runs `./Allrun parallel` from 1.4 to 1.43 s (4 subdomains,
-`scotch`; about 11 min on 4 cores) and compares
-`torsoDefibrillation/regression/torsoDefibrillation.reference` (5 rows, the
-values of the run that made the re-entry state): the mean `phiE` of
-`padAnterior` at the end of each phase of the pulse (1119.24 V and -559.62 V,
+`scotch`; about 17 min on 4 cores) and compares
+`torsoDefibrillation/regression/torsoDefibrillation.reference` (5 rows, values
+frozen from an earlier run of the code): the mean `phiE` of
+`padAnterior` at the end of each phase of the pulse (1125.89 V and -562.95 V,
 the second minus half of the first as the current; tolerance 5e-2 V), the
-highest and lowest `Vm` of the myocardium during the pulse (432 mV and
--201 mV), and the highest `Vm` 10 ms after it (40 mV, back in the
+highest and lowest `Vm` of the myocardium during the pulse (391 mV and
+-152 mV), and the highest `Vm` 10 ms after it (42 mV, back in the
 action-potential range; tolerance 1e-4 V).
 
 ```bash
@@ -67,13 +66,13 @@ loses second order in the blood pool next to the concave interface.
 
 | Cell zone | Cells | Conductivity (S/m) |
 |---|---|---|
-| `myocardium` | 123617 | intracellular 0.17 / 0.019, extracellular 0.62 / 0.24 (fibre / cross-fibre) |
-| `blood` | 31192 | 0.7 |
-| `lungs` | 9680 | 0.0389 |
-| `chestWall` | 17027 | 0.05 |
-| `torso` | 117966 | 0.22 |
+| `myocardium` | 180222 | intracellular 0.17 / 0.019, extracellular 0.62 / 0.24 (fibre / cross-fibre) |
+| `blood` | 69160 | 0.7 |
+| `lungs` | 9394 | 0.0389 |
+| `chestWall` | 17202 | 0.05 |
+| `torso` | 155218 | 0.22 |
 
-The five zones partition 299482 tetrahedra; the outer patch is `torsoSurface`.
+The five zones partition 431196 tetrahedra; the outer patch is `torsoSurface`.
 The torso conductivities are the cell field `bodyAndOrgansConductivity`.
 
 The heart conductivities are those of Clerc (1976), as used by Niederer et al.
@@ -211,23 +210,26 @@ and its start.
   pass (`nOuterCorrectors 1`), as in the run that made the state.
 - Pads: `system/topoSetDict` selects the faces of `torsoSurface` within 50 mm
   of a point on the chest and of a point on the back, and
-  `system/createPatchDict` makes them the patches `padAnterior` (312 faces,
-  8.8235e-3 m²) and `padPosterior` (129 faces). `Allrun` writes
+  `system/createPatchDict` makes them the patches `padAnterior` (303 faces,
+  8.7579e-3 m²) and `padPosterior` (129 faces). `Allrun` writes
   `local/torsoBoundary`, which `torsoProperties` includes: `padPosterior` is
   grounded (`groundPatches`, 0 V) and `padAnterior` carries the pulse as a
   normal current density (`surfaceCurrentPatches`, a `table` in time: 10 A is
-  1133.34 A/m²). The rest of `torsoSurface` stays insulated.
-- Start: `../mesh/heartTorsoReentry` (Git LFS) is the time 1.4 s of a run of
-  this case's model on this mesh. A beat started at the Purkinje root, a
-  premature stimulus started re-entry in the monodomain, and the monodomain
-  state at 1.4 s was carried to the heart and torso. It holds the solution
+  1141.82 A/m²). The rest of `torsoSurface` stays insulated.
+- Start: `../mesh/heartTorsoReentry` (Git LFS) is a re-entry at 1.4 s.
+  It was made on the ventricles alone with the monodomain, this case's cell
+  model and the conductivity equivalent to its bidomain pair (0.133 S/m along
+  the fibre, 0.0176 S/m across): a beat from the Purkinje root, then a
+  premature stimulus at 0.36 s (150000 A/m³ for 2 ms in a 24 mm cube centred
+  on (0.0700 0.0053 -0.0089)). The state at 1.4 s was carried to the heart
+  cells of `heartTorso`; `phiE` is solved again in the first step. It holds the solution
   fields of that time (`Vm`, `phiE`, `activationTime`,
   `ConductivityIntracellular`, `ConductivityExtracellular`, ...) with the pad
   patches, the ionic state of the myocardium (`TNNPcompactBatchedState`, one
   row per cell of the `myocardium` zone) and that of the Purkinje network
   (case root). `Allrun` takes the fixed fields (fibres, coordinates,
   `Conductivity`, `bodyAndOrgansConductivity`) from `../mesh/heartTorso/0`,
-  and `createPatch` adds the pads to them. In it 23%
+  and `createPatch` adds the pads to them. In it 59%
   of the myocardial cells are above -40 mV. Its heart conductivities are those
   of `bath/constant/heartConductivity`.
 - Time and output: `deltaT` 2e-5 s, fields written every 5 ms; the functions
@@ -237,7 +239,7 @@ and its start.
 
 The case does not include electroporation. The `electroporation`
 sub-dictionary of `myocardiumProperties` adds a pore current that limits the
-voltages reached during the pulse (here above 400 mV); it becomes an option of
+voltages reached during the pulse (here 391 mV); it becomes an option of
 this case once it has been checked on this run.
 
 ## Usage
@@ -311,9 +313,9 @@ Measured on 6 ranks of one Apple workstation, sealed wall:
 | `leadField` | 0.64 s (flat over 0-0.1 s); `buildLeadFields` 41 s | about 5.5 h | below `bath` | about 8 GB |
 | `bath` | 1.21 s (flat over 0-0.01 s) | about 10 h | 2.35 GB over 6 ranks | about 11 GB |
 
-`torsoDefibrillation`, measured on 4 ranks of the same workstation: 0.42 s per
-step, 1.4 to 1.43 s (1500 steps) in about 11 min, about 0.6 GB of output; every
-global `phiE` solve reached its 1e-11 tolerance in 213-419 iterations, during
+`torsoDefibrillation`, measured on 4 ranks of the same workstation: 0.64 s per
+step, 1.4 to 1.43 s (1500 steps) in about 17 min, about 0.6 GB of output; every
+global `phiE` solve reached its 1e-11 tolerance in 231-447 iterations, during
 the pulse as before it.
 
 In the bath test (`-endTime 0.01`), every global `phiE` solve reached its 1e-11

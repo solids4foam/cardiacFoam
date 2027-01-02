@@ -1,0 +1,30 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | cardiacFoam                                     |
+|   \\  /    A nd           |                                                 |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volSymmTensorField;
+    location    "0";
+    object      Conductivity;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+dimensions      [-1 -3 3 0 0 2 0];
+
+internalField   uniform (0 0 0 0 0 0);
+
+// Filled by setExprFields; zero-gradient walls take the tensor of their cell
+boundaryField
+{
+    ".*"
+    {
+        type            zeroGradient;
+    }
+    #includeEtc "caseDicts/setConstraintTypes"
+}

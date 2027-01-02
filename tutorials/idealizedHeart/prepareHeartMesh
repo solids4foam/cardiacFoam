@@ -143,10 +143,10 @@ header fvSolution > "$work/system/fvSolution"
     exit 1
 }
 
-# The heart mesh: 26642 points, 123617 cells, the four heart patches
+# The heart mesh: 42575 points, 180222 cells, the four heart patches
 note="$(grep -m1 'note' "$work/constant/polyMesh/owner")"
 case "$note" in
-    *"nPoints:26642 "*"nCells:123617 "*) ;;
+    *"nPoints:42575 "*"nCells:180222 "*) ;;
     *)
         echo "prepareHeartMesh: unexpected heart mesh: $note" 1>&2
         exit 1
@@ -186,6 +186,7 @@ do
     awk -v nCells="$nCells" -v field="$f" \
         -v ownerFile="$work/owner.list" -v patchFile="$work/patches.list" '
         BEGIN {
+            i = 0
             while ((getline line < ownerFile) > 0) owner[nOwner++] = line
             while ((getline line < patchFile) > 0) patch[nPatch++] = line
         }

@@ -53,19 +53,19 @@ compares only the seed profile of the existing run.
 
 ## Gradient
 
-The default `sealedWallLeastSquares hybrid` fits every tet cell with its
-point neighbours, which keeps the outer iteration and the Newton solver
+The default `sealedWallLeastSquares pointNeighbours` fits every tet cell with
+its point neighbours, which keeps the outer iteration and the Newton solver
 robust on tets (see
 [sphericalShell](../sphericalShell/README.md#gradient-on-tets)). Here `M` is
 isotropic, so the zero-gradient wall values are already consistent with the
-sealed condition, and the wall rows of `hybrid` add nothing; what remains is
-the wider stencil in the interior, which on this curved front costs accuracy
-at these resolutions. L2 of `eps` (`-seedProfile front`, seed 1):
+sealed condition, and the wall rows of `pointNeighbours` add nothing; what
+remains is the wider stencil in the interior, which on this curved front costs
+accuracy at these resolutions. L2 of `eps` (`-seedProfile front`, seed 1):
 
 | N | 10 | 20 | 40 |
 |---|---|---|---|
 | `-gradient sealedFaceFit` | 0.0050 | 0.0016 | 0.00066 |
-| `-gradient sealed` (`hybrid`) | 0.0099 | 0.0032 | 0.0011 |
+| `-gradient sealed` (`pointNeighbours`) | 0.0099 | 0.0032 | 0.0011 |
 
 The ratio falls from 2 to 1.6 by `N = 40`. `-gradient sealedFaceFit` keeps
 the face-neighbour fit for comparison.
@@ -116,7 +116,7 @@ other values are written to `local/` and included by the dictionaries;
 | `-seedProfile` | seed time of the ball cells. Through one terminal of the graph and `eikonalPvjCoupler`: `front` (`Tk + rho/c0`, default), `flat` (all at `Tk`) or `curvedFront` (the exact unbounded solution from `rho = 2/c0`), with `rho` the metric distance to the terminal. `exact`: no graph, the verifier holds the ball at the exact field, which isolates the operators from the ball |
 | `-convection` | `linearUpwind` or `upwind` |
 | `-axes "ax ay az"` | speed ratios along the principal axes, turned about (1, 1, 1): the domain and the ball become ellipsoids, which the coupler cannot seed: the verifier holds the ball with `-seedProfile flat` (the default here) or `exact`, with no graph |
-| `-gradient` | `grad(activationTime)`: `sealed` (`sealedWallLeastSquares hybrid`, default), `sealedFaceFit` (`sealedWallLeastSquares`), `stock`, `gaussLinear` or `pointCells`; see [Gradient](#gradient) |
+| `-gradient` | `grad(activationTime)`: `sealed` (`sealedWallLeastSquares pointNeighbours`, default), `sealedFaceFit` (`sealedWallLeastSquares`), `stock`, `gaussLinear` or `pointCells`; see [Gradient](#gradient) |
 | `-upstream` | gradient of the upstream face value: `stockLimited`, `sealed`, `stock` or `pointCellsLimited` |
 | `-conormalStabilisation` | conormal magnitude as the implicit diffusion coefficient |
 | `-relaxation x\|none` | equation relaxation of `activationTime` |

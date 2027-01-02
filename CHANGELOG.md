@@ -25,6 +25,9 @@ breaks existing cases with **Breaking**.
 - Tutorial `idealizedHeart/squareHeart/eikonal`: a four-chamber heart as a 2D
   slice of hex cells, atria and ventricles insulated from each other and joined
   by a conduction network with an AV delay, solved in two eikonal passes.
+- Tutorial `idealizedHeart/squareHeart/monodomain`: the same heart with
+  monodomain tissue, Courtemanche atria and TNNP ventricles. The atrial wave
+  starts the network, which activates the ventricles through its junctions.
 - `c0` of `myocardiumModel eikonal` can be a dictionary of blocks, one value per
   `cellZone` or field range, so that each cell type has its own front
   coefficient. A single value works as before.
@@ -41,14 +44,14 @@ breaks existing cases with **Breaking**.
 - Troponin feedback on the device: a mounted ionic and tension cell system
   with `troponinFeedback yes` runs on the GPU (TNNP, Gaur, T-World), the ionic
   kernels reading the binding-rate row of the tension model.
-- `sealedWallLeastSquares hybrid [maxCondition]`: tet cells, and cells whose
-  face-neighbour fit has a condition number above `maxCondition` (default
-  100), use the point-neighbour fit, with the sealed condition `m.g = 0`
-  (`m` the unit conormal `M n/|M n|`) of each sealed wall face as a row of
-  the fit. On the eikonal spherical shell it removes the Newton stalls on
-  tets and lowers the error; on meshes without tets the result is unchanged.
-  Owners of a field publish the conormals with
-  `sealedWallPolicy::publishConormals`; the eikonal myocardium does (#126).
+- `sealedWallLeastSquares pointNeighbours [maxCondition]`: tet cells, and cells
+  whose face-neighbour fit has a condition number above `maxCondition` (default
+  100), use the point-neighbour fit, with the sealed condition `m.g = 0` (`m`
+  the unit conormal `M n/|M n|`) of each sealed wall face as a row of the fit.
+  On the eikonal spherical shell it removes the Newton stalls on tets and lowers
+  the error; on meshes without tets the result is unchanged. Owners of a field
+  publish the conormals with `sealedWallPolicy::publishConormals`; the eikonal
+  myocardium does (#126).
 - `electroSolidMapping` in `electroMechanicalProperties` selects how the active
   tension and the fibre stretch pass between the electro and solid meshes. The
   default, `directMap`, passes them by cell index, as before; existing cases
@@ -151,6 +154,12 @@ breaks existing cases with **Breaking**.
 
 ### Changed
 
+- The heart of the `idealizedHeart` tutorials has anatomical wall thickness
+  (LV wall and septum 9 mm, RV wall 4 mm), 180 222 cells, and new fibres and
+  Purkinje trees; probes, stimulus, pads and regression references follow it.
+  Results of these tutorials change (#216).
+- `tutorials/Alltest` ends pre-pacing after two beats and leaves out
+  `idealizedHeart/idealizedTorso/leadField`, which `Alltest-full` runs.
 - With `timeCouplingScheme sbdf2`, the ionic current at the new voltage of a
   batched model on the device is evaluated on the device, no longer on the
   host with all states brought back every time step. Fields are unchanged;
@@ -174,12 +183,13 @@ breaks existing cases with **Breaking**.
   second mesh.
 - The eikonal tutorials `sphericalShell`, `coupled1D3DSphere`, the Niederer
   benchmark, `electroHeart/eikonal` and `electroMechHeart/eikonal` use
-  `sealedWallLeastSquares hybrid` for `grad(activationTime)`. Results on hex meshes are unchanged; on tets they
-  change: the `coupled1D3DSphere` references are regenerated (its errors are
-  larger at these coarse meshes), and so is the `electroHeart/eikonal`
-  reference (its ECG probes move by up to 24% on the tet heart). `-wallGradient
-  sealedFaceFit` (`sphericalShell`) and `-gradient sealedFaceFit`
-  (`coupled1D3DSphere`) keep the previous scheme (#126).
+  `sealedWallLeastSquares pointNeighbours` for `grad(activationTime)`. Results
+  on hex meshes are unchanged; on tets they change: the `coupled1D3DSphere`
+  references are regenerated (its errors are larger at these coarse meshes), and
+  so is the `electroHeart/eikonal` reference (its ECG probes move by up to 24%
+  on the tet heart). `-wallGradient sealedFaceFit` (`sphericalShell`) and
+  `-gradient sealedFaceFit` (`coupled1D3DSphere`) keep the previous scheme
+  (#126).
 - `ionicProperties` is read when a myocardium domain first asks for its cell
   model, not by model name: `eikonal` never reads it (#160). Each myocardium
   domain is constructed from `electroDictionaries`, and its optional members
@@ -295,6 +305,19 @@ breaks existing cases with **Breaking**.
 
 ### Fixed
 
+- `eikonalMonodomainPvjCoupler` runs with `ionicModels` blocks, and shifts its
+  voltage template at each junction to the resting potential of the tissue
+  there, after any pre-pacing, instead of one cell's value for the whole
+  network. `vmTemplateOffset.<network>` holds one value per junction; a restart
+  file with a single value is read as that value at every junction, and a
+  restart without the file stops with an error.
+- Exported ionic variables (`export` in `ionicProperties`) are zero until the
+  first write time. Before, they held arbitrary numbers, which a probe sampling
+  them earlier would record.
+- `idealizedHeart/electroMechHeart/*`: the solid is converged in every step
+  (`rTol 0.01`), with a momentum stabilisation `scaleFactor` of 0.5; the default
+  0.1 inverts cells on this mesh. The displacements change, because the earlier
+  tolerances stopped each step after one to four iterations.
 - `Allwmake` no longer reports a build error because of a Clang warning in the
   log of `modules/solids4foam` that quotes a line containing `largestError /`.
 - `TNNP` and `TNNPcompactBatched`: the `s` gate of the transient outward

@@ -22,8 +22,9 @@ Description
     Sealed-wall patches of a potential and their per-patch wall-gradient states.
 
     The owner may also publish the unit conormals sigma n/|sigma n| of the
-    sealed patches, as the volVectorField wallConormals_<field>; the hybrid
-    option of sealedWallLeastSquares imposes the sealed condition with them.
+    sealed patches, as the volVectorField wallConormals_<field>; the
+    pointNeighbours option of sealedWallLeastSquares imposes the sealed
+    condition with them.
 
 SourceFiles
     sealedWallPolicy.C

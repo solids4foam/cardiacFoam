@@ -56,11 +56,11 @@ class sealedWallLeastSquaresVectors
         //- Per-patch states the vectors are built from
         const labelList states_;
 
-        //- Hybrid: face-neighbour fit condition number above which a cell
-        //- is switched (tet cells are always switched); zero: no hybrid
+        //- pointNeighbours: face-neighbour fit condition number above which
+        //- a cell is switched (tet cells are always switched); zero: off
         const scalar maxCondition_;
 
-        //- Hybrid: field key of the published wall conormals
+        //- pointNeighbours: field key of the published wall conormals
         const word conormalsKey_;
 
         //- Cells with their own vectors: wall cells, and switched cells
@@ -85,7 +85,7 @@ public:
     // Constructors
 
         //- Construct with registration name, mesh and per-patch states,
-        //- and for the hybrid the condition limit and the conormals key
+        //- and for pointNeighbours the condition limit and the conormals key
         sealedWallLeastSquaresVectors
         (
             const word& name,

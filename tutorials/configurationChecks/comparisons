@@ -71,6 +71,7 @@ differ  eikonalPurkinje                      eikonalC0BlocksPurkinje            
 # Purkinje junction couplers must feed the network activation into the slab
 differ  monodomainExplicit                   monodomainPurkinjeReactionDiffusion              0.005/Vm
 differ  monodomainExplicit                   monodomainPurkinjeRestitutionEikonal             0.005/Vm
+differ  monodomainPurkinjeRestitutionEikonal monodomainPurkinjeRestitutionEikonalPrePacing 0.005/vmTemplateOffset.purkinjeNetwork
 differ  monodomainPurkinjeReactionDiffusion  monodomainPurkinjeReactionDiffusionBidirectional 0.005/Vm
 differ  bidomain                             bidomainPurkinjeReactionDiffusion                0.005/Vm
 
@@ -83,6 +84,8 @@ same    monodomainExplicit                   monodomainCaseVariable             
 same    monodomainExplicit                   monodomainIonicModels                            0.005/Vm
 same    monodomainExplicit                   monodomainIonicModels                            0.005/ionicCurrent
 same    monodomainExplicitRestart            monodomainIonicModelsRestart                     0.01/Vm
+# A restart keeps the shift taken at the first time step
+same    monodomainPurkinjeRestitutionEikonalIonicModelsUninterrupted  monodomainPurkinjeRestitutionEikonalIonicModelsRestart  0.01/vmTemplateOffset.purkinjeNetwork
 # Pre-pacing seeds each ionicModels block from its own single cell, the same
 # state as for one model; and it changes the solution
 same    monodomainPrePacing                  monodomainIonicModelsPrePacing                   0.005/Vm
@@ -196,6 +199,7 @@ close:1e-6:1e-12  bathBidomainPurkinjeReactionDiffusion bathBidomainPurkinjeReac
 close:1e-6:1e-12  bathBidomainPurkinjeReactionDiffusion bathBidomainPurkinjeReactionDiffusionParallel postProcessing/purkinjeNetwork.dat
 close:1e-6:1e-12  bathBidomainPurkinjeReactionDiffusion bathBidomainPurkinjeReactionDiffusionParallel postProcessing/torsoECG.dat
 close:1e-6:1e-12  monodomainPurkinjeRestitutionEikonal monodomainPurkinjeRestitutionEikonalParallel .
+close:1e-6:1e-12  monodomainPurkinjeRestitutionEikonalIonicModels monodomainPurkinjeRestitutionEikonalIonicModelsParallel .
 close:1e-6:1e-12  monodomainPurkinjeIonicExport        monodomainPurkinjeIonicExportParallel        .
 close:1e-6:1e-12  eikonalPurkinje                      eikonalPurkinjeParallel                      .
 close:1e-6:1e-12  monodomainPseudoECG                  monodomainPseudoECGParallel                  .
@@ -214,10 +218,12 @@ close:1e-7:1e-15  monodomainPseudoECG            monodomainPseudoECGRecomputed  
 # Every ionic model: the batched model (Batch kernel, RL1 with 100 substeps)
 # against the scalar one (maths function, RKF45), Vm within 0.15 mV. Measured:
 # at most 0.07 mV; with 1 substep 0.6 to 4 mV, falling with the substep
+# Fabbri paces itself and does not beat within the run: 0.46 mV of drift,
+# so 1e-3 mV (measured 4e-5 mV)
 close:0:0.15  singleCellScalarAlievPanfilov  singleCellFineAlievPanfilov  postProcessing/AlievPanfilov_myocyte_S1_1000.txt  postProcessing/AlievPanfilovcompactBatched_myocyte_S1_1000.txt
 close:0:0.15  singleCellScalarBuenoOrovio    singleCellFineBuenoOrovio    postProcessing/BuenoOrovio_endocardialCells_S1_1000.txt  postProcessing/BuenoOroviocompactBatched_endocardialCells_S1_1000.txt
 close:0:0.15  singleCellScalarCourtemanche   singleCellFineCourtemanche   postProcessing/Courtemanche_myocyte_S1_1000.txt  postProcessing/CourtemanchecompactBatched_myocyte_S1_1000.txt
-close:0:0.15  singleCellScalarFabbri         singleCellFineFabbri         postProcessing/Fabbri_myocyte_S1_1000.txt  postProcessing/FabbricompactBatched_myocyte_S1_1000.txt
+close:0:1e-3  singleCellScalarFabbri         singleCellFineFabbri         postProcessing/Fabbri_myocyte_S1_1000.txt  postProcessing/FabbricompactBatched_myocyte_S1_1000.txt
 close:0:0.15  singleCellScalarGaur           singleCellFineGaur           postProcessing/Gaur_myocyte_S1_1000.txt  postProcessing/GaurcompactBatched_myocyte_S1_1000.txt
 close:0:0.15  singleCellScalarGrandi         singleCellFineGrandi         postProcessing/Grandi_myocyte_S1_1000.txt  postProcessing/GrandicompactBatched_myocyte_S1_1000.txt
 close:0:0.15  singleCellScalarPerisYague     singleCellFinePerisYague     postProcessing/PerisYague_myocyte_S1_1000.txt  postProcessing/PerisYaguecompactBatched_myocyte_S1_1000.txt

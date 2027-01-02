@@ -1,0 +1,16 @@
+# Reference grammar: tutorials/regression/lib.sh.
+# probe <file> <time> <column> <expected> <tolerance>
+#
+# Activation times [s] at the AV entry, then on the atrial and ventricular sides
+# of the insulating wall (A1, V1, A2, V2), and at the AV entry and the first left
+# ventricular junction of the network; electrode potentials [V] in the P wave and
+# the QRS complex.
+probe  postProcessing/probes/0/activationTime  0.25  2  0.0458256  1e-4
+probe  postProcessing/probes/0/activationTime  0.25  3  0.0477065  1e-4
+probe  postProcessing/probes/0/activationTime  0.25  4  0.213357   1e-4
+probe  postProcessing/probes/0/activationTime  0.25  5  0.0705235  1e-4
+probe  postProcessing/probes/0/activationTime  0.25  6  0.211131   1e-4
+probe  postProcessing/purkinjeNetwork.dat  0.25  node0_activationTime   0.0448378671  1e-4
+probe  postProcessing/purkinjeNetwork.dat  0.25  node11_activationTime  0.153538628   1e-4
+probe  postProcessing/pseudoECG.dat  0.03     R  -8.89397483e-06  4.5e-7
+probe  postProcessing/pseudoECG.dat  0.18002  F   3.47034288e-05  1.8e-6

@@ -196,6 +196,7 @@ differs from its siblings only in the dictionaries of its models.
 | [`idealizedHeart/electroHeart/hybrid`](idealizedHeart/electroHeart/hybrid/README.md) | The same heart with an eikonal restitution Purkinje network | lightweight or full | `full` (human tree) |
 | [`idealizedHeart/electroHeart/eikonal`](idealizedHeart/electroHeart/eikonal/README.md) | The same heart with eikonal tissue and network and the eikonal ECG | lightweight or full | `full` (human tree) |
 | [`idealizedHeart/squareHeart/eikonal`](idealizedHeart/squareHeart/eikonal/README.md) | Activate a four-chamber 2D heart: atria and ventricles insulated from each other and joined by a conduction network with an AV delay, all eikonal | lightweight or full | `full` |
+| [`idealizedHeart/squareHeart/monodomain`](idealizedHeart/squareHeart/monodomain/README.md) | The same heart with monodomain tissue, Courtemanche atria and TNNP ventricles: the atrial wave starts the network, which activates the ventricles | lightweight or full | `full` |
 | [`idealizedHeart/idealizedTorso/leadField`](idealizedHeart/idealizedTorso/leadField/README.md) | Run one beat of the bidomain ventricles inside an idealized torso, with the body-surface ECG from lead fields (one-way) | full only, with PETSc | `full` (expected skip in lightweight mode; with the limited Laplacian) |
 | [`idealizedHeart/idealizedTorso/bath`](idealizedHeart/idealizedTorso/bath/README.md) | The same, with one `phiE` over the heart and the torso (two-way) | lightweight or full | `none` (the heart-bath interface: `bathBidomain/slab`) |
 | [`idealizedHeart/idealizedTorso/torsoDefibrillation`](idealizedHeart/idealizedTorso/torsoDefibrillation/README.md) | The same bath, restarted from a re-entry state, with a biphasic shock from an anterior to a grounded posterior pad | lightweight or full | `full` (pad potential during the pulse, `Vm` polarisation and its return after the pulse) |
@@ -224,7 +225,7 @@ needs the build mode set explicitly:
 
 | Script | Level | Runs | Checks |
 | --- | --- | --- | --- |
-| `Alltest` | `smoke` | every tracked tutorial `Allrun`, cut to a few time steps | that it finishes cleanly (below); no values |
+| `Alltest` | `smoke` | every tracked tutorial `Allrun` without a `no-smoke` marker, cut to a few time steps | that it finishes cleanly (below); no values |
 | `Alltest-regression` | `regression` | the manufactured solutions (`manufacturedSolutions/`), the single-cell and meshless ionic cases `singleCell`, `ionicHeterogeneity` and `restitutionCurves_s1s2Protocol`, and `configurationChecks` | the results against the case's reference data |
 | `Alltest-full` | `full` | the published benchmarks, the tissue protocols and the idealized-heart cases | the results against the case's reference data |
 
@@ -287,8 +288,10 @@ fails a case; a case in which no check ran fails.
 `Alltest` puts `regression/smoke/bin/cardiacFoam` first on `PATH`. Every
 `cardiacFoam` an `Allrun` starts goes through it: it sets `writeControl
 timeStep`, `writeInterval 5`, `stopAt nextWrite` and `writeFormat ascii` in
-the copy's `system/controlDict` (`CARDIAC_SMOKE_STEPS` changes the 5), then runs
-the real solver. A case passes when
+the copy's `system/controlDict` (`CARDIAC_SMOKE_STEPS` changes the 5), and
+sets every `prePacingProperties` of the copy so that pre-pacing ends after two
+beats, then runs the real solver. Converged pre-pacing is left to
+`Alltest-full`. A case passes when
 
 1. its `Allrun` exits 0;
 2. every `log.*` is free of `FOAM FATAL`, and every `log.cardiacFoam*` has its
@@ -301,7 +304,7 @@ the real solver. A case passes when
 and `FOAM Warning` lines are counted on the case line without failing it.
 `Alltest` checks no values.
 
-In lightweight mode 30 cases run.
+In lightweight mode 31 cases run.
 
 ### Markers
 
@@ -333,7 +336,10 @@ where their error rows differ from the reference in the CI image.
 and some of its runs must stop with a FOAM FATAL error. Neither is
 `electrophysiologyProtocols/ionicHeterogeneity`, whose `Allrun` runs
 `ionicHeterogeneityProbe` rather than `cardiacFoam`; `Alltest-regression`
-runs it. In
+runs it. Nor is `idealizedHeart/idealizedTorso/leadField`, whose lead fields
+take minutes to build: the `leadFieldECG` cases and `configurationChecks` cover
+lead fields, `idealizedHeart/idealizedTorso/bath` the same geometry, and
+`Alltest-full` runs the case itself. In
 `with-solids4foam` mode no solids4foam skip is expected, so a missing
 solids4foam build fails these cases instead of skipping them. In CI only the
 `with-solids4foam` job that builds solids4foam from the submodule runs them;
@@ -361,6 +367,6 @@ that reads `-1` (not yet activated) is checked only alongside probes that
 have activated.
 
 One `Alltest-full` case does not meet the time bound: `idealizedHeart/electroMechHeart/monodomain`.
-Its ionic model is integrated over the 123k-cell heart and its solid solved
+Its ionic model is integrated over the 180k-cell heart and its solid solved
 every step, and its stimulus starts at 2 ms, so even the 10 ms the regression
-runs (the tutorial runs 20 ms) take 9 to 15 minutes on a 14-core workstation.
+runs (the tutorial runs 20 ms) take about 25 minutes on a workstation.
