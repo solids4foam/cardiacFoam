@@ -144,6 +144,10 @@ breaks existing cases with **Breaking**.
 
 ### Changed
 
+- The heart of the `idealizedHeart` tutorials has anatomical wall thickness
+  (LV wall and septum 9 mm, RV wall 4 mm), 180 222 cells, and new fibres and
+  Purkinje trees; probes, stimulus, pads and regression references follow it.
+  Results of these tutorials change (#216).
 - `tutorials/Alltest` ends pre-pacing after two beats and leaves out
   `idealizedHeart/idealizedTorso/leadField`, which `Alltest-full` runs.
 - With `timeCouplingScheme sbdf2`, the ionic current at the new voltage of a
@@ -299,6 +303,10 @@ breaks existing cases with **Breaking**.
 - Exported ionic variables (`export` in `ionicProperties`) are zero until the
   first write time. Before, they held arbitrary numbers, which a probe sampling
   them earlier would record.
+- `idealizedHeart/electroMechHeart/*`: the solid is converged in every step
+  (`rTol 0.01`), with a momentum stabilisation `scaleFactor` of 0.5; the default
+  0.1 inverts cells on this mesh. The displacements change, because the earlier
+  tolerances stopped each step after one to four iterations.
 - `Allwmake` no longer reports a build error because of a Clang warning in the
   log of `modules/solids4foam` that quotes a line containing `largestError /`.
 - `TNNP` and `TNNPcompactBatched`: the `s` gate of the transient outward

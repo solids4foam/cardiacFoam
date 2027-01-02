@@ -34,7 +34,7 @@ This runs a single TWorld endocardial cell, paced twice at 1000 ms, for 2 s of s
 
 ## Simulate the ventricles
 
-`tutorials/idealizedHeart/electroHeart/monodomain` simulates electrophysiology on an idealized biventricular geometry (123,617 cells), with a Purkinje network and a pseudo-ECG; its siblings `hybrid` and `eikonal` run the same heart with other solvers. Its mesh is stored with Git LFS, and the case reads `../../mesh`, so copy the whole `idealizedHeart` folder and set the run length on your copy:
+`tutorials/idealizedHeart/electroHeart/monodomain` simulates electrophysiology on an idealized biventricular geometry (180,222 cells), with a Purkinje network and a pseudo-ECG; its siblings `hybrid` and `eikonal` run the same heart with other solvers. Its mesh is stored with Git LFS, and the case reads `../../mesh`, so copy the whole `idealizedHeart` folder and set the run length on your copy:
 
 ```bash
 git lfs install && git lfs pull

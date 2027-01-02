@@ -64,8 +64,8 @@ The overrides of each case:
   Shimizu & Antzelevitch 1999.
 
 Purkinje conduction and junction coupling: `purkinjeConductivity 0.4` S/m
-(~3.3 m/s along the tree) and `pvjRadius 1.65e-3`, the smallest junction
-radius valid on this mesh.
+(~3.3 m/s along the tree) and `pvjRadius 1.65e-3`, which
+holds at least three cell centres at every junction.
 
 ## Tissue heterogeneity
 
@@ -91,7 +91,7 @@ modification here).
 `ECG.electrodePositions` (`constant/ecgProperties`) are placed by angle around the LV long
 axis in the LV frame (`L` apex-to-base, `S` LV centre to RV centre, anterior
 `A = L x S`, here `-z`): V1..V6 at 35, 65, 100, 135, 170, 205 deg from `S`
-toward `A`, each at its original apex-base height and 25 mm from the nearest
+toward `A`, each at its own apex-base height, 21 to 30 mm from the nearest
 tissue.
 
 ## Execution

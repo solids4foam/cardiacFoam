@@ -43,7 +43,7 @@ electrophysicsAdvanceScheme staggeredElectrophysicsAdvanceScheme;
 // leadField: the heart-only phiE is pure Neumann, pinned at a point
 // inside the myocardium. bath: the point is not read, since the torso
 // phiERefPoint pins the global phiE
-phiERefPoint       (0.06137746404 0.023833610115 0.0039119150485);
+phiERefPoint       (0.06142 0.01866 0.00377);
 phiEReferenceValue 0;
 
 // ************************************************************************* //

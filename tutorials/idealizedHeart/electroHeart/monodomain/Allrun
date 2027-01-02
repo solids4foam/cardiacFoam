@@ -28,8 +28,8 @@ for arg in "$@"; do
     esac
 done
 
-# system/controlDict: endTime 0.04. The regression probe activates at 28.6 ms
-# on the human tree and 32.5 ms on the pig tree.
+# system/controlDict: endTime 0.04. The regression probe activates at 25.0 ms
+# on the human tree and 25.5 ms on the pig tree.
 
 # -------------------------
 # Mesh and anatomy field preparation

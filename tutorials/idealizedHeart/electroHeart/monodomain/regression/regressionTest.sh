@@ -13,10 +13,10 @@ if [[ -z "${regressionLib}" ]]; then
 fi
 . "${regressionLib}"
 
-# Probes activationTime at a Purkinje-myocardial-junction site on the LV free
-# wall (node 211 of the shared purkinjeGraph) and samples the pseudo-ECG. The
+# Probes activationTime at a Purkinje-myocardial-junction site on the LV septal
+# wall (node 359 of the shared purkinjeGraph) and samples the pseudo-ECG. The
 # same point is the one conductionBlock's lbbb check requires to stay
-# un-activated; here it must have activated, at 28.6 ms.
+# un-activated; here it must have activated, at 25.0 ms.
 #
 # Alltest-full (regression/tier), on the human Purkinje tree; the pig tree is
 # only a different input and is not run.
