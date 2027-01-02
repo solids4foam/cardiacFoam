@@ -1,0 +1,38 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:  v1912                                 |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      ecgProperties;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+ECG
+{
+    ecgSolver pseudoECG;
+    sigmaExtracellular 0.2;
+
+    sampling
+    {
+        start  0;
+        end    0.6;
+        deltaT 1e-3;
+    }
+
+    electrodePositions
+    {
+        R (-0.020  0.110 0.000125);
+        L ( 0.100  0.110 0.000125);
+        F ( 0.040 -0.020 0.000125);
+    }
+}
+
+// ************************************************************************* //

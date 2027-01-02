@@ -4,13 +4,14 @@
 
 A whole heart reduced to a 2D slice of hex cells: four closed chambers, atria
 over ventricles, insulated from each other and joined only by a conduction
-network. It exercises what a full heart needs, at a cost of seconds: two
-tissues in one mesh, the insulating boundary between them, and an atrial wave
-that reaches the ventricles through the AV delay.
+network. It exercises what a full heart needs, at a small cost: two tissues in
+one mesh, the insulating boundary between them, and an atrial wave that reaches
+the ventricles through the AV delay.
 
 | Case | Tissue | Network |
 |---|---|---|
 | [`eikonal`](eikonal/README.md) | eikonal | eikonal, started at the atrial time by a second pass |
+| [`monodomain`](monodomain/README.md) | monodomain | eikonal, started by the atrial wave |
 
 ## Regression
 

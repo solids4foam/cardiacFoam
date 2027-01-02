@@ -19,7 +19,8 @@ idealizedHeart/
 │   └── eikonal/
 ├── squareHeart/       four chambers in a 2D slice, insulated atria and ventricles
 │   ├── mesh/          builds the mesh, the insulating wall and the network
-│   └── eikonal/       eikonal tissue and network
+│   ├── eikonal/       eikonal tissue and network
+│   └── monodomain/    monodomain tissue, eikonal network started by the atria
 ├── idealizedTorso/    the bidomain heart in an idealized torso, body-surface ECG
 │   ├── leadField/     heart-only bidomain, ECG from lead fields
 │   ├── bath/          heart and torso phiE solved together
@@ -127,6 +128,7 @@ Two techniques for injecting a pathology into the model —
 | --- | --- |
 | `electroHeart/monodomain`, `electroHeart/hybrid`, `electroHeart/eikonal` | `full`, each on the human tree |
 | `squareHeart/eikonal` | `full`, serial and parallel |
+| `squareHeart/monodomain` | `full`, parallel |
 | `electroMechHeart/monodomain` | `full`, an expected skip in `lightweight` build mode |
 | `electroMechHeart/eikonal` | `none` |
 | `pathos/conductionBlock` | `full`: `lbbb` and `rbbb` |

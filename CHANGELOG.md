@@ -15,6 +15,9 @@ breaks existing cases with **Breaking**.
 - Tutorial `idealizedHeart/squareHeart/eikonal`: a four-chamber heart as a 2D
   slice of hex cells, atria and ventricles insulated from each other and joined
   by a conduction network with an AV delay, solved in two eikonal passes.
+- Tutorial `idealizedHeart/squareHeart/monodomain`: the same heart with
+  monodomain tissue, Courtemanche atria and TNNP ventricles. The atrial wave
+  starts the network, which activates the ventricles through its junctions.
 - `c0` of `myocardiumModel eikonal` can be a dictionary of blocks, one value per
   `cellZone` or field range, so that each cell type has its own front
   coefficient. A single value works as before.
